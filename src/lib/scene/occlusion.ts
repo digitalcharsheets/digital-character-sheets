@@ -1,18 +1,21 @@
 /**
  * ─── LANDMARK: SCENE OCCLUSION ────────────────────────────────────────────
- * Чистая модель перекрытий для обоих рендереров (D68): насколько карточка
- * токена закрыта стенами/другими токенами, какие стены срезать, какие токены
- * показать призраком, поднять наверх или притушить. Разводка подписей и
- * выноски — в `occlusion-labels.ts` (чтобы каждый модуль оставался в бюджете
- * строк). Никакого React и DOM: на вход — уже спроецированные объекты
- * диорамы или плоские токены, на выход — множества id и коэффициенты.
+ * Чистая модель перекрытий для обоих рендереров: насколько карточка токена
+ * закрыта стенами/другими токенами, какие стены срезать, какие токены
+ * показать призраком, поднять наверх или притушить, и какие стены получают
+ * радиальную ауру focused-токена. Разводка подписей и выноски — в
+ * `occlusion-labels.ts` (чтобы каждый модуль оставался в бюджете строк).
+ * Никакого React и DOM: на вход — уже спроецированные объекты диорамы или
+ * плоские токены, на выход — множества id и коэффициенты.
  *
  * Правила «Fallout-стиля»:
  * - tactical (по умолчанию): авто-cutaway стен и призраки перекрытых токенов
- *   для всех;
- * - cinematic: авто-логика выключена, работает только фокус (выбранный или
- *   под курсором токен): стены вокруг него почти исчезают, он поднимается
- *   наверх, а перекрывающие его передние токены тускнеют;
+ *   для НЕ-focused токенов; focused-токен поднимается наверх, а стены,
+ *   рисующиеся после него, не срезаются до 0.12 — они остаются почти
+ *   цельными и гаснут радиальной аурой вокруг токена (маску рисует
+ *   `DioramaSvg`); перекрывающие его передние токены тускнеют;
+ * - cinematic: авто-логика выключена; focused-логика (подъём, притухание и
+ *   аура) работает, если фокус передан; без фокуса всё цельное;
  * - подписи разводятся в обоих режимах.
  *
  * Перекрытие считается в экранных координатах: карточка токена диорамы —
@@ -32,21 +35,39 @@ export const DEFAULT_OCCLUSION_MODE: OcclusionMode = 'tactical';
 /**
  * Пороги и коэффициенты в одном месте: их видно в отчёте, тестах и
  * визуальной приёмке, а магические числа не расползаются по рендерерам.
- * `wallCutaway*` — множители к `wall.opacity`, а не абсолютная прозрачность:
- * полупрозрачная стена после среза остаётся пропорционально прозрачнее.
+ * `autoCutawayFactor` — множитель к `wall.opacity`, а не абсолютная
+ * прозрачность: полупрозрачная стена после среза остаётся пропорционально
+ * прозрачнее. `wallPartialCoverage` — минимальный вклад стены в авто-cutaway,
+ * когда суммарное покрытие токена уже перешло `wallBlockCoverage`.
  */
 export const OCCLUSION = {
   wallBlockCoverage: 0.12,
-  wallFocusCoverage: 0.02,
+  wallPartialCoverage: 0.02,
   tokenBlockCoverage: 0.12,
   autoCutawayFactor: 0.3,
-  focusCutawayFactor: 0.12,
   ghostOpacity: 0.38,
   dimOpacity: 0.55,
   labelHeightRatio: 1.25,
   labelStepPad: 4,
   labelGap: 4,
   labelSearchSteps: 64,
+} as const;
+
+/**
+ * Аура focused-токена: радиус в клетках (в экранных px — `DIORAMA_CELL_PX *
+ * radiusCells`) и стопы радиальной маски. Маска яркостная: чёрный скрывает
+ * стену, белый показывает. До 55% радиуса стена скрыта, затем плавно
+ * проявляется и к 100% видна целиком. На каждый focused-токен рендерится
+ * свой круг-градиент; пересечения кругов допустимы.
+ */
+export const DIORAMA_AURA = {
+  radiusCells: 2.4,
+  stops: [
+    { offset: 0, color: '#000000' },
+    { offset: 0.55, color: '#000000' },
+    { offset: 0.78, color: '#8a8a8a' },
+    { offset: 1, color: '#ffffff' },
+  ],
 } as const;
 
 export type OcclusionReason = 'wall' | 'token' | 'wall+token';
@@ -295,7 +316,12 @@ export type DioramaOcclusionObject =
   DioramaOcclusionWall | DioramaOcclusionToken;
 
 export interface DioramaWallOcclusion {
-  readonly cutaway: 'auto' | 'focus' | null;
+  /** Авто-срез (×0.3) от стен, закрывающих НЕ-focused токены в tactical. */
+  readonly cutaway: 'auto' | null;
+  /** Стена рисуется после focused-токена и получает ауру-маску. */
+  readonly aura: boolean;
+  /** focused-токены, перед которыми нарисована стена (для `data-aura-for`). */
+  readonly auraFor: readonly string[];
   readonly opacity: number;
 }
 
@@ -317,6 +343,10 @@ export interface DioramaOcclusionResult {
   readonly focusedTokenIds: readonly string[];
   readonly tokens: Readonly<Record<string, DioramaTokenOcclusion>>;
   readonly walls: Readonly<Record<string, DioramaWallOcclusion>>;
+  /** Стены, рисующиеся после focused-токенов: им нужна аура-маска. */
+  readonly auraWallIds: readonly string[];
+  /** focused-токены, для которых есть хотя бы одна аура-стена. */
+  readonly auraFocusIds: readonly string[];
   readonly ghostedTokenIds: readonly string[];
   readonly raisedTokenIds: readonly string[];
   readonly dimmedTokenIds: readonly string[];
@@ -484,40 +514,56 @@ export function computeDioramaOcclusion(
     if (dimmed) dimmedTokenIds.push(tokenId);
   }
 
-  // Стены: focused-токен важнее авто-режима и срезает стену сильнее.
+  // Стены: focused-токен больше не режет их до 0.12. Вместо этого каждая
+  // стена, нарисованная после focused-токена, получает ауру: остаётся почти
+  // цельной (или авто-срезанной ×0.3, если закрывает ещё и не-focused токен)
+  // и плавно прорезается радиальной маской вокруг focused-токена. Аура не
+  // зависит от покрытия карточки — маска сама гасит только ближнюю к токену
+  // часть стены, а дальние стены остаются видны.
+  const focusedTokenIndices = new Map<string, number>();
+  for (const tokenIndex of tokenIndices) {
+    const tokenId = objects[tokenIndex].id;
+    if (focusedSet.has(tokenId)) focusedTokenIndices.set(tokenId, tokenIndex);
+  }
   const walls: Record<string, DioramaWallOcclusion> = {};
+  const auraWallIds: string[] = [];
+  const auraFocusSet = new Set<string>();
   for (let index = 0; index < objects.length; index += 1) {
     const object = objects[index];
     if (object.kind !== 'wall') continue;
-    let focusHit = false;
     let autoHit = false;
     for (const tokenIndex of tokenIndices) {
       const tokenId = objects[tokenIndex].id;
+      // Focused-токены не участвуют в авто-срезе: их стены гасит аура.
+      if (focusedSet.has(tokenId)) continue;
       const coverage = wallPairCoverage.get(tokenId)?.get(object.id) ?? 0;
       if (coverage <= 0) continue;
-      if (focusedSet.has(tokenId)) {
-        if (coverage >= OCCLUSION.wallFocusCoverage) focusHit = true;
-        continue;
-      }
       const total = wallCoverage.get(tokenId) ?? 0;
       if (
         coverage >= OCCLUSION.wallBlockCoverage ||
         (total >= OCCLUSION.wallBlockCoverage &&
-          coverage >= OCCLUSION.wallFocusCoverage)
+          coverage >= OCCLUSION.wallPartialCoverage)
       ) {
         autoHit = true;
       }
     }
-    let cutaway: 'auto' | 'focus' | null = null;
-    if (focusHit) cutaway = 'focus';
-    else if (mode === 'tactical' && autoHit) cutaway = 'auto';
-    let opacity = object.opacity;
-    if (cutaway === 'focus') {
-      opacity = object.opacity * OCCLUSION.focusCutawayFactor;
-    } else if (cutaway === 'auto') {
-      opacity = object.opacity * OCCLUSION.autoCutawayFactor;
+    const auraFor: string[] = [];
+    for (const tokenId of focusedTokenIds) {
+      const focusIndex = focusedTokenIndices.get(tokenId);
+      if (focusIndex !== undefined && focusIndex < index) auraFor.push(tokenId);
     }
-    walls[object.id] = { cutaway, opacity };
+    const aura = auraFor.length > 0;
+    if (aura) {
+      auraWallIds.push(object.id);
+      for (const tokenId of auraFor) auraFocusSet.add(tokenId);
+    }
+    const cutaway: 'auto' | null =
+      mode === 'tactical' && autoHit ? 'auto' : null;
+    const opacity =
+      cutaway === 'auto'
+        ? object.opacity * OCCLUSION.autoCutawayFactor
+        : object.opacity;
+    walls[object.id] = { cutaway, aura, auraFor, opacity };
   }
 
   return {
@@ -525,6 +571,10 @@ export function computeDioramaOcclusion(
     focusedTokenIds,
     tokens,
     walls,
+    auraWallIds,
+    auraFocusIds: focusedTokenIds.filter((tokenId) =>
+      auraFocusSet.has(tokenId),
+    ),
     ghostedTokenIds,
     raisedTokenIds,
     dimmedTokenIds,

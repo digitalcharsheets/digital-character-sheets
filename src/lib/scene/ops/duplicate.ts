@@ -1,6 +1,6 @@
 import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
-import type { ScenePrimitive, SceneRecord } from '../model';
+import type { ScenePrimitive, SceneRecord, SceneToken } from '../model';
 import {
   primitiveMoveBounds,
   SCENE_SNAP,
@@ -34,12 +34,22 @@ export function duplicateTokens(
 ): DuplicatedTokens {
   const selected = scene.tokens.filter((token) => ids.includes(token.id));
   if (selected.length === 0) return { scene, ids: [] };
-  const copies = selected.map((token) => ({
-    ...token,
-    id: newSceneTokenId(),
-    x: clamp(snapCell(token.x + offset), 0, scene.grid.cols - token.size),
-    y: clamp(snapCell(token.y + offset), 0, scene.grid.rows - token.size),
-  }));
+  const copies = selected.map((token) => {
+    const copy: SceneToken = {
+      ...token,
+      id: newSceneTokenId(),
+      x: clamp(snapCell(token.x + offset), 0, scene.grid.cols - token.size),
+      y: clamp(snapCell(token.y + offset), 0, scene.grid.rows - token.size),
+    };
+    // Один лист — один связанный PC-токен: копия связанного игрока
+    // становится несвязанной, иначе PATCH отверг бы дубль. Ручные виталии
+    // копии сохраняем: без листа они становятся её HP.
+    if (copy.kind === 'pc' && copy.characterId !== undefined) {
+      delete copy.memberId;
+      delete copy.characterId;
+    }
+    return copy;
+  });
   return {
     scene: { ...scene, tokens: [...scene.tokens, ...copies] },
     ids: copies.map((token) => token.id),

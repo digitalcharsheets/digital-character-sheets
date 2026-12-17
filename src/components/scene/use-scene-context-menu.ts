@@ -92,6 +92,9 @@ export function useSceneContextMenu({
     (event: React.MouseEvent<HTMLDivElement>) => {
       if (readOnly) return;
       event.preventDefault();
+      // Инструмент «Рамка» не открывает контекстное меню: ПКМ и долгий тап
+      // в нём не должны спорить с протяжкой рамки.
+      if (tool === 'marquee') return;
       const targetElement = event.target as HTMLElement;
       if (
         targetElement.closest(
@@ -131,7 +134,7 @@ export function useSceneContextMenu({
       }
       setMenu({ target, position: { x: event.clientX, y: event.clientY } });
     },
-    [getPointFromEvent, onSelect, readOnly, scene, selection],
+    [getPointFromEvent, onSelect, readOnly, scene, selection, tool],
   );
 
   const handleTriggerClick = useCallback(
@@ -151,7 +154,9 @@ export function useSceneContextMenu({
   );
 
   const triggerPosition = useMemo<SceneMenuTrigger | null>(() => {
-    if (readOnly || !selection || !containerRef.current) return null;
+    if (readOnly || tool === 'marquee' || !selection || !containerRef.current) {
+      return null;
+    }
     const bounds = selectionBounds(scene, selection);
     if (!bounds) return null;
     const anchor = getClientFromCell({
@@ -169,10 +174,10 @@ export function useSceneContextMenu({
         Math.max(8, anchor.top - 18),
       ),
     };
-  }, [containerRef, getClientFromCell, readOnly, scene, selection]);
+  }, [containerRef, getClientFromCell, readOnly, scene, selection, tool]);
 
   useEffect(() => {
-    if (readOnly) return;
+    if (readOnly || tool === 'marquee') return;
     const onKeyDown = (event: KeyboardEvent) => {
       const isMenuKey =
         event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
@@ -208,7 +213,7 @@ export function useSceneContextMenu({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [containerRef, getClientFromCell, readOnly, scene, selection]);
+  }, [containerRef, getClientFromCell, readOnly, scene, selection, tool]);
 
   const armLongPress = useCallback(
     (

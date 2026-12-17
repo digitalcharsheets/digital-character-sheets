@@ -256,10 +256,13 @@ export function SceneCanvasHint({
       <p className="text-muted-foreground bg-card/85 max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1 text-[11px]">
         {polygonActive
           ? t('scenes.polygonHint')
-          : t('scenes.canvasHint', {
-              size: grid.size,
-              unit: grid.unit === 'ft' ? t('scenes.unitFt') : t('scenes.unitM'),
-            })}
+          : tool === 'marquee'
+            ? t('scenes.marqueeHint')
+            : t('scenes.canvasHint', {
+                size: grid.size,
+                unit:
+                  grid.unit === 'ft' ? t('scenes.unitFt') : t('scenes.unitM'),
+              })}
       </p>
       {polygonActive && onDone ? (
         <Button

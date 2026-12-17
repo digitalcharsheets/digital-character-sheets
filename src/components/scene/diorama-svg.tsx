@@ -3,6 +3,7 @@ import { memo } from 'react';
 import {
   computeDioramaOcclusion,
   DEFAULT_OCCLUSION_MODE,
+  DIORAMA_AURA,
   DIORAMA_CELL_PX,
   dioramaGridPath,
   dioramaHpArcPath,
@@ -34,11 +35,15 @@ import { cn } from '@/lib/utils';
  * Компонент чистый и получает только `SceneRenderModel` из allowlist-вида
  * (скрытые токены отфильтрованы сервером и дополнительно не рисуются).
  *
- * Перекрытия (D68): в tactical стены, закрывающие карточку токена, срезаются,
- * а токен получает полупрозрачного призрака поверх объектов; в cinematic
- * авто-логика выключена и работает только фокус (выбранный/под курсором
- * токен): его стены почти исчезают, он поднимается наверх, а передние
- * перекрывающие токены тускнеют. Карта — контент, цвета из `SCENE_PALETTE`.
+ * Перекрытия: в tactical стены, закрывающие карточку НЕ-focused токена,
+ * срезаются (×0.3), а токен получает полупрозрачного призрака поверх
+ * объектов. Focused-токен (выбранный/под курсором, а на ТВ — текущий ход в
+ * tactical) поднимается наверх и не дублируется; его перекрывающие передние
+ * токены тускнеют, а стены, рисующиеся после него, не срезаются — их плавно
+ * прорезает радиальная аура-маска вокруг токена. В cinematic авто-логика
+ * выключена: без фокуса всё цельное, с фокусом работает только focused-
+ * логика (подъём, притухание и аура). Карта — контент, цвета из
+ * `SCENE_PALETTE`.
  */
 
 const CELL = DIORAMA_CELL_PX;
@@ -54,7 +59,7 @@ export interface DioramaSvgProps {
   turnTokenId?: string | null;
   /** Под курсором (редактор/GM-RUN): поднимается наверх как focused. */
   hoveredTokenId?: string | null;
-  /** Выбранные токены: focused-токены поднимаются и срезают стены. */
+  /** Выбранные токены: focused-токены поднимаются, а стены перед ними получают ауру. */
   focusTokenIds?: readonly string[];
   /** tactical — авто-cutaway/призраки; cinematic — только focused-логика. */
   occlusionMode?: OcclusionMode;
@@ -75,6 +80,83 @@ function pathString(points: DioramaPoint[], close: boolean): string {
       `${index === 0 ? 'M' : 'L'} ${round(point.x)} ${round(point.y)}`,
   );
   return `${commands.join(' ')}${close ? ' Z' : ''}`;
+}
+
+/** Безопасный фрагмент SVG-id: id сцены и токена приходят из документа. */
+function svgIdPart(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]/gu, '-');
+}
+
+interface AuraFocus {
+  tokenId: string;
+  cx: number;
+  cy: number;
+}
+
+/**
+ * Маска ауры focused-токенов: белый фон оставляет стены видимыми, а
+ * радиальные градиенты в центрах карточек гасят их вокруг токена (чёрный —
+ * стена скрыта, белый — видна). Один `<mask>` на сцену, по кругу-градиенту на
+ * каждый focused-токен; `userSpaceOnUse` делает радиус и центр независимыми
+ * от габаритов круга, а id детерминирован по сцене — разметка стабильна для
+ * snapshot и повторного рендера.
+ */
+function AuraMask({
+  maskId,
+  viewBox,
+  focuses,
+}: {
+  maskId: string;
+  viewBox: string;
+  focuses: readonly AuraFocus[];
+}) {
+  const [x, y, width, height] = viewBox.split(/\s+/u).map(Number);
+  const radius = round(CELL * DIORAMA_AURA.radiusCells);
+  const gradientId = (tokenId: string) => `${maskId}-${svgIdPart(tokenId)}`;
+  return (
+    <defs>
+      {focuses.map((focus) => (
+        <radialGradient
+          key={gradientId(focus.tokenId)}
+          id={gradientId(focus.tokenId)}
+          data-testid="diorama-aura-gradient"
+          gradientUnits="userSpaceOnUse"
+          cx={round(focus.cx)}
+          cy={round(focus.cy)}
+          r={radius}
+        >
+          {DIORAMA_AURA.stops.map((stop) => (
+            <stop
+              key={stop.offset}
+              offset={stop.offset}
+              stopColor={stop.color}
+            />
+          ))}
+        </radialGradient>
+      ))}
+      <mask
+        id={maskId}
+        data-testid="diorama-aura-mask"
+        maskUnits="userSpaceOnUse"
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+      >
+        <rect x={x} y={y} width={width} height={height} fill="#ffffff" />
+        {focuses.map((focus) => (
+          <circle
+            key={focus.tokenId}
+            data-aura-token={focus.tokenId}
+            cx={round(focus.cx)}
+            cy={round(focus.cy)}
+            r={radius}
+            fill={`url(#${gradientId(focus.tokenId)})`}
+          />
+        ))}
+      </mask>
+    </defs>
+  );
 }
 
 /**
@@ -169,17 +251,30 @@ function WallObject({
   wall,
   cutaway,
   opacity,
+  aura,
+  auraFor,
+  maskId,
 }: {
   wall: DioramaWallObject;
-  cutaway: 'auto' | 'focus' | null;
+  cutaway: 'auto' | null;
   opacity: number;
+  aura: boolean;
+  auraFor: readonly string[];
+  maskId: string | null;
 }) {
+  // `data-cutaway` — только реальный авто-срез; aura-стена может быть и
+  // авто-срезанной (если закрывает ещё и не-focused токен), и тогда на ней
+  // одновременно opacity ×0.3 и маска ауры.
+  const masked = aura && maskId !== null;
   return (
     <g
       data-testid="diorama-wall"
       data-wall-id={wall.id}
       data-cutaway={cutaway ? 'true' : undefined}
       data-cutaway-kind={cutaway ?? undefined}
+      data-aura={masked ? 'true' : undefined}
+      data-aura-for={masked ? auraFor.join(',') : undefined}
+      mask={masked ? `url(#${maskId})` : undefined}
       data-object-kind="wall"
       opacity={round(opacity)}
     >
@@ -331,10 +426,12 @@ function SceneObject({
   object,
   turnTokenId,
   occlusion,
+  auraMaskId,
 }: {
   object: DioramaObject;
   turnTokenId: string | null | undefined;
   occlusion: ReturnType<typeof computeDioramaOcclusion>;
+  auraMaskId: string | null;
 }) {
   if (object.kind === 'wall') {
     const wall = occlusion.walls[object.id];
@@ -343,6 +440,9 @@ function SceneObject({
         wall={object}
         cutaway={wall?.cutaway ?? null}
         opacity={wall?.opacity ?? object.opacity}
+        aura={wall?.aura ?? false}
+        auraFor={wall?.auraFor ?? []}
+        maskId={auraMaskId}
       />
     );
   }
@@ -457,6 +557,18 @@ function DioramaSvgComponent({
   const focusedObjects = occlusion.raisedTokenIds
     .map((id) => tokenObjects.get(id))
     .filter((object): object is DioramaTokenObject => object !== undefined);
+  // Аура: круги-градиенты центрируются по карточке focused-токена, поэтому
+  // геометрия берётся из уже спроецированных объектов, а не пересчитывается.
+  const auraFocuses: AuraFocus[] = occlusion.auraFocusIds
+    .map((id) => tokenObjects.get(id))
+    .filter((object): object is DioramaTokenObject => object !== undefined)
+    .map((object) => ({
+      tokenId: object.id,
+      cx: object.geometry.card.x + object.geometry.card.width / 2,
+      cy: object.geometry.card.y + object.geometry.card.height / 2,
+    }));
+  const auraMaskId =
+    auraFocuses.length > 0 ? `diorama-aura-${svgIdPart(scene.id)}` : null;
   const mapCorners = [
     isoProject(0, 0),
     isoProject(scene.grid.cols, 0),
@@ -479,11 +591,19 @@ function DioramaSvgComponent({
           ? occlusion.focusedTokenIds.join(',')
           : undefined
       }
+      data-aura-focus-ids={
+        occlusion.auraFocusIds.length > 0
+          ? occlusion.auraFocusIds.join(',')
+          : undefined
+      }
       className={cn(
         'pointer-events-none block h-full w-full select-none',
         className,
       )}
     >
+      {auraMaskId ? (
+        <AuraMask maskId={auraMaskId} viewBox={viewBox} focuses={auraFocuses} />
+      ) : null}
       <g data-layer="base">
         <polygon
           data-testid="diorama-base"
@@ -511,6 +631,7 @@ function DioramaSvgComponent({
             object={object}
             turnTokenId={turnTokenId}
             occlusion={occlusion}
+            auraMaskId={auraMaskId}
           />
         ))}
       </g>

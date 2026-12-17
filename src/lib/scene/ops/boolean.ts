@@ -186,6 +186,8 @@ function resultPrimitives(
 
 interface BooleanPlan {
   operands: ScenePrimitive[];
+  /** Подлежащая вычитанию фигура: нижняя из выбранных или заданная явно. */
+  base: ScenePrimitive;
   insertAt: number;
   source: ScenePrimitive;
 }
@@ -194,6 +196,7 @@ function plan(
   scene: SceneRecord,
   ids: string[],
   minimum: number,
+  baseId?: string,
 ): BooleanPlan | null {
   const operands = scene.primitives.filter((primitive) =>
     ids.includes(primitive.id),
@@ -201,6 +204,12 @@ function plan(
   if (operands.length < minimum) return null;
   const polygons = operands.map(primitivePolygon);
   if (polygons.some((polygon) => polygon === null)) return null;
+  const base =
+    baseId === undefined
+      ? operands[0]
+      : operands.find((primitive) => primitive.id === baseId);
+  // Явная база обязана быть среди выбранных замкнутых фигур.
+  if (!base) return null;
   const insertAt = Math.max(
     ...operands.map((primitive) =>
       scene.primitives.findIndex((item) => item.id === primitive.id),
@@ -208,7 +217,7 @@ function plan(
   );
   // Стиль берём с верхней из выбранных фигур: она «видна» мастеру.
   const source = operands[operands.length - 1];
-  return { operands, insertAt, source };
+  return { operands, base, insertAt, source };
 }
 
 function applyResult(
@@ -216,10 +225,20 @@ function applyResult(
   operation: (geoms: Polygon[]) => MultiPolygon,
   ids: string[],
   minimum: number,
+  baseId?: string,
 ): SceneRecord | null {
-  const prepared = plan(scene, ids, minimum);
+  const prepared = plan(scene, ids, minimum, baseId);
   if (!prepared) return null;
-  const geoms = prepared.operands
+  // Для difference порядок геометрий важен: вычитаемая база идёт первой,
+  // даже если в сцене она лежит выше вырезающих фигур. Для union порядок
+  // не влияет на результат.
+  const ordered = [
+    prepared.base,
+    ...prepared.operands.filter(
+      (primitive) => primitive.id !== prepared.base.id,
+    ),
+  ];
+  const geoms = ordered
     .map(primitivePolygon)
     .filter((polygon): polygon is Polygon => polygon !== null);
   if (geoms.length < minimum) return null;
@@ -283,11 +302,47 @@ export function subtractPrimitives(
   );
 }
 
+/**
+ * Вычесть из явно выбранной базы все остальные выбранные фигуры. Порядок
+ * `ids` не важен: база всегда первая, а стиль, дырки и место вставки
+ * результата считаются теми же правилами `applyResult`, что и у
+ * `subtractPrimitives`. Порядок сцены на выбор базы не влияет.
+ *
+ * `baseId === undefined` — вызов без явной базы (старые места/контекстное
+ * меню): работает как `subtractPrimitives`, то есть вычитает из нижней.
+ */
+export function subtractFromPrimitives(
+  scene: SceneRecord,
+  baseId: string | undefined,
+  ids: string[],
+): SceneRecord | null {
+  if (baseId === undefined) return subtractPrimitives(scene, ids);
+  const unique = [...new Set(ids)];
+  if (!unique.includes(baseId) || unique.length < 2) return null;
+  return applyResult(
+    scene,
+    (geoms) => difference(geoms[0], ...geoms.slice(1)),
+    unique,
+    2,
+    baseId,
+  );
+}
+
+/**
+ * Замкнутая фигура (rect/ellipse/polygon с ≥3 точками): только такие
+ * участвуют в булевых операциях и могут быть базой вычитания.
+ */
+export function isClosedPrimitive(
+  primitive: ScenePrimitive,
+): primitive is SceneShapePrimitive {
+  return primitivePolygon(primitive) !== null;
+}
+
 /** Есть ли среди выбранных хотя бы две замкнутые фигуры для булевой операции. */
 export function canBoolean(scene: SceneRecord, ids: string[]): boolean {
   const operands = scene.primitives.filter((primitive) =>
     ids.includes(primitive.id),
   );
   if (operands.length < 2) return false;
-  return operands.every((primitive) => primitivePolygon(primitive) !== null);
+  return operands.every(isClosedPrimitive);
 }

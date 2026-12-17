@@ -17,6 +17,7 @@ import type {
 } from '../model';
 import { flatTokenOrder } from '../occlusion';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
+import { labelStyle, type LabelStyleOptions } from './label-style';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
@@ -132,6 +133,7 @@ export function makeLabel(
   grid: SceneGrid,
   point: ScenePoint,
   text: string,
+  options: LabelStyleOptions = {},
 ): SceneLabelPrimitive {
   const snapped = clampScenePoint(point, grid);
   return {
@@ -140,7 +142,7 @@ export function makeLabel(
     x: snapped.x,
     y: snapped.y,
     text,
-    opacity: 1,
+    ...labelStyle(options.size, options.opacity),
   };
 }
 

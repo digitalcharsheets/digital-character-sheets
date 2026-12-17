@@ -11,6 +11,7 @@ import {
   clampSceneToGrid,
   SCENE_LIMITS,
   type ScenePrimitiveRole,
+  type SceneRecord,
   type SceneTokenKind,
 } from '@/lib/scene';
 
@@ -40,6 +41,42 @@ export function rosterOptions(
 
 export function fieldsetKey(memberId: string, characterId: string): string {
   return `${memberId}:${characterId}`;
+}
+
+/**
+ * Листы PC, уже занятые другим PC-токеном этой сцены. Текущий токен не
+ * считается занятым: его собственная привязка остаётся допустимой.
+ */
+export function occupiedPcSheetIds(
+  scene: SceneRecord,
+  tokenId: string,
+): Set<string> {
+  return new Set(
+    scene.tokens
+      .filter(
+        (token) =>
+          token.kind === 'pc' &&
+          token.id !== tokenId &&
+          token.characterId !== undefined,
+      )
+      .map((token) => token.characterId as string),
+  );
+}
+
+/**
+ * Варианты привязки токена к листу: у PC листы, уже занятые другим
+ * PC-токеном сцены, скрыты; NPC и враги не ограничены.
+ */
+export function linkableRosterOptions(
+  roster: SceneRosterEntry[],
+  kind: SceneTokenKind,
+  scene: SceneRecord,
+  tokenId: string,
+): SceneRosterEntry[] {
+  const options = rosterOptions(roster, kind);
+  if (kind !== 'pc') return options;
+  const occupied = occupiedPcSheetIds(scene, tokenId);
+  return options.filter((entry) => !occupied.has(entry.characterId));
 }
 
 export const ROLE_LABELS: Record<

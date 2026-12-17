@@ -17,6 +17,8 @@ import {
   type SceneSaveErrorInfo,
 } from '@/components/scene/scene-save-errors';
 import { useSceneSave } from '@/components/scene/use-scene-save';
+import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
+import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
@@ -24,7 +26,6 @@ import {
   duplicatePrimitives,
   duplicateTokens,
   insertPrimitives,
-  mergePrimitives,
   primitiveIdsOf,
   primitiveMoveBounds,
   removePrimitive,
@@ -32,7 +33,6 @@ import {
   reorderPrimitives,
   SCENE_SNAP,
   sceneWithinLimits,
-  subtractPrimitives,
   tokenIdsOf,
   translatePrimitive,
   type ScenePrimitive,
@@ -100,6 +100,7 @@ export function useSceneEditorController({
   const [sceneLoading, setSceneLoading] = useState(false);
   const [tool, setTool] = useState<SceneTool>('select');
   const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
+  const toolOptions = useSceneToolOptions();
   const { views, restoreView, saveView, forgetView } = useSceneViews(partyId);
   const [selection, setSelection] = useState<SceneSelection>(null);
   const clipboardRef = useRef<ScenePrimitive[]>([]);
@@ -448,6 +449,13 @@ export function useSceneEditorController({
     [applyScene, applyStacks, markDirty, readOnly],
   );
 
+  const selectionActions = useSceneSelectionActions({
+    scene,
+    selection,
+    setSelection,
+    mutate,
+  });
+
   const undoEdit = useCallback(() => {
     const current = sceneRef.current;
     const previous = undoRef.current[undoRef.current.length - 1];
@@ -610,28 +618,6 @@ export function useSceneEditorController({
     }
   }, [mutate, scene, selection, t, toast]);
 
-  const applyBoolean = (kind: 'merge' | 'subtract') => {
-    if (!scene) return;
-    const ids = primitiveIdsOf(selection);
-    if (ids.length < 2) return;
-    const result =
-      kind === 'merge'
-        ? mergePrimitives(scene, ids)
-        : subtractPrimitives(scene, ids);
-    if (!result) {
-      toast({ variant: 'destructive', title: t('scenes.booleanFailed') });
-      return;
-    }
-    const before = new Set(scene.primitives.map((primitive) => primitive.id));
-    const created = result.primitives
-      .filter((primitive) => !before.has(primitive.id))
-      .map((primitive) => primitive.id);
-    mutate(result);
-    setSelection(
-      created.length === 0 ? null : { kind: 'primitive', ids: created },
-    );
-  };
-
   useSceneShortcuts({
     // Горячие клавиши живут только в открытом полноэкранном редакторе: в
     // галерее и поверх read-only просмотрщика они меняли бы сцену скрытно.
@@ -644,6 +630,7 @@ export function useSceneEditorController({
     copySelection,
     pasteClipboard,
     duplicateSelection,
+    selectAll: selectionActions.selectAll,
     setTool,
     tool,
     scene,
@@ -722,6 +709,11 @@ export function useSceneEditorController({
     applyView({ ...view, zoom });
   };
 
+  const resetView = useCallback(
+    () => applyView(SCENE_VIEW_DEFAULT),
+    [applyView],
+  );
+
   return {
     t,
     toast,
@@ -759,6 +751,7 @@ export function useSceneEditorController({
     setTool,
     activeRole,
     setActiveRole,
+    ...toolOptions,
     views,
     selection,
     setSelection,
@@ -785,7 +778,7 @@ export function useSceneEditorController({
     copySelection,
     pasteClipboard,
     duplicateSelection,
-    applyBoolean,
+    ...selectionActions,
     deleteScene,
     showActive,
     active,
@@ -793,5 +786,6 @@ export function useSceneEditorController({
     view,
     applyView,
     zoomBy,
+    resetView,
   };
 }

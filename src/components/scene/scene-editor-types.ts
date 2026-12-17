@@ -12,6 +12,7 @@ import type {
 export type SceneTool =
   | 'select'
   | 'hand'
+  | 'marquee'
   | 'rect'
   | 'ellipse'
   | 'polygon'

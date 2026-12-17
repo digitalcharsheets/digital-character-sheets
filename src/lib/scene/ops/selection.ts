@@ -1,4 +1,4 @@
-import type { SceneGrid, SceneRecord, SceneToken } from '../model';
+import type { SceneGrid, ScenePoint, SceneRecord, SceneToken } from '../model';
 import {
   movePrimitivesInGrid,
   primitiveBounds,
@@ -104,17 +104,84 @@ export function marqueeSelection(
   return { kind: 'mixed', primitiveIds, tokenIds };
 }
 
-function combine(primitiveIds: string[], tokenIds: string[]): SceneSelection {
+/**
+ * Собрать выделение из наборов id, сохраняя одиночные виды: одна фигура —
+ * `primitive`, один токен — `token`, оба вида или несколько токенов — `mixed`.
+ */
+export function selectionFromIds(
+  primitiveIds: readonly string[],
+  tokenIds: readonly string[],
+): SceneSelection {
   if (primitiveIds.length === 0 && tokenIds.length === 0) return null;
   if (tokenIds.length === 0) {
-    return primitiveIds.length === 1
-      ? { kind: 'primitive', ids: primitiveIds }
-      : { kind: 'primitive', ids: primitiveIds };
+    return { kind: 'primitive', ids: [...primitiveIds] };
   }
   if (primitiveIds.length === 0 && tokenIds.length === 1) {
     return { kind: 'token', id: tokenIds[0] };
   }
-  return { kind: 'mixed', primitiveIds, tokenIds };
+  return {
+    kind: 'mixed',
+    primitiveIds: [...primitiveIds],
+    tokenIds: [...tokenIds],
+  };
+}
+
+/** Все примитивы и все токены сцены одним выделением. */
+export function selectAllSelection(scene: SceneRecord): SceneSelection {
+  return selectionFromIds(
+    scene.primitives.map((primitive) => primitive.id),
+    scene.tokens.map((token) => token.id),
+  );
+}
+
+/** Обратить выделение относительно всех объектов сцены. */
+export function invertSceneSelection(
+  scene: SceneRecord,
+  selection: SceneSelection,
+): SceneSelection {
+  const selectedPrimitives = new Set(primitiveIdsOf(selection));
+  const selectedTokens = new Set(tokenIdsOf(selection));
+  return selectionFromIds(
+    scene.primitives
+      .filter((primitive) => !selectedPrimitives.has(primitive.id))
+      .map((primitive) => primitive.id),
+    scene.tokens
+      .filter((token) => !selectedTokens.has(token.id))
+      .map((token) => token.id),
+  );
+}
+
+/**
+ * Shift-рамка: добавить попавшее к текущему выделению. Пустая прибавка
+ * возвращает текущее выделение как есть, не меняя его вид.
+ */
+export function unionSelection(
+  current: SceneSelection,
+  addend: SceneSelection,
+): SceneSelection {
+  if (!addend) return current;
+  return selectionFromIds(
+    [...new Set([...primitiveIdsOf(current), ...primitiveIdsOf(addend)])],
+    [...new Set([...tokenIdsOf(current), ...tokenIdsOf(addend)])],
+  );
+}
+
+/**
+ * Alt-рамка: вычесть попавшее из текущего выделения. Пустое вычитание
+ * сохраняет текущее выделение; вид результата пересчитывается по остатку.
+ */
+export function subtractSelection(
+  current: SceneSelection,
+  removed: SceneSelection,
+): SceneSelection {
+  if (!current) return null;
+  if (!removed) return current;
+  const removePrimitives = new Set(primitiveIdsOf(removed));
+  const removeTokens = new Set(tokenIdsOf(removed));
+  return selectionFromIds(
+    primitiveIdsOf(current).filter((id) => !removePrimitives.has(id)),
+    tokenIdsOf(current).filter((id) => !removeTokens.has(id)),
+  );
 }
 
 /** Shift-клик по фигуре: добавить/убрать её из текущего набора. */
@@ -126,7 +193,7 @@ export function togglePrimitiveInSelection(
   const next = current.includes(primitiveId)
     ? current.filter((id) => id !== primitiveId)
     : [...current, primitiveId];
-  return combine(next, tokenIdsOf(selection));
+  return selectionFromIds(next, tokenIdsOf(selection));
 }
 
 /** Shift-клик по токену: добавить/убрать его из текущего набора. */
@@ -138,7 +205,7 @@ export function toggleTokenInSelection(
   const next = current.includes(tokenId)
     ? current.filter((id) => id !== tokenId)
     : [...current, tokenId];
-  return combine(primitiveIdsOf(selection), next);
+  return selectionFromIds(primitiveIdsOf(selection), next);
 }
 
 /**
@@ -233,4 +300,49 @@ export function marqueeRect(
     w: Math.min(grid.cols - x, Math.abs(current.x - start.x)),
     h: Math.min(grid.rows - y, Math.abs(current.y - start.y)),
   };
+}
+
+/**
+ * Точка рамки: только границы карты, без привязки к 0.5. Рамка выделения
+ * идёт от курсора, поэтому и старт, и текущая точка — сырые координаты в
+ * клетках; со снапом рамка прыгала бы на полклетки и не совпадала с курсором.
+ */
+export function clampMarqueePoint(
+  point: ScenePoint,
+  grid: SceneGrid,
+): ScenePoint {
+  return {
+    x: clamp(point.x, 0, grid.cols),
+    y: clamp(point.y, 0, grid.rows),
+  };
+}
+
+export interface MarqueeModifiers {
+  shiftKey?: boolean;
+  altKey?: boolean;
+}
+
+/**
+ * Итог рамки: без модификаторов — заменить выделение, Shift — добавить
+ * попавшее к текущему, Alt — вычесть попавшее из текущего. Границы карты
+ * применяются и здесь, чтобы вызывающий код не зависел от того, клэмпил ли
+ * он точки до сохранения в drag.
+ */
+export function resolveMarqueeSelection(
+  scene: SceneRecord,
+  current: SceneSelection,
+  drag: { start: ScenePoint; current: ScenePoint },
+  modifiers?: MarqueeModifiers | null,
+): SceneSelection {
+  const picked = marqueeSelection(
+    scene,
+    marqueeRect(
+      clampMarqueePoint(drag.start, scene.grid),
+      clampMarqueePoint(drag.current, scene.grid),
+      scene.grid,
+    ),
+  );
+  if (modifiers?.shiftKey) return unionSelection(current, picked);
+  if (modifiers?.altKey) return subtractSelection(current, picked);
+  return picked;
 }

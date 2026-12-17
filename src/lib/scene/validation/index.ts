@@ -53,6 +53,7 @@ import {
   type GeometryContext,
   type SceneParseOptions,
 } from './snap';
+import { assertUniqueLinkedPcTokens, normalizeManualVitals } from './tokens';
 
 export { ScenePayloadError, isRecord, text } from './fields';
 export type { SceneParseOptions } from './snap';
@@ -458,11 +459,6 @@ function normalizeToken(
 }
 
 /**
- * Ручные виталии «несвязанного» токена: целые, максимум ≥ 1, текущее не
- * больше максимума. Проверяются как данные сцены, а не как лист: сервер не
- * знает, как редакция считает здоровье.
- */
-/**
  * Инициатива сцены. При чтении с диска `tokenIds` — полный набор токенов,
  * поэтому строка без токена делает сцену невалидной; в патче `tokenIds:null`
  * проверяет только форму, а состав сверяет финальный разбор сцены.
@@ -525,36 +521,6 @@ function normalizeInitiative(
     turnTokenId,
     entries,
   };
-}
-
-function normalizeManualVitals(
-  value: unknown,
-): SceneToken['manualVitals'] | undefined {
-  if (value === undefined) return undefined;
-  if (!isRecord(value)) invalid('token.manualVitals must be an object');
-  const { current, max } = value;
-  if (
-    typeof current !== 'number' ||
-    !Number.isInteger(current) ||
-    current < 0 ||
-    current > SCENE_LIMITS.manualVitalsMax
-  ) {
-    invalid(
-      `manualVitals.current must be an integer 0…${SCENE_LIMITS.manualVitalsMax}`,
-    );
-  }
-  if (
-    typeof max !== 'number' ||
-    !Number.isInteger(max) ||
-    max < 1 ||
-    max > SCENE_LIMITS.manualVitalsMax
-  ) {
-    invalid(
-      `manualVitals.max must be an integer 1…${SCENE_LIMITS.manualVitalsMax}`,
-    );
-  }
-  if (current > max) invalid('manualVitals.current cannot exceed max');
-  return { current, max };
 }
 
 /**
@@ -629,6 +595,9 @@ export function parseSceneValue(
     tokenIds.add(token.id);
     tokens.push(token);
   }
+  // Дубль связанного PC-листа — ошибка записи/PATCH; старые сцены с ним
+  // остаются читаемыми с диска (`strictMembership=false`), пока их не правят.
+  if (strictMembership) assertUniqueLinkedPcTokens(tokens);
 
   if (
     typeof value.rev !== 'number' ||

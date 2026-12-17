@@ -104,6 +104,20 @@ pipeline and the scene core. No scene schema, API or export-format change.
   behind a wall, two overlapping tokens, labels, HP and a hidden token) and
   `scene-occlusion` visual scenario cover the TV tactical/cinematic toggle,
   flat overlap ghost and GM-RUN hover/cycle; baselines are captured.
+- **Editor Stage 1 (D69).** A separate **Marquee** tool drags a selection frame
+  over shapes and tokens (Shift adds, Alt subtracts); the marquee now starts at
+  the raw pointer instead of a grid-snapped point. The toolbar is split into
+  interaction / shapes / token / history / zoom sections with distinct icons
+  (Pentagon, Spline, BoxSelect; role icons no longer collide with tools), and
+  the second row is contextual: selection actions, fit/100%, surface roles,
+  label size/opacity, or token kind/size. A linked PC token is unique per
+  sheet on writes (disk reads stay lenient); the editor can add unlinked PC
+  tokens and the link picker hides occupied sheets. Boolean actions show
+  Merge/Subtract previews and an explicit Subtract base (`subtractFromPrimitives`).
+- **Focus aura in the diorama (D69).** Auto cutaway + ghost stays for
+  non-focused tokens; walls in front of the focused token fade only around it
+  via a radial-gradient SVG mask instead of being cut globally. On the TV the
+  current-turn token is the focus in tactical; cinematic stays solid.
 - **Richer visual fixtures.** TV, GM-run, player, editor and locations seeds
   now contain coherent rooms, walls, doors, water, hazards, decor, labels,
   tokens with HP, hidden tokens and initiative; the Flooded crypt location

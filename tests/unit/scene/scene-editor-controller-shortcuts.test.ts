@@ -196,6 +196,30 @@ describe('горячие клавиши', () => {
     expect(getServer().scenes[SCENE_A_ID].primitives).toHaveLength(1);
   });
 
+  it('Ctrl+A выбирает всё, но не перехватывает выделение текста в поле ввода', async () => {
+    putScene(sceneWithRect());
+    mockApi();
+    const { result } = await renderController();
+    act(() => {
+      result.current.setEditorOpen(true);
+    });
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    act(() => {
+      pressKey(input, { key: 'a', code: 'KeyA', ctrlKey: true });
+    });
+    expect(result.current.selection).toBeNull();
+
+    act(() => {
+      pressKey(document.body, { key: 'a', code: 'KeyA', ctrlKey: true });
+    });
+    expect(result.current.selection).toEqual({
+      kind: 'primitive',
+      ids: [result.current.scene!.primitives[0].id],
+    });
+  });
+
   it('Esc в редакторе снимает выделение и не закрывает его, второй Esc закрывает', async () => {
     putScene(sceneWithRect());
     mockApi();

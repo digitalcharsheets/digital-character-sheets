@@ -110,6 +110,12 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      // Тулбар: секции инструментов и динамическая вторая строка. В «Выборе»
+      // это действия выделения, а не поверхности.
+      await expect(page.getByTestId('scene-toolbar-context')).toBeVisible();
+      await expect(page.getByTestId('scene-tool-marquee')).toBeVisible();
+      await expect(page.getByTestId('scene-select-all')).toBeVisible();
+      await expect(page.getByTestId('scene-role-floor')).toHaveCount(0);
       // Зум редактора: кнопка/проценты/сброс к «Вписать». После проверки
       // возвращаем 100%, чтобы кадр снимался в исходном масштабе.
       await page.getByRole('button', { name: 'Zoom in' }).click();
@@ -196,8 +202,13 @@ test.describe('редактор сцен', () => {
         maxDiffPixelRatio: 0.02,
       });
 
-      // Рука перемещает карту левой кнопкой, не меняя выделение.
+      // Формы показывают в контексте поверхности; у руки — «Вписать»/«100%».
+      await page.getByRole('button', { name: 'Rectangle' }).click();
+      await expect(page.getByTestId('scene-role-floor')).toBeVisible();
+      await expect(page.getByTestId('scene-select-all')).toHaveCount(0);
       await page.getByRole('button', { name: 'Hand' }).click();
+      await expect(page.getByTestId('scene-context-zoom-fit')).toBeVisible();
+      await expect(page.getByTestId('scene-context-zoom-reset')).toBeVisible();
       const canvasBox = await page.getByTestId('scene-canvas').boundingBox();
       expect(canvasBox).not.toBeNull();
       await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 120);
@@ -206,9 +217,12 @@ test.describe('редактор сцен', () => {
       await page.mouse.up();
       // Esc в руке возвращает «Выбор», а не закрывает сцену.
       await page.keyboard.press('Escape');
-      await expect(
-        page.getByRole('button', { name: 'Select' }),
-      ).toHaveAttribute('aria-pressed', 'true');
+      // Точный testid: в «Выборе» рядом есть «Выбрать всё», и совпадение по
+      // подстроке имени сделало бы селектор неоднозначным.
+      await expect(page.getByTestId('scene-tool-select')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
 
       // «Готово» сохраняет черновик и возвращает в галерею.
@@ -227,6 +241,92 @@ test.describe('редактор сцен', () => {
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
+    },
+  );
+
+  test(
+    'desktop: динамическая вторая строка и рамка поверх объектов',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openSceneEditorTab(page, context, display!.id);
+      const contextRow = page.getByTestId('scene-toolbar-context');
+      await expect(contextRow).toBeVisible();
+      await expect(page.getByTestId('scene-select-all')).toBeVisible();
+      await expect(page.getByTestId('scene-role-floor')).toHaveCount(0);
+
+      // Формы показывают поверхности, метка — размер/прозрачность, токен —
+      // вид/размер, рука — «Вписать»/«100%»; действия выделения остаются
+      // только у «Выбора» и «Рамки».
+      await page.getByRole('button', { name: 'Rectangle' }).click();
+      await expect(page.getByTestId('scene-role-floor')).toBeVisible();
+      await expect(page.getByTestId('scene-select-all')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Label' }).click();
+      await expect(page.getByTestId('scene-label-size-m')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-label-size-s')).toBeVisible();
+      await expect(page.getByTestId('scene-label-opacity-100')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-label-opacity-50')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Token' }).click();
+      await expect(page.getByTestId('scene-token-kind-enemy')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-token-kind-pc')).toBeVisible();
+      await expect(page.getByTestId('scene-token-size-1')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-token-size-3')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Hand' }).click();
+      await expect(page.getByTestId('scene-context-zoom-fit')).toBeVisible();
+      await expect(page.getByTestId('scene-context-zoom-reset')).toContainText(
+        '100%',
+      );
+
+      // «Рамка»: крестик курсора, протяжка поверх объектов и отсутствие
+      // контекстного меню по ПКМ.
+      const marquee = page.getByTestId('scene-tool-marquee');
+      await marquee.click();
+      await expect(marquee).toHaveAttribute('aria-pressed', 'true');
+      const canvas = page.getByTestId('scene-canvas');
+      await expect(canvas).toHaveClass(/cursor-crosshair/);
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.move(box!.x + 4, box!.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(box!.x + box!.width - 4, box!.y + box!.height - 4, {
+        steps: 8,
+      });
+      await page.mouse.up();
+      await expect(page.getByText(/Selected: \d+/)).toBeVisible();
+      await expect(page.getByTestId('scene-delete-selection')).toBeVisible();
+      await page.mouse.click(box!.x + 2, box!.y + 2, { button: 'right' });
+      await expect(page.getByTestId('scene-context-menu')).toHaveCount(0);
+
+      // Возврат в «Выбор»: выделение сохраняется, «Снять выделение» работает,
+      // «Выбрать всё» снова выбирает все объекты сцены.
+      await page.getByTestId('scene-tool-select').click();
+      await expect(page.getByTestId('scene-clear-selection')).toBeEnabled();
+      await page.getByTestId('scene-clear-selection').click();
+      await expect(page.getByTestId('token-selection')).toHaveCount(0);
+      await page.getByTestId('scene-select-all').click();
+      await expect(page.getByText(/Selected: \d+/)).toBeVisible();
+      await expect(page.getByTestId('scene-invert-selection')).toBeVisible();
+      expect(
+        await blockingViolations(page),
+        'тулбар и рамка: axe serious/critical',
+      ).toEqual([]);
     },
   );
 

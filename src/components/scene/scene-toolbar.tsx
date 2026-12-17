@@ -1,15 +1,23 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import {
+  BoxSelect,
   BrickWall,
   Circle,
   DoorOpen,
+  Flower2,
   Hand,
+  LayoutGrid,
   Maximize2,
   MousePointer2,
+  Pentagon,
   Redo2,
+  Spline,
   Square,
   Tag,
+  Trash2,
   TriangleAlert,
   Undo2,
   UserRound,
@@ -20,68 +28,138 @@ import {
 
 import {
   SCENE_ROLES,
+  type SceneSelection,
   type SceneTool,
 } from '@/components/scene/scene-editor-types';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type { ScenePrimitiveRole } from '@/lib/scene';
+import type { TranslationKey } from '@/lib/i18n';
+import type {
+  ScenePrimitiveRole,
+  SceneTokenKind,
+  SceneTokenSize,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 /**
- * Инструменты канваса: выбор, геометрия (прямоугольник, эллипс, полигон,
- * линия), метка и токен. Роль поверхности — отдельная группа: мастер сначала
- * выбирает, «что это» (пол/стена/вода/…), затем рисует; у выбранной фигуры
- * роль можно сменить в инспекторе, не перерисовывая её.
+ * ─── LANDMARK: SCENE TOOLBAR ──────────────────────────────────────────────
+ * Две строки редактора: сверху секции инструментов (взаимодействие, формы,
+ * токен, история, масштаб) с разделителями, снизу — контекст выбранного
+ * инструмента. Роль поверхности живёт в контексте форм, а не отдельной
+ * постоянной строкой: у «Выбора» и «Рамки» там действия выделения, у метки —
+ * размер/прозрачность новых меток, у токена — вид/размер новых токенов.
  */
-const TOOLS: Array<{
-  id: SceneTool;
-  icon: typeof Square;
-  label:
-    | 'scenes.toolSelect'
-    | 'scenes.toolHand'
-    | 'scenes.toolRect'
-    | 'scenes.toolEllipse'
-    | 'scenes.toolPolygon'
-    | 'scenes.toolLine'
-    | 'scenes.toolLabel'
-    | 'scenes.toolToken';
-}> = [
-  { id: 'select', icon: MousePointer2, label: 'scenes.toolSelect' },
-  { id: 'hand', icon: Hand, label: 'scenes.toolHand' },
-  { id: 'rect', icon: Square, label: 'scenes.toolRect' },
-  { id: 'ellipse', icon: Circle, label: 'scenes.toolEllipse' },
-  { id: 'polygon', icon: TriangleAlert, label: 'scenes.toolPolygon' },
-  { id: 'line', icon: Waves, label: 'scenes.toolLine' },
-  { id: 'label', icon: Tag, label: 'scenes.toolLabel' },
-  { id: 'token', icon: UserRound, label: 'scenes.toolToken' },
+
+const INTERACTION_TOOLS: readonly SceneTool[] = ['select', 'hand', 'marquee'];
+const SHAPE_TOOLS: readonly SceneTool[] = [
+  'rect',
+  'ellipse',
+  'polygon',
+  'line',
+  'label',
 ];
+const SURFACE_TOOLS: readonly SceneTool[] = [
+  'rect',
+  'ellipse',
+  'polygon',
+  'line',
+];
+
+const TOOL_META: Record<
+  SceneTool,
+  { icon: typeof Square; label: TranslationKey }
+> = {
+  select: { icon: MousePointer2, label: 'scenes.toolSelect' },
+  hand: { icon: Hand, label: 'scenes.toolHand' },
+  marquee: { icon: BoxSelect, label: 'scenes.toolMarquee' },
+  rect: { icon: Square, label: 'scenes.toolRect' },
+  ellipse: { icon: Circle, label: 'scenes.toolEllipse' },
+  polygon: { icon: Pentagon, label: 'scenes.toolPolygon' },
+  line: { icon: Spline, label: 'scenes.toolLine' },
+  label: { icon: Tag, label: 'scenes.toolLabel' },
+  token: { icon: UserRound, label: 'scenes.toolToken' },
+};
 
 const ROLE_META: Record<
   ScenePrimitiveRole,
-  {
-    icon: typeof Square;
-    label:
-      | 'scenes.roleFloor'
-      | 'scenes.roleWall'
-      | 'scenes.roleDoor'
-      | 'scenes.roleWater'
-      | 'scenes.roleHazard'
-      | 'scenes.roleDecor';
-  }
+  { icon: typeof Square; label: TranslationKey }
 > = {
-  floor: { icon: Square, label: 'scenes.roleFloor' },
+  floor: { icon: LayoutGrid, label: 'scenes.roleFloor' },
   wall: { icon: BrickWall, label: 'scenes.roleWall' },
   door: { icon: DoorOpen, label: 'scenes.roleDoor' },
   water: { icon: Waves, label: 'scenes.roleWater' },
   hazard: { icon: TriangleAlert, label: 'scenes.roleHazard' },
-  decor: { icon: Circle, label: 'scenes.roleDecor' },
+  decor: { icon: Flower2, label: 'scenes.roleDecor' },
 };
 
-interface SceneToolbarProps {
+const CONTEXT_LABEL: Record<SceneTool, TranslationKey> = {
+  select: 'scenes.selectionActions',
+  marquee: 'scenes.selectionActions',
+  hand: 'scenes.toolbarZoom',
+  rect: 'scenes.roleLabel',
+  ellipse: 'scenes.roleLabel',
+  polygon: 'scenes.roleLabel',
+  line: 'scenes.roleLabel',
+  label: 'scenes.toolLabel',
+  token: 'scenes.toolToken',
+};
+
+const LABEL_SIZES: ReadonlyArray<{
+  value: number;
+  label: TranslationKey;
+  testId: string;
+}> = [
+  { value: 0.75, label: 'scenes.labelSizeS', testId: 'scene-label-size-s' },
+  { value: 1, label: 'scenes.labelSizeM', testId: 'scene-label-size-m' },
+  { value: 1.5, label: 'scenes.labelSizeL', testId: 'scene-label-size-l' },
+];
+
+const LABEL_OPACITIES: ReadonlyArray<{
+  value: number;
+  label: TranslationKey;
+  testId: string;
+}> = [
+  { value: 1, label: 'scenes.opacity100', testId: 'scene-label-opacity-100' },
+  { value: 0.75, label: 'scenes.opacity75', testId: 'scene-label-opacity-75' },
+  { value: 0.5, label: 'scenes.opacity50', testId: 'scene-label-opacity-50' },
+];
+
+const TOKEN_KINDS: ReadonlyArray<{
+  value: SceneTokenKind;
+  label: TranslationKey;
+  testId: string;
+}> = [
+  { value: 'pc', label: 'scenes.kindPc', testId: 'scene-token-kind-pc' },
+  { value: 'npc', label: 'scenes.kindNpc', testId: 'scene-token-kind-npc' },
+  {
+    value: 'enemy',
+    label: 'scenes.kindEnemy',
+    testId: 'scene-token-kind-enemy',
+  },
+];
+
+const TOKEN_SIZES: ReadonlyArray<{
+  value: SceneTokenSize;
+  label: TranslationKey;
+  testId: string;
+}> = [
+  { value: 1, label: 'scenes.size1', testId: 'scene-token-size-1' },
+  { value: 2, label: 'scenes.size2', testId: 'scene-token-size-2' },
+  { value: 3, label: 'scenes.size3', testId: 'scene-token-size-3' },
+];
+
+export interface SceneToolbarProps {
   tool: SceneTool;
   role: ScenePrimitiveRole;
+  selection: SceneSelection;
+  canSelectAll: boolean;
+  canInvertSelection: boolean;
   onToolChange: (tool: SceneTool) => void;
   onRoleChange: (role: ScenePrimitiveRole) => void;
+  onSelectAll: () => void;
+  onInvertSelection: () => void;
+  onClearSelection: () => void;
+  onDeleteSelection: () => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -90,14 +168,93 @@ interface SceneToolbarProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomFit: () => void;
+  onZoomReset: () => void;
+  labelSize: number;
+  onLabelSizeChange: (size: number) => void;
+  labelOpacity: number;
+  onLabelOpacityChange: (opacity: number) => void;
+  tokenKind: SceneTokenKind;
+  onTokenKindChange: (kind: SceneTokenKind) => void;
+  tokenSize: SceneTokenSize;
+  onTokenSizeChange: (size: SceneTokenSize) => void;
   readOnly?: boolean;
+}
+
+function ToolbarSeparator() {
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      data-testid="scene-toolbar-separator"
+      className="bg-border mx-0.5 h-6 w-px"
+    />
+  );
+}
+
+function ToolbarSection({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      data-testid={`scene-toolbar-section-${id}`}
+      className="flex flex-wrap items-center gap-1"
+    >
+      {children}
+    </div>
+  );
+}
+
+function ToolButton({
+  id,
+  active,
+  disabled,
+  onSelect,
+}: {
+  id: SceneTool;
+  active: boolean;
+  disabled: boolean;
+  onSelect: (tool: SceneTool) => void;
+}) {
+  const { t } = useTranslation();
+  const { icon: Icon, label } = TOOL_META[id];
+  return (
+    <Button
+      type="button"
+      variant={active ? 'secondary' : 'ghost'}
+      size="sm"
+      aria-label={t(label)}
+      aria-pressed={active}
+      disabled={disabled}
+      data-testid={`scene-tool-${id}`}
+      onClick={() => onSelect(id)}
+      className={cn('gap-1 px-2', active && 'font-semibold')}
+    >
+      <Icon className="h-4 w-4" aria-hidden />
+      <span className="hidden sm:inline">{t(label)}</span>
+    </Button>
+  );
 }
 
 export function SceneToolbar({
   tool,
   role,
+  selection,
+  canSelectAll,
+  canInvertSelection,
   onToolChange,
   onRoleChange,
+  onSelectAll,
+  onInvertSelection,
+  onClearSelection,
+  onDeleteSelection,
   canUndo,
   canRedo,
   onUndo,
@@ -106,56 +263,27 @@ export function SceneToolbar({
   onZoomIn,
   onZoomOut,
   onZoomFit,
+  onZoomReset,
+  labelSize,
+  onLabelSizeChange,
+  labelOpacity,
+  onLabelOpacityChange,
+  tokenKind,
+  onTokenKindChange,
+  tokenSize,
+  onTokenSizeChange,
   readOnly = false,
 }: SceneToolbarProps) {
   const { t } = useTranslation();
+  const isSelectionTool = tool === 'select' || tool === 'marquee';
+  const isSurfaceTool = SURFACE_TOOLS.includes(tool);
 
-  return (
-    <div className="border-border bg-card flex flex-col gap-1 rounded-lg border p-1.5">
-      <div
-        role="toolbar"
-        aria-label={t('scenes.title')}
-        className="flex flex-wrap items-center gap-1"
-      >
-        {TOOLS.map(({ id, icon: Icon, label }) => (
-          <Button
-            key={id}
-            type="button"
-            variant={tool === id ? 'secondary' : 'ghost'}
-            size="sm"
-            aria-pressed={tool === id}
-            disabled={readOnly}
-            onClick={() => onToolChange(id)}
-            className={cn('gap-1.5', tool === id && 'font-semibold')}
-          >
-            <Icon className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">{t(label)}</span>
-          </Button>
-        ))}
-        <span className="bg-border mx-1 h-6 w-px" aria-hidden />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={readOnly || !canUndo}
-          onClick={onUndo}
-          aria-label={t('scenes.undo')}
-          title={t('scenes.undo')}
-        >
-          <Undo2 className="h-4 w-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled={readOnly || !canRedo}
-          onClick={onRedo}
-          aria-label={t('scenes.redo')}
-          title={t('scenes.redo')}
-        >
-          <Redo2 className="h-4 w-4" aria-hidden />
-        </Button>
-        <span className="bg-border mx-1 h-6 w-px" aria-hidden />
+  // Масштаб живёт во второй строке справа: так пять секций не переносятся
+  // на третью строку на 1440; в readOnly (без второй строки) он остаётся в первой.
+  const zoomControls = (
+    <>
+      <ToolbarSeparator />
+      <ToolbarSection id="zoom" label={t('scenes.toolbarZoom')}>
         <Button
           type="button"
           variant="ghost"
@@ -164,6 +292,7 @@ export function SceneToolbar({
           onClick={onZoomOut}
           aria-label={t('scenes.zoomOut')}
           title={t('scenes.zoomOut')}
+          data-testid="scene-zoom-out"
         >
           <ZoomOut className="h-4 w-4" aria-hidden />
         </Button>
@@ -178,6 +307,7 @@ export function SceneToolbar({
           onClick={onZoomIn}
           aria-label={t('scenes.zoomIn')}
           title={t('scenes.zoomIn')}
+          data-testid="scene-zoom-in"
         >
           <ZoomIn className="h-4 w-4" aria-hidden />
         </Button>
@@ -189,39 +319,270 @@ export function SceneToolbar({
           onClick={onZoomFit}
           aria-label={t('scenes.zoomFit')}
           title={t('scenes.zoomFit')}
+          data-testid="scene-zoom-fit"
         >
           <Maximize2 className="h-4 w-4" aria-hidden />
         </Button>
-      </div>
+      </ToolbarSection>
+    </>
+  );
+
+  return (
+    <div className="border-border bg-card flex flex-col gap-1 rounded-lg border p-1.5">
       <div
-        role="group"
-        aria-label={t('scenes.roleLabel')}
-        className="border-border/60 flex flex-wrap items-center gap-1 border-t pt-1"
+        role="toolbar"
+        aria-label={t('scenes.title')}
+        className="flex flex-wrap items-center gap-1"
       >
-        <span className="text-muted-foreground px-1 text-[11px] uppercase">
-          {t('scenes.roleLabel')}
-        </span>
-        {SCENE_ROLES.map((item) => {
-          const meta = ROLE_META[item];
-          const Icon = meta.icon;
-          return (
-            <Button
-              key={item}
-              type="button"
-              variant={role === item ? 'secondary' : 'ghost'}
-              size="sm"
-              aria-pressed={role === item}
+        <ToolbarSection id="interaction" label={t('scenes.toolbarInteraction')}>
+          {INTERACTION_TOOLS.map((id) => (
+            <ToolButton
+              key={id}
+              id={id}
+              active={tool === id}
               disabled={readOnly}
-              onClick={() => onRoleChange(item)}
-              className="gap-1"
-              title={t(meta.label)}
-            >
-              <Icon className="h-3.5 w-3.5" aria-hidden />
-              <span className="hidden md:inline">{t(meta.label)}</span>
-            </Button>
-          );
-        })}
+              onSelect={onToolChange}
+            />
+          ))}
+        </ToolbarSection>
+        <ToolbarSeparator />
+        <ToolbarSection id="shapes" label={t('scenes.toolbarShapes')}>
+          {SHAPE_TOOLS.map((id) => (
+            <ToolButton
+              key={id}
+              id={id}
+              active={tool === id}
+              disabled={readOnly}
+              onSelect={onToolChange}
+            />
+          ))}
+        </ToolbarSection>
+        <ToolbarSeparator />
+        <ToolbarSection id="token" label={t('scenes.toolToken')}>
+          <ToolButton
+            id="token"
+            active={tool === 'token'}
+            disabled={readOnly}
+            onSelect={onToolChange}
+          />
+        </ToolbarSection>
+        <ToolbarSeparator />
+        <ToolbarSection id="history" label={t('scenes.toolbarHistory')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={readOnly || !canUndo}
+            onClick={onUndo}
+            aria-label={t('scenes.undo')}
+            title={t('scenes.undo')}
+            data-testid="scene-undo"
+          >
+            <Undo2 className="h-4 w-4" aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={readOnly || !canRedo}
+            onClick={onRedo}
+            aria-label={t('scenes.redo')}
+            title={t('scenes.redo')}
+            data-testid="scene-redo"
+          >
+            <Redo2 className="h-4 w-4" aria-hidden />
+          </Button>
+        </ToolbarSection>
+        {readOnly ? zoomControls : null}
       </div>
+
+      {readOnly ? null : (
+        <div
+          role="group"
+          aria-label={t(CONTEXT_LABEL[tool])}
+          data-testid="scene-toolbar-context"
+          className="border-border/60 flex flex-wrap items-center gap-1 border-t pt-1"
+        >
+          {isSelectionTool ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canSelectAll}
+                data-testid="scene-select-all"
+                onClick={onSelectAll}
+              >
+                {t('scenes.selectAll')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canInvertSelection}
+                data-testid="scene-invert-selection"
+                onClick={onInvertSelection}
+              >
+                {t('scenes.invertSelection')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={selection === null}
+                data-testid="scene-clear-selection"
+                onClick={onClearSelection}
+              >
+                {t('scenes.deselect')}
+              </Button>
+              {selection === null ? null : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="scene-delete-selection"
+                  onClick={onDeleteSelection}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.deleteSelection')}
+                </Button>
+              )}
+            </>
+          ) : null}
+
+          {tool === 'hand' ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid="scene-context-zoom-fit"
+                onClick={onZoomFit}
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.zoomFit')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid="scene-context-zoom-reset"
+                title={t('scenes.zoomResetTitle')}
+                onClick={onZoomReset}
+              >
+                {t('scenes.zoomReset')}
+              </Button>
+            </>
+          ) : null}
+
+          {isSurfaceTool ? (
+            <>
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.roleLabel')}
+              </span>
+              {SCENE_ROLES.map((item) => {
+                const meta = ROLE_META[item];
+                const Icon = meta.icon;
+                return (
+                  <Button
+                    key={item}
+                    type="button"
+                    variant={role === item ? 'secondary' : 'ghost'}
+                    size="sm"
+                    aria-label={t(meta.label)}
+                    aria-pressed={role === item}
+                    title={t(meta.label)}
+                    data-testid={`scene-role-${item}`}
+                    onClick={() => onRoleChange(item)}
+                    className="gap-1"
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    <span className="hidden md:inline">{t(meta.label)}</span>
+                  </Button>
+                );
+              })}
+            </>
+          ) : null}
+
+          {tool === 'label' ? (
+            <>
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.labelSize')}
+              </span>
+              {LABEL_SIZES.map((item) => (
+                <Button
+                  key={item.testId}
+                  type="button"
+                  size="sm"
+                  variant={labelSize === item.value ? 'secondary' : 'ghost'}
+                  aria-pressed={labelSize === item.value}
+                  data-testid={item.testId}
+                  onClick={() => onLabelSizeChange(item.value)}
+                >
+                  {t(item.label)}
+                </Button>
+              ))}
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.opacity')}
+              </span>
+              {LABEL_OPACITIES.map((item) => (
+                <Button
+                  key={item.testId}
+                  type="button"
+                  size="sm"
+                  variant={labelOpacity === item.value ? 'secondary' : 'ghost'}
+                  aria-pressed={labelOpacity === item.value}
+                  title={t('scenes.opacityValue', {
+                    percent: Math.round(item.value * 100),
+                  })}
+                  data-testid={item.testId}
+                  onClick={() => onLabelOpacityChange(item.value)}
+                >
+                  {t(item.label)}
+                </Button>
+              ))}
+            </>
+          ) : null}
+
+          {tool === 'token' ? (
+            <>
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.tokenKind')}
+              </span>
+              {TOKEN_KINDS.map((item) => (
+                <Button
+                  key={item.testId}
+                  type="button"
+                  size="sm"
+                  variant={tokenKind === item.value ? 'secondary' : 'ghost'}
+                  aria-pressed={tokenKind === item.value}
+                  data-testid={item.testId}
+                  onClick={() => onTokenKindChange(item.value)}
+                >
+                  {t(item.label)}
+                </Button>
+              ))}
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.tokenSize')}
+              </span>
+              {TOKEN_SIZES.map((item) => (
+                <Button
+                  key={item.testId}
+                  type="button"
+                  size="sm"
+                  variant={tokenSize === item.value ? 'secondary' : 'ghost'}
+                  aria-pressed={tokenSize === item.value}
+                  data-testid={item.testId}
+                  onClick={() => onTokenSizeChange(item.value)}
+                >
+                  {t(item.label)}
+                </Button>
+              ))}
+            </>
+          ) : null}
+          <div className="ml-auto flex items-center gap-1">{zoomControls}</div>
+        </div>
+      )}
     </div>
   );
 }

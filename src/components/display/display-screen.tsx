@@ -231,6 +231,15 @@ export function DisplayScreen({
     () => (scene ? toRenderModelFromDisplayScene(scene) : null),
     [scene],
   );
+  const turnTokenId = payload.initiative?.turnTokenId ?? null;
+  // На ТВ нет hover/выделения, поэтому в tactical фокус — текущий ход: его
+  // стены получают ауру, а не авто-срез. В cinematic фокус не передаётся —
+  // без фокуса стены остаются целыми. Массив мемоизирован, иначе React.memo
+  // диорамы ломался бы на каждом опросе.
+  const focusTokenIds = useMemo(
+    () => (occlusionMode === 'tactical' && turnTokenId ? [turnTokenId] : []),
+    [occlusionMode, turnTokenId],
+  );
   useKeepAwake();
   // Некоторые ТВ-браузеры отклоняют Wake Lock без жеста и не повторяют
   // запрос сами: после первого касания/клавиши пробуем снова.
@@ -248,7 +257,6 @@ export function DisplayScreen({
 
   const tokens = scene?.tokens ?? [];
   const initiative = payload.initiative;
-  const turnTokenId = initiative?.turnTokenId ?? null;
   const turnToken = tokens.find((item) => item.id === turnTokenId) ?? null;
   const turnMemberId = turnToken?.memberId ?? null;
 
@@ -363,6 +371,7 @@ export function DisplayScreen({
                 <DioramaSvg
                   scene={renderScene}
                   turnTokenId={turnTokenId}
+                  focusTokenIds={focusTokenIds}
                   occlusionMode={occlusionMode}
                   className="absolute inset-0"
                 />

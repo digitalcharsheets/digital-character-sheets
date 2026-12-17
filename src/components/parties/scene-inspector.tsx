@@ -53,7 +53,7 @@ export function SceneInspector({
   onDeleteSelection: () => void;
   onShowActive: () => void;
   onDeleteScene: () => void;
-  onBoolean: (kind: 'merge' | 'subtract') => void;
+  onBoolean: (kind: 'merge' | 'subtract', baseId?: string) => void;
   canBoolean: boolean;
   onDuplicate: () => void;
   onApplyRole: (role: ScenePrimitiveRole) => void;

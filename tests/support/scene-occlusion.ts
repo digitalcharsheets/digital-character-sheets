@@ -214,13 +214,15 @@ export const OCCLUSION_TOKENS: SceneToken[] = [
 ];
 
 /**
- * Инициатива: раунд 2, ход у PC. Скрытый наблюдатель стоит в записи (10), но
+ * Инициатива: раунд 2, ход у «Ash scout» за стеной. На ТВ tactical текущий
+ * ход становится focused и получает ауру вместо авто-среза стены; в
+ * cinematic фокус не передаётся. Скрытый наблюдатель стоит в записи (10), но
  * ТВ обязан отбросить и его строку, и его ход; порядок видимых — по убыванию.
  */
 export const OCCLUSION_INITIATIVE: SceneInitiative = {
   enabled: true,
   round: 2,
-  turnTokenId: OCCLUSION_TOKEN_IDS.pc,
+  turnTokenId: OCCLUSION_TOKEN_IDS.behindWall,
   entries: [
     { tokenId: OCCLUSION_TOKEN_IDS.pc, value: 19 },
     { tokenId: OCCLUSION_TOKEN_IDS.overlapFront, value: 17 },
@@ -276,8 +278,16 @@ export const OCCLUSION_EXPECTED = {
   overlapFrontTokenId: OCCLUSION_TOKEN_IDS.overlapFront,
   overlapFrontTokenLabel: 'Ash captain',
   wallId: OCCLUSION_PRIMITIVE_IDS.wallScreen,
-  turnTokenId: OCCLUSION_TOKEN_IDS.pc,
-  turnTokenLabel: 'Mira Voss',
+  /**
+   * Текущий ход — «Ash scout» за стеной: на ТВ tactical это focused-токен,
+   * поэтому стена-экран получает ауру-маску, а не авто-срез.
+   */
+  turnTokenId: OCCLUSION_TOKEN_IDS.behindWall,
+  turnTokenLabel: 'Ash scout',
+  auraWallId: OCCLUSION_PRIMITIVE_IDS.wallScreen,
+  /** Авто-cutaway стен в tactical на ТВ: других перекрытий стен нет. */
+  cutawayWallIds: [],
+  auraFocusTokenIds: [OCCLUSION_TOKEN_IDS.behindWall],
   noHpTokenId: OCCLUSION_TOKEN_IDS.contextEnemy,
   noHpTokenLabel: 'Ember hound',
   /** Токены, которые попадают на ТВ (все, кроме скрытого наблюдателя). */
@@ -344,18 +354,15 @@ export const OCCLUSION_EXPECTED = {
   /** Тексты меток и подписей зон, которые должны читаться на карте. */
   zoneTexts: ['TWILIGHT WHARF', 'Covered lane', 'Crates'],
   /**
-   * Диорама tactical: призраки за стеной и за перекрывающим токеном.
-   * Причина призрака — `wall` для «Ash scout» и `token` для «Ash raider».
+   * Диорама tactical на ТВ: focused «Ash scout» (ход) не призрак — его
+   * перекрывает стена-экран. Призрак только у заднего токена стопки
+   * («Ash raider», причина `token`). В cinematic фокус не передаётся, поэтому
+   * призраков нет вовсе.
    */
   dioramaGhosts: [
-    { tokenId: OCCLUSION_TOKEN_IDS.behindWall, reason: 'wall' },
     { tokenId: OCCLUSION_TOKEN_IDS.overlapBack, reason: 'token' },
   ],
-  dioramaGhostTokenIds: [
-    OCCLUSION_TOKEN_IDS.behindWall,
-    OCCLUSION_TOKEN_IDS.overlapBack,
-  ],
-  cutawayWallId: OCCLUSION_PRIMITIVE_IDS.wallScreen,
+  dioramaGhostTokenIds: [OCCLUSION_TOKEN_IDS.overlapBack],
   /**
    * Порядок токенов в диораме: painter order по глубине x+y + size, при
    * равенстве — по id. «Ash scout» (10) рисуется раньше всех, стопка — в

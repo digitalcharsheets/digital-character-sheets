@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -147,6 +147,21 @@ either source, or the display contract leaks back into the table.
     overlapping tokens; `Alt`+click selects the next. Ghosts never duplicate
     `data-token-id`, so allowlist/HP/turn/hidden/selection contracts stay
     intact. Thresholds live in `OCCLUSION`.
+
+12. **Editor Stage 1 and focus aura (amendment, D69).**
+    The marquee starts at the raw pointer (no grid snap) and a separate
+    Marquee tool drags over objects (Shift adds, Alt subtracts). The toolbar is
+    split into interaction/shapes/token/history/zoom sections with distinct
+    icons and a contextual second row (selection actions, fit/100%, surface
+    roles, label size/opacity, token kind/size). A linked PC token is unique
+    per sheet on writes; disk reads stay lenient, editor may create unlinked
+    PCs, duplicates drop the link, and the link picker hides occupied sheets.
+    Boolean operations show Merge/Subtract previews and an explicit Subtract
+    base (`subtractFromPrimitives`); the old scene-order helper stays. Diorama
+    visibility becomes a hybrid: auto cutaway+ghost for non-focused tokens,
+    radial aura mask around the focused token instead of cutting its walls to
+    ×0.12; the TV focuses the current-turn token only in tactical (cinematic
+    stays solid). No schema/API change.
 
 
 ## Consequences

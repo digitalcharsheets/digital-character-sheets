@@ -23,7 +23,15 @@ import {
  * фикстуры → активная сцена → display-ссылка → ТВ 1920×1080 (tactical,
  * cinematic, flat) → GM-RUN (hover, перебор стопки, переключатель режима).
  *
- * Селекторы — контракт рендера/UI: `data-occlusion-mode`, `diorama-token-ghost`
+ * На ТВ нет hover/выделения, поэтому в tactical фокус — текущий ход
+ * («Ash scout» за стеной): стена-экран не срезается, а получает ауру-маску
+ * (`data-aura`, `mask`, `diorama-aura-mask`), focused-токен поднят наверх,
+ * ghost остаётся только у стопки. В cinematic фокус не передаётся: стены
+ * цельные, призраков, срезов и ауры нет.
+ *
+ * Селекторы — контракт рендера/UI: `data-occlusion-mode`,
+ * `data-focused-token-ids`/`data-aura-focus-ids`, `data-aura`/`data-aura-for`/
+ * `mask`, `diorama-aura-mask`/`diorama-aura-gradient`, `diorama-token-ghost`
  * с `data-ghost-reason`, `data-cutaway`, `data-focused`/`data-dimmed`/
  * `data-overlap`, `token-ghost`, `label-moved` и выноски.
  */
@@ -142,7 +150,16 @@ test.describe('срез видимости и перекрытия', () => {
       const diorama = page.getByTestId('diorama-svg');
       await expect(diorama).toBeVisible();
       await expect(diorama).toHaveAttribute('data-occlusion-mode', 'tactical');
-      expect(await diorama.getAttribute('data-focused-token-ids')).toBeNull();
+      // На ТВ нет hover/выбора: в tactical фокус — текущий ход «Ash scout».
+      // Он поднят наверх, а стена перед ним получает ауру-маску.
+      await expect(diorama).toHaveAttribute(
+        'data-focused-token-ids',
+        EXP.turnTokenId,
+      );
+      await expect(diorama).toHaveAttribute(
+        'data-aura-focus-ids',
+        EXP.auraFocusTokenIds.join(','),
+      );
 
       // Скрытый токен отсутствует и в DOM, и в подписях, и в тексте экрана.
       await expect(
@@ -187,18 +204,70 @@ test.describe('срез видимости и перекрытия', () => {
         'призрак не дублирует data-token-id',
       ).toHaveCount(0);
 
-      // Стена-экран срезана (полупрозрачна); остальные стены — нет.
-      const cutaway = diorama.locator(
-        `[data-testid="diorama-wall"][data-wall-id^="${EXP.cutawayWallId}"][data-cutaway="true"]`,
+      // Focused «Ash scout» (ход): один раз, в слое focused, с кольцом хода и
+      // без призрака; в objects его нет.
+      const focusedToken = diorama.locator(
+        `[data-testid="diorama-token"][data-token-id="${EXP.turnTokenId}"]`,
+      );
+      await expect(focusedToken).toHaveCount(1);
+      await expect(focusedToken).toHaveAttribute('data-focused', 'true');
+      await expect(focusedToken).toHaveAttribute('data-token-active', 'true');
+      await expect(
+        diorama.locator(
+          `[data-layer="focused"] [data-token-id="${EXP.turnTokenId}"]`,
+        ),
+        'focused-токен поднят в слой focused',
+      ).toHaveCount(1);
+      await expect(
+        diorama.locator(
+          `[data-layer="objects"] [data-token-id="${EXP.turnTokenId}"]`,
+        ),
+        'focused-токен не дублируется в objects',
+      ).toHaveCount(0);
+      await expect(
+        diorama.locator(
+          `[data-testid="diorama-token-ghost"][data-ghost-token-id="${EXP.turnTokenId}"]`,
+        ),
+        'focused-токен не получает призрака',
+      ).toHaveCount(0);
+
+      // Стена-экран перед focused не срезается: аура + mask, исходная
+      // opacity (0.95), без data-cutaway. Авто-cutaway стен на ТВ нет.
+      expect(await diorama.locator('[data-cutaway="true"]').count()).toBe(
+        EXP.cutawayWallIds.length,
+      );
+      const auraWall = diorama.locator(
+        `[data-testid="diorama-wall"][data-wall-id="${EXP.auraWallId}:s0"]`,
+      );
+      await expect(auraWall, 'стена-экран перед focused').toHaveCount(1);
+      await expect(auraWall).toHaveAttribute('data-aura', 'true');
+      await expect(auraWall).toHaveAttribute('data-aura-for', EXP.turnTokenId);
+      expect(await auraWall.getAttribute('data-cutaway')).toBeNull();
+      expect(await auraWall.getAttribute('data-cutaway-kind')).toBeNull();
+      expect(
+        Number(await auraWall.getAttribute('opacity')),
+        'аура-стена не срезана до 0.3',
+      ).toBeCloseTo(0.95, 2);
+      const auraMask = diorama.getByTestId('diorama-aura-mask');
+      await expect(auraMask, 'маска ауры одна на сцену').toHaveCount(1);
+      const auraMaskId = await auraMask.getAttribute('id');
+      expect(auraMaskId, 'id маски детерминирован').toMatch(
+        /^diorama-aura-sc_/,
+      );
+      await expect(auraWall).toHaveAttribute('mask', `url(#${auraMaskId})`);
+      await expect(diorama.getByTestId('diorama-aura-gradient')).toHaveCount(
+        EXP.auraFocusTokenIds.length,
       );
       await expect(
-        cutaway.first(),
-        'стена перед токеном срезана',
-      ).toBeAttached();
+        auraMask.locator('circle[data-aura-token]'),
+        'по кругу-градиенту на каждый focused-токен',
+      ).toHaveCount(EXP.auraFocusTokenIds.length);
+      // mask только на стенах: токены, призраки и подписи не маскируются.
       expect(
-        Number(await cutaway.first().getAttribute('opacity')),
-        'opacity срезанной стены меньше 1',
-      ).toBeLessThan(1);
+        await diorama
+          .locator('[data-aura="true"]:not([data-testid="diorama-wall"])')
+          .count(),
+      ).toBe(0);
       expect(
         await diorama.locator('[data-testid="diorama-wall"]').count(),
       ).toBeGreaterThan(0);
@@ -231,7 +300,8 @@ test.describe('срез видимости и перекрытия', () => {
         expect(dioramaText, `подпись зоны «${text}»`).toContain(text);
       }
 
-      // HP/ход: кольца у всех showHp-токенов, кроме Ember hound; ход у PC.
+      // HP/ход: кольца у всех showHp-токенов, кроме Ember hound; ход у
+      // focused «Ash scout» за стеной (кольцо остаётся на токене).
       await expect(page.getByTestId('diorama-token-hp-ring')).toHaveCount(
         EXP.hpRingTokenIds.length,
       );
@@ -269,6 +339,12 @@ test.describe('срез видимости и перекрытия', () => {
           .filter({ hasText: EXP.noHpTokenLabel }),
         'showHp:false не показывает 5/10',
       ).not.toContainText('5/10');
+      await expect(
+        page
+          .getByTestId('display-stage-card')
+          .filter({ hasText: EXP.turnTokenLabel }),
+        'карточка текущего хода подсвечена',
+      ).toHaveAttribute('data-active', 'true');
       const initiative = page.getByTestId('display-initiative');
       await expect(initiative).toContainText(`Round ${EXP.round}`);
       await expect(initiative.locator('li')).toHaveCount(
@@ -301,6 +377,12 @@ test.describe('срез видимости и перекрытия', () => {
         diorama.locator('[data-testid="diorama-token"][data-occluded]'),
       ).toHaveCount(0);
       await expect(diorama.locator('[data-cutaway="true"]')).toHaveCount(0);
+      // В cinematic ТВ не передаёт фокус: ауры, маски и focused-слоя нет.
+      await expect(diorama.locator('[data-aura="true"]')).toHaveCount(0);
+      await expect(diorama.getByTestId('diorama-aura-mask')).toHaveCount(0);
+      await expect(diorama.getByTestId('diorama-aura-gradient')).toHaveCount(0);
+      expect(await diorama.getAttribute('data-focused-token-ids')).toBeNull();
+      expect(await diorama.getAttribute('data-aura-focus-ids')).toBeNull();
       await expect(
         diorama.locator(
           '[data-testid="diorama-token"][data-focused], [data-testid="diorama-token"][data-dimmed]',
@@ -309,7 +391,36 @@ test.describe('срез видимости и перекрытия', () => {
       await expect(page.getByTestId('diorama-token')).toHaveCount(
         EXP.visibleTokenIds.length,
       );
+      // «Ash scout» остаётся в objects под цельной стеной-экраном (частично
+      // скрыт): без ауры, mask и cutaway, с обычным кольцом хода.
+      await expect(
+        diorama.locator(`[data-layer="focused"] [data-token-id]`),
+        'в cinematic focused-слоя нет',
+      ).toHaveCount(0);
+      await expect(
+        diorama.locator(
+          `[data-layer="objects"] [data-token-id="${EXP.turnTokenId}"]`,
+        ),
+        'ход в cinematic остаётся в objects',
+      ).toHaveCount(1);
+      await expect(
+        diorama.locator(
+          `[data-testid="diorama-token"][data-token-id="${EXP.turnTokenId}"] [data-testid="diorama-token-turn-ring"]`,
+        ),
+        'кольцо хода не теряется',
+      ).toHaveCount(1);
       await expect(page.getByTestId('diorama-wall').first()).toBeAttached();
+      const cinematicWall = diorama.locator(
+        `[data-testid="diorama-wall"][data-wall-id="${EXP.auraWallId}:s0"]`,
+      );
+      await expect(cinematicWall).toHaveCount(1);
+      expect(await cinematicWall.getAttribute('data-aura')).toBeNull();
+      expect(await cinematicWall.getAttribute('mask')).toBeNull();
+      expect(await cinematicWall.getAttribute('data-cutaway')).toBeNull();
+      expect(
+        Number(await cinematicWall.getAttribute('opacity')),
+        'стена в cinematic цельная',
+      ).toBeCloseTo(0.95, 2);
       await expect(dioramaLabels).toHaveCount(EXP.visibleTokenIds.length);
       await expect(page.getByTestId('diorama-token-hp-ring')).toHaveCount(
         EXP.hpRingTokenIds.length,
@@ -319,7 +430,7 @@ test.describe('срез видимости и перекрытия', () => {
       await expectNoHorizontalOverflow(page);
       await screenshotPage(page, 'scene-occlusion-tv-cinematic-dark-en.png');
 
-      // Возврат в tactical: призраки и срез снова на месте.
+      // Возврат в tactical: призраки, ход-фокус и аура снова на месте.
       await toggle.click();
       await expect(screen).toHaveAttribute('data-occlusion-mode', 'tactical');
       await expect(diorama).toHaveAttribute('data-occlusion-mode', 'tactical');
@@ -327,6 +438,16 @@ test.describe('срез видимости и перекрытия', () => {
       expect(
         await page.evaluate((key) => localStorage.getItem(key), OCCLUSION_KEY),
       ).toBe('tactical');
+      await expect(diorama).toHaveAttribute(
+        'data-focused-token-ids',
+        EXP.turnTokenId,
+      );
+      await expect(
+        diorama.locator(
+          `[data-testid="diorama-wall"][data-wall-id="${EXP.auraWallId}:s0"]`,
+        ),
+      ).toHaveAttribute('data-aura', 'true');
+      await expect(diorama.getByTestId('diorama-aura-mask')).toHaveCount(1);
       await expect(page.getByTestId('diorama-token-ghost')).toHaveCount(
         EXP.dioramaGhosts.length,
       );
@@ -337,6 +458,11 @@ test.describe('срез видимости и перекрытия', () => {
       await expect(flat).toBeVisible();
       await expect(flat).toHaveAttribute('data-view', 'flat');
       await expect(flat).toHaveAttribute('data-occlusion-mode', 'tactical');
+      // Flat на ТВ не получает фокус хода: подсветка хода — только кольцом.
+      expect(
+        await flat.getAttribute('data-focused-token-ids'),
+        'flat не получает фокус хода',
+      ).toBeNull();
       await expect(screen).toHaveAttribute('data-map-view', 'flat');
       await expect(page.getByTestId('diorama-svg')).toHaveCount(0);
       await expect(

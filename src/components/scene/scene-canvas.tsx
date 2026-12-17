@@ -9,6 +9,11 @@ import {
   useSpacePan,
 } from '@/components/scene/scene-canvas-gestures';
 import {
+  handlePointList,
+  resizeHandlesFor,
+  singleResizablePrimitive,
+} from '@/components/scene/scene-canvas-handles';
+import {
   CANVAS_PADDING,
   canvasMetrics,
   cellPointFromClient,
@@ -32,6 +37,7 @@ import type {
   SceneTool,
   SceneView,
 } from '@/components/scene/scene-editor-types';
+import { SceneMarqueeRect } from '@/components/scene/scene-marquee-rect';
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
@@ -47,6 +53,7 @@ import { useTranslation } from '@/context/language-context';
 import {
   addPrimitive,
   addToken,
+  clampMarqueePoint,
   clampScenePoint,
   makeEllipse,
   makeLabel,
@@ -54,14 +61,12 @@ import {
   makePolyline,
   makeRect,
   makeToken,
-  marqueeRect,
-  marqueeSelection,
   moveToken,
   primitiveAtPoint,
   primitiveBounds,
   primitiveIdsOf,
   resizePrimitiveInGrid,
-  SCENE_CELL_PX,
+  resolveMarqueeSelection,
   SCENE_LIMITS,
   SCENE_PALETTE,
   selectionCount,
@@ -146,6 +151,12 @@ interface SceneCanvasProps {
   ) => void;
   onClearSelection?: () => void;
   onFitView?: () => void;
+  /** Новые метки: размер текста и прозрачность из второй строки тулбара. */
+  labelSize?: number;
+  labelOpacity?: number;
+  /** Новые токены: вид и размер из второй строки тулбара. */
+  tokenKind?: 'pc' | 'npc' | 'enemy';
+  tokenSize?: 1 | 2 | 3;
 }
 
 const HANDLE_TOLERANCE = 0.45;
@@ -171,6 +182,10 @@ function SceneEditCanvas({
   onOpenPanel,
   onClearSelection,
   onFitView,
+  labelSize = 1,
+  labelOpacity = 1,
+  tokenKind = 'enemy',
+  tokenSize = 1,
   portalTargetNames,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
@@ -275,27 +290,8 @@ function SceneEditCanvas({
   const selectedPrimitives = scene.primitives.filter((primitive) =>
     selectedIds.includes(primitive.id),
   );
-  const singleResizable =
-    selectedPrimitives.length === 1 &&
-    (selectedPrimitives[0].kind === 'rect' ||
-      selectedPrimitives[0].kind === 'ellipse' ||
-      selectedPrimitives[0].kind === 'label')
-      ? selectedPrimitives[0]
-      : null;
-  const resizeBounds = singleResizable
-    ? primitiveBounds(singleResizable)
-    : null;
-  const handlePoints: Record<ResizeCorner, ScenePoint> | null = resizeBounds
-    ? {
-        nw: { x: resizeBounds.x, y: resizeBounds.y },
-        ne: { x: resizeBounds.x + resizeBounds.w, y: resizeBounds.y },
-        se: {
-          x: resizeBounds.x + resizeBounds.w,
-          y: resizeBounds.y + resizeBounds.h,
-        },
-        sw: { x: resizeBounds.x, y: resizeBounds.y + resizeBounds.h },
-      }
-    : null;
+  const singleResizable = singleResizablePrimitive(selectedPrimitives);
+  const handlePoints = resizeHandlesFor(singleResizable);
 
   const finishPolygon = useCallback(
     (points: ScenePoint[] = polyPoints) => {
@@ -388,6 +384,15 @@ function SceneEditCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
     const snapped = clampScenePoint(point, scene.grid);
+    const marqueePoint = clampMarqueePoint(point, scene.grid);
+
+    if (tool === 'marquee') {
+      // «Рамка» тянется в любом месте карты, даже поверх фигур и токенов:
+      // старт под курсором, без снапа и без выбора объектов под ним.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDrag({ kind: 'marquee', start: marqueePoint, current: marqueePoint });
+      return;
+    }
 
     if (tool === 'select') {
       // Ручки масштаба проверяются раньше фигур: они поверх карты.
@@ -447,7 +452,7 @@ function SceneEditCanvas({
       // Пустое место: тянем рамку выделения, а не просто сбрасываем выбор.
       if (!event.shiftKey) onSelect(null);
       event.currentTarget.setPointerCapture(event.pointerId);
-      setDrag({ kind: 'marquee', start: snapped, current: snapped });
+      setDrag({ kind: 'marquee', start: marqueePoint, current: marqueePoint });
       contextMenu.armLongPress(event, 'empty');
       return;
     }
@@ -482,7 +487,10 @@ function SceneEditCanvas({
 
     if (tool === 'label') {
       if (scene.primitives.length >= SCENE_LIMITS.primitivesPerScene) return;
-      const primitive = makeLabel(scene.grid, snapped, t('scenes.toolLabel'));
+      const primitive = makeLabel(scene.grid, snapped, t('scenes.toolLabel'), {
+        size: labelSize,
+        opacity: labelOpacity,
+      });
       onChange(addPrimitive(scene, primitive));
       onSelect({ kind: 'primitive', ids: [primitive.id] });
       return;
@@ -491,8 +499,11 @@ function SceneEditCanvas({
     if (tool === 'token') {
       if (scene.tokens.length >= SCENE_LIMITS.tokensPerScene) return;
       const token = makeToken(scene.grid, snapped, {
-        kind: 'enemy',
+        kind: tokenKind,
+        size: tokenSize,
         label: t('scenes.toolToken'),
+        // PC без привязки к листу: ручные HP и никаких memberId/characterId.
+        showHp: tokenKind === 'pc',
       });
       onChange(addToken(scene, token));
       onSelect({ kind: 'token', id: token.id });
@@ -542,7 +553,8 @@ function SceneEditCanvas({
     }
 
     if (drag.kind === 'marquee') {
-      setDrag({ ...drag, current: clampScenePoint(point, scene.grid) });
+      // Рамка идёт от курсора: текущая точка тоже сырая, без снапа.
+      setDrag({ ...drag, current: clampMarqueePoint(point, scene.grid) });
       return;
     }
 
@@ -581,7 +593,7 @@ function SceneEditCanvas({
     setPreviewScene(addPrimitive(drag.preview, shape));
   };
 
-  const finishDrag = () => {
+  const finishDrag = (event?: React.PointerEvent<HTMLDivElement>) => {
     contextMenu.cancelLongPress();
     if (!drag) return;
     if (drag.kind === 'pan') {
@@ -590,8 +602,16 @@ function SceneEditCanvas({
       return;
     }
     if (drag.kind === 'marquee') {
-      const rect = marqueeRect(drag.start, drag.current, scene.grid);
-      onSelect(marqueeSelection(scene, rect));
+      // В «Выборе» рамка по-прежнему заменяет выделение; в «Рамке» Shift
+      // добавляет попавшее к текущему, Alt — вычитает, без них — заменяет.
+      onSelect(
+        resolveMarqueeSelection(
+          scene,
+          selection,
+          drag,
+          tool === 'marquee' ? event : undefined,
+        ),
+      );
       setDrag(null);
       return;
     }
@@ -677,11 +697,7 @@ function SceneEditCanvas({
     [memberColors, readOnly, renderModel, shown],
   );
 
-  const resizeHandlePoints = handlePoints
-    ? (Object.keys(handlePoints) as ResizeCorner[]).map(
-        (corner) => handlePoints[corner],
-      )
-    : [];
+  const resizeHandlePoints = handlePointList(handlePoints);
 
   const openGeometryEditor = useCallback(() => {
     const primitive = singleResizable;
@@ -737,6 +753,7 @@ function SceneEditCanvas({
         readOnly && !wheelZoom && 'pointer-events-none',
         (tool === 'hand' || spacePressed) &&
           (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
+        tool === 'marquee' && !spacePressed && 'cursor-crosshair',
       )}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -780,23 +797,9 @@ function SceneEditCanvas({
           hoveredTokenId={readOnly ? null : stack.hoveredTokenId}
           occlusionMode={occlusionMode}
         />
-        {drag?.kind === 'marquee'
-          ? (() => {
-              const rect = marqueeRect(drag.start, drag.current, scene.grid);
-              return (
-                <div
-                  className="border-primary bg-primary/10 pointer-events-none absolute border"
-                  style={{
-                    left: rect.x * SCENE_CELL_PX,
-                    top: rect.y * SCENE_CELL_PX,
-                    width: rect.w * SCENE_CELL_PX,
-                    height: rect.h * SCENE_CELL_PX,
-                  }}
-                  data-testid="scene-marquee"
-                />
-              );
-            })()
-          : null}
+        {drag?.kind === 'marquee' ? (
+          <SceneMarqueeRect drag={drag} grid={scene.grid} />
+        ) : null}
       </div>
       {!readOnly && overlayMetrics ? (
         <div className="pointer-events-none absolute inset-0 z-10">

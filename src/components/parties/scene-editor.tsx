@@ -6,7 +6,6 @@ import { useSearchParams } from 'next/navigation';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
-import { SCENE_VIEW_DEFAULT } from '@/components/scene/scene-editor-types';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
 import { SceneToolbar } from '@/components/scene/scene-toolbar';
 import { SceneViewer } from '@/components/scene/scene-viewer';
@@ -90,8 +89,18 @@ export function SceneEditor({
     setTool,
     activeRole,
     setActiveRole,
+    labelSize,
+    setLabelSize,
+    labelOpacity,
+    setLabelOpacity,
+    tokenKind,
+    setTokenKind,
+    tokenSize,
+    setTokenSize,
     selection,
     setSelection,
+    canSelectAll,
+    canInvertSelection,
     conflictRemote,
     setConflictRemote,
     undo,
@@ -109,6 +118,10 @@ export function SceneEditor({
     applySelectionRole,
     moveSelectionLayer,
     duplicateSelection,
+    selectAll,
+    invertSelection,
+    clearSelection,
+    resetView,
     applyBoolean,
     deleteScene,
     showActive,
@@ -118,6 +131,8 @@ export function SceneEditor({
     applyView,
     zoomBy,
   } = useSceneEditorController({ partyId, archived });
+  // `resetView` сбрасывает и зум, и панораму к дефолтному вписыванию; им же
+  // пользуются «Вписать» и «100%» в контексте инструмента «Рука».
   // Редактор и просмотрщик читают тот же локальный режим устройства, что ТВ
   // и игрок: отдельной кнопки в редакторе нет, по умолчанию он тактический.
   const { mode: occlusionMode } = useOcclusionMode();
@@ -423,8 +438,15 @@ export function SceneEditor({
             <SceneToolbar
               tool={tool}
               role={activeRole}
+              selection={selection}
+              canSelectAll={canSelectAll}
+              canInvertSelection={canInvertSelection}
               onToolChange={setTool}
               onRoleChange={setActiveRole}
+              onSelectAll={selectAll}
+              onInvertSelection={invertSelection}
+              onClearSelection={clearSelection}
+              onDeleteSelection={deleteSelection}
               canUndo={undo.length > 0}
               canRedo={redo.length > 0}
               onUndo={undoEdit}
@@ -432,7 +454,17 @@ export function SceneEditor({
               zoom={view.zoom}
               onZoomIn={() => zoomBy(1.25)}
               onZoomOut={() => zoomBy(1 / 1.25)}
-              onZoomFit={() => applyView(SCENE_VIEW_DEFAULT)}
+              onZoomFit={resetView}
+              onZoomReset={resetView}
+              labelSize={labelSize}
+              onLabelSizeChange={setLabelSize}
+              labelOpacity={labelOpacity}
+              onLabelOpacityChange={setLabelOpacity}
+              tokenKind={tokenKind}
+              onTokenKindChange={setTokenKind}
+              tokenSize={tokenSize}
+              onTokenSizeChange={setTokenSize}
+              readOnly={readOnly}
             />
             <div className="border-border bg-card relative min-h-0 flex-1 overflow-hidden rounded-lg border p-2">
               {sceneLoading || !scene ? (
@@ -446,6 +478,10 @@ export function SceneEditor({
                   role={activeRole}
                   selection={selection}
                   view={view}
+                  labelSize={labelSize}
+                  labelOpacity={labelOpacity}
+                  tokenKind={tokenKind}
+                  tokenSize={tokenSize}
                   onChange={mutate}
                   onSelect={setSelection}
                   onViewChange={applyView}
@@ -456,8 +492,8 @@ export function SceneEditor({
                   onMoveSelectionLayer={moveSelectionLayer}
                   onApplySelectionRole={applySelectionRole}
                   onOpenPanel={openPanel}
-                  onClearSelection={() => setSelection(null)}
-                  onFitView={() => applyView(SCENE_VIEW_DEFAULT)}
+                  onClearSelection={clearSelection}
+                  onFitView={resetView}
                   portalTargetNames={portalTargetNames}
                 />
               )}

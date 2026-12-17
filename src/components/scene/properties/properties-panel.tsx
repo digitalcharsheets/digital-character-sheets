@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import { Copy, Trash2 } from 'lucide-react';
 
 import {
@@ -21,6 +23,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import {
+  isClosedPrimitive,
   primitiveIdsOf,
   reorderPrimitive,
   SCENE_LIMITS,
@@ -51,6 +54,11 @@ import {
  * только счётчик; drag вершин — этап инструментов). Слои — порядком в массиве.
  */
 
+import {
+  BooleanPreview,
+  computeBooleanResult,
+  isEmptyBooleanResult,
+} from './boolean-preview';
 import {
   GeometryGrid,
   KIND_LABELS,
@@ -86,7 +94,7 @@ export function ScenePropertiesPanel({
   roster: SceneRosterEntry[];
   onSceneChange: (scene: SceneRecord) => void;
   onDeleteSelection: () => void;
-  onBoolean: (kind: 'merge' | 'subtract') => void;
+  onBoolean: (kind: 'merge' | 'subtract', baseId?: string) => void;
   canBoolean: boolean;
   onDuplicate: () => void;
   onApplyRole: (role: ScenePrimitiveRole) => void;
@@ -108,6 +116,34 @@ export function ScenePropertiesPanel({
   const selectedPrimitive =
     selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
   const multipleSelected = selectionCount(selection) > 1;
+
+  // База вычитания: выбор живёт в state и привязан к ключу сцены и набора
+  // выбранных фигур. Смена выделения или сцены меняет ключ, поэтому база
+  // сама возвращается к нижней выбранной без эффекта и лишнего рендера.
+  const [baseChoice, setBaseChoice] = useState<{
+    selectionKey: string;
+    id: string;
+  } | null>(null);
+  const closedSelected = selectedPrimitives.filter(isClosedPrimitive);
+  const closedIds = closedSelected.map((primitive) => primitive.id);
+  // В ключе — все выбранные фигуры, включая линии/подписи: добавление
+  // незамкнутой фигуры тоже меняет выделение и сбрасывает базу.
+  const booleanSelectionKey = `${scene.id}:${selectedPrimitives
+    .map((primitive) => primitive.id)
+    .join(',')}`;
+  const chosenBase =
+    baseChoice?.selectionKey === booleanSelectionKey
+      ? closedSelected.find((primitive) => primitive.id === baseChoice.id)
+      : undefined;
+  const basePrimitive = chosenBase ?? closedSelected[0] ?? null;
+  const baseId = basePrimitive?.id ?? '';
+  const subtractEmpty =
+    selectedPrimitives.length > 1 && canBoolean
+      ? isEmptyBooleanResult(
+          scene,
+          computeBooleanResult(scene, 'subtract', baseId, closedIds),
+        )
+      : true;
 
   const characterHref =
     selectedToken?.characterId && selectedToken.memberId
@@ -217,26 +253,110 @@ export function ScenePropertiesPanel({
           ) : null}
 
           {selectedPrimitives.length > 1 ? (
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={readOnly || !canBoolean}
-                onClick={() => onBoolean('merge')}
-              >
-                {t('scenes.merge')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={readOnly || !canBoolean}
-                onClick={() => onBoolean('subtract')}
-              >
-                {t('scenes.subtract')}
-              </Button>
-            </div>
+            canBoolean ? (
+              <div className="space-y-2" data-testid="boolean-controls">
+                <div className="space-y-1">
+                  <Label>{t('scenes.booleanBase')}</Label>
+                  <div
+                    role="group"
+                    aria-label={t('scenes.booleanBase')}
+                    data-testid="boolean-base"
+                    className="flex flex-wrap gap-1"
+                  >
+                    {closedSelected.map((primitive, index) => {
+                      const isBase = primitive.id === baseId;
+                      return (
+                        <Button
+                          key={primitive.id}
+                          type="button"
+                          size="sm"
+                          variant={isBase ? 'default' : 'outline'}
+                          aria-pressed={isBase}
+                          disabled={readOnly}
+                          data-testid="boolean-base-option"
+                          data-base-id={primitive.id}
+                          onClick={() =>
+                            setBaseChoice({
+                              selectionKey: booleanSelectionKey,
+                              id: primitive.id,
+                            })
+                          }
+                        >
+                          {index + 1}. {t(KIND_LABELS[primitive.kind])} ·{' '}
+                          {t(ROLE_LABELS[primitive.role])}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <BooleanPreview
+                      scene={scene}
+                      kind="merge"
+                      baseId={baseId}
+                      selectedIds={closedIds}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      disabled={readOnly}
+                      data-testid="boolean-apply-merge"
+                      onClick={() => onBoolean('merge', baseId)}
+                    >
+                      {t('scenes.merge')}
+                    </Button>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <BooleanPreview
+                      scene={scene}
+                      kind="subtract"
+                      baseId={baseId}
+                      selectedIds={closedIds}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      disabled={readOnly || subtractEmpty}
+                      data-testid="boolean-apply-subtract"
+                      onClick={() => onBoolean('subtract', baseId)}
+                    >
+                      {t('scenes.subtract')}
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  {t('scenes.booleanBaseHint')}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly || !canBoolean}
+                  data-testid="boolean-apply-merge"
+                  onClick={() => onBoolean('merge')}
+                >
+                  {t('scenes.merge')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly || !canBoolean}
+                  data-testid="boolean-apply-subtract"
+                  onClick={() => onBoolean('subtract')}
+                >
+                  {t('scenes.subtract')}
+                </Button>
+              </div>
+            )
           ) : null}
 
           <div className="flex flex-wrap gap-1.5">
@@ -261,7 +381,7 @@ export function ScenePropertiesPanel({
               {t('scenes.deleteSelection')}
             </Button>
           </div>
-          {selectedPrimitives.length > 1 ? (
+          {selectedPrimitives.length > 1 && !canBoolean ? (
             <p className="text-muted-foreground text-xs">
               {t('scenes.booleanHint')}
             </p>

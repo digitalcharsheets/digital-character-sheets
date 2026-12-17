@@ -189,16 +189,13 @@ const SAME_VALUE_ALLOWED = new Set([
   'games.generated.dnd.name',
   'games.generated.darkHeresy.name',
   'admin.siteTitlePlaceholder',
-  // Ступени тренировки записываются одинаково в обеих локалях.
   'dh1.excel.plus10',
   'dh1.excel.plus20',
   'dh2.excel.plus10',
   'dh2.excel.plus20',
   'dh2.excel.plus30',
   'auth.passwordPlaceholder',
-  // Сочетание клавиш одинаково в обеих локалях.
   'scenes.saveShortcut',
-  // Оси координат и размер 3×3 не переводятся.
   'scenes.geometry.x',
   'scenes.geometry.y',
   'scenes.size3',
@@ -383,7 +380,13 @@ describe('переводы: целостность словарей', () => {
   it('в ru нет непереведённых значений, совпадающих с en', () => {
     const untranslated = Object.entries(ru)
       .filter(
-        ([key, value]) => value === en[key] && !SAME_VALUE_ALLOWED.has(key),
+        ([key, value]) =>
+          value === en[key] &&
+          !SAME_VALUE_ALLOWED.has(key) &&
+          // S/M/L, проценты и стрелка маршрута одинаковы в RU/EN.
+          !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomReset|portalRoute)$/u.test(
+            key,
+          ),
       )
       .map(([key]) => key)
       .sort();

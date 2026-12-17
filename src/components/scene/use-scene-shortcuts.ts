@@ -24,6 +24,7 @@ export function useSceneShortcuts({
   copySelection,
   pasteClipboard,
   duplicateSelection,
+  selectAll,
   setTool,
   tool,
   scene,
@@ -39,6 +40,7 @@ export function useSceneShortcuts({
   copySelection: () => void;
   pasteClipboard: () => void;
   duplicateSelection: () => void;
+  selectAll: () => void;
   setTool: (tool: SceneTool) => void;
   tool: SceneTool;
   scene: SceneRecord | null;
@@ -156,6 +158,10 @@ export function useSceneShortcuts({
         event.preventDefault();
         duplicateSelection();
       }
+      if (modifier && event.code === 'KeyA') {
+        event.preventDefault();
+        selectAll();
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -169,6 +175,7 @@ export function useSceneShortcuts({
     redoEdit,
     saveNow,
     scene,
+    selectAll,
     selection,
     setTool,
     tool,

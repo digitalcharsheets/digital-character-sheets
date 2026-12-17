@@ -27,7 +27,13 @@ import {
   type SceneTokenKind,
 } from '@/lib/scene';
 
-import { fieldsetKey, OpacityField, rosterOptions } from './fields';
+import {
+  fieldsetKey,
+  linkableRosterOptions,
+  occupiedPcSheetIds,
+  OpacityField,
+  rosterOptions,
+} from './fields';
 import { TokenVitalsFields } from './token-vitals';
 
 /**
@@ -59,6 +65,34 @@ export function SceneTokenPropertiesPanel({
     token.characterId && token.memberId
       ? `/tables/${partyId}/character/${token.memberId}/${token.characterId}`
       : null;
+  // Один лист — один связанный PC-токен: занятые другим PC листы скрыты из
+  // вариантов, а текущая (унаследованная) привязка к занятому листу
+  // показывается с подсказкой, чтобы её можно было снять или сменить.
+  const linkOptions = linkableRosterOptions(
+    roster,
+    selectedToken.kind,
+    scene,
+    selectedToken.id,
+  );
+  const rosterLinkOptions = rosterOptions(roster, selectedToken.kind);
+  const linkedEntry = selectedToken.characterId
+    ? rosterLinkOptions.find(
+        (item) => item.characterId === selectedToken.characterId,
+      )
+    : undefined;
+  const linkedSheetBusy =
+    selectedToken.kind === 'pc' &&
+    selectedToken.characterId !== undefined &&
+    occupiedPcSheetIds(scene, selectedToken.id).has(selectedToken.characterId);
+  const linkedSheetName =
+    linkedEntry?.characterName ?? selectedToken.characterId;
+  const linkValue = selectedToken.characterId
+    ? selectedToken.memberId
+      ? fieldsetKey(selectedToken.memberId, selectedToken.characterId)
+      : linkedEntry
+        ? fieldsetKey(linkedEntry.memberId, linkedEntry.characterId)
+        : 'none'
+    : 'none';
 
   return (
     <div className="mt-2 space-y-2">
@@ -161,23 +195,7 @@ export function SceneTokenPropertiesPanel({
       <div className="space-y-1">
         <Label>{t('scenes.linkCharacter')}</Label>
         <Select
-          value={
-            selectedToken.characterId
-              ? selectedToken.memberId
-                ? fieldsetKey(selectedToken.memberId, selectedToken.characterId)
-                : (() => {
-                    const linked = rosterOptions(
-                      roster,
-                      selectedToken.kind,
-                    ).find(
-                      (item) => item.characterId === selectedToken.characterId,
-                    );
-                    return linked
-                      ? fieldsetKey(linked.memberId, linked.characterId)
-                      : 'none';
-                  })()
-              : 'none'
-          }
+          value={linkValue}
           disabled={readOnly}
           onValueChange={(value) => {
             if (value === 'none') {
@@ -189,28 +207,36 @@ export function SceneTokenPropertiesPanel({
               return;
             }
             const [memberId, characterId] = value.split(':');
-            const entry = rosterOptions(roster, selectedToken.kind).find(
+            const entry = linkOptions.find(
               (item) =>
                 item.memberId === memberId && item.characterId === characterId,
             );
+            // Занятый другим PC лист не входит в linkOptions: даже если
+            // значение пришло не из списка, дубль связи не создаём.
+            if (!entry) return;
             onSceneChange(
               linkTokenToSheet(scene, selectedToken.id, {
                 kind: selectedToken.kind,
                 memberId,
                 characterId,
-                ...(entry?.characterName
+                ...(entry.characterName
                   ? { characterName: entry.characterName }
                   : {}),
               }),
             );
           }}
         >
-          <SelectTrigger aria-label={t('scenes.linkCharacter')}>
-            <SelectValue />
+          <SelectTrigger
+            aria-label={t('scenes.linkCharacter')}
+            aria-describedby={linkedSheetBusy ? 'token-link-busy' : undefined}
+          >
+            <SelectValue>
+              {linkedSheetBusy ? linkedSheetName : undefined}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{t('scenes.linkNone')}</SelectItem>
-            {rosterOptions(roster, selectedToken.kind).map((entry) => (
+            {linkOptions.map((entry) => (
               <SelectItem
                 key={fieldsetKey(entry.memberId, entry.characterId)}
                 value={fieldsetKey(entry.memberId, entry.characterId)}
@@ -220,6 +246,15 @@ export function SceneTokenPropertiesPanel({
             ))}
           </SelectContent>
         </Select>
+        {linkedSheetBusy ? (
+          <p
+            id="token-link-busy"
+            data-testid="token-link-busy"
+            className="text-destructive text-xs"
+          >
+            {t('scenes.linkSheetBusy')}
+          </p>
+        ) : null}
       </div>
 
       {characterHref ? (

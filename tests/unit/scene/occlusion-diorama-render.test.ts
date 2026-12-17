@@ -18,10 +18,11 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
  * ─── LANDMARK: DIORAMA OCCLUSION RENDER ───────────────────────────────────
- * Разметка Fallout-среза (D68): cutaway стен, призраки перекрытых токенов,
- * поднятый focused-токен, притушенные передние и подписи с выносками.
- * Считаем именно контрактные testid/атрибуты, на которые опираются visual и
- * фикстура: ghost не получает `data-token-id`, focused не дублируется.
+ * Разметка Fallout-среза: авто-cutaway стен и призраки перекрытых токенов,
+ * поднятый focused-токен, притушенные передние, аура-маска вокруг focused
+ * вместо cutaway 0.12 и подписи с выносками. Считаем именно контрактные
+ * testid/атрибуты, на которые опираются visual и фикстура: ghost не получает
+ * `data-token-id`, focused не дублируется, mask висит только на стенах.
  */
 
 const WALL_RECT: ScenePrimitive = {
@@ -154,6 +155,10 @@ describe('DioramaSvg: tactical — cutaway, призраки и перекрыт
     }
     expect(count(markup, /data-testid="diorama-token-hp-ring"/g)).toBe(1);
     expect(count(markup, /data-testid="diorama-token-turn-ring"/g)).toBe(1);
+    // Без фокуса ауры и маски нет: разметка совпадает с авто-режимом.
+    expect(markup).not.toContain('data-aura');
+    expect(markup).not.toContain('diorama-aura-mask');
+    expect(markup).not.toContain('mask="url(');
     // Слои: objects → ghosts → focused → labels.
     expect(markup.indexOf('data-layer="ghosts"')).toBeGreaterThan(
       markup.indexOf('data-layer="objects"'),
@@ -212,18 +217,19 @@ describe('DioramaSvg: tactical — cutaway, призраки и перекрыт
   });
 });
 
-describe('DioramaSvg: focused — подъём, притухание и cutaway 0.12', () => {
+describe('DioramaSvg: focused — подъём, притухание и аура вместо cutaway 0.12', () => {
   const tokens = [
     token({ id: 'tk_a', label: 'A', x: 5, y: 4 }),
     token({ id: 'tk_b', label: 'B', x: 5, y: 4.5 }),
   ];
 
-  it('focused-токен рисуется один раз в верхнем слое; стена вокруг него 0.12; передний тускнеет', () => {
+  it('focused рисуется один раз в верхнем слое; передний тускнеет и остаётся ghost; стена — auto 0.3 + аура, не 0.12', () => {
     const markup = render(model(tokens, [WALL_RECT]), {
       focusTokenIds: ['tk_a'],
       turnTokenId: 'tk_a',
     });
     expect(markup).toContain('data-focused-token-ids="tk_a"');
+    expect(markup).toContain('data-aura-focus-ids="tk_a"');
     expect(count(markup, /data-token-id=/g)).toBe(2);
     expect(count(markup, /data-testid="diorama-token"/g)).toBe(2);
     const focused = layer(markup, 'focused');
@@ -238,23 +244,31 @@ describe('DioramaSvg: focused — подъём, притухание и cutaway 
     // Передний tk_b перекрывает focused-карточку → dim 0.55 и остаётся
     // призраком (он сам за стеной) в tactical.
     expect(markup).toMatch(
-      /data-token-id="tk_b"[^>]*data-dimmed="true"[^>]*opacity="0\.55"/,
+      /data-token-id="tk_b"[^>]*data-dimmed="true"[^>]*data-occluded="wall"[^>]*opacity="0\.55"/,
     );
     expect(ghostReasonOf(markup, 'tk_b')).toBe('wall');
+    expect(count(markup, /data-testid="diorama-token-ghost"/g)).toBe(1);
 
-    // Стена над focused срезана сильнее (0.12), перекрывающая только tk_b — 0.3.
-    expect(markup).toMatch(
-      /data-wall-id="sp_wall:s0" data-cutaway="true"[^>]*opacity="0\.12"/,
-    );
-    expect(markup).toMatch(
-      /data-wall-id="sp_wall:s2" data-cutaway="true"[^>]*opacity="0\.3"/,
-    );
+    // s0/s2 закрывают не-focused tk_b → одновременно auto-cutaway (0.3) и
+    // аура-маска; прежнего focused-cutaway 0.12 больше нет.
+    for (const id of ['sp_wall:s0', 'sp_wall:s2']) {
+      expect(markup).toMatch(
+        new RegExp(
+          `data-wall-id="${id}" data-cutaway="true" data-cutaway-kind="auto" data-aura="true" data-aura-for="tk_a" mask="url\\(#diorama-aura-sc_AAAAAAAAAA\\)"[^>]*opacity="0\\.3"`,
+        ),
+      );
+    }
+    expect(markup).not.toContain('opacity="0.12"');
+    expect(markup).not.toContain('data-cutaway-kind="focus"');
   });
 
-  it('hovered поднимает токен так же, как focusTokenIds', () => {
+  it('hovered поднимает токен так же, как focusTokenIds; без стен ауры нет', () => {
     const scene = model(PAIR_NAMES.map((item) => token(item)));
     const markup = render(scene, { hoveredTokenId: 'tk_b' });
     expect(markup).toContain('data-focused-token-ids="tk_b"');
+    expect(markup).not.toContain('data-aura-focus-ids');
+    expect(markup).not.toContain('diorama-aura-mask');
+    expect(markup).not.toContain('data-aura=');
     const focused = layer(markup, 'focused');
     expect(focused).toMatch(
       /data-testid="diorama-token" data-token-id="tk_b"[^>]*data-focused="true"/,
@@ -265,13 +279,13 @@ describe('DioramaSvg: focused — подъём, притухание и cutaway 
   });
 });
 
-describe('DioramaSvg: cinematic — без фокуса всё цельное, с фокусом только focused-логика', () => {
+describe('DioramaSvg: cinematic — без фокуса всё цельное, с фокусом только focused-логика и аура', () => {
   const tokens = [
     token({ id: 'tk_a', label: 'A', x: 5, y: 4 }),
     token({ id: 'tk_b', label: 'B', x: 5, y: 4.5 }),
   ];
 
-  it('cinematic без фокуса: нет ghost, cutaway и occluded/dim/focused', () => {
+  it('cinematic без фокуса: нет ghost, cutaway, ауры и occluded/dim/focused', () => {
     const markup = render(model(tokens, [WALL_RECT]), {
       occlusionMode: 'cinematic',
     });
@@ -280,23 +294,35 @@ describe('DioramaSvg: cinematic — без фокуса всё цельное, �
     expect(markup).not.toContain('data-occluded=');
     expect(markup).not.toContain('data-dimmed=');
     expect(markup).not.toContain('data-focused=');
+    expect(markup).not.toContain('data-aura=');
+    expect(markup).not.toContain('data-aura-focus-ids');
+    expect(markup).not.toContain('data-focused-token-ids');
+    expect(markup).not.toContain('diorama-aura-mask');
+    expect(markup).not.toContain('mask="url(');
     // Стена остаётся цельной: opacity исходная (1), не 0.3/0.12.
     expect(markup).toMatch(/data-wall-id="sp_wall:s0"[^>]*opacity="1"/);
     expect(count(markup, /data-testid="diorama-token"/g)).toBe(2);
   });
 
-  it('cinematic с фокусом: срезается только стена focused, передний тускнеет, ghost нет', () => {
+  it('cinematic с фокусом: стены цельные + аура, передний тускнеет, ghost и cutaway нет', () => {
     const markup = render(model(tokens, [WALL_RECT]), {
       occlusionMode: 'cinematic',
       focusTokenIds: ['tk_a'],
     });
     expect(count(markup, /data-testid="diorama-token-ghost"/g)).toBe(0);
     expect(markup).not.toContain('data-occluded=');
-    expect(markup).toMatch(
-      /data-wall-id="sp_wall:s0" data-cutaway="true"[^>]*opacity="0\.12"/,
-    );
-    // s2 перекрывает только не-focused tk_b — в cinematic не срезается.
-    expect(markup).toMatch(/data-wall-id="sp_wall:s2"[^>]*opacity="1"/);
+    expect(markup).not.toContain('data-cutaway=');
+    expect(markup).toContain('data-focused-token-ids="tk_a"');
+    expect(markup).toContain('data-aura-focus-ids="tk_a"');
+    expect(count(markup, /data-testid="diorama-aura-mask"/g)).toBe(1);
+    // s0 и s2 рисуются после focused → аура; авто-среза в cinematic нет.
+    for (const id of ['sp_wall:s0', 'sp_wall:s2']) {
+      expect(markup).toMatch(
+        new RegExp(
+          `data-wall-id="${id}" data-aura="true" data-aura-for="tk_a" mask="url\\(#diorama-aura-sc_AAAAAAAAAA\\)"[^>]*opacity="1"`,
+        ),
+      );
+    }
     expect(markup).toMatch(
       /data-token-id="tk_b"[^>]*data-dimmed="true"[^>]*opacity="0\.55"/,
     );

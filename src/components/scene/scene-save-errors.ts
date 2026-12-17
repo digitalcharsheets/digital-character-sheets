@@ -59,8 +59,10 @@ export function sceneSaveBlockReason(
   try {
     // Тот же разбор, что и на сервере при записи, но без сверки состава
     // стола и с мягкой геометрией: legacy-координаты существующих сцен сервер
-    // допускает через `legacy`, а клиент не должен быть строже него.
-    parseSceneValue(scene, null, false, { lenientGeometry: true });
+    // допускает через `legacy`, а клиент не должен быть строже него. Признак
+    // записи (`strictMembership`) включает правила, которых нет при чтении
+    // старой сцены с диска, например уникальность связанного PC-листа.
+    parseSceneValue(scene, null, true, { lenientGeometry: true });
   } catch {
     return 'invalid_scene';
   }

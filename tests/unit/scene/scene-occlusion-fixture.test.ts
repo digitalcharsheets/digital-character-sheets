@@ -335,13 +335,17 @@ describe('фикстура «Twilight wharf»: токены, HP и инициа�
     expect(hpIds.slice(0, -1)).toEqual(OCCLUSION_EXPECTED.hpRingTokenIds);
   });
 
-  it('инициатива: ход у PC; скрытый наблюдатель есть в записи, но не на ТВ', () => {
+  it('инициатива: ход у «Ash scout» за стеной; скрытый наблюдатель есть в записи, но не на ТВ', () => {
     const initiative = parsed.initiative!;
     expect(initiative).toMatchObject({
       enabled: true,
       round: OCCLUSION_EXPECTED.round,
       turnTokenId: OCCLUSION_EXPECTED.turnTokenId,
     });
+    // Ход — именно токен за стеной: его фокус на ТВ даёт ауру стене-экрану.
+    expect(
+      parsed.tokens.find((token) => token.id === initiative.turnTokenId)?.label,
+    ).toBe(OCCLUSION_EXPECTED.turnTokenLabel);
     expect(initiative.entries).toHaveLength(parsed.tokens.length);
     const tokenIds = new Set(parsed.tokens.map((token) => token.id));
     for (const entry of initiative.entries) {
@@ -372,16 +376,18 @@ describe('фикстура «Twilight wharf»: токены, HP и инициа�
         .filter((token) => token.kind !== 'pc')
         .map((token) => token.label),
     ).toEqual(OCCLUSION_EXPECTED.stageCardLabels);
-    // Призраки диорамы ссылаются на реальные токены сцены; стек и коллизия
-    // подписей — одна и та же перекрывающаяся пара.
+    // Призраки диорамы на ТВ ссылаются на реальные токены сцены: focused
+    // «Ash scout» (ход) не призрак, призрак только у заднего токена стопки;
+    // стек и коллизия подписей — одна и та же перекрывающаяся пара.
     expect(OCCLUSION_EXPECTED.dioramaGhosts).toEqual([
-      { tokenId: TK.behindWall, reason: 'wall' },
       { tokenId: TK.overlapBack, reason: 'token' },
     ]);
-    expect(OCCLUSION_EXPECTED.dioramaGhostTokenIds).toEqual([
-      TK.behindWall,
-      TK.overlapBack,
-    ]);
+    expect(OCCLUSION_EXPECTED.dioramaGhostTokenIds).toEqual([TK.overlapBack]);
+    // Текущий ход — токен за стеной; подпись хода совпадает с его меткой.
+    expect(OCCLUSION_EXPECTED.turnTokenId).toBe(TK.behindWall);
+    expect(OCCLUSION_EXPECTED.turnTokenLabel).toBe(
+      visible.find((token) => token.id === TK.behindWall)?.label,
+    );
     expect(OCCLUSION_EXPECTED.overlapStackFrontFirst).toEqual([
       TK.overlapFront,
       TK.overlapBack,

@@ -15,13 +15,24 @@ import { withChildren } from '@tests/support/sdk-dom';
 /**
  * ─── LANDMARK: DISPLAY SCREEN OCCLUSION ───────────────────────────────────
  * ТВ читает локальный режим перекрытий, ставит `data-occlusion-mode` на
- * корень и передаёт режим в DioramaSvg/SceneSvg. Переключатель есть только
+ * корень и передаёт режим в DioramaSvg/SceneSvg. Текущий ход — единственный
+ * источник фокуса на ТВ: в tactical он уходит в диораму как `focusTokenIds`
+ * (аура вокруг токена), в cinematic не передаётся. Переключатель есть только
  * на ТВ-ширине; на планшете остаётся плоская карта и тактический режим.
  */
 
 const captured = vi.hoisted(() => ({
-  diorama: null as { occlusionMode?: string } | null,
-  flat: null as { occlusionMode?: string; view?: string } | null,
+  diorama: null as {
+    occlusionMode?: string;
+    focusTokenIds?: readonly string[];
+    turnTokenId?: string | null;
+  } | null,
+  flat: null as {
+    occlusionMode?: string;
+    view?: string;
+    focusTokenIds?: readonly string[];
+    turnTokenId?: string | null;
+  } | null,
 }));
 
 vi.mock('next/link', async () => {
@@ -32,8 +43,16 @@ vi.mock('next/link', async () => {
 vi.mock('@/components/scene/diorama-svg', async () => {
   const { createElement: h } = await import('react');
   return {
-    DioramaSvg: (props: { occlusionMode?: string }) => {
-      captured.diorama = { occlusionMode: props.occlusionMode };
+    DioramaSvg: (props: {
+      occlusionMode?: string;
+      focusTokenIds?: readonly string[];
+      turnTokenId?: string | null;
+    }) => {
+      captured.diorama = {
+        occlusionMode: props.occlusionMode,
+        focusTokenIds: props.focusTokenIds,
+        turnTokenId: props.turnTokenId,
+      };
       return h('div', {
         'data-testid': 'diorama-svg-mock',
         'data-occlusion-mode': props.occlusionMode ?? '',
@@ -45,8 +64,18 @@ vi.mock('@/components/scene/diorama-svg', async () => {
 vi.mock('@/components/scene/scene-svg', async () => {
   const { createElement: h } = await import('react');
   return {
-    SceneSvg: (props: { occlusionMode?: string; view?: string }) => {
-      captured.flat = { occlusionMode: props.occlusionMode, view: props.view };
+    SceneSvg: (props: {
+      occlusionMode?: string;
+      view?: string;
+      focusTokenIds?: readonly string[];
+      turnTokenId?: string | null;
+    }) => {
+      captured.flat = {
+        occlusionMode: props.occlusionMode,
+        view: props.view,
+        focusTokenIds: props.focusTokenIds,
+        turnTokenId: props.turnTokenId,
+      };
       return h('div', {
         'data-testid': 'scene-svg-mock',
         'data-occlusion-mode': props.occlusionMode ?? '',
@@ -107,7 +136,11 @@ const PAYLOAD: DisplayPayload = {
     ],
   },
   partyCards: [],
-  initiative: null,
+  initiative: {
+    round: 2,
+    turnTokenId: 'tk_tv',
+    entries: [{ tokenId: 'tk_tv', value: 12 }],
+  },
   view: null,
 };
 
@@ -119,22 +152,24 @@ function setWidth(width: number) {
   });
 }
 
-function renderScreen() {
-  render(
-    createElement(
-      LanguageProvider,
-      withChildren(
-        {
-          initialLanguage: 'en' as const,
-          initialMessages: enTranslations,
-        },
-        createElement(DisplayScreen, {
-          token: 'ABCD-EFGH-JKMN-PQRS',
-          initialPayload: PAYLOAD,
-        }),
-      ),
+function screenElement(payload: DisplayPayload = PAYLOAD) {
+  return createElement(
+    LanguageProvider,
+    withChildren(
+      {
+        initialLanguage: 'en' as const,
+        initialMessages: enTranslations,
+      },
+      createElement(DisplayScreen, {
+        token: 'ABCD-EFGH-JKMN-PQRS',
+        initialPayload: payload,
+      }),
     ),
   );
+}
+
+function renderScreen(payload: DisplayPayload = PAYLOAD) {
+  return render(screenElement(payload));
 }
 
 beforeEach(() => {
@@ -169,6 +204,9 @@ describe('DisplayScreen: режим перекрытий на ТВ', () => {
         .getAttribute('aria-pressed'),
     ).toBe('false');
     expect(captured.diorama?.occlusionMode).toBe('tactical');
+    // Текущий ход — единственный фокус на ТВ: в tactical он уходит в диораму.
+    expect(captured.diorama?.turnTokenId).toBe('tk_tv');
+    expect(captured.diorama?.focusTokenIds).toEqual(['tk_tv']);
   });
 
   it('переключатель меняет режим на корне, в диораме и в flat/skew', () => {
@@ -184,6 +222,8 @@ describe('DisplayScreen: режим перекрытий на ТВ', () => {
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(captured.diorama?.occlusionMode).toBe('cinematic');
+    // Cinematic на ТВ без фокуса: стены остаются целыми.
+    expect(captured.diorama?.focusTokenIds).toEqual([]);
     expect(window.localStorage.getItem(OCCLUSION_STORAGE_KEY)).toBe(
       'cinematic',
     );
@@ -191,16 +231,25 @@ describe('DisplayScreen: режим перекрытий на ТВ', () => {
     fireEvent.click(screen.getByTestId('display-view-flat'));
     expect(captured.flat?.view).toBe('flat');
     expect(captured.flat?.occlusionMode).toBe('cinematic');
+    // Flat/skew фокус не получают: на ТВ нет hover/выделения.
+    expect(captured.flat?.focusTokenIds).toBeUndefined();
+    expect(captured.flat?.turnTokenId).toBe('tk_tv');
 
     fireEvent.click(screen.getByTestId('display-view-skew'));
     expect(captured.flat?.view).toBe('skew');
     expect(captured.flat?.occlusionMode).toBe('cinematic');
+    expect(captured.flat?.focusTokenIds).toBeUndefined();
 
     fireEvent.click(screen.getByTestId('display-occlusion-toggle'));
     expect(
       screen.getByTestId('display-screen').getAttribute('data-occlusion-mode'),
     ).toBe('tactical');
     expect(captured.flat?.occlusionMode).toBe('tactical');
+
+    // Возврат в диораму: текущий ход снова становится фокусом.
+    fireEvent.click(screen.getByTestId('display-view-diorama'));
+    expect(captured.diorama?.occlusionMode).toBe('tactical');
+    expect(captured.diorama?.focusTokenIds).toEqual(['tk_tv']);
   });
 
   it('сохранённый cinematic применяется после монтирования', () => {
@@ -217,6 +266,29 @@ describe('DisplayScreen: режим перекрытий на ТВ', () => {
     expect(captured, 'диорама получила режим').toMatchObject({
       diorama: { occlusionMode: 'cinematic' },
     });
+    expect(captured.diorama?.focusTokenIds).toEqual([]);
+  });
+
+  it('без текущего хода фокус пуст: аура не включается', () => {
+    renderScreen({ ...PAYLOAD, initiative: null });
+    expect(captured.diorama?.occlusionMode).toBe('tactical');
+    expect(captured.diorama?.turnTokenId).toBeNull();
+    expect(captured.diorama?.focusTokenIds).toEqual([]);
+  });
+
+  it('focusTokenIds мемоизирован: повторный рендер не ломает React.memo диорамы', () => {
+    const view = renderScreen();
+    const first = captured.diorama?.focusTokenIds;
+    expect(first).toEqual(['tk_tv']);
+    // Тот же массив на повторном рендере (опрос/пульс), иначе memo диорамы
+    // пересобирал бы проекцию на каждом тике.
+    view.rerender(screenElement());
+    expect(captured.diorama?.focusTokenIds).toBe(first);
+    // Смена режима снимает фокус, возврат tactical — снова отдаёт ход.
+    fireEvent.click(screen.getByTestId('display-occlusion-toggle'));
+    expect(captured.diorama?.focusTokenIds).toEqual([]);
+    fireEvent.click(screen.getByTestId('display-occlusion-toggle'));
+    expect(captured.diorama?.focusTokenIds).toEqual(['tk_tv']);
   });
 });
 
@@ -231,5 +303,7 @@ describe('DisplayScreen: планшет без переключателя', () =
     ).toBe('tactical');
     expect(captured.flat?.view).toBe('flat');
     expect(captured.flat?.occlusionMode).toBe('tactical');
+    // На планшете диорамы нет, фокус в flat не передаётся.
+    expect(captured.flat?.focusTokenIds).toBeUndefined();
   });
 });
