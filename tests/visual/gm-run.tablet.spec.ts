@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+import {
+  CORRIDOR_EXPECTED,
+  HALL_EXPECTED,
+} from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import {
   clickCanvasToken,
@@ -23,7 +27,8 @@ import {
  * сцен полосой сверху, карта и панель токенов 340 px рядом, полный набор
  * live-действий (выбор, HP, undo, drag, PC из ростера, портал) и переход в
  * редактор. У проекта `tablet` свой стол `visual-run`, поэтому мутации и
- * снимки не пересекаются с desktop/mobile.
+ * снимки не пересекаются с desktop/mobile. В зале пять токенов (скрытый шаман
+ * среди них), в коридоре — видимый враг и скрытый послушник.
  */
 test.describe('экран ведения (планшет)', () => {
   test('tablet: полный экран ведения', async ({ page, context }) => {
@@ -155,7 +160,9 @@ test.describe('экран ведения (планшет)', () => {
       .filter({ hasText: 'Kael Rourke' })
       .click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(5);
+    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+      HALL_EXPECTED.tokenCount + 1,
+    );
     await expect(page.getByTestId('gm-run-token-editor')).toContainText(
       'Kael Rourke',
     );
@@ -164,7 +171,7 @@ test.describe('экран ведения (планшет)', () => {
       partyId,
       hallId,
       (scene) =>
-        scene.tokens.length === 5 &&
+        scene.tokens.length === HALL_EXPECTED.tokenCount + 1 &&
         scene.tokens.some(
           (token) =>
             token.label === 'Kael Rourke' &&
@@ -194,10 +201,17 @@ test.describe('экран ведения (планшет)', () => {
         .getByTestId('gm-run-scene-item')
         .filter({ hasText: 'Hall of the drowned' }),
     ).toHaveAttribute('data-active', 'false');
-    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(1);
-    await expect(page.getByTestId('gm-run-token-row')).toContainText(
-      'Rubble lurker',
+    await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+      CORRIDOR_EXPECTED.tokenLabels.length,
     );
+    await expect(
+      page.getByTestId('gm-run-token-row').filter({ hasText: 'Rubble lurker' }),
+    ).toContainText('Rubble lurker');
+    await expect(
+      page
+        .getByTestId('gm-run-token-row')
+        .filter({ hasText: 'Collapsed acolyte' }),
+    ).toContainText('Hidden');
     await expect
       .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
         message: 'активная сцена не переключилась',
@@ -211,7 +225,7 @@ test.describe('экран ведения (планшет)', () => {
       (await fetchRunScene(page, partyId, corridorId)).tokens.map(
         (token) => token.label,
       ),
-    ).toEqual(['Rubble lurker']);
+    ).toEqual([...CORRIDOR_EXPECTED.tokenLabels]);
 
     // «Редактировать сцену» открывает overlay редактора на текущей сцене.
     await page.getByTestId('gm-run-edit-scene').click();

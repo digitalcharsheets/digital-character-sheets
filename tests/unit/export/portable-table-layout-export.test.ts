@@ -71,6 +71,8 @@ describe('toPortableTable: главы, локации и fail closed', () => {
         chapterId: 'ch_0000000002',
         name: 'Лес',
         order: 7,
+        cols: 72,
+        rows: 48,
         grid: { unit: 'm', size: 2 },
         background: 'paper',
         scenes: [],
@@ -82,6 +84,8 @@ describe('toPortableTable: главы, локации и fail closed', () => {
         chapterId: 'ch_0000000001',
         name: 'Замок',
         order: 1,
+        cols: 48,
+        rows: 32,
         grid: { unit: 'ft', size: 5 },
         background: 'stone-dark',
         scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 1, y: 2 }],
@@ -122,10 +126,14 @@ describe('toPortableTable: главы, локации и fail closed', () => {
     ]);
     expect(table.locations[0]).toMatchObject({
       chapterRef: 'chapter1',
+      cols: 48,
+      rows: 32,
       scenes: [{ sceneIndex: 0, x: 1, y: 2 }],
     });
     expect(table.locations[1]).toMatchObject({
       chapterRef: 'chapter2',
+      cols: 72,
+      rows: 48,
       scenes: [],
       grid: { unit: 'm', size: 2 },
       background: 'paper',
@@ -151,6 +159,8 @@ describe('toPortableTable: главы, локации и fail closed', () => {
         chapterId: 'ch_0000000001',
         name: 'Замок',
         order: 0,
+        cols: 48,
+        rows: 32,
         grid: { unit: 'ft', size: 5 },
         background: 'stone-dark',
         scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 }],
@@ -179,5 +189,27 @@ describe('toPortableTable: главы, локации и fail closed', () => {
       }),
     ]);
     expect(() => toPortableTable(mismatched)).toThrow(/grid_mismatch/);
+
+    // Сцена выходит за холст локации: экспорт fail closed, код понятен.
+    const outside = await exportSource(
+      {
+        chapters,
+        locations: [
+          {
+            ...locations[0],
+            cols: 8,
+            rows: 8,
+            scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 }],
+          },
+        ],
+      },
+      [
+        makeTestScene({
+          id: 'sc_AAAAAAAAAA',
+          locationId: 'loc_0000000001',
+        }),
+      ],
+    );
+    expect(() => toPortableTable(outside)).toThrow(/scene_out_of_canvas/);
   });
 });

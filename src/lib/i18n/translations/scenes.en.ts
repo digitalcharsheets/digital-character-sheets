@@ -119,7 +119,7 @@ export const enScenes = {
   'scenes.new': 'New scene',
   'scenes.newTitle': 'New scene',
   'scenes.newDescription':
-    'Name the scene; the grid and the background can be changed in the inspector.',
+    'Name the scene and pick its size; the grid unit and background can be changed in the inspector.',
   'scenes.namePlaceholder': 'Bridge over the canyon',
   'scenes.create': 'Create',
   'scenes.creating': 'Creating…',
@@ -358,11 +358,12 @@ export const enScenes = {
   'scenes.editLayout': 'Edit layout',
   'scenes.finishLayout': 'Finish layout',
   'scenes.layoutHint':
-    'Drag scenes by cells or use the arrow keys. Positions are saved automatically; scenes cannot overlap.',
+    'Drag scenes by cells or use the arrow keys. Scenes snap to the canvas and neighbour edges with guides; overlaps are highlighted red and are not saved. Positions are saved automatically.',
   'scenes.mapLabel': 'Map of “{name}”',
   'scenes.mapTileLabel': 'Scene “{name}” at {x},{y}',
   'scenes.mapTileOnTv': 'Scene “{name}” at {x},{y}, on TV',
-  'scenes.mapShowHint': 'Click a scene to show it on the table screen',
+  'scenes.mapShowHint':
+    'Click a scene to select it; use Show to put it on the TV.',
   'scenes.scenePosition': 'x {x} · y {y}',
   'scenes.positionXFor': 'X position of “{name}”',
   'scenes.positionYFor': 'Y position of “{name}”',
@@ -437,7 +438,7 @@ export const enScenes = {
   'scenes.newInChapterDesc':
     'The scene joins “{chapter}” as a standalone scene.',
   'scenes.newInLocationDesc':
-    'The scene joins “{location}” and inherits its grid and background. You can place it on the map after saving.',
+    'The scene joins “{location}” and inherits its cell size and background. The chosen scene size is placed on the map automatically.',
   'scenes.portalsTitle': 'Transitions',
   'scenes.portalsHint':
     'Connect scenes of the same location. The GM triggers a transition manually from the run screen; the TV never shows portals.',
@@ -516,4 +517,70 @@ export const enScenes = {
   'scenes.runTvViewDiorama': 'Diorama',
   'scenes.runTvViewSaved': 'TV view updated',
   'scenes.runTvViewFailed': 'Could not change the TV view',
+
+  // Location canvas, presets and auto-arrange
+  'scenes.canvasLabel': 'Map canvas',
+  'scenes.locationCanvasHint':
+    'The map is drawn on a fixed canvas. Scenes must fit inside it: 48×32 is the default, 72×48 fits more scenes.',
+  'scenes.canvasPresetDefault': 'Default',
+  'scenes.canvasPresetLarge': 'Large',
+  'scenes.canvasPresetCustom': 'Custom ({cols}×{rows})',
+  'scenes.canvasPresetCustomHint':
+    'This location uses a custom canvas. Pick a preset to change it.',
+  'scenes.canvasShrinkBlocked':
+    'The scenes do not fit the {cols}×{rows} canvas: {names}. Move or shrink them first.',
+  'scenes.gridPresetLabel': 'Scene size',
+  'scenes.gridPresetWide': 'Wide · default',
+  'scenes.gridPresetSquare': 'Square arena',
+  'scenes.gridPresetSmall': 'Small chamber',
+  'scenes.gridPresetNoFit':
+    'No scene size fits the {cols}×{rows} location canvas.',
+  'scenes.autoLayoutGroup': 'Arrange automatically',
+  'scenes.autoLayoutGrid': 'Grid',
+  'scenes.autoLayoutRow': 'Row',
+  'scenes.autoLayoutColumn': 'Column',
+  'scenes.autoLayoutNoFit':
+    'In this arrangement the scenes need {needCols}×{needRows} cells, but the location canvas is {canvasCols}×{canvasRows}. Arrange them manually or reduce the scene sizes.',
+  'scenes.autoLayoutNoFitSuggestLarge':
+    'In this arrangement the scenes need {needCols}×{needRows} cells, but the location canvas is {canvasCols}×{canvasRows}. Try the 72×48 canvas in the location settings, or arrange them manually.',
+  'scenes.autoLayoutBlocked':
+    'There is no free space to rearrange the scenes automatically. Move a scene manually or enlarge the canvas.',
+  'scenes.layoutErrorNoSpace':
+    'No free space on the location canvas for this scene. Move or shrink a scene, or enlarge the canvas.',
+  'scenes.layoutErrorSceneOutOfCanvas':
+    'Scene “{name}” does not fit the {cols}×{rows} canvas. Move it inside the canvas or enlarge the canvas first.',
+  'scenes.layoutErrorSceneOutOfCanvasGeneric':
+    'A scene does not fit the location canvas. Move it inside the canvas or enlarge the canvas first.',
+
+  // Map selection, zoom and transitions
+  'scenes.mapZoomHint':
+    'Wheel or buttons zoom the map; drag the background to pan.',
+  'scenes.mapOverlap': 'Overlap',
+  'scenes.selectedSceneLabel': 'Selected scene',
+  'scenes.locationNoSelection':
+    'Click a scene on the map to select it. The TV shows only the active scene.',
+  'scenes.locationPortalsHint':
+    'Transitions are drawn on the map as arrows. The TV never shows them; the GM triggers them from the run screen.',
+  'scenes.portalsLoading': 'Loading transitions…',
+  'scenes.portalsLoadError': 'Could not load the transitions.',
+  'scenes.portalRoute': '{from} → {to}',
+  'scenes.portalEdit': 'Edit transition',
+  'scenes.portalEditNamed': 'Edit transition “{name}”',
+  'scenes.portalDelete': 'Delete transition',
+  'scenes.portalDeleteNamed': 'Delete transition “{name}”',
+  'scenes.portalDialogAddTitle': 'Add transition',
+  'scenes.portalDialogEditTitle': 'Edit transition',
+  'scenes.portalDialogAddDesc':
+    'Link two scenes of this location. The transition starts from a point in cells inside the source scene and is triggered manually from the run screen.',
+  'scenes.portalDialogEditDesc':
+    'Change the target, label or point of the transition. The source scene stays the same.',
+  'scenes.portalSource': 'Source scene',
+  'scenes.portalSourcePlaceholder': 'Pick a source scene',
+  'scenes.portalTargetRequired': 'Pick a target scene of this location.',
+  'scenes.portalLabelTooLong':
+    'The transition label can be at most {limit} characters.',
+  'scenes.portalPositionInvalid':
+    'Enter a point in cells with step 0.5 within the scene: X 0…{cols}, Y 0…{rows}.',
+  'scenes.portalPositionHint':
+    'Point in cells with step 0.5: X 0…{cols}, Y 0…{rows}.',
 } satisfies Record<string, string>;

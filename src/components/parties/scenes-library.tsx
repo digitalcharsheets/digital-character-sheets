@@ -491,6 +491,7 @@ export function ScenesLibrary({
           chapterName={dialogChapter.name}
           location={editLocation ?? undefined}
           scenesCount={editLocation?.scenes.length ?? 0}
+          scenes={list.scenes}
           onCreate={async (input) => {
             await createLocation(input);
           }}

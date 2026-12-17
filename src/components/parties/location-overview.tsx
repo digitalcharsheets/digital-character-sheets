@@ -11,7 +11,7 @@ import type {
   PartyChapterRecord,
   PartyLocationRecord,
 } from '@/lib/parties/shared';
-import { SCENE_LIMITS } from '@/lib/scene';
+import { SCENE_LIMITS, type ScenePortal } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { AddSceneDialog } from './add-scene-dialog';
@@ -20,19 +20,40 @@ import type { LayoutNotice } from './layout-client';
 import { LayoutErrorAlert } from './layout-dialog-parts';
 import { backgroundLabel, gridCellLabel } from './layout-labels';
 import { LocationDialog } from './location-dialog';
-import { locationCanvasSize, LocationMap } from './location-map';
+import { LocationMap } from './location-map';
+import {
+  listLocationPortals,
+  type AutoArrangeMode,
+} from './location-map-geometry';
+import { LocationPortalDialog } from './location-portal-dialog';
+import { LocationPortalsSection } from './location-portals-section';
 import { LocationSceneRow } from './location-scene-row';
+import { LocationSelectedScene } from './location-selected-scene';
 import { PlaceSceneDialog } from './place-scene-dialog';
+import { useLocationPortals } from './use-location-portals';
 import type { SceneLibraryController } from './use-scene-library';
+
+type PortalDialogState =
+  | { mode: 'create' }
+  | { mode: 'edit'; sourceSceneId: string; portal: ScenePortal }
+  | null;
 
 /**
  * ─── LANDMARK: LOCATION OVERVIEW ──────────────────────────────────────────
- * Обзор локации для мастера: мозаика сцен на общей сетке, список сцен с
- * позициями и действиями, «Показать» на ТВ и режим расстановки. Клик по
- * плитке в обычном режиме делает сцену активной (тот же `active-scene`,
- * что и у карточек), а в расстановке плитки перетаскиваются и двигаются
- * стрелками. Активная сцена подсвечена и на карте, и в списке; ТВ при этом
- * по-прежнему показывает только её.
+ * Обзор локации для мастера: единая read-only карта на фиксированном холсте
+ * (48×32 / 72×48) с токенами, HP и маркером скрытых, список сцен, выбранная
+ * сцена с явной кнопкой «Показать» и переходы. Клик по плитке только
+ * выбирает сцену; на ТВ её включает кнопка «Показать» (в строке и в панели
+ * выбранной сцены), а активная сцена отмечена на карте бейджем.
+ *
+ * В режиме расстановки плитки перетаскиваются с магнитом к краям соседей и
+ * холста, наложение подсвечивается красным и не сохраняется; доступны
+ * авто-раскладка «Сеткой» / «В ряд» / «В колонку» (если сцены не влезают,
+ * показывается сообщение, раскладка не меняется), стрелки и поля X/Y.
+ *
+ * Переходы GM-only: стрелки и подписи на карте, список «Переходы» с
+ * добавлением/правкой/удалением; сохранение — PATCH сцены с новым массивом
+ * `portals`, поэтому на ТВ и игрокам они не попадают.
  *
  * Ширина: на десктопе и планшете карта и боковая панель стоят рядом, на
  * телефоне — колонкой и только для чтения.
@@ -69,7 +90,10 @@ export function LocationOverview({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [moveSceneId, setMoveSceneId] = useState<string | null>(null);
+  const [portalDialog, setPortalDialog] = useState<PortalDialogState>(null);
 
+  const canEdit = !readOnly;
+  const { cols, rows } = location;
   const sceneById = useMemo(
     () => new Map(list.scenes.map((scene) => [scene.id, scene])),
     [list.scenes],
@@ -78,17 +102,56 @@ export function LocationOverview({
     () => new Map(location.scenes.map((item) => [item.sceneId, item])),
     [location.scenes],
   );
+  // Сцены локации в порядке расстановки: так же идут список, цели переходов
+  // и загрузка GM-записей для стрелок.
   const locationScenes = useMemo(
-    () => list.scenes.filter((scene) => scene.locationId === location.id),
-    [list.scenes, location.id],
+    () =>
+      location.scenes
+        .map((placement) => sceneById.get(placement.sceneId))
+        .filter(
+          (scene): scene is NonNullable<typeof scene> => scene !== undefined,
+        ),
+    [location.scenes, sceneById],
   );
-  const { cols, rows } = locationCanvasSize(list.scenes, location.scenes);
   const activeScene = list.scenes.find(
     (scene) => scene.id === list.activeSceneId,
   );
   const atLimit = location.scenes.length >= SCENE_LIMITS.scenesPerLocation;
   const chapterName = chapter?.name ?? '';
   const moveScene = moveSceneId ? (sceneById.get(moveSceneId) ?? null) : null;
+  const selectedScene = selectedSceneId
+    ? placementById.has(selectedSceneId)
+      ? (sceneById.get(selectedSceneId) ?? null)
+      : null
+    : null;
+  const selectedPlacement = selectedScene
+    ? placementById.get(selectedScene.id)
+    : undefined;
+
+  const {
+    portalsByScene,
+    loading: portalsLoading,
+    failed: portalsFailed,
+    setScenePortals,
+    reload: reloadPortals,
+  } = useLocationPortals({ partyId, scenes: locationScenes });
+  const portalEntries = useMemo(
+    () =>
+      listLocationPortals({
+        placements: location.scenes,
+        scenes: locationScenes,
+        portalsByScene,
+      }),
+    [location.scenes, locationScenes, portalsByScene],
+  );
+
+  const errorContext = useMemo(
+    () => ({
+      canvas: { cols: location.cols, rows: location.rows },
+      locationName: location.name,
+    }),
+    [location.cols, location.name, location.rows],
+  );
 
   const placeAt = async (
     sceneId: string,
@@ -99,7 +162,7 @@ export function LocationOverview({
     try {
       await library.placeSceneAt(sceneId, location.id, x, y);
     } catch (error) {
-      setNotice(library.reportError(error));
+      setNotice(library.reportError(error, errorContext));
       throw error;
     }
   };
@@ -122,7 +185,51 @@ export function LocationOverview({
     setLayout((current) => !current);
     setSelectedSceneId(null);
     setNotice(null);
+    setPortalDialog(null);
   };
+
+  const arrange = async (mode: AutoArrangeMode) => {
+    setNotice(null);
+    try {
+      const failure = await library.autoArrangeLocation(location.id, mode);
+      if (failure) setNotice(failure);
+    } catch (error) {
+      setNotice(library.reportError(error, errorContext));
+    }
+  };
+
+  const savePortal = async (sourceSceneId: string, portal: ScenePortal) => {
+    const current = portalsByScene.get(sourceSceneId) ?? [];
+    const exists = current.some((item) => item.id === portal.id);
+    const next = exists
+      ? current.map((item) => (item.id === portal.id ? portal : item))
+      : [...current, portal];
+    const saved = await library.saveScenePortals(sourceSceneId, next);
+    setScenePortals(sourceSceneId, saved.portals ?? []);
+    setSelectedSceneId(sourceSceneId);
+  };
+
+  const deletePortal = async (sourceSceneId: string, portalId: string) => {
+    setNotice(null);
+    try {
+      const current = portalsByScene.get(sourceSceneId) ?? [];
+      const next = current.filter((item) => item.id !== portalId);
+      const saved = await library.saveScenePortals(sourceSceneId, next);
+      setScenePortals(sourceSceneId, saved.portals ?? []);
+    } catch (error) {
+      setNotice(library.reportError(error, errorContext));
+    }
+  };
+
+  const inputScenes = locationScenes.map((scene) => ({
+    id: scene.id,
+    name: scene.name,
+    grid: scene.grid,
+  }));
+  const defaultPortalSource =
+    selectedSceneId && placementById.has(selectedSceneId)
+      ? selectedSceneId
+      : (locationScenes[0]?.id ?? null);
 
   return (
     <div data-testid="location-overview" className="space-y-4">
@@ -174,7 +281,7 @@ export function LocationOverview({
                 : t('scenes.notOnTv')}
             </span>
           </span>
-          {readOnly ? null : (
+          {canEdit ? (
             <>
               <Button
                 type="button"
@@ -197,7 +304,7 @@ export function LocationOverview({
                 {t('scenes.editLocation')}
               </Button>
             </>
-          )}
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -218,35 +325,114 @@ export function LocationOverview({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 space-y-2">
           <div className="border-border bg-muted/30 relative rounded-lg border p-2 sm:p-3">
-            {layout ? (
-              <p
-                className="text-muted-foreground mb-2 text-xs"
-                data-testid="location-layout-hint"
-              >
-                {t('scenes.layoutHint')}
-              </p>
-            ) : null}
-            <div className="mx-auto max-h-[70vh] w-full overflow-auto">
+            <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                {layout ? (
+                  <p
+                    className="text-muted-foreground text-xs"
+                    data-testid="location-layout-hint"
+                  >
+                    {t('scenes.layoutHint')}
+                  </p>
+                ) : canEdit ? (
+                  <p
+                    className="text-muted-foreground text-xs"
+                    data-testid="location-map-hint"
+                  >
+                    {t('scenes.mapShowHint')}
+                  </p>
+                ) : null}
+              </div>
+              {layout && canEdit ? (
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label={t('scenes.autoLayoutGroup')}
+                >
+                  {(
+                    [
+                      ['grid', 'scenes.autoLayoutGrid'],
+                      ['row', 'scenes.autoLayoutRow'],
+                      ['column', 'scenes.autoLayoutColumn'],
+                    ] as const
+                  ).map(([mode, key]) => (
+                    <Button
+                      key={mode}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void arrange(mode)}
+                      data-testid={`location-auto-${mode}`}
+                    >
+                      {t(key)}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div
+              className="mx-auto w-full"
+              style={{ maxWidth: `${(62 * (cols / rows)).toFixed(2)}vh` }}
+            >
               <LocationMap
                 partyId={partyId}
                 location={location}
                 scenes={list.scenes}
                 activeSceneId={list.activeSceneId}
-                interactive={!readOnly}
+                interactive={canEdit}
                 layout={layout}
                 selectedSceneId={selectedSceneId}
-                onShow={showScene}
+                portalsByScene={portalsByScene}
                 onSelect={setSelectedSceneId}
                 onMove={(sceneId, x, y) => {
                   void placeAt(sceneId, x, y).catch(() => undefined);
                 }}
                 onNudge={nudgeScene}
+                onBlocked={(_sceneId, x, y, blockerSceneId) => {
+                  setNotice({
+                    key: 'scenes.positionOverlap',
+                    vars: {
+                      x,
+                      y,
+                      name: sceneById.get(blockerSceneId)?.name ?? '',
+                    },
+                  });
+                }}
               />
             </div>
+            {canEdit ? (
+              <p
+                className="text-muted-foreground mt-2 text-center text-[11px]"
+                data-testid="location-map-zoom-hint"
+              >
+                {t('scenes.mapZoomHint')}
+              </p>
+            ) : null}
           </div>
         </section>
 
         <aside className="min-w-0 space-y-3">
+          <div className="space-y-2" data-testid="location-selection">
+            {selectedScene && selectedPlacement ? (
+              <LocationSelectedScene
+                scene={selectedScene}
+                x={selectedPlacement.x}
+                y={selectedPlacement.y}
+                active={selectedScene.id === list.activeSceneId}
+                canEdit={canEdit}
+                onShow={() => showScene(selectedScene.id)}
+                onEdit={() => onOpenEditor(selectedScene.id)}
+              />
+            ) : (
+              <p
+                className="text-muted-foreground text-xs"
+                data-testid="location-selection-hint"
+              >
+                {t('scenes.locationNoSelection')}
+              </p>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold">
@@ -260,7 +446,7 @@ export function LocationOverview({
                 })}
               </p>
             </div>
-            {readOnly ? null : (
+            {canEdit ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   type="button"
@@ -297,9 +483,9 @@ export function LocationOverview({
                   {t('scenes.new')}
                 </Button>
               </div>
-            )}
+            ) : null}
           </div>
-          {atLimit && !readOnly ? (
+          {atLimit && canEdit ? (
             <p className="text-warning text-xs" data-testid="location-limit">
               {t('scenes.locationScenesLimit', {
                 limit: SCENE_LIMITS.scenesPerLocation,
@@ -323,8 +509,10 @@ export function LocationOverview({
                     x={placement.x}
                     y={placement.y}
                     active={scene.id === list.activeSceneId}
+                    selected={scene.id === selectedSceneId}
                     layout={layout}
-                    canEdit={!readOnly}
+                    canEdit={canEdit}
+                    onSelect={() => setSelectedSceneId(scene.id)}
                     onShow={() => showScene(scene.id)}
                     onEdit={() => onOpenEditor(scene.id)}
                     onMove={() => setMoveSceneId(scene.id)}
@@ -335,6 +523,29 @@ export function LocationOverview({
               })}
             </div>
           )}
+
+          <LocationPortalsSection
+            entries={portalEntries}
+            loading={portalsLoading}
+            failed={portalsFailed}
+            noTargets={locationScenes.length < 2}
+            canEdit={canEdit}
+            selectedSceneId={selectedSceneId}
+            onSelectSource={setSelectedSceneId}
+            onAdd={() => setPortalDialog({ mode: 'create' })}
+            onEdit={(entry) =>
+              setPortalDialog({
+                mode: 'edit',
+                sourceSceneId: entry.sourceSceneId,
+                portal: entry.portal,
+              })
+            }
+            onDelete={(sourceSceneId, portalId) =>
+              void deletePortal(sourceSceneId, portalId)
+            }
+            onRetry={reloadPortals}
+          />
+
           <div className="border-border bg-card rounded-lg border p-3">
             <p className="text-sm font-semibold">
               {t('scenes.tableScreenNoteTitle')}
@@ -373,6 +584,7 @@ export function LocationOverview({
         chapterName={chapterName}
         location={location}
         scenesCount={location.scenes.length}
+        scenes={list.scenes}
         onCreate={async () => undefined}
         onUpdate={async (id, patch) => {
           await library.updateLocation(id, patch);
@@ -381,6 +593,31 @@ export function LocationOverview({
           setEditOpen(false);
           setDeleteOpen(true);
         }}
+      />
+
+      <LocationPortalDialog
+        key={
+          portalDialog?.mode === 'edit'
+            ? `edit:${portalDialog.portal.id}`
+            : 'create'
+        }
+        open={portalDialog !== null}
+        onOpenChange={(next) => {
+          if (!next) setPortalDialog(null);
+        }}
+        mode={portalDialog?.mode ?? 'create'}
+        scenes={inputScenes}
+        portalsByScene={portalsByScene}
+        defaultSourceSceneId={defaultPortalSource}
+        editing={
+          portalDialog?.mode === 'edit'
+            ? {
+                sourceSceneId: portalDialog.sourceSceneId,
+                portal: portalDialog.portal,
+              }
+            : null
+        }
+        onSave={savePortal}
       />
 
       <ConfirmDialog

@@ -161,6 +161,19 @@ describe('placeScene', () => {
       { code: 'placement_overlap', locationId: location.id, sceneId: c.id },
     );
     // Вплотную (край к краю) — не пересечение.
+    // Выход за холст 48×32: x=48 → 52 > 48, y=32 → 36 > 32.
+    await fails(
+      place(c.id, { kind: 'location', locationId: location.id, x: 48, y: 0 }),
+      409,
+      'layout_conflict',
+      { code: 'scene_out_of_canvas', locationId: location.id, sceneId: c.id },
+    );
+    await fails(
+      place(c.id, { kind: 'location', locationId: location.id, x: 0, y: 32 }),
+      409,
+      'layout_conflict',
+      { code: 'scene_out_of_canvas', locationId: location.id, sceneId: c.id },
+    );
     await place(c.id, {
       kind: 'location',
       locationId: location.id,

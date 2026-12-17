@@ -8,6 +8,7 @@ import {
   type PartyDocTag,
   type PartyGrantKind,
   type PartyGrantMode,
+  type PartyLocationCanvas,
   type PartyLocationGrid,
   type PartyNoteView,
   type PartyRecordV1,
@@ -27,7 +28,7 @@ import type { SharePermissions } from './share-permissions';
 
 /**
  * ─── LANDMARK: PORTABLE TABLE ───────────────────────────────────────────────
- * Переносимый стол для `dcs-export` 5.2: только личные данные владельца.
+ * Переносимый стол для `dcs-export` 5.3: только личные данные владельца.
  *
  * Что попадает в файл: имя, описание, редакция, настройки, гранты владельца,
  * заметки мастера, общие документы, журнал, архивность, а также главы, локации
@@ -36,6 +37,8 @@ import type { SharePermissions } from './share-permissions';
  * Переходы сцены (`portals?`, 5.2) хранят цель индексом в `scenes`, а не
  * серверным `sc_…`: импорт выдаёт сценам новые id и переназначает ссылки.
  * Внутренний `po_…` тоже не переносится — импорт генерирует новые id.
+ * Локация (5.3) несёт свой холст `cols`/`rows`; в 5.0–5.2 этих полей нет, и
+ * импорт строит легаси-холст по bbox размещённых сцен.
  *
  * Что НЕ попадает никогда: `uid`/`ownerUid`/`archivedBy`, участники и их
  * `m_…`-идентификаторы, чужие гранты, `invite.hash` и display-токены.
@@ -117,11 +120,12 @@ export interface PortableLocationScene {
 }
 
 /**
- * Локация в файле: мозаика сцен на общей сетке. `grid`/`background`
- * принадлежат локации, `cols/rows` остаются у сцены; импорт создаёт сцены
- * с параметрами локации, поэтому конфликт в файле не размещается.
+ * Локация в файле: мозаика сцен на фиксированном холсте. `grid`/`background`
+ * и холст `cols`/`rows` принадлежат локации, размеры сцен остаются у сцены;
+ * каждая размещённая сцена обязана целиком влезать в холст. В 5.3 холст
+ * пишется всегда, в 5.0–5.2 его нет — разбор строит легаси-холст по bbox.
  */
-export interface PortableLocation {
+export interface PortableLocation extends PartyLocationCanvas {
   /** Уникальная короткая ссылка внутри файла (`location1`, …). */
   ref: string;
   /** Ссылка на главу из `chapters`; локация вне главы не существует. */
@@ -160,7 +164,7 @@ export interface PortableScene {
   chapterRef?: string;
   /**
    * Только legacy-вход 5.0: разбор превращает его в главу и `chapterRef`.
-   * Экспорт 5.2 это поле не пишет.
+   * Экспорт 5.3 это поле не пишет.
    */
   folder?: string;
   /** Переходы сцены (5.2); только у сцены в локации; отсутствуют, если пусты. */
@@ -192,9 +196,9 @@ export interface PortableTable {
   shared?: PortableDoc[];
   journal?: PortableSession[];
   scenes?: PortableScene[];
-  /** Главы в порядке мастера; 5.1 пишет всегда, пустой массив — глав нет. */
+  /** Главы в порядке мастера; 5.1+ пишет всегда, пустой массив — глав нет. */
   chapters: PortableChapter[];
-  /** Локации в порядке мастера; 5.1 пишет всегда, пустой массив — их нет. */
+  /** Локации в порядке мастера; 5.1+ пишет всегда, пустой массив — их нет. */
   locations: PortableLocation[];
   /** Индекс активной сцены в `scenes`; индексы стабильны при переносе. */
   activeSceneIndex?: number;
@@ -431,6 +435,8 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
       chapterRef: chapterRefById.get(location.chapterId) ?? '',
       name: location.name,
       order: location.order,
+      cols: location.cols,
+      rows: location.rows,
       grid: { unit: location.grid.unit, size: location.grid.size },
       background: location.background,
       scenes: [],

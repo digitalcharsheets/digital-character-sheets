@@ -11,10 +11,9 @@ import { newUid } from '@/lib/ids';
 import {
   BASELINE_SCENE_ID,
   chapterIdForFolder,
-  FIXED_CREATED,
-  FIXED_UPDATED,
   makeChapter,
-  makePartyV3,
+  makeLocation,
+  makePartyV4,
   PARTY_ID,
   PARTY_SCENE_ID,
   partyPath,
@@ -72,12 +71,13 @@ export interface SceneMigrationHarness extends UpgradeTestHarness {
   chapterForDungeon(): string;
 }
 
-/** Локация «Зал» в столе v3: база для сцен v4/v5 и порталов. */
+/** Локация «Зал» в целевом столе v4: база для сцен v4/v5 и порталов. */
 export const LOCATED_SCENE_LOCATION_ID = 'loc_0000000001';
 
 /**
- * Стол v3 с главой и локацией, в которой стоят `sceneIds` (по умолчанию две
- * сцены миграционного харнесса). Сцены в локацию кладёт сам тест.
+ * Целевой стол v4 с главой и локацией 48×32, в которой стоят `sceneIds` (по
+ * умолчанию две сцены миграционного харнесса 24×16). Сцены в локацию кладёт
+ * сам тест; холст и расстановка валидны для v5-no-op и шага 4→5.
  */
 export function seedLocatedSceneParty(
   seedParty: UpgradeTestHarness['seedParty'],
@@ -85,25 +85,18 @@ export function seedLocatedSceneParty(
 ): void {
   const chapter = makeChapter('Подземелье', 0);
   seedParty(
-    makePartyV3({
+    makePartyV4({
       ownerUid: newUid(),
       chapters: [chapter],
       locations: [
-        {
+        makeLocation(chapter.id, {
           id: LOCATED_SCENE_LOCATION_ID,
-          chapterId: chapter.id,
-          name: 'Зал',
-          order: 0,
-          grid: { unit: 'ft', size: 5 },
-          background: 'stone-dark',
           scenes: sceneIds.map((sceneId, index) => ({
             sceneId,
             x: index * 24,
             y: 0,
           })),
-          createdAt: FIXED_CREATED,
-          updatedAt: FIXED_UPDATED,
-        },
+        }),
       ],
       sceneOrder: sceneIds,
       activeSceneId: sceneIds[0],
@@ -111,12 +104,12 @@ export function seedLocatedSceneParty(
   );
 }
 
-/** Сцены миграционных тестов: в каждом тесте уже есть стол v3 с главой. */
+/** Сцены миграционных тестов: в каждом тесте уже есть целевой стол v4 с главой. */
 export function setupSceneMigrationHarness(): SceneMigrationHarness {
   const harness = setupUpgradeHarness();
   beforeEach(() => {
     harness.seedParty(
-      makePartyV3({
+      makePartyV4({
         ownerUid: newUid(),
         chapters: [makeChapter('Подземелье', 0)],
         sceneOrder: [PARTY_SCENE_ID, SECOND_SCENE_ID, BASELINE_SCENE_ID],

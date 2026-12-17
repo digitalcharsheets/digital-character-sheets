@@ -29,7 +29,7 @@ export const scenePaths = {
       operationId: 'createPartyScene',
       summary: 'Create a scene',
       description:
-        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('SceneCreateRequest')),
       responses: {
@@ -193,7 +193,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['cols', 'rows', 'unit', 'size'],
     description:
-      'Abstract grid. `size` is the cell size in `unit` (5 ft, 2 m); `cols` is 4–24 and `rows` is 4–24 (the default scene is 24×16).',
+      'Abstract grid. `size` is the cell size in `unit` (5 ft, 2 m); `cols` is 4–24 and `rows` is 4–24 (the default and the location-scene presets are 24×16, 24×24 and 16×12; the scene must fit the location canvas).',
     properties: {
       cols: { type: 'integer', minimum: 4, maximum: 24 },
       rows: { type: 'integer', minimum: 4, maximum: 24 },
@@ -589,7 +589,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['name'],
     description:
-      'A new scene starts empty and without a parent or portals. Portals are set with `PATCH /scenes/{sceneId}` after the scene is placed in a location; `portals` in the create body answers `400 invalid_payload`.',
+      'A new scene starts empty and without a parent or portals. `grid` accepts any valid scene size (presets 24×16, 24×24, 16×12); it is not tied to a location until placement. Portals are set with `PATCH /scenes/{sceneId}` after the scene is placed in a location; `portals` in the create body answers `400 invalid_payload`.',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),

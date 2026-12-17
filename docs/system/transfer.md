@@ -1,6 +1,6 @@
 ---
 title: "Transfer"
-description: "Portable export and import as a system: the 5.2 envelope, layout, portals, the parity manifest, tables, Excel and limits"
+description: "Portable export and import as a system: the 5.3 envelope, layout, location canvas, portals, the parity manifest, tables, Excel and limits"
 ---
 
 # Transfer
@@ -18,13 +18,15 @@ Every JSON export shares one envelope: `metadata` (`appName`, `format`
 `dcs-export`, `version`, `kind`, `exportDate`, counts and the exported section
 config) plus the payload — `character`, `table`, or `characters` /
 `archivedCharacters` / `tables` and an optional `account` for a backup. The
-current version is **5.2**: it writes the baseline sheet, scene and party
+current version is **5.3**: it writes the baseline sheet, scene and party
 versions and none of the removed legacy fields; a table carries `scenes`,
-`activeSceneIndex`, `chapters`, `locations` with scene placements, `settings`
-carries the four visibility flags, a scene may carry `portals` (target scene as
-an index in `scenes`), and a backup carries `archivedCharacters`. Import accepts
-major 5 — 5.2, 5.1 and legacy 5.0, whose scene `folder` becomes a chapter — and
-rejects 2.0–4.1 and the old application name.
+`activeSceneIndex`, `chapters`, `locations` with scene placements and each
+location's fixed `cols`×`rows` canvas (5.3, D66), `settings` carries the four
+visibility flags, a scene may carry `portals` (target scene as an index in
+`scenes`), and a backup carries `archivedCharacters`. Import accepts major 5 —
+5.3, 5.2, 5.1 and legacy 5.0, whose scene `folder` becomes a chapter (a
+5.0–5.2 location without a canvas gets the legacy `max(48,bbox)×max(32,bbox)`
+canvas) — and rejects 2.0–4.1 and the old application name.
 
 On the way out, the owner is the exporter: a sheet loses its owner id, legacy
 provenance and the server `rev`; a table loses member ids, other
@@ -43,7 +45,7 @@ assigns fresh revisions.
 | Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (537), [`src/lib/export-legacy.ts`](../../src/lib/export-legacy.ts) | Client export assembly, file names, the Excel workbook writer and the legacy-field filter applied at every boundary. |
 | Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (497), [`src/lib/transfer/import-layout.ts`](../../src/lib/transfer/import-layout.ts) (403), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (469) | Import orchestration (create characters/tables, warnings), fail-soft restoration of chapters/locations/scenes/placements/portals, and the strict envelope parser with machine `reason` codes. |
 | Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (503), [`src/lib/transfer/portable-parse.ts`](../../src/lib/transfer/portable-parse.ts) (497), [`src/lib/transfer/portable-parse-fields.ts`](../../src/lib/transfer/portable-parse-fields.ts) (402), [`src/lib/transfer/portable-layout-parse.ts`](../../src/lib/transfer/portable-layout-parse.ts) (370), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape (including `PortablePortal`), the owner-only sanitizer and fail-closed layout/portal export; field readers, layout/portal validation and legacy `folder` conversion in the parser; the owner-table export. |
-| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (320) | Parity manifest of 5.2: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationScene`, `scene`, `portal`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
+| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (320) | Parity manifest of 5.3: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationCanvas`, `locationScene`, `scene`, `portal`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
 | UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (110), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (391) | Table export dialog and the import dialog. |
 | Routes | `src/app/api/export/route.ts`, `src/app/api/import/route.ts`, `src/app/api/auth/pre-consent/route.ts` | Export (sheets, archived sheets, owner tables), import, and the right-of-access backup. |
 
@@ -58,14 +60,14 @@ now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
-- One envelope for every JSON export. Exports always write format **5.2**;
-  import accepts major 5 — 5.2, 5.1 and legacy 5.0 — and rejects 2.0–4.1, the old
+- One envelope for every JSON export. Exports always write format **5.3**;
+  import accepts major 5 — 5.3, 5.2, 5.1 and legacy 5.0 — and rejects 2.0–4.1, the old
   application name, a foreign envelope or a newer-major file with a machine
   `reason`. Old exports are re-exported before the baseline; there is no
   converter.
 - A table carries its layout: `chapters` (`ref`, `name`, `order`), `locations`
-  (`ref`, `chapterRef`, `name`, `order`, `grid`, `background`, `scenes` with
-  `sceneIndex`/`x`/`y`) and scene parents (`chapterRef`, or membership in
+  (`ref`, `chapterRef`, `name`, `order`, `cols`, `rows`, `grid`, `background`,
+  `scenes` with `sceneIndex`/`x`/`y`; every scene fits `cols`×`rows`) and scene parents (`chapterRef`, or membership in
   `locations[].scenes`; never both). `ref` values are short, unique, file-local
   identifiers; import assigns new `ch_…`/`loc_…` ids and dense `order` values in
   the file's order. The export is fail-closed: a broken stored layout refuses
@@ -80,7 +82,7 @@ now lives inside `src/lib/transfer/`.
   drops the portal with a `portal_restore_failed` warning. Legacy 5.0/5.1 files
   have no portals, and an older 0.52 importer accepts a 5.2 file as major 5 but
   ignores the portals.
-- `folder` is legacy 5.0 only: export 5.2 never writes it. Import converts a
+- `folder` is legacy 5.0 only: export 5.3 never writes it. Import converts a
   5.0 scene's `folder` into a chapter (unique trimmed names in first-appearance
   order); a 5.0 table without folders yields empty `chapters`/`locations`; a
   `folder` in a file that already has `chapters`/`locations` is ignored with a

@@ -44,7 +44,7 @@ const chapterA = () => chapterIdForFolder(PARTY_ID, 'Глава A');
 const chapterB = () => chapterIdForFolder(PARTY_ID, 'Глава B');
 const chapterC = () => chapterIdForFolder(PARTY_ID, 'Глава C');
 
-describe('главы из папок: v1 → v3 и сцены → v5', () => {
+describe('главы из папок: v1 → v4 и сцены → v5', () => {
   it('несколько папок: trim/повтор/пустые, порядок sceneOrder, id/active/order/rev сохранены', () => {
     const ownerUid = newUid();
     const playerUid = newUid();
@@ -99,7 +99,7 @@ describe('главы из папок: v1 → v3 и сцены → v5', () => {
     const dryHuman = runUpgrade(args('--dry-run'));
     expect(dryHuman.status).toBe(2);
     expect(dryHuman.stdout).toContain('DRY-RUN');
-    expect(dryHuman.stdout).toContain('1 → 3');
+    expect(dryHuman.stdout).toContain('1 → 4');
     expect(dryHuman.stdout).toContain('глав создано 3');
     expect(dryHuman.stdout).toContain('папка → глава');
     expect(dryHuman.stdout).toContain('без главы');
@@ -160,7 +160,7 @@ describe('главы из папок: v1 → v3 и сцены → v5', () => {
     });
 
     const storedParty = readJsonFile<Record<string, any>>(partyFile());
-    expect(storedParty.v).toBe(3);
+    expect(storedParty.v).toBe(4);
     expect(storedParty.rev).toBe(8);
     expect(Date.parse(storedParty.updatedAt)).toBeGreaterThan(
       Date.parse(partyOriginal.updatedAt),
@@ -231,7 +231,7 @@ describe('главы из папок: v1 → v3 и сцены → v5', () => {
     expect(snapshotTree(workspace.root)).toEqual(afterApply);
     expect(second.json.noops).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ kind: 'party', version: 3 }),
+        expect.objectContaining({ kind: 'party', version: 4 }),
         expect.objectContaining({ kind: 'scene', version: 5 }),
       ]),
     );
@@ -294,7 +294,7 @@ describe('главы из папок: v1 → v3 и сцены → v5', () => {
   });
 });
 
-describe('v2 → v3 и сцены v3 → v5 (0.51)', () => {
+describe('v2 → v4 и сцены v3 → v5 (0.51)', () => {
   it('ключ не нужен: invite/display v2 не пересчитываются, глава из папки v3-сцены', () => {
     seedParty(
       makePartyV2({
@@ -321,7 +321,7 @@ describe('v2 → v3 и сцены v3 → v5 (0.51)', () => {
     );
     expect(partyChange).toMatchObject({
       fromVersion: 2,
-      toVersion: 3,
+      toVersion: 4,
       applied: true,
     });
     expect(partyChange.details).toMatchObject({
@@ -346,7 +346,7 @@ describe('v2 → v3 и сцены v3 → v5 (0.51)', () => {
     );
 
     const party = readJsonFile<Record<string, any>>(partyFile());
-    expect(party.v).toBe(3);
+    expect(party.v).toBe(4);
     expect(party.rev).toBe(8);
     expect(party.chapters).toHaveLength(1);
     expect(party.chapters[0]).toMatchObject({

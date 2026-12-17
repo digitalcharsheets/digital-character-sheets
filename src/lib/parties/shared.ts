@@ -9,6 +9,7 @@ export * from './types';
 export * from './limits';
 export * from './invite-code';
 export * from './layout';
+export * from './location-canvas';
 export * from './grant-presets';
 export * from './grant-selection';
 export * from './table-tab';

@@ -15,14 +15,14 @@ import {
 } from './helpers';
 
 /**
- * Обзор локации: показ сцены на ТВ, поля X/Y, перетаскивание и стрелки,
- * добавление/подстройка/перенос сцен, новая сцена с наследованием параметров
- * локации и лимит 20 сцен. Все мутации — на временном столе, демо-стол не
- * трогаем.
+ * Обзор локации: выбор сцены кликом по плитке, «Показать» на ТВ, фиксированный
+ * холст 48×32, X/Y, перетаскивание с магнитом/направляющими и запретом
+ * наложения, авто-раскладка, добавление/подстройка/перенос сцен, пресеты
+ * создания и переходы. Все мутации — на временном столе, демо-стол не трогаем.
  */
 test.describe('обзор локации', () => {
   test(
-    'desktop: Show на ТВ, X/Y, стрелки и перетаскивание',
+    'desktop: выбор, Show на ТВ, X/Y, магнит, зум и авто-раскладка',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const scratch = await seedCryptParty(page, context);
@@ -32,24 +32,40 @@ test.describe('обзор локации', () => {
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
 
-      const hall = page
-        .getByTestId('location-scene-row')
-        .filter({ hasText: 'Hall' })
-        .first();
-      const east = page
-        .getByTestId('location-scene-row')
-        .filter({ hasText: 'East chamber' });
-      const hallTile = page.locator(
-        `[data-testid="location-map-tile"][data-scene-id="${hallId}"]`,
-      );
-      const eastTile = page.locator(
-        `[data-testid="location-map-tile"][data-scene-id="${eastId}"]`,
-      );
+      const map = page.getByTestId('location-map');
+      await expect(map).toHaveAttribute('data-cols', '48');
+      await expect(map).toHaveAttribute('data-rows', '32');
+      const row = (id: string) =>
+        page.locator(
+          `[data-testid="location-scene-row"][data-scene-id="${id}"]`,
+        );
+      const tile = (id: string) =>
+        page.locator(
+          `[data-testid="location-map-tile"][data-scene-id="${id}"]`,
+        );
+      const hall = row(hallId);
+      const east = row(eastId);
+      const hallTile = tile(hallId);
+      const eastTile = tile(eastId);
 
-      // Первая созданная сцена (Hall) уже активна; Show у East переключает ТВ.
+      // Первая созданная сцена (Hall) уже активна; клик по East только
+      // выбирает сцену и НЕ включает ТВ.
       await expect(hall.getByTestId('location-row-on-tv')).toBeVisible();
       await expect(hallTile).toHaveAttribute('data-active', 'true');
-      await east.getByTestId('location-show').click();
+      await eastTile.click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'East chamber',
+      );
+      await expect(eastTile).toHaveAttribute('data-selected', 'true');
+      await expect(east).toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'On TV: Hall',
+      );
+      await expect(hall.getByTestId('location-row-on-tv')).toBeVisible();
+      await expect(eastTile).not.toHaveAttribute('data-active', 'true');
+
+      // Явная кнопка «Показать» в панели выбранной сцены переключает ТВ.
+      await page.getByTestId('location-selected-show').click();
       await expect(east.getByTestId('location-row-on-tv')).toBeVisible();
       await expect(eastTile).toHaveAttribute('data-active', 'true');
       await expect(hallTile).not.toHaveAttribute('data-active', 'true');
@@ -57,14 +73,26 @@ test.describe('обзор локации', () => {
       await expect(page.getByTestId('overview-on-tv')).toContainText(
         'On TV: East chamber',
       );
+      await expect(page.getByTestId('location-selected-on-tv')).toBeVisible();
 
-      // Активная сцена подсвечена и в библиотеке: карточка локации и карточка
-      // одиночной сцены отражают одно и то же состояние ТВ.
+      // Клик по Hall меняет только выбор; кнопка «Показать» в строке — явная.
+      await hallTile.click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'Hall',
+      );
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'On TV: East chamber',
+      );
+      await hall.getByTestId('location-show').click();
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'On TV: Hall',
+      );
+      await expect(hallTile).toHaveAttribute('data-active', 'true');
+
+      // Активная сцена отражена в библиотеке.
       await page.getByTestId('location-back').click();
       await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await expect(page.getByTestId('location-on-tv')).toContainText(
-        'East chamber',
-      );
+      await expect(page.getByTestId('location-on-tv')).toContainText('Hall');
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
 
@@ -85,8 +113,8 @@ test.describe('обзор локации', () => {
       await page.keyboard.press('ArrowDown');
       await expect(east.getByTestId('location-scene-y')).toHaveValue('1');
 
-      // Поля X/Y: невалидное число и пересечение отклоняются, значения
-      // возвращаются к фактической позиции; свободная клетка сохраняется.
+      // Поля X/Y: невалидное число, пересечение и выход за холст отклоняются,
+      // значения возвращаются к фактической позиции; свободная клетка — нет.
       const xInput = east.getByTestId('location-scene-x');
       const yInput = east.getByTestId('location-scene-y');
       await xInput.fill('0');
@@ -101,32 +129,78 @@ test.describe('обзор локации', () => {
         'Enter a whole number of cells',
       );
       await expect(yInput).toHaveValue('1');
+      // 12×8 при y=30 не влезает в холст 48×32: ошибка с размерами холста.
+      await yInput.fill('30');
+      await yInput.press('Enter');
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'Scene “East chamber” does not fit the 48×32 canvas',
+      );
+      await expect(yInput).toHaveValue('1');
       await xInput.fill('16');
       await xInput.press('Enter');
-      await expect(xInput).toHaveValue('16');
       await yInput.fill('12');
       await yInput.press('Enter');
+      await expect(xInput).toHaveValue('16');
       await expect(yInput).toHaveValue('12');
       await expect(page.getByTestId('layout-error')).toHaveCount(0);
 
-      // Перетаскивание с привязкой к клетке: сдвиг на одну клетку вниз.
-      const mapBox = await page.getByTestId('location-map').boundingBox();
-      const tileBox = await eastTile.boundingBox();
+      // Перетаскивание с привязкой к клетке: сдвиг на 6 вправо и 5 вниз.
+      const mapBox = await map.boundingBox();
       expect(mapBox).not.toBeNull();
-      expect(tileBox).not.toBeNull();
-      const cellHeight = mapBox!.height / 22;
-      const startX = tileBox!.x + tileBox!.width / 2;
-      const startY = tileBox!.y + tileBox!.height / 2;
-      await page.mouse.move(startX, startY);
-      await page.mouse.down();
-      await page.mouse.move(startX, startY + cellHeight, { steps: 6 });
+      const cellW = mapBox!.width / 48;
+      const cellH = mapBox!.height / 32;
+      const dragTile = async (deltaCellsX: number, deltaCellsY: number) => {
+        const box = await eastTile.boundingBox();
+        expect(box).not.toBeNull();
+        const startX = box!.x + box!.width / 2;
+        const startY = box!.y + box!.height / 2;
+        await page.mouse.move(startX, startY);
+        await page.mouse.down();
+        await page.mouse.move(
+          startX + deltaCellsX * cellW,
+          startY + deltaCellsY * cellH,
+          { steps: 12 },
+        );
+      };
+      await dragTile(6, 5);
       await page.mouse.up();
-      await expect(east.getByTestId('location-scene-y')).toHaveValue('13');
-      await expect(
-        page
-          .getByTestId('location-scene-row')
-          .locator('[data-preview-state="ready"]'),
-      ).toHaveCount(2);
+      await expect(xInput).toHaveValue('22');
+      await expect(yInput).toHaveValue('17');
+
+      // Магнит к стыку с Hall: сырая позиция 16.4,5.2 притягивается к 16,5;
+      // направляющая показывает стык x=16, сосед подсвечен как стыкующийся.
+      await dragTile(16.4 - 22, 5.2 - 17);
+      await expect(page.getByTestId('location-map-guide-x')).toHaveAttribute(
+        'data-cell',
+        '16',
+      );
+      await expect(hallTile).toHaveAttribute('data-snap-target', 'true');
+      await expect(eastTile).toHaveAttribute('data-dragging', 'true');
+      await expect(eastTile).not.toHaveAttribute('data-collision', 'true');
+      await page.mouse.up();
+      await expect(xInput).toHaveValue('16');
+      await expect(yInput).toHaveValue('5');
+
+      // Наложение: красный призрак и «Наложение» видны, drop не коммитится,
+      // позиция остаётся прежней, а ошибка называет мешающую сцену.
+      await dragTile(0.4 - 16, 0.4 - 5);
+      await expect(eastTile).toHaveAttribute('data-collision', 'true');
+      await expect(page.getByTestId('location-map-collision')).toBeVisible();
+      await page.mouse.up();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'Cell 0,0 is occupied by “Hall”',
+      );
+      await expect(xInput).toHaveValue('16');
+      await expect(yInput).toHaveValue('5');
+
+      // Авто-раскладка: «В колонку» ставит East под Hall, «В ряд» — справа.
+      await page.getByTestId('location-auto-column').click();
+      await expect(xInput).toHaveValue('0');
+      await expect(yInput).toHaveValue('10');
+      await expect(page.getByTestId('layout-error')).toHaveCount(0);
+      await page.getByTestId('location-auto-row').click();
+      await expect(xInput).toHaveValue('16');
+      await expect(yInput).toHaveValue('0');
       await expectNoHorizontalOverflow(page);
       expect(
         await blockingViolations(page),
@@ -137,8 +211,27 @@ test.describe('обзор локации', () => {
       await page.getByTestId('location-edit-layout').click();
       await expect(page.getByTestId('location-layout-hint')).toHaveCount(0);
       await expect(east.getByTestId('location-scene-position')).toHaveText(
-        'x 16 · y 13',
+        'x 16 · y 0',
       );
+
+      // Зум и панорама фона: плитка сдвигается, «вписать» возвращает 100%.
+      await page.getByTestId('location-map-zoom-in').click();
+      await expect(map).toHaveAttribute('data-zoom', '1.25');
+      const beforePan = await hallTile.boundingBox();
+      const mapAfterZoom = await map.boundingBox();
+      const bgX = mapAfterZoom!.x + mapAfterZoom!.width * 0.55;
+      const bgY = mapAfterZoom!.y + mapAfterZoom!.height * 0.85;
+      await page.mouse.move(bgX, bgY);
+      await page.mouse.down();
+      await page.mouse.move(bgX + 30, bgY + 20, { steps: 6 });
+      await page.mouse.up();
+      const afterPan = await hallTile.boundingBox();
+      expect(
+        Math.abs((afterPan?.x ?? 0) - (beforePan?.x ?? 0)) +
+          Math.abs((afterPan?.y ?? 0) - (beforePan?.y ?? 0)),
+      ).toBeGreaterThan(5);
+      await page.getByTestId('location-map-zoom-fit').click();
+      await expect(map).toHaveAttribute('data-zoom', '1.00');
     },
   );
 
@@ -162,7 +255,7 @@ test.describe('обзор локации', () => {
           `[data-testid="location-scene-row"][data-scene-id="${id}"]`,
         );
 
-      // Одиночная сцена той же главы добавляется в свободную клетку.
+      // Одиночная сцена той же главы добавляется в свободную клетку холста.
       await page.getByTestId('location-add-scene').click();
       const addDialog = page.getByTestId('add-scene-dialog');
       const bridgeRow = addDialog.locator(
@@ -176,12 +269,14 @@ test.describe('обзор локации', () => {
       await expect(row(bridgeId)).toContainText('x 28 · y 0');
 
       // Конфликт фона: добавление заблокировано, но есть явная подстройка.
+      // Свободная клетка ищется в холсте 48×32, а не в bbox сцен: Camp встаёт
+      // во второй ряд под Hall (x 16, y 8), а не за правый край.
       await page.getByTestId('location-add-scene').click();
       await expect(campRow).toContainText('Background differs');
       await expect(campRow.getByTestId('add-scene-add')).toHaveCount(0);
       await campRow.getByTestId('add-scene-match').click();
       await expect(addDialog).toHaveCount(0);
-      await expect(row(campId)).toContainText('x 44 · y 0');
+      await expect(row(campId)).toContainText('x 16 · y 8');
       const listResponse = await page.request.get(
         `/api/parties/${scratch.partyId}/scenes`,
       );
@@ -231,15 +326,24 @@ test.describe('обзор локации', () => {
       await addDialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(addDialog).toHaveCount(0);
 
-      // Новая сцена наследует сетку и фон локации, встаёт в свободную клетку
-      // и открывает редактор; «Готово» возвращает в обзор локации.
+      // Новая сцена: пресет размера 16×12, в локации наследуются размер клетки
+      // и фон локации, сцена сразу встаёт в свободную клетку и открывается.
       await page.getByTestId('location-new-scene').click();
-      const createDialog = page.getByRole('dialog');
+      const createDialog = page.getByTestId('scene-create-dialog');
       await expect(createDialog).toContainText(
-        'inherits its grid and background',
+        'inherits its cell size and background',
+      );
+      await expect(page.getByTestId('scene-grid-preset-24x16')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.getByTestId('scene-grid-preset-16x12').click();
+      await expect(page.getByTestId('scene-grid-preset-16x12')).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
       await createDialog.getByLabel('Scene name').fill('Storeroom');
-      await createDialog.getByRole('button', { name: 'Create' }).click();
+      await page.getByTestId('scene-create-submit').click();
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Storeroom');
@@ -267,8 +371,8 @@ test.describe('обзор локации', () => {
       expect(storeroom?.locationId).toBe(upperId);
       expect(storeroom?.background).toBe('stone-dark');
       expect(storeroom?.grid).toEqual({
-        cols: 24,
-        rows: 16,
+        cols: 16,
+        rows: 12,
         unit: 'ft',
         size: 5,
       });
@@ -301,23 +405,34 @@ test.describe('обзор локации', () => {
     'desktop: лимит 20 сцен в локации',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
+      // 20 сцен 12×10 в 5 колонок × 4 ряда помещаются только в холст 72×48.
       const scratch = await seedScratchParty(page, context, {
         chapters: ['Chapter One'],
         locations: [
           {
             chapter: 0,
             name: 'Packed hall',
+            cols: 72,
+            rows: 48,
             scenes: Array.from({ length: 20 }, (_, index) => ({
               name: `Chamber ${index + 1}`,
-              grid: { cols: 16, rows: 10, unit: 'ft' as const, size: 5 },
-              x: (index % 4) * 16,
-              y: Math.floor(index / 4) * 10,
+              grid: { cols: 12, rows: 10, unit: 'ft' as const, size: 5 },
+              x: (index % 5) * 12,
+              y: Math.floor(index / 5) * 10,
             })),
           },
         ],
       });
       await openScratchScenesTab(page, scratch.partyId);
       await openLocationOverview(page, 'Packed hall');
+      await expect(page.getByTestId('location-map')).toHaveAttribute(
+        'data-cols',
+        '72',
+      );
+      await expect(page.getByTestId('location-map')).toHaveAttribute(
+        'data-rows',
+        '48',
+      );
       await expect(page.getByTestId('location-scene-row')).toHaveCount(20);
       await expect(page.getByTestId('location-map-tile')).toHaveCount(20);
       await expect(page.getByTestId('location-limit')).toContainText(
@@ -326,6 +441,340 @@ test.describe('обзор локации', () => {
       await expect(page.getByTestId('location-add-scene')).toBeDisabled();
       await expect(page.getByTestId('location-new-scene')).toBeDisabled();
       await expectNoHorizontalOverflow(page);
+    },
+  );
+
+  test(
+    'desktop: авто-раскладка не ломает раскладку, если сцены не влезают',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      // «Small hall» 48×32: две сцены 24×16 и три 16×12; в сетку 2 колонки
+      // нужно 48×40 — не влезает, сообщение предлагает 72×48.
+      // «Large hall» 72×48: пять 24×16 — сетка в 3 колонки влезает и двигает
+      // только Delta (48,16) → (24,16).
+      const smallScenes = [
+        { name: 'Hall', grid: { cols: 24, rows: 16 }, x: 0, y: 0 },
+        { name: 'East chamber', grid: { cols: 24, rows: 16 }, x: 24, y: 0 },
+        { name: 'Cellar', grid: { cols: 16, rows: 12 }, x: 0, y: 16 },
+        { name: 'Storeroom', grid: { cols: 16, rows: 12 }, x: 16, y: 16 },
+        { name: 'Alcove', grid: { cols: 16, rows: 12 }, x: 32, y: 16 },
+      ];
+      const largeScenes = [
+        { name: 'Alpha', grid: { cols: 24, rows: 16 }, x: 48, y: 0 },
+        { name: 'Beta', grid: { cols: 24, rows: 16 }, x: 0, y: 0 },
+        { name: 'Gamma', grid: { cols: 24, rows: 16 }, x: 24, y: 0 },
+        { name: 'Delta', grid: { cols: 24, rows: 16 }, x: 48, y: 16 },
+        { name: 'Epsilon', grid: { cols: 24, rows: 16 }, x: 0, y: 16 },
+      ];
+      const scratch = await seedScratchParty(page, context, {
+        chapters: ['Chapter One'],
+        locations: [
+          {
+            chapter: 0,
+            name: 'Small hall',
+            cols: 48,
+            rows: 32,
+            scenes: smallScenes,
+          },
+          {
+            chapter: 0,
+            name: 'Large hall',
+            cols: 72,
+            rows: 48,
+            scenes: largeScenes,
+          },
+        ],
+      });
+      const listJson = async () =>
+        (await (
+          await page.request.get(`/api/parties/${scratch.partyId}/scenes`)
+        ).json()) as {
+          scenesRev: number;
+          locations: Array<{
+            name: string;
+            scenes: Array<{ sceneId: string; x: number; y: number }>;
+          }>;
+        };
+      const placementsOf = (
+        body: Awaited<ReturnType<typeof listJson>>,
+        locationName: string,
+      ) => {
+        const location = body.locations.find(
+          (item) => item.name === locationName,
+        );
+        return new Map(
+          (location?.scenes ?? []).map((item) => [item.sceneId, item]),
+        );
+      };
+
+      await openScratchScenesTab(page, scratch.partyId);
+      await openLocationOverview(page, 'Small hall');
+      await expectMapPreviewsReady(page, 5);
+      const before = await listJson();
+      const beforeSmall = placementsOf(before, 'Small hall');
+
+      await page.getByTestId('location-edit-layout').click();
+      await page.getByTestId('location-auto-grid').click();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'need 48×40 cells',
+      );
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'canvas is 48×32',
+      );
+      await expect(page.getByTestId('layout-error')).toContainText('72×48');
+      await page.getByTestId('location-auto-row').click();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'need 96×16 cells',
+      );
+      await page.getByTestId('location-auto-column').click();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'need 24×68 cells',
+      );
+      const after = await listJson();
+      // Ни одного PATCH: ревизия и позиции не изменились.
+      expect(after.scenesRev).toBe(before.scenesRev);
+      expect(placementsOf(after, 'Small hall')).toEqual(beforeSmall);
+
+      await page.getByTestId('location-edit-layout').click();
+      await page.getByTestId('location-back').click();
+      await expect(page.getByTestId('scenes-library')).toBeVisible();
+      await openLocationOverview(page, 'Large hall');
+      await expectMapPreviewsReady(page, 5);
+      await page.getByTestId('location-edit-layout').click();
+      await page.getByTestId('location-auto-grid').click();
+      await expect(page.getByTestId('layout-error')).toHaveCount(0);
+      const deltaRow = page
+        .getByTestId('location-scene-row')
+        .filter({ hasText: 'Delta' });
+      await expect(deltaRow.getByTestId('location-scene-x')).toHaveValue('24');
+      await expect(deltaRow.getByTestId('location-scene-y')).toHaveValue('16');
+      const arranged = await listJson();
+      const large = placementsOf(arranged, 'Large hall');
+      expect(large.size).toBe(5);
+      // Остальные сцены остались на местах: сетка в 3 колонки сдвинула Delta.
+      const placements = [...large.values()].map((item) => [item.x, item.y]);
+      expect(placements).toEqual([
+        [48, 0],
+        [0, 0],
+        [24, 0],
+        [24, 16],
+        [0, 16],
+      ]);
+
+      // В ряд и в колонку пять 24×16 не влезают и тоже ничего не двигают.
+      await page.getByTestId('location-auto-row').click();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'need 120×16 cells',
+      );
+      await page.getByTestId('location-auto-column').click();
+      await expect(page.getByTestId('layout-error')).toContainText(
+        'need 24×80 cells',
+      );
+      const unchanged = await listJson();
+      expect(unchanged.scenesRev).toBe(arranged.scenesRev);
+      expect(placementsOf(unchanged, 'Large hall')).toEqual(large);
+
+      await page.getByTestId('location-edit-layout').click();
+      await expect(deltaRow.getByTestId('location-scene-position')).toHaveText(
+        'x 24 · y 16',
+      );
+    },
+  );
+
+  test(
+    'desktop: переходы — стрелки, список, добавление, правка и удаление',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const scratch = await seedCryptParty(page, context);
+      const hallId = scratch.sceneIds.Hall;
+      const eastId = scratch.sceneIds['East chamber'];
+      await openScratchScenesTab(page, scratch.partyId);
+      await openLocationOverview(page, 'Flooded crypt');
+      await expectMapPreviewsReady(page, 2);
+      const sceneOf = async (sceneId: string) => {
+        const response = await page.request.get(
+          `/api/parties/${scratch.partyId}/scenes/${sceneId}`,
+        );
+        expect(response.ok()).toBe(true);
+        const body = (await response.json()) as {
+          scene: {
+            portals?: Array<{
+              id: string;
+              targetSceneId: string;
+              x: number;
+              y: number;
+              label?: string;
+            }>;
+          };
+        };
+        return body.scene;
+      };
+      // Переходов ещё нет: пустое состояние и ни одной стрелки.
+      await expect(page.getByTestId('location-portals-empty')).toBeVisible();
+      await expect(page.getByTestId('location-portal-row')).toHaveCount(0);
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(0);
+
+      // Источник по умолчанию — выбранная сцена; цель — другая сцена.
+      await page
+        .locator(`[data-testid="location-map-tile"][data-scene-id="${eastId}"]`)
+        .click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'East chamber',
+      );
+      await page.getByTestId('location-portal-add').click();
+      const dialog = page.getByTestId('location-portal-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(page.getByTestId('portal-source')).toHaveText(
+        'East chamber',
+      );
+      await expect(page.getByTestId('portal-target')).toHaveText('Hall');
+      await page.getByTestId('portal-label').fill('To the hall');
+      await page.getByTestId('portal-x').fill('2');
+      await page.getByTestId('portal-y').fill('4');
+      await page.getByTestId('portal-save').click();
+      await expect(dialog).toHaveCount(0);
+
+      const rows = page.getByTestId('location-portal-row');
+      await expect(rows).toHaveCount(1);
+      await expect(
+        rows.first().getByTestId('location-portal-route'),
+      ).toHaveText('East chamber → Hall');
+      await expect(
+        rows.first().getByTestId('location-portal-caption'),
+      ).toHaveText('To the hall');
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(1);
+      await expect(page.getByTestId('location-portal-link')).toHaveAttribute(
+        'data-source-scene-id',
+        eastId,
+      );
+      await expect(page.getByTestId('location-portal-link')).toHaveAttribute(
+        'data-target-scene-id',
+        hallId,
+      );
+      await expect(page.getByTestId('location-portal-label')).toHaveText(
+        'To the hall',
+      );
+      const portalId = await rows.first().getAttribute('data-portal-id');
+      expect(portalId).toBeTruthy();
+      const eastAfterCreate = await sceneOf(eastId);
+      expect(eastAfterCreate.portals).toEqual([
+        {
+          id: portalId!,
+          targetSceneId: hallId,
+          x: 2,
+          y: 4,
+          label: 'To the hall',
+        },
+      ]);
+
+      // Правка: источник зафиксирован, меняются подпись и точка.
+      await rows.first().getByTestId('location-portal-edit').click();
+      await expect(dialog).toBeVisible();
+      await expect(page.getByTestId('portal-source')).toBeDisabled();
+      await page.getByTestId('portal-label').fill('Back to the hall');
+      await page.getByTestId('portal-x').fill('2.5');
+      await page.getByTestId('portal-y').fill('8');
+      await page.getByTestId('portal-save').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(rows).toHaveCount(1);
+      await expect(
+        rows.first().getByTestId('location-portal-caption'),
+      ).toHaveText('Back to the hall');
+      await expect(page.getByTestId('location-portal-label')).toHaveText(
+        'Back to the hall',
+      );
+      const eastAfterEdit = await sceneOf(eastId);
+      expect(eastAfterEdit.portals).toEqual([
+        {
+          id: portalId!,
+          targetSceneId: hallId,
+          x: 2.5,
+          y: 8,
+          label: 'Back to the hall',
+        },
+      ]);
+
+      // Второй переход из Hall; клик по строке выбирает исходную сцену.
+      await page
+        .locator(`[data-testid="location-map-tile"][data-scene-id="${hallId}"]`)
+        .click();
+      await page.getByTestId('location-portal-add').click();
+      await expect(page.getByTestId('portal-source')).toHaveText('Hall');
+      await expect(page.getByTestId('portal-target')).toHaveText(
+        'East chamber',
+      );
+      await page.getByTestId('portal-label').fill('To the east');
+      await page.getByTestId('portal-x').fill('10');
+      await page.getByTestId('portal-y').fill('5');
+      await page.getByTestId('portal-save').click();
+      await expect(dialog).toHaveCount(0);
+      await expect(rows).toHaveCount(2);
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(2);
+      await expect(page.getByTestId('location-portal-label')).toHaveCount(2);
+      const hallRow = page.locator(
+        `[data-testid="location-portal-row"][data-source-scene-id="${hallId}"]`,
+      );
+      await page
+        .locator(`[data-testid="location-map-tile"][data-scene-id="${eastId}"]`)
+        .click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'East chamber',
+      );
+      await hallRow.getByTestId('location-portal-select').click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'Hall',
+      );
+      await expect(hallRow).toHaveAttribute('data-selected', 'true');
+      const hallAfterCreate = await sceneOf(hallId);
+      expect(hallAfterCreate.portals).toHaveLength(1);
+      expect(hallAfterCreate.portals?.[0]).toMatchObject({
+        targetSceneId: eastId,
+        x: 10,
+        y: 5,
+        label: 'To the east',
+      });
+
+      // Удаление перехода Hall→East и затем East→Hall.
+      await hallRow.getByTestId('location-portal-delete').click();
+      await expect(rows).toHaveCount(1);
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(1);
+      const hallAfterDelete = await sceneOf(hallId);
+      expect(hallAfterDelete.portals ?? []).toEqual([]);
+      await rows.first().getByTestId('location-portal-delete').click();
+      await expect(rows).toHaveCount(0);
+      await expect(page.getByTestId('location-portals-empty')).toBeVisible();
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(0);
+      expect((await sceneOf(eastId)).portals ?? []).toEqual([]);
+
+      // Валидация точки: шаг 0.5 и границы исходной сцены; смена источника
+      // сбрасывает точку в центр новой сцены и цель — на другую сцену.
+      await page.getByTestId('location-portal-add').click();
+      await expect(dialog).toBeVisible();
+      await page.getByTestId('portal-source').click();
+      await page.getByRole('option', { name: 'East chamber' }).click();
+      await expect(page.getByTestId('portal-target')).toHaveText('Hall');
+      await expect(page.getByTestId('portal-x')).toHaveValue('6');
+      await expect(page.getByTestId('portal-y')).toHaveValue('4');
+      await page.getByTestId('portal-x').fill('0.3');
+      await page.getByTestId('portal-save').click();
+      await expect(page.getByTestId('portal-dialog-error')).toContainText(
+        'step 0.5',
+      );
+      await page.getByTestId('portal-x').fill('99');
+      await page.getByTestId('portal-save').click();
+      await expect(page.getByTestId('portal-dialog-error')).toContainText(
+        'step 0.5',
+      );
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(rows).toHaveCount(0);
+
+      await expectNoRawI18nKeys(page, 'переходы (en)');
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'переходы: axe serious/critical',
+      ).toEqual([]);
     },
   );
 });

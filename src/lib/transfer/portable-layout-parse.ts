@@ -26,7 +26,10 @@ import {
  *
  * Форма проверяется здесь; общая сетка/фон, непересечение и лимиты сервиса
  * окончательно проверяются `placeScene` при импорте, поэтому файл с
- * конфликтом не отвергается целиком — сцена просто не размещается.
+ * конфликтом не отвергается целиком — сцена просто не размещается. Холст
+ * локации (5.3) разбирается здесь; легаси-холст 5.0–5.2 и проверку
+ * «сцена влезает в холст» собирает `portable-parse.ts`, когда уже известны
+ * размеры сцен.
  */
 
 const BACKGROUND_VALUES: ReadonlySet<string> = new Set([
@@ -35,6 +38,15 @@ const BACKGROUND_VALUES: ReadonlySet<string> = new Set([
   'none',
 ]);
 const GRID_UNITS: ReadonlySet<string> = new Set(['ft', 'm']);
+
+/**
+ * Локация после разбора формы: `cols`/`rows` есть, если файл 5.3 их прислал;
+ * для 5.0–5.2 их достраивает `portable-parse.ts` по bbox размещённых сцен.
+ */
+export type ParsedLocation = Omit<PortableLocation, 'cols' | 'rows'> & {
+  cols?: number;
+  rows?: number;
+};
 
 /** Минимум сцены, нужный раскладке: ссылка на главу и legacy-папка. */
 export interface LayoutSceneEntry {
@@ -142,8 +154,9 @@ export function parseLocations(
   errors: string[],
   chapterRefs: ReadonlySet<string>,
   takenRefs: Set<string>,
-): PortableLocation[] {
-  return parseLayoutItems<PortableLocation>(
+  options: { requireCanvas: boolean },
+): ParsedLocation[] {
+  return parseLayoutItems<ParsedLocation>(
     raw,
     label,
     errors,
@@ -185,6 +198,31 @@ export function parseLocations(
         ) {
           grid = { unit: unit as SceneGridUnit, size };
         }
+      }
+
+      // Холст 5.3: пара целых 8…480. В 5.3 он обязателен; в 5.0–5.2 поля
+      // могли отсутствовать — тогда `portable-parse.ts` строит легаси-холст.
+      // Частично присланная пара — ошибка в любой версии: угадывать вторую
+      // сторону молча нельзя.
+      let cols: number | undefined;
+      let rows: number | undefined;
+      if (item.cols !== undefined || item.rows !== undefined) {
+        if (item.cols === undefined || item.rows === undefined) {
+          errors.push(`${at}.cols/rows: холст локации задаётся парой.`);
+        } else {
+          cols = readInteger(item.cols, `${at}.cols`, errors, {
+            required: true,
+            min: SCENE_LIMITS.locationCanvasMin,
+            max: SCENE_LIMITS.locationCanvasMax,
+          });
+          rows = readInteger(item.rows, `${at}.rows`, errors, {
+            required: true,
+            min: SCENE_LIMITS.locationCanvasMin,
+            max: SCENE_LIMITS.locationCanvasMax,
+          });
+        }
+      } else if (options.requireCanvas) {
+        errors.push(`${at}.cols/rows: в формате 5.3 холст локации обязателен.`);
       }
 
       const background = item.background;
@@ -245,6 +283,8 @@ export function parseLocations(
         chapterRef,
         name: base.name,
         order: base.order,
+        ...(cols === undefined ? {} : { cols }),
+        ...(rows === undefined ? {} : { rows }),
         grid,
         background: validBackground,
         scenes,
@@ -326,7 +366,7 @@ export function collectFolderWarnings(
  */
 export function validateLayoutRefs(input: {
   entries: readonly LayoutSceneEntry[];
-  locations: readonly PortableLocation[];
+  locations: readonly ParsedLocation[];
   chapterRefs: ReadonlySet<string>;
   hasStructure: boolean;
   label: string;

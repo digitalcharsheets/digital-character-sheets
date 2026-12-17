@@ -189,6 +189,22 @@ function SceneEditCanvas({
   // контейнера, поэтому не обрезаются о край карты и не плывут при зуме.
   const overlayMetrics = useCanvasMetrics(containerRef, scene.grid);
 
+  // Восстановленная из хранилища панорама могла быть снята на другом размере
+  // окна: как только контейнер измерен, поджимаем её тем же clampPan, что и
+  // жесты. Пока метрик нет (нулевой/скрытый контейнер), вид остаётся как есть.
+  const clampedSceneRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (clampedSceneRef.current === scene.id) return;
+    const currentMetrics =
+      canvasMetrics(containerRef.current, scene.grid) ?? overlayMetrics;
+    if (!currentMetrics) return;
+    clampedSceneRef.current = scene.id;
+    const clamped = clampPan(view, currentMetrics, scene.grid);
+    if (clamped.panX !== view.panX || clamped.panY !== view.panY) {
+      onViewChange(clamped);
+    }
+  }, [onViewChange, overlayMetrics, scene.grid, scene.id, view]);
+
   const pointFromEvent = useCallback(
     (event: { clientX: number; clientY: number }): ScenePoint | null =>
       cellPointFromClient(event, metrics(), view),

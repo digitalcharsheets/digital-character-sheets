@@ -24,11 +24,13 @@ import { ScenePreview } from './scene-preview';
 /**
  * ─── LANDMARK: LOCATION SCENE ROW ─────────────────────────────────────────
  * Строка сцены в обзоре локации: превью, имя, позиция и действия «Показать»,
- * «Редактировать», «Переместить». В режиме расстановки вместо подписи
- * позиции — поля X/Y; они сохраняются по Enter или потере фокуса, а
- * невалидное число возвращает прежние координаты и показывает подсказку.
+ * «Редактировать», «Переместить». Имя сцены — кнопка выбора (как клик по
+ * плитке на карте); «Показать» на ТВ остаётся явной кнопкой. В режиме расстановки вместо подписи позиции —
+ * поля X/Y; они сохраняются по Enter или потере фокуса, а невалидное число
+ * возвращает прежние координаты и показывает подсказку.
  *
- * Токены в превью не рисуются: обзор — карта для мастера, а не мини-ТВ.
+ * Превью — GM-`ScenePreview`: токены, HP и маркер скрытых видны мастеру, как
+ * в редакторе; на ТВ и игрокам они не попадают из обзора.
  */
 export function LocationSceneRow({
   partyId,
@@ -36,8 +38,10 @@ export function LocationSceneRow({
   x,
   y,
   active,
+  selected = false,
   layout,
   canEdit,
+  onSelect,
   onShow,
   onEdit,
   onMove,
@@ -49,10 +53,14 @@ export function LocationSceneRow({
   x: number;
   y: number;
   active: boolean;
+  /** Сцена выбрана кликом по плитке или строке. */
+  selected?: boolean;
   /** Режим «Расставить сцены»: показать поля X/Y. */
   layout: boolean;
   /** GM на десктопе/планшете: кнопки показа, правки и переноса. */
   canEdit: boolean;
+  /** Клик по строке вне интерактивных элементов выбирает сцену. */
+  onSelect?: () => void;
   onShow: () => void;
   onEdit: () => void;
   onMove: () => void;
@@ -118,9 +126,11 @@ export function LocationSceneRow({
       data-testid="location-scene-row"
       data-scene-id={scene.id}
       data-active={active ? 'true' : undefined}
+      data-selected={selected ? 'true' : undefined}
       className={cn(
-        'flex flex-col gap-2 rounded-lg border p-2',
+        'flex flex-col gap-2 rounded-lg border p-2 transition-colors',
         active ? 'border-primary bg-primary-soft' : 'border-border bg-card',
+        !active && selected && 'ring-foreground/40 ring-2',
       )}
     >
       <div className="flex items-start gap-2">
@@ -134,17 +144,23 @@ export function LocationSceneRow({
                 : SCENE_PALETTE.mapBase,
           }}
         >
-          <ScenePreview
-            partyId={partyId}
-            sceneId={scene.id}
-            rev={scene.rev}
-            hideTokens
-          />
+          <ScenePreview partyId={partyId} sceneId={scene.id} rev={scene.rev} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-1.5">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{scene.name}</p>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={onSelect}
+                  className="focus-visible:ring-ring block max-w-full truncate rounded text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                  data-testid="location-scene-select"
+                >
+                  {scene.name}
+                </button>
+              ) : (
+                <p className="truncate text-sm font-semibold">{scene.name}</p>
+              )}
               {layout ? null : (
                 <p
                   className={cn(

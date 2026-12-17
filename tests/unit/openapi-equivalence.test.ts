@@ -39,9 +39,12 @@ describe('openapi: документ не изменился после split п�
     // порталы (`ScenePortal`, `portals` в SceneView/PATCH), API 1.8.0;
     // 1.9.0 — `view` в DisplayPayload и /display-view; очистка архива и
     // корзины столов владельцем (`/api/parties/archive`, `DELETE
-    // /api/parties/trash` и `/api/parties/trash/{id}`).
+    // /api/parties/trash` и `/api/parties/trash/{id}`); `cardSummary` в
+    // списке архива/корзины и поля `PartyTrashEntry` для переиспользования
+    // `PartyCard`; 1.10.0 — холст локации `cols`/`rows` в LocationView и
+    // create/update, `scene_out_of_canvas`, пресеты сцены и portable 5.3.
     expect(hash).toBe(
-      '31c2b07e09aa49b8a767fc95cbba0cfd62e4abdae49873b28f5d3df65eee5296',
+      'b63306d394fe81ffae1208a6ace367741447d4383fb8417cbe3dfca885ae76c8',
     );
   });
 });

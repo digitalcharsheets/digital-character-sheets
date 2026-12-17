@@ -191,11 +191,12 @@ function withTableNumber(
 /**
  * Разобрать и проверить файл экспорта. Принимает только major 5
  * (character/table/backup): metadata (format/appName/version/kind) +
- * character | table | characters + tables. Внутри major 5 принимаются и 5.1
- * (главы/локации/расстановка), и 5.0 (`folder` сцен превращается в главы).
- * Файлы прежних версий и старое имя приложения отклоняются с просьбой
- * переэкспортировать данные: конвертера старых форматов нет, а «угадывание»
- * по полям дало бы тихо неполный лист.
+ * character | table | characters + tables. Внутри major 5 принимаются 5.3
+ * (холст локации), 5.2 (порталы), 5.1 (главы/локации/расстановка) и 5.0
+ * (`folder` сцен превращается в главы; локация без холста получает легаси-
+ * холст по bbox). Файлы прежних версий и старое имя приложения отклоняются с
+ * просьбой переэкспортировать данные: конвертера старых форматов нет, а
+ * «угадывание» по полям дало бы тихо неполный лист.
  */
 export function parseExportPayload(
   raw: unknown,
@@ -286,7 +287,9 @@ export function parseExportPayload(
         error: 'Экспорт помечен как table, но поля table нет.',
       };
     }
-    const parsed = parsePortableTable(obj.table);
+    const parsed = parsePortableTable(obj.table, 'Стол', {
+      formatVersion: version,
+    });
     warnings.push(...withTableNumber(parsed.warnings, 1));
     if (!parsed.ok || !parsed.table) {
       return {
@@ -306,7 +309,9 @@ export function parseExportPayload(
         };
       }
       for (let index = 0; index < obj.tables.length; index += 1) {
-        const parsed = parsePortableTable(obj.tables[index]);
+        const parsed = parsePortableTable(obj.tables[index], 'Стол', {
+          formatVersion: version,
+        });
         warnings.push(...withTableNumber(parsed.warnings, index + 1));
         if (!parsed.ok || !parsed.table) {
           return {

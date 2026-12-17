@@ -17,6 +17,7 @@ import {
   layoutErrorNotice,
   LayoutRequestError,
   reloadSceneList,
+  type LayoutErrorContext,
   type LayoutNotice,
 } from './layout-client';
 
@@ -46,8 +47,11 @@ export interface LayoutQueue {
   ensureWritable: () => void;
   /** Мутация с одним повтором после `rev_mismatch` на свежем списке. */
   runWithRetry: <T>(task: (fresh: SceneListData) => Promise<T>) => Promise<T>;
-  /** Описание ошибки для UI; устаревший список перечитывается в фоне. */
-  reportError: (error: unknown) => LayoutNotice;
+  /**
+   * Описание ошибки для UI; устаревший список перечитывается в фоне.
+   * `context` добавляет размеры холста/имя локации для `scene_out_of_canvas`.
+   */
+  reportError: (error: unknown, context?: LayoutErrorContext) => LayoutNotice;
   busy: boolean;
 }
 
@@ -143,14 +147,14 @@ export function useLayoutQueue({
   );
 
   const reportError = useCallback(
-    (error: unknown): LayoutNotice => {
+    (error: unknown, context?: LayoutErrorContext): LayoutNotice => {
       const names = new Map(
         (listRef.current?.scenes ?? []).map((scene) => [scene.id, scene.name]),
       );
       if (isStaleLayoutError(error)) {
         void refresh().catch(() => undefined);
       }
-      return layoutErrorNotice(error, names);
+      return layoutErrorNotice(error, names, context);
     },
     [refresh],
   );

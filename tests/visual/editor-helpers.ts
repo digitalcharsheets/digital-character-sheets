@@ -97,6 +97,12 @@ export interface ScratchLocationSeed {
   name: string;
   grid?: { unit: 'ft' | 'm'; size: number };
   background?: SceneBackground;
+  /**
+   * Холст локации в клетках: пресеты 48×32 (дефолт сервера) и 72×48.
+   * Не задан — поле не отправляется, и `POST /locations` ставит 48×32.
+   */
+  cols?: number;
+  rows?: number;
   scenes?: Array<{
     name: string;
     grid?: Partial<SceneGrid>;
@@ -197,7 +203,14 @@ export async function seedScratchParty(
     const response = await page.request.post(
       `/api/parties/${partyId}/locations`,
       {
-        data: { chapterId, name: location.name, grid, background },
+        data: {
+          chapterId,
+          name: location.name,
+          grid,
+          background,
+          ...(location.cols === undefined ? {} : { cols: location.cols }),
+          ...(location.rows === undefined ? {} : { rows: location.rows }),
+        },
         headers: ifMatch,
       },
     );

@@ -1,5 +1,4 @@
 import {
-  DEFAULT_GRID,
   SCENE_LIMITS,
   type SceneBackground,
   type SceneGrid,
@@ -8,8 +7,19 @@ import {
 } from '@/lib/scene';
 import { isChapterId, isLocationId, isSceneId } from '@/lib/storage/shared';
 
+import {
+  isNonNegativeInteger,
+  rectsOverlap,
+  type GridRect,
+} from './layout-geometry';
 import { validateScenePortals } from './layout-portals';
+import {
+  isValidLocationCanvasSize,
+  type PartyLocationCanvas,
+} from './location-canvas';
 import { isRecord, isValidDate, toIso, trimmedText } from './record-helpers';
+
+export { findFreePlacement } from './layout-geometry';
 
 export {
   isPortalProblemCode,
@@ -60,12 +70,13 @@ export interface LocationScenePlacement extends PlacementPoint {
 }
 
 /**
- * Локация — мозаика сцен на общей сетке. `grid` и `background` принадлежат
- * локации, а `cols/rows` остаются у сцены, поэтому размеры сцен в одной
- * локации могут различаться; общими обязаны быть только `unit`/`size` и фон —
- * иначе обзор собирает разнородные карты.
+ * Локация — мозаика сцен на фиксированном холсте. `cols`/`rows` — размер
+ * холста в клетках (8…480): каждая размещённая сцена обязана целиком в него
+ * влезать. `grid` и `background` принадлежат локации, а размеры сцен
+ * (`grid.cols/rows`) остаются у сцены и могут различаться; общими обязаны быть
+ * только `unit`/`size` и фон — иначе обзор собирает разнородные карты.
  */
-export interface PartyLocationRecord {
+export interface PartyLocationRecord extends PartyLocationCanvas {
   id: string;
   chapterId: string;
   name: string;
@@ -112,7 +123,10 @@ export interface LayoutScene {
  * - `scene_parent_mismatch` — нарушен XOR или согласие `location.scenes` ↔
  *   `scene.locationId` (включая сцену в локации с `chapterId`);
  * - `grid_mismatch` / `background_mismatch` — сцена не совпадает с локацией;
+ * - `invalid_canvas` — `cols`/`rows` локации не целые в диапазоне 8…480;
  * - `invalid_position` — `x`/`y` не целые неотрицательные;
+ * - `scene_out_of_canvas` — сцена выходит за холст локации
+ *   (`x + cols > location.cols` или `y + rows > location.rows`);
  * - `placement_overlap` — прямоугольники сцен в локации пересекаются;
  * - `invalid_name` — пустое имя или длиннее лимита;
  * - `invalid_order` — `order` не целое неотрицательное;
@@ -138,7 +152,9 @@ export type LayoutProblemCode =
   | 'scene_parent_mismatch'
   | 'grid_mismatch'
   | 'background_mismatch'
+  | 'invalid_canvas'
   | 'invalid_position'
+  | 'scene_out_of_canvas'
   | 'placement_overlap'
   | 'invalid_name'
   | 'invalid_order'
@@ -178,14 +194,6 @@ const BACKGROUND_VALUES: ReadonlySet<string> = new Set([
 ]);
 
 const UNIT_VALUES: ReadonlySet<string> = new Set(['ft', 'm']);
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value > 0;
-}
 
 function isValidName(value: unknown, maxChars: number): boolean {
   if (typeof value !== 'string') return false;
@@ -264,6 +272,15 @@ export function normalizeLocation(value: unknown): PartyLocationRecord | null {
   if (!name || name.length > SCENE_LIMITS.locationNameChars) return null;
   if (!isNonNegativeInteger(value.order)) return null;
 
+  // Холст обязателен в v4: запись без него переводит только offline
+  // `data:upgrade` (v3 → v4), рантайм старые версии не читает.
+  if (
+    !isValidLocationCanvasSize(value.cols) ||
+    !isValidLocationCanvasSize(value.rows)
+  ) {
+    return null;
+  }
+
   const grid = normalizeLocationGrid(value.grid);
   if (!grid) return null;
   const background = normalizeBackground(value.background);
@@ -289,6 +306,8 @@ export function normalizeLocation(value: unknown): PartyLocationRecord | null {
     chapterId: value.chapterId,
     name,
     order: value.order,
+    cols: value.cols,
+    rows: value.rows,
     grid,
     background,
     scenes,
@@ -316,26 +335,6 @@ function problem(
     result.targetSceneId = refs.targetSceneId;
   }
   return result;
-}
-
-interface GridRect {
-  x: number;
-  y: number;
-  cols: number;
-  rows: number;
-}
-
-/**
- * Пересечение прямоугольников в клетках. Сцены, стоящие вплотную (край к
- * краю), не пересекаются: `x + cols` — первый столбец за сценой.
- */
-function rectsOverlap(a: GridRect, b: GridRect): boolean {
-  return (
-    a.x < b.x + b.cols &&
-    b.x < a.x + a.cols &&
-    a.y < b.y + b.rows &&
-    b.y < a.y + a.rows
-  );
 }
 
 /**
@@ -424,6 +423,18 @@ export function validateSceneLayout(
         'unknown_chapter',
         `Location ${location.id} references unknown chapter ${location.chapterId}.`,
         { chapterId: location.chapterId, locationId: location.id },
+      );
+    }
+    // Холст — часть формы локации; нормализатор уже отсеивает битый, но
+    // валидатор вызывают и напрямую, поэтому проверяем и здесь.
+    if (
+      !isValidLocationCanvasSize(location.cols) ||
+      !isValidLocationCanvasSize(location.rows)
+    ) {
+      return problem(
+        'invalid_canvas',
+        `Location ${location.id} canvas must be integers ${SCENE_LIMITS.locationCanvasMin}…${SCENE_LIMITS.locationCanvasMax}.`,
+        { locationId: location.id },
       );
     }
     if (location.scenes.length > SCENE_LIMITS.scenesPerLocation) {
@@ -570,8 +581,10 @@ export function validateSceneLayout(
     if (portalProblem) return portalProblem;
   }
 
-  // Пересечения считаем по локациям: чужие сцены и другая сетка уже
+  // Холст и пересечения считаем по локациям: чужие сцены и другая сетка уже
   // отсеяны, поэтому достаточно прямоугольников `x..x+cols`, `y..y+rows`.
+  // Выход за холст проверяется раньше пересечения: сцена за границей холста
+  // не может стать валидной от соседей, и код ошибки должен назвать холст.
   for (const location of locations) {
     const rects: Array<GridRect & { sceneId: string }> = [];
     for (const placement of location.scenes) {
@@ -585,6 +598,16 @@ export function validateSceneLayout(
         cols: scene.grid.cols,
         rows: scene.grid.rows,
       };
+      if (
+        rect.x + rect.cols > location.cols ||
+        rect.y + rect.rows > location.rows
+      ) {
+        return problem(
+          'scene_out_of_canvas',
+          `Scene ${scene.id} does not fit the ${location.cols}×${location.rows} canvas of location ${location.id}.`,
+          { sceneId: scene.id, locationId: location.id },
+        );
+      }
       const hit = rects.find((other) => rectsOverlap(other, rect));
       if (hit) {
         return problem(
@@ -657,102 +680,4 @@ export function nextLocationOrder(
   locations: readonly PartyLocationRecord[],
 ): number {
   return nextOrder(locations);
-}
-
-/**
- * Подобрать свободную позицию для новой сцены в локации. Позиция — левый
- * верхний угол в целых клетках; занятые прямоугольники берутся из
- * `location.scenes`, а их размеры — из `scenes` по `sceneId`.
- *
- * Поиск идёт построчно (сначала меньший `y`, затем меньший `x`), поэтому
- * результат детерминирован и прижат к началу координат. `size` — размер
- * новой сцены (по умолчанию 24×16, как у новой сцены); `area` ограничивает
- * область, в которую сцена должна целиком поместиться. Локация не хранит
- * размеров холста, поэтому без `area` поиск не ограничен сверху и находит
- * место всегда, пока размер корректен.
- *
- * `null` — места нет (не помещается в `area` или все клетки области заняты)
- * либо расстановка противоречива: ссылка на сцену вне `scenes`, дубль,
- * нецелая позиция или невалидная сетка. Подбирать место поверх повреждённой
- * раскладки нельзя: лучше fail closed, чем предложить пересечение.
- */
-export function findFreePlacement(
-  location: Pick<PartyLocationRecord, 'scenes'>,
-  scenes: readonly LayoutScene[],
-  size: Pick<SceneGrid, 'cols' | 'rows'> = DEFAULT_GRID,
-  area?: Pick<SceneGrid, 'cols' | 'rows'>,
-): PlacementPoint | null {
-  if (!isPositiveInteger(size.cols) || !isPositiveInteger(size.rows)) {
-    return null;
-  }
-  if (
-    area !== undefined &&
-    (!isPositiveInteger(area.cols) || !isPositiveInteger(area.rows))
-  ) {
-    return null;
-  }
-  if (area !== undefined && (size.cols > area.cols || size.rows > area.rows)) {
-    return null;
-  }
-
-  // Дубль id сцены делает геометрию неоднозначной: не угадываем, какая
-  // запись имелась в виду.
-  const sceneById = new Map<string, LayoutScene>();
-  for (const scene of scenes) {
-    if (sceneById.has(scene.id)) return null;
-    sceneById.set(scene.id, scene);
-  }
-
-  const placedSceneIds = new Set<string>();
-  const rects: GridRect[] = [];
-  for (const placement of location.scenes) {
-    if (
-      !isNonNegativeInteger(placement.x) ||
-      !isNonNegativeInteger(placement.y) ||
-      placedSceneIds.has(placement.sceneId)
-    ) {
-      return null;
-    }
-    const scene = sceneById.get(placement.sceneId);
-    if (!scene) return null;
-    if (
-      !isPositiveInteger(scene.grid.cols) ||
-      !isPositiveInteger(scene.grid.rows)
-    ) {
-      return null;
-    }
-    placedSceneIds.add(placement.sceneId);
-    rects.push({
-      x: placement.x,
-      y: placement.y,
-      cols: scene.grid.cols,
-      rows: scene.grid.rows,
-    });
-  }
-
-  // Без явной области достаточно рассмотреть строки до нижнего края
-  // занятых сцен и столбцы до правого: за ними гарантированно пусто.
-  let maxRight = 0;
-  let maxBottom = 0;
-  for (const rect of rects) {
-    maxRight = Math.max(maxRight, rect.x + rect.cols);
-    maxBottom = Math.max(maxBottom, rect.y + rect.rows);
-  }
-  const maxX = area ? area.cols - size.cols : maxRight;
-  const maxY = area ? area.rows - size.rows : maxBottom;
-
-  for (let y = 0; y <= maxY; y += 1) {
-    for (let x = 0; x <= maxX; x += 1) {
-      const candidate: GridRect = {
-        x,
-        y,
-        cols: size.cols,
-        rows: size.rows,
-      };
-      if (rects.every((rect) => !rectsOverlap(candidate, rect))) {
-        return { x, y };
-      }
-    }
-  }
-  return null;
 }

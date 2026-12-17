@@ -30,6 +30,7 @@ import {
   type PartyLocationRecord,
   type PlacementPoint,
 } from './layout';
+import { DEFAULT_LOCATION_CANVAS } from './location-canvas';
 import type { PartyRecordV1 } from './record';
 import { isRecord } from './record-helpers';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
@@ -219,6 +220,8 @@ export function parseIdArg(
 /**
  * Сетка локации — только `unit`/`size`: `cols`/`rows` принадлежат сцене и в
  * одной локации могут различаться. Диапазоны берутся из `SCENE_LIMITS`.
+ * Холст локации (`cols`/`rows`) приходит на верхнем уровне тела, отдельно от
+ * `grid`, — см. `parseLocationCanvasSize`.
  */
 function parseLocationGrid(value: unknown): PartyLocationGrid {
   if (!isRecord(value)) throw invalidPayload('grid must be an object.');
@@ -237,6 +240,29 @@ function parseLocationGrid(value: unknown): PartyLocationGrid {
     );
   }
   return { unit, size };
+}
+
+/**
+ * Сторона холста локации: целое 8…480. `undefined` — поле не прислано
+ * (дефолт при создании, сохранение текущего при PATCH); любое другое
+ * нечисловое значение — 400, а не молчаливый дефолт.
+ */
+export function parseLocationCanvasSize(
+  value: unknown,
+  label: string,
+): number | undefined {
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < SCENE_LIMITS.locationCanvasMin ||
+    value > SCENE_LIMITS.locationCanvasMax
+  ) {
+    throw invalidPayload(
+      `${label} must be an integer ${SCENE_LIMITS.locationCanvasMin}…${SCENE_LIMITS.locationCanvasMax}.`,
+    );
+  }
+  return value;
 }
 
 export function parsePlaceTarget(value: unknown): PlaceSceneTarget {
@@ -267,9 +293,13 @@ export function parseCreateLocationInput(input: unknown) {
   if (!isChapterId(body.chapterId)) {
     throw invalidPayload('chapterId is invalid.');
   }
+  const cols = parseLocationCanvasSize(body.cols, 'cols');
+  const rows = parseLocationCanvasSize(body.rows, 'rows');
   return {
     chapterId: body.chapterId,
     name: parseName(body.name, SCENE_LIMITS.locationNameChars, 'name'),
+    cols: cols ?? DEFAULT_LOCATION_CANVAS.cols,
+    rows: rows ?? DEFAULT_LOCATION_CANVAS.rows,
     grid:
       body.grid === undefined
         ? { unit: DEFAULT_GRID.unit, size: DEFAULT_GRID.size }
@@ -299,12 +329,29 @@ export function parseUpdateLocationInput(input: unknown) {
     body.background === undefined
       ? undefined
       : parseBackground(body.background);
+  const cols = parseLocationCanvasSize(body.cols, 'cols');
+  const rows = parseLocationCanvasSize(body.rows, 'rows');
   // Пустой PATCH нечего применять: явная ошибка лучше «успеха» без роста
   // `scenesRev`, на который клиент уже поставил `If-Match`.
-  if (name === undefined && grid === undefined && background === undefined) {
-    throw invalidPayload('Location update needs name, grid or background.');
+  if (
+    name === undefined &&
+    grid === undefined &&
+    background === undefined &&
+    cols === undefined &&
+    rows === undefined
+  ) {
+    throw invalidPayload(
+      'Location update needs name, grid, background, cols or rows.',
+    );
   }
-  return { name, grid, background, applyToScenes: body.applyToScenes === true };
+  return {
+    name,
+    grid,
+    background,
+    cols,
+    rows,
+    applyToScenes: body.applyToScenes === true,
+  };
 }
 
 export function parseIdList(

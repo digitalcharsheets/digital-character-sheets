@@ -43,14 +43,14 @@ files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
 
 ## Storage
 
-- `data/parties/<id>/party.json` — server record (schema 3): `id`, `name`,
+- `data/parties/<id>/party.json` — server record (schema 4): `id`, `name`,
   `description`, fixed `systemId`, `ownerUid`, `rev`, `grantsRev`, `scenesRev`,
   optional `activeSceneId`/`sceneOrder`/`display`/`archivedAt`,
   members/grants/invite; there is no `initiative` field. Settings and uids stay
   server-side.
 - `notes.json` (GM only), `shared.json` (handouts), `journal.json` (sessions),
   `invites.json` (named invites, v1), `scenes/<sceneId>.json` (one per scene,
-  schema 3).
+  schema 5).
 - Separate files keep one document autosave from rewriting members and grants;
   every file and document has its own revision. Deleted tables live in
   `data/.trash/parties/<id>-<timestamp>/` with a `meta.json`.
@@ -73,7 +73,9 @@ create, update, delete, reorder, active scene), `scenes-store.ts`
 owns the file layer (read/write/quarantine) and `scenes-policy.ts` owns
 GM/archived/member checks; the engine itself is `src/lib/scene`.
 
-Chapters, locations and scene placement live in `party.json` (schema 3) and are
+Chapters, locations and scene placement live in `party.json` (schema 4); each
+location stores its fixed `cols`×`rows` canvas (8–480, presets 48×32/72×48)
+and every placed scene must fit it (D66). They are
 changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
 `layout-service-core.ts`): `createChapter`/`updateChapter`/`reorderChapters`/
 `deleteChapter`, `createLocation`/`updateLocation`/`reorderLocations`/

@@ -1,11 +1,11 @@
 ---
-title: "ADR 0013: data baseline, export 5.2 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.2, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline, export 5.3 and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.3, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.2 and offline data:upgrade
+# ADR 0013: data baseline, export 5.3 and offline data:upgrade
 
-- **Status:** accepted
+- **Status:** accepted, amended 2026-12-17 (D66: party 4, export 5.3)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -53,15 +53,16 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
    | scene | 5 |
-   | `party.json` | 3 |
-   | export | 5.2 |
+   | `party.json` | 4 |
+   | export | 5.3 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
    scene v1 reader is not part of the runtime. The 0.49–0.51 baseline was
    scene 3 / party 2 / export 5.0; the LOCATIONS update below explains the
-   move to scene 4 / party 3 / export 5.1, and the GM-RUN update moves it to
-   scene 5 / party 3 / export 5.2.
+   move to scene 4 / party 3 / export 5.1, the GM-RUN update moves it to
+   scene 5 / party 3 / export 5.2, and the location-canvas update (D66) moves
+   it to scene 5 / party 4 / export 5.3.
 
 2. **Empty migration chains are the baseline.** A manifest declares
    `migrations: []` for a baseline version; a non-empty chain starts at
@@ -115,7 +116,9 @@ old fields, personal data and guessing rules alive.
    mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
    `*.tmp` and docs/named invites/shares (checked only). Input accepts the 0.48
    versions, the 0.51 versions (scene 3, party 2) and the 0.52 versions (scene 4,
-   party 3) and chains them to the current target (scene 5, party 3); v4 scenes
+   party 3) and chains them to the current target (scene 5, party 4); v3 parties get
+   `cols`/`rows` added to every location (`max(48,bbox)×max(32,bbox)`), v4
+   parties are a no-op; v4 scenes
    get `rev+1` with their parent kept and no portals, v5 scenes are a no-op and
    their portals are checked against the table; tables and scenes are planned together,
    the party is written first with chapters built from the scenes' trimmed
@@ -152,11 +155,13 @@ old fields, personal data and guessing rules alive.
    named invites are not checked. An empty/new data directory passes. There is
    no root marker file; `data:upgrade --dry-run` itself is the read-only check
    and the preflight only detects and reports.
-8. **Export format 5.2 is the only exchange format.** Exports write 5.2 with
+8. **Export format 5.3 is the only exchange format.** Exports write 5.3 with
    the current schema versions, chapters/locations/placements, scene portals
-   (`portals` with `targetSceneIndex`, 5.2) and without legacy fields, legacy
+   (`portals` with `targetSceneIndex`, 5.2; location `cols`/`rows`, 5.3) and
+   without legacy fields, legacy
    provenance or the old application name. Import and the right-of-access
-   backup work only with 5.x: 5.2 restores portals after the scenes are created
+   backup work only with 5.x: 5.3 restores the location canvas and validates
+   every placed scene against it, 5.2 restores portals after the scenes are created
    (new `po_`/`sc_` ids; a conflict becomes a `portal_restore_failed` warning
    without losing scenes), 5.1 has no portals; 2.0–4.1 files are rejected
    with a clear "re-export" message and `reason: unsupported_version`, the old
@@ -165,11 +170,13 @@ old fields, personal data and guessing rules alive.
    There is no converter for pre-5.0 exports: they must be re-exported before
    the baseline is applied. A 5.0 table is still accepted: its `folder` values
    become chapters and a 5.0 envelope without hierarchy yields empty
-   `chapters`/`locations`; an older 0.52 importer accepts a 5.2 file as major 5
-   but ignores the portals, and an older 0.51 importer accepts a 5.1/5.2 file
+   `chapters`/`locations` and 5.0–5.2 locations without a canvas get the legacy
+   `max(48,bbox)×max(32,bbox)` canvas; an older 0.52/0.53 importer accepts a 5.3
+   file as major 5 but ignores the location canvas, an older 0.52 importer
+   accepts a 5.2 file as major 5 but ignores the portals, and an older 0.51 importer accepts a 5.1/5.2 file
    but ignores the hierarchy with an `unknown_field` warning. The export parity
-   manifest and the Excel workbook follow 5.2 and forbid the removed fields.
-   Right-of-access and pre-consent exports write 5.2.
+   manifest and the Excel workbook follow 5.3 and forbid the removed fields.
+   Right-of-access and pre-consent exports write 5.3.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm
@@ -227,7 +234,13 @@ old fields, personal data and guessing rules alive.
   locations plus v4/v5 scenes is a valid 0.52 state (v4 migrates, v5 is a
   no-op); v1–v3 scenes in a location party stay fail-closed. `preflight`
   automatically demands scene 5 from the constants.
-- **Backup compatibility.** A 5.2 backup restores portals; a 5.1 backup restores
+- **Location canvas (D66).** `data:upgrade` accepts 0.48/0.51/0.52/0.53 data and
+  writes party 4: v3→v4 adds `cols`/`rows` to every location from the placed
+  scenes' bbox (`max(48,bbox)×max(32,bbox)`; empty = 48×32; bbox > 480 fails
+  closed), bumps `rev`/`updatedAt` and keeps a `.bak`; v4 is a no-op and v5
+  stops the run. Export 5.3 writes the canvas; import 5.0–5.2 derives the same
+  legacy canvas. Preflight automatically demands party 4 from the constants.
+- **Backup compatibility.** A 5.3 backup restores the location canvas; a 5.2 backup restores portals; a 5.1 backup restores
   chapters/locations with no portals; a 5.0 backup regains chapters from
   `folder`. A broken portal fails the export closed (`broken_portal`).
 

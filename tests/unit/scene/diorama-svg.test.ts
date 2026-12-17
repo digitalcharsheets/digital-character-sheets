@@ -106,6 +106,39 @@ function richScene() {
           { x: 22, y: 12 },
         ],
       },
+      {
+        id: 'sp_wall_rect',
+        kind: 'rect',
+        role: 'wall',
+        opacity: 0.9,
+        x: 2,
+        y: 3,
+        w: 3,
+        h: 2,
+        label: 'Vault',
+        dash: true,
+      },
+      {
+        id: 'sp_wall_polygon',
+        kind: 'polygon',
+        role: 'wall',
+        opacity: 1,
+        points: [
+          { x: 13, y: 12 },
+          { x: 17, y: 12 },
+          { x: 15, y: 15 },
+        ],
+      },
+      {
+        id: 'sp_wall_ellipse',
+        kind: 'ellipse',
+        role: 'wall',
+        opacity: 1,
+        cx: 20,
+        cy: 14,
+        rx: 2,
+        ry: 1,
+      },
     ],
     tokens: [
       {
@@ -185,10 +218,17 @@ describe('DioramaSvg — этап 2: стены, стендики, кольца 
     expect(markup).toContain('fill-rule="evenodd"');
     expect(markup).toContain('stroke-dasharray="7.2 5.6"');
 
-    // Полилиния-стена не остаётся плоской: она в objects, с верхом и боками.
-    expect(markup).not.toContain('data-primitive-id="sp_wall"');
+    // Все wall-формы не остаются плоскими: они в objects, с верхом и боками.
+    for (const id of [
+      'sp_wall',
+      'sp_wall_rect',
+      'sp_wall_polygon',
+      'sp_wall_ellipse',
+    ]) {
+      expect(markup).not.toContain(`data-primitive-id="${id}"`);
+      expect(markup).toContain(`data-wall-id="${id}:s0"`);
+    }
     expect(markup).toContain('data-testid="diorama-wall"');
-    expect(markup).toContain('data-wall-id="sp_wall:s0"');
     expect(markup).toContain('data-wall-id="sp_wall:s1"');
     expect(markup).toContain('data-wall-face="top"');
     expect(markup).toContain('data-object-kind="wall"');
@@ -211,6 +251,7 @@ describe('DioramaSvg — этап 2: стены, стендики, кольца 
     // Подписи зон/меток — верхний слой, текст экранирован React.
     expect(markup).toContain('>Hall</text>');
     expect(markup).toContain('>Trap</text>');
+    expect(markup).toContain('>Vault</text>');
     expect(markup).toContain('>Drowned hall &amp; &lt;reed&gt;</text>');
     expect(markup.indexOf('data-layer="labels"')).toBeGreaterThan(
       markup.indexOf('data-layer="objects"'),

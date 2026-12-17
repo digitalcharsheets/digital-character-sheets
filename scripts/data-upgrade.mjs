@@ -15,17 +15,19 @@
  *                            v3 `folder` → глава `chapterId`, `folder`
  *                            удаляется; v4 → 5: `rev+1`, `updatedAt`, порталы
  *                            отсутствуют; v5 — no-op)
- *    party.json     1/2 → 3 (v1: удалить initiative и очистить
+ *    party.json     1/2/3 → 4 (v1: удалить initiative и очистить
  *                            не-производные invite/display по re-деривации;
  *                            главы строятся из папок сцен, `locations: []`;
- *                            rev+1; v3 — no-op)
+ *                            v3: локации получают холст `cols/rows` по bbox
+ *                            размещённых сцен (`max(48,bbox)`×`max(32,bbox)`,
+ *                            пустая — 48×32); rev+1; v4 — no-op)
  *    docs/invites/shares v1 — только проверка, не переписываются.
  *
  *  Стол и его сцены планируются вместе: главы из `folder` получают
  *  детерминированные id (`ch_` + SHA-256(partyId + "\\0" + folder)), а
- *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v3
+ *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v4
  *  и добирает сцены по именам глав, не создавая дублей. Более новые версии
- *  (сцена > 5, стол > 3) не трогаются. Сцены v5 с порталами проверяются
+ *  (сцена > 5, стол > 4) не трогаются. Сцены v5 с порталами проверяются
  *  кросс-файлово: цель существует, не сама сцена и лежит в той же локации.
  *
  *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
@@ -65,10 +67,16 @@ const SCENE_V4_VERSION = 4;
 const SCENE_V5_VERSION = 5;
 const SCENE_TARGET_VERSION = 5;
 
-/** Вход стола: v1 — 0.48, v2 — 0.51; v3 — цель с главами и локациями. */
-const PARTY_INPUT_VERSIONS = [1, 2];
+/** Вход стола: v1 — 0.48, v2 — 0.51, v3 — 0.52; v4 — цель с холстом локаций. */
+const PARTY_INPUT_VERSIONS = [1, 2, 3];
 const PARTY_V3_VERSION = 3;
-const PARTY_TARGET_VERSION = 3;
+const PARTY_V4_VERSION = 4;
+const PARTY_TARGET_VERSION = 4;
+
+/** Холст локации: пределы 8…480 и легаси-дефолт 48×32 (как в рантайме). */
+const LOCATION_CANVAS_MIN = 8;
+const LOCATION_CANVAS_MAX = 480;
+const LOCATION_CANVAS_DEFAULT = { cols: 48, rows: 32 };
 
 const DOCS_FILE_VERSION = 1;
 const INVITES_FILE_VERSION = 1;
@@ -411,7 +419,7 @@ class CliError extends Error {}
 class UpgradeError extends Error {}
 
 function usage() {
-  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48/0.51/0.52 → baseline: сцены v5, столы v3)
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48/0.51/0.52/0.53 → baseline: сцены v5, столы v4)
 
 Использование:
   node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
@@ -442,9 +450,11 @@ function usage() {
   • сцены 1/2/3/4 → 5: v1 — замороженный migratePrimitiveV1; v3 folder →
     глава chapterId (folder удаляется); v4 → 5: rev+1, updatedAt, родитель
     сохраняется, порталы не появляются; v5 — no-op (порталы проверяются);
-  • столы 1/2 → 3: v1 — удаление initiative и очистка не-производных
-    invite/display; главы строятся из папок сцен (порядок сцен — sceneOrder,
-    затем createdAt/id), locations: []; rev+1, updatedAt;
+  • столы 1/2/3 → 4: v1 — удаление initiative и очистка не-производных
+    invite/display; v1/v2 — главы из папок сцен (порядок сцен — sceneOrder,
+    затем createdAt/id), locations: []; v3 — локации получают холст
+    cols/rows по bbox размещённых сцен (max(48,bbox)×max(32,bbox), пустая —
+    48×32; bbox > 480 — fail-closed); rev+1, updatedAt; v4 — no-op;
   • .trash-тени — те же правила; meta.json не трогается;
   • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
   • порядок записи: party.json раньше сцен; повторный запуск идемпотентен и
@@ -609,6 +619,13 @@ function isChapterId(value) {
 }
 function isLocationId(value) {
   return typeof value === 'string' && LOCATION_ID_RE.test(value);
+}
+function isLocationCanvasSize(value) {
+  return (
+    Number.isInteger(value) &&
+    value >= LOCATION_CANVAS_MIN &&
+    value <= LOCATION_CANVAS_MAX
+  );
 }
 function readRevisionField(record) {
   if (!isRecord(record)) return 0;
@@ -1417,7 +1434,7 @@ function validateV5PortalsInParty(value, sceneLocations, partyLocations) {
     typeof value.locationId !== 'string' ||
     !partyLocations.has(value.locationId)
   ) {
-    return 'локация сцены с порталами не найдена в party.json v3';
+    return 'локация сцены с порталами не найдена в party.json стола';
   }
   for (const [index, portal] of value.portals.entries()) {
     if (portal.targetSceneId === value.id) {
@@ -1974,7 +1991,41 @@ function validatePartyV3(raw) {
   return null;
 }
 
-/** Проверка версии стола до разбора: 1/2 — вход, 3 — цель, прочее — ошибка. */
+/**
+ * Стол v4 (цель): структура v3 плюс обязательный холст `cols`/`rows` у каждой
+ * локации. Замороженный v3-валидатор проверяет форму глав/локаций без холста,
+ * поэтому v4 = v3-копия без `cols`/`rows` + диапазон холста. Размещение сцен
+ * в холсте проверяет сканер по сценам стола (валидатор не видит их размеров).
+ */
+function validatePartyV4(raw) {
+  if (!isRecord(raw)) return 'не объект';
+  if (raw.v !== PARTY_V4_VERSION) return 'v != 4';
+  if (!Array.isArray(raw.chapters)) return 'chapters не массив';
+  if (!Array.isArray(raw.locations)) return 'locations не массив';
+  const v3Shape = {
+    ...raw,
+    v: PARTY_V3_VERSION,
+    locations: raw.locations.map((location) => {
+      if (!isRecord(location)) return location;
+      const { cols: _cols, rows: _rows, ...rest } = location;
+      return rest;
+    }),
+  };
+  const v3Problem = validatePartyV3(v3Shape);
+  if (v3Problem) return v3Problem;
+  for (const [index, location] of raw.locations.entries()) {
+    const where = `локация #${index + 1}`;
+    if (
+      !isLocationCanvasSize(location.cols) ||
+      !isLocationCanvasSize(location.rows)
+    ) {
+      return `${where}: cols/rows холста вне диапазона ${LOCATION_CANVAS_MIN}…${LOCATION_CANVAS_MAX}`;
+    }
+  }
+  return null;
+}
+
+/** Проверка версии стола до разбора: 1/2/3 — вход, 4 — цель, прочее — ошибка. */
 function partyVersionProblem(version) {
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     return 'версия стола отсутствует или нечисловая';
@@ -1985,7 +2036,7 @@ function partyVersionProblem(version) {
   if (version > PARTY_TARGET_VERSION) {
     return `версия стола ${version} новее поддерживаемой ${PARTY_TARGET_VERSION}`;
   }
-  if (version !== PARTY_V3_VERSION && !PARTY_INPUT_VERSIONS.includes(version)) {
+  if (version !== PARTY_V4_VERSION && !PARTY_INPUT_VERSIONS.includes(version)) {
     return `версия стола ${version} не поддерживается`;
   }
   return null;
@@ -2006,12 +2057,23 @@ function convertParty(raw, context) {
   // Главы строятся из папок сцен до конвертации: для v1/v2 это новые главы
   // в порядке сцен; для v3 (частичный повтор) — уже существующие.
   const chapters = Array.isArray(context.chapters) ? context.chapters : [];
-  let next = { ...raw };
-  let removedFields = [];
+  const next = { ...raw };
+  const removedFields = [];
   let inviteStatus = 'untouched';
   let displayStatus = 'untouched';
+  let locations = [];
+  let chaptersCreated = 0;
 
-  if (version === 1) {
+  if (version === PARTY_V3_VERSION) {
+    // v3 — вход 0.52: локации уже есть, им нужен только холст. Его считает
+    // сканер по сценам стола (`context.locations`): сам валидатор v3 размеров
+    // сцен не знает.
+    const v3Problem = validatePartyV3(raw);
+    if (v3Problem) {
+      throw new UpgradeError(`party.json v3 невалиден: ${v3Problem}`);
+    }
+    locations = Array.isArray(context.locations) ? context.locations : [];
+  } else if (version === 1) {
     // Классификация invite/display: производные от ключа инстанса сохраняются,
     // остальные (старые случайные/битые) очищаются. Без ключа не угадываем.
     const needsKey = [];
@@ -2080,6 +2142,7 @@ function convertParty(raw, context) {
     } else {
       delete next.display;
     }
+    chaptersCreated = chapters.length;
   } else {
     // v2: записи invite/display уже baseline-формата и не пересчитываются.
     const extrasProblem = validatePartyInviteDisplay(raw);
@@ -2087,29 +2150,30 @@ function convertParty(raw, context) {
       throw new UpgradeError(`party.json v2 невалиден: ${extrasProblem}`);
     }
     if (next.invite === undefined) next.invite = null;
+    chaptersCreated = chapters.length;
   }
 
   next.v = PARTY_TARGET_VERSION;
   next.chapters = chapters;
-  next.locations = [];
+  next.locations = locations;
   const revFrom = readRevisionField(raw);
   const revTo = revFrom + 1;
   next.rev = revTo;
   next.updatedAt = context.nowIso;
 
-  const resultProblem = validatePartyV3(next);
+  const resultProblem = validatePartyV4(next);
   if (resultProblem) {
-    throw new UpgradeError(`результат party v3 невалиден: ${resultProblem}`);
+    throw new UpgradeError(`результат party v4 невалиден: ${resultProblem}`);
   }
   if (next.invite !== null && !isValidInviteRecord(next.invite)) {
-    throw new UpgradeError('результат party v3: invite невалиден');
+    throw new UpgradeError('результат party v4: invite невалиден');
   }
   if (
     next.display !== undefined &&
     next.display !== null &&
     !isValidDisplayRecord(next.display)
   ) {
-    throw new UpgradeError('результат party v3: display невалиден');
+    throw new UpgradeError('результат party v4: display невалиден');
   }
 
   return {
@@ -2123,8 +2187,10 @@ function convertParty(raw, context) {
       display: displayStatus,
       revFrom,
       revTo,
-      chaptersCreated: chapters.length,
+      chaptersCreated,
       chaptersTotal: chapters.length,
+      locationsTotal: locations.length,
+      locationsResized: version === PARTY_V3_VERSION ? locations.length : 0,
       backup: `${context.relPath}.bak`,
     },
   };
@@ -2989,9 +3055,107 @@ async function loadPartyScenes(context, scenesDir) {
 }
 
 /**
+ * Холст v4 для локаций v3: bbox размещённых сцен, но не меньше 48×32;
+ * пустая локация — 48×32. Сцена в расстановке обязана существовать среди сцен
+ * стола и быть v4/v5 с валидной сеткой, иначе bbox не посчитать — fail-closed.
+ * Bbox больше 480 — тоже ошибка, а не кламп: позиции сцен миграция не двигает.
+ */
+function planLegacyLocationCanvases(partyRaw, sceneItems) {
+  const sceneById = new Map();
+  for (const item of sceneItems) {
+    const value = item.value;
+    if (isRecord(value) && isSceneId(value.id)) sceneById.set(value.id, value);
+  }
+  const locations = [];
+  for (const [index, location] of partyRaw.locations.entries()) {
+    const where = `локация #${index + 1}`;
+    let cols = LOCATION_CANVAS_DEFAULT.cols;
+    let rows = LOCATION_CANVAS_DEFAULT.rows;
+    for (const [placementIndex, placement] of location.scenes.entries()) {
+      const pwhere = `${where}, расстановка #${placementIndex + 1}`;
+      if (!isRecord(placement) || !isSceneId(placement.sceneId)) {
+        return { error: `${pwhere}: sceneId невалиден` };
+      }
+      const scene = sceneById.get(placement.sceneId);
+      if (!scene) {
+        return {
+          error: `${pwhere}: сцена ${placement.sceneId} не найдена среди сцен стола — холст локации не построить (fail-closed)`,
+        };
+      }
+      if (scene.v !== SCENE_V4_VERSION && scene.v !== SCENE_V5_VERSION) {
+        return {
+          error: `${pwhere}: сцена ${placement.sceneId} версии v${scene.v} не может стоять в локации — холст не построить (fail-closed)`,
+        };
+      }
+      const grid = scene.grid;
+      if (
+        !isRecord(grid) ||
+        !Number.isInteger(grid.cols) ||
+        grid.cols < SCENE_LIMITS.gridMinCols ||
+        grid.cols > SCENE_LIMITS.gridMaxCols ||
+        !Number.isInteger(grid.rows) ||
+        grid.rows < SCENE_LIMITS.gridMinRows ||
+        grid.rows > SCENE_LIMITS.gridMaxRows
+      ) {
+        return {
+          error: `${pwhere}: у сцены ${placement.sceneId} невалидная сетка — холст не построить (fail-closed)`,
+        };
+      }
+      cols = Math.max(cols, placement.x + grid.cols);
+      rows = Math.max(rows, placement.y + grid.rows);
+    }
+    if (cols > LOCATION_CANVAS_MAX || rows > LOCATION_CANVAS_MAX) {
+      return {
+        error: `${where}: bbox размещённых сцен ${cols}×${rows} больше предела холста ${LOCATION_CANVAS_MAX} — fail-closed`,
+      };
+    }
+    locations.push({ ...location, cols, rows });
+  }
+  return { locations };
+}
+
+/**
+ * Проверка уже целевого стола v4: каждая размещённая сцена существует среди
+ * сцен стола и целиком лежит в холсте своей локации. Без этого битая v4-запись
+ * молча считалась бы no-op.
+ */
+function validateV4CanvasFit(partyRaw, sceneItems) {
+  const sceneById = new Map();
+  for (const item of sceneItems) {
+    const value = item.value;
+    if (isRecord(value) && isSceneId(value.id)) sceneById.set(value.id, value);
+  }
+  for (const [index, location] of partyRaw.locations.entries()) {
+    const where = `локация #${index + 1}`;
+    for (const [placementIndex, placement] of location.scenes.entries()) {
+      const pwhere = `${where}, расстановка #${placementIndex + 1}`;
+      const scene = sceneById.get(placement.sceneId);
+      if (!scene) {
+        return `${pwhere}: сцена ${placement.sceneId} не найдена среди сцен стола`;
+      }
+      const grid = isRecord(scene) ? scene.grid : null;
+      if (
+        !isRecord(grid) ||
+        !Number.isInteger(grid.cols) ||
+        !Number.isInteger(grid.rows)
+      ) {
+        return `${pwhere}: у сцены ${placement.sceneId} невалидная сетка`;
+      }
+      if (
+        placement.x + grid.cols > location.cols ||
+        placement.y + grid.rows > location.rows
+      ) {
+        return `${pwhere}: сцена ${placement.sceneId} (${grid.cols}×${grid.rows} в ${placement.x},${placement.y}) не влезает в холст ${location.cols}×${location.rows}`;
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Стол и его сцены планируются вместе: главы из `folder` нужны и party.json,
  * и сценам, а `sceneOrder` стола задаёт порядок глав. В `changes` стол идёт
- * раньше сцен — при сбое записи повтор увидит party v3 и доберёт сцены по
+ * раньше сцен — при сбое записи повтор увидит party v4 и доберёт сцены по
  * именам существующих глав.
  */
 async function scanPartyDir(context, partyDir) {
@@ -3079,6 +3243,14 @@ async function scanPartyDir(context, partyDir) {
     if (versionProblem) {
       addError(context, partyRel, versionProblem);
       partyInfo = { kind: 'error' };
+    } else if (version === PARTY_V4_VERSION) {
+      const problem = validatePartyV4(partyRaw);
+      if (problem) {
+        addError(context, partyRel, `party.json v4 невалиден: ${problem}`);
+        partyInfo = { kind: 'error' };
+      } else {
+        partyInfo = { kind: 'valid', version };
+      }
     } else if (version === PARTY_V3_VERSION) {
       const problem = validatePartyV3(partyRaw);
       if (problem) {
@@ -3116,10 +3288,10 @@ async function scanPartyDir(context, partyDir) {
 
   // Сцена v4/v5 при столе v1/v2 — след ручной правки или обрыва в обратном
   // порядке: глав/локаций в таком столе ещё нет, поэтому продолжать нельзя.
-  // v4 в столе v3 — нормальный вход 0.52: мигрирует шагом 4→5.
+  // v3 с такими сценами — нормальный вход 0.52; v4 — целевой стол.
   if (
     partyInfo.kind === 'valid' &&
-    partyInfo.version !== PARTY_V3_VERSION &&
+    partyInfo.version < PARTY_V3_VERSION &&
     sceneItems.some(
       (item) =>
         item.value.v === SCENE_V4_VERSION || item.value.v === SCENE_V5_VERSION,
@@ -3128,18 +3300,18 @@ async function scanPartyDir(context, partyDir) {
     addError(
       context,
       partyRel,
-      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5 — сначала должен быть записан party.json v3`,
+      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5 — сначала должен быть записан party.json v4`,
     );
     return;
   }
 
-  // Локации у стола v3 и сцены старых версий (v1–v3): миграция умеет только
+  // Локации у стола v3/v4 и сцены старых версий (v1–v3): миграция умеет только
   // главы и не встраивает сцены в `location.scenes`, поэтому продолжать
   // нельзя — иначе `locationId`/`chapterId` разойдутся с расстановкой. Сцены
   // v4/v5 уже знают родителя и локации, их шаг 4→5 расстановку не меняет.
   if (
     partyInfo.kind === 'valid' &&
-    partyInfo.version === PARTY_V3_VERSION &&
+    partyInfo.version >= PARTY_V3_VERSION &&
     partyRaw.locations.length > 0 &&
     sceneItems.some(
       (item) =>
@@ -3152,7 +3324,7 @@ async function scanPartyDir(context, partyDir) {
     addError(
       context,
       partyRel,
-      'несогласованное состояние: party.json v3 содержит локации, но есть сцены старых версий — миграция не встраивает сцены в локации (fail-closed)',
+      `несогласованное состояние: party.json v${partyInfo.version} содержит локации, но есть сцены старых версий — миграция не встраивает сцены в локации (fail-closed)`,
     );
     return;
   }
@@ -3163,8 +3335,9 @@ async function scanPartyDir(context, partyDir) {
 
   // Порталы v5: цель должна существовать среди сцен стола и лежать в той же
   // локации. Сцена сама этого не знает, а миграция не должна оставлять
-  // «валидные по форме» переходы в никуда.
-  if (partyInfo.kind === 'valid' && partyInfo.version === PARTY_V3_VERSION) {
+  // «валидные по форме» переходы в никуда. Проверяется и для входа v3, и для
+  // целевого v4.
+  if (partyInfo.kind === 'valid' && partyInfo.version >= PARTY_V3_VERSION) {
     const sceneLocations = new Map();
     for (const item of sceneItems) {
       const value = item.value;
@@ -3196,11 +3369,35 @@ async function scanPartyDir(context, partyDir) {
     }
   }
 
+  // Холст локаций: у входа v3 его строим по bbox сцен, у целевого v4 —
+  // проверяем, что размещённые сцены не вышли за холст (битая запись не no-op).
+  let legacyLocationsPlan = null;
+  if (partyInfo.kind === 'valid' && partyInfo.version === PARTY_V4_VERSION) {
+    const fitProblem = validateV4CanvasFit(partyRaw, sceneItems);
+    if (fitProblem) {
+      addError(context, partyRel, `party.json v4: ${fitProblem}`);
+      return;
+    }
+  } else if (
+    partyInfo.kind === 'valid' &&
+    partyInfo.version === PARTY_V3_VERSION
+  ) {
+    legacyLocationsPlan = planLegacyLocationCanvases(partyRaw, sceneItems);
+    if (legacyLocationsPlan.error) {
+      addError(
+        context,
+        partyRel,
+        `party.json v3: ${legacyLocationsPlan.error}`,
+      );
+      return;
+    }
+  }
+
   const folders = orderedSceneFolders(partyRaw, sceneItems, preplans);
 
   let chapterPlan = null;
   if (partyInfo.kind === 'valid') {
-    if (partyInfo.version === PARTY_V3_VERSION) {
+    if (partyInfo.version >= PARTY_V3_VERSION) {
       chapterPlan = planChaptersFromExisting(partyRaw.chapters, folders);
     } else {
       const draft = planChaptersFromFolders(
@@ -3213,17 +3410,29 @@ async function scanPartyDir(context, partyDir) {
     }
   }
 
-  // Сначала стол: в changes он должен идти раньше своих сцен.
+  // Сначала стол: в changes он должен идти раньше своих сцен. Ошибки сцен
+  // (папка без главы, битый preplan) откатывают и план стола ниже: fail-closed
+  // отчёт не должен обещать изменений, которые не будут применены.
+  const errorsBeforePartyPlan = context.errors.length;
+  const changesBeforePartyPlan = context.changes.length;
+  const noopsBeforePartyPlan = context.noops.length;
   if (partyInfo.kind === 'valid') {
-    if (partyInfo.version === PARTY_V3_VERSION) {
-      addNoop(context, 'party', partyRel, PARTY_V3_VERSION);
+    if (partyInfo.version === PARTY_V4_VERSION) {
+      addNoop(context, 'party', partyRel, PARTY_V4_VERSION);
     } else if (chapterPlan) {
       try {
         const result = convertParty(partyRaw, {
           relPath: partyRel,
           keys: context.keys,
           nowIso: context.nowIso,
-          chapters: chapterPlan.chapters,
+          chapters:
+            partyInfo.version === PARTY_V3_VERSION
+              ? partyRaw.chapters
+              : chapterPlan.chapters,
+          locations:
+            legacyLocationsPlan === null
+              ? undefined
+              : legacyLocationsPlan.locations,
           addWarning: (rel, message) => addWarning(context, rel, message),
         });
         addChange(context, {
@@ -3289,6 +3498,22 @@ async function scanPartyDir(context, partyDir) {
       chapterId = resolved.id;
     }
     addSceneChange(context, item, preplan, chapterId);
+  }
+
+  // Если в этом столе появились ошибки сцен/папок, снимаем его план целиком:
+  // apply всё равно откажется писать при errors > 0, а dry-run не должен
+  // показывать частично применимые изменения.
+  if (context.errors.length > errorsBeforePartyPlan) {
+    while (context.changes.length > changesBeforePartyPlan) {
+      const removed = context.changes.pop();
+      if (removed.kind === 'party') context.counts.parties.changed -= 1;
+      else if (removed.kind === 'scene') context.counts.scenes.changed -= 1;
+    }
+    while (context.noops.length > noopsBeforePartyPlan) {
+      const removed = context.noops.pop();
+      if (removed.kind === 'party') context.counts.parties.unchanged -= 1;
+      else if (removed.kind === 'scene') context.counts.scenes.unchanged -= 1;
+    }
   }
 }
 
@@ -3763,6 +3988,7 @@ function buildReport(context, mode) {
     invitesKept: 0,
     displaysKept: 0,
     chaptersCreated: 0,
+    locationsResized: 0,
     scenesMigrated: 0,
   };
   for (const change of context.changes) {
@@ -3779,6 +4005,9 @@ function buildReport(context, mode) {
     else if (details.display === 'kept') totals.displaysKept += 1;
     if (typeof details.chaptersCreated === 'number') {
       totals.chaptersCreated += details.chaptersCreated;
+    }
+    if (typeof details.locationsResized === 'number') {
+      totals.locationsResized += details.locationsResized;
     }
     if (change.kind === 'scene') totals.scenesMigrated += 1;
   }
@@ -3860,6 +4089,11 @@ function describeChange(change) {
     }
     if (typeof d.chaptersCreated === 'number') {
       parts.push(`глав создано ${d.chaptersCreated}`);
+    }
+    if (typeof d.locationsResized === 'number' && d.locationsResized > 0) {
+      parts.push(
+        `локаций ${d.locationsTotal}, холст добавлен ${d.locationsResized}`,
+      );
     }
     parts.push(`rev ${d.revFrom} → ${d.revTo}`);
   }

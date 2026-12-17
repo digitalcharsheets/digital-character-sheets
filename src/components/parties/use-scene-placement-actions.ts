@@ -3,18 +3,29 @@
 import { useCallback } from 'react';
 
 import type { SceneListData } from '@/components/scene/scene-client';
+import type { ScenePortal, SceneRecord } from '@/lib/scene';
 
 import {
   applyLocalPlacement,
+  applyLocalPlacements,
   applyPlacementResult,
   findPlacementOverlap,
   freePlacementFor,
+  isStaleLayoutError,
   LayoutRequestError,
   mergeSubsetOrder,
   patchSceneAppearanceRequest,
+  patchScenePortalsRequest,
   placeSceneRequest,
+  type LayoutNotice,
   type LayoutTarget,
 } from './layout-client';
+import {
+  autoArrange,
+  planPlacementMoves,
+  type AutoArrangeMode,
+  type AutoArrangeScene,
+} from './location-map-geometry';
 import type { LayoutQueue } from './use-layout-queue';
 
 /**
@@ -47,6 +58,20 @@ export interface ScenePlacementActions {
   ) => Promise<void>;
   matchSceneToLocation: (sceneId: string, locationId: string) => Promise<void>;
   reorderSceneSubset: (orderedSubsetIds: string[]) => Promise<void>;
+  /**
+   * Авто-раскладка сцен локации. `null` — раскладка применена; иначе
+   * локализованное уведомление (нехватка места или невозможность перестановки),
+   * при котором ничего не отправлялось и текущие позиции не изменились.
+   */
+  autoArrangeLocation: (
+    locationId: string,
+    mode: AutoArrangeMode,
+  ) => Promise<LayoutNotice | null>;
+  /** Сохранить переходы сцены через `PATCH` и перечитать список ревизий. */
+  saveScenePortals: (
+    sceneId: string,
+    portals: ScenePortal[],
+  ) => Promise<SceneRecord>;
 }
 
 export function useScenePlacementActions({
@@ -91,7 +116,7 @@ export function useScenePlacementActions({
               409,
               'layout_conflict',
               'The location has no free cell for the scene.',
-              { code: 'placement_overlap' },
+              { code: 'no_free_space' },
             );
           }
           if (target.kind === 'location') {
@@ -192,6 +217,24 @@ export function useScenePlacementActions({
             (placement) => placement.sceneId === sceneId,
           );
           if (current && current.x === x && current.y === y) return;
+          // Фиксированный холст: сцена не может выйти за его край, даже если
+          // клетка свободна. Сервер повторит проверку кодом scene_out_of_canvas.
+          if (
+            x + summary.grid.cols > location.cols ||
+            y + summary.grid.rows > location.rows
+          ) {
+            throw new LayoutRequestError(
+              409,
+              'layout_conflict',
+              'The scene does not fit the location canvas.',
+              {
+                code: 'scene_out_of_canvas',
+                sceneId,
+                locationId: targetLocationId,
+                position: { x, y },
+              },
+            );
+          }
           const sceneById = new Map(
             fresh.scenes.map((item) => [item.id, item]),
           );
@@ -370,7 +413,7 @@ export function useScenePlacementActions({
                 409,
                 'layout_conflict',
                 'The location has no free cell for the scene.',
-                { code: 'placement_overlap' },
+                { code: 'no_free_space' },
               );
             }
             const target: LayoutTarget = {
@@ -428,6 +471,192 @@ export function useScenePlacementActions({
     [ensureWritable, listRef, reorderScenes],
   );
 
+  /**
+   * Авто-раскладка: сначала чистая проверка «влезает ли» и план переносов,
+   * и только потом оптимистичная запись и PATCH. Если места нет, не меняется
+   * ничего и не уходит ни одного запроса — мастер видит сообщение с нужными
+   * размерами и может увеличить холст.
+   */
+  const autoArrangeLocation = useCallback(
+    async (
+      locationId: string,
+      mode: AutoArrangeMode,
+    ): Promise<LayoutNotice | null> => {
+      ensureWritable();
+      return enqueue(async () => {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const fresh = listRef.current;
+          if (!fresh) {
+            throw new LayoutRequestError(
+              0,
+              'no_list',
+              'The scene list is not loaded yet.',
+            );
+          }
+          const location = fresh.locations.find(
+            (item) => item.id === locationId,
+          );
+          if (!location) {
+            throw new LayoutRequestError(
+              404,
+              'not_found',
+              'Location not found.',
+            );
+          }
+          const sceneById = new Map(
+            fresh.scenes.map((scene) => [scene.id, scene]),
+          );
+          const arrangedScenes: AutoArrangeScene[] = [];
+          for (const [order, placement] of location.scenes.entries()) {
+            const scene = sceneById.get(placement.sceneId);
+            if (!scene) {
+              throw new LayoutRequestError(
+                409,
+                'broken_reference',
+                'The location references a missing scene.',
+              );
+            }
+            arrangedScenes.push({
+              sceneId: placement.sceneId,
+              x: placement.x,
+              y: placement.y,
+              cols: scene.grid.cols,
+              rows: scene.grid.rows,
+              order,
+            });
+          }
+          const canvas = { cols: location.cols, rows: location.rows };
+          const arranged = autoArrange(mode, arrangedScenes, canvas);
+          if (!arranged.ok) {
+            const suggestLarge = canvas.cols < 72 || canvas.rows < 48;
+            return {
+              key: suggestLarge
+                ? 'scenes.autoLayoutNoFitSuggestLarge'
+                : 'scenes.autoLayoutNoFit',
+              vars: {
+                needCols: arranged.needCols,
+                needRows: arranged.needRows,
+                canvasCols: canvas.cols,
+                canvasRows: canvas.rows,
+              },
+            };
+          }
+          const targets = new Map(
+            arranged.placements.map((placement) => [
+              placement.sceneId,
+              { x: placement.x, y: placement.y },
+            ]),
+          );
+          const currentRects = arrangedScenes.map((scene) => ({
+            sceneId: scene.sceneId,
+            x: scene.x,
+            y: scene.y,
+            cols: scene.cols,
+            rows: scene.rows,
+          }));
+          const moves = planPlacementMoves(currentRects, targets, canvas);
+          if (!moves) {
+            return { key: 'scenes.autoLayoutBlocked' };
+          }
+          if (moves.length === 0) return null;
+
+          // Оптимистично показываем финальную раскладку: промежуточные
+          // парковки сервера не должны мелькать на карте.
+          const optimistic = applyLocalPlacements(
+            fresh,
+            locationId,
+            arranged.placements,
+          );
+          commitList(optimistic);
+          let scenesRev = fresh.scenesRev;
+          try {
+            for (const move of moves) {
+              const result = await placeSceneRequest(
+                partyId,
+                scenesRev,
+                move.sceneId,
+                { kind: 'location', locationId, x: move.x, y: move.y },
+              );
+              scenesRev = result.scenesRev;
+            }
+            commitList({ ...optimistic, scenesRev });
+            return null;
+          } catch (error) {
+            if (
+              attempt === 0 &&
+              error instanceof LayoutRequestError &&
+              error.reason === 'rev_mismatch'
+            ) {
+              await refresh();
+              continue;
+            }
+            await refresh().catch(() => undefined);
+            throw error;
+          }
+        }
+        return { key: 'scenes.layoutErrorRevMismatch' };
+      });
+    },
+    [commitList, ensureWritable, enqueue, listRef, partyId, refresh],
+  );
+
+  /**
+   * Переходы сцены из обзора локации: `PATCH` сцены двигает `scenesRev`,
+   * поэтому после успеха список перечитывается — иначе следующая мутация
+   * раскладки ушла бы с устаревшим `If-Match`. При `rev_mismatch` пробуем
+   * ещё раз на свежей ревизии, остальные ошибки (порталы/сеть) отдаём в UI.
+   */
+  const saveScenePortals = useCallback(
+    async (sceneId: string, portals: ScenePortal[]): Promise<SceneRecord> => {
+      ensureWritable();
+      return enqueue(async () => {
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const fresh = listRef.current;
+          if (!fresh) {
+            throw new LayoutRequestError(
+              0,
+              'no_list',
+              'The scene list is not loaded yet.',
+            );
+          }
+          const summary = fresh.scenes.find((item) => item.id === sceneId);
+          if (!summary) {
+            throw new LayoutRequestError(404, 'not_found', 'Scene not found.');
+          }
+          try {
+            const saved = await patchScenePortalsRequest(
+              partyId,
+              sceneId,
+              summary.rev,
+              portals,
+            );
+            await refresh();
+            return saved;
+          } catch (error) {
+            if (
+              attempt === 0 &&
+              error instanceof LayoutRequestError &&
+              error.reason === 'rev_mismatch'
+            ) {
+              await refresh();
+              continue;
+            }
+            if (isStaleLayoutError(error)) {
+              await refresh().catch(() => undefined);
+            }
+            throw error;
+          }
+        }
+        throw new LayoutRequestError(
+          409,
+          'rev_mismatch',
+          'The scene changed in another window.',
+        );
+      });
+    },
+    [enqueue, ensureWritable, listRef, partyId, refresh],
+  );
+
   return {
     placeScene,
     placeSceneAt,
@@ -435,5 +664,7 @@ export function useScenePlacementActions({
     moveSceneBetweenLocations,
     matchSceneToLocation,
     reorderSceneSubset,
+    autoArrangeLocation,
+    saveScenePortals,
   };
 }

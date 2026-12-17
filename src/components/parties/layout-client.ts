@@ -19,6 +19,8 @@ import {
   sceneIfMatch,
   type SceneBackground,
   type SceneGrid,
+  type SceneGridPreset,
+  type ScenePortal,
   type SceneRecord,
 } from '@/lib/scene';
 
@@ -45,6 +47,10 @@ export class LayoutRequestError extends Error {
   readonly blockerSceneId?: string;
   /** Клетка, в которую не удалось поставить сцену. */
   readonly position?: PlacementPoint;
+  /** Сцена, которой касается конфликт холста/портала. */
+  readonly sceneId?: string;
+  /** Локация, которой касается конфликт холста/портала. */
+  readonly locationId?: string;
 
   constructor(
     status: number,
@@ -55,6 +61,8 @@ export class LayoutRequestError extends Error {
       scenesRev?: number;
       blockerSceneId?: string;
       position?: PlacementPoint;
+      sceneId?: string;
+      locationId?: string;
     } = {},
   ) {
     super(message);
@@ -65,6 +73,8 @@ export class LayoutRequestError extends Error {
     this.scenesRev = extra.scenesRev;
     this.blockerSceneId = extra.blockerSceneId;
     this.position = extra.position;
+    this.sceneId = extra.sceneId;
+    this.locationId = extra.locationId;
   }
 }
 
@@ -85,12 +95,17 @@ export interface LocationCreateInput {
   name: string;
   grid: PartyLocationRecord['grid'];
   background: SceneBackground;
+  /** Холст локации (48×32 или 72×48 в UI); без него сервер берёт дефолт. */
+  cols?: number;
+  rows?: number;
 }
 
 export interface LocationUpdateInput {
   name?: string;
   grid?: PartyLocationRecord['grid'];
   background?: SceneBackground;
+  cols?: number;
+  rows?: number;
   applyToScenes?: boolean;
 }
 
@@ -124,6 +139,10 @@ async function readError(response: Response): Promise<LayoutRequestError> {
     ...(typeof body?.code === 'string' ? { code: body.code } : {}),
     ...(typeof body?.scenesRev === 'number'
       ? { scenesRev: body.scenesRev }
+      : {}),
+    ...(typeof body?.sceneId === 'string' ? { sceneId: body.sceneId } : {}),
+    ...(typeof body?.locationId === 'string'
+      ? { locationId: body.locationId }
       : {}),
   });
 }
@@ -314,6 +333,32 @@ export async function patchSceneAppearanceRequest(
   return body.scene;
 }
 
+/**
+ * Сохранить переходы сцены из обзора локации: `PATCH` сцены с новым массивом
+ * `portals` (пустой массив — явная очистка) и `If-Match` по ревизии сцены.
+ * `PATCH` двигает `scenesRev`, поэтому вызывающий перечитывает список.
+ */
+export async function patchScenePortalsRequest(
+  partyId: string,
+  sceneId: string,
+  sceneRev: number,
+  portals: ScenePortal[],
+): Promise<SceneRecord> {
+  const body = await send<{ scene?: SceneRecord }>(
+    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}`),
+    { method: 'PATCH', body: JSON.stringify({ portals }) },
+    sceneRev,
+  );
+  if (!body.scene) {
+    throw new LayoutRequestError(
+      500,
+      'invalid_response',
+      'Scene update returned no scene.',
+    );
+  }
+  return body.scene;
+}
+
 // ─── ЧИСТЫЕ ПОМОЩНИКИ РАСКЛАДКИ ───────────────────────────────────────────
 
 /** Прямоугольник сцены в клетках локации: левый верхний угол и размеры. */
@@ -379,7 +424,11 @@ export function layoutScenesOf(list: SceneListData): LayoutScene[] {
   });
 }
 
-/** Свободная позиция для сцены заданного размера в локации; `null` — нет места. */
+/**
+ * Свободная позиция для сцены заданного размера в локации; `null` — нет
+ * места. Область поиска — фиксированный холст локации: сцена не может выйти
+ * за `cols`/`rows`, даже если рядом есть пустое место в bbox.
+ */
 export function freePlacementFor(
   list: SceneListData,
   locationId: string,
@@ -387,7 +436,10 @@ export function freePlacementFor(
 ): PlacementPoint | null {
   const location = list.locations.find((item) => item.id === locationId);
   if (!location) return null;
-  return findFreePlacement(location, layoutScenesOf(list), size);
+  return findFreePlacement(location, layoutScenesOf(list), size, {
+    cols: location.cols,
+    rows: location.rows,
+  });
 }
 
 /** Совпадают ли сетка и фон сцены с параметрами локации. */
@@ -433,15 +485,19 @@ export function mergeSubsetOrder(
 }
 
 /**
- * Сетка новой сцены в локации: размеры по умолчанию, а размер клетки и
- * единица — от локации, чтобы сцена сразу ей подходила.
+ * Сетка новой сцены в локации: выбранный пресет размера (по умолчанию 24×16),
+ * а размер клетки и единица — от локации, чтобы сцена сразу ей подходила.
  */
 export function defaultLocationSceneGrid(
   location: Pick<PartyLocationRecord, 'grid'>,
-): SceneGrid {
-  return {
+  preset: SceneGridPreset = {
     cols: DEFAULT_GRID.cols,
     rows: DEFAULT_GRID.rows,
+  },
+): SceneGrid {
+  return {
+    cols: preset.cols,
+    rows: preset.rows,
     unit: location.grid.unit,
     size: location.grid.size,
   };
@@ -511,17 +567,30 @@ export function applyLocalPlacement(
   x: number,
   y: number,
 ): SceneListData {
+  return applyLocalPlacements(list, locationId, [{ sceneId, x, y }]);
+}
+
+/**
+ * Оптимистично применить несколько переносов сразу (авто-раскладка):
+ * промежуточные шаги сервера не должны мелькать в UI, а при ошибке список
+ * всё равно перечитывается с сервера.
+ */
+export function applyLocalPlacements(
+  list: SceneListData,
+  locationId: string,
+  moves: readonly { sceneId: string; x: number; y: number }[],
+): SceneListData {
+  const target = new Map(moves.map((move) => [move.sceneId, move]));
   return {
     ...list,
     locations: list.locations.map((location) =>
       location.id === locationId
         ? {
             ...location,
-            scenes: location.scenes.map((placement) =>
-              placement.sceneId === sceneId
-                ? { ...placement, x, y }
-                : placement,
-            ),
+            scenes: location.scenes.map((placement) => {
+              const next = target.get(placement.sceneId);
+              return next ? { ...placement, x: next.x, y: next.y } : placement;
+            }),
           }
         : location,
     ),
@@ -530,10 +599,28 @@ export function applyLocalPlacement(
 
 // ─── ОШИБКИ ДЛЯ UI ────────────────────────────────────────────────────────
 
+/** Контекст для сообщения о выходе за холст: размеры холста и имя локации. */
+export interface LayoutErrorContext {
+  canvas?: { cols: number; rows: number };
+  locationName?: string;
+}
+
 function conflictNotice(code: string | undefined): LayoutNotice | null {
   switch (code) {
     case 'placement_overlap':
       return { key: 'scenes.layoutErrorOverlap' };
+    case 'scene_out_of_canvas':
+      return null;
+    case 'no_free_space':
+      return { key: 'scenes.layoutErrorNoSpace' };
+    case 'portal_target_unknown':
+      return { key: 'scenes.portalTargetMissing' };
+    case 'portal_target_mismatch':
+      return { key: 'scenes.portalTargetMismatch' };
+    case 'portal_target_self':
+      return { key: 'scenes.portalTargetSelf' };
+    case 'portal_on_non_location':
+      return { key: 'scenes.portalOnNonLocation' };
     case 'grid_mismatch':
       return { key: 'scenes.layoutErrorGrid' };
     case 'background_mismatch':
@@ -573,9 +660,20 @@ function conflictNotice(code: string | undefined): LayoutNotice | null {
 export function layoutErrorNotice(
   error: unknown,
   sceneNames?: ReadonlyMap<string, string>,
+  context?: LayoutErrorContext,
 ): LayoutNotice {
   if (!(error instanceof LayoutRequestError)) {
     return { key: 'scenes.layoutErrorGeneric' };
+  }
+  if (error.code === 'scene_out_of_canvas') {
+    const name = error.sceneId ? (sceneNames?.get(error.sceneId) ?? '') : '';
+    if (context?.canvas && name) {
+      return {
+        key: 'scenes.layoutErrorSceneOutOfCanvas',
+        vars: { name, cols: context.canvas.cols, rows: context.canvas.rows },
+      };
+    }
+    return { key: 'scenes.layoutErrorSceneOutOfCanvasGeneric' };
   }
   if (
     error.code === 'placement_overlap' &&

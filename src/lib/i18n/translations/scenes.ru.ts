@@ -119,7 +119,7 @@ export const ruScenes = {
   'scenes.new': 'Новая сцена',
   'scenes.newTitle': 'Новая сцена',
   'scenes.newDescription':
-    'Назовите сцену; сетку и фон можно поменять в инспекторе.',
+    'Назовите сцену и выберите её размер; единицу сетки и фон можно поменять в инспекторе.',
   'scenes.namePlaceholder': 'Мост через каньон',
   'scenes.create': 'Создать',
   'scenes.creating': 'Создаём…',
@@ -359,11 +359,12 @@ export const ruScenes = {
   'scenes.editLayout': 'Расставить сцены',
   'scenes.finishLayout': 'Завершить расстановку',
   'scenes.layoutHint':
-    'Перетаскивайте сцены по клеткам или используйте стрелки. Позиции сохраняются сразу; сцены не могут перекрываться.',
+    'Перетаскивайте сцены по клеткам или используйте стрелки. Сцены притягиваются к краям холста и соседей с направляющими; наложение подсвечивается красным и не сохраняется. Позиции сохраняются сразу.',
   'scenes.mapLabel': 'Карта локации «{name}»',
   'scenes.mapTileLabel': 'Сцена «{name}» в клетке {x},{y}',
   'scenes.mapTileOnTv': 'Сцена «{name}» в клетке {x},{y}, на ТВ',
-  'scenes.mapShowHint': 'Нажмите на сцену, чтобы показать её на экране стола',
+  'scenes.mapShowHint':
+    'Нажмите на сцену, чтобы выбрать её; кнопка «Показать» включает её на ТВ.',
   'scenes.scenePosition': 'x: {x} · y: {y}',
   'scenes.positionXFor': 'Позиция X сцены «{name}»',
   'scenes.positionYFor': 'Позиция Y сцены «{name}»',
@@ -435,7 +436,7 @@ export const ruScenes = {
     'Не удалось сохранить изменения. Повторите попытку.',
   'scenes.newInChapterDesc': 'Сцена войдёт в главу «{chapter}» как одиночная.',
   'scenes.newInLocationDesc':
-    'Сцена войдёт в локацию «{location}» и унаследует её сетку и фон. После сохранения её можно поставить на карту.',
+    'Сцена войдёт в локацию «{location}» и унаследует её размер клетки и фон. Выбранный размер сцены сразу ставится на карту.',
   'scenes.portalsTitle': 'Переходы',
   'scenes.portalsHint':
     'Связывают сцены одной локации. Мастер запускает переход вручную на экране ведения; на ТВ порталы не показываются.',
@@ -511,4 +512,70 @@ export const ruScenes = {
   'scenes.runTvViewDiorama': 'Диорама',
   'scenes.runTvViewSaved': 'Вид ТВ обновлён',
   'scenes.runTvViewFailed': 'Не удалось сменить вид ТВ',
+
+  // ─── Холст локации, пресеты и авто-раскладка ─────────────────────────────
+  'scenes.canvasLabel': 'Холст карты',
+  'scenes.locationCanvasHint':
+    'Карта рисуется на фиксированном холсте. Сцены должны в него помещаться: 48×32 — по умолчанию, на 72×48 помещается больше сцен.',
+  'scenes.canvasPresetDefault': 'По умолчанию',
+  'scenes.canvasPresetLarge': 'Большой',
+  'scenes.canvasPresetCustom': 'Нестандартный ({cols}×{rows})',
+  'scenes.canvasPresetCustomHint':
+    'У локации нестандартный холст. Выберите пресет, чтобы его изменить.',
+  'scenes.canvasShrinkBlocked':
+    'Сцены не помещаются в холст {cols}×{rows}: {names}. Сначала сдвиньте или уменьшите их.',
+  'scenes.gridPresetLabel': 'Размер сцены',
+  'scenes.gridPresetWide': 'Широкая · по умолчанию',
+  'scenes.gridPresetSquare': 'Квадратная арена',
+  'scenes.gridPresetSmall': 'Небольшая комната',
+  'scenes.gridPresetNoFit':
+    'Ни один размер сцены не помещается в холст локации {cols}×{rows}.',
+  'scenes.autoLayoutGroup': 'Разложить автоматически',
+  'scenes.autoLayoutGrid': 'Сеткой',
+  'scenes.autoLayoutRow': 'В ряд',
+  'scenes.autoLayoutColumn': 'В колонку',
+  'scenes.autoLayoutNoFit':
+    'В такой раскладке сценам нужно {needCols}×{needRows} клеток, а холст локации — {canvasCols}×{canvasRows}. Расставьте сцены вручную или уменьшите их размеры.',
+  'scenes.autoLayoutNoFitSuggestLarge':
+    'В такой раскладке сценам нужно {needCols}×{needRows} клеток, а холст локации — {canvasCols}×{canvasRows}. Попробуйте холст 72×48 в настройках локации или расставьте сцены вручную.',
+  'scenes.autoLayoutBlocked':
+    'Нет свободного места, чтобы переставить сцены автоматически. Сдвиньте сцену вручную или увеличьте холст.',
+  'scenes.layoutErrorNoSpace':
+    'На холсте локации нет свободного места для этой сцены. Сдвиньте или уменьшите сцену либо увеличьте холст.',
+  'scenes.layoutErrorSceneOutOfCanvas':
+    'Сцена «{name}» не помещается в холст {cols}×{rows}. Сначала сдвиньте её внутрь холста или увеличьте холст.',
+  'scenes.layoutErrorSceneOutOfCanvasGeneric':
+    'Сцена не помещается в холст локации. Сначала сдвиньте её внутрь холста или увеличьте холст.',
+
+  // ─── Карта: выбор, зум и переходы ────────────────────────────────────────
+  'scenes.mapZoomHint':
+    'Колесо или кнопки меняют масштаб карты; фон можно перетаскивать для панорамы.',
+  'scenes.mapOverlap': 'Наложение',
+  'scenes.selectedSceneLabel': 'Выбранная сцена',
+  'scenes.locationNoSelection':
+    'Нажмите на сцену на карте, чтобы выбрать её. На ТВ показывается только активная сцена.',
+  'scenes.locationPortalsHint':
+    'Переходы нарисованы на карте стрелками. На ТВ они не показываются; мастер запускает их на экране ведения.',
+  'scenes.portalsLoading': 'Загружаем переходы…',
+  'scenes.portalsLoadError': 'Не удалось загрузить переходы.',
+  'scenes.portalRoute': '{from} → {to}',
+  'scenes.portalEdit': 'Изменить переход',
+  'scenes.portalEditNamed': 'Изменить переход «{name}»',
+  'scenes.portalDelete': 'Удалить переход',
+  'scenes.portalDeleteNamed': 'Удалить переход «{name}»',
+  'scenes.portalDialogAddTitle': 'Новый переход',
+  'scenes.portalDialogEditTitle': 'Изменить переход',
+  'scenes.portalDialogAddDesc':
+    'Свяжите две сцены этой локации. Переход начинается в точке внутри исходной сцены и запускается вручную на экране ведения.',
+  'scenes.portalDialogEditDesc':
+    'Измените цель, подпись или точку перехода. Исходная сцена остаётся прежней.',
+  'scenes.portalSource': 'Исходная сцена',
+  'scenes.portalSourcePlaceholder': 'Выберите исходную сцену',
+  'scenes.portalTargetRequired': 'Выберите целевую сцену этой локации.',
+  'scenes.portalLabelTooLong':
+    'Подпись перехода может быть не длиннее {limit} символов.',
+  'scenes.portalPositionInvalid':
+    'Введите точку в клетках с шагом 0.5 внутри сцены: X 0…{cols}, Y 0…{rows}.',
+  'scenes.portalPositionHint':
+    'Точка в клетках с шагом 0.5: X 0…{cols}, Y 0…{rows}.',
 } satisfies Record<string, string>;

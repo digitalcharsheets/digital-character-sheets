@@ -207,6 +207,16 @@ export function mockApi(handlers: ApiHandlers = {}) {
             ? handlers.patch(sceneId, context, call)
             : applyPatch(sceneId, body);
         }
+        if (method === 'DELETE') {
+          delete server.scenes[sceneId];
+          if (server.activeSceneId === sceneId) server.activeSceneId = null;
+          server.scenesRev += 1;
+          return jsonResponse({
+            success: true,
+            activeSceneId: server.activeSceneId,
+            scenesRev: server.scenesRev,
+          });
+        }
       }
       throw new Error(`unexpected fetch ${method} ${url.pathname}`);
     },

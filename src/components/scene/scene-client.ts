@@ -35,6 +35,9 @@ export interface SceneListLocation {
   chapterId: string;
   name: string;
   order: number;
+  /** Фиксированный холст локации в клетках (party v4, API 1.10). */
+  cols: number;
+  rows: number;
   grid: { unit: SceneGridUnit; size: number };
   background: SceneBackground;
   scenes: Array<{ sceneId: string; x: number; y: number }>;

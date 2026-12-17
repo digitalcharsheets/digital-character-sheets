@@ -24,11 +24,12 @@ import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: DIORAMA SVG ────────────────────────────────────────────────
- * ТВ-диорама: изометрия пола/сетки/воды/зон, экструдированные стены, токены-
- * стендики с HP/ход-кольцами и подписи поверх геометрии. Компонент чистый и
- * получает только `SceneRenderModel` из allowlist-вида (скрытые токены
- * отфильтрованы сервером и дополнительно не рисуются). `SceneSvg` редактора
- * и галереи остаётся нетронутым; карта — контент, цвета из `SCENE_PALETTE`.
+ * ТВ-диорама: изометрия пола/сетки/воды/зон, экструдированные стены всех
+ * wall-форм, токены-стендики с HP/ход-кольцами и подписи поверх геометрии.
+ * Компонент чистый и получает только `SceneRenderModel` из allowlist-вида
+ * (скрытые токены отфильтрованы сервером и дополнительно не рисуются).
+ * `SceneSvg` редактора и галереи остаётся нетронутым; карта — контент, цвета
+ * из `SCENE_PALETTE`.
  */
 
 const CELL = DIORAMA_CELL_PX;
@@ -96,16 +97,14 @@ function wallFaceFill(kind: DioramaWallFaceKind): string {
 function isGroundPrimitive(
   primitive: ScenePrimitive,
 ): primitive is SceneShapePrimitive {
-  // `label` — верхний слой; полилиния-стена — экструзия в objects.
-  return (
-    primitive.kind !== 'label' &&
-    !(primitive.role === 'wall' && primitive.kind === 'polyline')
-  );
+  // `label` — верхний слой; любая wall-фигура — экструзия в objects.
+  return primitive.kind !== 'label' && primitive.role !== 'wall';
 }
 
 function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
   // Те же правила ролей, что у плоской карты (`surfaceStyle`): door/hazard
-  // пунктирны, decor обводится своим цветом, wall уважает custom dash.
+  // пунктирны, decor обводится своим цветом. Wall сюда не попадает: все
+  // wall-фигуры экструдируются, поэтому их dash не рисуется.
   const style = surfaceStyle(primitive);
   const paint = {
     fill: style.fill,

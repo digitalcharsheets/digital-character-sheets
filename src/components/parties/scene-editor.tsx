@@ -16,9 +16,11 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   canBoolean,
+  DEFAULT_GRID,
   primitiveIdsOf,
   SCENE_LIMITS,
   scenePointCount,
+  type SceneGridPreset,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -172,14 +174,23 @@ export function SceneEditor({
     createContext.kind === 'none' ? undefined : createContext.chapterName;
   const createLocationName =
     createContext.kind === 'location' ? createContext.locationName : undefined;
+  const createLocationForDialog =
+    createContext.kind === 'location' ? library.currentLocation : null;
+  const createCanvas = createLocationForDialog
+    ? { cols: createLocationForDialog.cols, rows: createLocationForDialog.rows }
+    : undefined;
 
   /**
-   * Создать сцену в контексте библиотеки/обзора. В локации сцена сразу
-   * получает её размер клетки, фон и свободную позицию; в главе — становится
-   * одиночной. Ошибка расстановки после успешного создания не теряет сцену:
+   * Создать сцену в контексте библиотеки/обзора. Размер (`cols`/`rows`) задан
+   * пресетом диалога; в локации сцена наследует её размер клетки и фон и сразу
+   * встаёт в свободную клетку, в главе — становится одиночной с дефолтной
+   * сеткой. Ошибка расстановки после успешного создания не теряет сцену:
    * она открывается в редакторе, а причина показывается тостом.
    */
-  const createScene = async (name: string): Promise<boolean> => {
+  const createScene = async (
+    name: string,
+    preset: SceneGridPreset,
+  ): Promise<boolean> => {
     const locationForCreate =
       createContext.kind === 'location' ? library.currentLocation : null;
     if (createContext.kind === 'location') {
@@ -199,15 +210,42 @@ export function SceneEditor({
         });
         return false;
       }
+      if (
+        preset.cols > locationForCreate.cols ||
+        preset.rows > locationForCreate.rows
+      ) {
+        toast({
+          variant: 'destructive',
+          title: t('scenes.gridPresetNoFit', {
+            cols: locationForCreate.cols,
+            rows: locationForCreate.rows,
+          }),
+        });
+        return false;
+      }
     }
+    const locationErrorContext = locationForCreate
+      ? {
+          canvas: {
+            cols: locationForCreate.cols,
+            rows: locationForCreate.rows,
+          },
+          locationName: locationForCreate.name,
+        }
+      : undefined;
     try {
       const created = await createSceneForLayoutRequest(partyId, {
         name,
+        grid: locationForCreate
+          ? defaultLocationSceneGrid(locationForCreate, preset)
+          : {
+              cols: preset.cols,
+              rows: preset.rows,
+              unit: DEFAULT_GRID.unit,
+              size: DEFAULT_GRID.size,
+            },
         ...(locationForCreate
-          ? {
-              grid: defaultLocationSceneGrid(locationForCreate),
-              background: locationForCreate.background,
-            }
+          ? { background: locationForCreate.background }
           : {}),
       });
       await library.refresh();
@@ -235,7 +273,11 @@ export function SceneEditor({
           });
         }
       } catch (error) {
-        const notice = layoutErrorNotice(error);
+        const notice = layoutErrorNotice(
+          error,
+          undefined,
+          locationErrorContext,
+        );
         toast({
           variant: 'destructive',
           title: t('scenes.saveError'),
@@ -263,6 +305,7 @@ export function SceneEditor({
       onCreate={createScene}
       chapterName={createChapterName}
       locationName={createLocationName}
+      canvas={createCanvas}
     />
   );
 

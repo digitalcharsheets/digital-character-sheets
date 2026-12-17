@@ -63,6 +63,40 @@ pipeline and the scene core. No scene schema, API or export-format change.
   999; opacity clamps NaN/Infinity; scene file writes roll back when the party
   update fails.
 
+### Added
+
+- **Location canvas, 2D assembly and composite overview (D66).** A location now
+  owns a fixed `cols`×`rows` canvas (presets 48×32 default and 72×48, 8–480);
+  every placed scene must fit it (`409 layout_conflict` `scene_out_of_canvas`).
+  `party.json` is v4 (`data:upgrade` adds a legacy `max(48,bbox)×max(32,bbox)`
+  canvas on 3→4), portable export/import is 5.3 (older 5.0–5.2 files derive the
+  legacy canvas) and the API is 1.10.0. New scenes pick 24×16 / 24×24 / 16×12
+  and inherit the location's unit/size/background.
+- **Location overview and assembly.** The GM overview is one read-only map on
+  the fixed canvas with each scene's tokens, HP and hidden markers; a click
+  selects a scene and an explicit **Show** action puts it on TV (the TV still
+  shows one scene). Assembly is a 2D canvas with zoom/pan, grid, magnetic edge
+  snapping, collision preview, guides, arrow/X/Y moves and automatic
+  grid/row/column packing. Scene, location and create cards share a 16:10
+  preview; location dialogs offer the canvas presets.
+- **Transitions in the location overview.** Existing explicit scene portals
+  (non-adjacent targets allowed) are drawn as arrows with a transitions list
+  and can be added, edited or removed from the overview through the scene
+  PATCH; portals stay GM-only and never reach the TV. Automatic door-to-door
+  linking is not implemented yet.
+- **Diorama walls for every shape (D67).** `wall` polylines, rects, ellipses and
+  polygons are all extruded one cell high (polygon holes included; ellipse 48
+  segments); `door`/`water`/`hazard`/`decor` stay flat; `dash` is ignored on
+  extruded walls.
+- **Per-scene camera memory.** The scene editor stores each scene's pan/zoom
+  (`dcs:scene-view:<partyId>:<sceneId>`) and restores and clamps it after
+  returning, reloading or switching tabs; the viewer keeps its own camera.
+- **Richer visual fixtures.** TV, GM-run, player, editor and locations seeds
+  now contain coherent rooms, walls, doors, water, hazards, decor, labels,
+  tokens with HP, hidden tokens and initiative; the Flooded crypt location
+  uses a 48×32 canvas with three scenes in 2D and six portals. The arena fixture
+  remains the dense all-roles case.
+
 ### Changed
 
 - **One surface style for flat and diorama.** `door` and `hazard` are dashed
@@ -88,6 +122,9 @@ pipeline and the scene core. No scene schema, API or export-format change.
   updated. Old editor extracts pass; portable files with truly off-grid
   coordinates are snapped on import instead of failing with
   `scene_restore_failed`.
+- Visual baselines for display, GM-run, player, editor and locations are
+  re-shot for the enriched fixtures, the all-shape diorama walls and the new
+  location canvas; `scene-arena` keeps its five baselines.
 
 ## [0.55.1-rc.1] - 2026-12-16
 

@@ -30,6 +30,8 @@ export function location(
     chapterId: LAYOUT_CH1,
     name: 'Локация',
     order: 0,
+    cols: 48,
+    rows: 32,
     grid: { unit: 'ft', size: 5 },
     background: 'stone-dark',
     scenes: [],

@@ -3,11 +3,21 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  SCENE_VIEW_DEFAULT,
+  SCENE_ZOOM_MAX,
+} from '@/components/scene/scene-editor-types';
+import {
+  readStoredSceneView,
+  writeStoredSceneView,
+} from '@/components/scene/scene-view-storage';
+
+import {
   deferred,
   getServer,
   idle,
   jsonResponse,
   mockApi,
+  PARTY,
   renderController,
   resetHarness,
   SCENE_A_ID,
@@ -156,5 +166,192 @@ describe('loadScene: гонки и ошибки', () => {
     });
     await vi.waitFor(() => expect(result.current.scene?.id).toBe(SCENE_B_ID));
     expect(attempts).toBe(2);
+  });
+});
+
+const OTHER_PARTY = 'p_BBBBBBBBBB';
+
+function viewKey(partyId: string, sceneId: string): string {
+  return `dcs:scene-view:${partyId}:${sceneId}`;
+}
+
+describe('камера сцен: localStorage', () => {
+  it('восстанавливает сохранённый вид при загрузке сцены и не затирает его дефолтом', async () => {
+    mockApi();
+    const saved = { zoom: 2, panX: 120, panY: -40 };
+    writeStoredSceneView(window.localStorage, PARTY, SCENE_A_ID, saved);
+
+    const { result } = await renderController();
+    await act(async () => {
+      await idle();
+    });
+
+    expect(result.current.view).toEqual(saved);
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)).toEqual(
+      saved,
+    );
+  });
+
+  it('битая запись не мешает загрузке: открывается вид по умолчанию', async () => {
+    mockApi();
+    window.localStorage.setItem(viewKey(PARTY, SCENE_A_ID), '{не json');
+
+    const { result } = await renderController();
+
+    expect(result.current.scene?.id).toBe(SCENE_A_ID);
+    expect(result.current.view).toEqual(SCENE_VIEW_DEFAULT);
+    expect(window.localStorage.getItem(viewKey(PARTY, SCENE_A_ID))).toBe(
+      '{не json',
+    );
+  });
+
+  it('сохранённый zoom вне диапазона поджимается', async () => {
+    mockApi();
+    window.localStorage.setItem(
+      viewKey(PARTY, SCENE_A_ID),
+      JSON.stringify({ zoom: 99, panX: 12, panY: -8 }),
+    );
+
+    const { result } = await renderController();
+
+    expect(result.current.view).toEqual({
+      zoom: SCENE_ZOOM_MAX,
+      panX: 12,
+      panY: -8,
+    });
+  });
+
+  it('сохраняет камеру при applyView, зуме и явном «вписать»', async () => {
+    mockApi();
+    const { result } = await renderController();
+
+    act(() => {
+      result.current.applyView({ zoom: 1.5, panX: 30, panY: -12 });
+    });
+    expect(result.current.view).toEqual({ zoom: 1.5, panX: 30, panY: -12 });
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)).toEqual(
+      { zoom: 1.5, panX: 30, panY: -12 },
+    );
+
+    act(() => {
+      result.current.zoomBy(2);
+    });
+    expect(result.current.view.zoom).toBe(3);
+    expect(
+      readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)?.zoom,
+    ).toBe(3);
+
+    act(() => {
+      result.current.zoomBy(10);
+    });
+    expect(result.current.view.zoom).toBe(SCENE_ZOOM_MAX);
+    expect(
+      readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)?.zoom,
+    ).toBe(SCENE_ZOOM_MAX);
+
+    act(() => {
+      result.current.applyView(SCENE_VIEW_DEFAULT);
+    });
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)).toEqual(
+      SCENE_VIEW_DEFAULT,
+    );
+  });
+
+  it('хранит камеру отдельно для каждой сцены и стола, переключая сцены', async () => {
+    mockApi();
+    writeStoredSceneView(window.localStorage, PARTY, SCENE_A_ID, {
+      zoom: 1.25,
+      panX: 11,
+      panY: 12,
+    });
+    writeStoredSceneView(window.localStorage, PARTY, SCENE_B_ID, {
+      zoom: 2,
+      panX: -20,
+      panY: 5,
+    });
+    writeStoredSceneView(window.localStorage, OTHER_PARTY, SCENE_A_ID, {
+      zoom: 3,
+      panX: 40,
+      panY: 40,
+    });
+
+    const { result } = await renderController();
+    expect(result.current.view).toEqual({ zoom: 1.25, panX: 11, panY: 12 });
+
+    act(() => {
+      result.current.applyView({ zoom: 1.75, panX: 7, panY: 8 });
+    });
+    act(() => {
+      result.current.setSelectedId(SCENE_B_ID);
+    });
+    await vi.waitFor(() => expect(result.current.scene?.id).toBe(SCENE_B_ID));
+    expect(result.current.view).toEqual({ zoom: 2, panX: -20, panY: 5 });
+
+    act(() => {
+      result.current.applyView({ zoom: 2.5, panX: 1, panY: 2 });
+    });
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)).toEqual(
+      { zoom: 1.75, panX: 7, panY: 8 },
+    );
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_B_ID)).toEqual(
+      { zoom: 2.5, panX: 1, panY: 2 },
+    );
+    expect(
+      readStoredSceneView(window.localStorage, OTHER_PARTY, SCENE_A_ID),
+    ).toEqual({ zoom: 3, panX: 40, panY: 40 });
+
+    act(() => {
+      result.current.setSelectedId(SCENE_A_ID);
+    });
+    await vi.waitFor(() => expect(result.current.scene?.id).toBe(SCENE_A_ID));
+    expect(result.current.view).toEqual({ zoom: 1.75, panX: 7, panY: 8 });
+  });
+
+  it('камера переживает перезаход в раздел (перемонтирование контроллера)', async () => {
+    mockApi();
+    const first = await renderController();
+    act(() => {
+      first.result.current.applyView({ zoom: 1.6, panX: 45, panY: -30 });
+    });
+    first.unmount();
+
+    const second = await renderController();
+
+    expect(second.result.current.scene?.id).toBe(SCENE_A_ID);
+    expect(second.result.current.view).toEqual({
+      zoom: 1.6,
+      panX: 45,
+      panY: -30,
+    });
+  });
+
+  it('удаление сцены очищает её камеру, не трогая чужие', async () => {
+    mockApi();
+    writeStoredSceneView(window.localStorage, PARTY, SCENE_A_ID, {
+      zoom: 1.5,
+      panX: 1,
+      panY: 2,
+    });
+    writeStoredSceneView(window.localStorage, PARTY, SCENE_B_ID, {
+      zoom: 2,
+      panX: 3,
+      panY: 4,
+    });
+
+    const { result } = await renderController();
+    await act(async () => {
+      await result.current.deleteScene(SCENE_B_ID);
+    });
+
+    expect(getServer().scenes[SCENE_B_ID]).toBeUndefined();
+    expect(
+      readStoredSceneView(window.localStorage, PARTY, SCENE_B_ID),
+    ).toBeNull();
+    expect(readStoredSceneView(window.localStorage, PARTY, SCENE_A_ID)).toEqual(
+      { zoom: 1.5, panX: 1, panY: 2 },
+    );
+    expect(
+      result.current.list?.scenes.some((scene) => scene.id === SCENE_B_ID),
+    ).toBe(false);
   });
 });

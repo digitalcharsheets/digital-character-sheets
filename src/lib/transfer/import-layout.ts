@@ -26,7 +26,8 @@ import type { ImportWarning } from './import-service';
  * дублей нет. Здесь — только создание данных через сервис раскладки:
  *
  *   1. главы в порядке `order` (плотный порядок 0..n-1 в порядке файла);
- *   2. локации в порядке `order`; локация без главы не создаётся;
+ *   2. локации в порядке `order` с их холстом `cols`/`rows`; локация без
+ *      главы не создаётся;
  *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
  *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
  *      геометрия старого бэкапа нормализуется к сетке 0.5 перед PATCH
@@ -181,6 +182,8 @@ export async function restoreTableLayout(
       const created = await createLocation(party, actorUid, {
         chapterId,
         name: location.name,
+        cols: location.cols,
+        rows: location.rows,
         grid: { unit: location.grid.unit, size: location.grid.size },
         background: location.background,
       });

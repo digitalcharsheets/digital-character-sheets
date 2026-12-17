@@ -174,7 +174,8 @@ describe('проекция диорамы', () => {
       }),
     ).toEqual(isoProject(3, 5));
     // Стены и двери рисуются, поэтому их подписи не теряются: якорь — центр
-    // bounds, как у плоской карты (стена-полилиния не исключение).
+    // bounds, как у плоской карты; это касается всех wall-форм, не только
+    // полилинии.
     expect(
       dioramaLabelAnchor({
         id: 'sp_wall',
@@ -188,6 +189,19 @@ describe('проекция диорамы', () => {
         label: 'Стена',
       }),
     ).toEqual(isoProject(1, 0));
+    expect(
+      dioramaLabelAnchor({
+        id: 'sp_wall_rect',
+        kind: 'rect',
+        role: 'wall',
+        opacity: 1,
+        x: 2,
+        y: 3,
+        w: 4,
+        h: 2,
+        label: 'Стена',
+      }),
+    ).toEqual(isoProject(4, 4));
     expect(
       dioramaLabelAnchor({
         id: 'sp_door',

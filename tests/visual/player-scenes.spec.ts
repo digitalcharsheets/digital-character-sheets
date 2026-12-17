@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { BRIDGE_EXPECTED } from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import { openPlayerScenesTab } from './editor-helpers';
 import {
@@ -32,11 +33,14 @@ test.describe('сцены игрока', () => {
       await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
       await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
       const card = panel.getByTestId('scene-gallery-card').first();
-      await expect(card).toContainText('Bridge over the canyon');
+      await expect(card).toContainText(BRIDGE_EXPECTED.name);
       await expect(card).toContainText('On screen');
-      // Счётчик токенов считает только видимые: в сцене пять токенов, один
-      // скрыт мастером, поэтому на карточке четыре.
-      await expect(card).toContainText('6 shapes · 4 tokens');
+      // Счётчик токенов считает только видимые: в сцене семь токенов, один
+      // скрыт мастером, поэтому на карточке шесть.
+      await expect(card).toContainText(BRIDGE_EXPECTED.cardMeta);
+      expect(BRIDGE_EXPECTED.cardMeta).toContain(
+        `${BRIDGE_EXPECTED.visibleTokenLabels.length} tokens`,
+      );
       // Редакторских контролов у игрока нет ни в карточке, ни на вкладке.
       await expect(panel.getByTestId('scene-gallery-edit')).toHaveCount(0);
       await expect(panel.getByTestId('scene-gallery-activate')).toHaveCount(0);
@@ -94,6 +98,15 @@ test.describe('сцены игрока', () => {
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
       ).toHaveCount(0);
+      // Игрок получает allowlist: скрытого шамана и маркера скрытых в
+      // просмотрщике нет, видимые токены на месте.
+      await expect(viewer.locator('[data-token-id]')).toHaveCount(
+        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      );
+      await expect(
+        viewer.locator('[data-testid="token-hidden-marker"]'),
+      ).toHaveCount(0);
+      await expect(viewer).not.toContainText(BRIDGE_EXPECTED.hiddenTokenLabel);
       expect(
         await blockingViolations(page),
         'просмотр сцены игроком: axe serious/critical',

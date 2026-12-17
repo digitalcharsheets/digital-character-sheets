@@ -18,6 +18,13 @@ const locationGrid = {
   additionalProperties: false,
 } as const;
 
+/** Холст локации: ширина/высота в клетках; сцена обязана в него влезать. */
+const locationCanvasSize = {
+  type: 'integer',
+  minimum: 8,
+  maximum: 480,
+} as const;
+
 const layoutWriteResponses = {
   400: { $ref: '#/components/responses/BadRequest' },
   401: { $ref: '#/components/responses/Unauthorized' },
@@ -110,7 +117,7 @@ export const layoutPaths = {
       operationId: 'createPartyLocation',
       summary: 'Create a location',
       description:
-        'GM only. Requires `If-Match: <scenesRev>`. A location belongs to one chapter and owns the shared `grid.unit`/`grid.size` and `background`; defaults are 1 m cells and `stone-dark`. Bumps `scenesRev`.',
+        'GM only. Requires `If-Match: <scenesRev>`. A location belongs to one chapter and owns the shared `grid.unit`/`grid.size`, `background` and the `cols`×`rows` canvas; defaults are 1 m cells, `stone-dark` and a 48×32 canvas (presets 48×32, 72×48). `cols`/`rows` are integers 8–480. Bumps `scenesRev`.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('LocationCreateRequest')),
       responses: {
@@ -140,7 +147,7 @@ export const layoutPaths = {
       operationId: 'updatePartyLocation',
       summary: 'Update a location',
       description:
-        'GM only. Requires `If-Match: <scenesRev>`. Changes name, shared grid and/or background. Changing grid/background while scenes are placed needs `applyToScenes: true`; otherwise `409 layout_conflict` with `grid_mismatch`/`background_mismatch`. With `applyToScenes`, matching scene files are rewritten synchronously and their portals are preserved (only `unit`/`size` and background change). Bumps `scenesRev`.',
+        'GM only. Requires `If-Match: <scenesRev>`. Changes name, shared grid, background and/or the `cols`×`rows` canvas (integers 8–480). Changing grid/background while scenes are placed needs `applyToScenes: true`; otherwise `409 layout_conflict` with `grid_mismatch`/`background_mismatch`. With `applyToScenes`, matching scene files are rewritten synchronously and their portals are preserved (only `unit`/`size` and background change). Resizing the canvas never rewrites scenes and needs no `applyToScenes`; shrinking it below a placed scene answers `409 layout_conflict` with `code: scene_out_of_canvas`. Bumps `scenesRev`.',
       parameters: [paramRef('PartyId'), paramRef('LocationId')],
       requestBody: jsonBody(ref('LocationUpdateRequest')),
       responses: {
@@ -170,7 +177,7 @@ export const layoutPaths = {
       operationId: 'placePartyScene',
       summary: 'Place a scene in a chapter or location',
       description:
-        "GM only. Requires `If-Match: <scenesRev>`. `chapter` makes it a single scene in a chapter, `location` places it at integer cell `x`,`y` (scene grid unit/size and background must match the location), `none` leaves it without a parent. A scene cannot be in a chapter and a location at once. Moving into another location uses the supplied position; overlapping rectangles answer `409 layout_conflict` (`placement_overlap`). Leaving a location (to a chapter, to `none` or to another location) removes the moved scene's own portals and the incoming portals to it from its old location neighbours in the same operation; moving within the same location keeps portals. Bumps `scenesRev`.",
+        "GM only. Requires `If-Match: <scenesRev>`. `chapter` makes it a single scene in a chapter, `location` places it at integer cell `x`,`y` (scene grid unit/size and background must match the location; the scene must fit the location canvas: `x + cols <= location.cols` and `y + rows <= location.rows`), `none` leaves it without a parent. A scene cannot be in a chapter and a location at once. Moving into another location uses the supplied position; a scene outside the canvas answers `409 layout_conflict` (`scene_out_of_canvas`), overlapping rectangles answer `409 layout_conflict` (`placement_overlap`). Leaving a location (to a chapter, to `none` or to another location) removes the moved scene's own portals and the incoming portals to it from its old location neighbours in the same operation; moving within the same location keeps portals. Bumps `scenesRev`.",
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('PlacementRequest')),
       responses: {
@@ -211,6 +218,8 @@ export const layoutSchemas = {
       'chapterId',
       'name',
       'order',
+      'cols',
+      'rows',
       'grid',
       'background',
       'scenes',
@@ -222,6 +231,8 @@ export const layoutSchemas = {
       chapterId: { type: 'string', pattern: chapterIdPattern },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       order: { type: 'integer', minimum: 0 },
+      cols: locationCanvasSize,
+      rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
       scenes: {
@@ -267,6 +278,8 @@ export const layoutSchemas = {
     properties: {
       chapterId: { type: 'string', pattern: chapterIdPattern },
       name: { type: 'string', minLength: 1, maxLength: 80 },
+      cols: locationCanvasSize,
+      rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
     },
@@ -275,9 +288,11 @@ export const layoutSchemas = {
   LocationUpdateRequest: {
     type: 'object',
     description:
-      'At least one of `name`, `grid`, `background`. Changing shared values while scenes are placed requires `applyToScenes: true`.',
+      'At least one of `name`, `grid`, `background`, `cols`, `rows`. Changing shared grid/background while scenes are placed requires `applyToScenes: true`; resizing the canvas does not, and shrinking it below a placed scene answers `409 layout_conflict` (`scene_out_of_canvas`).',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
+      cols: locationCanvasSize,
+      rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
       applyToScenes: { type: 'boolean' },

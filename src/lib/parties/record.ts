@@ -119,10 +119,10 @@ export interface PartyDisplayRecord {
 }
 
 /** Текущая схема записи стола; другие версии рантайм не принимает. */
-export const PARTY_SCHEMA_VERSION = 3;
+export const PARTY_SCHEMA_VERSION = 4;
 
 export interface PartyRecordV1 {
-  v: 3;
+  v: 4;
   id: string;
   name: string;
   description: string;
@@ -344,7 +344,7 @@ function normalizeDisplay(value: unknown): PartyDisplayRecord | null {
   };
 }
 
-/** Собрать запись v3 из прочитанного JSON; `null` — файл не партия схемы. */
+/** Собрать запись v4 из прочитанного JSON; `null` — файл не партия схемы. */
 export function normalizePartyRecord(value: unknown): PartyRecordV1 | null {
   if (!isRecord(value)) return null;
   if (value.v !== PARTY_SCHEMA_VERSION) return null;

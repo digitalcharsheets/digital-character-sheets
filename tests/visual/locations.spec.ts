@@ -18,10 +18,15 @@ import {
 
 /**
  * Библиотека сцен мастера: главы, локации и одиночные сцены. Демо-стол
- * `visual-display` только читается (по нему же идут снимки игрока и
+ * `The Glass Canyon` только читается (по нему же идут снимки игрока и
  * редактора), а все мутации — создание, переименование, порядок и удаление —
  * выполняются на временном столе, чтобы параллельные спеки не видели
  * полупустую библиотеку.
+ *
+ * Обзор локации — единая GM-карта на фиксированном холсте 48×32: токены,
+ * HP и маркер скрытых видны (как в редакторе), клик по плитке только
+ * выбирает сцену, ТВ переключает явная кнопка «Показать» (её нажатие здесь
+ * не проверяем: демо-стол не мутируем), переходы нарисованы стрелками.
  */
 test.describe('библиотека сцен', () => {
   test(
@@ -64,23 +69,34 @@ test.describe('библиотека сцен', () => {
         .click();
       await expect(page.getByTestId('location-card')).toHaveCount(1);
 
-      // Обзор локации: сцены на общей сетке, активная сцена ТВ — вне неё.
+      // Обзор локации: фиксированный холст 48×32, сцены — плитки на местах,
+      // токены и маркер скрытых видны через GM-превью, переходы — стрелками.
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 3);
       await expect(page.getByTestId('location-title')).toHaveText(
         'Flooded crypt',
       );
+      const map = page.getByTestId('location-map');
+      await expect(map).toHaveAttribute('data-cols', '48');
+      await expect(map).toHaveAttribute('data-rows', '32');
+      await expect(map.getByTestId('location-map-grid')).toBeVisible();
       await expect(page.getByTestId('location-scene-row')).toHaveCount(3);
       await expect(page.getByTestId('location-map-tile')).toHaveCount(3);
-      await expect(
-        page.getByTestId('location-map').locator('[data-token-id]'),
-      ).toHaveCount(0);
-      await expect(
-        page.getByTestId('location-map').locator('[data-active="true"]'),
-      ).toHaveCount(0);
+      // Токены, ручные HP и маркер скрытых рисуются на карте (GM-превью).
+      await expect
+        .poll(async () => map.locator('[data-token-id]').count())
+        .toBeGreaterThan(0);
+      await expect
+        .poll(async () =>
+          map.locator('[data-testid="token-hidden-marker"]').count(),
+        )
+        .toBeGreaterThan(0);
+      // Активная сцена ТВ — одиночный «Мост», вне локации: плитки не активны.
+      await expect(map.locator('[data-active="true"]')).toHaveCount(0);
       await expect(page.getByTestId('overview-on-tv')).toContainText(
         'On TV: Bridge over the canyon',
       );
+      // 2D-раскладка из сидов: зал слева, коридор и восточный зал справа.
       await expect(
         page
           .getByTestId('location-scene-row')
@@ -89,13 +105,75 @@ test.describe('библиотека сцен', () => {
       await expect(
         page
           .getByTestId('location-scene-row')
+          .filter({ hasText: 'Collapsed corridor' }),
+      ).toContainText('x 24 · y 0');
+      await expect(
+        page
+          .getByTestId('location-scene-row')
           .filter({ hasText: 'East chamber' }),
-      ).toContainText('x 24 · y 8');
+      ).toContainText('x 24 · y 12');
       await expect(
         page
           .getByTestId('location-scene-row')
           .locator('[data-preview-state="ready"]'),
       ).toHaveCount(3);
+      // Переходы локации: шесть связей (по два у каждой сцены) — и в списке,
+      // и стрелками на карте с подписями.
+      await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(6);
+      await expect(page.getByTestId('location-portal-label')).toHaveCount(6);
+      await expect(
+        page.getByTestId('location-portal-label').filter({
+          // Точное совпадение: «Back to the corridor» тоже содержит подстроку.
+          hasText: /^To the corridor$/,
+        }),
+      ).toHaveCount(1);
+      await expect(
+        page.getByTestId('location-portal-row').filter({
+          hasText: 'Collapsed corridor → Hall of the drowned',
+        }),
+      ).toContainText('Back to the hall');
+
+      // Клик по плитке только выбирает сцену и не включает ТВ.
+      const tiles = page.getByTestId('location-map-tile');
+      await tiles.nth(0).click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'Hall of the drowned',
+      );
+      await expect(tiles.nth(0)).toHaveAttribute('data-selected', 'true');
+      await expect(
+        page
+          .getByTestId('location-scene-row')
+          .filter({ hasText: 'Hall of the drowned' }),
+      ).toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'On TV: Bridge over the canyon',
+      );
+      await expect(page.getByTestId('location-selected-show')).toBeVisible();
+      await expect(page.getByTestId('location-selected-on-tv')).toHaveCount(0);
+      await expect(page.getByTestId('location-show')).toHaveCount(3);
+
+      // Выбор переходит на другую плитку, ТВ остаётся прежним.
+      await tiles.nth(1).click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'Collapsed corridor',
+      );
+      await expect(tiles.nth(0)).not.toHaveAttribute('data-selected', 'true');
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'On TV: Bridge over the canyon',
+      );
+      await tiles.nth(0).click();
+      await expect(page.getByTestId('location-selected-name')).toHaveText(
+        'Hall of the drowned',
+      );
+
+      // Зум и возврат к «вписать» — локальные для мастера, ТВ не трогают.
+      await page.getByTestId('location-map-zoom-in').click();
+      await expect(map).toHaveAttribute('data-zoom', '1.25');
+      await expect(page.getByTestId('location-map-zoom')).toHaveText('125%');
+      await page.getByTestId('location-map-zoom-fit').click();
+      await expect(map).toHaveAttribute('data-zoom', '1.00');
+
       await expectNoRawI18nKeys(page, 'обзор локации (en)');
       await expectNoHorizontalOverflow(page);
       expect(
@@ -153,6 +231,12 @@ test.describe('библиотека сцен', () => {
 
         await openLocationOverview(page, 'Flooded crypt');
         await expectMapPreviewsReady(page, 3);
+        await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
+        // Выбранная сцена: панель с «Показать» и подсветка строки/плитки.
+        await page.getByTestId('location-map-tile').nth(0).click();
+        await expect(page.getByTestId('location-selected-name')).toHaveText(
+          'Hall of the drowned',
+        );
         await expect(
           page
             .getByTestId('location-scene-row')
@@ -184,7 +268,7 @@ test.describe('библиотека сцен', () => {
 
   test(
     'phone: библиотека и обзор только читают',
-    { tag: '@mobile' },
+    { tag: ['@mobile'] },
     async ({ page, context }) => {
       const display = getDisplayParty();
       test.skip(!display, 'нет демо-стола (нужен data-dir)');
@@ -225,9 +309,24 @@ test.describe('библиотека сцен', () => {
       await expect(page.getByTestId('location-new-scene')).toHaveCount(0);
       await expect(page.getByTestId('location-show')).toHaveCount(0);
       await expect(page.getByTestId('location-scene-edit')).toHaveCount(0);
-      await expect(
-        page.getByTestId('location-map').locator('[data-token-id]'),
-      ).toHaveCount(0);
+      await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
+      await expect(page.getByTestId('location-map-zoom-in')).toHaveCount(0);
+      // Переходы на телефоне видны, но не редактируются.
+      await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
+      await expect(page.getByTestId('location-portal-link')).toHaveCount(6);
+      await expect(page.getByTestId('location-portal-add')).toHaveCount(0);
+      await expect(page.getByTestId('location-portal-edit')).toHaveCount(0);
+      await expect(page.getByTestId('location-portal-delete')).toHaveCount(0);
+      // GM-карта и на телефоне показывает токены и маркер скрытых.
+      const map = page.getByTestId('location-map');
+      await expect
+        .poll(async () => map.locator('[data-token-id]').count())
+        .toBeGreaterThan(0);
+      await expect
+        .poll(async () =>
+          map.locator('[data-testid="token-hidden-marker"]').count(),
+        )
+        .toBeGreaterThan(0);
       await expect(
         page
           .getByTestId('location-scene-row')

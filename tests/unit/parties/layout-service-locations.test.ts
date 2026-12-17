@@ -11,7 +11,7 @@ import {
 } from '@tests/support/layout-service';
 import { makeShape, makeToken, scenePath } from '@tests/support/party-scenes';
 
-/** Локации: дефолты, лимит, `grid`/`background`, `applyToScenes`, порядок и D14. */
+/** Локации: дефолты, лимит, `grid`/`background`/холст, `applyToScenes`, порядок и D14. */
 
 const NOW = LAYOUT_TEST_NOW;
 
@@ -33,6 +33,8 @@ describe('локации', () => {
       chapterId: chapter.id,
       name: 'Зал',
       order: 0,
+      cols: 48,
+      rows: 32,
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
       scenes: [],
@@ -44,15 +46,26 @@ describe('локации', () => {
     const custom = await createLoc({
       chapterId: chapter.id,
       name: 'Зал 2',
+      cols: 72,
+      rows: 48,
       grid: { unit: 'ft', size: 5 },
       background: 'paper',
     });
     expect(custom.location).toMatchObject({
       order: 1,
+      cols: 72,
+      rows: 48,
       grid: { unit: 'ft', size: 5 },
       background: 'paper',
       scenes: [],
     });
+    // Частичный холст: вторая сторона берёт дефолт 48×32.
+    const partial = await createLoc({
+      chapterId: chapter.id,
+      name: 'Зал 3',
+      cols: 72,
+    });
+    expect(partial.location).toMatchObject({ cols: 72, rows: 32 });
     await fails(
       createLoc({ chapterId: 'ch_0000000000', name: 'X' }),
       404,
@@ -65,6 +78,10 @@ describe('локации', () => {
       { chapterId: chapter.id, name: '' },
       { chapterId: chapter.id, name: 'X', grid: { unit: 'km', size: 5 } },
       { chapterId: chapter.id, name: 'X', background: 'void' },
+      { chapterId: chapter.id, name: 'X', cols: 7 },
+      { chapterId: chapter.id, name: 'X', rows: 481 },
+      { chapterId: chapter.id, name: 'X', cols: 48.5 },
+      { chapterId: chapter.id, name: 'X', cols: '48' },
     ];
     for (const input of badInputs) {
       await fails(createLoc(input), 400, 'invalid_payload');
@@ -111,6 +128,8 @@ describe('локации', () => {
     expect(updated.location).toMatchObject({
       id: location.id,
       name: 'Новый зал',
+      cols: 48,
+      rows: 32,
       grid: { unit: 'ft', size: 5 },
       background: 'paper',
       order: 0,
@@ -129,6 +148,9 @@ describe('локации', () => {
       { name: '' },
       { grid: { unit: 'km', size: 1 } },
       { grid: { unit: 'ft', size: 101 } },
+      { cols: 7 },
+      { rows: 481 },
+      { cols: '48' },
       { name: 'X', applyToScenes: 'yes' },
     ];
     for (const input of badInputs) {
@@ -232,6 +254,48 @@ describe('локации', () => {
     });
     expect(updated.scenesRev).toBe(before.scenesRev + 1);
     expect(readJson(scenePath(t.party.id, a.id))).toEqual(updated.scenes?.[0]);
+  });
+
+  it('меняет холст без applyToScenes; сужение под сцену отклоняется', async () => {
+    const { location, a: s1, b: s2 } = await locatedScenes();
+    const rawA = readJson(scenePath(t.party.id, s1.id));
+    const rawB = readJson(scenePath(t.party.id, s2.id));
+    const before = await fresh();
+
+    const grown = await patchLoc(
+      location.id,
+      { cols: 72, rows: 48 },
+      { nowMs: NOW + 15 },
+    );
+    expect(grown.location).toMatchObject({ cols: 72, rows: 48 });
+    expect(grown).not.toHaveProperty('scenes');
+    expect(grown.scenesRev).toBe(before.scenesRev + 1);
+    // Файлы сцен ресайз не трогает: холст — только свойство локации.
+    expect(readJson(scenePath(t.party.id, s1.id))).toEqual(rawA);
+    expect(readJson(scenePath(t.party.id, s2.id))).toEqual(rawB);
+
+    // Частичный PATCH: только rows, cols сохраняется.
+    const partial = await patchLoc(location.id, { rows: 32 });
+    expect(partial.location).toMatchObject({ cols: 72, rows: 32 });
+
+    // Двигаем b в (16,16): bbox сцен — 20×20; холст 19×19 уже мал.
+    await place(
+      s2.id,
+      { kind: 'location', locationId: location.id, x: 16, y: 16 },
+      { nowMs: NOW + 16 },
+    );
+    await fails(patchLoc(location.id, { cols: 19 }), 409, 'layout_conflict', {
+      code: 'scene_out_of_canvas',
+      locationId: location.id,
+      sceneId: s2.id,
+    });
+    await fails(patchLoc(location.id, { rows: 19 }), 409, 'layout_conflict', {
+      code: 'scene_out_of_canvas',
+      locationId: location.id,
+      sceneId: s2.id,
+    });
+    const tight = await patchLoc(location.id, { cols: 20, rows: 20 });
+    expect(tight.location).toMatchObject({ cols: 20, rows: 20 });
   });
 
   it('переставляет локации и отклоняет неполный или чужой список', async () => {

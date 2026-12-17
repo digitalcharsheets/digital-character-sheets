@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test';
 
+import {
+  CORRIDOR_EXPECTED,
+  HALL_EXPECTED,
+  HALL_INITIATIVE_SEED,
+  HALL_TOKEN_POSES,
+} from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import {
   clickCanvasToken,
@@ -27,6 +33,10 @@ import {
  * инициатива, ручной переход по порталу с обновлением ТВ и вход в редактор.
  * Стол `visual-run` свой у каждого проекта, поэтому снимки и мутации не
  * пересекаются с редактором/ТВ/игроком.
+ *
+ * Зал «Hall of the drowned» — богатая сцена 24×16: пять токенов (Мира, страж,
+ * дозорный 2×2, проводник и скрытый шаман), инициатива из пяти строк и два
+ * перехода; коридор — два токена (видимый и скрытый); восточный зал пуст.
  */
 test.describe('экран ведения', () => {
   test(
@@ -99,18 +109,26 @@ test.describe('экран ведения', () => {
           .filter({ hasText: 'Collapsed corridor' }),
       ).toHaveAttribute('data-active', 'false');
 
-      // Токены и инициатива на старте: 4 токена, скрытый шаман, ход Миры.
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(4);
+      // Токены и инициатива на старте: пять токенов, скрытый шаман, ход Миры.
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        HALL_EXPECTED.tokenCount,
+      );
       await expect(
-        page.getByTestId('gm-run-token-row').filter({ hasText: 'Shaman' }),
+        page
+          .getByTestId('gm-run-token-row')
+          .filter({ hasText: HALL_EXPECTED.hiddenTokenLabel }),
       ).toContainText('Hidden');
       await expect(
         page.getByTestId('gm-run-token-row').filter({ hasText: 'Mira Voss' }),
       ).toContainText('Current turn');
       await expect(page.getByTestId('gm-run-token-editor-hint')).toBeVisible();
       await expect(page.getByTestId('initiative-list')).toBeVisible();
-      await expect(page.getByTestId('initiative-row')).toHaveCount(3);
-      await expect(page.locator('#initiative-round')).toHaveValue('2');
+      await expect(page.getByTestId('initiative-row')).toHaveCount(
+        HALL_INITIATIVE_SEED.entries.length,
+      );
+      await expect(page.locator('#initiative-round')).toHaveValue(
+        String(HALL_EXPECTED.round),
+      );
       await expect(page.getByTestId('token-turn-ring')).toHaveCount(1);
 
       // Переходы — маркеры поверх карты, не токены и не примитивы.
@@ -171,7 +189,7 @@ test.describe('экран ведения', () => {
         'Drowned guard',
       );
       await expect(page.getByTestId('token-selection')).toHaveCount(1);
-      await expect(page.getByTestId('gm-run-pos-x')).toHaveValue('13');
+      await expect(page.getByTestId('gm-run-pos-x')).toHaveValue('12');
       await expect(page.getByTestId('gm-run-pos-y')).toHaveValue('8');
       await expect(page.getByTestId('run-vitals-current')).toHaveValue('9');
       await expect(page.getByTestId('run-vitals-max')).toHaveValue('18');
@@ -361,9 +379,11 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-token-editor')).toContainText(
         'Mira Voss',
       );
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(4);
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        HALL_EXPECTED.tokenCount,
+      );
       expect((await fetchRunScene(page, partyId, hallId)).tokens).toHaveLength(
-        4,
+        HALL_EXPECTED.tokenCount,
       );
       await expect(page.getByTestId('token-selection')).toHaveCount(1);
 
@@ -376,7 +396,9 @@ test.describe('экран ведения', () => {
       await expect(
         page.getByText('Player token added to the scene.', { exact: true }),
       ).toBeVisible();
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(5);
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        HALL_EXPECTED.tokenCount + 1,
+      );
       await expect(page.getByTestId('gm-run-token-editor')).toContainText(
         'Kael Rourke',
       );
@@ -418,6 +440,19 @@ test.describe('экран ведения', () => {
       await expect(tv.getByTestId('display-screen')).toContainText(
         'Hall of the drowned',
       );
+      await expect(tv.getByTestId('display-screen')).toContainText(
+        'Drowned guard',
+      );
+      await expect(tv.getByTestId('display-screen')).toContainText(
+        'Drowned sentinel',
+      );
+      // Выше тест перевёл ход на Drowned guard и выставил раунд 3.
+      await expect(tv.getByTestId('display-screen')).toContainText(
+        `Round ${HALL_EXPECTED.round + 1}`,
+      );
+      await expect(tv.getByTestId('display-screen')).not.toContainText(
+        HALL_EXPECTED.hiddenTokenLabel,
+      );
       await expect(tv.getByTestId('scene-portal-marker')).toHaveCount(0);
 
       // Портал: клик переключает активную сцену, грузит цель и обновляет ТВ.
@@ -448,17 +483,31 @@ test.describe('экран ведения', () => {
       await expect(tv.getByTestId('display-screen')).toContainText(
         'Rubble lurker',
       );
+      await expect(tv.getByTestId('display-screen')).not.toContainText(
+        CORRIDOR_EXPECTED.hiddenTokenLabel,
+      );
       await expect(tv.getByTestId('scene-portal-marker')).toHaveCount(0);
       await tv.close();
 
-      // Токены и HP остались в своих сценах: в коридоре только его враг,
-      // в зале — Мира, Каэль и враги без автопереноса.
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(1);
-      await expect(page.getByTestId('gm-run-token-row')).toContainText(
-        'Rubble lurker',
+      // Токены и HP остались в своих сценах: в коридоре его враг и скрытый
+      // послушник, в зале — Мира, Каэль и враги без автопереноса.
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        CORRIDOR_EXPECTED.tokenLabels.length,
       );
+      await expect(
+        page
+          .getByTestId('gm-run-token-row')
+          .filter({ hasText: 'Rubble lurker' }),
+      ).toContainText('Rubble lurker');
+      await expect(
+        page
+          .getByTestId('gm-run-token-row')
+          .filter({ hasText: 'Collapsed acolyte' }),
+      ).toContainText('Hidden');
       const corridor = await fetchRunScene(page, partyId, corridorId);
-      expect(corridor.tokens.map((t) => t.label)).toEqual(['Rubble lurker']);
+      expect(corridor.tokens.map((t) => t.label)).toEqual([
+        ...CORRIDOR_EXPECTED.tokenLabels,
+      ]);
       const hallAfter = await fetchRunScene(page, partyId, hallId);
       expect(JSON.stringify(hallAfter.tokens)).toBe(hallTokensBefore);
 
@@ -474,7 +523,9 @@ test.describe('экран ведения', () => {
         () => true,
         'коридор недоступен',
       );
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(5);
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        HALL_EXPECTED.tokenCount + 1,
+      );
       const backHall = await fetchRunScene(page, partyId, hallId);
       const guardBack = backHall.tokens.find(
         (t) => t.label === 'Drowned guard',
@@ -511,7 +562,9 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Hall of the drowned',
       );
-      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(5);
+      await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
+        HALL_EXPECTED.tokenCount + 1,
+      );
 
       // Геометрия не изменилась ни от кликов, ни от панорамы/перетаскивания:
       // в ведении она только рисуется.
@@ -559,25 +612,16 @@ test.describe('экран ведения', () => {
       // к исходному сиду через API, иначе снимок редактора зависит от порядка
       // и исхода предыдущего теста.
       const hallBefore = await fetchRunScene(page, partyId, hallId);
-      const allowed = new Set([
-        'Mira Voss',
-        'Drowned guard',
-        'Shaman',
-        'Guide',
-      ]);
-      const resetPose: Record<
-        string,
-        { x: number; y: number; visible: boolean; hp: [number, number] | null }
-      > = {
-        'Mira Voss': { x: 6, y: 8, visible: true, hp: null },
-        'Drowned guard': { x: 13, y: 8, visible: true, hp: [9, 18] },
-        Shaman: { x: 20, y: 2, visible: false, hp: [12, 30] },
-        Guide: { x: 3, y: 5, visible: true, hp: [7, 10] },
-      };
+      // Позы и инициатива сброса — из того же модуля, что сид: сценарий не
+      // хранит копию координат и не разъедется с global-setup.
+      const allowed = new Set(HALL_TOKEN_POSES.map((pose) => pose.label));
+      const resetPose = new Map(
+        HALL_TOKEN_POSES.map((pose) => [pose.label, pose]),
+      );
       const seedTokens = hallBefore.tokens
         .filter((token) => allowed.has(token.label))
         .map((token) => {
-          const pose = resetPose[token.label];
+          const pose = resetPose.get(token.label)!;
           return {
             ...token,
             x: pose.x,
@@ -600,13 +644,12 @@ test.describe('экран ведения', () => {
             tokens: seedTokens,
             initiative: {
               enabled: true,
-              round: 2,
-              turnTokenId: tokenId('Mira Voss'),
-              entries: [
-                { tokenId: tokenId('Mira Voss'), value: 21 },
-                { tokenId: tokenId('Drowned guard'), value: 15 },
-                { tokenId: tokenId('Guide'), value: 12 },
-              ],
+              round: HALL_INITIATIVE_SEED.round,
+              turnTokenId: tokenId(HALL_INITIATIVE_SEED.turnLabel),
+              entries: HALL_INITIATIVE_SEED.entries.map((entry) => ({
+                tokenId: tokenId(entry.label),
+                value: entry.value,
+              })),
             },
           },
         },

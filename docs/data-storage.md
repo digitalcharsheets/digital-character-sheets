@@ -18,7 +18,7 @@ files are served from a process-local cache (see
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
 - The versions below are the **current data baseline** (0.52.0 plus the
-  GM-RUN scene v5 / export 5.2 step): the runtime reads and writes only these
+  scene v5 / party v4 / export 5.3 step): the runtime reads and writes only these
   versions, and data directories written by 0.48, 0.51 or 0.52 are converted
   offline before the new build starts (see
   [Data baseline](#data-baseline) and
@@ -44,7 +44,7 @@ files are served from a process-local cache (see
         <character-id>.jsonl    append-only change log (one revision per line)
   parties/
     <party-id>/
-      party.json                party (schema v3): chapters, locations, members, grants, invite, settings
+      party.json                party (schema v4): chapters, locations with canvas cols/rows, members, grants, invite, settings
       party.json.bak            previous version (one copy)
       notes.json                GM-only documents, `rev` per document
       shared.json               notes/handouts with `visibility`
@@ -289,8 +289,8 @@ The runtime reads and writes only the current versions:
 | `dh2` sheet | 9 |
 | `sandbox` sheet | 5 |
 | scene | 5 |
-| `party.json` | 3 |
-| export envelope | 5.2 |
+| `party.json` | 4 |
+| export envelope | 5.3 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -593,7 +593,7 @@ The id is `p_` plus 10 Crockford base32 characters; member ids are `m_…`,
 grant ids `g_…`, note ids `n_…`, shared documents and journal sessions `s_…`.
 Every id is checked before it is turned into a path.
 
-`party.json` (schema v3) holds:
+`party.json` (schema v4) holds:
 
 | Field | Meaning |
 | --- | --- |
@@ -604,7 +604,7 @@ Every id is checked before it is turned into a path.
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
 | `chapters[]` | `{ id: 'ch_…', name, order, createdAt, updatedAt }`: top-level containers. Up to 50; `order` is the manual library order (D12). |
-| `locations[]` | `{ id: 'loc_…', chapterId, name, order, grid: { unit, size }, background, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter. Up to 30; at most 20 scenes per location. The location owns the shared cell unit/size and background (D17/D18); `x`/`y` are integer cells, rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). |
+| `locations[]` | `{ id: 'loc_…', chapterId, name, order, cols, rows, grid: { unit, size }, background, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter on a fixed canvas. Up to 30; at most 20 scenes per location. `cols`/`rows` are the canvas size in cells (integers 8–480; defaults and presets 48×32 and 72×48); the location owns the shared cell unit/size and background (D17/D18). `x`/`y` are integer cells, every placed scene must fit the canvas (`x + scene.grid.cols <= cols`, `y + scene.grid.rows <= rows`) and rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). |
 | `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
@@ -671,19 +671,25 @@ party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
 file, 20 MiB per party directory, 8 MiB for a party request body, and for
 scenes: 200 per table, 300 primitives, 64 tokens, 20 portals, 64 points per contour, 600
-points across the scene, opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells)
+points across the scene, opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells; scene presets 24×16, 24×24 and 16×12)
 cell grid, and 1 MiB per scene file. Layout adds 50 chapters, 30 locations and
-20 scenes per location; chapter/location names are 80 characters.
+20 scenes per location; a location canvas is `cols`×`rows` with integers 8–480
+(presets 48×32 and 72×48); chapter/location names are 80 characters.
 
 **Layout storage and invariants.** Chapters and locations live in
 `party.json`; scenes remain one file each. A scene is either a single scene in
 a chapter (`chapterId`), a scene inside a location (`locationId`, chapter via
 the location), or has no parent. `location.scenes` stores `{ sceneId, x, y }`
 and must agree with `scene.locationId`; all references must exist, scene
-rectangles in one location must not overlap, and every scene of a location
-must match its `grid.unit`/`grid.size` and `background`. Reads and writes
-validate this layout (`validateSceneLayout`); a broken reference fails closed
-(`409 broken_reference`). Mutations run under `withSheetLock('party:<id>')`,
+rectangles in one location must not overlap, every scene of a location must
+match its `grid.unit`/`grid.size` and `background`, and every placed scene must
+fit the location canvas (`scene_out_of_canvas` when `x + cols` or `y + rows`
+crosses `location.cols`/`location.rows`). Reads and writes validate this layout
+(`validateSceneLayout`); a broken reference fails closed
+(`409 broken_reference`). Resizing a location canvas is a plain PATCH and does
+not rewrite scene files; shrinking it below a placed scene answers
+`409 layout_conflict` with `code: scene_out_of_canvas`. Mutations run under
+`withSheetLock('party:<id>')`,
 require `If-Match: <scenesRev>` and bump `scenesRev` (not `rev`); scene-file
 changes are compensated if the party write fails. Portals are cross-file
 links: a PATCH with `portals` checks that the source is in a location and every
@@ -1025,8 +1031,9 @@ anymore ([ADR 0013](adr/0013-data-baseline.md), D52–D55 and D59 in
 [decisions.md](decisions.md)). The only place that still knows them is the
 offline upgrade script, which converts data directories written by 0.48,
 0.51 or 0.52 to the current baseline before the new build starts. A 0.52 data
-directory (scene 4, party 3) goes through the 4 → 5 scene step and keeps the
-party; a 0.51 directory (scene 3, party 2) is converted in place: `folder`
+directory (scene 4, party 3) goes through the 4 → 5 scene step and the
+3 → 4 party step (each location gets its canvas by the bbox of its placed
+scenes); a 0.51 directory (scene 3, party 2) is converted in place: `folder`
 becomes chapters and scenes move through v4 to v5; 0.48 data goes through the
 old chain first.
 
@@ -1093,8 +1100,8 @@ Skipped and listed with a reason in the report: `*.bak`, `history/` (only a
 Input accepts the 0.48 versions (profile 8, sheets 3/10/8/4, scene 2 or 1,
 party 1), the 0.51 versions (scene 3, party 2) and the 0.52 versions (scene 4,
 party 3), plus documents/named invites/shares 1; the target is scene 5 /
-party 3. A file on the baseline is a no-op; a lower version, a newer version
-(scene v6, party v4), a missing or non-numeric version, a sheet without
+party 4. A file on the baseline is a no-op; a lower version, a newer version
+(scene v6, party v5), a missing or non-numeric version, a sheet without
 `systemId` or an unreadable file is reported as an error and nothing is
 written (exit `1`). The only exception is scene v1: its small frozen converter
 (`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second
@@ -1124,18 +1131,28 @@ run on the baseline reports no changes and exits `0`.
   stops the run fail-closed. A scene of an older version that carries
   `portals`, `chapterId` or `locationId` is an inconsistent state; v4 + `folder`
   is an error.
-- **Parties 1/2 → 3:** a v1 record first loses `initiative` and gets its
+- **Parties 1/2 → 4:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random
   invite or a 43-character display link is removed so the owner reissues it),
   then chapters are built from the scenes' folders; a v2 record keeps its
   invite/display and gets the same chapters. `locations` is empty after the
   upgrade, `rev` is bumped, `updatedAt` is set, with a `.bak`. The party is
-  written before its scenes: a retry sees v3 and migrates only the remaining
+  written before its scenes: a retry sees v4 and migrates only the remaining
   v3 scenes by matching the folder to an existing chapter; a missing or
   ambiguous chapter is fail-closed. Chapter ids are deterministic
   (`ch_` + Crockford from `SHA-256(partyId + '\0' + folder)`) so dry-run and
   retry agree. Changed tables/scenes preserve scene ids, `activeSceneId` and
   `sceneOrder`.
+- **Parties 3 → 4:** a 0.52 table keeps its chapters and locations; every
+  location gets `cols = max(48, bboxCols)` and `rows = max(32, bboxRows)` over
+  its placed scenes (an empty location gets 48×32). The scenes must already be
+  v4/v5 with a valid grid, otherwise the bbox cannot be computed and the run
+  stops fail-closed; a bbox above the 480 canvas limit is also an error instead
+  of a clamp, because scene positions are never moved by the upgrade. `rev` is
+  bumped, `updatedAt` is set, with a `.bak`; scene files are not rewritten by
+  the party step. A table already at v4 is a no-op; a v4 placement that leaves
+  the canvas or points to a missing scene is reported as an error. The report
+  prints `локаций N, холст добавлен M`.
 - **`.trash` shadows** follow the same rules as the live data; `meta.json` is
   never touched. A history marker in a user shadow is written only when the
   shadow already has a `history/` directory; otherwise it is reported as

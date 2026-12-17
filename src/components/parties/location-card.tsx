@@ -25,17 +25,21 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/context/language-context';
 import type { PartyLocationRecord } from '@/lib/parties/shared';
-import type { SceneSummaryView } from '@/lib/scene';
+import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
+import { cn } from '@/lib/utils';
 
 import { backgroundLabel, gridCellLabel } from './layout-labels';
-import { locationCanvasSize, LocationMap } from './location-map';
+import { LocationMap } from './location-map';
+import { fitCanvasRect } from './location-map-geometry';
 
 /**
  * ─── LANDMARK: LOCATION CARD ──────────────────────────────────────────────
- * Карточка локации в библиотеке: мозаика сцен на общей сетке, счётчики и
- * переход в обзор. Активная сцена локации помечена так же, как на карте:
- * мастер видит, что уйдёт на ТВ, не открывая обзор. Действия (правка,
- * порядок, удаление) собраны в меню, чтобы не загромождать превью.
+ * Карточка локации в библиотеке: композитная карта на фиксированном холсте,
+ * счётчики и переход в обзор. Превью фиксировано 16:10, а холст (48×32 или
+ * 72×48, то есть 3:2) вписывается в него по высоте и центрируется: карточки
+ * локаций, сцен и создания в одной сетке одной высоты и не «прыгают».
+ * Активная сцена локации помечена так же, как на карте: мастер видит, что
+ * уйдёт на ТВ, не открывая обзор.
  */
 export function LocationCard({
   partyId,
@@ -69,7 +73,7 @@ export function LocationCard({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
-  const { cols, rows } = locationCanvasSize(scenes, location.scenes);
+  const { cols, rows } = location;
   const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
   const activeHere =
     activeSceneId === null
@@ -77,6 +81,19 @@ export function LocationCard({
       : (location.scenes
           .map((placement) => sceneById.get(placement.sceneId))
           .find((scene) => scene?.id === activeSceneId) ?? null);
+  // Холст шире 16:10 (нестандартный размер) вписываем по ширине, обычные
+  // 48×32 и 72×48 — по высоте; направление выбирается по чистому расчёту fit.
+  const fitBox = fitCanvasRect(
+    { cols: location.cols, rows: location.rows },
+    { width: 16, height: 10 },
+  );
+  const fillWidth = fitBox.x < 0.001;
+  const previewBackground =
+    location.background === 'paper'
+      ? SCENE_PALETTE.paperBase
+      : location.background === 'none'
+        ? undefined
+        : SCENE_PALETTE.mapBase;
 
   return (
     <article
@@ -84,15 +101,23 @@ export function LocationCard({
       data-location-id={location.id}
       className="group border-border bg-card hover:border-foreground/20 flex min-w-0 flex-col overflow-hidden rounded-xl border transition-shadow hover:shadow-md"
     >
-      <div className="relative">
-        <LocationMap
-          partyId={partyId}
-          location={location}
-          scenes={scenes}
-          activeSceneId={activeSceneId}
-          interactive={false}
-          className="rounded-none border-0"
-        />
+      <div
+        className="relative aspect-[16/10] w-full overflow-hidden"
+        style={{ backgroundColor: previewBackground }}
+      >
+        <div className="absolute inset-0 flex items-center justify-center">
+          <LocationMap
+            partyId={partyId}
+            location={location}
+            scenes={scenes}
+            activeSceneId={activeSceneId}
+            interactive={false}
+            className={cn(
+              'border-border/60 max-h-full max-w-full rounded-none',
+              fillWidth ? 'h-auto w-full' : 'h-full w-auto',
+            )}
+          />
+        </div>
         {/* Прозрачная кнопка поверх карты: клик открывает обзор, а SVG-превью
             не попадает под `[&_svg]` контрола кита. */}
         <Button

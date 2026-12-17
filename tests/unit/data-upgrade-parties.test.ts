@@ -20,12 +20,13 @@ import {
 import { setupUpgradeHarness } from '@tests/support/data-upgrade-harness';
 
 /**
- * Стол 1/2 → 3 без сцен: `initiative` удаляется у v1, производные
+ * Стол 1/2 → 4 без сцен: `initiative` удаляется у v1, производные
  * invite/display (по re-деривации от ключа инстанса) сохраняются, старые
  * случайные и битые очищаются; у v2 записи invite/display не пересчитываются;
  * `chapters`/`locations` добавляются (без сцен — пустые), `rev+1`, `updatedAt`,
  * `.bak`. Результат проходит normalizePartyRecord. Главы из папок сцен — в
- * `data-upgrade-chapters.test.ts`, v3 no-op и валидация входа — в
+ * `data-upgrade-chapters.test.ts`, v3 → v4 с холстом — в
+ * `data-upgrade-party-canvas.test.ts`, v4 no-op и валидация входа — в
  * `data-upgrade-parties-validation.test.ts`.
  */
 
@@ -37,7 +38,7 @@ function expectEmptyChaptersParty(
   original: Record<string, any>,
 ): Record<string, any> {
   const stored = readJsonFile<Record<string, any>>(file);
-  expect(stored.v).toBe(3);
+  expect(stored.v).toBe(4);
   expect(stored.rev).toBe(8);
   expect(stored.chapters).toEqual([]);
   expect(stored.locations).toEqual([]);
@@ -77,7 +78,7 @@ const CHANGED_PARTY_FIELDS = [
 ];
 
 describe('производные invite/display сохраняются', () => {
-  it('apply: v1 → v3, initiative удалён, главы пусты, записи и остальные поля сохранены', async () => {
+  it('apply: v1 → v4, initiative удалён, главы пусты, записи и остальные поля сохранены', async () => {
     const ownerUid = newUid();
     const playerUid = newUid();
     const party = makePartyV1({
@@ -99,7 +100,7 @@ describe('производные invite/display сохраняются', () => {
       kind: 'party',
       path: `parties/${PARTY_ID}/party.json`,
       fromVersion: 1,
-      toVersion: 3,
+      toVersion: 4,
       applied: true,
       trash: false,
     });
@@ -123,7 +124,7 @@ describe('производные invite/display сохраняются', () => {
     // Результат валиден для рантайма.
     const parsed = normalizePartyRecord(stored);
     expect(parsed).not.toBeNull();
-    expect(parsed?.v).toBe(3);
+    expect(parsed?.v).toBe(4);
     expect(parsed?.invite).toEqual(original.invite);
     expect(parsed?.display).toEqual(original.display);
     expect(parsed?.members).toHaveLength(2);
@@ -182,7 +183,7 @@ describe('не-производные invite/display очищаются', () => 
     );
     expect(change).toMatchObject({
       fromVersion: 1,
-      toVersion: 3,
+      toVersion: 4,
     });
     expect(change.details).toMatchObject({
       removedFields: ['initiative'],
@@ -202,7 +203,7 @@ describe('не-производные invite/display очищаются', () => 
     ).toBe(true);
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(3);
+    expect(stored.v).toBe(4);
     expect(stored.rev).toBe(8);
     expect(stored.initiative).toBeUndefined();
     expect(stored.invite).toBeNull();
@@ -270,14 +271,14 @@ describe('не-производные invite/display очищаются', () => 
     );
     expect(first.invite).toEqual(derivedInviteOnly.invite);
     expect(first.display).toBeUndefined();
-    expect(first.v).toBe(3);
+    expect(first.v).toBe(4);
 
     const second = readJsonFile<Record<string, any>>(
       partyPath(workspace.dataDir, 'p_0000000004'),
     );
     expect(second.invite).toBeNull();
     expect(second.display).toEqual(derivedDisplayOnly.display);
-    expect(second.v).toBe(3);
+    expect(second.v).toBe(4);
   });
 
   it('битые записи очищаются без ключа (они не могут быть производными)', () => {
@@ -298,7 +299,7 @@ describe('не-производные invite/display очищаются', () => 
       revTo: 8,
     });
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(3);
+    expect(stored.v).toBe(4);
     expect(stored.invite).toBeNull();
     expect(stored.display).toBeUndefined();
     expect(normalizePartyRecord(stored)).not.toBeNull();
@@ -306,8 +307,8 @@ describe('не-производные invite/display очищаются', () => 
   });
 });
 
-describe('v2 → v3 без сцен', () => {
-  it('v2 → v3: главы/локации добавляются, invite/display не пересчитываются, ключ не нужен', () => {
+describe('v2 → v4 без сцен', () => {
+  it('v2 → v4: главы/локации добавляются, invite/display не пересчитываются, ключ не нужен', () => {
     const ownerUid = newUid();
     const party = makePartyV2({
       ownerUid,
@@ -320,7 +321,7 @@ describe('v2 → v3 без сцен', () => {
     expect(change).toMatchObject({
       kind: 'party',
       fromVersion: 2,
-      toVersion: 3,
+      toVersion: 4,
       applied: true,
     });
     expect(change.details).toMatchObject({

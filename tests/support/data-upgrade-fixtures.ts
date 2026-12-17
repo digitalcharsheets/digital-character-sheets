@@ -824,7 +824,7 @@ export interface PartyFixtureOptions extends KeyOptions {
   readonly activeSceneId?: string;
   /** Явный порядок сцен; по умолчанию — одна активная сцена. */
   readonly sceneOrder?: string[];
-  /** Главы/локации v3 (для makePartyV3; по умолчанию пустые). */
+  /** Главы/локации v3/v4 (для makePartyV3/makePartyV4; по умолчанию пустые). */
   readonly chapters?: unknown[];
   readonly locations?: unknown[];
 }
@@ -991,7 +991,7 @@ export function makeChapter(
   name: string,
   order = 0,
   overrides: Record<string, unknown> = {},
-): Record<string, unknown> {
+): Record<string, unknown> & { id: string } {
   const partyId =
     typeof overrides.partyId === 'string' ? overrides.partyId : PARTY_ID;
   const { partyId: _partyId, id: overrideId, ...rest } = overrides;
@@ -1008,7 +1008,32 @@ export function makeChapter(
   };
 }
 
-/** Стол v3 (цель): `chapters`/`locations` обязательны; по умолчанию пустые. */
+/**
+ * Локация v3/v4 для фикстур. По умолчанию — валидный v4-холст 48×32 и пустая
+ * расстановка; v3-входу `cols`/`rows` можно не задавать (их достроит
+ * миграция по bbox сцен).
+ */
+export function makeLocation(
+  chapterId: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> & { id: string } {
+  return {
+    id: 'loc_0000000001',
+    chapterId,
+    name: 'Зал',
+    order: 0,
+    cols: 48,
+    rows: 32,
+    grid: { unit: 'ft', size: 5 },
+    background: 'stone-dark',
+    scenes: [],
+    createdAt: FIXED_CREATED,
+    updatedAt: FIXED_UPDATED,
+    ...overrides,
+  };
+}
+
+/** Стол v3 (вход 0.52): `chapters`/`locations` обязательны; холста у локаций ещё нет. */
 export function makePartyV3(
   options: PartyFixtureOptions,
 ): Record<string, unknown> {
@@ -1019,6 +1044,14 @@ export function makePartyV3(
     chapters: options.chapters ?? [],
     locations: options.locations ?? [],
   };
+}
+
+/** Стол v4 (цель): v3-структура плюс `cols`/`rows` холста у локаций. */
+export function makePartyV4(
+  options: PartyFixtureOptions,
+): Record<string, unknown> {
+  const party = makePartyV3(options);
+  return { ...party, v: 4 };
 }
 
 // ── docs / named invites / shares ──────────────────────────────────────────

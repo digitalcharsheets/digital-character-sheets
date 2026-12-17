@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+import {
+  BRIDGE_EXPECTED,
+  BRIDGE_PRIMITIVE_IDS,
+} from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import {
   expectDisplayLibrary,
@@ -157,14 +161,15 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
 
       // Правка значений фигуры прямо на карте: мини-панель X/Y/W/H и роли.
-      const rectBox = await page
-        .locator('[data-primitive-kind="rect"]')
-        .first()
+      // Берём ящики у западного конца моста: на них нет токенов, поэтому
+      // двойной клик попадает именно в фигуру, а не в токен поверх неё.
+      const crateBox = await page
+        .locator(`[data-primitive-id="${BRIDGE_PRIMITIVE_IDS.crates}"]`)
         .boundingBox();
-      expect(rectBox).not.toBeNull();
+      expect(crateBox).not.toBeNull();
       await page.mouse.dblclick(
-        rectBox!.x + Math.min(rectBox!.width / 2, 20),
-        rectBox!.y + Math.min(rectBox!.height / 2, 20),
+        crateBox!.x + crateBox!.width / 2,
+        crateBox!.y + crateBox!.height / 2,
       );
       await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
       await screenshotPage(page, 'scene-editor-shape-edit-en.png', {
@@ -243,7 +248,9 @@ test.describe('редактор сцен', () => {
       const menu = page.getByTestId('scene-context-menu');
 
       // Пустой канвас: вписать сцену и свойства сцены, без действий объекта.
-      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      // Карта моста занимает всю сетку, поэтому «пустое место» — поле канваса
+      // за пределами карты (отступ 14 px), а не клетка внутри сцены.
+      await page.mouse.click(box!.x + 2, box!.y + 2, { button: 'right' });
       await expect(menu).toBeVisible();
       await expect(
         menu.getByRole('menuitem', { name: 'Fit to view' }),
@@ -259,14 +266,13 @@ test.describe('редактор сцен', () => {
 
       // ПКМ по фигуре выбирает её и даёт общие действия; дубликат обратим.
       const beforeCount = await page.locator('[data-primitive-kind]').count();
-      const rectBox = await page
-        .locator('[data-primitive-kind="rect"]')
-        .nth(1)
+      const crateBox = await page
+        .locator(`[data-primitive-id="${BRIDGE_PRIMITIVE_IDS.crates}"]`)
         .boundingBox();
-      expect(rectBox).not.toBeNull();
+      expect(crateBox).not.toBeNull();
       await page.mouse.click(
-        rectBox!.x + rectBox!.width * 0.2,
-        rectBox!.y + rectBox!.height * 0.3,
+        crateBox!.x + crateBox!.width / 2,
+        crateBox!.y + crateBox!.height / 2,
         { button: 'right' },
       );
       await expect(menu).toBeVisible();
@@ -335,13 +341,13 @@ test.describe('редактор сцен', () => {
       await expect(trigger).toBeFocused();
 
       // ПКМ по пустому месту при выделении даёт «Снять выделение».
-      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      await page.mouse.click(box!.x + 2, box!.y + 2, { button: 'right' });
       await expect(menu).toBeVisible();
       await menu.getByRole('menuitem', { name: 'Clear selection' }).click();
       await expect(page.getByTestId('token-selection')).toHaveCount(0);
 
       // «Свойства сцены» открывают вкладку «Сцена» и фокусируют имя.
-      await page.mouse.click(box!.x + 20, box!.y + 20, { button: 'right' });
+      await page.mouse.click(box!.x + 2, box!.y + 2, { button: 'right' });
       await expect(menu).toBeVisible();
       await menu.getByRole('menuitem', { name: 'Scene properties' }).click();
       await expect(
@@ -440,16 +446,15 @@ test.describe('редактор сцен', () => {
       await page.keyboard.press('Control+z');
 
       // Фигура: геометрия, подменю роли и возврат через Undo.
-      const rectBox = await page
-        .locator('[data-primitive-kind="rect"]')
-        .nth(1)
+      const crateBox = await page
+        .locator(`[data-primitive-id="${BRIDGE_PRIMITIVE_IDS.crates}"]`)
         .boundingBox();
-      expect(rectBox).not.toBeNull();
-      const bridgePoint = {
-        x: rectBox!.x + rectBox!.width * 0.2,
-        y: rectBox!.y + rectBox!.height * 0.3,
+      expect(crateBox).not.toBeNull();
+      const cratePoint = {
+        x: crateBox!.x + crateBox!.width / 2,
+        y: crateBox!.y + crateBox!.height / 2,
       };
-      await page.mouse.click(bridgePoint.x, bridgePoint.y, { button: 'right' });
+      await page.mouse.click(cratePoint.x, cratePoint.y, { button: 'right' });
       await expect(menu).toBeVisible();
       await menu.getByRole('menuitem', { name: 'Edit geometry' }).click();
       await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
@@ -472,9 +477,10 @@ test.describe('редактор сцен', () => {
       await page.keyboard.press('Control+z');
 
       // Подпись: «Редактировать текст» открывает inline-поле; Shift+F10
-      // открывает меню с клавиатуры на выделении.
+      // открывает меню с клавиатуры на выделении. Меток в сцене несколько,
+      // поэтому берём заголовок по id, а не первую попавшуюся.
       const labelBox = await page
-        .locator('[data-primitive-kind="label"]')
+        .locator(`[data-primitive-id="${BRIDGE_PRIMITIVE_IDS.titleLabel}"]`)
         .boundingBox();
       expect(labelBox).not.toBeNull();
       await page.mouse.click(
@@ -658,7 +664,9 @@ test.describe('редактор сцен', () => {
       await panel.getByRole('tab', { name: 'Turns' }).click();
       await page.getByRole('combobox', { name: 'Add a token' }).click();
       await expect(
-        page.getByRole('option', { name: 'Shaman · Hidden' }),
+        page.getByRole('option', {
+          name: `${BRIDGE_EXPECTED.hiddenTokenLabel} · Hidden`,
+        }),
       ).toBeVisible();
       await page.keyboard.press('Escape');
     },

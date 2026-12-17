@@ -28,7 +28,7 @@ hand, run `npm run plugins:generate`.
 
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
-on the current baseline versions (profile 9; sheets 4/11/9/5; scene 5; party 3).
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 5; party 4).
 A data directory with older files does not start — the server prints the files
 and the `npm run data:upgrade -- --dry-run` command; convert the data offline
 first. On a clean or baseline data directory the startup fills missing profile
@@ -465,8 +465,8 @@ Versions are independent:
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
-| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 5, party 3**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
-| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.0**. Import accepts only major 5; older envelopes and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 5, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
+| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.3** (location canvas `cols`/`rows`; additive to 5.2 portals and 5.1 layout). Import accepts 5.0–5.3; older envelopes and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
 
 The Plugin API follows a freeze-and-deprecate policy (2.x):
 
@@ -483,17 +483,19 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   and boundaries SHA-256 values are part of that snapshot.
 - **The data baseline is separate from the Plugin API.** SDK 2.0 and manifest 3
   ship together in 0.49.0; export 5.1 and the scene 4 / party 3 schema versions
-  ship with 0.52.0, and export 5.2 with scene 5 (portals) follows additively;
+  ship with 0.52.0; export 5.2 with scene 5 (portals) and export 5.3 with
+  party 4 (location canvas) follow additively;
   they are independent axes: a new `data:upgrade` step or
   an export minor does not silently move `PLUGIN_API_VERSION`, and a future 2.1
   SDK addition does not renumber sheets.
 
-The current data baseline (profile 9; sheets 4/11/9/5; scene 5; party 3; export
-5.2) replaces the old runtime chains: profiles and sheets from 0.48 and
+The current data baseline (profile 9; sheets 4/11/9/5; scene 5; party 4; export
+5.3) replaces the old runtime chains: profiles and sheets from 0.48 and
 tables/scenes from 0.48, 0.51 or 0.52 (scene 4 → 5 keeps the parent and adds no
-portals; v5 is a no-op) are converted by `npm run data:upgrade` while the
-server is stopped, and the startup preflight refuses to start on older files
-instead of migrating them on read.
+portals; party 3 → 4 adds a canvas by the bbox of placed scenes; v5 and v4 are
+no-ops) are converted by `npm run data:upgrade` while the server is stopped,
+and the startup preflight refuses to start on older files instead of migrating
+them on read.
 `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
 backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
 reads the manifests and schema constants), so the next bump cannot leave the

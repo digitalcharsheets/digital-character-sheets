@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -8,47 +10,51 @@ import {
   type PointerEvent,
 } from 'react';
 
-import { MapPin } from 'lucide-react';
-
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { PartyLocationRecord } from '@/lib/parties/shared';
-import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
+import {
+  SCENE_PALETTE,
+  type ScenePortal,
+  type SceneSummaryView,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
-import { findPlacementOverlap } from './layout-client';
+import {
+  buildPortalLinks,
+  canvasTilePercent,
+  findPlacementBlocker,
+  snapPlacement,
+  type CanvasSize,
+  type PlacedRect,
+  type PortalLink,
+} from './location-map-geometry';
+import {
+  LocationMapControls,
+  LocationMapEmpty,
+  LocationMapGrid,
+  LocationMapGuides,
+  LocationMapPortals,
+} from './location-map-overlays';
 import { ScenePreview } from './scene-preview';
+import { MAP_ZOOM_STEP, useLocationMapView } from './use-location-map-view';
 
 /**
  * ─── LANDMARK: LOCATION MAP ───────────────────────────────────────────────
- * Мозаика сцен локации на общей сетке. Каждая сцена — отдельное превью
- * `SceneSvg` в доле своей клетки: так сцены разного размера стыкуются без
- * общего merged-рендера, а `cols/rows` остаются у сцены. Токены в обзор не
- * попадают — карта нужна мастеру для навигации, ТВ показывает одну сцену.
+ * Композитная карта локации на фиксированном холсте `location.cols ×
+ * location.rows` (48×32 или 72×48): сцены — плитки на своих клетках, а не
+ * bbox сцен. Превью — GM-`ScenePreview` без `hideTokens`: токены, HP и маркер
+ * скрытых видны мастеру так же, как в редакторе; ТВ по-прежнему показывает
+ * только активную сцену.
  *
- * В режиме расстановки плитка перетаскивается с привязкой к клетке; наложение
- * не допускается ещё до запроса, а стрелки двигают выбранную сцену на клетку.
- * Ошибку пересечения и сохранение обрабатывает обзор: карта только сообщает
- * целевую клетку.
+ * Клик по плитке только выбирает сцену (на ТВ включает явная кнопка
+ * «Показать» в строке/панели выбранной сцены). В режиме расстановки плитка
+ * перетаскивается целиком: магнит притягивает к краям соседей и холста с
+ * направляющими и подсветкой стыка, наложение показывается красным призраком
+ * и не коммитится. Камера (зум/панорама) — в `use-location-map-view`, слои
+ * сетки/переходов/направляющих — в `location-map-overlays`.
  */
 type MapScene = Pick<SceneSummaryView, 'id' | 'name' | 'grid' | 'rev'>;
-
-interface DragInfo {
-  sceneId: string;
-  pointerId: number;
-  startX: number;
-  startY: number;
-  originX: number;
-  originY: number;
-  previewX: number;
-  previewY: number;
-  cellW: number;
-  cellH: number;
-  cols: number;
-  rows: number;
-  sceneCols: number;
-  sceneRows: number;
-}
 
 const ARROW_DELTAS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -57,22 +63,58 @@ const ARROW_DELTAS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 
+interface DragInfo {
+  sceneId: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+  cellW: number;
+  cellH: number;
+  previewX: number;
+  previewY: number;
+  blocker: string | null;
+}
+
+interface DragPreview {
+  sceneId: string;
+  x: number;
+  y: number;
+  blocker: string | null;
+  touching: string[];
+  guideX: number | null;
+  guideY: number | null;
+}
+
 export interface LocationMapProps {
   partyId: string;
-  location: Pick<PartyLocationRecord, 'name' | 'background' | 'scenes'>;
+  location: Pick<
+    PartyLocationRecord,
+    'id' | 'name' | 'background' | 'scenes' | 'cols' | 'rows'
+  >;
   /** Сводки сцен, из которых собирается карта (имя, размер, версия). */
   scenes: readonly MapScene[];
   activeSceneId: string | null;
-  /** Мастер на десктопе/планшете: клик показывает сцену, клавиатура работает. */
+  /** Мастер на десктопе/планшете: выбор, зум/панорама, клавиатура. */
   interactive?: boolean;
   /** Режим «Расставить сцены»: drag, стрелки и выбор плитки. */
   layout?: boolean;
   selectedSceneId?: string | null;
-  onShow?: (sceneId: string) => void;
+  /** Переходы сцен локации (GM-записи): стрелки и маркеры на карте. */
+  portalsByScene?: ReadonlyMap<string, readonly ScenePortal[]>;
   onSelect?: (sceneId: string) => void;
   onMove?: (sceneId: string, x: number, y: number) => void;
   onNudge?: (sceneId: string, dx: number, dy: number) => void;
+  /** Drop в занятую клетку: позиция не отправляется, обзор показывает ошибку. */
+  onBlocked?: (
+    sceneId: string,
+    x: number,
+    y: number,
+    blockerSceneId: string,
+  ) => void;
   className?: string;
+  style?: CSSProperties;
 }
 
 export function LocationMap({
@@ -83,61 +125,76 @@ export function LocationMap({
   interactive = false,
   layout = false,
   selectedSceneId = null,
-  onShow,
+  portalsByScene,
   onSelect,
   onMove,
   onNudge,
+  onBlocked,
   className,
+  style,
 }: LocationMapProps) {
   const { t } = useTranslation();
   const mapRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragInfo | null>(null);
-  const [drag, setDrag] = useState<{
-    sceneId: string;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [drag, setDrag] = useState<DragPreview | null>(null);
 
-  const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
-  const placements = location.scenes.filter((placement) =>
-    sceneById.has(placement.sceneId),
+  const canvas = useMemo<CanvasSize>(
+    () => ({ cols: location.cols, rows: location.rows }),
+    [location.cols, location.rows],
   );
+  const sceneById = useMemo(
+    () => new Map(scenes.map((scene) => [scene.id, scene])),
+    [scenes],
+  );
+  const sceneNames = useMemo(
+    () => new Map(scenes.map((scene) => [scene.id, scene.name])),
+    [scenes],
+  );
+  const placements = useMemo(
+    () =>
+      location.scenes.filter((placement) => sceneById.has(placement.sceneId)),
+    [location.scenes, sceneById],
+  );
+  const isEmpty = placements.length === 0;
 
-  if (placements.length === 0) {
-    return (
-      <div
-        data-testid="location-map"
-        data-empty="true"
-        className={cn(
-          'border-border bg-muted/40 flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center',
-          className,
-        )}
-      >
-        <MapPin className="text-muted-foreground h-6 w-6" aria-hidden />
-        <p className="text-sm font-medium">{t('scenes.locationEmpty')}</p>
-        <p className="text-muted-foreground text-xs">
-          {t('scenes.locationEmptyHint')}
-        </p>
-      </div>
-    );
-  }
+  const resetKey = `${location.id}:${canvas.cols}x${canvas.rows}`;
+  const { view, panning, canPan, zoomBy, fit, startPan, movePan, finishPan } =
+    useLocationMapView({ mapRef, interactive, resetKey });
 
-  // В расстановке вокруг сцен остаётся запас в две клетки: иначе сцену,
-  // занимающую весь текущий холст, некуда сдвинуть перетаскиванием.
-  let maxRight = 0;
-  let maxBottom = 0;
-  for (const placement of placements) {
-    const scene = sceneById.get(placement.sceneId);
-    if (!scene) continue;
-    maxRight = Math.max(maxRight, placement.x + scene.grid.cols);
-    maxBottom = Math.max(maxBottom, placement.y + scene.grid.rows);
-  }
-  const cols = Math.max(1, maxRight + (layout ? 2 : 0));
-  const rows = Math.max(1, maxBottom + (layout ? 2 : 0));
-  const mapWidth = cols;
-  const mapHeight = rows;
+  // Смена холста/локации сбрасывает и перетаскивание: координаты плитки в
+  // старом холсте к новому не относятся.
+  useEffect(() => {
+    setDrag(null);
+    dragRef.current = null;
+  }, [resetKey]);
+
+  const isPaper = location.background === 'paper';
+  const backgroundColor = isPaper
+    ? SCENE_PALETTE.paperBase
+    : location.background === 'none'
+      ? 'transparent'
+      : SCENE_PALETTE.mapBase;
+
+  // ─── ПЕРЕТАСКИВАНИЕ ПЛИТОК ────────────────────────────────────────────────
 
   const canDrag = interactive && layout && Boolean(onMove);
+  const placedRects = useMemo<PlacedRect[]>(
+    () =>
+      placements.flatMap((placement) => {
+        const scene = sceneById.get(placement.sceneId);
+        if (!scene) return [];
+        return [
+          {
+            sceneId: placement.sceneId,
+            x: placement.x,
+            y: placement.y,
+            cols: scene.grid.cols,
+            rows: scene.grid.rows,
+          },
+        ];
+      }),
+    [placements, sceneById],
+  );
 
   const startDrag = (
     event: PointerEvent<HTMLButtonElement>,
@@ -146,6 +203,7 @@ export function LocationMap({
     y: number,
   ) => {
     if (!canDrag || event.button !== 0) return;
+    event.stopPropagation();
     const map = mapRef.current;
     if (!map) return;
     const rect = map.getBoundingClientRect();
@@ -157,17 +215,23 @@ export function LocationMap({
       startY: event.clientY,
       originX: x,
       originY: y,
+      cellW: (rect.width / canvas.cols) * view.zoom,
+      cellH: (rect.height / canvas.rows) * view.zoom,
       previewX: x,
       previewY: y,
-      cellW: rect.width / mapWidth,
-      cellH: rect.height / mapHeight,
-      cols: mapWidth,
-      rows: mapHeight,
-      sceneCols: scene.grid.cols,
-      sceneRows: scene.grid.rows,
+      blocker: null,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     onSelect?.(scene.id);
+    setDrag({
+      sceneId: scene.id,
+      x,
+      y,
+      blocker: null,
+      touching: [],
+      guideX: null,
+      guideY: null,
+    });
   };
 
   const continueDrag = (
@@ -176,36 +240,41 @@ export function LocationMap({
   ) => {
     const info = dragRef.current;
     if (!info || info.sceneId !== scene.id) return;
-    const maxX = Math.max(0, info.cols - info.sceneCols);
-    const maxY = Math.max(0, info.rows - info.sceneRows);
-    const nextX = Math.min(
-      maxX,
-      Math.max(
-        0,
-        Math.round(info.originX + (event.clientX - info.startX) / info.cellW),
-      ),
-    );
-    const nextY = Math.min(
-      maxY,
-      Math.max(
-        0,
-        Math.round(info.originY + (event.clientY - info.startY) / info.cellH),
-      ),
-    );
-    if (nextX === info.previewX && nextY === info.previewY) return;
-    const blocker = findPlacementOverlap(placements, sceneById, {
+    if (info.cellW <= 0 || info.cellH <= 0) return;
+    const rawX = info.originX + (event.clientX - info.startX) / info.cellW;
+    const rawY = info.originY + (event.clientY - info.startY) / info.cellH;
+    const others = placedRects.filter((rect) => rect.sceneId !== scene.id);
+    const snap = snapPlacement({
+      rawX,
+      rawY,
+      moving: {
+        sceneId: scene.id,
+        cols: scene.grid.cols,
+        rows: scene.grid.rows,
+      },
+      others,
+      canvas,
+    });
+    const moving: PlacedRect = {
       sceneId: scene.id,
-      x: nextX,
-      y: nextY,
+      x: snap.x,
+      y: snap.y,
       cols: scene.grid.cols,
       rows: scene.grid.rows,
+    };
+    const blocker = findPlacementBlocker(others, moving);
+    info.previewX = snap.x;
+    info.previewY = snap.y;
+    info.blocker = blocker;
+    setDrag({
+      sceneId: scene.id,
+      x: snap.x,
+      y: snap.y,
+      blocker,
+      touching: snap.touching,
+      guideX: snap.guideX,
+      guideY: snap.guideY,
     });
-    // Наложение не показываем даже как предпросмотр: плитка остаётся в
-    // последней свободной клетке, пока курсор не уйдёт на свободное место.
-    if (blocker) return;
-    info.previewX = nextX;
-    info.previewY = nextY;
-    setDrag({ sceneId: scene.id, x: nextX, y: nextY });
   };
 
   const finishDrag = (
@@ -221,12 +290,19 @@ export function LocationMap({
     }
     setDrag(null);
     if (!commit) return;
-    if (info.previewX !== info.originX || info.previewY !== info.originY) {
-      onMove?.(scene.id, info.previewX, info.previewY);
+    if (info.previewX === info.originX && info.previewY === info.originY) {
+      return;
     }
+    // Наложение не коммитим: сервер всё равно откажет, а мастеру нужна
+    // причина с именем мешающей сцены, а не молчаливый откат плитки.
+    if (info.blocker) {
+      onBlocked?.(scene.id, info.previewX, info.previewY, info.blocker);
+      return;
+    }
+    onMove?.(scene.id, info.previewX, info.previewY);
   };
 
-  const handleKeyDown = (
+  const handleTileKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     scene: MapScene,
   ) => {
@@ -239,176 +315,273 @@ export function LocationMap({
     onNudge(scene.id, delta[0], delta[1]);
   };
 
+  // ─── ПРОИЗВОДНЫЕ ДЛЯ РЕНДЕРА ──────────────────────────────────────────────
+
+  const effectivePlacements = useMemo(
+    () =>
+      placements.map((placement) =>
+        drag?.sceneId === placement.sceneId
+          ? { ...placement, x: drag.x, y: drag.y }
+          : placement,
+      ),
+    [drag, placements],
+  );
+
+  const links = useMemo<PortalLink[]>(
+    () =>
+      portalsByScene && portalsByScene.size > 0
+        ? buildPortalLinks({
+            placements: effectivePlacements,
+            scenes: scenes.map((scene) => ({
+              id: scene.id,
+              name: scene.name,
+              grid: scene.grid,
+            })),
+            portalsByScene,
+          })
+        : [],
+    [effectivePlacements, portalsByScene, scenes],
+  );
+
+  const touchingIds = useMemo(
+    () => new Set(drag?.touching ?? []),
+    [drag?.touching],
+  );
+
+  const interactiveRoot = interactive && !isEmpty;
+  const panEnabled = interactiveRoot && canPan;
+
   return (
     <div
       ref={mapRef}
       data-testid="location-map"
-      data-empty="false"
-      data-cols={cols}
-      data-rows={rows}
+      data-empty={isEmpty ? 'true' : 'false'}
+      data-cols={canvas.cols}
+      data-rows={canvas.rows}
+      data-zoom={view.zoom.toFixed(2)}
+      data-layout={layout ? 'true' : undefined}
       role="group"
       aria-label={t('scenes.mapLabel', { name: location.name })}
       className={cn(
         'border-border relative w-full overflow-hidden rounded-lg border',
         layout && 'select-none',
+        panEnabled && 'touch-none',
+        panEnabled && (panning ? 'cursor-grabbing' : 'cursor-grab'),
         className,
       )}
       style={{
-        aspectRatio: `${cols} / ${rows}`,
-        backgroundColor:
-          location.background === 'paper'
-            ? SCENE_PALETTE.paperBase
-            : SCENE_PALETTE.mapBase,
+        aspectRatio: `${canvas.cols} / ${canvas.rows}`,
+        backgroundColor,
+        ...style,
       }}
+      onPointerDown={startPan}
+      onPointerMove={movePan}
+      onPointerUp={finishPan}
+      onPointerCancel={finishPan}
     >
-      {placements.map((placement) => {
-        const scene = sceneById.get(placement.sceneId);
-        if (!scene) return null;
-        const x = drag?.sceneId === scene.id ? drag.x : placement.x;
-        const y = drag?.sceneId === scene.id ? drag.y : placement.y;
-        const isActive = scene.id === activeSceneId;
-        const isSelected = layout && scene.id === selectedSceneId;
-        const isDragging = drag?.sceneId === scene.id;
-        const style: CSSProperties = {
-          left: `${(x / cols) * 100}%`,
-          top: `${(y / rows) * 100}%`,
-          width: `${(scene.grid.cols / cols) * 100}%`,
-          height: `${(scene.grid.rows / rows) * 100}%`,
-        };
-        const ringClass = cn(
-          isActive && 'ring-primary z-10 ring-2 ring-inset',
-          isSelected &&
-            !isActive &&
-            'ring-foreground/60 z-10 ring-2 ring-inset',
-          isDragging && 'z-20 opacity-80',
-        );
-        const content = (
-          <>
-            <ScenePreview
-              partyId={partyId}
-              sceneId={scene.id}
-              rev={scene.rev}
-              hideTokens
-            />
-            <span className="pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-tight font-semibold tracking-wide text-white uppercase">
-              {scene.name}
-            </span>
-            {isActive ? (
-              <span className="bg-success-soft text-success-soft-foreground pointer-events-none absolute top-1 right-1 z-10 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-tight font-semibold shadow-sm">
-                <span
-                  className="bg-success h-1.5 w-1.5 rounded-full"
-                  aria-hidden
-                />
-                {t('scenes.onTv')}
-              </span>
-            ) : null}
-          </>
-        );
-        const label = isActive
-          ? t('scenes.mapTileOnTv', {
-              name: scene.name,
-              x: placement.x,
-              y: placement.y,
-            })
-          : t('scenes.mapTileLabel', {
-              name: scene.name,
-              x: placement.x,
-              y: placement.y,
-            });
+      <div
+        className="absolute inset-0"
+        style={{
+          transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`,
+          transformOrigin: 'center',
+        }}
+      >
+        <LocationMapGrid canvas={canvas} background={location.background} />
 
-        // Плитка — позиционированный контейнер с превью, а поверх него
-        // прозрачная кнопка-оверлей: так клик, фокус и перетаскивание живут
-        // на контроле кита, а SVG-превью не попадает под его `[&_svg]`.
-        return (
-          <div
-            key={scene.id}
-            className={cn('absolute overflow-hidden', ringClass)}
-            style={style}
-          >
-            {interactive ? (
-              <>
-                <div
+        {placements.map((placement) => {
+          const scene = sceneById.get(placement.sceneId);
+          if (!scene) return null;
+          const x = drag?.sceneId === scene.id ? drag.x : placement.x;
+          const y = drag?.sceneId === scene.id ? drag.y : placement.y;
+          const isActive = scene.id === activeSceneId;
+          const isSelected = scene.id === selectedSceneId;
+          const isDragging = drag?.sceneId === scene.id;
+          const isCollision = isDragging && drag?.blocker !== null;
+          const isSnapTarget = touchingIds.has(scene.id);
+          const percent = canvasTilePercent(
+            { x, y, cols: scene.grid.cols, rows: scene.grid.rows },
+            canvas,
+          );
+          const tileStyle: CSSProperties = {
+            left: `${percent.left}%`,
+            top: `${percent.top}%`,
+            width: `${percent.width}%`,
+            height: `${percent.height}%`,
+          };
+          const ringClass = cn(
+            'absolute overflow-hidden',
+            isCollision && 'ring-destructive z-20 ring-2 ring-inset',
+            !isCollision && isDragging && 'z-20 opacity-80',
+            !isCollision && isActive && 'ring-primary z-10 ring-2 ring-inset',
+            !isCollision &&
+              !isActive &&
+              isSelected &&
+              'ring-foreground/60 z-10 ring-2 ring-inset',
+            !isCollision &&
+              !isActive &&
+              !isSelected &&
+              isSnapTarget &&
+              'ring-primary/70 z-10 ring-2 ring-inset',
+          );
+          const content = (
+            <>
+              <ScenePreview
+                partyId={partyId}
+                sceneId={scene.id}
+                rev={scene.rev}
+              />
+              <span className="pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-tight font-semibold tracking-wide text-white uppercase">
+                {scene.name}
+              </span>
+              {isActive ? (
+                <span className="bg-success-soft text-success-soft-foreground pointer-events-none absolute top-1 right-1 z-10 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-tight font-semibold shadow-sm">
+                  <span
+                    className="bg-success h-1.5 w-1.5 rounded-full"
+                    aria-hidden
+                  />
+                  {t('scenes.onTv')}
+                </span>
+              ) : null}
+              {isCollision ? (
+                <span
                   aria-hidden
-                  className="pointer-events-none relative h-full w-full"
+                  data-testid="location-map-collision"
+                  className="bg-destructive/30 pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
                 >
-                  {content}
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
+                  <span className="bg-destructive text-destructive-foreground rounded px-1.5 py-0.5 text-[10px] font-semibold shadow-sm">
+                    {t('scenes.mapOverlap')}
+                  </span>
+                </span>
+              ) : null}
+            </>
+          );
+          const label = isActive
+            ? t('scenes.mapTileOnTv', {
+                name: scene.name,
+                x: placement.x,
+                y: placement.y,
+              })
+            : t('scenes.mapTileLabel', {
+                name: scene.name,
+                x: placement.x,
+                y: placement.y,
+              });
+
+          // Плитка — позиционированный контейнер с превью, а поверх него
+          // прозрачная кнопка-оверлей: так клик, фокус и перетаскивание живут
+          // на контроле кита, а SVG-превью не попадает под его `[&_svg]`.
+          return (
+            <div
+              key={scene.id}
+              className={ringClass}
+              style={tileStyle}
+              data-testid="location-map-tile-wrap"
+              data-scene-id={scene.id}
+            >
+              {interactive ? (
+                <>
+                  <div
+                    aria-hidden
+                    className="pointer-events-none relative h-full w-full"
+                  >
+                    {content}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    data-testid="location-map-tile"
+                    data-scene-id={scene.id}
+                    data-active={isActive ? 'true' : undefined}
+                    data-selected={isSelected ? 'true' : undefined}
+                    data-dragging={isDragging ? 'true' : undefined}
+                    data-collision={isCollision ? 'true' : undefined}
+                    data-snap-target={
+                      !isDragging && isSnapTarget ? 'true' : undefined
+                    }
+                    aria-label={label}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      'absolute inset-0 block! h-full! w-full! rounded-none! border-0! bg-transparent! p-0! text-transparent hover:bg-transparent! focus-visible:ring-offset-0! focus-visible:ring-inset',
+                      !layout && 'cursor-pointer',
+                      canDrag &&
+                        'cursor-grab touch-none select-none active:cursor-grabbing',
+                    )}
+                    onFocus={layout ? () => onSelect?.(scene.id) : undefined}
+                    onClick={() => onSelect?.(scene.id)}
+                    onKeyDown={
+                      layout
+                        ? (event) => handleTileKeyDown(event, scene)
+                        : undefined
+                    }
+                    onPointerDown={
+                      canDrag
+                        ? (event) =>
+                            startDrag(event, scene, placement.x, placement.y)
+                        : undefined
+                    }
+                    onPointerMove={
+                      canDrag
+                        ? (event) => continueDrag(event, scene)
+                        : undefined
+                    }
+                    onPointerUp={
+                      canDrag
+                        ? (event) => finishDrag(event, scene, true)
+                        : undefined
+                    }
+                    onPointerCancel={
+                      canDrag
+                        ? (event) => finishDrag(event, scene, false)
+                        : undefined
+                    }
+                  />
+                </>
+              ) : (
+                <div
                   data-testid="location-map-tile"
                   data-scene-id={scene.id}
                   data-active={isActive ? 'true' : undefined}
-                  data-selected={isSelected ? 'true' : undefined}
-                  data-dragging={isDragging ? 'true' : undefined}
+                  role="img"
                   aria-label={label}
-                  aria-pressed={layout ? undefined : isActive}
-                  className={cn(
-                    'absolute inset-0 block! h-full! w-full! rounded-none! border-0! bg-transparent! p-0! text-transparent hover:bg-transparent! focus-visible:ring-offset-0! focus-visible:ring-inset',
-                    interactive && !layout && 'cursor-pointer',
-                    canDrag &&
-                      'cursor-grab touch-none select-none active:cursor-grabbing',
-                  )}
-                  onFocus={layout ? () => onSelect?.(scene.id) : undefined}
-                  onClick={() =>
-                    layout ? onSelect?.(scene.id) : onShow?.(scene.id)
-                  }
-                  onKeyDown={
-                    layout ? (event) => handleKeyDown(event, scene) : undefined
-                  }
-                  onPointerDown={
-                    canDrag
-                      ? (event) =>
-                          startDrag(event, scene, placement.x, placement.y)
-                      : undefined
-                  }
-                  onPointerMove={
-                    canDrag ? (event) => continueDrag(event, scene) : undefined
-                  }
-                  onPointerUp={
-                    canDrag
-                      ? (event) => finishDrag(event, scene, true)
-                      : undefined
-                  }
-                  onPointerCancel={
-                    canDrag
-                      ? (event) => finishDrag(event, scene, false)
-                      : undefined
-                  }
-                />
-              </>
-            ) : (
-              <div
-                data-testid="location-map-tile"
-                data-scene-id={scene.id}
-                data-active={isActive ? 'true' : undefined}
-                role="img"
-                aria-label={label}
-                className="relative block h-full w-full"
-              >
-                {content}
-              </div>
-            )}
-          </div>
-        );
-      })}
+                  className="relative block h-full w-full"
+                >
+                  {content}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <LocationMapPortals
+          links={links}
+          canvas={canvas}
+          selectedSceneId={selectedSceneId}
+          targetNames={sceneNames}
+        />
+        <LocationMapGuides
+          canvas={canvas}
+          guideX={drag?.guideX ?? null}
+          guideY={drag?.guideY ?? null}
+        />
+      </div>
+
+      {isEmpty ? <LocationMapEmpty /> : null}
+
+      {interactiveRoot ? (
+        <>
+          {layout ? (
+            <p className="text-muted-foreground pointer-events-none absolute top-2 left-1/2 z-50 hidden -translate-x-1/2 rounded bg-black/55 px-2 py-0.5 text-[10px] text-white shadow-sm md:block">
+              {t('scenes.mapShowHint')}
+            </p>
+          ) : null}
+          <LocationMapControls
+            zoom={view.zoom}
+            onZoomIn={() => zoomBy(MAP_ZOOM_STEP)}
+            onZoomOut={() => zoomBy(1 / MAP_ZOOM_STEP)}
+            onFit={fit}
+          />
+        </>
+      ) : null}
     </div>
   );
-}
-
-/** Размер холста, который займут сцены локации: для подписи «cols×rows». */
-export function locationCanvasSize(
-  scenes: readonly MapScene[],
-  placements: readonly { sceneId: string; x: number; y: number }[],
-): { cols: number; rows: number } {
-  const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
-  let cols = 0;
-  let rows = 0;
-  for (const placement of placements) {
-    const scene = sceneById.get(placement.sceneId);
-    if (!scene) continue;
-    cols = Math.max(cols, placement.x + scene.grid.cols);
-    rows = Math.max(rows, placement.y + scene.grid.rows);
-  }
-  return { cols, rows };
 }

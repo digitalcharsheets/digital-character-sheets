@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.2: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.3: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.2';
+export const EXPORT_FORMAT_VERSION = '5.3';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -91,7 +91,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'archivedAt',
       ],
     },
-    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.2 пишет всегда (пустые массивы, если структуры нет).',
+    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.1+ пишет всегда (пустые массивы, если структуры нет); локации с 5.3 несут холст cols/rows.',
   },
   {
     id: 'table.settings',
@@ -189,13 +189,15 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'chapterRef',
         'name',
         'order',
+        'cols',
+        'rows',
         'grid',
         'background',
         'scenes',
       ],
       optional: [],
     },
-    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes.',
+    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes; cols/rows (5.3) — холст локации, в который целиком влезает каждая размещённая сцена. В 5.0–5.2 полей нет, импорт строит легаси-холст по bbox.',
   },
   {
     id: 'table.locationGrid',
@@ -214,7 +216,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
       required: ['sceneIndex', 'x', 'y'],
       optional: [],
     },
-    note: 'sceneIndex — индекс в общем массиве scenes; сцена не может быть одновременно в главе и в локации.',
+    note: 'sceneIndex — индекс в общем массиве scenes; сцена не может быть одновременно в главе и в локации и обязана целиком влезать в холст locations[].cols/rows.',
   },
   {
     id: 'table.sceneToken',
@@ -305,7 +307,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'folder',
     ],
     reason:
-      'Формат 5.1 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+      'Формат 5.3 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
     policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];

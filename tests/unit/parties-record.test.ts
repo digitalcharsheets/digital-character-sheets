@@ -91,7 +91,7 @@ describe('createPartyRecord', () => {
 
   it('начинает версии с единицы и создаёт владельца-gm', () => {
     const party = rawRecord();
-    expect(party.v).toBe(3);
+    expect(party.v).toBe(4);
     expect(party.rev).toBe(1);
     expect(party.grantsRev).toBe(1);
     expect(party.members).toHaveLength(1);
@@ -180,8 +180,13 @@ describe('normalizePartyRecord', () => {
     previous.v = 1;
     expect(normalizePartyRecord(previous)).toBeNull();
 
+    // v3 (0.52) без холста локаций рантайм не читает: только data:upgrade.
+    const v3 = JSON.parse(JSON.stringify(created));
+    v3.v = 3;
+    expect(normalizePartyRecord(v3)).toBeNull();
+
     const future = JSON.parse(JSON.stringify(created));
-    future.v = 4;
+    future.v = 5;
     expect(normalizePartyRecord(future)).toBeNull();
   });
 

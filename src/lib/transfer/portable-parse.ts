@@ -1,4 +1,9 @@
-import { PARTY_LIMITS } from '@/lib/parties/shared';
+import {
+  legacyLocationCanvas,
+  LOCATION_CANVAS_MAX,
+  PARTY_LIMITS,
+  type CanvasSceneRect,
+} from '@/lib/parties/shared';
 import {
   SCENE_LIMITS,
   type SceneBackground,
@@ -20,6 +25,7 @@ import type {
   PortableTableParseResult,
   PortableTableWarning,
 } from '../portable-table';
+import { EXPORT_FORMAT_VERSION } from './export-manifest';
 import {
   collectFolderWarnings,
   parseChapters,
@@ -27,6 +33,7 @@ import {
   resolveLegacyChapters,
   validateLayoutRefs,
   type LayoutSceneEntry,
+  type ParsedLocation,
 } from './portable-layout-parse';
 import {
   isRecord,
@@ -41,7 +48,7 @@ import {
 
 /**
  * ─── LANDMARK: PORTABLE PARSE ───────────────────────────────────────────────
- * Разбор и проверка переносимого стола (`dcs-export` 5.2). Вынесено из
+ * Разбор и проверка переносимого стола (`dcs-export` 5.3). Вынесено из
  * `portable-table.ts`: там осталась форма и сборка, здесь — allowlist-чтение
  * файла, сцены и сборка канонического результата. Чтение полей — в
  * `portable-parse-fields.ts`, главы/локации/расстановка — в
@@ -56,6 +63,11 @@ import {
  *
  * Порталы 5.2: цель — индекс в `scenes` в границах, не сама сцена и сцена
  * той же локации; `id` и серверные `sc_…` в файле не хранятся.
+ *
+ * Холст локации: 5.3 пишет `cols`/`rows` и требует их; в 5.0–5.2 полей нет,
+ * поэтому для такой локации холст считается по bbox размещённых сцен
+ * (`max(48, bbox)` × `max(32, bbox)`, пустая — 48×32). Размещение вне холста
+ * и bbox больше предела 480 — ошибка `invalid_table`, а не тихая потеря.
  *
  * Здесь проверяется форма и ссылки; непересечение, общую сетку/фон и
  * ограничения сервиса окончательно проверяет `createPartyScene`/`placeScene`
@@ -82,6 +94,25 @@ const TABLE_KEYS = new Set([
 
 interface ParsedSceneEntry extends LayoutSceneEntry {
   scene: PortableScene;
+}
+
+export interface PortableParseOptions {
+  /**
+   * Версия формата из конверта. 5.0–5.2 допускают локации без холста
+   * (легаси-холст по bbox); 5.3 требует `cols`/`rows`. По умолчанию —
+   * текущая версия формата, поэтому прямая проверка файла на экспорте
+   * fail-closed требует холст.
+   */
+  formatVersion?: string;
+}
+
+/** 5.0–5.2: локация без `cols`/`rows` получает легаси-холст по bbox. */
+function isLegacyCanvasVersion(version: string): boolean {
+  const [majorPart, minorPart] = version.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return false;
+  return major < 5 || (major === 5 && minor < 3);
 }
 
 /** Координата портала: число >= 0 с точным шагом 0.5; верхнюю границу сетки сверит сервис. */
@@ -235,14 +266,97 @@ function parseScene(
 }
 
 /**
+ * Достроить холст локациям и проверить, что каждая размещённая сцена целиком
+ * помещается в холст. Легаси-холст 5.0–5.2 считается по bbox (без сцен —
+ * 48×32); в 5.3 `cols`/`rows` обязательны. Битая ссылка или невалидный размер
+ * сцены уже дали ошибку на разборе ссылок/сцены; здесь такие размещения
+ * пропускаются, чтобы не множить сообщения.
+ */
+function resolveLocationCanvases(
+  locations: readonly ParsedLocation[],
+  entries: readonly ParsedSceneEntry[] | undefined,
+  label: string,
+  errors: string[],
+): PortableLocation[] {
+  const resolved: PortableLocation[] = [];
+  locations.forEach((location, index) => {
+    const at = `${label}.locations[${index}]`;
+    const started = errors.length;
+    const sceneSize = (
+      sceneIndex: number,
+    ): { cols: number; rows: number } | null => {
+      const grid = entries?.[sceneIndex]?.scene.grid;
+      const cols = grid?.cols;
+      const rows = grid?.rows;
+      return typeof cols === 'number' &&
+        Number.isInteger(cols) &&
+        cols > 0 &&
+        typeof rows === 'number' &&
+        Number.isInteger(rows) &&
+        rows > 0
+        ? { cols, rows }
+        : null;
+    };
+    let cols = location.cols;
+    let rows = location.rows;
+    if (cols === undefined || rows === undefined) {
+      const rects: CanvasSceneRect[] = [];
+      let broken = false;
+      location.scenes.forEach((placement, placementIndex) => {
+        const size = sceneSize(placement.sceneIndex);
+        if (!size) {
+          errors.push(
+            `${at}.scenes[${placementIndex}]: не удалось вычислить легаси-холст — сцена #${placement.sceneIndex + 1} без валидного grid.cols/rows.`,
+          );
+          broken = true;
+          return;
+        }
+        rects.push({
+          x: placement.x,
+          y: placement.y,
+          cols: size.cols,
+          rows: size.rows,
+        });
+      });
+      const canvas = broken ? null : legacyLocationCanvas(rects);
+      if (!canvas) {
+        if (!broken) {
+          errors.push(
+            `${at}: bbox размещённых сцен не влезает в предел холста ${LOCATION_CANVAS_MAX}.`,
+          );
+        }
+        return;
+      }
+      cols = canvas.cols;
+      rows = canvas.rows;
+    }
+    location.scenes.forEach((placement, placementIndex) => {
+      const size = sceneSize(placement.sceneIndex);
+      if (!size) return;
+      if (placement.x + size.cols > cols || placement.y + size.rows > rows) {
+        errors.push(
+          `${at}.scenes[${placementIndex}]: сцена #${placement.sceneIndex + 1} не влезает в холст ${cols}×${rows}.`,
+        );
+      }
+    });
+    if (errors.length > started) return;
+    resolved.push({ ...location, cols, rows });
+  });
+  return resolved;
+}
+
+/**
  * Разобрать и проверить переносимый стол из файла. Возвращает либо
  * канонический объект (лишние поля отброшены), либо список ошибок; молчаливой
  * потери данных нет — неизвестные поля дают warning, legacy `folder`
  * превращается в главу или (если структура уже есть) даёт `folder_ignored`.
+ * `options.formatVersion` отличает 5.3 (холст локации обязателен) от
+ * 5.0–5.2 (легаси-холст по bbox).
  */
 export function parsePortableTable(
   raw: unknown,
   label = 'Стол',
+  options: PortableParseOptions = {},
 ): PortableTableParseResult {
   if (!isRecord(raw)) {
     return { ok: false, errors: [`${label}: ожидался объект.`], warnings: [] };
@@ -250,6 +364,9 @@ export function parsePortableTable(
 
   const errors: string[] = [];
   const warnings: PortableTableWarning[] = [];
+  const requireCanvas = !isLegacyCanvasVersion(
+    options.formatVersion ?? EXPORT_FORMAT_VERSION,
+  );
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
@@ -363,7 +480,7 @@ export function parsePortableTable(
     for (const chapter of chapters) takenRefs.add(chapter.ref);
   }
   const chapterRefs = new Set(chapters.map((chapter) => chapter.ref));
-  const locations: PortableLocation[] =
+  const parsedLocations: ParsedLocation[] =
     raw.locations === undefined
       ? []
       : parseLocations(
@@ -372,6 +489,7 @@ export function parsePortableTable(
           errors,
           chapterRefs,
           takenRefs,
+          { requireCanvas },
         );
 
   let entries: ParsedSceneEntry[] | undefined;
@@ -402,12 +520,18 @@ export function parsePortableTable(
   }
   const placedBySceneIndex = validateLayoutRefs({
     entries: entries ?? [],
-    locations,
+    locations: parsedLocations,
     chapterRefs: new Set(finalChapters.map((chapter) => chapter.ref)),
     hasStructure,
     label,
     errors,
   });
+  const locations = resolveLocationCanvases(
+    parsedLocations,
+    entries,
+    label,
+    errors,
+  );
 
   // Порталы 5.2: цель в границах, не сама сцена и сцена той же локации.
   // Проверяем после расстановки: только она знает, к какой локации относится

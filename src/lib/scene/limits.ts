@@ -12,6 +12,9 @@ export const SCENE_LIMITS = {
   locationsPerParty: 30,
   /** Сцен в одной локации: обзор не должен разрастаться. */
   scenesPerLocation: 20,
+  /** Холст локации в клетках: 8…480; пресеты — 48×32 и 72×48. */
+  locationCanvasMin: 8,
+  locationCanvasMax: 480,
   /** Название главы/локации. */
   chapterNameChars: 80,
   locationNameChars: 80,

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import {
   canvasMetrics,
+  clampPan,
   clientFromCellPoint,
 } from '@/components/scene/scene-canvas-math';
 import {
@@ -240,5 +241,33 @@ describe('SceneCanvas: контур полигона и поля ввода', ()
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
     expect(screen.getByTestId('scene-polygon-done')).toBeEnabled();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('SceneCanvas: восстановленная камера поджимается по контейнеру', () => {
+  it('панорама за пределами карты поджимается один раз после измерения', () => {
+    const scene = makeTestScene({ id: 'sc_AAAAAAAAAA', name: 'A' });
+    const onViewChange = vi.fn();
+    const restored = { zoom: 1, panX: 5000, panY: -5000 };
+    renderCanvas(scene, { readOnly: false, view: restored, onViewChange });
+
+    const metrics = canvasMetrics(
+      screen.getByTestId('scene-canvas'),
+      TEST_SCENE_GRID,
+    )!;
+    const expected = clampPan(restored, metrics, TEST_SCENE_GRID);
+
+    expect(expected.panX).toBeLessThan(restored.panX);
+    expect(expected.panY).toBeGreaterThan(restored.panY);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+    expect(onViewChange).toHaveBeenCalledWith(expected);
+  });
+
+  it('вид в пределах карты не вызывает лишних обновлений', () => {
+    const scene = makeTestScene({ id: 'sc_AAAAAAAAAA', name: 'A' });
+    const onViewChange = vi.fn();
+    renderCanvas(scene, { readOnly: false, onViewChange });
+
+    expect(onViewChange).not.toHaveBeenCalled();
   });
 });

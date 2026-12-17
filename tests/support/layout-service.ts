@@ -71,7 +71,11 @@ export interface LayoutTest {
     extra?: Record<string, unknown>,
   ): Promise<void>;
   addChapter(name?: string): Promise<PartyChapterRecord>;
-  addLocation(chapterId: string, name?: string): Promise<PartyLocationRecord>;
+  addLocation(
+    chapterId: string,
+    name?: string,
+    canvas?: { cols?: number; rows?: number },
+  ): Promise<PartyLocationRecord>;
   addScene(name: string, extra?: Record<string, unknown>): Promise<SceneRecord>;
   /** Глава + локация + сцена в локации (дефолтные сетка и фон). */
   seedLayout(): Promise<{
@@ -156,12 +160,16 @@ export function installLayoutTest(): LayoutTest {
   const addChapter = async (name = 'Глава') =>
     (await createChapter(state.party, state.gmUid, { name }, { nowMs: now }))
       .chapter;
-  const addLocation = async (chapterId: string, name = 'Зал') =>
+  const addLocation = async (
+    chapterId: string,
+    name = 'Зал',
+    canvas: { cols?: number; rows?: number } = {},
+  ) =>
     (
       await createLocation(
         state.party,
         state.gmUid,
-        { chapterId, name },
+        { chapterId, name, ...canvas },
         { nowMs: now },
       )
     ).location;

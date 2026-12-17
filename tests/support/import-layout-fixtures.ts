@@ -102,6 +102,8 @@ export interface ChapterLocationOptions {
   unit?: 'ft' | 'm';
   size?: number;
   background?: 'stone-dark' | 'paper' | 'none';
+  cols?: number;
+  rows?: number;
 }
 
 /**
@@ -120,6 +122,8 @@ export async function createChapterLocation(
   const location = await createLocation(party, uid, {
     chapterId: chapter.chapter.id,
     name: options.locationName ?? 'Замок',
+    ...(options.cols === undefined ? {} : { cols: options.cols }),
+    ...(options.rows === undefined ? {} : { rows: options.rows }),
     grid: { unit: options.unit ?? 'ft', size: options.size ?? 5 },
     background: options.background ?? 'stone-dark',
   });

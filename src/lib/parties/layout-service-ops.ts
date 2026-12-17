@@ -251,7 +251,8 @@ export async function deleteChapter(
 /**
  * Создать локацию в существующей главе. Сетка и фон по умолчанию совпадают
  * с параметрами новой сцены (`DEFAULT_GRID.unit/size`, `DEFAULT_BACKGROUND`),
- * поэтому свежая сцена сразу подходит локации без конвертации.
+ * поэтому свежая сцена сразу подходит локации без конвертации. Холст по
+ * умолчанию — 48×32 (`DEFAULT_LOCATION_CANVAS`), либо явные `cols`/`rows`.
  */
 export async function createLocation(
   party: PartyRecordV1,
@@ -275,6 +276,8 @@ export async function createLocation(
       chapterId: parsed.chapterId,
       name: parsed.name,
       order: nextLocationOrder(current.locations),
+      cols: parsed.cols,
+      rows: parsed.rows,
       grid: parsed.grid,
       background: parsed.background,
       scenes: [],
@@ -301,10 +304,15 @@ export async function createLocation(
  * Изменить локацию. `grid`/`background` принадлежат локации, а сцены обязаны
  * с ними совпадать: без `applyToScenes` смена при наличии сцен отклоняется
  * `layout_conflict` (`grid_mismatch`/`background_mismatch`), с ним — все
- * сцены локации синхронно получают новые `unit`/`size` и фон. `cols`/`rows`,
- * `id`, родитель, примитивы, токены и инициатива сцен сохраняются; `rev`
+ * сцены локации синхронно получают новые `unit`/`size` и фон. `cols`/`rows`
+ * сцены, `id`, родитель, примитивы, токены и инициатива сохраняются; `rev`
  * сцены растёт, `updatedAt` становится текущим. `scenes` в ответе есть
  * только при `applyToScenes: true`.
+ *
+ * Холст `cols`/`rows` меняется независимо от `grid`/`background` и не требует
+ * `applyToScenes`: сцены не переписываются. Уменьшение холста, в который
+ * перестала влезать размещённая сцена, отклоняется валидатором раскладки
+ * (`409 layout_conflict`, `code: scene_out_of_canvas`).
  */
 export async function updateLocation(
   party: PartyRecordV1,
@@ -328,6 +336,8 @@ export async function updateLocation(
     const grid = parsed.grid ?? existing.grid;
     const background = parsed.background ?? existing.background;
     const name = parsed.name ?? existing.name;
+    const cols = parsed.cols ?? existing.cols;
+    const rows = parsed.rows ?? existing.rows;
     const gridChanged =
       grid.unit !== existing.grid.unit || grid.size !== existing.grid.size;
     const backgroundChanged = background !== existing.background;
@@ -387,6 +397,8 @@ export async function updateLocation(
     const location: PartyLocationRecord = {
       ...existing,
       name,
+      cols,
+      rows,
       grid,
       background,
       updatedAt: now,
@@ -548,8 +560,8 @@ export async function deleteLocation(
  *
  * Сцена в локации обязана совпадать с её `grid.unit/size` и `background`;
  * несовпадение — `409 layout_conflict` без неявной конвертации (для неё есть
- * `updateLocation` с `applyToScenes`). Пересечение и лимит 20 сцен проверяет
- * валидатор по итоговой расстановке.
+ * `updateLocation` с `applyToScenes`). Выход за холст (`scene_out_of_canvas`),
+ * пересечение и лимит 20 сцен проверяет валидатор по итоговой расстановке.
  *
  * Если сцена уже в целевом родителе и позиции, операция — no-op: файлы не
  * пишутся, `scenesRev` и `rev` сцены не растут, возвращается текущая сцена и

@@ -18,8 +18,9 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
  * ─── LANDMARK: SURFACE STYLE PARITY (FLAT / DIORAMA) ───────────────────────
  * Оба рендерера берут стиль из `surfaceStyle`. Проверяем на одних и тех же
  * примитивах: polyline door/hazard пунктирны в flat и диораме, decor-пунктир
- * обводится цветом decor, wall уважает custom dash (кроме экструдированной
- * wall-полилинии в диораме — она сплошная по построению).
+ * обводится цветом decor. В плоской карте wall уважает custom dash; в
+ * диораме все wall-формы экструдируются и остаются сплошными (dash на
+ * экструзии не выразить).
  */
 
 const SCENE: SceneRenderModel = toRenderModelFromRecord(
@@ -191,7 +192,7 @@ describe('surface style: плоская карта', () => {
 });
 
 describe('surface style: диорама', () => {
-  it('polyline door/hazard пунктирны, decor — цветом decor, wall-rect уважает dash', () => {
+  it('polyline door/hazard пунктирны, decor — цветом decor; стены не плоские', () => {
     const markup = diorama();
 
     const door = block(markup, 'data-primitive-id="sp_door_line"');
@@ -213,25 +214,22 @@ describe('surface style: диорама', () => {
     expect(decorLine).toContain('stroke-width="16"');
     expect(decorLine).not.toContain('stroke-dasharray');
 
-    const wallRect = block(markup, 'data-primitive-id="sp_wall_rect"');
-    expect(wallRect).toContain(`stroke="${SCENE_PALETTE.wallEdge}"`);
-    expect(wallRect).toContain('stroke-dasharray="28.8 28.8"');
-
-    const wallPlain = block(markup, 'data-primitive-id="sp_wall_plain"');
-    expect(wallPlain).toContain(`stroke="${SCENE_PALETTE.wallEdge}"`);
-    expect(wallPlain).not.toContain('stroke-dasharray');
-
     const decorPlain = block(markup, 'data-primitive-id="sp_decor_plain"');
     expect(decorPlain).toContain(`fill="${SCENE_PALETTE.decor}"`);
     expect(decorPlain).not.toContain('stroke="');
+
+    // Wall-формы не попадают в плоский слой: их рисуют объёмные объекты.
+    for (const id of ['sp_wall_line', 'sp_wall_rect', 'sp_wall_plain']) {
+      expect(markup).not.toContain(`data-primitive-id="${id}"`);
+    }
   });
 
-  it('экструдированная wall-полилиния остаётся сплошной (dash на экструзии не выразить)', () => {
+  it('все wall-формы экструдированы и остаются сплошными (dash на экструзии не выразить)', () => {
     const markup = diorama();
-    // Стена-полилиния не попадает в плоский слой, а её грани залиты цветом.
-    expect(markup).not.toContain('data-primitive-id="sp_wall_line"');
-    const wall = block(markup, 'data-wall-id="sp_wall_line:s0"');
-    expect(wall).toContain('data-wall-face="top"');
-    expect(wall).not.toContain('stroke-dasharray');
+    for (const id of ['sp_wall_line', 'sp_wall_rect', 'sp_wall_plain']) {
+      const wall = block(markup, `data-wall-id="${id}:s0"`);
+      expect(wall).toContain('data-wall-face="top"');
+      expect(wall).not.toContain('stroke-dasharray');
+    }
   });
 });

@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-16/17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -105,6 +105,32 @@ either source, or the display contract leaks back into the table.
    geometry before PATCH; normal PATCH stays strict. A permanent 24×24 arena
    fixture and visual spec cover all roles, primitive kinds and token sizes.
    Schema, API and export format are unchanged.
+
+9. **Location canvas and composite assembly (amendment, D66).**
+   A location owns a fixed `cols`×`rows` canvas (48×32 default, 72×48,
+   8–480); every placed scene must fit it. `party.json` is v4, portable is
+   5.3 and API 1.10.0; `data:upgrade` 3→4 and import 5.0–5.2 derive the
+   legacy `max(48,bbox)×max(32,bbox)` canvas. Scene creation offers grid
+   presets 24×16/24×24/16×12. The location overview is one read-only GM map
+   with tokens/HP/hidden markers; clicking selects a scene and an explicit
+   Show action puts it on TV (TV still shows one scene). Assembly is a 2D
+   canvas with zoom/pan, grid, magnetic edge snapping, collision preview,
+   guides and automatic grid/row/column packing. Portals remain explicit
+   scene objects (non-adjacent allowed); the overview draws arrows and a
+   transitions list and edits them through the scene PATCH. Door-to-door
+   automatic linking is not implemented yet.
+
+10. **All-shape walls, camera memory and richer fixtures (amendment, D67).**
+    Every `wall` primitive (polyline/rect/ellipse/polygon) is extruded one
+    cell high in the diorama; polygon holes are walls, ellipse uses 48
+    segments, `width` applies to polylines (0.24 otherwise), and `dash` is
+    ignored on extruded walls. `door`/`water`/`hazard`/`decor` stay flat.
+    The editor stores each scene's pan/zoom in `localStorage`
+    (`dcs:scene-view:<partyId>:<sceneId>`) and restores/clamps it after
+    returning, reloading or switching tabs; the viewer keeps its own camera.
+    The display, GM-run, player, editor and locations fixtures are enriched
+    (rooms, walls, doors, water, hazards, decor, labels, tokens, HP, hidden
+    and initiative), with a 48×32 Flooded crypt in 2D.
 
 
 ## Consequences

@@ -8,6 +8,17 @@ import type { FullConfig } from '@playwright/test';
 
 import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
+import {
+  buildBridgeOverCanyon,
+  buildCampByTheRiver,
+  buildCollapsedCorridor,
+  buildEastChamber,
+  buildHallOfTheDrowned,
+  FLOODED_CRYPT_CANVAS,
+  FLOODED_CRYPT_LAYOUT,
+  FLOODED_CRYPT_NAME,
+  HALL_INITIATIVE_SEED,
+} from '../support/visual-seed-scenes';
 import { VISUAL_RECOVERY_PHRASE } from './fixtures';
 import { FIXTURE_INVITE_CREATED_AT, fixtureInvite } from './invite-fixture';
 import {
@@ -1501,7 +1512,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 3,
+        v: 4,
         id: gmPartyId,
         name: 'The Glass Canyon',
         description: '',
@@ -1614,7 +1625,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 3,
+        v: 4,
         id: playerPartyId,
         name: 'The Sunken Cathedral',
         description: '',
@@ -1681,7 +1692,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 3,
+        v: 4,
         id: archivedGmPartyId,
         name: 'The Hollow Crown',
         description: '',
@@ -1728,7 +1739,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 3,
+        v: 4,
         id: archivedPlayerPartyId,
         name: 'Tomb of Annihilation',
         description: '',
@@ -1805,12 +1816,6 @@ const DISPLAY_SCENE_TWO_ID = seedId('sc', 9002);
 const DISPLAY_LOCATION_HALL_ID = seedId('sc', 9003);
 const DISPLAY_LOCATION_CORRIDOR_ID = seedId('sc', 9004);
 const DISPLAY_LOCATION_EAST_ID = seedId('sc', 9005);
-const DISPLAY_TOKEN_PC = seedId('tk', 9001);
-const DISPLAY_TOKEN_ENEMY = seedId('tk', 9002);
-const DISPLAY_TOKEN_ENEMY_TWO = seedId('tk', 9003);
-const DISPLAY_TOKEN_HIDDEN = seedId('tk', 9004);
-const DISPLAY_TOKEN_ALLY = seedId('tk', 9005);
-
 interface DisplayFixtures {
   account: VisualAccount;
   player: VisualAccount;
@@ -1857,7 +1862,13 @@ function displayTokenFor(
  * `visual-display`, поэтому его партия не появляется в снимках `/tables` и
  * дашборда, а редактор можно снимать без мутаций воркерских столов.
  *
- * Сцена и дисплейная ссылка пишутся в data-dir напрямую (как столы воркеров):
+ * Активная сцена «Bridge over the canyon» — богатая ТВ-сцена 24×16 (мост,
+ * река с островом, стены всех форм, враги с HP, скрытый шаман, инициатива).
+ * Локация «Flooded crypt» — холст 48×32 с 2D-раскладкой трёх сцен (зал,
+ * коридор, восточный зал) и переходами; она видна мастеру в обзоре и
+ * редакторе, но скрыта от ТВ и игрока.
+ *
+ * Сцены и дисплейная ссылка пишутся в data-dir напрямую (как столы воркеров):
  * токен известен setup-у, а на диске остаётся только его SHA-256 — снимок
  * показывает настоящий публичный экран, а не подделку.
  */
@@ -1909,7 +1920,7 @@ async function seedDisplayFixtures(
   partyFiles(
     dataDir,
     {
-      v: 3,
+      v: 4,
       id: DISPLAY_PARTY_ID,
       name: 'The Glass Canyon',
       description: '',
@@ -1940,14 +1951,28 @@ async function seedDisplayFixtures(
         {
           id: DISPLAY_LOCATION_ID,
           chapterId: DISPLAY_CHAPTER_ID,
-          name: 'Flooded crypt',
+          name: FLOODED_CRYPT_NAME,
           order: 0,
-          grid: { unit: 'ft', size: 5 },
-          background: 'stone-dark',
+          cols: FLOODED_CRYPT_CANVAS.cols,
+          rows: FLOODED_CRYPT_CANVAS.rows,
+          grid: FLOODED_CRYPT_LAYOUT.grid,
+          background: FLOODED_CRYPT_LAYOUT.background,
           scenes: [
-            { sceneId: DISPLAY_LOCATION_HALL_ID, x: 0, y: 0 },
-            { sceneId: DISPLAY_LOCATION_CORRIDOR_ID, x: 24, y: 0 },
-            { sceneId: DISPLAY_LOCATION_EAST_ID, x: 24, y: 8 },
+            {
+              sceneId: DISPLAY_LOCATION_HALL_ID,
+              x: FLOODED_CRYPT_LAYOUT.scenes.hall.x,
+              y: FLOODED_CRYPT_LAYOUT.scenes.hall.y,
+            },
+            {
+              sceneId: DISPLAY_LOCATION_CORRIDOR_ID,
+              x: FLOODED_CRYPT_LAYOUT.scenes.corridor.x,
+              y: FLOODED_CRYPT_LAYOUT.scenes.corridor.y,
+            },
+            {
+              sceneId: DISPLAY_LOCATION_EAST_ID,
+              x: FLOODED_CRYPT_LAYOUT.scenes.east.x,
+              y: FLOODED_CRYPT_LAYOUT.scenes.east.y,
+            },
           ],
           createdAt,
           updatedAt: daysAgoIso(0, 1),
@@ -2018,377 +2043,80 @@ async function seedDisplayFixtures(
     { sessions: [] },
   );
 
-  const scene = {
-    v: 5,
-    id: DISPLAY_SCENE_ID,
-    name: 'Bridge over the canyon',
-    grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
-    background: 'stone-dark',
-    visibleToPlayers: true,
-    chapterId: DISPLAY_CHAPTER_ID,
-    primitives: [
-      {
-        id: seedId('sp', 9201),
-        kind: 'rect',
-        role: 'water',
-        opacity: 1,
-        x: 0,
-        y: 10,
-        w: 24,
-        h: 2.5,
-      },
-      {
-        id: seedId('sp', 9202),
-        kind: 'rect',
-        role: 'floor',
-        opacity: 1,
-        x: 2,
-        y: 7,
-        w: 11,
-        h: 2.5,
-        label: 'Bridge',
-      },
-      {
-        id: seedId('sp', 9203),
-        kind: 'polygon',
-        role: 'hazard',
-        opacity: 0.9,
-        points: [
-          { x: 14, y: 9 },
-          { x: 18, y: 9 },
-          { x: 18, y: 12 },
-          { x: 14, y: 12 },
-        ],
-        label: 'Difficult terrain',
-      },
-      {
-        id: seedId('sp', 9204),
-        kind: 'polyline',
-        role: 'wall',
-        opacity: 1,
-        width: 0.35,
-        points: [
-          { x: 15, y: 4 },
-          { x: 21, y: 4 },
-          { x: 22, y: 5.5 },
-        ],
-      },
-      {
-        id: seedId('sp', 9205),
-        kind: 'label',
-        x: 4,
-        y: 3,
-        text: 'Canyon',
-        opacity: 1,
-      },
-      {
-        id: seedId('sp', 9206),
-        kind: 'ellipse',
-        role: 'decor',
-        opacity: 0.7,
-        cx: 19,
-        cy: 8,
-        rx: 2,
-        ry: 1.5,
-      },
-    ],
-    tokens: [
-      {
-        id: DISPLAY_TOKEN_PC,
-        kind: 'pc',
-        memberId: DISPLAY_PLAYER_MEMBER,
-        characterId: DISPLAY_PC_CHARACTER,
-        label: 'Mira Voss',
-        x: 6,
-        y: 8,
-        size: 1,
-        visible: true,
-        showHp: true,
-      },
-      {
-        id: DISPLAY_TOKEN_ENEMY,
-        kind: 'enemy',
-        characterId: DISPLAY_NPC_CHARACTER,
-        label: 'Harpy A',
-        x: 15,
-        y: 4,
-        size: 1,
-        visible: true,
-        showHp: true,
-      },
-      {
-        id: DISPLAY_TOKEN_ENEMY_TWO,
-        kind: 'enemy',
-        label: 'Harpy B',
-        x: 17.5,
-        y: 6,
-        size: 1,
-        visible: true,
-        showHp: true,
-        manualVitals: { current: 12, max: 30 },
-      },
-      {
-        id: DISPLAY_TOKEN_HIDDEN,
-        kind: 'enemy',
-        characterId: DISPLAY_NPC_CHARACTER,
-        label: 'Shaman',
-        x: 20,
-        y: 2,
-        size: 1,
-        visible: false,
-        showHp: true,
-      },
-      {
-        id: DISPLAY_TOKEN_ALLY,
-        kind: 'npc',
-        characterId: DISPLAY_NPC_CHARACTER,
-        label: 'Guide',
-        x: 3,
-        y: 5,
-        size: 1,
-        visible: true,
-        showHp: true,
-      },
-    ],
-    initiative: {
-      enabled: true,
-      round: 3,
-      turnTokenId: DISPLAY_TOKEN_PC,
-      entries: [
-        { tokenId: DISPLAY_TOKEN_PC, value: 21 },
-        { tokenId: DISPLAY_TOKEN_ENEMY, value: 19 },
-        { tokenId: DISPLAY_TOKEN_ALLY, value: 18 },
-        { tokenId: DISPLAY_TOKEN_ENEMY_TWO, value: 15 },
-      ],
-    },
-    rev: 3,
-    createdAt,
-    updatedAt: nowIso,
-  };
-
   const scenesDir = path.join(dataDir, 'parties', DISPLAY_PARTY_ID, 'scenes');
   fs.mkdirSync(scenesDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(scenesDir, `${DISPLAY_SCENE_ID}.json`),
-    JSON.stringify(scene, null, 2),
-    'utf8',
-  );
+
+  // Сцены собираются тем же модулем, что проверяет unit-тест
+  // `tests/unit/visual-seed-scenes.test.ts`: сетки-пресеты, 2D-раскладка
+  // локации и порталы не разъедутся с ожиданиями спеков.
+  const bridge = buildBridgeOverCanyon({
+    id: DISPLAY_SCENE_ID,
+    chapterId: DISPLAY_CHAPTER_ID,
+    pc: {
+      memberId: DISPLAY_PLAYER_MEMBER,
+      characterId: DISPLAY_PC_CHARACTER,
+    },
+    npcCharacterId: DISPLAY_NPC_CHARACTER,
+    createdAt,
+    updatedAt: nowIso,
+    rev: 3,
+  });
 
   // Сцена без главы и локации, скрытая от игроков: показывает раздел
   // «Без главы» и не меняет счётчики игрока.
-  const secondScene = {
-    v: 5,
+  const camp = buildCampByTheRiver({
     id: DISPLAY_SCENE_TWO_ID,
-    name: 'Camp by the river',
-    grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
-    background: 'paper',
-    visibleToPlayers: false,
-    primitives: [
-      {
-        id: seedId('sp', 9301),
-        kind: 'rect',
-        role: 'floor',
-        opacity: 1,
-        x: 2,
-        y: 2,
-        w: 16,
-        h: 8,
-        label: 'Camp',
-      },
-    ],
-    tokens: [],
-    rev: 1,
     createdAt: nowIso,
     updatedAt: nowIso,
-  };
-  fs.writeFileSync(
-    path.join(scenesDir, `${DISPLAY_SCENE_TWO_ID}.json`),
-    JSON.stringify(secondScene, null, 2),
-    'utf8',
-  );
+    rev: 1,
+  });
 
-  // Три сцены локации на общей сетке: разные размеры, один фон и клетка.
-  // В «Зале» есть токен — обзор локации его не рисует, а редактор показывает.
-  const locationScenes = [
-    {
-      v: 5,
-      id: DISPLAY_LOCATION_HALL_ID,
-      name: 'Hall of the drowned',
-      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
-      locationId: DISPLAY_LOCATION_ID,
-      primitives: [
-        {
-          id: seedId('sp', 9401),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 1,
-          y: 1,
-          w: 22,
-          h: 14,
-          label: 'Hall',
-        },
-        {
-          id: seedId('sp', 9402),
-          kind: 'rect',
-          role: 'water',
-          opacity: 0.9,
-          x: 0,
-          y: 12,
-          w: 24,
-          h: 4,
-        },
-        {
-          id: seedId('sp', 9403),
-          kind: 'ellipse',
-          role: 'decor',
-          opacity: 0.8,
-          cx: 8,
-          cy: 6,
-          rx: 2.5,
-          ry: 1.8,
-        },
-        {
-          id: seedId('sp', 9404),
-          kind: 'label',
-          x: 5,
-          y: 4,
-          text: 'Drowned hall',
-          opacity: 1,
-        },
-      ],
-      tokens: [
-        {
-          id: seedId('tk', 9401),
-          kind: 'enemy',
-          label: 'Drowned guard',
-          x: 13,
-          y: 8,
-          size: 1,
-          visible: true,
-          showHp: true,
-          manualVitals: { current: 9, max: 18 },
-        },
-      ],
-      // Переход в соседнюю сцену той же локации: виден в редакторе и на
-      // экране ведения, но не в превью, на ТВ и у игроков.
-      portals: [
-        {
-          id: seedId('po', 9001),
-          targetSceneId: DISPLAY_LOCATION_CORRIDOR_ID,
-          x: 2,
-          y: 13.5,
-          label: 'To the corridor',
-        },
-      ],
-      rev: 2,
-      createdAt,
-      updatedAt: nowIso,
+  const targets = {
+    hall: DISPLAY_LOCATION_HALL_ID,
+    corridor: DISPLAY_LOCATION_CORRIDOR_ID,
+    east: DISPLAY_LOCATION_EAST_ID,
+  };
+  // Три сцены локации на общем холсте 48×32: зал 24×16 слева, коридор 16×12
+  // и восточный зал 24×16 столбцом справа. В зале — PC, видимые враги с
+  // ручными HP и скрытый шаман; в восточном зале — видимый страж и скрытый
+  // послушник: всё это видит композитная карта мастера, а на ТВ и игрока
+  // сцены локации не попадают (`visibleToPlayers: false`).
+  const hall = buildHallOfTheDrowned({
+    id: DISPLAY_LOCATION_HALL_ID,
+    locationId: DISPLAY_LOCATION_ID,
+    targets,
+    pc: {
+      memberId: DISPLAY_PLAYER_MEMBER,
+      characterId: DISPLAY_PC_CHARACTER,
     },
-    {
-      v: 5,
-      id: DISPLAY_LOCATION_CORRIDOR_ID,
-      name: 'Collapsed corridor',
-      grid: { cols: 16, rows: 8, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
-      locationId: DISPLAY_LOCATION_ID,
-      primitives: [
-        {
-          id: seedId('sp', 9411),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 0,
-          y: 2,
-          w: 16,
-          h: 4,
-          label: 'Corridor',
-        },
-        {
-          id: seedId('sp', 9412),
-          kind: 'rect',
-          role: 'door',
-          opacity: 1,
-          x: 7,
-          y: 2,
-          w: 2,
-          h: 4,
-        },
-        {
-          id: seedId('sp', 9413),
-          kind: 'label',
-          x: 3,
-          y: 6,
-          text: 'Rubble',
-          opacity: 1,
-        },
-      ],
-      tokens: [],
-      portals: [
-        {
-          id: seedId('po', 9002),
-          targetSceneId: DISPLAY_LOCATION_HALL_ID,
-          x: 2,
-          y: 6.5,
-          label: 'Back to the hall',
-        },
-      ],
-      rev: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-    {
-      v: 5,
-      id: DISPLAY_LOCATION_EAST_ID,
-      name: 'East chamber',
-      grid: { cols: 16, rows: 12, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
-      locationId: DISPLAY_LOCATION_ID,
-      primitives: [
-        {
-          id: seedId('sp', 9421),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 1,
-          y: 1,
-          w: 14,
-          h: 10,
-          label: 'Chamber',
-        },
-        {
-          id: seedId('sp', 9422),
-          kind: 'ellipse',
-          role: 'water',
-          opacity: 0.85,
-          cx: 8,
-          cy: 6,
-          rx: 3,
-          ry: 2,
-        },
-        {
-          id: seedId('sp', 9423),
-          kind: 'label',
-          x: 8,
-          y: 2.5,
-          text: 'Shrine',
-          opacity: 1,
-        },
-      ],
-      tokens: [],
-      rev: 1,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-  ];
-  for (const locationScene of locationScenes) {
+    npcCharacterId: DISPLAY_NPC_CHARACTER,
+    round: 2,
+    createdAt,
+    updatedAt: nowIso,
+    rev: 2,
+  });
+  const corridor = buildCollapsedCorridor({
+    id: DISPLAY_LOCATION_CORRIDOR_ID,
+    locationId: DISPLAY_LOCATION_ID,
+    targets,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    rev: 1,
+  });
+  const east = buildEastChamber({
+    id: DISPLAY_LOCATION_EAST_ID,
+    locationId: DISPLAY_LOCATION_ID,
+    targets,
+    withTokens: true,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    rev: 1,
+  });
+
+  for (const seededScene of [bridge, camp, hall, corridor, east]) {
     fs.writeFileSync(
-      path.join(scenesDir, `${locationScene.id}.json`),
-      JSON.stringify(locationScene, null, 2),
+      path.join(scenesDir, `${seededScene.id}.json`),
+      JSON.stringify(seededScene, null, 2),
       'utf8',
     );
   }
@@ -2410,22 +2138,11 @@ interface RunIds {
   corridor: string;
   east: string;
   camp: string;
-  tokenPc: string;
-  tokenGuard: string;
-  tokenShaman: string;
-  tokenGuide: string;
-  tokenLurker: string;
-  tokenBandit: string;
-  portalHallCorridor: string;
-  portalHallEast: string;
-  portalCorridorHall: string;
-  portalCorridorEast: string;
-  portalEastCorridor: string;
   grantPcOne: string;
   grantPcTwo: string;
 }
 
-/** id стола/сцен/токенов/переходов для проекта: у каждого проекта свой стол. */
+/** id стола/сцен для проекта: у каждого проекта свой стол и свои сцены. */
 function runIds(base: number): RunIds {
   return {
     party: seedId('p', base + 1),
@@ -2437,17 +2154,6 @@ function runIds(base: number): RunIds {
     corridor: seedId('sc', base + 2),
     east: seedId('sc', base + 3),
     camp: seedId('sc', base + 4),
-    tokenPc: seedId('tk', base + 1),
-    tokenGuard: seedId('tk', base + 2),
-    tokenShaman: seedId('tk', base + 3),
-    tokenGuide: seedId('tk', base + 4),
-    tokenLurker: seedId('tk', base + 5),
-    tokenBandit: seedId('tk', base + 6),
-    portalHallCorridor: seedId('po', base + 1),
-    portalHallEast: seedId('po', base + 2),
-    portalCorridorHall: seedId('po', base + 3),
-    portalCorridorEast: seedId('po', base + 4),
-    portalEastCorridor: seedId('po', base + 5),
     grantPcOne: seedId('g', base + 1),
     grantPcTwo: seedId('g', base + 2),
   };
@@ -2469,6 +2175,11 @@ interface RunProjectFixtures {
  * `visual-display`, потому что ведение переключает активную сцену и сохраняет
  * live-правки: на общем столе это гонялось бы со снимками редактора, ТВ и
  * игрока, а проекты Playwright идут параллельно.
+ *
+ * Локация «Flooded crypt» — тот же холст 48×32 с 2D-раскладкой: зал 24×16,
+ * коридор 16×12 и восточный зал 24×16; в зале пять токенов и инициатива, в
+ * коридоре два (один скрытый), восточный зал пуст — на нём проверяется
+ * пустое состояние панели токенов.
  *
  * Сцены пишутся в data-dir напрямую (как у display): id сцен и переходов
  * известны только сиду, а ТВ-ссылка должна быть настоящей — её токен
@@ -2529,7 +2240,7 @@ async function seedRunFixtures(
     partyFiles(
       dataDir,
       {
-        v: 3,
+        v: 4,
         id: ids.party,
         name: 'The Sunken Vault',
         description: '',
@@ -2553,14 +2264,28 @@ async function seedRunFixtures(
           {
             id: ids.location,
             chapterId: ids.chapter,
-            name: 'Flooded crypt',
+            name: FLOODED_CRYPT_NAME,
             order: 0,
-            grid: { unit: 'ft', size: 5 },
-            background: 'stone-dark',
+            cols: FLOODED_CRYPT_CANVAS.cols,
+            rows: FLOODED_CRYPT_CANVAS.rows,
+            grid: FLOODED_CRYPT_LAYOUT.grid,
+            background: FLOODED_CRYPT_LAYOUT.background,
             scenes: [
-              { sceneId: ids.hall, x: 0, y: 0 },
-              { sceneId: ids.corridor, x: 24, y: 0 },
-              { sceneId: ids.east, x: 24, y: 8 },
+              {
+                sceneId: ids.hall,
+                x: FLOODED_CRYPT_LAYOUT.scenes.hall.x,
+                y: FLOODED_CRYPT_LAYOUT.scenes.hall.y,
+              },
+              {
+                sceneId: ids.corridor,
+                x: FLOODED_CRYPT_LAYOUT.scenes.corridor.x,
+                y: FLOODED_CRYPT_LAYOUT.scenes.corridor.y,
+              },
+              {
+                sceneId: ids.east,
+                x: FLOODED_CRYPT_LAYOUT.scenes.east.x,
+                y: FLOODED_CRYPT_LAYOUT.scenes.east.y,
+              },
             ],
             createdAt,
             updatedAt: daysAgoIso(0, 1),
@@ -2628,320 +2353,63 @@ async function seedRunFixtures(
     const scenesDir = path.join(dataDir, 'parties', ids.party, 'scenes');
     fs.mkdirSync(scenesDir, { recursive: true });
 
-    const hall = {
-      v: 5,
+    // Те же сборщики, что у ТВ-сида: зал с PC, стражей, дозорным 2×2,
+    // проводником и скрытым шаманом; коридор с обвалом, лужей и скрытым
+    // послушником; пустой восточный зал (на нём проверяется пустое состояние
+    // панели токенов) и одиночный лагерь в главе.
+    const targets = {
+      hall: ids.hall,
+      corridor: ids.corridor,
+      east: ids.east,
+    };
+    const hall = buildHallOfTheDrowned({
       id: ids.hall,
-      name: 'Hall of the drowned',
-      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
       locationId: ids.location,
-      primitives: [
-        {
-          id: seedId('sp', 9501),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 1,
-          y: 1,
-          w: 22,
-          h: 14,
-          label: 'Hall',
-        },
-        {
-          id: seedId('sp', 9502),
-          kind: 'rect',
-          role: 'water',
-          opacity: 0.9,
-          x: 0,
-          y: 12,
-          w: 24,
-          h: 4,
-        },
-        {
-          id: seedId('sp', 9503),
-          kind: 'ellipse',
-          role: 'decor',
-          opacity: 0.8,
-          cx: 8,
-          cy: 6,
-          rx: 2.5,
-          ry: 1.8,
-        },
-        {
-          id: seedId('sp', 9504),
-          kind: 'label',
-          x: 5,
-          y: 4,
-          text: 'Drowned hall',
-          opacity: 1,
-        },
-        {
-          id: seedId('sp', 9505),
-          kind: 'polyline',
-          role: 'wall',
-          opacity: 1,
-          width: 0.35,
-          points: [
-            { x: 15, y: 4 },
-            { x: 21, y: 4 },
-            { x: 22, y: 5.5 },
-          ],
-        },
-      ],
-      tokens: [
-        {
-          id: ids.tokenPc,
-          kind: 'pc',
-          memberId: ids.playerMember,
-          characterId: RUN_PC_ONE,
-          label: 'Mira Voss',
-          x: 6,
-          y: 8,
-          size: 1,
-          visible: true,
-          showHp: true,
-        },
-        {
-          id: ids.tokenGuard,
-          kind: 'enemy',
-          label: 'Drowned guard',
-          x: 13,
-          y: 8,
-          size: 1,
-          visible: true,
-          showHp: true,
-          manualVitals: { current: 9, max: 18 },
-        },
-        {
-          id: ids.tokenShaman,
-          kind: 'enemy',
-          label: 'Shaman',
-          x: 20,
-          y: 2,
-          size: 1,
-          visible: false,
-          showHp: true,
-          manualVitals: { current: 12, max: 30 },
-        },
-        {
-          id: ids.tokenGuide,
-          kind: 'npc',
-          label: 'Guide',
-          x: 3,
-          y: 5,
-          size: 1,
-          visible: true,
-          showHp: true,
-          manualVitals: { current: 7, max: 10 },
-        },
-      ],
-      portals: [
-        {
-          id: ids.portalHallCorridor,
-          targetSceneId: ids.corridor,
-          x: 2,
-          y: 13.5,
-          label: 'To the corridor',
-        },
-        {
-          id: ids.portalHallEast,
-          targetSceneId: ids.east,
-          x: 20,
-          y: 13.5,
-          label: 'To the east chamber',
-        },
-      ],
-      initiative: {
-        enabled: true,
-        round: 2,
-        turnTokenId: ids.tokenPc,
-        entries: [
-          { tokenId: ids.tokenPc, value: 21 },
-          { tokenId: ids.tokenGuard, value: 15 },
-          { tokenId: ids.tokenGuide, value: 12 },
-        ],
-      },
+      targets,
+      pc: { memberId: ids.playerMember, characterId: RUN_PC_ONE },
+      round: HALL_INITIATIVE_SEED.round,
+      createdAt,
+      updatedAt: nowIso,
       rev: 3,
-      createdAt,
-      updatedAt: nowIso,
-    };
+    });
 
-    const corridor = {
-      v: 5,
+    const corridor = buildCollapsedCorridor({
       id: ids.corridor,
-      name: 'Collapsed corridor',
-      grid: { cols: 16, rows: 8, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
       locationId: ids.location,
-      primitives: [
-        {
-          id: seedId('sp', 9511),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 0,
-          y: 2,
-          w: 16,
-          h: 4,
-          label: 'Corridor',
-        },
-        {
-          id: seedId('sp', 9512),
-          kind: 'rect',
-          role: 'door',
-          opacity: 1,
-          x: 7,
-          y: 2,
-          w: 2,
-          h: 4,
-        },
-        {
-          id: seedId('sp', 9513),
-          kind: 'label',
-          x: 3,
-          y: 6,
-          text: 'Rubble',
-          opacity: 1,
-        },
-      ],
-      tokens: [
-        {
-          id: ids.tokenLurker,
-          kind: 'enemy',
-          label: 'Rubble lurker',
-          x: 9,
-          y: 3,
-          size: 1,
-          visible: true,
-          showHp: true,
-          manualVitals: { current: 5, max: 12 },
-        },
-      ],
-      portals: [
-        {
-          id: ids.portalCorridorHall,
-          targetSceneId: ids.hall,
-          x: 2,
-          y: 6.5,
-          label: 'Back to the hall',
-        },
-        {
-          id: ids.portalCorridorEast,
-          targetSceneId: ids.east,
-          x: 12,
-          y: 6.5,
-          label: 'To the east chamber',
-        },
-      ],
-      rev: 2,
+      targets,
       createdAt,
       updatedAt: nowIso,
-    };
+      rev: 2,
+    });
 
-    const east = {
-      v: 5,
+    const east = buildEastChamber({
       id: ids.east,
-      name: 'East chamber',
-      grid: { cols: 16, rows: 12, unit: 'ft', size: 5 },
-      background: 'stone-dark',
-      visibleToPlayers: false,
       locationId: ids.location,
-      primitives: [
-        {
-          id: seedId('sp', 9521),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 1,
-          y: 1,
-          w: 14,
-          h: 10,
-          label: 'Chamber',
-        },
-        {
-          id: seedId('sp', 9522),
-          kind: 'ellipse',
-          role: 'water',
-          opacity: 0.85,
-          cx: 8,
-          cy: 6,
-          rx: 3,
-          ry: 2,
-        },
-        {
-          id: seedId('sp', 9523),
-          kind: 'label',
-          x: 8,
-          y: 2.5,
-          text: 'Shrine',
-          opacity: 1,
-        },
-      ],
-      tokens: [],
-      portals: [
-        {
-          id: ids.portalEastCorridor,
-          targetSceneId: ids.corridor,
-          x: 2,
-          y: 10.5,
-          label: 'Back to the corridor',
-        },
-      ],
-      rev: 1,
+      targets,
+      withTokens: false,
       createdAt: nowIso,
       updatedAt: nowIso,
-    };
+      rev: 1,
+    });
 
     // Одиночная сцена главы без локации: в списке ведения у неё нет переходов,
     // а портал в неё из локации запрещён (другая локация/её отсутствие).
-    const camp = {
-      v: 5,
+    const camp = buildCampByTheRiver({
       id: ids.camp,
-      name: 'Camp by the river',
-      grid: { cols: 20, rows: 12, unit: 'ft', size: 5 },
-      background: 'paper',
-      visibleToPlayers: false,
       chapterId: ids.chapter,
-      primitives: [
-        {
-          id: seedId('sp', 9531),
-          kind: 'rect',
-          role: 'floor',
-          opacity: 1,
-          x: 2,
-          y: 2,
-          w: 16,
-          h: 8,
-          label: 'Camp',
-        },
-      ],
-      tokens: [
-        {
-          id: ids.tokenBandit,
-          kind: 'enemy',
-          label: 'River bandit',
-          x: 10,
-          y: 6,
-          size: 1,
-          visible: true,
-          showHp: true,
-          manualVitals: { current: 11, max: 20 },
-        },
-      ],
-      rev: 1,
       createdAt: nowIso,
       updatedAt: nowIso,
-    };
+      rev: 1,
+    });
 
-    for (const scene of [hall, corridor, east, camp]) {
+    for (const seededScene of [hall, corridor, east, camp]) {
       fs.writeFileSync(
-        path.join(scenesDir, `${scene.id}.json`),
-        JSON.stringify(scene, null, 2),
+        path.join(scenesDir, `${seededScene.id}.json`),
+        JSON.stringify(seededScene, null, 2),
         'utf8',
       );
     }
+
     result[projectName] = {
       account,
       player,

@@ -101,8 +101,10 @@ export function SceneCard({
           className="focus-visible:ring-ring block w-full text-left focus-visible:ring-2 focus-visible:outline-none"
           data-testid="scene-gallery-open"
         >
+          {/* Превью 16:10 — как у карточки локации и плитки создания: в одной
+              сетке карточки одной высоты, без «прыжков» при разной сетке сцены. */}
           <div
-            className="relative aspect-[3/2] w-full overflow-hidden"
+            className="relative aspect-[16/10] w-full overflow-hidden"
             style={{
               backgroundColor:
                 scene.background === 'paper'

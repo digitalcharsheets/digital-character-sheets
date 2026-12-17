@@ -28,7 +28,7 @@ const permissions: SharePermissions = { ...DEFAULT_SHARE_PERMISSIONS };
 
 function source(overrides: Partial<PartyRecordV1> = {}): PortableTableSource {
   const party: PartyRecordV1 = {
-    v: 3,
+    v: 4,
     id: 'p_0123456789',
     name: 'Стол мастера',
     description: 'Кампания',

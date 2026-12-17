@@ -52,12 +52,18 @@ or the up/down actions in the chapter menu); the selected chapter shows its
 locations as cards with a mosaic preview, and its standalone scenes as scene
 cards. Scenes without a chapter or location (for example, scenes that had no
 folder before the upgrade) appear under **No chapter**, so migration data stays
-reachable. A location card opens the **location overview**: its scenes are drawn
-as previews at integer `x`/`y` cells on the shared grid, the active scene is
-outlined and marked `ON TV`, and **Show** (or a click) makes a scene active on
-the existing table display. The overview has a «Lay out scenes» mode: drag
-with cell snapping, arrow keys on a tile, or the X/Y fields; overlaps are
-blocked before the request and the server repeats the check. Tokens, HP and
+reachable. A location has a **fixed canvas** of `cols`×`rows` cells (presets
+48×32, the default, and 72×48; integers 8–480) and every scene must fit it.
+The scene editor offers size presets 24×16 (default), 24×24 and 16×12; a scene
+inside a location inherits the location’s `unit`/`size` and background. A
+location card opens the **location overview**: all its scenes are drawn as one
+read-only composite map at their integer `x`/`y` cells on the canvas, the
+active scene is outlined and marked `ON TV`, and **Show** (or a click) makes a
+scene active on the existing table display. The overview has a «Lay out
+scenes» mode with zoom/pan, a cell grid, edge snaps to neighbours and the
+canvas, collision highlighting, guides, X/Y fields and automatic row/column/grid
+packing. Overlaps and scenes that leave the canvas (`scene_out_of_canvas`) are
+blocked before the request, and the server repeats both checks. Tokens, HP and
 initiative stay in the editor and active scene and are not drawn in the
 overview (D15). On a phone the library and overview are read-only; a tablet and
 desktop can edit.
@@ -70,11 +76,15 @@ chapters/locations or left without a parent; moving into another location
 resets its position to `0,0` after confirmation. A standalone scene whose grid
 or background differs from the target location can be matched explicitly; a
 scene already in a location does not expose shared grid/background fields in
-the editor (the location owns them). Errors and limits are shown in place:
-overlap names the blocking scene and cell, grid/background conflicts explain
+the editor (the location owns them). The location dialog offers the canvas presets
+48×32 and 72×48 (or a custom size 8–480); resizing the canvas does not rewrite
+scenes and is refused while a placed scene would leave it. Errors and limits
+are shown in place: overlap names the blocking scene and cell, a scene outside
+the canvas names the scene and canvas size, grid/background conflicts explain
 which location owns the values, and the 50/30/20/200 limits are explained.
-A **New scene** tile opens the name dialog; a scene created inside a location
-inherits its shared grid/background and takes a free cell. The player’s
+A **New scene** tile opens the name dialog with the 24×16 / 24×24 / 16×12 size
+presets; a scene created inside a location inherits its shared grid/background
+and takes a free cell inside the canvas. The player’s
 read-only Scenes tab remains a flat gallery: the same previews, visible-object
 counts and “on screen” badge, and a card opens the same full-screen viewer, but
 with no pencil, activation, delete, create, layout or drag controls. The
@@ -96,11 +106,13 @@ dialog; there is no Save button. The run screen lists the location's scenes,
 shows TV status, links to the editor for the current scene and back to the
 table; on a phone it is read-only. Scenes can contain **transitions**
 (`ScenePortal`: target scene in the same location, cell point, optional label).
-The GM authors them in the editor's Scene tab (Transitions section) and clicks
-a portal marker in the run screen to make the target scene active; tokens, HP
-and initiative stay in their own scenes and are never moved automatically.
-Portals are GM-only: they are not rendered on the TV or in the players'
-gallery, and the display/player allowlists do not change.
+The GM authors them in the editor's Scene tab (Transitions section) and in the
+location overview (markers/arrows on the map and a transitions list: source
+scene, target scene in the same location, label, `x`/`y`, saved through the
+scene PATCH), then clicks a portal marker in the run screen to make the target
+scene active; tokens, HP and initiative stay in their own scenes and are never
+moved automatically. Portals are GM-only: they are not rendered on the TV or
+in the players' gallery, and the display/player allowlists do not change.
 
 The read-only viewer zooms with the mouse wheel as well as the `−`/`+`/fit
 controls, and the GM can jump straight into the editor from its header. The
@@ -383,10 +395,12 @@ remains the fallback. A player gets **Open read-only** and the note that the GM
 restores the table; no management action is rendered. The tab also states the
 rule in words: an archive is not trash — it stays indefinitely, while the trash
 has a timer. Like the character tabs, the archive and trash sections use the
-same shared card and section layout; the card shows role/edition/date and the
-same restore and destructive actions as the character cards. **Clear archive**
-on the Tables tab moves the owner's archived tables to the trash; archived
-tables where the caller is only a player stay in place.
+same shared card and section layout; archive and trash reuse `PartyCard` (role,
+edition, counts and actions), while character cards reuse the `CharacterCard`
+view. The trash card takes edition and member/grant counts from the trashed
+`party.json`, hides the open link and shows deletion/retention dates. **Clear
+archive** on the Tables tab moves the owner's archived tables to the trash;
+archived tables where the caller is only a player stay in place.
 
 `/tables?archived=1` is a read-only deep-link view of the same list for users who
 bookmark it: cards, an empty state and a **Back to active tables** action, but no

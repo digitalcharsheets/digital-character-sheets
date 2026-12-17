@@ -1,5 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import {
+  BRIDGE_EXPECTED,
+  BRIDGE_TOKEN_IDS,
+} from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import {
   expectNoHorizontalOverflow,
@@ -12,10 +16,11 @@ import {
 
 /**
  * Read-only экран игроков: ТВ 1920×1080 (три темы и RU) и телефон.
- * Сцена и дисплейная ссылка посеяны global-setup отдельным аккаунтом
- * `visual-display`, поэтому снимок показывает настоящий публичный payload:
- * активную сцену, карточку игрока, видимых врагов и инициативу; скрытый
- * токен и его строка инициативы на экран не попадают.
+ * Сцена «Bridge over the canyon» и дисплейная ссылка посеяны global-setup
+ * отдельным аккаунтом `visual-display`, поэтому снимок показывает настоящий
+ * публичный payload: мост через каньон с рекой и башнями, карточку игрока,
+ * видимых врагов с HP и инициативу; скрытый шаман не попадает ни в диораму,
+ * ни в карточки, ни в инициативу.
  */
 test.describe('экран игроков', () => {
   /**
@@ -52,30 +57,58 @@ test.describe('экран игроков', () => {
       // В шапке видны и игра, и редакция; конкретное имя игры — в эталоне.
       await expect(page.getByTestId('display-screen')).toContainText('Edition');
       await expect(page.getByTestId('display-party-card')).toHaveCount(1);
-      // Четыре видимых токена; скрытый шаман не должен появиться ни в DOM,
+      // Шесть видимых токенов; скрытый шаман не должен появиться ни в DOM,
       // ни в подписях диорамы.
-      await expect(page.getByTestId('diorama-token')).toHaveCount(4);
-      expect(
-        await page.getByTestId('diorama-token-hp-ring').count(),
-      ).toBeGreaterThan(0);
+      await expect(page.getByTestId('diorama-token')).toHaveCount(
+        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      );
+      await expect(page.getByTestId('diorama-token-hp-ring')).toHaveCount(
+        BRIDGE_EXPECTED.hpRingCount,
+      );
       // Кольцо активного хода не теряется под HP-ободком: оно внутри него.
+      const diorama = page.getByTestId('diorama-svg');
       await expect(page.getByTestId('diorama-token-turn-ring')).toHaveCount(1);
-      const dioramaMarkup = await page.getByTestId('diorama-svg').innerHTML();
-      expect(dioramaMarkup).not.toContain('Shaman');
+      const dioramaMarkup = await diorama.innerHTML();
+      expect(dioramaMarkup).not.toContain(BRIDGE_EXPECTED.hiddenTokenLabel);
+      // Подписи токенов и зон на месте; скрытого шамана нет и среди них.
+      await expect(page.getByTestId('diorama-token-label')).toHaveCount(
+        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      );
+      const dioramaText = await diorama.textContent();
+      for (const text of BRIDGE_EXPECTED.zoneTexts) {
+        expect(dioramaText, `подпись зоны «${text}»`).toContain(text);
+      }
       // D18: имя токена читается на ТВ — не меньше 12 px по факту отрисовки.
       const label = page
         .getByTestId('diorama-token-label')
         .filter({ hasText: 'Mira Voss' });
       const labelBox = await label.boundingBox();
       expect(labelBox?.height ?? 0).toBeGreaterThanOrEqual(12);
-      // На сцене: два врага и союзник-НПС; скрытый шаман отсутствует.
-      await expect(page.getByTestId('display-stage-card')).toHaveCount(3);
-      // Harpy B — «несвязанный» токен с ручными виталиями (12/30).
-      await expect(
-        page.getByTestId('display-stage-card').filter({ hasText: 'Harpy B' }),
-      ).toContainText('12/30');
-      await expect(page.getByTestId('display-initiative')).toContainText(
-        'Round 3',
+      // На сцене: пять видимых NPC/врагов; скрытый шаман отсутствует.
+      await expect(page.getByTestId('display-stage-card')).toHaveCount(
+        BRIDGE_EXPECTED.stageCardLabels.length,
+      );
+      for (const [tokenLabel, hp] of Object.entries(BRIDGE_EXPECTED.manualHp)) {
+        await expect(
+          page
+            .getByTestId('display-stage-card')
+            .filter({ hasText: tokenLabel }),
+          `карточка «${tokenLabel}» с ручными HP`,
+        ).toContainText(hp);
+      }
+      const initiative = page.getByTestId('display-initiative');
+      await expect(initiative).toContainText(`Round ${BRIDGE_EXPECTED.round}`);
+      await expect(initiative.locator('li')).toHaveCount(
+        BRIDGE_EXPECTED.initiativeCount,
+      );
+      await expect(initiative).not.toContainText(
+        BRIDGE_EXPECTED.hiddenTokenLabel,
+      );
+      await expect(page.getByTestId('display-screen')).toContainText(
+        `Turn: ${BRIDGE_EXPECTED.turnLabel}`,
+      );
+      await expect(page.getByTestId('display-screen')).not.toContainText(
+        BRIDGE_EXPECTED.hiddenTokenLabel,
       );
       await expectNoRawI18nKeys(page, 'экран игроков (en)');
       await expectNoHorizontalOverflow(page);
@@ -102,6 +135,22 @@ test.describe('экран игроков', () => {
         'data-map-view',
         'flat',
       );
+      const flat = page.getByTestId('display-scene');
+      await expect(flat.locator('[data-token-id]')).toHaveCount(
+        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      );
+      await expect(
+        flat.locator(`[data-token-id="${BRIDGE_TOKEN_IDS.shaman}"]`),
+        'скрытый шаман не попал в плоскую карту',
+      ).toHaveCount(0);
+      await expect(
+        flat.locator('[data-testid="token-hidden-marker"]'),
+        'на ТВ нет маркера скрытого токена',
+      ).toHaveCount(0);
+      const flatText = await flat.textContent();
+      for (const text of BRIDGE_EXPECTED.zoneTexts) {
+        expect(flatText, `flat: подпись зоны «${text}»`).toContain(text);
+      }
       await screenshotPage(page, 'display-tv-flat-dark-en.png');
 
       await page.getByTestId('display-view-skew').click();
@@ -114,6 +163,16 @@ test.describe('экран игроков', () => {
         'data-map-view',
         'skew',
       );
+      await expect(flat.locator('[data-token-id]')).toHaveCount(
+        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      );
+      await expect(
+        flat.locator(`[data-token-id="${BRIDGE_TOKEN_IDS.shaman}"]`),
+        'скрытый шаман не попал в скос',
+      ).toHaveCount(0);
+      await expect(
+        flat.locator('[data-testid="token-hidden-marker"]'),
+      ).toHaveCount(0);
       await screenshotPage(page, 'display-tv-skew-dark-en.png');
 
       await page.getByTestId('display-view-diorama').click();
@@ -136,7 +195,12 @@ test.describe('экран игроков', () => {
       // RU: тёмная тема и русские подписи самого экрана.
       await page.getByRole('button', { name: 'Dark', exact: true }).click();
       await page.getByRole('button', { name: 'Screen language' }).click();
-      await expect(page.getByTestId('display-screen')).toContainText('Раунд 3');
+      await expect(page.getByTestId('display-screen')).toContainText(
+        `Раунд ${BRIDGE_EXPECTED.round}`,
+      );
+      await expect(page.getByTestId('display-screen')).not.toContainText(
+        BRIDGE_EXPECTED.hiddenTokenLabel,
+      );
       await expectNoRawI18nKeys(page, 'экран игроков (ru)');
       await screenshotPage(page, 'display-tv-dark-ru.png');
     },

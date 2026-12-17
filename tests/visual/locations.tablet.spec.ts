@@ -16,7 +16,8 @@ import {
 /**
  * Планшет (1024×768): библиотека и обзор локации — полный редактор, а не
  * read-only телефон. Проверяем двухколоночную раскладку без overflow,
- * доступные действия и расстановку стрелками; эталоны — только планшетные.
+ * выбор сцены кликом и явную кнопку «Показать», доступные действия и
+ * расстановку стрелками; эталоны — только планшетные.
  */
 test.describe('библиотека и обзор локации (планшет)', () => {
   test('tablet: библиотека, обзор и расстановка сцен', async ({
@@ -44,6 +45,14 @@ test.describe('библиотека и обзор локации (планшет
     // Обзор: карта и список рядом, действия полного редактора доступны.
     await openLocationOverview(page, 'Flooded crypt');
     await expectMapPreviewsReady(page, 2);
+    await expect(page.getByTestId('location-map')).toHaveAttribute(
+      'data-cols',
+      '48',
+    );
+    await expect(page.getByTestId('location-map')).toHaveAttribute(
+      'data-rows',
+      '32',
+    );
     await expect(
       page
         .getByTestId('location-scene-row')
@@ -60,15 +69,31 @@ test.describe('библиотека и обзор локации (планшет
     ).toEqual([]);
     await screenshotPage(page, 'locations-overview-tablet-en.png');
 
-    // Расстановка стрелками: сцена вправо на клетку, без наложений.
-    await page.getByTestId('location-edit-layout').click();
-    await expect(page.getByTestId('location-layout-hint')).toBeVisible();
+    // Клик по плитке выбирает сцену, но не переключает ТВ; «Показать» в
+    // панели выбранной сцены — явная кнопка.
     const eastRow = page
       .getByTestId('location-scene-row')
       .filter({ hasText: 'East chamber' });
     const eastTile = page.locator(
       `[data-testid="location-map-tile"][data-scene-id="${eastId}"]`,
     );
+    await eastTile.click();
+    await expect(page.getByTestId('location-selected-name')).toHaveText(
+      'East chamber',
+    );
+    await expect(page.getByTestId('overview-on-tv')).toContainText(
+      'On TV: Hall',
+    );
+    await page.getByTestId('location-selected-show').click();
+    await expect(page.getByTestId('overview-on-tv')).toContainText(
+      'On TV: East chamber',
+    );
+    await expect(eastTile).toHaveAttribute('data-active', 'true');
+    await expect(eastRow.getByTestId('location-row-on-tv')).toBeVisible();
+
+    // Расстановка стрелками: сцена вправо на клетку, без наложений.
+    await page.getByTestId('location-edit-layout').click();
+    await expect(page.getByTestId('location-layout-hint')).toBeVisible();
     await eastTile.focus();
     await page.keyboard.press('ArrowRight');
     await expect(eastRow.getByTestId('location-scene-x')).toHaveValue('17');

@@ -1,4 +1,4 @@
-import type { ScenePoint, ScenePrimitive } from './model';
+import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
 import {
@@ -10,7 +10,8 @@ import {
 /**
  * ─── LANDMARK: DIORAMA PROJECTION ─────────────────────────────────────────
  * Чистая изометрическая проекция сцены для ТВ-диорамы: фиксированная камера
- * 30°, одна высота стен (константа v1), координаты — в пикселях viewBox.
+ * 30°, одна высота стен (константа v1; экструдируются все wall-фигуры),
+ * координаты — в пикселях viewBox.
  * Вход — только `SceneRenderModel` (allowlist-вид), без чтения `SceneRecord`
  * и без состояния; рендер `DioramaSvg` только раскладывает готовые точки по
  * слоям. Детерминизм: порядок примитивов сохраняется, сортировка — по
@@ -21,11 +22,18 @@ export const DIORAMA_CELL_PX = SCENE_CELL_PX;
 const VIEW_MARGIN = DIORAMA_CELL_PX * 0.35;
 /** Запас под подпись объекта: текст может выходить за его проекцию. */
 const LABEL_MARGIN = DIORAMA_CELL_PX * 0.9;
+/** Сегментов эллипса: одна аппроксимация для пола и объёмной стены. */
 const ELLIPSE_STEPS = 48;
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
 const WALL_HEIGHT = 1;
+/**
+ * Толщина стены по умолчанию в клетках. В схеме `width` есть только у
+ * `polyline`, поэтому `wall`-rect/ellipse/polygon получают ту же толщину,
+ * что и полилиния без явного `width`.
+ */
+const DEFAULT_WALL_WIDTH = 0.24;
 const TOKEN_LABEL_FONT = DIORAMA_CELL_PX * 0.42;
 const LABEL_FONT = DIORAMA_CELL_PX * 0.3;
 const ZONE_LABEL_FONT = DIORAMA_CELL_PX * 0.26;
@@ -54,37 +62,51 @@ function projectCell(point: ScenePoint, z = 0): DioramaPoint {
   return isoProject(point.x, point.y, z);
 }
 
+function ellipseContour(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  steps: number,
+): ScenePoint[] {
+  const points: ScenePoint[] = [];
+  for (let index = 0; index < steps; index += 1) {
+    const angle = (Math.PI * 2 * index) / steps;
+    points.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
+  }
+  return points;
+}
+
+/** Мировые точки фигуры в порядке обхода; у `label` их нет. */
+function shapeContour(primitive: SceneShapePrimitive): ScenePoint[] {
+  switch (primitive.kind) {
+    case 'rect':
+      return [
+        { x: primitive.x, y: primitive.y },
+        { x: primitive.x + primitive.w, y: primitive.y },
+        { x: primitive.x + primitive.w, y: primitive.y + primitive.h },
+        { x: primitive.x, y: primitive.y + primitive.h },
+      ];
+    case 'ellipse':
+      return ellipseContour(
+        primitive.cx,
+        primitive.cy,
+        primitive.rx,
+        primitive.ry,
+        ELLIPSE_STEPS,
+      );
+    case 'polygon':
+    case 'polyline':
+      return primitive.points;
+  }
+}
+
 /** Точки пола/зоны в порядке обхода; для `label` — пусто. */
 export function dioramaPrimitivePoints(
   primitive: ScenePrimitive,
 ): DioramaPoint[] {
-  switch (primitive.kind) {
-    case 'rect':
-      return [
-        isoProject(primitive.x, primitive.y),
-        isoProject(primitive.x + primitive.w, primitive.y),
-        isoProject(primitive.x + primitive.w, primitive.y + primitive.h),
-        isoProject(primitive.x, primitive.y + primitive.h),
-      ];
-    case 'ellipse': {
-      const points: DioramaPoint[] = [];
-      for (let index = 0; index < ELLIPSE_STEPS; index += 1) {
-        const angle = (Math.PI * 2 * index) / ELLIPSE_STEPS;
-        points.push(
-          isoProject(
-            primitive.cx + primitive.rx * Math.cos(angle),
-            primitive.cy + primitive.ry * Math.sin(angle),
-          ),
-        );
-      }
-      return points;
-    }
-    case 'polygon':
-    case 'polyline':
-      return primitive.points.map((point) => projectCell(point));
-    case 'label':
-      return [];
-  }
+  if (primitive.kind === 'label') return [];
+  return shapeContour(primitive).map((point) => projectCell(point));
 }
 
 /** Сетка пола в изометрии: все линии от края до края, один path. */
@@ -232,60 +254,102 @@ function addWallCube(
   cubes.set(key, { x, y, width, opacity });
 }
 
+interface WallContour {
+  points: ScenePoint[];
+  /** Замкнутый контур: последнее ребро возвращается в первую точку. */
+  closed: boolean;
+  /** Префикс id рёбер: `s` у внешнего контура, `h<N>s` у дырки. */
+  segmentPrefix: string;
+}
+
 /**
- * Коробки стен: по призме на отрезок ломаной плюс куб в каждой вершине.
- * Кубы закрывают стыки/торцы (в т.ч. на углах) и дают детерминированные
- * объекты для сортировки; высота одна — `WALL_HEIGHT`.
+ * Контуры стены. У `polyline` — открытая ломаная; у `rect`/`ellipse`/`polygon`
+ * — замкнутый обход по рёбрам. Дырки полигона тоже обходятся замкнутыми
+ * контурами: стена идёт по всем границам фигуры, а не только по внешней,
+ * иначе «Вычесть» оставлял бы внутреннюю границу без стены.
+ */
+function wallContours(primitive: SceneShapePrimitive): WallContour[] {
+  if (primitive.kind === 'polyline') {
+    return [{ points: primitive.points, closed: false, segmentPrefix: 's' }];
+  }
+  if (primitive.kind === 'polygon') {
+    return [
+      { points: primitive.points, closed: true, segmentPrefix: 's' },
+      ...(primitive.holes ?? []).map((hole, index) => ({
+        points: hole,
+        closed: true,
+        segmentPrefix: `h${index}s`,
+      })),
+    ];
+  }
+  return [
+    { points: shapeContour(primitive), closed: true, segmentPrefix: 's' },
+  ];
+}
+
+/**
+ * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
+ * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
+ * дают детерминированные объекты для сортировки. Высота одна —
+ * `WALL_HEIGHT`, толщина — `width` полилинии или `DEFAULT_WALL_WIDTH` у
+ * фигур, которым схема `width` не даёт. Пунктир здесь не участвует: у
+ * объёмной стены нет обводки, по которой его можно провести.
  */
 function wallBoxes(scene: SceneRenderModel): WallBox[] {
   const boxes: WallBox[] = [];
   const cubes = new Map<string, WallCube>();
   for (const primitive of scene.primitives) {
-    if (primitive.kind !== 'polyline') continue;
-    if (primitive.role !== 'wall') continue;
-    const width = primitive.width ?? 0.24;
+    if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
+    const width =
+      primitive.kind === 'polyline'
+        ? (primitive.width ?? DEFAULT_WALL_WIDTH)
+        : DEFAULT_WALL_WIDTH;
     const opacity = primitive.opacity ?? 1;
-    for (const point of primitive.points) {
-      addWallCube(cubes, point.x, point.y, width, opacity);
-    }
-    for (let index = 0; index < primitive.points.length - 1; index += 1) {
-      const a = primitive.points[index];
-      const b = primitive.points[index + 1];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const length = Math.hypot(dx, dy);
-      if (length === 0) continue;
-      const ux = dx / length;
-      const uy = dy / length;
-      const vx = -uy;
-      const vy = ux;
-      const cx = (a.x + b.x) / 2;
-      const cy = (a.y + b.y) / 2;
-      const halfWidth = width / 2;
-      const halfLength = length / 2;
-      boxes.push({
-        id: `${primitive.id}:s${index}`,
-        corners: [
-          {
-            x: cx - ux * halfLength - vx * halfWidth,
-            y: cy - uy * halfLength - vy * halfWidth,
-          },
-          {
-            x: cx + ux * halfLength - vx * halfWidth,
-            y: cy + uy * halfLength - vy * halfWidth,
-          },
-          {
-            x: cx + ux * halfLength + vx * halfWidth,
-            y: cy + uy * halfLength + vy * halfWidth,
-          },
-          {
-            x: cx - ux * halfLength + vx * halfWidth,
-            y: cy - uy * halfLength + vy * halfWidth,
-          },
-        ],
-        depth: cx + cy,
-        opacity,
-      });
+    for (const contour of wallContours(primitive)) {
+      const { points, closed, segmentPrefix } = contour;
+      for (const point of points) {
+        addWallCube(cubes, point.x, point.y, width, opacity);
+      }
+      const edges = closed ? points.length : points.length - 1;
+      for (let index = 0; index < edges; index += 1) {
+        const a = points[index];
+        const b = points[(index + 1) % points.length];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const length = Math.hypot(dx, dy);
+        if (length === 0) continue;
+        const ux = dx / length;
+        const uy = dy / length;
+        const vx = -uy;
+        const vy = ux;
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const halfWidth = width / 2;
+        const halfLength = length / 2;
+        boxes.push({
+          id: `${primitive.id}:${segmentPrefix}${index}`,
+          corners: [
+            {
+              x: cx - ux * halfLength - vx * halfWidth,
+              y: cy - uy * halfLength - vy * halfWidth,
+            },
+            {
+              x: cx + ux * halfLength - vx * halfWidth,
+              y: cy + uy * halfLength - vy * halfWidth,
+            },
+            {
+              x: cx + ux * halfLength + vx * halfWidth,
+              y: cy + uy * halfLength + vy * halfWidth,
+            },
+            {
+              x: cx - ux * halfLength + vx * halfWidth,
+              y: cy - uy * halfLength + vy * halfWidth,
+            },
+          ],
+          depth: cx + cy,
+          opacity,
+        });
+      }
     }
   }
   for (const [key, cube] of cubes) {
@@ -347,10 +411,11 @@ function wallFaces(corners: ScenePoint[]): DioramaWallFace[] {
 }
 
 /**
- * Объекты диорамы в порядке отрисовки: стены (призмы+кубы) и видимые токены,
- * отсортированные по глубине x+y, при равенстве — по id (детерминизм без
- * зависимости от порядка вставки). Скрытые токены не попадают в объекты и
- * не влияют даже на кадр: allowlist-контракт не должен раскрывать их число.
+ * Объекты диорамы в порядке отрисовки: стены (призмы рёбер и кубы вершин) и
+ * видимые токены, отсортированные по глубине x+y, при равенстве — по id
+ * (детерминизм без зависимости от порядка вставки). Скрытые токены не
+ * попадают в объекты и не влияют даже на кадр: allowlist-контракт не должен
+ * раскрывать их число.
  */
 export function dioramaObjects(scene: SceneRenderModel): DioramaObject[] {
   const objects: DioramaObject[] = [];
@@ -419,8 +484,9 @@ function addPrimitiveBounds(bounds: Bounds, primitive: ScenePrimitive): void {
   // Подписи (метки и зоны) добавляет `dioramaLabels`: им нужна ширина текста,
   // а не фиксированный квадрат. Здесь только геометрия.
   if (primitive.kind === 'label') return;
-  // Полилиния-стена экструдируется: её верх и торцы добавят объекты.
-  if (primitive.role === 'wall' && primitive.kind === 'polyline') return;
+  // Все wall-фигуры экструдируются: их верх и торцы добавят объекты, а на
+  // полу стен нет, поэтому плоские точки контура в кадр не идут.
+  if (primitive.role === 'wall') return;
   for (const point of dioramaPrimitivePoints(primitive))
     addPoint(bounds, point);
   if (primitive.kind === 'polygon' && primitive.holes) {

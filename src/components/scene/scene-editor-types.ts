@@ -30,7 +30,10 @@ export const SCENE_ROLES: ScenePrimitiveRole[] = [
 
 export type { SceneSelection } from '@/lib/scene';
 
-/** Масштаб и панорама канваса редактора; запоминаются на сцену в сессии. */
+/**
+ * Масштаб и панорама канваса редактора; запоминаются на сцену в сессии и
+ * localStorage.
+ */
 export interface SceneView {
   zoom: number;
   panX: number;

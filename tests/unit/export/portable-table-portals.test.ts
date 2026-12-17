@@ -48,6 +48,8 @@ const LOCATION_A: PartyLocationRecord = {
   chapterId: CHAPTER.id,
   name: 'Зал',
   order: 0,
+  cols: 48,
+  rows: 32,
   grid: { unit: 'ft', size: 5 },
   background: 'stone-dark',
   scenes: [
@@ -212,6 +214,8 @@ function locationFixture(
     chapterRef: 'chapter1',
     name,
     order,
+    cols: 48,
+    rows: 32,
     grid: { unit: 'ft', size: 5 },
     background: 'stone-dark',
     scenes,

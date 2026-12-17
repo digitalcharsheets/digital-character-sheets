@@ -47,6 +47,7 @@ import {
 } from './scene-client';
 import { useSceneData } from './use-scene-data';
 import { useSceneShortcuts } from './use-scene-shortcuts';
+import { useSceneViews } from './use-scene-views';
 
 /**
  * ─── LANDMARK: SCENE EDITOR CONTROLLER ───────────────────────────────────
@@ -99,7 +100,7 @@ export function useSceneEditorController({
   const [sceneLoading, setSceneLoading] = useState(false);
   const [tool, setTool] = useState<SceneTool>('select');
   const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
-  const [views, setViews] = useState<Record<string, SceneView>>({});
+  const { views, restoreView, saveView, forgetView } = useSceneViews(partyId);
   const [selection, setSelection] = useState<SceneSelection>(null);
   const clipboardRef = useRef<ScenePrimitive[]>([]);
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
@@ -246,6 +247,9 @@ export function useSceneEditorController({
           setSelection(null);
           return;
         }
+        // Камеру восстанавливаем до показа сцены: иначе канвас смонтировался
+        // бы с дефолтным видом и мог зафиксировать его до прихода сохранённого.
+        restoreView(record.id);
         applyScene(record);
         resetSceneSave(record);
         // Черновик, отданный sessionStorage при размонтировании редактора
@@ -278,6 +282,7 @@ export function useSceneEditorController({
       markDirty,
       partyId,
       resetSceneSave,
+      restoreView,
       stashDraft,
       t,
       toast,
@@ -649,6 +654,7 @@ export function useSceneEditorController({
   const deleteScene = async (id: string) => {
     try {
       await deleteSceneRequest(partyId, id);
+      forgetView(id);
       if (viewerId === id) setViewerId(null);
       if (sceneRef.current?.id === id) {
         applyScene(null);
@@ -702,9 +708,9 @@ export function useSceneEditorController({
   const applyView = useCallback(
     (next: SceneView) => {
       if (!scene) return;
-      setViews((current) => ({ ...current, [scene.id]: next }));
+      saveView(scene.id, next);
     },
-    [scene],
+    [saveView, scene],
   );
 
   const zoomBy = (factor: number) => {
