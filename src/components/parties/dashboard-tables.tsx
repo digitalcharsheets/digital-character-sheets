@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 
-import { ArrowRight, Link2, PlusCircle } from 'lucide-react';
+import { ArrowRight, Link2 } from 'lucide-react';
 
 import { CreateCardTile } from '@/components/create-card-tile';
 import { Button } from '@/components/ui/button';
@@ -21,23 +21,23 @@ import type { PartyView } from '@/lib/parties/shared';
 import { newTablePath, tablesPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
+import {
+  selectDashboardTables,
+  type DashboardTableFilter,
+} from './dashboard-table-selection';
 import { JoinByCodeDialog } from './join-by-code-dialog';
 import { PartyCard } from './party-card';
 
-type RoleFilter = 'all' | 'gm' | 'player';
-
-/** Сколько карточек показывать на дашборде: остальное — в «Все столы». */
-const DASHBOARD_TABLES_LIMIT = 3;
-
 /**
  * ─── LANDMARK: DASHBOARD TABLES ─────────────────────────────────────────────
- * Секция «Мои столы» над персонажами. Карточки последних столов, фильтр
- * «Все / Веду / Играю» и две дороги в пустой стол: создать или вступить по
- * коду. Роль — членство в конкретном столе, поэтому фильтр не прячет вторую
- * дорогу и не фиксирует роль аккаунта.
+ * Секция «Мои столы» над персонажами. Три вкладки задают ровно три ячейки:
+ * последний стол и обе плитки действий, два последних своих стола и создание,
+ * два последних чужих стола и присоединение. Остальное живёт на `/tables`,
+ * куда ведёт «Все столы».
  *
- * Пустое состояние компактное: без карточек-заглушек во всю ширину, иначе
- * дашборд нового игрока состоит из двух огромных пустот.
+ * Роль — членство в конкретном столе, поэтому вкладка не фиксирует роль
+ * аккаунта. Плитки создания и входа по коду — тот же `CreateCardTile`, что и
+ * остальные действия дашборда: одинаковая рамка, высота и hover.
  */
 export function DashboardTables({
   parties,
@@ -58,22 +58,22 @@ export function DashboardTables({
   accentedSystems: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState<RoleFilter>('all');
+  const [filter, setFilter] = useState<DashboardTableFilter>('all');
   const [joinOpen, setJoinOpen] = useState(false);
 
   const gmCount = parties.filter((party) => party.role === 'gm').length;
   const playerCount = parties.length - gmCount;
-  const visible = parties.filter(
-    (party) => filter === 'all' || party.role === filter,
+  const { cards, showCreate, showJoin } = selectDashboardTables(
+    parties,
+    filter,
   );
-  const cards = visible.slice(0, DASHBOARD_TABLES_LIMIT);
-  const isEmpty = !isLoading && !loadFailed && parties.length === 0;
 
-  const filters: { id: RoleFilter; label: string; count: number }[] = [
-    { id: 'all', label: t('dashboard.filterAll'), count: parties.length },
-    { id: 'gm', label: t('dashboard.filterGm'), count: gmCount },
-    { id: 'player', label: t('dashboard.filterPlayer'), count: playerCount },
-  ];
+  const filters: { id: DashboardTableFilter; label: string; count: number }[] =
+    [
+      { id: 'all', label: t('dashboard.filterAll'), count: parties.length },
+      { id: 'gm', label: t('dashboard.filterGm'), count: gmCount },
+      { id: 'player', label: t('dashboard.filterPlayer'), count: playerCount },
+    ];
 
   return (
     <Card data-testid="dashboard-tables">
@@ -108,34 +108,6 @@ export function DashboardTables({
               <Skeleton key={index} className="h-44 w-full rounded-lg" />
             ))}
           </div>
-        ) : isEmpty ? (
-          <div
-            data-testid="tables-empty"
-            className="flex flex-col items-start gap-3"
-          >
-            <div>
-              <p className="font-medium">{t('dashboard.tablesEmptyTitle')}</p>
-              <p className="text-muted-foreground text-sm">
-                {t('dashboard.tablesEmptyDesc')}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" asChild>
-                <Link href={newTablePath()}>
-                  <PlusCircle aria-hidden className="mr-1.5 h-4 w-4" />
-                  {t('dashboard.createTableTitle')}
-                </Link>
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setJoinOpen(true)}
-              >
-                <Link2 aria-hidden className="mr-1.5 h-4 w-4" />
-                {t('dashboard.joinTitle')}
-              </Button>
-            </div>
-          </div>
         ) : (
           <>
             <div
@@ -165,6 +137,14 @@ export function DashboardTables({
                 </Button>
               ))}
             </div>
+            {parties.length === 0 && (
+              <div className="mb-4" data-testid="tables-empty">
+                <p className="font-medium">{t('dashboard.tablesEmptyTitle')}</p>
+                <p className="text-muted-foreground text-sm">
+                  {t('dashboard.tablesEmptyDesc')}
+                </p>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {cards.map((party) => (
                 <PartyCard
@@ -173,12 +153,23 @@ export function DashboardTables({
                   accent={accentedSystems.has(party.systemId)}
                 />
               ))}
-              <CreateCardTile
-                href={newTablePath()}
-                label={t('dashboard.createTableTitle')}
-                description={t('dashboard.createTableDesc')}
-                testId="create-table-tile"
-              />
+              {showCreate && (
+                <CreateCardTile
+                  href={newTablePath()}
+                  label={t('dashboard.createTableTitle')}
+                  description={t('dashboard.createTableDesc')}
+                  testId="create-table-tile"
+                />
+              )}
+              {showJoin && (
+                <CreateCardTile
+                  icon={<Link2 aria-hidden className="h-5 w-5 sm:h-8 sm:w-8" />}
+                  label={t('dashboard.joinTitle')}
+                  description={t('dashboard.joinTileDesc')}
+                  testId="join-table-tile"
+                  onClick={() => setJoinOpen(true)}
+                />
+              )}
             </div>
           </>
         )}

@@ -20,6 +20,7 @@ export const ruDashboard = {
   'dashboard.createCharacterDesc': 'Новый лист или импорт JSON',
   'dashboard.openTable': 'Открыть стол',
   'dashboard.joinTitle': 'Присоединиться по коду',
+  'dashboard.joinTileDesc': 'Введите код приглашения от мастера',
   'dashboard.joinDescription':
     'Вставьте код от мастера. Регистр, пробелы и дефисы не важны.',
   'dashboard.joinCodeLabel': 'Код приглашения',

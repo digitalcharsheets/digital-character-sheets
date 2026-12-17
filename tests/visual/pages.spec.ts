@@ -313,10 +313,8 @@ test.describe('общие страницы', () => {
       await expect(page.getByText('Lucius Varn')).toBeVisible();
 
       // Бейдж — две строки: игра (жирным) и редакция; обе из реестра и i18n.
-      // Бейдж — две строки; редакция приходит из локали плагина. Порядок
-      // карточек зависит от mtime, поэтому проверяем состав, а не позиции.
-      // Бейдж общий для карточек персонажа и стола: в секции персонажей —
-      // три листа, в секции столов — те же две игры/редакции.
+      // В «Все» на дашборде виден только последний стол, поэтому проверяем
+      // его бейдж, а остальные столы доступны на `/tables`.
       const badges = page
         .getByTestId('character-card')
         .getByTestId('edition-badge');
@@ -326,17 +324,19 @@ test.describe('общие страницы', () => {
       await expect(badges.filter({ hasText: '5th Edition' })).toHaveCount(1);
       await expect(
         page.getByTestId('party-card').getByTestId('edition-badge'),
-      ).toHaveCount(2);
+      ).toHaveCount(1);
 
       // Столы над персонажами: свой (мастер) и чужой (игрок). Фикстура
       // сеет их только с доступом к data-dir — при `--base-url` снимок
       // со столами пропускается, как админские и гостевые.
       test.skip(!getState().parties, 'столы не посеяны: нет data-dir');
-      await expect(page.getByTestId('party-card')).toHaveCount(2);
+      // «Все» — один последний стол и обе плитки действий. Остальные столы
+      // живут на `/tables` по кнопке «Все столы».
+      await expect(page.getByTestId('party-card')).toHaveCount(1);
       await expect(page.getByText('The Glass Canyon')).toBeVisible();
-      await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
-      // P0-008: у карточки «Мои столы» в шапке только «Все столы»;
-      // join остаётся в пустом состоянии и на странице «Все столы».
+      await expect(page.getByText('The Sunken Cathedral')).toHaveCount(0);
+      // В шапке секции по-прежнему только «Все столы»; вход по коду —
+      // отдельная плитка в сетке, а не кнопка заголовка.
       await expect(page.getByTestId('all-tables-link')).toBeVisible();
       await expect(page.getByTestId('dashboard-join')).toHaveCount(0);
       await expect(page.getByTestId('tables-filter-all')).toContainText(
@@ -348,13 +348,38 @@ test.describe('общие страницы', () => {
       await expect(page.getByTestId('tables-filter-player')).toContainText(
         'Playing 1',
       );
-      // Плитки «создать» — один компонент и параллельные подписи.
+      // Плитки действий — один компонент и понятные подписи.
       await expect(page.getByTestId('create-table-tile')).toContainText(
         'Create table',
+      );
+      await expect(page.getByTestId('join-table-tile')).toContainText(
+        'Join by code',
       );
       await expect(page.getByTestId('create-character-tile')).toContainText(
         'Create character',
       );
+
+      // Плитка присоединения открывает диалог ввода кода.
+      await page.getByTestId('join-table-tile').click();
+      await expect(page.getByTestId('join-by-code-dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('join-by-code-dialog')).toHaveCount(0);
+
+      // «Веду» — два последних своих стола и только создание.
+      await page.getByTestId('tables-filter-gm').click();
+      await expect(page.getByTestId('party-card')).toHaveCount(1);
+      await expect(page.getByTestId('create-table-tile')).toBeVisible();
+      await expect(page.getByTestId('join-table-tile')).toHaveCount(0);
+
+      // «Играю» — два последних чужих стола и только присоединение.
+      await page.getByTestId('tables-filter-player').click();
+      await expect(page.getByTestId('party-card')).toHaveCount(1);
+      await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
+      await expect(page.getByTestId('create-table-tile')).toHaveCount(0);
+      await expect(page.getByTestId('join-table-tile')).toBeVisible();
+
+      await page.getByTestId('tables-filter-all').click();
+      await expect(page.getByTestId('party-card')).toHaveCount(1);
 
       await expectNoRawI18nKeys(page, 'dashboard (en)');
       await screenshotPage(page, 'dashboard-en.png');
@@ -372,7 +397,8 @@ test.describe('общие страницы', () => {
         page.getByRole('heading', { name: 'Мои игры' }),
       ).toBeVisible();
 
-      // Название редакции локализовано вместе с игрой.
+      // Название редакции локализовано вместе с игрой. В «Все» показывается
+      // только последний стол; остальные — на `/tables`.
       const badges = page
         .getByTestId('character-card')
         .getByTestId('edition-badge');
@@ -382,10 +408,10 @@ test.describe('общие страницы', () => {
       await expect(badges.filter({ hasText: '5-я редакция' })).toHaveCount(1);
       await expect(
         page.getByTestId('party-card').getByTestId('edition-badge'),
-      ).toHaveCount(2);
+      ).toHaveCount(1);
 
       test.skip(!getState().parties, 'столы не посеяны: нет data-dir');
-      await expect(page.getByTestId('party-card')).toHaveCount(2);
+      await expect(page.getByTestId('party-card')).toHaveCount(1);
       await expect(page.getByTestId('tables-filter-all')).toContainText(
         'Все 2',
       );
@@ -397,6 +423,9 @@ test.describe('общие страницы', () => {
       );
       await expect(page.getByTestId('create-table-tile')).toContainText(
         'Создать стол',
+      );
+      await expect(page.getByTestId('join-table-tile')).toContainText(
+        'Присоединиться по коду',
       );
       await expect(page.getByTestId('create-character-tile')).toContainText(
         'Создать персонажа',
@@ -471,6 +500,9 @@ test.describe('общие страницы', () => {
     await page.getByTestId('welcome-dismiss').click();
     await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     await expect(page.getByTestId('dashboard-tables')).toBeVisible();
+    await expect(page.getByTestId('tables-filter-all')).toContainText('All 0');
+    await expect(page.getByTestId('create-table-tile')).toBeVisible();
+    await expect(page.getByTestId('join-table-tile')).toBeVisible();
 
     // Флаг переживает перезагрузку: экран не возвращается на каждом входе.
     await page.reload();

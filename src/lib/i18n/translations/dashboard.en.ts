@@ -20,6 +20,7 @@ export const enDashboard = {
   'dashboard.createCharacterDesc': 'A new sheet or a JSON import',
   'dashboard.openTable': 'Open table',
   'dashboard.joinTitle': 'Join by code',
+  'dashboard.joinTileDesc': 'Enter the invite code from your GM',
   'dashboard.joinDescription':
     'Paste the code from your GM. Case, spaces and dashes do not matter.',
   'dashboard.joinCodeLabel': 'Invite code',

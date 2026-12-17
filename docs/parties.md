@@ -29,7 +29,7 @@ invites, documents) is described in [api.md](api.md) and
 
 | Route | Purpose |
 | --- | --- |
-| `/` | "My Games": tables above characters, role filter, first-run tracks |
+| `/` | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks |
 | `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states |
 | `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step, browser history follows the steps, and **Back** returns to the previous step's canonical URL |
 | `/tables/[id]` | Table screen, role-aware |
@@ -188,13 +188,18 @@ two tracks instead of the dashboard: "I run a game" → `/tables/new` and "I pla
 screen stores `welcome-dismissed` in `localStorage` and shows the normal
 dashboard. The screen disappears on its own once a table or a sheet exists.
 
-The dashboard shows up to three recent tables above the character cards. The
-role filter counts "All / Running / Playing"; the cards show the edition, the
-member and character counts and the latest journal date. Those counts describe
-what the viewer can open: for a player they include only the members and sheets
-their settings expose, so the header and the roster never disagree. `lastSessionAt` comes
-from the journal, not from the table's `updatedAt`: renaming a table must not
-look like a played session.
+The dashboard shows at most three cells in the **My tables** grid. The role
+tabs slice the list: **All** — the latest table plus a create tile and a join
+tile; **Running** — the latest two tables you run plus a create tile; **Playing**
+— the latest two tables you play in plus a join tile. Everything else lives
+behind **All tables** on `/tables`. Cards and action tiles share one cell size,
+so the grid stays three columns on desktop and does not reflow by tab. The tab
+counts are "All / Running / Playing"; the cards show the edition, the member and
+character counts and the latest journal date. Those counts describe what the
+viewer can open: for a player they include only the members and sheets their
+settings expose, so the header and the roster never disagree. `lastSessionAt`
+comes from the journal, not from the table's `updatedAt`: renaming a table must
+not look like a played session.
 
 ## Invites and joining
 
