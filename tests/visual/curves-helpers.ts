@@ -5,7 +5,7 @@ import {
   CURVES_PATCH,
   CURVES_SCENE_NAME,
 } from '../support/visual-scene-curves';
-import { seedScratchParty } from './editor-helpers';
+import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
 
 /**
  * ─── LANDMARK: CURVES VISUAL HELPERS ──────────────────────────────────────
@@ -42,6 +42,17 @@ export async function seedCurves(
   );
   expect(active.status(), 'активная сцена').toBe(200);
   return { partyId: scratch.partyId, sceneId };
+}
+
+/** Открыть редактор сцены «Curves showcase» (галерея → карточка → редактор). */
+export async function openCurvesEditor(
+  page: Page,
+  partyId: string,
+): Promise<void> {
+  await openScratchScenesTab(page, partyId);
+  await page.getByTestId('scene-gallery-edit').first().click();
+  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+  await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
 
 /** Общие проверки отрисовки v7: дуги — честные `A`, пути — evenodd/слои. */

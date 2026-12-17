@@ -1,7 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
 
-import { expectCurvesRendered, seedCurves } from './curves-helpers';
-import { openScratchScenesTab } from './editor-helpers';
+import {
+  expectCurvesRendered,
+  openCurvesEditor,
+  seedCurves,
+} from './curves-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -20,10 +23,7 @@ test.describe('дуги и кубические пути (планшет)', () =
     context,
   }) => {
     const { partyId } = await seedCurves(page, context);
-    await openScratchScenesTab(page, partyId);
-    await page.getByTestId('scene-gallery-edit').first().click();
-    await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-    await expect(page.getByTestId('scene-canvas')).toBeVisible();
+    await openCurvesEditor(page, partyId);
 
     await expectCurvesRendered(page);
     await expectNoRawI18nKeys(page, 'редактор сцены с дугами (планшет)');
