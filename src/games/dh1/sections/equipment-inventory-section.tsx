@@ -179,6 +179,18 @@ const RANGED_EQUIPPED_DROP_ZONE = 'ranged-equipped-drop-zone';
 const RANGED_UNEQUIPPED_DROP_ZONE = 'ranged-unequipped-drop-zone';
 
 /**
+ * Пустая группа оружия в просмотре: нейтральная надпись вместо dashed-зоны,
+ * которая нужна только как цель броска в правке.
+ */
+function EmptyWeaponGroup({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm italic">
+      {children}
+    </p>
+  );
+}
+
+/**
  * Перестановка оружия в видимом порядке и обратно в сгруппированный массив:
  * снаряжённые сверху, затем «не экипировано». Элемент, брошенный на другую
  * группу, получает её флаг `equipped`; скрытые (свёрнутые) остаются в конце.
@@ -376,8 +388,8 @@ export function EquipmentInventorySection({
     );
 
   /**
-   * Порядок предметов — часть листа: в правке копится в черновике, в
-   * просмотре сразу уходит на сервер.
+   * Порядок предметов меняется только в правке: он копится в общем черновике
+   * секции и уходит автосохранением.
    */
   const reorderInventory = (from: number, to: number) => {
     if (readOnly) return;
@@ -767,9 +779,9 @@ export function EquipmentInventorySection({
   const unequippedRangedWeapons = (
     currentEquipment.weapons?.ranged ?? []
   ).filter((w) => w.equipped === false || w.equipped === undefined);
-  // Видимый порядок для перетаскивания: снаряжённые, затем раскрытые
-  // «не экипировано». Свёрнутая группа не даёт строк-целей, но пустая
-  // группа всё равно принимает бросок через dashed-зону.
+  // Видимый порядок для перетаскивания в правке: снаряжённые, затем
+  // раскрытые «не экипировано». Свёрнутая группа не даёт строк-целей, но
+  // пустая группа в правке всё равно принимает бросок через dashed-зону.
   const meleeWeaponsAll = currentEquipment.weapons?.melee ?? [];
   const rangedWeaponsAll = currentEquipment.weapons?.ranged ?? [];
   const meleeWeaponVisible = [
@@ -798,29 +810,31 @@ export function EquipmentInventorySection({
     ...Object.fromEntries(rangedWeaponsAll.map((w) => [w.id, w.name])),
     ...dropZoneLabels,
   };
-  // Пустая группа — dashed-зона: у неё нет карточки, на которую можно
-  // бросить, поэтому место группы регистрируется отдельной целью. Гостю
-  // зона не нужна: ручек у него нет.
-  const meleeDropZoneIds = readOnly
-    ? []
-    : [
+  // Пустая группа в правке — dashed-зона: у неё нет карточки, на которую
+  // можно бросить, поэтому место группы регистрируется отдельной целью.
+  // В просмотре и у гостя зона не нужна: ручек нет, а пустая группа
+  // показывает нейтральную надпись вместо приглашения к перетаскиванию.
+  const showWeaponDropZones = editMode && !readOnly;
+  const meleeDropZoneIds = showWeaponDropZones
+    ? [
         ...(equippedMeleeWeapons.length === 0
           ? [MELEE_EQUIPPED_DROP_ZONE]
           : []),
         ...(unequippedMeleeWeapons.length === 0
           ? [MELEE_UNEQUIPPED_DROP_ZONE]
           : []),
-      ];
-  const rangedDropZoneIds = readOnly
-    ? []
-    : [
+      ]
+    : [];
+  const rangedDropZoneIds = showWeaponDropZones
+    ? [
         ...(equippedRangedWeapons.length === 0
           ? [RANGED_EQUIPPED_DROP_ZONE]
           : []),
         ...(unequippedRangedWeapons.length === 0
           ? [RANGED_UNEQUIPPED_DROP_ZONE]
           : []),
-      ];
+      ]
+    : [];
 
   /**
    * Бросок в пустую группу: флаг `equipped` берётся у зоны, а не у соседней
@@ -1381,11 +1395,16 @@ export function EquipmentInventorySection({
                           )}
                         </SortableItem>
                       ))}
-                      {!readOnly && equippedMeleeWeapons.length === 0 && (
-                        <SortableDropZone id={MELEE_EQUIPPED_DROP_ZONE}>
-                          {t('dh1.dropWeaponHere')}
-                        </SortableDropZone>
-                      )}
+                      {equippedMeleeWeapons.length === 0 &&
+                        (showWeaponDropZones ? (
+                          <SortableDropZone id={MELEE_EQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        ) : (
+                          <EmptyWeaponGroup>
+                            {t('dh1.noWeapons')}
+                          </EmptyWeaponGroup>
+                        ))}
                     </div>
                   </div>
                   <Accordion
@@ -1692,11 +1711,16 @@ export function EquipmentInventorySection({
                           ))}
                         </div>
                       </AccordionContent>
-                      {!readOnly && unequippedMeleeWeapons.length === 0 && (
-                        <SortableDropZone id={MELEE_UNEQUIPPED_DROP_ZONE}>
-                          {t('dh1.dropWeaponHere')}
-                        </SortableDropZone>
-                      )}
+                      {unequippedMeleeWeapons.length === 0 &&
+                        (showWeaponDropZones ? (
+                          <SortableDropZone id={MELEE_UNEQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        ) : (
+                          <EmptyWeaponGroup>
+                            {t('dh1.noWeapons')}
+                          </EmptyWeaponGroup>
+                        ))}
                     </AccordionItem>
                   </Accordion>
                 </div>
@@ -2083,11 +2107,16 @@ export function EquipmentInventorySection({
                           )}
                         </SortableItem>
                       ))}
-                      {!readOnly && equippedRangedWeapons.length === 0 && (
-                        <SortableDropZone id={RANGED_EQUIPPED_DROP_ZONE}>
-                          {t('dh1.dropWeaponHere')}
-                        </SortableDropZone>
-                      )}
+                      {equippedRangedWeapons.length === 0 &&
+                        (showWeaponDropZones ? (
+                          <SortableDropZone id={RANGED_EQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        ) : (
+                          <EmptyWeaponGroup>
+                            {t('dh1.noWeapons')}
+                          </EmptyWeaponGroup>
+                        ))}
                     </div>
                   </div>
                   <Accordion
@@ -2494,11 +2523,16 @@ export function EquipmentInventorySection({
                           ))}
                         </div>
                       </AccordionContent>
-                      {!readOnly && unequippedRangedWeapons.length === 0 && (
-                        <SortableDropZone id={RANGED_UNEQUIPPED_DROP_ZONE}>
-                          {t('dh1.dropWeaponHere')}
-                        </SortableDropZone>
-                      )}
+                      {unequippedRangedWeapons.length === 0 &&
+                        (showWeaponDropZones ? (
+                          <SortableDropZone id={RANGED_UNEQUIPPED_DROP_ZONE}>
+                            {t('dh1.dropWeaponHere')}
+                          </SortableDropZone>
+                        ) : (
+                          <EmptyWeaponGroup>
+                            {t('dh1.noWeapons')}
+                          </EmptyWeaponGroup>
+                        ))}
                     </AccordionItem>
                   </Accordion>
                 </div>
@@ -2800,9 +2834,10 @@ export function EquipmentInventorySection({
                 ) : (
                   <>
                     <div className="text-muted-foreground hidden grid-cols-[minmax(0,1fr)_3rem_3.5rem_3.5rem] gap-2 px-1 text-xs md:grid">
-                      {/* Ярлык встаёт над названием: слева в строке —
-                            ячейка ручки и чекбокс «потеряно». */}
-                      <span className="pl-[52px]">{t('common.items')}</span>
+                      {/* Ярлык встаёт над названием: в просмотре ручки нет,
+                            поэтому слева в строке только чекбокс «потеряно»
+                            и его зазор. */}
+                      <span className="pl-6">{t('common.items')}</span>
                       <span className="text-right">{t('common.quantity')}</span>
                       <span className="text-right">{t('common.weight')}</span>
                       <span className="text-right">

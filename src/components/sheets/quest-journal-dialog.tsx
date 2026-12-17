@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import { arrayMove } from '@dnd-kit/sortable';
 import {
@@ -58,7 +58,7 @@ import { cn } from '@/lib/utils';
 
 import { Badge } from '../ui/badge';
 import { ScrollArea } from '../ui/scroll-area';
-import { SortableItem, SortableRows } from './sortable-rows';
+import { SortableDragScope, SortableItem, SortableRows } from './sortable-rows';
 
 interface QuestJournalSheetProps {
   character: Character;
@@ -67,6 +67,19 @@ interface QuestJournalSheetProps {
 }
 
 type FilterType = 'all' | 'active' | 'completed';
+
+/**
+ * Журнал — модальный редактор вне общего editMode (Add/Delete работают и в
+ * просмотре листа), поэтому его перестановка остаётся доступной: скоуп
+ * разрешает ручки строк внутри, не меняя правило для листа.
+ */
+function JournalSortableRows(props: ComponentProps<typeof SortableRows>) {
+  return (
+    <SortableDragScope>
+      <SortableRows {...props} />
+    </SortableDragScope>
+  );
+}
 
 export function QuestJournalSheet({
   character,
@@ -275,7 +288,7 @@ export function QuestJournalSheet({
 
             {filteredQuests.length > 0 ? (
               <Accordion type="multiple" className="w-full space-y-2">
-                <SortableRows
+                <JournalSortableRows
                   ids={filteredQuests.map((quest) => quest.id)}
                   labelById={Object.fromEntries(
                     filteredQuests.map((quest) => [quest.id, quest.title]),
@@ -630,7 +643,7 @@ export function QuestJournalSheet({
                       </SortableItem>
                     );
                   })}
-                </SortableRows>
+                </JournalSortableRows>
               </Accordion>
             ) : (
               <div className="text-muted-foreground flex flex-col items-center justify-center py-12 text-center">

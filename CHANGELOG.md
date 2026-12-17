@@ -226,6 +226,12 @@ zoom presets and scene-viewer panning (D73).
 
 ### Changed
 
+- **Sheet rows reorder only in edit mode.** `SortableRow`/`SortableItem`
+  render the grip only when the sheet is in edit mode (never in view or a
+  guest share), and `ConditionsList` drops its view-mode drag list; the quest
+  journal modal keeps reordering through a host-internal drag scope. This stops
+  accidental reordering when a phone is held in the left hand; DH1/DH2/sandbox
+  view baselines drop the handles.
 - **One surface style for flat and diorama.** `door` and `hazard` are dashed
   everywhere (including `polyline`), `wall` is solid unless the user set
   `dash`, and `decor` dashes use the `decor` colour. The TV legend now lists

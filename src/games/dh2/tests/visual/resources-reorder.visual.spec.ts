@@ -1,17 +1,22 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectViewMode,
   gameCharacterId,
+  leaveEditMode,
   openApp,
   prepare,
   sheetPath,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
  * ─── LANDMARK: CUSTOM RESOURCE ORDER ──────────────────────────────────────
- * Порядок пользовательских ресурсов — часть листа: строки переставляются
- * ручкой, как инвентарь и оружие, и новый порядок уходит в сохранение сразу,
- * без режима правки. Порядок возвращается как был: лист общий со снимками.
+ * Порядок пользовательских ресурсов — часть листа, но переставлять их можно
+ * только в правке: в просмотре ручек нет, чтобы случайное касание на
+ * телефоне не меняло порядок. В правке строки становятся полями ввода,
+ * поэтому сохранённый порядок проверяем после выхода в просмотр и
+ * перезагрузки. Порядок возвращается как был: лист общий со снимками.
  */
 
 interface ApiResource {
@@ -24,7 +29,7 @@ test.describe(
   { tag: '@plugin:dh2' },
   () => {
     test(
-      'клавиатура сохраняет порядок ресурсов',
+      'в просмотре ручек нет, клавиатура в правке сохраняет порядок ресурсов',
       { tag: ['@fast', '@desktop'] },
       async ({ page, context }) => {
         await prepare(context);
@@ -42,11 +47,19 @@ test.describe(
         ).toBeGreaterThan(1);
 
         await openApp(page, sheetPath(id));
+        await expectViewMode(page);
         const block = page.getByTestId('custom-resources');
         const rows = block.locator('[data-sortable-id]');
         await expect(rows).toHaveCount(original!.length);
         await expect(rows.first()).toContainText(original![0].description);
+        // Просмотр статичен: обёртки строк и `data-sortable-id` на месте, а
+        // ручек перетаскивания нет.
+        await expect(block.getByTestId('reorder-handle')).toHaveCount(0);
 
+        await startEditing(page);
+        await expect(block.getByTestId('reorder-handle')).toHaveCount(
+          original!.length,
+        );
         await rows.first().getByTestId('reorder-handle').focus();
         // Space — взять, стрелка — переместить, Space — отпустить (dnd-kit).
         await page.keyboard.press('Space');
@@ -80,15 +93,26 @@ test.describe(
               ?.customResources?.map((resource) => resource.id);
           })
           .toEqual(expectedIds);
+
+        // Выходим в просмотр и перезагружаем лист: порядок должен прийти с
+        // сервера, а не остаться только в черновике.
+        await leaveEditMode(page, 'save');
+        await expectViewMode(page);
+        await openApp(page, sheetPath(id));
+        await expectViewMode(page);
+        await expect(block.getByTestId('reorder-handle')).toHaveCount(0);
+        const expectedOrder = [
+          original![1],
+          original![0],
+          ...original!.slice(2),
+        ];
         await expect
           .poll(() => rows.allTextContents())
-          .toEqual([
-            expect.stringContaining(original![1].description),
-            expect.stringContaining(original![0].description),
-            ...original!
-              .slice(2)
-              .map((resource) => expect.stringContaining(resource.description)),
-          ]);
+          .toEqual(
+            expectedOrder.map((resource) =>
+              expect.stringContaining(resource.description),
+            ),
+          );
 
         const restored = await page.request.put(`/api/characters/${id}`, {
           headers: { 'If-Match': '*' },

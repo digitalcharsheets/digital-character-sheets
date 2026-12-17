@@ -97,6 +97,16 @@ converted offline by `npm run data:upgrade`. `psy.testedAgainst` deliberately
 stays one free-text line instead of the paper sheet's nine characteristic
 cells.
 
+## Editing and reordering
+
+The sheet opens in view mode; one toggle switches the whole sheet to edit mode,
+where section fields autosave as drafts. Row reordering — skills, talents,
+inventory items, weapons, custom resources and conditions — is available only
+in edit mode: in the normal view the grip handles and the weapon group drop
+zones are not rendered, and an empty weapon group shows a neutral
+"No weapons." note. The quest journal is a modal editor outside the sheet edit
+mode and keeps its drag handles in the normal view.
+
 ## Tests
 
 Unit tests live in [`tests/unit/`](tests/unit) and run from the repository root

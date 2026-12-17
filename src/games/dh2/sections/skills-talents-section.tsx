@@ -131,7 +131,9 @@ interface SkillTableProps {
  * Заметки умения — иконка у названия, а не отдельная колонка: при шести-семи
  * колонках она отнимала ширину у названия на телефоне. Характеристика —
  * своя колонка; у старых листов она читается из суффикса названия `(Инт)` и
- * помечается подсказкой, в данные при этом ничего не пишется.
+ * помечается подсказкой, в данные при этом ничего не пишется. Колонка ручки
+ * есть только в правке: в просмотре `SortableRow` не отдаёт ручку, и пустая
+ * ячейка осталась бы лишней полосой слева.
  */
 const SkillTable = ({
   skills,
@@ -148,6 +150,7 @@ const SkillTable = ({
 }: SkillTableProps) => {
   const { t } = useTranslation();
   const { readOnly } = useCharacterContext();
+  const showHandle = !readOnly && editing;
   const skillIds = skills.map((skill) => skill.id);
   const labelsById = Object.fromEntries(
     skills.map((skill) => [skill.id, resolveSkillCharacteristic(skill).name]),
@@ -176,7 +179,7 @@ const SkillTable = ({
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              {!readOnly && <TableHead className="w-8 p-0" aria-hidden />}
+              {showHandle && <TableHead className="w-8 p-0" aria-hidden />}
               <TableHead className="w-8 p-0" aria-hidden />
               <TableHead
                 className={cn('px-2 text-xs', compact && 'w-[35%] p-1')}
@@ -257,7 +260,7 @@ const SkillTable = ({
                 <SortableRow key={skill.id} id={skill.id} label={displayName}>
                   {(handle) => (
                     <>
-                      {!readOnly && (
+                      {showHandle && (
                         <TableCell className={cn('w-8 p-0 text-center')}>
                           {handle}
                         </TableCell>
@@ -594,25 +597,15 @@ export function SkillsTalentsSection({
   );
 
   /**
-   * Порядок — часть листа: в правке перестановка копится в черновике, в
-   * просмотре сразу уходит в очередь сохранений, как любая другая правка.
+   * Порядок — часть листа, но ручка перетаскивания есть только в правке:
+   * в просмотре строки статичны, поэтому перестановка копится в черновике.
    */
   const reorderSkills = (from: number, to: number) => {
-    if (editMode) {
-      updateSkills((prev) => moveItem(prev, from, to));
-      return;
-    }
-    updateCharacter(character.id, { skills: moveItem(draft.skills, from, to) });
+    updateSkills((prev) => moveItem(prev, from, to));
   };
 
   const reorderTalents = (from: number, to: number) => {
-    if (editMode) {
-      updateTalents((prev) => moveItem(prev, from, to));
-      return;
-    }
-    updateCharacter(character.id, {
-      talents: moveItem(draft.talents, from, to),
-    });
+    updateTalents((prev) => moveItem(prev, from, to));
   };
 
   const handleSkillTrainingUpdate = (
@@ -995,6 +988,9 @@ export function SkillsTalentsSection({
                         onReorder={reorderTalents}
                         layout="grid"
                       >
+                        {/* В просмотре ручка приходит null: обёртки остаются
+                            ради data-sortable-id и раскладки, а `{handle}`
+                            ничего не добавляет и не сдвигает строку. */}
                         {currentTalents.map((talent) => (
                           <SortableItem
                             key={talent.id}

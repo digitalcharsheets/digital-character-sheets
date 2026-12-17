@@ -136,6 +136,10 @@ const SkillTable = ({
   const labelsById = Object.fromEntries(
     skills.map((skill) => [skill.id, resolveSkillCharacteristic(skill).name]),
   );
+  // Ручка есть только в правке: в просмотре её нет, и отдельная колонка
+  // оставляла бы пустую полосу слева от названия. Обёртка SortableRow при
+  // этом остаётся — на data-sortable-id держатся сценарии и раскладка.
+  const showHandleColumn = editing && !readOnly;
 
   /**
    * TableCell гасит правый отступ у любой ячейки с чекбоксом (шаблон ведущей
@@ -160,7 +164,9 @@ const SkillTable = ({
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              {!readOnly && <TableHead className="w-8 p-0" aria-hidden />}
+              {showHandleColumn && (
+                <TableHead className="w-8 p-0" aria-hidden />
+              )}
               <TableHead className="w-8 p-0" aria-hidden />
               <TableHead
                 className={cn('px-2 text-xs', compact && 'w-[35%] p-1')}
@@ -241,7 +247,7 @@ const SkillTable = ({
                 <SortableRow key={skill.id} id={skill.id} label={displayName}>
                   {(handle) => (
                     <>
-                      {!readOnly && (
+                      {showHandleColumn && (
                         <TableCell className={cn('w-8 p-0 text-center')}>
                           {handle}
                         </TableCell>
@@ -548,8 +554,8 @@ export function SkillsTalentsSection({
   };
 
   /**
-   * Порядок — часть листа: в правке копится в черновике, в просмотре
-   * уходит сразу.
+   * Порядок умений и талантов меняется только в правке: он копится в
+   * черновике секции и уходит автосохранением.
    */
   const reorderSkills = (type: Skill['type']) => (from: number, to: number) => {
     withSkills((prev) => moveSkillSubset(prev, type, from, to));
@@ -1053,6 +1059,9 @@ export function SkillsTalentsSection({
                       onReorder={reorderTalents}
                       layout="grid"
                     >
+                      {/* В просмотре ручка приходит null: обёртки остаются
+                          ради data-sortable-id и раскладки, а `{handle}`
+                          ничего не добавляет и не сдвигает строку. */}
                       {currentTalents.map((talent) => (
                         <SortableItem
                           key={talent.id}

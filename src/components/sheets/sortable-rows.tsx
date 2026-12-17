@@ -38,9 +38,12 @@ import { cn } from '@/lib/utils';
  * сама секция через render-prop с готовой ручкой.
  *
  * Ручка, как у карточек персонажей: тянем за неё, а не за строку, иначе
- * выделение текста и клики по полям превращаются в drag. На десктопе она
- * проявляется по наведению/фокусу, на телефоне видна всегда — hover там нет
- * (D12).
+ * выделение текста и клики по полям превращаются в drag. Ручка появляется
+ * только в режиме правки листа: в просмотре строки статичны, иначе на
+ * телефоне левша задевает ручку краем ладони и случайно переставляет строки.
+ * Модальные редакторы (журнал заданий) живут вне общего `editMode` и
+ * оборачивают список в хостовый `SortableDragScope`, чтобы сохранить свою
+ * перестановку: плагинам этот override недоступен.
  */
 
 type SortableAttributes = ReturnType<typeof useSortable>['attributes'];
@@ -48,6 +51,21 @@ type SortableListeners = ReturnType<typeof useSortable>['listeners'];
 type ActivatorRef = ReturnType<typeof useSortable>['setActivatorNodeRef'];
 type Transform = ReturnType<typeof useSortable>['transform'];
 type Transition = ReturnType<typeof useSortable>['transition'];
+
+/**
+ * Хостовый override для модальных редакторов вроде журнала заданий: они
+ * живут вне общего `editMode`, но остаются редакторами и сохраняют ручки.
+ * Через `@/games/plugin-host` не экспортируется — плагинам недоступен.
+ */
+const SortableDragScopeContext = React.createContext(false);
+
+export function SortableDragScope({ children }: { children: React.ReactNode }) {
+  return (
+    <SortableDragScopeContext.Provider value={true}>
+      {children}
+    </SortableDragScopeContext.Provider>
+  );
+}
 
 function rowStyle(
   transform: Transform,
@@ -250,7 +268,11 @@ export function SortableRow({
     transition,
     isDragging,
   } = useSortable({ id });
-  const { readOnly } = useCharacterContext();
+  const { readOnly, editMode } = useCharacterContext();
+  const dragScope = React.useContext(SortableDragScopeContext);
+  // В гостевой ссылке порядок менять некому; в просмотре — не хотим
+  // случайных перестановок, поэтому ручки нет вовсе.
+  const showHandle = !readOnly && (editMode || dragScope);
 
   return (
     <TableRow
@@ -260,15 +282,14 @@ export function SortableRow({
       className={cn('group', className)}
     >
       {children(
-        // В гостевой ссылке порядок менять некому: ручку не показываем.
-        readOnly ? null : (
+        showHandle ? (
           <DragHandle
             label={label}
             attributes={attributes}
             listeners={listeners}
             setActivatorNodeRef={setActivatorNodeRef}
           />
-        ),
+        ) : null,
       )}
     </TableRow>
   );
@@ -297,7 +318,9 @@ export function SortableItem({
     transition,
     isDragging,
   } = useSortable({ id });
-  const { readOnly } = useCharacterContext();
+  const { readOnly, editMode } = useCharacterContext();
+  const dragScope = React.useContext(SortableDragScopeContext);
+  const showHandle = !readOnly && (editMode || dragScope);
 
   return React.createElement(
     as,
@@ -308,14 +331,14 @@ export function SortableItem({
       className: cn('group', className),
     },
     children(
-      readOnly ? null : (
+      showHandle ? (
         <DragHandle
           label={label}
           attributes={attributes}
           listeners={listeners}
           setActivatorNodeRef={setActivatorNodeRef}
         />
-      ),
+      ) : null,
     ),
   );
 }

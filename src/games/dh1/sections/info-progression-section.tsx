@@ -528,8 +528,9 @@ export const InfoSection = ({
   const commitConditions = (next: NonNullable<DH1Character['conditions']>) => {
     if (readOnly) return;
     conditionsDraft.setDraft(next);
-    // Перестановка в просмотре — быстрое действие и уходит сразу; Add из
-    // просмотра уже включил правку, а пустую строку отбросит save.
+    // Add из просмотра включает правку, но черновик этого рендера ещё видит
+    // просмотр: flush сразу отбрасывает пустую строку (save её отфильтрует).
+    // Остальные правки и перестановка идут только в editMode и копятся.
     if (!editMode) conditionsDraft.flush();
   };
 

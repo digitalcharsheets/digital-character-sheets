@@ -534,7 +534,7 @@ export const InfoSection = ({
     ],
   );
 
-  const { draft, setDraft, setPatch, flush } = useSectionDraft({
+  const { draft, setDraft, setPatch } = useSectionDraft({
     source,
     syncKey: character.id,
     save: (value) => {
@@ -692,14 +692,13 @@ export const InfoSection = ({
   };
 
   /**
-   * Состояния: поля и порядок в правке идут в черновик; в просмотре
-   * перестановка уходит сразу. Add в просмотре сначала включает правку и
-   * добавляет пустую строку, поэтому её не отправляем до заполнения.
+   * Состояния правятся и переставляются только в правке, поэтому изменения
+   * всегда идут в черновик. Add из просмотра сначала включает правку и
+   * добавляет пустую строку; её черновик отфильтрует при сохранении.
    */
   const handleConditionsChange = (next: ConditionEntry[]) => {
     if (readOnly) return;
     setDraft((prev) => ({ ...prev, conditions: next }));
-    if (!editMode && next.length === draft.conditions.length) flush();
   };
 
   return (

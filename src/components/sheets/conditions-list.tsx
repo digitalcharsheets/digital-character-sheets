@@ -90,8 +90,9 @@ export interface ConditionsListProps<
    */
   positiveKinds?: readonly string[];
   /**
-   * Добавление и правка доступны только в режиме редактирования секции;
-   * порядок строк владелец переставляет и в просмотре.
+   * Добавление, правка и перестановка доступны только в режиме
+   * редактирования секции: в просмотре строки статичны, чтобы случайное
+   * касание на телефоне не меняло порядок состояний.
    */
   editing: boolean;
   isCompactView?: boolean;
@@ -114,25 +115,23 @@ const ConditionField = ({
 );
 
 /**
- * Строка состояния в режиме просмотра. Ручку перестановки передаёт
- * `SortableItem`; гостю она не приходит, и строка остаётся прежней.
+ * Строка состояния в режиме просмотра. Перестановки здесь нет: ручка
+ * появляется только в форме правки, поэтому строка статична и у гостя,
+ * и у владельца.
  */
 const ConditionViewEntry = ({
   condition,
   positive,
   labels,
   isCompactView,
-  handle,
 }: {
   condition: ConditionEntry;
   positive: boolean;
   labels: ConditionsLabels;
   isCompactView?: boolean;
-  handle?: React.ReactNode;
 }) => (
   <>
     <div className="flex flex-wrap items-center gap-2">
-      {handle}
       <Badge variant={positive ? 'success' : 'secondary'} className="text-10px">
         {/* Незнакомый тип (лист новее нас) показываем кодом. */}
         {labels.kindLabels[condition.kind] ?? condition.kind}
@@ -165,7 +164,8 @@ const ConditionViewEntry = ({
  * степень, эффект, заметки и источник. Счётчики остаются отдельно, никаких
  * автоматических порогов и бросков нет. Компонент общий — правила редакций
  * живут в их модулях, а структура записи (`ConditionEntry`) — в
- * `@/games/shared/types`.
+ * `@/games/shared/types`. Порядок меняется только в правке: в просмотре
+ * строки статичны, чтобы касание на телефоне не переставляло состояния.
  */
 export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
   conditions,
@@ -223,26 +223,6 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
     onChange(next);
   };
 
-  /**
-   * Перестановка в просмотре идёт по видимым строкам, а `onChange` ждёт
-   * позиции в полном массиве: в редактировании там ещё живут пустые записи,
-   * которые в просмотре скрыты. Индексы переводим через id, а не арифметикой.
-   */
-  const reorderVisible = (from: number, to: number) => {
-    const fromId = visible[from]?.id;
-    const toId = visible[to]?.id;
-    if (!fromId || !toId) return;
-    const fromIndex = list.findIndex((condition) => condition.id === fromId);
-    const toIndex = list.findIndex((condition) => condition.id === toId);
-    if (fromIndex < 0 || toIndex < 0) return;
-    reorder(fromIndex, toIndex);
-  };
-
-  const visibleIds = visible.map((condition) => condition.id);
-  const visibleLabels = Object.fromEntries(
-    visible.map((condition) => [condition.id, condition.name || labels.name]),
-  );
-
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -275,7 +255,9 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
       {!editing ? (
         visible.length === 0 ? (
           <p className="text-muted-foreground text-xs">{labels.empty}</p>
-        ) : readOnly ? (
+        ) : (
+          // Просмотр без drag-обвязки: строки статичны, случайное касание
+          // на телефоне не переставляет состояния.
           <ul className="space-y-1.5">
             {visible.map((condition) => (
               <li key={condition.id} className="space-y-0.5">
@@ -288,38 +270,6 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
               </li>
             ))}
           </ul>
-        ) : (
-          // Порядок — часть листа, и он не обязан ждать режима правки:
-          // список состояний листают и во время игры.
-          <SortableRows
-            ids={visibleIds}
-            labelById={visibleLabels}
-            onReorder={reorderVisible}
-          >
-            <ul className="space-y-1.5">
-              {visible.map((condition) => (
-                <SortableItem
-                  as="li"
-                  key={condition.id}
-                  id={condition.id}
-                  label={condition.name || labels.name}
-                  className="space-y-0.5"
-                >
-                  {(handle) => (
-                    <ConditionViewEntry
-                      condition={condition}
-                      positive={
-                        positiveKinds?.includes(condition.kind) ?? false
-                      }
-                      labels={labels}
-                      isCompactView={isCompactView}
-                      handle={handle}
-                    />
-                  )}
-                </SortableItem>
-              ))}
-            </ul>
-          </SortableRows>
         )
       ) : list.length === 0 ? (
         <p className="text-muted-foreground text-xs">{labels.empty}</p>

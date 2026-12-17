@@ -55,10 +55,14 @@ The same rule covers admin summaries (the sheet label comes from the plugin's
 keyboard support, announcements and the grip handle live once in
 `src/components/sheets/sortable-rows.tsx`, and plugins receive
 `SortableRows`/`SortableRow`/`SortableItem` through `@/games/plugin-host`; the
-plugin owns only the markup of a row and the array it reorders.
+plugin owns only the markup of a row and the array it reorders. The grip is
+rendered only in the sheet edit mode (never in view or a guest share), so a
+stray touch on a phone cannot reorder rows; modal editors that stay editable
+outside the sheet switch (the quest journal) wrap their list in the
+host-internal `SortableDragScope`.
 `SortableDropZone` covers the remaining case: an empty group has no row to drop
 onto, so the group itself becomes a droppable placeholder and the plugin maps
-its id to the group flag.
+its id to the group flag; a plugin renders it only in edit mode.
 
 ### Who owns what
 

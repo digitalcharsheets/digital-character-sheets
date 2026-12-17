@@ -182,9 +182,9 @@ state from a plugin component:
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet (a modal editor, outside the sheet edit mode) |
 | `useSheetCollapse(blockId, defaultOpen?)` | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount |
-| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; **Add** works in view (the click enters edit mode and creates a draft row) as well as in edit mode; the owner can reorder rows without entering edit mode; guest shares get no drag handles or Add; labels come from the plugin dictionary, the shapes live in the edition types |
+| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; **Add** works in view (the click enters edit mode and creates a draft row) as well as in edit mode; reordering is available only in edit mode (rows are static in view); guest shares get no drag handles or Add; labels come from the plugin dictionary, the shapes live in the edition types |
 | `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind` and `direction`), deletion is delegated to the plugin callback; `direction` (`award`/`spend`) adds the soft status tint and the signed amount, rows without it stay neutral |
-| `SortableRows`, `SortableRow`, `SortableItem`, `SortableDropZone` | host drag-and-drop wrappers for sheet rows (sensors, keyboard, announcements, grip handle); the plugin owns the row markup and the array it reorders |
+| `SortableRows`, `SortableRow`, `SortableItem`, `SortableDropZone` | host drag-and-drop wrappers for sheet rows (sensors, keyboard, announcements, grip handle); the plugin owns the row markup and the array it reorders. The grip is shown only in `editMode` (never in view or a guest share); host-side modal editors that stay editable outside the sheet switch opt in internally (the quest journal) |
 
 `shareAccess` is `undefined` on the owner's sheet. On `/share/<token>` it is a
 `{ notes, sheetNotes, backstory, quests }` object; the server has already

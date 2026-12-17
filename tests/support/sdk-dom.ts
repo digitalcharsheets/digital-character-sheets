@@ -21,10 +21,10 @@ import type { CharacterContextType } from '@/context/characters/context';
  * компонента, а ESLint запрещает передавать его пропом. Хелпер возвращает
  * пропсы с детьми, не нарушая ни то, ни другое.
  */
-export function withChildren<P extends object>(
+export function withChildren<P extends object, C = ReactNode>(
   props: P,
-  children: ReactNode,
-): P & { children: ReactNode } {
+  children: C,
+): P & { children: C } {
   return { ...props, children };
 }
 

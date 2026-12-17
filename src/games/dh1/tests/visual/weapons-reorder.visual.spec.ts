@@ -11,10 +11,14 @@ import {
 
 /**
  * ─── LANDMARK: WEAPON ORDER ────────────────────────────────────────────────
- * Оружие переставляется перетаскиванием. Снаряжённые и «Не экипировано» —
- * один видимый список: бросок на элемент другой группы переносит оружие туда
- * и меняет флаг «Снаряжено» (решение владельца). Кнопка «Добавить оружие»
- * в правке стоит над списком, а не под ним.
+ * Оружие переставляется перетаскиванием в режиме правки. Снаряжённые и
+ * «Не экипировано» — один видимый список: бросок на элемент другой группы
+ * переносит оружие туда и меняет флаг «Снаряжено» (решение владельца).
+ * Кнопка «Добавить оружие» стоит над списком, а не под ним.
+ *
+ * В просмотре ручек и dashed-зон нет: пустая группа показывает нейтральную
+ * надпись, а не приглашение перетащить. Зоны броска появляются только после
+ * входа в правку.
  *
  * Порядок и флаги возвращаются как были: лист общий с другими снимками.
  */
@@ -47,6 +51,8 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
       await expectViewMode(page);
 
       const ranged = page.locator('[data-testid="ranged-weapons"]');
+      // В просмотре ручек нет: перестановка доступна только в правке.
+      await expect(ranged.getByTestId('reorder-handle')).toHaveCount(0);
       await page.getByTestId('unequipped-ranged-trigger').click();
 
       const cards = ranged.locator('[data-sortable-id]');
@@ -135,13 +141,27 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
       ).toHaveLength(0);
 
       await openApp(page, sheetPath(id));
+      await expectViewMode(page);
+      const equipment = page.locator('#equipment-section');
       const melee = page.locator('[data-testid="melee-weapons"]');
       const card = melee.locator(`[data-sortable-id="${equippedWeapon!.id}"]`);
       const unequippedZone = melee.locator(
         '[data-drop-zone-id="melee-unequipped-drop-zone"]',
       );
 
-      // Пустая группа показывает dashed-зону: она и есть цель броска.
+      // В просмотре ручек и dashed-зон нет: пустая группа показывает
+      // нейтральную надпись вместо приглашения к перетаскиванию.
+      await expect(equipment.getByTestId('reorder-handle')).toHaveCount(0);
+      await expect(equipment.getByTestId('drop-zone')).toHaveCount(0);
+      await expect(unequippedZone).toHaveCount(0);
+      await expect(
+        melee.getByText('No weapons.', { exact: true }),
+      ).toBeVisible();
+
+      // Правка возвращает ручки и dashed-зону пустой группы: она и есть цель
+      // броска.
+      await startEditing(page);
+      await expect(card.getByTestId('reorder-handle')).toBeVisible();
       await expect(unequippedZone).toBeVisible();
       await card.getByTestId('reorder-handle').focus();
       await page.keyboard.press('Space');
@@ -180,9 +200,13 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
       await expect(
         melee.getByTestId('unequipped-melee-trigger'),
       ).toHaveAttribute('aria-expanded', 'true');
+      await page.waitForTimeout(300);
 
       // Теперь снаряжённая группа пуста: бросаем карточку обратно вверх,
-      // на её dashed-зону.
+      // на её dashed-зону. Обратный бросок в верхнюю зону проверяем
+      // указателем: в правке карточка выше, и клавиатурный coordinate getter
+      // dnd-kit не доводит фокус до зоны над высокой карточкой; клавиатурный
+      // бросок в пустую группу ниже уже проверен выше.
       const equippedZone = melee.locator(
         '[data-drop-zone-id="melee-equipped-drop-zone"]',
       );
@@ -191,18 +215,34 @@ test.describe('оружие dh1', { tag: '@plugin:dh1' }, () => {
         `[data-sortable-id="${equippedWeapon!.id}"]`,
       );
       await expect(unequippedCard).toBeVisible();
-      await unequippedCard.getByTestId('reorder-handle').focus();
-      await page.keyboard.press('Space');
-      await page.waitForTimeout(150);
-      await page.keyboard.press('ArrowUp');
-      await page.waitForTimeout(150);
+      const handle = unequippedCard.getByTestId('reorder-handle');
+      const handleBox = await handle.boundingBox();
+      const zoneBox = await equippedZone.boundingBox();
+      expect(handleBox, 'ручка карточки видна').not.toBeNull();
+      expect(zoneBox, 'зона снаряжённой группы видна').not.toBeNull();
       const equipped = page.waitForResponse(
         (response) =>
           response.url().includes(`/api/characters/${id}`) &&
           response.request().method() === 'PUT' &&
           response.status() === 200,
       );
-      await page.keyboard.press('Space');
+      await page.mouse.move(
+        handleBox!.x + handleBox!.width / 2,
+        handleBox!.y + handleBox!.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        handleBox!.x + handleBox!.width / 2,
+        handleBox!.y + handleBox!.height / 2 - 20,
+        { steps: 5 },
+      );
+      await page.mouse.move(
+        zoneBox!.x + zoneBox!.width / 2,
+        zoneBox!.y + zoneBox!.height / 2,
+        { steps: 10 },
+      );
+      await page.waitForTimeout(200);
+      await page.mouse.up();
       await equipped;
 
       await expect

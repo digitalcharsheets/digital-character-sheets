@@ -153,8 +153,9 @@ export function CustomResourceCounter({
   };
 
   /**
-   * Порядок ресурсов — часть листа: в правке он копится в черновике, в
-   * просмотре сразу уходит в очередь сохранений.
+   * Порядок ресурсов — часть листа, но ручка перетаскивания есть только в
+   * правке: в просмотре строки статичны, поэтому перестановка копится в
+   * черновике.
    */
   const reorderResources = (from: number, to: number) => {
     updateResources((resources) => moveItem(resources, from, to));

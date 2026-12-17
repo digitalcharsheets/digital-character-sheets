@@ -442,10 +442,11 @@ test.describe(
 
 /**
  * ─── LANDMARK: UNIFIED EDIT MODE ───────────────────────────────────────────
- * Единый режим правки DH2: просмотр без карандашей и полей ввода, один
- * тумблер, вход открывает все секции; автосохранение идёт по паузе, а выход
- * с неотправленным черновиком спрашивает «Сохранить / Не сохранять /
- * Остаться». Эталонов у сценариев нет — проверки ассертами.
+ * Единый режим правки DH2: просмотр без карандашей, полей ввода, ручек
+ * перетаскивания и drop-зон, один тумблер, вход открывает все секции;
+ * автосохранение идёт по паузе, а выход с неотправленным черновиком
+ * спрашивает «Сохранить / Не сохранять / Остаться». Эталонов у сценариев
+ * нет — проверки ассертами.
  */
 test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }, () => {
   test(
@@ -456,6 +457,9 @@ test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }
       await openApp(page, sheetPath(gameCharacterId('dh2')));
 
       await expectViewMode(page);
+      // В просмотре ручек перетаскивания и drop-зон нет: строки статичны.
+      await expect(page.getByTestId('reorder-handle')).toHaveCount(0);
+      await expect(page.getByTestId('drop-zone')).toHaveCount(0);
       const toggle = editModeToggle(page);
       await expect(toggle).toHaveCount(1);
       await expect(toggle).toHaveAttribute('aria-label', 'Edit');
@@ -513,6 +517,9 @@ test.describe('единый режим правки DH2', { tag: '@plugin:dh2' }
       await expect(
         info.getByRole('button', { name: 'Add condition' }),
       ).toBeVisible();
+      // В правке ручки и drop-зоны пустых групп оружия на месте.
+      await expect(page.getByTestId('reorder-handle').first()).toBeVisible();
+      await expect(page.getByTestId('drop-zone').first()).toBeVisible();
 
       await leaveEditMode(page, 'save');
       await expectViewMode(page);

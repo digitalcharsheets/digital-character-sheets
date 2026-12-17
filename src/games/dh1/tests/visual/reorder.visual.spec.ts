@@ -2,11 +2,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import {
+  expectViewMode,
   gameCharacterId,
   openApp,
   openDialog,
   prepare,
   sheetPath,
+  startEditing,
 } from '../../../../../tests/visual/helpers';
 
 /**
@@ -16,6 +18,11 @@ import {
  * не нужно: все три способа идут через один activator-элемент и один
  * `onDragEnd` — клавиатура доказывает, что порядок действительно меняется и
  * уходит в сохранение.
+ *
+ * Ручка появляется только в режиме правки: сначала проверяем, что в
+ * просмотре её нет, затем входим в правку и переставляем. Журнал заданий —
+ * модальный редактор вне общего editMode, поэтому его перестановка остаётся
+ * доступной и в просмотре.
  *
  * Порядок возвращается как был: аккаунт воркера общий с остальными снимками.
  */
@@ -70,16 +77,29 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       const original = await readSheet(page, id);
 
       await openApp(page, sheetPath(id));
+      await expectViewMode(page);
       const table = page.locator('#skills-section table').first();
-      const names = table.locator('tbody tr td:nth-child(3) p');
+
+      // В просмотре ручки нет, и колонка под неё не рендерится: название
+      // идёт сразу после колонки заметок, без пустой полосы слева.
+      await expect(table.getByTestId('reorder-handle')).toHaveCount(0);
+      await expect(table.locator('thead th').nth(1)).toHaveText('Name');
+      const names = table.locator(
+        'tbody tr[data-sortable-id] td:nth-child(2) p',
+      );
       const before = await names.allTextContents();
       expect(
         before.length,
         'в фикстуре несколько базовых навыков',
       ).toBeGreaterThan(1);
 
+      // Ручки появляются только в правке; drag идёт через общий activator.
+      await startEditing(page);
+      await expect(table.getByTestId('reorder-handle')).toHaveCount(
+        before.length,
+      );
       const handle = table
-        .locator('tbody tr')
+        .locator('tbody tr[data-sortable-id]')
         .first()
         .getByTestId('reorder-handle');
       await expect(handle).toHaveAttribute('aria-label', /.+/);
@@ -99,16 +119,19 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       await page.keyboard.press('Space');
       await saved;
 
+      // В правке строки — поля, поэтому порядок сверяем после перезагрузки:
+      // она возвращает просмотр и заодно подтверждает сохранение.
       const expected = [before[1], before[0], ...before.slice(2)];
-      await expect.poll(() => names.allTextContents()).toEqual(expected);
-
       await page.reload();
       await page.waitForLoadState('networkidle');
       await expect
         .poll(() =>
-          table.locator('tbody tr td:nth-child(3) p').allTextContents(),
+          table
+            .locator('tbody tr[data-sortable-id] td:nth-child(2) p')
+            .allTextContents(),
         )
         .toEqual(expected);
+      await expect(table.getByTestId('reorder-handle')).toHaveCount(0);
 
       // Ручки — кнопки с именем: axe не должен видеть новых serious/critical.
       const results = await new AxeBuilder({ page })
@@ -152,9 +175,13 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       ).toBeGreaterThan(1);
 
       await openApp(page, sheetPath(id));
+      await expectViewMode(page);
 
-      const rows = page.locator('#inventory-section [data-sortable-id]');
+      const inventory = page.locator('#inventory-section');
+      const rows = inventory.locator('[data-sortable-id]');
       await expect(rows).toHaveCount(original.inventory!.length);
+      // В просмотре ручек нет: перестановка доступна только в правке.
+      await expect(inventory.getByTestId('reorder-handle')).toHaveCount(0);
       const before = await rows.evaluateAll((nodes) =>
         nodes.map(
           (node) =>
@@ -162,6 +189,11 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
         ),
       );
 
+      // В правке строки становятся формами с ручкой; порядок тот же.
+      await startEditing(page);
+      await expect(inventory.getByTestId('reorder-handle')).toHaveCount(
+        original.inventory!.length,
+      );
       const handle = rows.first().getByTestId('reorder-handle');
       await handle.focus();
       await page.keyboard.press('Space');
@@ -178,18 +210,8 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       await page.keyboard.press('Space');
       await saved;
 
+      // Перезагрузка возвращает просмотр: сверяем порядок и отсутствие ручек.
       const expected = [before[1], before[0], ...before.slice(2)];
-      await expect
-        .poll(() =>
-          rows.evaluateAll((nodes) =>
-            nodes.map(
-              (node) =>
-                node.querySelector('.font-medium')?.textContent?.trim() ?? '',
-            ),
-          ),
-        )
-        .toEqual(expected);
-
       await page.reload();
       await page.waitForLoadState('networkidle');
       await expect
@@ -204,6 +226,9 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
             ),
         )
         .toEqual(expected);
+      await expect(
+        page.locator('#inventory-section').getByTestId('reorder-handle'),
+      ).toHaveCount(0);
 
       const restored = await page.request.put(`/api/characters/${id}`, {
         headers: { 'If-Match': '*' },
@@ -252,6 +277,9 @@ test.describe('перестановка строк листа dh1', { tag: '@plu
       expect(seededResponse.status(), 'подготовка журнала').toBe(200);
 
       await openApp(page, sheetPath(id));
+      // Журнал — модальный редактор вне общего editMode: лист остаётся в
+      // просмотре, но ручка и перестановка в диалоге сохраняются.
+      await expectViewMode(page);
       const dialog = await openDialog(page, 'Quest Journal', false);
       const items = dialog.locator('[data-sortable-id]');
       await expect(items).toHaveCount(seeded.length);

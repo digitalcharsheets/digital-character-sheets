@@ -9,6 +9,19 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- Sheet rows — skills, talents, weapons, inventory, custom resources and
+  conditions — can be reordered only in edit mode: the grip handles and weapon
+  group drop zones are hidden in the normal view, and the conditions list has
+  no drag wrapper outside edit mode, so a stray touch on a phone no longer
+  rearranges the sheet. Empty weapon groups in the normal view show a neutral
+  «No weapons.» / «Нет оружия.» note (`dh2.noWeapons`) instead of a dashed drop
+  zone, and the inventory item header no longer reserves a column for the
+  absent handle. Edit-mode layout is unchanged.
+
 ## [1.34.0] - 2026-12-14
 
 ### Changed

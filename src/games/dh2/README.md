@@ -116,6 +116,15 @@ Both creation forms require only the character name. Home world, career or
 background/role, divination and the rest may stay empty and be chosen later on
 the sheet while the creation field is still empty.
 
+## Editing and reordering
+
+The sheet opens in view mode; one toggle switches the whole sheet to edit mode,
+where section fields autosave as drafts. Row reordering — skills, talents,
+weapons, inventory, custom resources and conditions — is available only in edit
+mode: in the normal view the grip handles and the weapon group drop zones are
+not rendered, and an empty weapon group shows a neutral "No weapons." note (RU:
+«Нет оружия.»). A stray touch on a phone therefore cannot rearrange the sheet.
+
 ## Tests
 
 Unit tests live in [`tests/unit/`](tests/unit) and run from the repository root
@@ -137,8 +146,10 @@ topic, not by plugin id:
   `display-conditions.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`,
   `i18n-labels.test.ts`, `ru-labels.test.ts`;
-- SDK 2.0 edit mode — `section-sdk.test.ts` (static section conformance) and
-  `sdk-render.test.ts` (jsdom + RTL behaviour of a section).
+- SDK 2.0 edit mode — `section-sdk.test.ts` (static section conformance),
+  `sdk-render.test.ts` (jsdom + RTL behaviour of a section) and
+  `section-drag.test.ts` (grip handles and weapon drop zones only in edit
+  mode).
 
 The plugin has no `legacy-import` and no runtime migration tests: the baseline
 format is v9 with `migrations: []`, and old files are converted by
