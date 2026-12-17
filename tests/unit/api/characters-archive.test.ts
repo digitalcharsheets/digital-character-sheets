@@ -121,6 +121,22 @@ describe('архив и корзина через API', () => {
     const archiveBody = await archive.json();
     expect(archiveBody.archive).toHaveLength(1);
     expect(archiveBody.trash).toHaveLength(0);
+    // Подпись карточки приходит из плагинного слота CardSummary: без неё
+    // архивная карточка потеряла бы строку, которая есть на главной.
+    const enSummary = archiveBody.archive[0].cardSummary?.text;
+    expect(enSummary).toBeTruthy();
+
+    const ruList = await archiveList(
+      req('http://localhost/api/characters/archive', 'GET', {
+        ...headers,
+        cookie: `${headers.cookie}; dcs_language=ru`,
+      }),
+    );
+    const ruSummary = (await ruList.json()).archive[0].cardSummary?.text;
+    expect(ruSummary).toBeTruthy();
+    expect(ruSummary, 'язык запроса доходит до подписи карточки').not.toBe(
+      enSummary,
+    );
 
     const restored = await unarchiveCharacter(
       req(`${url}/archive`, 'DELETE', headers),
@@ -150,6 +166,7 @@ describe('архив и корзина через API', () => {
     const afterClearBody = await afterClear.json();
     expect(afterClearBody.archive).toHaveLength(0);
     expect(afterClearBody.trash).toHaveLength(1);
+    expect(afterClearBody.trash[0].cardSummary?.text).toBeTruthy();
   });
 
   it('возвращает из корзины и очищает её', async () => {

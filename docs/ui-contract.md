@@ -101,8 +101,10 @@ either the default surface or it does not exist.
 shell (`src/components/entity-card.tsx`): the frame, surface, accent,
 drag-handle, corner action, overlay link and the badge/title/description/footer
 slots live there, while each card keeps its own role, edition, counts and
-actions. Archive and trash entries use the same shell with `surface="muted"`,
-so the card layout is not re-implemented per list.
+actions. The visual body of a character card is `CharacterCardView`; the
+dashboard wrapper and the archive/trash entries both use it, and tables reuse
+`PartyCard` itself. Archive and trash cards therefore keep the main-screen
+look with `surface="muted"`; the layout is not re-implemented per list.
 
 ## Status families
 

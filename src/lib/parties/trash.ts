@@ -37,6 +37,10 @@ export interface PartyTrashEntry {
   name: string;
   deletedAt: string;
   expiresAt: string;
+  /** Данные для карточки `PartyCard`; старые записи без party.json дают null/0. */
+  systemId: string | null;
+  memberCount: number;
+  grantCount: number;
 }
 
 interface TrashCandidate {
@@ -65,13 +69,34 @@ async function readCandidates(ownerUid: string): Promise<TrashCandidate[]> {
     if (!meta || meta.kind !== 'party') continue;
     if (meta.ownerUid !== ownerUid) continue;
     if (isTrashExpired(meta)) continue;
+    // Карточка стола показывает редакцию и счётчики; в корзине их нет в
+    // meta.json, поэтому читаем тот же party.json, что лежит в тени. Битый
+    // или старый файл не должен прятать запись: поля просто остаются пустыми.
+    let card: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(
+        await fs.readFile(path.join(dir, 'party.json'), 'utf8'),
+      ) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        card = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Тень без party.json всё равно показываем: восстановление решает владелец.
+    }
     candidates.push({
       dir,
       entry: {
         partyId: meta.partyId,
-        name: meta.name ?? meta.partyId,
+        name:
+          meta.name ??
+          (typeof card.name === 'string' && card.name.trim()
+            ? card.name
+            : meta.partyId),
         deletedAt: meta.deletedAt,
         expiresAt: meta.expiresAt,
+        systemId: typeof card.systemId === 'string' ? card.systemId : null,
+        memberCount: Array.isArray(card.members) ? card.members.length : 0,
+        grantCount: Array.isArray(card.grants) ? card.grants.length : 0,
       },
     });
   }

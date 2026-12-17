@@ -77,6 +77,9 @@ describe('/api/parties/trash', () => {
     expect(body.parties[0]).toMatchObject({
       partyId: party.id,
       name: party.name,
+      systemId: party.systemId,
+      memberCount: party.members.length,
+      grantCount: party.grants.length,
     });
     expect(body.parties[0].expiresAt).toBeTruthy();
     expect(body.retentionDays).toBe(14);

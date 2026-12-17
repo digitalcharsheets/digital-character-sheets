@@ -15,6 +15,10 @@ export interface PartyTrashEntry {
   name: string;
   deletedAt: string;
   expiresAt: string;
+  /** Данные для той же `PartyCard`, что на главной. */
+  systemId: string | null;
+  memberCount: number;
+  grantCount: number;
 }
 
 export interface ArchiveTablesState {
@@ -63,7 +67,11 @@ export function useArchiveTables(): ArchiveTablesState {
       parties.parties.filter((party) => !removedPartyIds.includes(party.id)),
     [parties.parties, removedPartyIds],
   );
-  const { accentedSystems, accentCss } = usePartyAccent(archivedParties);
+  const accentEntries = useMemo(
+    () => [...archivedParties, ...partyTrash],
+    [archivedParties, partyTrash],
+  );
+  const { accentedSystems, accentCss } = usePartyAccent(accentEntries);
 
   const removeParty = (id: string) => {
     setRemovedPartyIds((previous) =>

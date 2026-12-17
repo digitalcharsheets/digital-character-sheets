@@ -8,13 +8,14 @@ import type { SystemId } from '@/games/types';
 import { useEditionThemeFlags } from '@/hooks/use-edition-theme';
 import { useUISettings } from '@/hooks/use-ui-settings';
 import { gameAccentCss } from '@/lib/game-theme';
-import type { PartyView } from '@/lib/parties/shared';
 
 /**
  * ─── LANDMARK: PARTY ACCENT ─────────────────────────────────────────────────
- * Акцент редакции для карточек столов собирается на странице, как у карточек
- * персонажей на `/`: один `<style>` c `--card-accent` на системы видимых
- * столов плюс набор систем, которым можно ставить `data-card-accent`.
+ * Акцент редакции для карточек столов и листов собирается на странице: один
+ * `<style>` c `--card-accent` на системы видимых карточек плюс набор систем,
+ * которым можно ставить `data-card-accent`. Хук принимает любые записи с
+ * `systemId` — стол, архивный лист или корзина, — поэтому архиву не нужна
+ * вторая копия правила.
  *
  * Условие включения одно и то же на `/tables` и `/archive`: флаги редакций
  * загружены, игрок включил оформление игр в настройках, админ не включил
@@ -29,8 +30,12 @@ export interface PartyAccentState {
   accentCss: string;
 }
 
+export interface PartyAccentEntry {
+  systemId?: string | null;
+}
+
 export function usePartyAccent(
-  parties: readonly PartyView[],
+  entries: readonly PartyAccentEntry[],
 ): PartyAccentState {
   const themeFlags = useEditionThemeFlags();
   const { gameThemeEnabled } = useUISettings();
@@ -38,26 +43,29 @@ export function usePartyAccent(
   const accentedSystems = useMemo(() => {
     const accented = new Set<string>();
     if (!themeFlags || !gameThemeEnabled) return accented;
-    for (const party of parties) {
-      if (!themeFlags[party.systemId]) accented.add(party.systemId);
+    for (const entry of entries) {
+      if (entry.systemId && !themeFlags[entry.systemId]) {
+        accented.add(entry.systemId);
+      }
     }
     return accented;
-  }, [parties, themeFlags, gameThemeEnabled]);
+  }, [entries, themeFlags, gameThemeEnabled]);
 
   const accentCss = useMemo(() => {
     if (!themeFlags || !gameThemeEnabled) return '';
     const seen = new Set<string>();
     let css = '';
-    for (const party of parties) {
-      if (seen.has(party.systemId) || themeFlags[party.systemId]) continue;
-      seen.add(party.systemId);
+    for (const entry of entries) {
+      const systemId = entry.systemId;
+      if (!systemId || seen.has(systemId) || themeFlags[systemId]) continue;
+      seen.add(systemId);
       css += gameAccentCss(
-        party.systemId,
-        getPluginManifest(party.systemId as SystemId)?.ui?.theme,
+        systemId,
+        getPluginManifest(systemId as SystemId)?.ui?.theme,
       );
     }
     return css;
-  }, [parties, themeFlags, gameThemeEnabled]);
+  }, [entries, themeFlags, gameThemeEnabled]);
 
   return { accentedSystems, accentCss };
 }

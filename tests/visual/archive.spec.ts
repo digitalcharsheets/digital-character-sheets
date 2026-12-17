@@ -49,7 +49,7 @@ test.describe('архив и корзина', () => {
       await prepare(context);
       const account = await registerAccount(page, 'archive', 'archive');
       const { archivedId, deletedId } = await seedArchive(page);
-      await createTrashedParty(page, 'Trashed Table');
+      const trashedPartyId = await createTrashedParty(page, 'Trashed Table');
 
       await signInViaUI(page, account);
       await openApp(page, '/archive');
@@ -58,11 +58,25 @@ test.describe('архив и корзина', () => {
       await expect(
         page.getByTestId(`archive-item-${archivedId}`),
       ).toBeVisible();
+      // Архивная карточка листа — та же CharacterCard-вью, что на главной:
+      // с бейджем редакции, а не отдельной упрощённой строкой.
+      await expect(
+        page
+          .getByTestId(`archive-item-${archivedId}`)
+          .getByTestId('edition-badge'),
+      ).toBeVisible();
       await expectNoRawI18nKeys(page, 'архив (en)');
       await screenshotPage(page, 'archive-desktop-en.png');
 
       await page.getByTestId('trash-tab').click();
       await expect(page.getByTestId(`archive-item-${deletedId}`)).toBeVisible();
+      // Стол в корзине — тот же PartyCard, что в архиве и на главной.
+      const trashedTable = page.getByTestId(
+        `archive-party-trash-${trashedPartyId}`,
+      );
+      await expect(trashedTable).toBeVisible();
+      await expect(trashedTable.getByTestId('party-card')).toBeVisible();
+      await expect(trashedTable.getByTestId('edition-badge')).toBeVisible();
       await expectNoRawI18nKeys(page, 'корзина (en)');
       await screenshotPage(page, 'archive-trash-desktop-en.png');
     },

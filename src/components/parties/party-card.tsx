@@ -13,11 +13,23 @@ import { useTranslation } from '@/context/language-context';
 import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import type { PartyView } from '@/lib/parties/shared';
+import type { PartyRole } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 import { formatPartyArchivedDate, formatPartySessionDate } from './format';
+
+/** Поля стола, которых достаточно карточке; полный `PartyView` ей не нужен. */
+export interface PartyCardData {
+  id: string;
+  name: string;
+  systemId: string;
+  role: PartyRole;
+  archivedAt: string | null;
+  memberCount: number;
+  grantCount: number;
+  lastSessionAt: string | null;
+}
 
 /**
  * ─── LANDMARK: PARTY CARD ───────────────────────────────────────────────────
@@ -42,6 +54,8 @@ import { formatPartyArchivedDate, formatPartySessionDate } from './format';
  * не рабочий, и подсвечивать его как активный нельзя. Признак архива берём из
  * `party.archivedAt` — сервер отдаёт его в `PartyView`; дата архивации
  * заменяет строку последней сессии, которая в архиве ничего не значит.
+ * В корзине карточка та же, но `showLink` выключен (стола по адресу нет), а
+ * `extraBadge`/`statusLine` показывают состояние и даты хранения.
  */
 export function PartyCard({
   party,
@@ -49,8 +63,11 @@ export function PartyCard({
   accent = false,
   surface = 'raised',
   showOpenHint = true,
+  extraBadge,
+  statusLine,
+  showLink = true,
 }: {
-  party: PartyView;
+  party: PartyCardData;
   /** Действия карточки (приглашение, восстановление, удаление). */
   actions?: ReactNode;
   /**
@@ -71,6 +88,12 @@ export function PartyCard({
    * заблуждение — карточка ведёт в режим только для чтения.
    */
   showOpenHint?: boolean;
+  /** Дополнительный бейдж состояния (например, «В корзине»). */
+  extraBadge?: ReactNode;
+  /** Заменяет строку «архив/последняя сессия» (даты корзины). */
+  statusLine?: ReactNode;
+  /** Ссылка на стол; в корзине выключается — стола по адресу уже нет. */
+  showLink?: boolean;
 }) {
   const { t, tUnsafe, tPlural, language } = useTranslation();
   const manifest = getPluginManifest(party.systemId);
@@ -101,11 +124,13 @@ export function PartyCard({
         'focus-within:ring-ring focus-within:ring-2',
       )}
       overlay={
-        <Link
-          href={tablePath(party.id)}
-          aria-label={`${t('dashboard.openTable')}: ${party.name}`}
-          className="absolute inset-0 rounded-lg focus-visible:outline-none"
-        />
+        showLink ? (
+          <Link
+            href={tablePath(party.id)}
+            aria-label={`${t('dashboard.openTable')}: ${party.name}`}
+            className="absolute inset-0 rounded-lg focus-visible:outline-none"
+          />
+        ) : undefined
       }
       badges={
         <>
@@ -116,12 +141,14 @@ export function PartyCard({
           {party.archivedAt && (
             <Badge variant="secondary">{t('parties.archived')}</Badge>
           )}
+          {extraBadge}
         </>
       }
       title={party.name}
       titleClassName="mt-3"
       footerClassName={cn(
-        'items-end gap-2 pt-3 pointer-events-none',
+        'items-end gap-2 pt-3',
+        showLink && 'pointer-events-none',
         showOpenHint ? 'justify-between' : 'justify-end',
       )}
       footer={
@@ -159,7 +186,9 @@ export function PartyCard({
         {tPlural('parties.memberCount', party.memberCount)} ·{' '}
         {tPlural('parties.characterCount', party.grantCount)}
       </p>
-      {party.archivedAt ? (
+      {statusLine ? (
+        <p className="text-muted-foreground mt-1 text-sm">{statusLine}</p>
+      ) : party.archivedAt ? (
         <p
           className="text-muted-foreground mt-1 text-sm"
           data-testid="party-archived-at"

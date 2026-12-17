@@ -279,12 +279,33 @@ export const tablesSchemas = {
   },
   PartyTrashEntry: {
     type: 'object',
-    required: ['partyId', 'name', 'deletedAt', 'expiresAt'],
+    required: [
+      'partyId',
+      'name',
+      'deletedAt',
+      'expiresAt',
+      'systemId',
+      'memberCount',
+      'grantCount',
+    ],
     properties: {
       partyId: { type: 'string' },
       name: { type: 'string' },
       deletedAt: { type: 'string', format: 'date-time' },
       expiresAt: { type: 'string', format: 'date-time' },
+      systemId: {
+        type: 'string',
+        nullable: true,
+        description: 'Edition of the trashed party, for the reused PartyCard.',
+      },
+      memberCount: {
+        type: 'integer',
+        description: 'Members in the trashed party.json; zero if unreadable.',
+      },
+      grantCount: {
+        type: 'integer',
+        description: 'Grants in the trashed party.json; zero if unreadable.',
+      },
     },
     additionalProperties: false,
   },

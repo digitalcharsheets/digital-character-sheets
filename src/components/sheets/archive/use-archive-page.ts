@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { usePartyAccent } from '@/hooks/use-party-accent';
 import { useToast } from '@/hooks/use-toast';
 import { currentPathname, loginPath } from '@/lib/routes';
 
@@ -34,6 +35,9 @@ export interface ArchivePageState {
   error: string;
   /** Листы текущей вкладки: архив или корзина. */
   items: ArchiveEntry[];
+  /** Системы листов, которым разрешён акцент редакции. */
+  accentedSystems: ReadonlySet<string>;
+  accentCss: string;
   busyId: string | null;
   selectTab: (next: Tab) => void;
   restore: (entry: ArchiveEntry) => Promise<void>;
@@ -96,6 +100,7 @@ export function useArchivePage(): ArchivePageState {
 
   const items: ArchiveEntry[] =
     tab === 'trash' ? (data?.trash ?? []) : (data?.archive ?? []);
+  const { accentedSystems, accentCss } = usePartyAccent(items);
 
   const removeFromList = (id: string) => {
     setData((previous) => {
@@ -247,6 +252,8 @@ export function useArchivePage(): ArchivePageState {
     loading,
     error,
     items,
+    accentedSystems,
+    accentCss,
     busyId,
     selectTab,
     restore,

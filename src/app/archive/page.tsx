@@ -45,6 +45,8 @@ export default function ArchivePage() {
     tab,
     data,
     items,
+    accentedSystems: characterAccentedSystems,
+    accentCss: characterAccentCss,
     loading,
     error,
     busyId,
@@ -98,7 +100,11 @@ export default function ArchivePage() {
   return (
     <AppFrame width="wide" header={{}}>
       <div className="mx-auto max-w-4xl space-y-4" data-testid="archive-page">
-        {accentCss ? <style>{accentCss}</style> : null}
+        {accentCss || characterAccentCss ? (
+          <style>
+            {[accentCss, characterAccentCss].filter(Boolean).join('\n')}
+          </style>
+        ) : null}
         <PageHeader
           title={t('common.archiveTitle')}
           description={t('common.archiveDescription')}
@@ -146,6 +152,7 @@ export default function ArchivePage() {
             tab="archive"
             items={items}
             busyId={busyId}
+            accentedSystems={characterAccentedSystems}
             onRestore={restore}
             onTrash={trash}
             onPurge={purge}
@@ -157,6 +164,7 @@ export default function ArchivePage() {
                 tab="trash"
                 items={items}
                 busyId={busyId}
+                accentedSystems={characterAccentedSystems}
                 onRestore={restore}
                 onTrash={trash}
                 onPurge={purge}
@@ -165,6 +173,7 @@ export default function ArchivePage() {
             {partyTrash.length > 0 && (
               <ArchivePartyTrashCard
                 entries={partyTrash}
+                accentedSystems={accentedSystems}
                 busyId={busyTrashPartyId}
                 onRestore={restoreTrashParty}
                 onPurge={purgeTrashParty}

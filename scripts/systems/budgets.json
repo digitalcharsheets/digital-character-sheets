@@ -40,6 +40,12 @@
       "max": 1055,
       "reason": "существующий размер; файл только уменьшается",
       "removeBy": "волна 4 — отдельный split по решению владельца"
+    },
+    {
+      "path": "src/lib/openapi/characters.ts",
+      "max": 820,
+      "reason": "OpenAPI персонажей вырос до 819 строк при добавлении cardSummary для архива/корзины; файл только уменьшается, split — отдельной задачей",
+      "removeBy": "волна 4 — split OpenAPI characters (characters/tables)"
     }
   ]
 }

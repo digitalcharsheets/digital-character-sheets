@@ -231,7 +231,7 @@ export const charactersPaths = {
       operationId: 'listArchive',
       summary: 'List archived and deleted sheets',
       description:
-        'Returns summaries for both tabs of `/archive`: `archive` (manual) and `trash` (deleted, with `deletedAt`/`expiresAt`). Expired trash entries are cleaned lazily at most once an hour.',
+        'Returns summaries for both tabs of `/archive`: `archive` (manual) and `trash` (deleted, with `deletedAt`/`expiresAt`). Each entry carries `cardSummary` — the localized subtitle from the plugin `CardSummary` slot, computed for the request language, so archive cards keep the dashboard look. Expired trash entries are cleaned lazily at most once an hour.',
       responses: {
         200: jsonResponse('Archive and trash summaries.', {
           type: 'object',
@@ -665,6 +665,36 @@ export const charactersSchemas = {
         format: 'date-time',
         nullable: true,
         description: 'File mtime; null if it could not be read.',
+      },
+      archivedAt: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Archive timestamp; present in the archive list.',
+      },
+      deletedAt: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Trash deletion timestamp; present in the trash list.',
+      },
+      expiresAt: {
+        type: 'string',
+        format: 'date-time',
+        description: 'Trash retention deadline; present in the trash list.',
+      },
+      cardSummary: {
+        type: 'object',
+        nullable: true,
+        description:
+          'Localized card subtitle built by the plugin `CardSummary` slot; present in the archive/trash lists of `GET /api/characters/archive` so the card matches the dashboard.',
+        required: ['text'],
+        properties: {
+          text: { type: 'string' },
+          badgeVariant: {
+            type: 'string',
+            enum: ['default', 'secondary', 'outline', 'destructive'],
+          },
+        },
+        additionalProperties: false,
       },
     },
     additionalProperties: false,

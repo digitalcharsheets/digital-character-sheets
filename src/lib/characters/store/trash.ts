@@ -20,10 +20,15 @@ import {
   isTrashExpired,
   readTrashMeta,
 } from '@/lib/trash';
+import type { Character } from '@/lib/types';
 
 import type { CharacterSummary, TrashedCharacterSummary } from '../shared';
 import { listJsonFileNames, removeSheetBackup } from './internal';
-import { invalidateCharacterList, readFileSummary } from './read';
+import {
+  invalidateCharacterList,
+  readCharacterFile,
+  readFileSummary,
+} from './read';
 import { resetWriteSeqGuard } from './write';
 
 /** Внешние ссылки на удалённый лист снимает владелец данных (столы, админка). */
@@ -171,6 +176,33 @@ export async function listTrashedCharacters(
   return entries
     .filter((entry): entry is TrashedCharacterSummary => !!entry)
     .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+}
+
+/**
+ * Полный лист из корзины — только для вычисления подписи карточки в списке
+ * архива. Просроченная запись не читается: её срок уже истёк, и показывать
+ * её в UI нельзя.
+ */
+export async function getTrashedCharacterFromServer(
+  userId: string,
+  characterId: string,
+  now: number = Date.now(),
+): Promise<Character | null> {
+  const file = getTrashFile(userId, characterId);
+  if (!file) return null;
+  const metaFile = getTrashMetaFile(userId, characterId);
+  if (!metaFile) return null;
+  let meta = await readTrashMeta(metaFile);
+  if (!meta || meta.kind !== 'character') {
+    try {
+      const stat = await fs.stat(file);
+      meta = createCharacterTrashMeta(characterId, stat.mtimeMs);
+    } catch {
+      return null;
+    }
+  }
+  if (isTrashExpired(meta, now)) return null;
+  return readCharacterFile(userId, file, characterId);
 }
 
 /** Вернуть лист из корзины. Просроченная запись не восстанавливается. */

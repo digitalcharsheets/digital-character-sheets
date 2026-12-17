@@ -131,7 +131,7 @@ export const tablesPaths = {
       operationId: 'listPartyTrash',
       summary: "List the owner's trashed parties",
       description:
-        "Returns only the caller's own deleted parties (`ownerUid` in the trash metadata) that have not expired. The retention window is 14 days; expired entries are removed by the lazy trash cleanup.",
+        "Returns only the caller's own deleted parties (`ownerUid` in the trash metadata) that have not expired. Each entry carries `deletedAt`/`expiresAt` plus `systemId`, `memberCount` and `grantCount` read from the trashed `party.json`, so the Trash tab can reuse the full `PartyCard`. The retention window is 14 days; expired entries are removed by the lazy trash cleanup.",
       responses: {
         200: jsonResponse('Trashed parties.', ref('PartyTrashListResponse')),
         401: { $ref: '#/components/responses/Unauthorized' },

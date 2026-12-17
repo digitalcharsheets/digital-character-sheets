@@ -16,6 +16,7 @@ export function ArchiveCharacterPanel({
   tab,
   items,
   busyId,
+  accentedSystems,
   onRestore,
   onTrash,
   onPurge,
@@ -23,6 +24,8 @@ export function ArchiveCharacterPanel({
   tab: CharacterTab;
   items: ArchiveEntry[];
   busyId: string | null;
+  /** Системы листов, которым разрешён акцент редакции. */
+  accentedSystems: ReadonlySet<string>;
   onRestore: (entry: ArchiveEntry) => Promise<void>;
   onTrash: (entry: ArchiveEntry) => Promise<void>;
   onPurge: (entry: ArchiveEntry) => Promise<void>;
@@ -65,6 +68,9 @@ export function ArchiveCharacterPanel({
               entry={entry}
               tab={tab}
               busy={busyId === entry.id}
+              accent={
+                entry.systemId ? accentedSystems.has(entry.systemId) : false
+              }
               onRestore={onRestore}
               onTrash={onTrash}
               onPurge={onPurge}

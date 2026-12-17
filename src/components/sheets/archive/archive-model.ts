@@ -7,6 +7,8 @@
  * deep link. Неизвестное значение трактуем как «Персонажи»: старая или битая
  * ссылка не должна открывать пустую страницу.
  */
+import type { CardBadgeVariant } from '@/games/types';
+
 export interface ArchiveEntry {
   id: string;
   name: string;
@@ -15,6 +17,11 @@ export interface ArchiveEntry {
   archivedAt?: string;
   deletedAt?: string;
   expiresAt?: string;
+  /** Локализованная подпись карточки из слота плагина `CardSummary`. */
+  cardSummary?: {
+    text: string;
+    badgeVariant?: CardBadgeVariant;
+  } | null;
 }
 
 export interface ArchiveResponse {
