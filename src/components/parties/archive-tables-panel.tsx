@@ -2,8 +2,13 @@
 
 import Link from 'next/link';
 
-import { ArchiveRestore, Eye, Loader2, Trash2 } from 'lucide-react';
+import { Eye, Loader2 } from 'lucide-react';
 
+import {
+  ArchiveCardActions,
+  ArchiveDangerButton,
+  ArchiveRestoreButton,
+} from '@/components/archive/archive-card-actions';
 import { ArchiveRuleNote } from '@/components/archive/archive-rule-note';
 import { ArchiveSection } from '@/components/archive/archive-section';
 import { Button } from '@/components/ui/button';
@@ -93,43 +98,27 @@ export function ArchiveTablesPanel({
                   showOpenHint={false}
                   actions={
                     isOwner ? (
-                      <div className="flex w-full flex-col items-stretch gap-2">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => void onRestore(party)}
-                            disabled={busyPartyId === party.id}
-                            data-testid={`archive-table-restore-${party.id}`}
-                          >
-                            <ArchiveRestore
-                              aria-hidden
-                              className="mr-2 h-4 w-4"
-                            />
-                            {t('common.restore')}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onTrashRequest(party)}
-                            disabled={busyPartyId === party.id}
-                            data-testid={`archive-table-trash-${party.id}`}
-                          >
-                            <Trash2 aria-hidden className="mr-2 h-4 w-4" />
-                            {t('common.moveToTrash')}
-                          </Button>
-                        </div>
-                        <span className="text-muted-foreground text-10px text-right">
-                          {t('common.archiveTableOwnerOnly')}
-                        </span>
-                      </div>
+                      <ArchiveCardActions>
+                        <ArchiveRestoreButton
+                          kind="archive"
+                          label={t('common.restore')}
+                          onClick={() => void onRestore(party)}
+                          disabled={busyPartyId === party.id}
+                          testId={`archive-table-restore-${party.id}`}
+                        />
+                        <ArchiveDangerButton
+                          title={t('common.moveToTrash')}
+                          onClick={() => onTrashRequest(party)}
+                          disabled={busyPartyId === party.id}
+                          testId={`archive-table-trash-${party.id}`}
+                        />
+                      </ArchiveCardActions>
                     ) : (
                       <div className="flex w-full flex-col items-stretch gap-2">
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <ArchiveCardActions>
                           <Button
                             type="button"
-                            size="sm"
+                            size="touch"
                             variant="outline"
                             asChild
                           >
@@ -141,7 +130,7 @@ export function ArchiveTablesPanel({
                               {t('common.archiveTableOpenReadOnly')}
                             </Link>
                           </Button>
-                        </div>
+                        </ArchiveCardActions>
                         <span className="text-muted-foreground text-10px text-right">
                           {t('common.archiveTablePlayerRestore')}
                         </span>

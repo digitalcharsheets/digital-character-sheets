@@ -294,7 +294,6 @@ test.describe('архив: вкладка «Столы»', () => {
       await expect(
         ownerCard.getByTestId(`archive-table-trash-${parties!.archivedGmId}`),
       ).toBeVisible();
-      await expect(ownerCard).toContainText('Owner only');
       await expect(ownerCard).toContainText('GM');
       await expect(ownerCard).toContainText('12 days ago');
 

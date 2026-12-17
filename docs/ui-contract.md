@@ -105,6 +105,10 @@ actions. The visual body of a character card is `CharacterCardView`; the
 dashboard wrapper and the archive/trash entries both use it, and tables reuse
 `PartyCard` itself. Archive and trash cards therefore keep the main-screen
 look with `surface="muted"`; the layout is not re-implemented per list.
+Owner actions in both tabs use `ArchiveCardActions`
+(`src/components/archive/archive-card-actions.tsx`): the same right-aligned
+restore button and destructive icon in the same sizes, for sheets and tables
+alike.
 
 ## Status families
 

@@ -27,6 +27,7 @@ export function DeleteCharacterDialog({
   size = 'icon',
   triggerVariant = 'destructive',
   triggerLabel,
+  triggerTitle,
 }: {
   name: string;
   onDelete: () => void;
@@ -43,6 +44,8 @@ export function DeleteCharacterDialog({
    * триггер-кнопкой с подтверждением.
    */
   triggerLabel?: string;
+  /** Подпись кнопки/подсказки без текста в самой кнопке. */
+  triggerTitle?: string;
 }) {
   const { t } = useTranslation();
 
@@ -56,8 +59,8 @@ export function DeleteCharacterDialog({
             'shrink-0',
             triggerVariant === 'ghost' && 'text-destructive-soft-foreground',
           )}
-          title={triggerLabel ?? t('common.delete')}
-          aria-label={triggerLabel ?? t('common.delete')}
+          title={triggerTitle ?? triggerLabel ?? t('common.delete')}
+          aria-label={triggerTitle ?? triggerLabel ?? t('common.delete')}
           data-testid="delete-character"
         >
           <Trash2

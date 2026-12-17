@@ -93,7 +93,6 @@ export const ruCommon = {
   'common.archiveTableDeleted': 'Стол удалён в корзину',
   'common.archiveTableDeleteFailed': 'Не удалось переместить стол в корзину.',
   'common.archiveTableOpenReadOnly': 'Открыть только чтение',
-  'common.archiveTableOwnerOnly': 'только владелец',
   'common.archiveTablePlayerRestore': 'восстановит мастер',
   'common.partyArchivedAt': 'архивирован {date}',
   'common.noteTabMain': 'Основные',

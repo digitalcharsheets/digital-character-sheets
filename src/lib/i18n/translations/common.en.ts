@@ -94,7 +94,6 @@ export const enCommon = {
   'common.archiveTableDeleted': 'Table moved to trash',
   'common.archiveTableDeleteFailed': 'Could not move the table to the trash.',
   'common.archiveTableOpenReadOnly': 'Open read-only',
-  'common.archiveTableOwnerOnly': 'Owner only',
   'common.archiveTablePlayerRestore': 'The GM restores this table',
   'common.partyArchivedAt': 'Archived {date}',
   'common.noteTabMain': 'Main',

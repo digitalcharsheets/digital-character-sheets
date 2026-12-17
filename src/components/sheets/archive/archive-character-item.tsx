@@ -1,16 +1,15 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
-
 import {
-  CharacterCardView,
-  type CharacterCardLayout,
-} from '@/components/characters/character-card-view';
+  ArchiveCardActions,
+  ArchiveDangerButton,
+  ArchiveRestoreButton,
+} from '@/components/archive/archive-card-actions';
+import { CharacterCardView } from '@/components/characters/character-card-view';
 import { DeleteCharacterDialog } from '@/components/characters/delete-character-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import { cn, formatDateMedium } from '@/lib/utils';
+import { formatDateMedium } from '@/lib/utils';
 
 import { type ArchiveEntry, type CharacterTab } from './archive-model';
 
@@ -41,54 +40,32 @@ export function ArchiveCharacterItem({
 }) {
   const { t, language } = useTranslation();
 
-  const renderActions = ({ isPhoneView, isDense }: CharacterCardLayout) => {
-    const primarySize = isPhoneView ? 'touch' : isDense ? 'dense' : 'default';
-    const iconSize = isPhoneView
-      ? 'touch-icon'
-      : isDense
-        ? 'dense-icon'
-        : 'icon';
-
-    return (
-      <>
-        <Button
-          type="button"
-          size={primarySize}
-          className={
-            isPhoneView
-              ? 'min-w-0 flex-1 px-3'
-              : cn('w-full text-xs sm:text-sm', isDense && 'px-2')
-          }
-          onClick={() => void onRestore(entry)}
+  const actions = (
+    <ArchiveCardActions>
+      <ArchiveRestoreButton
+        kind={tab === 'archive' ? 'archive' : 'trash'}
+        label={t('common.restore')}
+        onClick={() => void onRestore(entry)}
+        disabled={busy}
+        testId={`restore-${entry.id}`}
+      />
+      {tab === 'trash' ? (
+        <ArchiveDangerButton
+          title={t('common.deleteForever')}
+          onClick={() => void onPurge(entry)}
           disabled={busy}
-          data-testid={`restore-${entry.id}`}
-        >
-          {t('common.restore')}
-        </Button>
-        {tab === 'trash' ? (
-          <Button
-            type="button"
-            variant="destructive"
-            size={iconSize}
-            className="shrink-0"
-            onClick={() => void onPurge(entry)}
-            disabled={busy}
-            title={t('common.deleteForever')}
-            aria-label={t('common.deleteForever')}
-            data-testid={`purge-${entry.id}`}
-          >
-            <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-          </Button>
-        ) : (
-          <DeleteCharacterDialog
-            name={entry.name}
-            onDelete={() => void onTrash(entry)}
-            size={iconSize}
-          />
-        )}
-      </>
-    );
-  };
+          testId={`purge-${entry.id}`}
+        />
+      ) : (
+        <DeleteCharacterDialog
+          name={entry.name}
+          onDelete={() => void onTrash(entry)}
+          size="touch-icon"
+          triggerTitle={t('common.moveToTrash')}
+        />
+      )}
+    </ArchiveCardActions>
+  );
 
   return (
     <CharacterCardView
@@ -99,7 +76,7 @@ export function ArchiveCharacterItem({
       badgeVariant={entry.cardSummary?.badgeVariant}
       accent={accent}
       surface="muted"
-      actions={renderActions}
+      actions={actions}
       extraBadge={
         <Badge variant="secondary">
           {tab === 'archive'

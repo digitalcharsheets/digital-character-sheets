@@ -1,10 +1,12 @@
 'use client';
 
-import { Trash2, Undo2 } from 'lucide-react';
-
+import {
+  ArchiveCardActions,
+  ArchiveDangerButton,
+  ArchiveRestoreButton,
+} from '@/components/archive/archive-card-actions';
 import { ArchiveSection } from '@/components/archive/archive-section';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { formatDateMedium } from '@/lib/utils';
 
@@ -78,30 +80,21 @@ export function ArchivePartyTrashCard({
                   </>
                 }
                 actions={
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
+                  <ArchiveCardActions>
+                    <ArchiveRestoreButton
+                      kind="trash"
+                      label={t('common.restore')}
                       onClick={() => void onRestore(entry)}
                       disabled={busyId === entry.partyId}
-                      data-testid={`archive-party-trash-restore-${entry.partyId}`}
-                    >
-                      <Undo2 aria-hidden className="mr-2 h-4 w-4" />
-                      {t('common.restore')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="icon-md"
+                      testId={`archive-party-trash-restore-${entry.partyId}`}
+                    />
+                    <ArchiveDangerButton
+                      title={t('common.deleteForever')}
                       onClick={() => void onPurge(entry)}
                       disabled={busyId === entry.partyId}
-                      title={t('common.deleteForever')}
-                      aria-label={t('common.deleteForever')}
-                      data-testid={`archive-party-trash-purge-${entry.partyId}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                      testId={`archive-party-trash-purge-${entry.partyId}`}
+                    />
+                  </ArchiveCardActions>
                 }
               />
             </div>
