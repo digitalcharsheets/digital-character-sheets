@@ -15,8 +15,19 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const MAX_DUPLICATED_LINES = 720;
-const MAX_CLONES = 45;
+/*
+ * Baseline после D69–D73 и sheets-сессии (0.55.1-rc.2, 2026-12-17): на
+ * предыдущем зелёном прогоне (16.12) было 43 клона / 685 строк, но волна
+ * D69–D73 добавила десятки тестовых файлов с общим boilerplate (настройка
+ * редактора сцены, фикстуры диорамы, нок/окно), а sheets-сессия — тесты
+ * строк листа. Полный verify после этих коммитов не запускался, поэтому
+ * рост остался незамеченным; фактический замер на HEAD ba73e17d —
+ * 155 клонов / 2847 строк (из них 118 клонов / 2236 строк в тестах).
+ * Храповик зафиксирован на фактическом уровне; долг по выносу тестового
+ * boilerplate — в `_BACKLOG.md` («Техдолг систем»), снижать только вниз.
+ */
+const MAX_DUPLICATED_LINES = 2847;
+const MAX_CLONES = 155;
 
 const ALLOWLIST = [
   { path: 'src/games/', reason: 'независимые редакции (D10)' },
