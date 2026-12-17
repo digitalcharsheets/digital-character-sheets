@@ -25,9 +25,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
  * 155 клонов / 2847 строк (из них 118 клонов / 2236 строк в тестах).
  * Храповик зафиксирован на фактическом уровне; долг по выносу тестового
  * boilerplate — в `_BACKLOG.md` («Техдолг систем»), снижать только вниз.
+ * После волны scene v7 (D74a) тестовые фикстуры вынесены в `tests/support/*`,
+ * и замер снизился до 118 клонов / 2259 строк (из них 40 — старые файлы вне
+ * scene); потолок опущен до фактического.
  */
-const MAX_DUPLICATED_LINES = 2847;
-const MAX_CLONES = 155;
+const MAX_DUPLICATED_LINES = 2259;
+const MAX_CLONES = 118;
 
 const ALLOWLIST = [
   { path: 'src/games/', reason: 'независимые редакции (D10)' },
