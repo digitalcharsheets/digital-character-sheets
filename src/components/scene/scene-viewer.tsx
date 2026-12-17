@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 import { Maximize2, Minus, Pencil, Plus, X } from 'lucide-react';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
+import { canvasMetrics } from '@/components/scene/scene-canvas-math';
+import { zoomView } from '@/components/scene/scene-canvas-view';
 import {
   SCENE_VIEW_DEFAULT,
   SCENE_ZOOM_MAX,
@@ -30,10 +32,10 @@ const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просм
 /**
  * ─── LANDMARK: SCENE VIEWER ───────────────────────────────────────────────
  * Полноэкранный read-only просмотр сцены: только карта, зум (кнопки и
- * колесо) и «вписать». Инструменты и панели свойств сюда не попадают —
- * редактирование живёт в отдельном полноэкранном редакторе; у мастера в
- * шапке есть кнопка перехода в него. Esc/крестик закрывают и возвращают
- * фокус на карточку.
+ * колесо), панорама перетаскиванием и «вписать». Инструменты и панели
+ * свойств сюда не попадают — редактирование живёт в отдельном полноэкранном
+ * редакторе; у мастера в шапке есть кнопка перехода в него. Esc/крестик
+ * закрывают и возвращают фокус на карточку.
  */
 export function SceneViewer({
   scene,
@@ -63,6 +65,8 @@ export function SceneViewer({
   const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // Рамка канваса: по её метрикам кнопки зума поджимают панораму, как колесо.
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
 
   useEffect(() => {
@@ -102,13 +106,17 @@ export function SceneViewer({
   }, [onClose]);
 
   const zoomBy = (factor: number) =>
-    setView((current) => ({
-      ...current,
-      zoom: Math.min(
-        SCENE_ZOOM_MAX,
-        Math.max(SCENE_ZOOM_MIN, current.zoom * factor),
+    setView((current) =>
+      zoomView(
+        current,
+        Math.min(
+          SCENE_ZOOM_MAX,
+          Math.max(SCENE_ZOOM_MIN, current.zoom * factor),
+        ),
+        canvasMetrics(frameRef.current, scene.grid),
+        scene.grid,
       ),
-    }));
+    );
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
@@ -157,6 +165,7 @@ export function SceneViewer({
 
       <div className="flex min-h-0 flex-1 items-center justify-center p-4 md:p-6">
         <div
+          ref={frameRef}
           className="relative max-h-full w-full overflow-hidden rounded-xl shadow-2xl"
           style={{
             aspectRatio: `${scene.grid.cols} / ${scene.grid.rows}`,
@@ -172,6 +181,7 @@ export function SceneViewer({
             view={view}
             readOnly
             wheelZoom
+            panOnDrag
             onChange={() => undefined}
             onSelect={() => undefined}
             onViewChange={setView}

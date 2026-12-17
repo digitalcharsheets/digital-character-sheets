@@ -3,6 +3,10 @@ import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  SCENE_ZOOM_MAX,
+  SCENE_ZOOM_MIN,
+} from '@/components/scene/scene-editor-types';
+import {
   addPrimitive,
   addToken,
   makeRect,
@@ -120,6 +124,8 @@ describe('опции новых объектов', () => {
       tokenKind: 'enemy',
       tokenSize: 1,
       curveClosed: true,
+      knifeMode: 'split',
+      knifeWindowSize: 1,
     });
     act(() => {
       result.current.setLabelSize(0.75);
@@ -127,6 +133,8 @@ describe('опции новых объектов', () => {
       result.current.setTokenKind('pc');
       result.current.setTokenSize(2);
       result.current.setCurveClosed(false);
+      result.current.setKnifeMode('window');
+      result.current.setKnifeWindowSize(3);
       result.current.setTool('label');
     });
     expect(result.current).toMatchObject({
@@ -135,6 +143,8 @@ describe('опции новых объектов', () => {
       tokenKind: 'pc',
       tokenSize: 2,
       curveClosed: false,
+      knifeMode: 'window',
+      knifeWindowSize: 3,
       tool: 'label',
     });
     // Переключение инструмента не сбрасывает выбранные опции.
@@ -145,6 +155,8 @@ describe('опции новых объектов', () => {
       labelSize: 0.75,
       labelOpacity: 0.5,
       curveClosed: false,
+      knifeMode: 'window',
+      knifeWindowSize: 3,
     });
     act(() => result.current.setTool('curve'));
     expect(result.current.tool).toBe('curve');
@@ -162,6 +174,32 @@ describe('камера', () => {
     expect(result.current.view).toMatchObject({ zoom: 2, panX: 40, panY: -20 });
     act(() => result.current.resetView());
     expect(result.current.view).toEqual({ zoom: 1, panX: 0, panY: 0 });
+  });
+
+  it('zoomTo выставляет пресет масштаба, центрирует карту и держит границы', async () => {
+    putScene(mixedScene());
+    mockApi();
+    const { result } = await renderController();
+    act(() => result.current.applyView({ zoom: 2, panX: 40, panY: -20 }));
+
+    act(() => result.current.zoomTo(150));
+    expect(result.current.view).toEqual({ zoom: 1.5, panX: 0, panY: 0 });
+    act(() => result.current.zoomTo(25));
+    expect(result.current.view).toEqual({ zoom: 0.25, panX: 0, panY: 0 });
+    act(() => result.current.zoomTo(50));
+    expect(result.current.view).toEqual({ zoom: 0.5, panX: 0, panY: 0 });
+    act(() => result.current.zoomTo(200));
+    expect(result.current.view).toEqual({ zoom: 2, panX: 0, panY: 0 });
+
+    // Вне диапазона пресет поджимается к SCENE_ZOOM_MIN/MAX.
+    act(() => result.current.zoomTo(1000));
+    expect(result.current.view.zoom).toBe(SCENE_ZOOM_MAX);
+    act(() => result.current.zoomTo(1));
+    expect(result.current.view).toEqual({
+      zoom: SCENE_ZOOM_MIN,
+      panX: 0,
+      panY: 0,
+    });
   });
 });
 

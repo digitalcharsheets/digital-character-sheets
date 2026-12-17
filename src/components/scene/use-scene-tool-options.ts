@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 
-import type { SceneTokenKind, SceneTokenSize } from '@/lib/scene';
+import type { KnifeWindowSize } from '@/components/scene/scene-editor-types';
+import type { KnifeMode, SceneTokenKind, SceneTokenSize } from '@/lib/scene';
 
 export interface SceneToolOptions {
   /** Размер текста новой метки: 0.5…3, по умолчанию 1. */
@@ -20,13 +21,19 @@ export interface SceneToolOptions {
   /** Замкнут ли контур новой кривой; по умолчанию да. */
   curveClosed: boolean;
   setCurveClosed: (closed: boolean) => void;
+  /** Режим ножа: разрез геометрии или проём в стене; по умолчанию разрез. */
+  knifeMode: KnifeMode;
+  setKnifeMode: (mode: KnifeMode) => void;
+  /** Ширина проёма в клетках для режима «Окно»; по умолчанию 1. */
+  knifeWindowSize: KnifeWindowSize;
+  setKnifeWindowSize: (size: KnifeWindowSize) => void;
 }
 
 /**
  * Опции создания новых меток, токенов и кривой из второй строки тулбара.
  * Живут в контроллере, а не в канвасе: переключение инструмента не сбрасывает
- * выбранный размер/вид/замкнутость, а клик по карте читает их в момент
- * создания.
+ * выбранный размер/вид/замкнутость/режим ножа, а жест ножа читает их в момент
+ * разреза.
  */
 export function useSceneToolOptions(): SceneToolOptions {
   const [labelSize, setLabelSize] = useState<number>(1);
@@ -34,6 +41,8 @@ export function useSceneToolOptions(): SceneToolOptions {
   const [tokenKind, setTokenKind] = useState<SceneTokenKind>('enemy');
   const [tokenSize, setTokenSize] = useState<SceneTokenSize>(1);
   const [curveClosed, setCurveClosed] = useState<boolean>(true);
+  const [knifeMode, setKnifeMode] = useState<KnifeMode>('split');
+  const [knifeWindowSize, setKnifeWindowSize] = useState<KnifeWindowSize>(1);
   return {
     labelSize,
     setLabelSize,
@@ -45,5 +54,9 @@ export function useSceneToolOptions(): SceneToolOptions {
     setTokenSize,
     curveClosed,
     setCurveClosed,
+    knifeMode,
+    setKnifeMode,
+    knifeWindowSize,
+    setKnifeWindowSize,
   };
 }

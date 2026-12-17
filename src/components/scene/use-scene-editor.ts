@@ -5,8 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { takeSceneDraft } from '@/components/scene/scene-draft-storage';
 import {
   SCENE_VIEW_DEFAULT,
-  SCENE_ZOOM_MAX,
-  SCENE_ZOOM_MIN,
   type SceneSelection,
   type SceneTool,
   type SceneView,
@@ -17,6 +15,7 @@ import {
   type SceneSaveErrorInfo,
 } from '@/components/scene/scene-save-errors';
 import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
+import { useSceneCamera } from '@/components/scene/use-scene-camera';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
@@ -455,6 +454,8 @@ export function useSceneEditorController({
     selection,
     setSelection,
     mutate,
+    knifeMode: toolOptions.knifeMode,
+    knifeWindowSize: toolOptions.knifeWindowSize,
   });
 
   const undoEdit = useCallback(() => {
@@ -705,19 +706,9 @@ export function useSceneEditorController({
     [saveView, scene],
   );
 
-  const zoomBy = (factor: number) => {
-    if (!scene) return;
-    const zoom = Math.min(
-      SCENE_ZOOM_MAX,
-      Math.max(SCENE_ZOOM_MIN, view.zoom * factor),
-    );
-    applyView({ ...view, zoom });
-  };
-
-  const resetView = useCallback(
-    () => applyView(SCENE_VIEW_DEFAULT),
-    [applyView],
-  );
+  // Масштаб/панорама — в отдельном хуке: контроллер держит только `view` и
+  // `applyView`, а пресеты «Руки» и «Вписать» не раздувают его бюджет строк.
+  const { zoomBy, zoomTo, resetView } = useSceneCamera({ view, applyView });
 
   return {
     t,
@@ -791,6 +782,7 @@ export function useSceneEditorController({
     view,
     applyView,
     zoomBy,
+    zoomTo,
     resetView,
   };
 }

@@ -9,6 +9,13 @@ import type {
 } from '../model';
 import { pruneSingletonGroups } from './group-membership';
 import {
+  isWallPrimitive,
+  splitFilledEllipsePrimitive,
+  splitWallPrimitive,
+  wallCrossedBySegment,
+  windowWallPrimitive,
+} from './knife-walls';
+import {
   clipping,
   isClosedPrimitive,
   primitivePolygon,
@@ -20,23 +27,48 @@ import {
 
 /**
  * ─── LANDMARK: SCENE KNIFE ────────────────────────────────────────────────
- * Нож режет замкнутые фигуры (rect/ellipse/polygon/closed path) бесконечной
- * прямой через a–b на две части и заменяет оригинал полигонами на его месте
- * в z-order. Части считаются `polygon-clipping` как пересечение фигуры с
- * двумя полуплоскостями: дырки сохраняются, вершины результата привязываются
- * к сетке 0.5, как у булевых операций. Стиль (роль/opacity/dash/groupId)
- * наследуется; подпись остаётся у большей части (при равенстве — у первой).
+ * Нож режет выбранные примитивы по проведённой линии и заменяет оригинал
+ * частями на его месте в z-order.
  *
- * Линия, не пересекающая фигуру, её не меняет; если после привязки к сетке
- * одна сторона схлопнулась, возвращается одна часть — это всё ещё разрез.
- * Открытые линии, метки и открытые кривые нож не трогает.
+ * Режим `split` (по умолчанию) — бесконечная прямая через a–b:
+ *  - замкнутые не-стены (rect/polygon/closed path) считаются `polygon-clipping`
+ *    как пересечение с двумя полуплоскостями: дырки сохраняются, стиль и
+ *    группа наследуются, вершины привязаны к сетке 0.5;
+ *  - заполненный эллипс режется на две замкнутые `path`-половины с плавной
+ *    дугой и прямой хордой (а не на 32-угольник);
+ *  - стена (`role: 'wall'`) любой формы режется на ОТКРЫТЫЕ части: эллипс —
+ *    на `path`-дуги, rect/polygon — на `polyline` без замыкания и крышек,
+ *    замкнутая кривая — на открытые `path`, открытая линия — на два куска.
+ *    Стена не превращается в polygon-блок: это контур, а не заливка.
+ *
+ * Режим `window` — конечный отрезок a–b: в каждом пересечении со стеной
+ * вырезается участок длиной `windowSize` клеток по длине контура, остаток
+ * становится открытыми частями (замкнутая стена — дугой с проёмом). Не-стены
+ * в этом режиме не трогаются.
+ *
+ * Линия/отрезок, не задевающие фигуру, её не меняют. Если после привязки к
+ * сетке одна сторона схлопнулась, возвращается одна часть. Подпись остаётся
+ * у большей/самой длинной части. `null` — ничего не разрезано (или `ids` пуст
+ * / точки совпали / ошибка геометрии).
  */
 
 const AREA_EPSILON = 1e-9;
+const WINDOW_SIZE_MIN = 0.5;
+const WINDOW_SIZE_MAX = 5;
+const WINDOW_SIZE_DEFAULT = 1;
+
+export type KnifeMode = 'split' | 'window';
+
+export interface KnifeOptions {
+  /** `split` — разрез бесконечной прямой, `window` — проём вокруг отрезка. */
+  mode?: KnifeMode;
+  /** Длина проёма в клетках для `window`: UI даёт 1/2/3, clamp 0.5…5. */
+  windowSize?: number;
+}
 
 export interface SplitClosedPrimitivesResult {
   scene: SceneRecord;
-  /** Новые полигоны в порядке вставки (в порядке сцены, затем части). */
+  /** Новые части в порядке вставки (в порядке сцены, затем части). */
   createdIds: string[];
   /** Исходные id, заменённые частями. */
   cutIds: string[];
@@ -46,6 +78,22 @@ interface CutPart {
   points: ScenePoint[];
   holes: ScenePoint[][];
   area: number;
+}
+
+function resolveMode(options: KnifeOptions | undefined): KnifeMode {
+  return options?.mode === 'window' ? 'window' : 'split';
+}
+
+function resolveWindowSize(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return WINDOW_SIZE_DEFAULT;
+  }
+  return Math.min(WINDOW_SIZE_MAX, Math.max(WINDOW_SIZE_MIN, value));
+}
+
+function validSegment(a: ScenePoint, b: ScenePoint): boolean {
+  if (a.x === b.x && a.y === b.y) return false;
+  return [a.x, a.y, b.x, b.y].every((value) => Number.isFinite(value));
 }
 
 function toPoint(pair: [number, number]): ScenePoint {
@@ -185,30 +233,107 @@ function partToPolygon(
   };
 }
 
+/** Ошибка геометрии одной фигуры не должна ронять весь разрез. */
+function safeCut(cut: () => ScenePrimitive[] | null): ScenePrimitive[] | null {
+  try {
+    return cut();
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Разрезать выбранные замкнутые фигуры бесконечной прямой через `a`–`b`.
- * `ids` — любые id примитивов: незамкнутые и метки пропускаются. `null`,
- * если ничего не разрезано (или `ids` пуст / точки совпали). Части встают
- * на место оригинала: прямоугольник/эллипс/полигон/замкнутая кривая
- * становятся одним или двумя `polygon` с тем же стилем и группой.
+ * Можно ли резать примитив этим режимом ножа.
+ * `split` — любая замкнутая фигура или любая стена (замкнутая/открытая);
+ * `window` — только стена (замкнутая/открытая). Метки и открытые не-стены
+ * не режутся.
+ */
+export function isKnifeEligible(
+  primitive: ScenePrimitive,
+  mode: KnifeMode = 'split',
+): boolean {
+  if (primitive.kind === 'label') return false;
+  if (mode === 'window') return isWallPrimitive(primitive);
+  return isWallPrimitive(primitive) || isClosedPrimitive(primitive);
+}
+
+/**
+ * Разрезать выбранные примитивы по линии `a`–`b`.
+ *
+ * `split` (по умолчанию): не-стены — как раньше (`polygon` для
+ * rect/polygon/closed path, плавные `path`-половины для эллипса); стены —
+ * открытые части (`path`-дуги у эллипса, `polyline` у rect/polygon,
+ * открытые `path`/`polyline` у кривых и линий). `window`: только стены,
+ * вокруг пересечений отрезка вырезаются проёмы длиной `windowSize`.
+ *
+ * Части встают на место оригинала; стиль/группа наследуются, подпись
+ * остаётся у большей/самой длинной части. `null`, если ничего не разрезано.
  */
 export function splitClosedPrimitivesByLine(
   scene: SceneRecord,
   ids: string[],
   a: ScenePoint,
   b: ScenePoint,
+  options: KnifeOptions = {},
 ): SplitClosedPrimitivesResult | null {
   if (ids.length === 0) return null;
-  if (a.x === b.x && a.y === b.y) return null;
-  if (![a.x, a.y, b.x, b.y].every((value) => Number.isFinite(value))) {
-    return null;
-  }
+  if (!validSegment(a, b)) return null;
+  const mode = resolveMode(options);
+  const windowSize = resolveWindowSize(options.windowSize);
   const wanted = new Set(ids);
   const cutIds: string[] = [];
   const createdIds: string[] = [];
   const primitives: ScenePrimitive[] = [];
   for (const primitive of scene.primitives) {
-    if (!wanted.has(primitive.id) || !isClosedPrimitive(primitive)) {
+    if (!wanted.has(primitive.id) || primitive.kind === 'label') {
+      primitives.push(primitive);
+      continue;
+    }
+    const wall = primitive.role === 'wall';
+    if (mode === 'window') {
+      if (!wall) {
+        primitives.push(primitive);
+        continue;
+      }
+      const created = safeCut(() =>
+        windowWallPrimitive(primitive, a, b, windowSize, scene.grid),
+      );
+      if (!created || created.length === 0) {
+        primitives.push(primitive);
+        continue;
+      }
+      cutIds.push(primitive.id);
+      createdIds.push(...created.map((item) => item.id));
+      primitives.push(...created);
+      continue;
+    }
+    if (wall) {
+      const created = safeCut(() =>
+        splitWallPrimitive(primitive, a, b, scene.grid),
+      );
+      if (!created || created.length === 0) {
+        primitives.push(primitive);
+        continue;
+      }
+      cutIds.push(primitive.id);
+      createdIds.push(...created.map((item) => item.id));
+      primitives.push(...created);
+      continue;
+    }
+    if (primitive.kind === 'ellipse') {
+      const created = safeCut(() =>
+        splitFilledEllipsePrimitive(primitive, a, b, scene.grid),
+      );
+      if (!created || created.length === 0) {
+        primitives.push(primitive);
+        continue;
+      }
+      cutIds.push(primitive.id);
+      createdIds.push(...created.map((item) => item.id));
+      primitives.push(...created);
+      continue;
+    }
+    if (!isClosedPrimitive(primitive)) {
       primitives.push(primitive);
       continue;
     }
@@ -275,10 +400,7 @@ export function closedPrimitiveIdsCrossedBySegment(
   a: ScenePoint,
   b: ScenePoint,
 ): string[] {
-  if (a.x === b.x && a.y === b.y) return [];
-  if (![a.x, a.y, b.x, b.y].every((value) => Number.isFinite(value))) {
-    return [];
-  }
+  if (!validSegment(a, b)) return [];
   const ids: string[] = [];
   for (const primitive of scene.primitives) {
     if (!isClosedPrimitive(primitive)) continue;
@@ -293,6 +415,58 @@ export function closedPrimitiveIdsCrossedBySegment(
     ) {
       ids.push(primitive.id);
     }
+  }
+  return ids;
+}
+
+function wallCrossedSafely(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+): boolean {
+  try {
+    return wallCrossedBySegment(primitive, a, b);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Примитивы, которые нож заденет отрезком `a`–`b`, если ничего не выделено.
+ * `split`: замкнутые не-стены, которые отрезок пересекает или накрывает
+ * (как `closedPrimitiveIdsCrossedBySegment`), плюс стены — замкнутые по тому
+ * же правилу и открытые, которые отрезок пересекает/задевает. `window`:
+ * только стены, контур/ломаная которых пересекается отрезком.
+ * Порядок — как в сцене, без дублей.
+ */
+export function knifePrimitiveIdsCrossedBySegment(
+  scene: SceneRecord,
+  a: ScenePoint,
+  b: ScenePoint,
+  options: KnifeOptions = {},
+): string[] {
+  if (!validSegment(a, b)) return [];
+  const mode = resolveMode(options);
+  const ids: string[] = [];
+  if (mode === 'window') {
+    for (const primitive of scene.primitives) {
+      if (!isWallPrimitive(primitive)) continue;
+      if (wallCrossedSafely(primitive, a, b)) ids.push(primitive.id);
+    }
+    return ids;
+  }
+  // Замкнутые (включая замкнутые стены) ищутся старым правилом: конец
+  // отрезка внутри контура тоже повод разрезать бесконечной прямой.
+  const closedCrossed = new Set(
+    closedPrimitiveIdsCrossedBySegment(scene, a, b),
+  );
+  for (const primitive of scene.primitives) {
+    if (closedCrossed.has(primitive.id)) {
+      ids.push(primitive.id);
+      continue;
+    }
+    if (!isWallPrimitive(primitive)) continue;
+    if (wallCrossedSafely(primitive, a, b)) ids.push(primitive.id);
   }
   return ids;
 }

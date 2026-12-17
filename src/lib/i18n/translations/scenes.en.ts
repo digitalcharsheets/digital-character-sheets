@@ -37,10 +37,17 @@ export const enScenes = {
   'scenes.marqueeHint':
     'Drag a frame over shapes and tokens · Shift adds to selection · Alt removes from selection',
   'scenes.toolKnife': 'Knife',
+  'scenes.knifeModeSplit': 'Split',
+  'scenes.knifeModeWindow': 'Window',
+  'scenes.knifeWindowSize': 'Opening (cells)',
+  'scenes.knifeWindowHint':
+    'Drag the knife across a wall to cut an opening; the rest of the wall stays as an open wall.',
+  'scenes.handZoomPresets': 'Zoom',
+  'scenes.zoomPercent': '{percent}%',
   'scenes.toolCurve': 'Curve',
   'scenes.curveClosed': 'Close contour',
   'scenes.knifeHint':
-    'Drag the knife across shapes: the selected closed shapes are cut, otherwise every crossed one; both parts stay.',
+    'Drag the knife across shapes: the selected ones are cut, otherwise every crossed one; walls split into open pieces, shapes into parts that stay.',
   'scenes.curveHint':
     'Click anchor points; Enter, double-click or Done finishes the curve.',
   'scenes.group': 'Group',
@@ -153,7 +160,7 @@ export const enScenes = {
   'scenes.cardMeta': '{primitives} shapes · {tokens} tokens',
   'scenes.thumbFailed': 'Preview failed to load',
   'scenes.viewerTitle': 'Scene “{name}”',
-  'scenes.viewerHint': 'Read-only view · Esc to close',
+  'scenes.viewerHint': 'Read-only view · drag to pan · Esc to close',
   'scenes.viewerClose': 'Close scene',
   'scenes.new': 'New scene',
   'scenes.newTitle': 'New scene',

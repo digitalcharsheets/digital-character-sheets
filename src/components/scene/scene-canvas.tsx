@@ -17,7 +17,6 @@ import {
   CANVAS_PADDING,
   canvasMetrics,
   cellPointFromClient,
-  clampPan,
   clientFromCellPoint,
   portalMarkerPosition,
   useCanvasMetrics,
@@ -30,6 +29,13 @@ import {
   type LabelEditing,
   type ShapeEditing,
 } from '@/components/scene/scene-canvas-overlays';
+import {
+  beginReadOnlyPan,
+  panViewFromDrag,
+  READ_ONLY_PAN_MIN_ZOOM,
+  useClampedSceneView,
+  zeroPanAtFit,
+} from '@/components/scene/scene-canvas-view';
 import { SceneContextMenu } from '@/components/scene/scene-context-menu';
 import { SceneContourOverlay } from '@/components/scene/scene-contour-overlay';
 import type {
@@ -136,6 +142,8 @@ interface SceneCanvasProps {
    * это единственный способ приблизить карту без кнопок.
    */
   wheelZoom?: boolean;
+  /** Read-only просмотр: панорама левой кнопкой или пальцем с любой точки. */
+  panOnDrag?: boolean;
   onChange: (scene: SceneRecord) => void;
   onSelect: (selection: SceneSelection) => void;
   onViewChange: (view: SceneView) => void;
@@ -184,6 +192,7 @@ function SceneEditCanvas({
   view,
   readOnly = false,
   wheelZoom = false,
+  panOnDrag = false,
   onChange,
   onSelect,
   onViewChange,
@@ -247,21 +256,16 @@ function SceneEditCanvas({
   // контейнера, поэтому не обрезаются о край карты и не плывут при зуме.
   const overlayMetrics = useCanvasMetrics(containerRef, scene.grid);
 
-  // Восстановленная из хранилища панорама могла быть снята на другом размере
-  // окна: как только контейнер измерен, поджимаем её тем же clampPan, что и
-  // жесты. Пока метрик нет (нулевой/скрытый контейнер), вид остаётся как есть.
-  const clampedSceneRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (clampedSceneRef.current === scene.id) return;
-    const currentMetrics =
-      canvasMetrics(containerRef.current, scene.grid) ?? overlayMetrics;
-    if (!currentMetrics) return;
-    clampedSceneRef.current = scene.id;
-    const clamped = clampPan(view, currentMetrics, scene.grid);
-    if (clamped.panX !== view.panX || clamped.panY !== view.panY) {
-      onViewChange(clamped);
-    }
-  }, [onViewChange, overlayMetrics, scene.grid, scene.id, view]);
+  // Восстановленная из хранилища панорама поджимается, как только контейнер
+  // измерен; пока метрик нет (нулевой/скрытый контейнер), вид остаётся как есть.
+  useClampedSceneView({
+    containerRef,
+    overlayMetrics,
+    grid: scene.grid,
+    sceneId: scene.id,
+    view,
+    onViewChange,
+  });
 
   const pointFromEvent = useCallback(
     (event: { clientX: number; clientY: number }): ScenePoint | null =>
@@ -273,11 +277,6 @@ function SceneEditCanvas({
     (point: ScenePoint): { left: number; top: number } =>
       clientFromCellPoint(point, metrics(), view),
     [metrics, view],
-  );
-
-  const clampPanView = useCallback(
-    (next: SceneView): SceneView => clampPan(next, metrics(), scene.grid),
-    [metrics, scene.grid],
   );
 
   const contextMenu = useSceneContextMenu({
@@ -306,11 +305,12 @@ function SceneEditCanvas({
       event.preventDefault();
       const m = metrics();
       if (!m) return;
-      onViewChange(zoomAtClient(event, m, view, scene.grid));
+      const next = zoomAtClient(event, m, view, scene.grid);
+      onViewChange(readOnly && panOnDrag ? zeroPanAtFit(next) : next);
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
-  }, [metrics, onViewChange, readOnly, scene.grid, view, wheelZoom]);
+  }, [metrics, onViewChange, readOnly, panOnDrag, scene.grid, view, wheelZoom]);
 
   const selectedIds = primitiveIdsOf(selection);
   const selectedTokenIds = tokenIdsOf(selection);
@@ -339,7 +339,11 @@ function SceneEditCanvas({
   );
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (readOnly) return;
+    if (readOnly) {
+      const pan = beginReadOnlyPan(event, view, panOnDrag);
+      if (pan) setDrag(pan);
+      return;
+    }
     if (event.button === 2 || event.button > 2) return;
     if (
       (event.target as HTMLElement).closest(
@@ -488,13 +492,7 @@ function SceneEditCanvas({
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drag?.kind === 'pan') {
-      onViewChange(
-        clampPanView({
-          zoom: view.zoom,
-          panX: drag.panX + (event.clientX - drag.startClientX),
-          panY: drag.panY + (event.clientY - drag.startClientY),
-        }),
-      );
+      onViewChange(panViewFromDrag(drag, event, view, metrics(), scene.grid));
       return;
     }
     if (
@@ -724,6 +722,8 @@ function SceneEditCanvas({
     <div
       ref={containerRef}
       data-testid="scene-canvas"
+      data-pan={`${view.panX},${view.panY}`}
+      data-zoom={view.zoom}
       data-polygon-active={contour.active ? 'true' : undefined}
       data-occlusion-mode={occlusionMode}
       role="application"
@@ -738,8 +738,10 @@ function SceneEditCanvas({
       aria-label={t('scenes.sceneSection')}
       className={cn(
         'relative h-full w-full touch-none overflow-hidden rounded-lg',
-        readOnly && !wheelZoom && 'pointer-events-none',
-        (tool === 'hand' || spacePressed) &&
+        readOnly && !wheelZoom && !panOnDrag && 'pointer-events-none',
+        (tool === 'hand' ||
+          spacePressed ||
+          (readOnly && panOnDrag && view.zoom > READ_ONLY_PAN_MIN_ZOOM)) &&
           (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
         (tool === 'marquee' || tool === 'knife' || tool === 'curve') &&
           !spacePressed &&

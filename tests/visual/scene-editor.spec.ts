@@ -124,12 +124,12 @@ test.describe('редактор сцен', () => {
       await expect(page.getByText('125%')).toBeVisible();
       await page.getByRole('button', { name: 'Fit to view' }).click();
       await expect(page.getByText('100%')).toBeVisible();
-      // Настройки сцены и ссылка экрана живут на вкладке «Сцена».
+      // Настройки сцены живут на вкладке «Сцена»; «Экран стола» остался
+      // только в библиотеке сцен и в редактор не попадает.
       const overlay = page.getByTestId('scene-editor-overlay');
       await overlay.getByRole('tab', { name: 'Scene' }).click();
-      await expect(page.getByTestId('display-link-box')).toContainText(
-        'The link is active.',
-      );
+      await expect(overlay.locator('#scene-name')).toBeVisible();
+      await expect(overlay.getByTestId('display-link-box')).toHaveCount(0);
       await overlay.getByRole('tab', { name: 'Turns' }).click();
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
@@ -204,13 +204,39 @@ test.describe('редактор сцен', () => {
         maxDiffPixelRatio: 0.02,
       });
 
-      // Формы показывают в контексте поверхности; у руки — «Вписать»/«100%».
+      // Формы показывают в контексте поверхности; у руки — пресеты масштаба
+      // 25/50/100/150/200, каждый реально меняет зум; «Вписать» остаётся в
+      // zoom-секции и в руке не дублируется.
       await page.getByRole('button', { name: 'Rectangle' }).click();
       await expect(page.getByTestId('scene-role-floor')).toBeVisible();
       await expect(page.getByTestId('scene-select-all')).toHaveCount(0);
       await page.getByRole('button', { name: 'Hand' }).click();
-      await expect(page.getByTestId('scene-context-zoom-fit')).toBeVisible();
-      await expect(page.getByTestId('scene-context-zoom-reset')).toBeVisible();
+      await expect(page.getByTestId('scene-context-zoom-fit')).toHaveCount(0);
+      await expect(page.getByTestId('scene-context-zoom-reset')).toHaveCount(0);
+      await expect(page.getByTestId('scene-zoom-fit')).toBeVisible();
+      await expect(page.getByTestId('scene-hand-zoom-100')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      for (const percent of [25, 50, 100, 150, 200]) {
+        await expect(
+          page.getByTestId(`scene-hand-zoom-${percent}`),
+        ).toBeVisible();
+      }
+      await page.getByTestId('scene-hand-zoom-150').click();
+      await expect(page.getByTestId('scene-hand-zoom-150')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-zoom-value')).toHaveText('150%');
+      await page.getByTestId('scene-hand-zoom-25').click();
+      await expect(page.getByTestId('scene-hand-zoom-25')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-zoom-value')).toHaveText('25%');
+      await page.getByTestId('scene-hand-zoom-100').click();
+      await expect(page.getByTestId('scene-zoom-value')).toHaveText('100%');
       const canvasBox = await page.getByTestId('scene-canvas').boundingBox();
       expect(canvasBox).not.toBeNull();
       await page.mouse.move(canvasBox!.x + 120, canvasBox!.y + 120);
@@ -260,7 +286,7 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('scene-role-floor')).toHaveCount(0);
 
       // Формы показывают поверхности, метка — размер/прозрачность, токен —
-      // вид/размер, рука — «Вписать»/«100%»; действия выделения остаются
+      // вид/размер, рука — пресеты масштаба; действия выделения остаются
       // только у «Выбора» и «Рамки».
       await page.getByRole('button', { name: 'Rectangle' }).click();
       await expect(page.getByTestId('scene-role-floor')).toBeVisible();
@@ -291,10 +317,14 @@ test.describe('редактор сцен', () => {
       await expect(page.getByTestId('scene-token-size-3')).toBeVisible();
 
       await page.getByRole('button', { name: 'Hand' }).click();
-      await expect(page.getByTestId('scene-context-zoom-fit')).toBeVisible();
-      await expect(page.getByTestId('scene-context-zoom-reset')).toContainText(
-        '100%',
+      await expect(page.getByTestId('scene-hand-zoom-100')).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
+      await expect(page.getByTestId('scene-hand-zoom-150')).toBeVisible();
+      await expect(page.getByTestId('scene-hand-zoom-25')).toBeVisible();
+      await expect(page.getByTestId('scene-context-zoom-fit')).toHaveCount(0);
+      await expect(page.getByTestId('scene-context-zoom-reset')).toHaveCount(0);
 
       // «Рамка»: крестик курсора, протяжка поверх объектов и отсутствие
       // контекстного меню по ПКМ.
@@ -949,9 +979,61 @@ test.describe('кривая, нож и группы', () => {
       await expect(page.getByTestId('scene-group-selection')).toBeDisabled();
       await expect(page.getByTestId('scene-ungroup-selection')).toBeEnabled();
 
-      // Нож: подсказка во второй строке, крестик курсора и отключённое ПКМ.
+      // Нож: режимы «Разрезать»/«Окно», ширина проёма и подсказка во второй
+      // строке, крестик курсора и отключённое ПКМ.
       await page.getByTestId('scene-tool-knife').click();
-      await expect(page.getByTestId('scene-knife-hint')).toBeVisible();
+      await expect(page.getByTestId('scene-knife-mode-split')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-knife-mode-window')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await expect(page.getByTestId('scene-knife-hint')).toContainText(
+        'walls split into open pieces',
+      );
+      await expect(page.getByTestId('scene-knife-window-1')).toHaveCount(0);
+      await page.getByTestId('scene-knife-mode-window').click();
+      await expect(page.getByTestId('scene-knife-mode-window')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-knife-mode-split')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      await expect(page.getByTestId('scene-knife-hint')).toContainText(
+        'cut an opening',
+      );
+      await expect(page.getByTestId('scene-knife-window-size')).toContainText(
+        'Opening (cells)',
+      );
+      await expect(page.getByTestId('scene-knife-window-1')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.getByTestId('scene-knife-window-2').click();
+      await expect(page.getByTestId('scene-knife-window-2')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-knife-window-1')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(
+        await blockingViolations(page),
+        'нож в режиме «Окно»: axe serious/critical',
+      ).toEqual([]);
+      await page.getByTestId('scene-knife-mode-split').click();
+      await expect(page.getByTestId('scene-knife-mode-split')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('scene-knife-hint')).toContainText(
+        'Drag the knife across shapes',
+      );
       await expect(canvas).toHaveClass(/cursor-crosshair/);
       const empty = point(0.06, 0.9);
       await page.mouse.click(empty.x, empty.y, { button: 'right' });

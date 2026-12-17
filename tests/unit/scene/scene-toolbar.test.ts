@@ -18,7 +18,7 @@ vi.mock('@/context/language-context', () => ({
 /**
  * ─── LANDMARK: SCENE TOOLBAR ──────────────────────────────────────────────
  * Секции с разделителями, иконки инструментов/ролей и динамическая вторая
- * строка: действия выделения, «Вписать»/«100%» у руки, поверхности у форм,
+ * строка: действия выделения, пресеты масштаба у руки, поверхности у форм,
  * размер/прозрачность у метки, вид/размер у токена. Тексты замоканы ключами.
  */
 
@@ -52,7 +52,11 @@ function setup(overrides: Partial<SceneToolbarProps> = {}) {
     onZoomIn: vi.fn(),
     onZoomOut: vi.fn(),
     onZoomFit: vi.fn(),
-    onZoomReset: vi.fn(),
+    onZoomTo: vi.fn(),
+    knifeMode: 'split',
+    onKnifeModeChange: vi.fn(),
+    knifeWindowSize: 1,
+    onKnifeWindowSizeChange: vi.fn(),
     labelSize: 1,
     onLabelSizeChange: vi.fn(),
     labelOpacity: 1,
@@ -150,6 +154,7 @@ describe('секции и иконки', () => {
       'false',
     );
     expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(screen.getByTestId('scene-zoom-value')).toHaveTextContent('125%');
     expect(screen.getByTestId('scene-undo')).toBeEnabled();
     expect(screen.getByTestId('scene-redo')).toBeDisabled();
 
@@ -216,27 +221,6 @@ describe('динамическая вторая строка', () => {
     setup({ tool: 'select', canSelectAll: false, canInvertSelection: false });
     expect(screen.getByTestId('scene-select-all')).toBeDisabled();
     expect(screen.getByTestId('scene-invert-selection')).toBeDisabled();
-  });
-
-  it('hand: «Вписать» и «100%» без поверхностей', () => {
-    const { props } = setup({ tool: 'hand', selection: SELECTED_TOKEN });
-    const context = screen.getByTestId('scene-toolbar-context');
-    expect(context).toHaveAttribute('aria-label', 'scenes.toolbarZoom');
-    expect(context).toContainElement(
-      screen.getByTestId('scene-context-zoom-fit'),
-    );
-    expect(context).toContainElement(
-      screen.getByTestId('scene-context-zoom-reset'),
-    );
-    expect(screen.getByTestId('scene-context-zoom-reset')).toHaveTextContent(
-      'scenes.zoomReset',
-    );
-    expect(screen.queryByTestId('scene-role-floor')).toBeNull();
-    expect(screen.queryByTestId('scene-select-all')).toBeNull();
-    fireEvent.click(screen.getByTestId('scene-context-zoom-fit'));
-    fireEvent.click(screen.getByTestId('scene-context-zoom-reset'));
-    expect(props.onZoomFit).toHaveBeenCalledTimes(1);
-    expect(props.onZoomReset).toHaveBeenCalledTimes(1);
   });
 
   it('формы: шесть ролей поверхности и выбранная роль', () => {

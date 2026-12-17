@@ -32,6 +32,7 @@ import {
 
 import {
   SCENE_ROLES,
+  type KnifeWindowSize,
   type SceneSelection,
   type SceneTool,
 } from '@/components/scene/scene-editor-types';
@@ -39,6 +40,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { TranslationKey } from '@/lib/i18n';
 import type {
+  KnifeMode,
   ScenePrimitiveRole,
   SceneTokenKind,
   SceneTokenSize,
@@ -51,9 +53,9 @@ import { cn } from '@/lib/utils';
  * токен, история, масштаб) с разделителями, снизу — контекст выбранного
  * инструмента. Роль поверхности живёт в контексте форм, а не отдельной
  * постоянной строкой: у «Выбора» и «Рамки» там действия выделения и
- * группировка, у кривой — поверхности и замыкание контура, у ножа — подсказка,
- * у метки — размер/прозрачность новых меток, у токена — вид/размер новых
- * токенов.
+ * группировка, у руки — пресеты масштаба, у кривой — поверхности и замыкание
+ * контура, у ножа — режим и подсказка, у метки — размер/прозрачность новых
+ * меток, у токена — вид/размер новых токенов.
  */
 
 const INTERACTION_TOOLS: readonly SceneTool[] = ['select', 'hand', 'marquee'];
@@ -163,6 +165,9 @@ const TOKEN_SIZES: ReadonlyArray<{
   { value: 3, label: 'scenes.size3', testId: 'scene-token-size-3' },
 ];
 
+const HAND_ZOOM_PRESETS: readonly number[] = [25, 50, 100, 150, 200];
+const KNIFE_WINDOW_SIZES: readonly KnifeWindowSize[] = [1, 2, 3];
+
 export interface SceneToolbarProps {
   tool: SceneTool;
   role: ScenePrimitiveRole;
@@ -188,7 +193,12 @@ export interface SceneToolbarProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomFit: () => void;
-  onZoomReset: () => void;
+  /** Пресет масштаба из второй строки «Руки», в процентах. */
+  onZoomTo: (percent: number) => void;
+  knifeMode: KnifeMode;
+  onKnifeModeChange: (mode: KnifeMode) => void;
+  knifeWindowSize: KnifeWindowSize;
+  onKnifeWindowSizeChange: (size: KnifeWindowSize) => void;
   labelSize: number;
   onLabelSizeChange: (size: number) => void;
   labelOpacity: number;
@@ -290,7 +300,11 @@ export function SceneToolbar({
   onZoomIn,
   onZoomOut,
   onZoomFit,
-  onZoomReset,
+  onZoomTo,
+  knifeMode,
+  onKnifeModeChange,
+  knifeWindowSize,
+  onKnifeWindowSizeChange,
   labelSize,
   onLabelSizeChange,
   labelOpacity,
@@ -325,7 +339,10 @@ export function SceneToolbar({
         >
           <ZoomOut className="h-4 w-4" aria-hidden />
         </Button>
-        <span className="text-muted-foreground w-10 text-center text-[11px] tabular-nums">
+        <span
+          className="text-muted-foreground w-10 text-center text-[11px] tabular-nums"
+          data-testid="scene-zoom-value"
+        >
           {Math.round(zoom * 100)}%
         </span>
         <Button
@@ -505,26 +522,25 @@ export function SceneToolbar({
 
           {tool === 'hand' ? (
             <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                data-testid="scene-context-zoom-fit"
-                onClick={onZoomFit}
-              >
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-                {t('scenes.zoomFit')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                data-testid="scene-context-zoom-reset"
-                title={t('scenes.zoomResetTitle')}
-                onClick={onZoomReset}
-              >
-                {t('scenes.zoomReset')}
-              </Button>
+              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+                {t('scenes.handZoomPresets')}
+              </span>
+              {HAND_ZOOM_PRESETS.map((percent) => {
+                const active = Math.round(zoom * 100) === percent;
+                return (
+                  <Button
+                    key={percent}
+                    type="button"
+                    size="sm"
+                    variant={active ? 'secondary' : 'ghost'}
+                    aria-pressed={active}
+                    data-testid={`scene-hand-zoom-${percent}`}
+                    onClick={() => onZoomTo(percent)}
+                  >
+                    {t('scenes.zoomPercent', { percent })}
+                  </Button>
+                );
+              })}
             </>
           ) : null}
 
@@ -570,12 +586,61 @@ export function SceneToolbar({
           ) : null}
 
           {tool === 'knife' ? (
-            <span
-              className="text-muted-foreground px-1 text-[11px]"
-              data-testid="scene-knife-hint"
-            >
-              {t('scenes.knifeHint')}
-            </span>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant={knifeMode === 'split' ? 'secondary' : 'ghost'}
+                aria-pressed={knifeMode === 'split'}
+                data-testid="scene-knife-mode-split"
+                onClick={() => onKnifeModeChange('split')}
+              >
+                {t('scenes.knifeModeSplit')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={knifeMode === 'window' ? 'secondary' : 'ghost'}
+                aria-pressed={knifeMode === 'window'}
+                data-testid="scene-knife-mode-window"
+                onClick={() => onKnifeModeChange('window')}
+              >
+                {t('scenes.knifeModeWindow')}
+              </Button>
+              {knifeMode === 'window' ? (
+                <>
+                  <span
+                    className="text-muted-foreground px-1 text-[11px] uppercase"
+                    data-testid="scene-knife-window-size"
+                  >
+                    {t('scenes.knifeWindowSize')}
+                  </span>
+                  {KNIFE_WINDOW_SIZES.map((size) => (
+                    <Button
+                      key={size}
+                      type="button"
+                      size="sm"
+                      variant={knifeWindowSize === size ? 'secondary' : 'ghost'}
+                      aria-pressed={knifeWindowSize === size}
+                      data-testid={`scene-knife-window-${size}`}
+                      onClick={() => onKnifeWindowSizeChange(size)}
+                    >
+                      {size}
+                    </Button>
+                  ))}
+                </>
+              ) : null}
+              {/* Подсказка занимает остаток строки и переносится по словам:
+                  иначе длинный текст выталкивал бы масштаб на новую строку. */}
+              <span
+                className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                data-testid="scene-knife-hint"
+              >
+                {knifeMode === 'window'
+                  ? t('scenes.knifeWindowHint')
+                  : t('scenes.knifeHint')}
+              </span>
+            </>
           ) : null}
 
           {tool === 'label' ? (

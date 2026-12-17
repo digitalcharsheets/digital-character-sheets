@@ -20,9 +20,6 @@ export interface PartyLocationCanvas {
   rows: number;
 }
 
-/** Короткий алиас для кода сцен/переноса; форма та же. */
-export type LocationCanvas = PartyLocationCanvas;
-
 /** Пресет холста для UI: форма без подписи, текст берётся из i18n. */
 export type LocationCanvasPreset = PartyLocationCanvas;
 
@@ -55,17 +52,6 @@ export function isValidLocationCanvasSize(value: unknown): value is number {
     Number.isInteger(value) &&
     value >= LOCATION_CANVAS_MIN &&
     value <= LOCATION_CANVAS_MAX
-  );
-}
-
-export function isValidLocationCanvas(
-  value: unknown,
-): value is PartyLocationCanvas {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    isValidLocationCanvasSize((value as PartyLocationCanvas).cols) &&
-    isValidLocationCanvasSize((value as PartyLocationCanvas).rows)
   );
 }
 

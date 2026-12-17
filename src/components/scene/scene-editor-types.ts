@@ -44,8 +44,12 @@ export interface SceneView {
 }
 
 export const SCENE_VIEW_DEFAULT: SceneView = { zoom: 1, panX: 0, panY: 0 };
-export const SCENE_ZOOM_MIN = 0.5;
+/** Нижняя граница — 25%: пресет «Руки» 25% должен реально уменьшать карту. */
+export const SCENE_ZOOM_MIN = 0.25;
 export const SCENE_ZOOM_MAX = 4;
+
+/** Ширина проёма ножа в режиме «Окно», в клетках. */
+export type KnifeWindowSize = 1 | 2 | 3;
 
 /**
  * Жест указателя в редакторе: `preview` — локальная копия сцены на время

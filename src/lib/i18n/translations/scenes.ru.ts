@@ -37,10 +37,17 @@ export const ruScenes = {
   'scenes.marqueeHint':
     'Протяните рамку по фигурам и токенам · Shift добавляет к выделению · Alt вычитает из выделения',
   'scenes.toolKnife': 'Нож',
+  'scenes.knifeModeSplit': 'Разрезать',
+  'scenes.knifeModeWindow': 'Окно',
+  'scenes.knifeWindowSize': 'Проём, клеток',
+  'scenes.knifeWindowHint':
+    'Проведите ножом поперёк стены — в ней появится проём; остальная стена останется открытой.',
+  'scenes.handZoomPresets': 'Масштаб',
+  'scenes.zoomPercent': '{percent}%',
   'scenes.toolCurve': 'Кривая',
   'scenes.curveClosed': 'Замкнуть контур',
   'scenes.knifeHint':
-    'Проведите ножом по фигурам: режутся выбранные замкнутые, иначе все пересечённые; обе части остаются.',
+    'Проведите ножом по фигурам: режутся выбранные, иначе все пересечённые; стены делятся на открытые части, фигуры — на части, которые остаются.',
   'scenes.curveHint':
     'Кликайте опорные точки; Enter, двойной клик или «Готово» завершают кривую.',
   'scenes.group': 'Сгруппировать',
@@ -153,7 +160,8 @@ export const ruScenes = {
   'scenes.cardMeta': '{primitives} фигур · {tokens} токенов',
   'scenes.thumbFailed': 'Превью не загрузилось',
   'scenes.viewerTitle': 'Сцена «{name}»',
-  'scenes.viewerHint': 'Просмотр без редактирования · Esc — закрыть',
+  'scenes.viewerHint':
+    'Просмотр без редактирования · карту можно перетаскивать · Esc — закрыть',
   'scenes.viewerClose': 'Закрыть сцену',
   'scenes.new': 'Новая сцена',
   'scenes.newTitle': 'Новая сцена',

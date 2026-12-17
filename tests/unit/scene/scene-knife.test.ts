@@ -8,6 +8,7 @@ import {
   makePath,
   makeRect,
   parseSceneValue,
+  pathToSvgD,
   primitiveBounds,
   splitClosedPrimitivesByLine,
   type ScenePathPrimitive,
@@ -24,10 +25,12 @@ import {
 
 /**
  * ─── LANDMARK: SCENE KNIFE ────────────────────────────────────────────────
- * Нож: бесконечная прямая через a–b режет замкнутые фигуры (rect, ellipse,
- * polygon, closed path) на полигоны; дырки, стиль, группа и подпись
- * сохраняются; открытые линии/кривые и метки не трогаются. Поиск
- * пересечённых отрезком фигур — в `scene-knife-crossed.test.ts`.
+ * Нож: бесконечная прямая через a–b режет замкнутые не-стены (rect, polygon,
+ * closed path) на полигоны, а заполненный эллипс — на две плавные
+ * `path`-половины; дырки, стиль, группа и подпись сохраняются; открытые
+ * не-стены и метки не трогаются. Стены (открытые части, дуги, проёмы) — в
+ * `scene-knife-walls.test.ts` и `scene-knife-window.test.ts`, поиск
+ * пересечённых отрезком — в `scene-knife-crossed.test.ts`.
  */
 
 const point = (x: number, y: number): ScenePoint => ({ x, y });
@@ -131,7 +134,7 @@ describe('splitClosedPrimitivesByLine: квадрат и круг', () => {
     expect(parts[1].label).toBe('Зал');
   });
 
-  it('режет круг пополам по горизонтали', () => {
+  it('режет круг пополам на плавные замкнутые path-половины, а не 32-угольник', () => {
     const source = sceneWith(CIRCLE);
     const result = splitClosedPrimitivesByLine(
       source,
@@ -141,15 +144,38 @@ describe('splitClosedPrimitivesByLine: квадрат и круг', () => {
     )!;
     expect(result).not.toBeNull();
     expect(result.cutIds).toEqual([CIRCLE.id]);
-    const parts = polygons(result.scene);
+    // Половины — замкнутые кривые: дуга плавная (Catmull-Rom → Безье), хорда
+    // прямая; polygon-блоков и 32-угольной лестницы нет.
+    expect(polygons(result.scene)).toHaveLength(0);
+    const parts = result.scene.primitives.filter(
+      (primitive): primitive is ScenePathPrimitive => primitive.kind === 'path',
+    );
     expect(parts).toHaveLength(2);
-    // Прямая y=8: положительная сторона (низ) первая, затем верх.
-    expect(primitiveBounds(parts[0])).toMatchObject({ y: 8, h: 3 });
-    expect(primitiveBounds(parts[1])).toMatchObject({ y: 5, h: 3 });
+    expect(parts.map((part) => part.id)).toEqual(result.createdIds);
     for (const part of parts) {
-      expect(primitiveBounds(part).x).toBeGreaterThanOrEqual(4.5);
-      expect(primitiveBounds(part).w).toBeLessThanOrEqual(6);
+      expect(part.closed).toBe(true);
       expect(part.role).toBe('water');
+      expect(part.points.length).toBeGreaterThanOrEqual(12);
+      expect(part).not.toHaveProperty('width');
+      expect(pathToSvgD(part)).toContain(' C ');
+    }
+    // Прямая y=8: положительная сторона (низ) первая, затем верх.
+    const [bottom, top] = parts.map(primitiveBounds);
+    expect(bottom.y).toBeGreaterThan(7.9);
+    expect(bottom.y + bottom.h).toBeLessThan(11.2);
+    expect(bottom.y + bottom.h / 2).toBeCloseTo(9.5, 0);
+    expect(top.y).toBeGreaterThan(4.8);
+    expect(top.y + top.h).toBeLessThan(8.1);
+    expect(top.y + top.h / 2).toBeCloseTo(6.5, 0);
+    expect(bottom.x).toBeCloseTo(top.x, 5);
+    // Точки дуги (кроме хорды на y=8) лежат около окружности, а не ступенькой.
+    for (const part of parts) {
+      for (const anchor of part.points) {
+        if (Math.abs(anchor.y - 8) < 1e-9) continue;
+        const radius = Math.hypot(anchor.x - 8, anchor.y - 8);
+        expect(radius).toBeGreaterThan(2.5);
+        expect(radius).toBeLessThan(3.3);
+      }
     }
     expectSnapped(result.scene);
     expect(() => parseSceneValue(result.scene, null, true)).not.toThrow();
@@ -189,8 +215,9 @@ describe('splitClosedPrimitivesByLine: дырки, кривые и нескол�
       [point(3, 3), point(9, 3), point(6, 9)],
       { role: 'hazard', closed: true, label: 'Топь' },
     );
+    // Открытая не-стена: нож её не трогает (открытые стены режутся как стены).
     const openPath = makePath(GRID, [point(3, 12), point(9, 12)], {
-      role: 'wall',
+      role: 'decor',
       closed: false,
     });
     const line = makeLabel(GRID, point(6, 12), 'Линия');
@@ -237,8 +264,16 @@ describe('splitClosedPrimitivesByLine: дырки, кривые и нескол�
     expect(result.scene.primitives[1].id).toBe(result.createdIds[1]);
     expect(primitiveBounds(created[0])).toMatchObject({ x: 2, w: 6 });
     expect(primitiveBounds(created[1])).toMatchObject({ x: 8, w: 2 });
-    expect(created[2].role).toBe('water');
-    expect(created[3].role).toBe('water');
+    expect(created[2]).toMatchObject({
+      kind: 'path',
+      closed: true,
+      role: 'water',
+    });
+    expect(created[3]).toMatchObject({
+      kind: 'path',
+      closed: true,
+      role: 'water',
+    });
     expectSnapped(result.scene);
     expect(() => parseSceneValue(result.scene, null, true)).not.toThrow();
   });
@@ -276,11 +311,12 @@ describe('splitClosedPrimitivesByLine: границы и группы', () => {
         point(6, 6),
       ),
     ).toBeNull();
-    // Только незамкнутые примитивы: полилиния и метка.
+    // Только незамкнутые не-стены: полилиния и метка (открытые стены —
+    // отдельный случай, см. scene-knife-walls.test.ts).
     const polyline: SceneShapePrimitive = {
       id: 'sp_0000000005',
       kind: 'polyline',
-      role: 'wall',
+      role: 'decor',
       opacity: 1,
       points: [point(2, 6), point(10, 6)],
     };

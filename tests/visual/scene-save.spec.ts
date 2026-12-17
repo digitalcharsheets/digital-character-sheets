@@ -38,9 +38,12 @@ async function readScene(
 }
 
 function tokenOnCanvas(page: Page, label: string) {
+  // Подпись токена живёт в верхнем слое (D68), поэтому ищем по
+  // `data-token-label` на группе токена, а не по тексту внутри `[data-token-id]`.
   return page
-    .locator('[data-testid="scene-canvas"] [data-token-id]')
-    .filter({ hasText: label })
+    .locator(
+      `[data-testid="scene-canvas"] [data-token-id][data-token-label="${label}"]`,
+    )
     .first();
 }
 

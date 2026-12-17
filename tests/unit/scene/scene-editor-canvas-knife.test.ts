@@ -1,28 +1,17 @@
 // @vitest-environment jsdom
-import { createElement, useState } from 'react';
-
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SceneCanvas } from '@/components/scene/scene-canvas';
-import {
-  canvasMetrics,
-  clientFromCellPoint,
-} from '@/components/scene/scene-canvas-math';
-import type {
-  SceneSelection,
-  SceneView,
-} from '@/components/scene/scene-editor-types';
-import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
-import {
-  addPrimitive,
-  addToken,
-  makeRect,
-  makeToken,
-  type SceneRecord,
-} from '@/lib/scene';
+import { addPrimitive, addToken, makeRect, makeToken } from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
+import {
+  knifeClientPoint as clientPoint,
+  knifePointerDown as pointerDown,
+  knifePointerDrag as pointerDrag,
+  renderKnife,
+  stubKnifeCanvas,
+} from '@tests/support/scene-knife-harness';
 
 const { toastMock } = vi.hoisted(() => ({ toastMock: vi.fn() }));
 vi.mock('@/context/language-context', () => ({
@@ -34,108 +23,14 @@ vi.mock('@/hooks/use-toast', () => ({
 
 /**
  * ─── LANDMARK: SCENE CANVAS KNIFE ─────────────────────────────────────────
- * Инструмент «Нож»: протяжка рисует линию разреза по сырым мировым
- * координатам; при отпускании режутся выбранные замкнутые фигуры, иначе все
- * пересечённые; обе части остаются и выделяются. Пустой разрез даёт тост
- * `scenes.knifeNothing`, клик без протяжки — ничего; токены не двигаются, а
- * ПКМ/меню в ноже отключены. Действия идут через настоящий
- * `useSceneSelectionActions`, поэтому проверяется вся цепочка до ядра.
+ * Инструмент «Нож» в режиме «Разрезать»: протяжка рисует линию разреза по
+ * сырым мировым координатам; при отпускании режутся выбранные замкнутые
+ * фигуры (стены — на открытые части), иначе все пересечённые; обе части
+ * остаются и выделяются. Пустой разрез даёт тост `scenes.knifeNothing`, клик
+ * без протяжки — ничего; токены не двигаются, а ПКМ/меню в ноже отключены.
+ * Действия идут через настоящий `useSceneSelectionActions`, поэтому
+ * проверяется вся цепочка до ядра. Режим «Окно» — в соседнем файле.
  */
-
-const VIEW: SceneView = { zoom: 1, panX: 0, panY: 0 };
-const CANVAS_RECT = {
-  left: 0,
-  top: 0,
-  right: 800,
-  bottom: 600,
-  width: 800,
-  height: 600,
-  x: 0,
-  y: 0,
-  toJSON: () => ({}),
-} as DOMRect;
-
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: HTMLElement) {
-      return this.getAttribute('data-testid') === 'scene-canvas'
-        ? CANVAS_RECT
-        : ({ ...CANVAS_RECT, width: 0, height: 0 } as DOMRect);
-    },
-  );
-  Element.prototype.setPointerCapture = vi.fn(() => undefined);
-  Element.prototype.releasePointerCapture = vi.fn(() => undefined);
-  toastMock.mockReset();
-});
-
-afterEach(() => {
-  cleanup();
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-function clientPoint(cellX: number, cellY: number) {
-  const canvas = screen.getByTestId('scene-canvas');
-  const metrics = canvasMetrics(canvas, TEST_SCENE_GRID)!;
-  return clientFromCellPoint({ x: cellX, y: cellY }, metrics, VIEW);
-}
-
-function pointerDown(cellX: number, cellY: number) {
-  const point = clientPoint(cellX, cellY);
-  fireEvent.pointerDown(screen.getByTestId('scene-canvas'), {
-    button: 0,
-    pointerId: 1,
-    pointerType: 'mouse',
-    clientX: point.left,
-    clientY: point.top,
-  });
-}
-
-function pointerDrag(
-  from: [number, number],
-  to: [number, number],
-  options: { release?: boolean } = {},
-) {
-  const canvas = screen.getByTestId('scene-canvas');
-  const start = clientPoint(from[0], from[1]);
-  const end = clientPoint(to[0], to[1]);
-  fireEvent.pointerDown(canvas, {
-    button: 0,
-    buttons: 1,
-    pointerId: 1,
-    pointerType: 'mouse',
-    clientX: start.left,
-    clientY: start.top,
-  });
-  fireEvent.pointerMove(canvas, {
-    button: 0,
-    buttons: 1,
-    pointerId: 1,
-    pointerType: 'mouse',
-    clientX: end.left,
-    clientY: end.top,
-  });
-  const during = screen.queryByTestId('scene-knife-line');
-  if (options.release !== false) {
-    fireEvent.pointerUp(canvas, {
-      button: 0,
-      buttons: 0,
-      pointerId: 1,
-      pointerType: 'mouse',
-      clientX: end.left,
-      clientY: end.top,
-    });
-  }
-  return { during, start, end };
-}
 
 const RECT_A = {
   ...makeRect(TEST_SCENE_GRID, { x: 2, y: 2 }, { x: 8, y: 8 }, 'floor')!,
@@ -145,42 +40,22 @@ const RECT_B = {
   ...makeRect(TEST_SCENE_GRID, { x: 8, y: 2 }, { x: 12, y: 6 }, 'wall')!,
   id: 'sp_BBBBBBBBBB',
 };
+const GUARD = {
+  ...makeToken(TEST_SCENE_GRID, { x: 4, y: 4 }, { label: 'Guard' }),
+  id: 'tk_AAAAAAAAAA',
+};
 
-function KnifeHarness({
-  scene: initial,
-  initialSelection = null,
-}: {
-  scene: SceneRecord;
-  initialSelection?: SceneSelection;
-}) {
-  const [scene, setScene] = useState(initial);
-  const [selection, setSelection] = useState<SceneSelection>(initialSelection);
-  const actions = useSceneSelectionActions({
-    scene,
-    selection,
-    setSelection,
-    mutate: setScene,
-  });
-  return createElement(SceneCanvas, {
-    scene,
-    tool: 'knife',
-    role: 'floor',
-    selection,
-    view: VIEW,
-    readOnly: false,
-    onChange: setScene,
-    onSelect: setSelection,
-    onViewChange: vi.fn(),
-    onKnife: actions.applyKnife,
-  });
-}
+beforeEach(() => {
+  stubKnifeCanvas();
+  toastMock.mockReset();
+});
 
-function renderKnife(
-  scene: SceneRecord,
-  initialSelection: SceneSelection = null,
-) {
-  render(createElement(KnifeHarness, { scene, initialSelection }));
-}
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('нож: разрез и выделение частей', () => {
   it('протяжка рисует линию и режет пересечённую фигуру на две части', () => {
@@ -233,12 +108,17 @@ describe('нож: разрез и выделение частей', () => {
     expect(screen.getAllByTestId('primitive-selection')).toHaveLength(2);
   });
 
-  it('без выделения режутся все пересечённые фигуры', () => {
+  it('без выделения режутся все пересечённые фигуры: пол — на полигоны, стена — на открытые части', () => {
     renderKnife(addPrimitive(addPrimitive(makeTestScene(), RECT_A), RECT_B));
     pointerDrag([4, 1], [10, 7]);
+    // Пол (rect) делится на два polygon-полигона, стена (rect role=wall) —
+    // на две открытые polyline-части: стена не превращается в заливку.
     expect(
       document.querySelectorAll('[data-primitive-kind="polygon"]'),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
+    expect(
+      document.querySelectorAll('[data-primitive-kind="polyline"]'),
+    ).toHaveLength(2);
     expect(
       document.querySelectorAll('[data-primitive-kind="rect"]'),
     ).toHaveLength(0);
@@ -271,11 +151,7 @@ describe('нож: разрез и выделение частей', () => {
   });
 
   it('не двигает токены и не открывает контекстное меню', () => {
-    const token = {
-      ...makeToken(TEST_SCENE_GRID, { x: 4, y: 4 }, { label: 'Guard' }),
-      id: 'tk_AAAAAAAAAA',
-    };
-    renderKnife(addToken(makeTestScene(), token));
+    renderKnife(addToken(makeTestScene(), GUARD));
     const canvas = screen.getByTestId('scene-canvas');
     pointerDrag([3, 3], [6, 6]);
     expect(toastMock).toHaveBeenCalledWith({ title: 'scenes.knifeNothing' });

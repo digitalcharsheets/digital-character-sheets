@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { SceneSelection } from '@/components/scene/scene-editor-types';
 import {
   SceneToolbar,
   type SceneToolbarProps,
@@ -15,11 +16,18 @@ vi.mock('@/context/language-context', () => ({
 
 /**
  * ─── LANDMARK: SCENE TOOLBAR STAGE 2 ─────────────────────────────────────
- * Вторая строка новых инструментов: у кривой — поверхности и переключатель
- * «Замкнуть контур» (по умолчанию включён), у ножа — подсказка и масштаб;
- * у «Выбора»/«Рамки» — кнопки группировки/разгруппировки с доступностью по
- * выделению. Тексты замоканы ключами.
+ * Вторая строка новых инструментов: у руки — пресеты масштаба вместо дубля
+ * «Вписать»/«100%», у кривой — поверхности и переключатель «Замкнуть
+ * контур» (по умолчанию включён), у ножа — режимы «Разрезать»/«Окно», ширина
+ * проёма, подсказка и масштаб; у «Выбора»/«Рамки» — кнопки
+ * группировки/разгруппировки с доступностью по выделению. Тексты замоканы
+ * ключами.
  */
+
+const SELECTED_TOKEN: SceneSelection = {
+  kind: 'token',
+  id: 'tk_AAAAAAAAAA',
+};
 
 function setup(overrides: Partial<SceneToolbarProps> = {}) {
   const props: SceneToolbarProps = {
@@ -46,7 +54,11 @@ function setup(overrides: Partial<SceneToolbarProps> = {}) {
     onZoomIn: vi.fn(),
     onZoomOut: vi.fn(),
     onZoomFit: vi.fn(),
-    onZoomReset: vi.fn(),
+    onZoomTo: vi.fn(),
+    knifeMode: 'split',
+    onKnifeModeChange: vi.fn(),
+    knifeWindowSize: 1,
+    onKnifeWindowSizeChange: vi.fn(),
     labelSize: 1,
     onLabelSizeChange: vi.fn(),
     labelOpacity: 1,
@@ -138,20 +150,134 @@ describe('инструменты кривой и ножа', () => {
     );
   });
 
-  it('knife: подсказка и масштаб во второй строке, без ролей и действий выделения', () => {
-    const { props } = setup({ tool: 'knife', zoom: 1.25 });
+  it('knife: режимы «Разрезать»/«Окно», размер проёма и подсказка во второй строке', () => {
+    const { props, rerender } = setup({ tool: 'knife', zoom: 1.25 });
     const context = screen.getByTestId('scene-toolbar-context');
     expect(context).toHaveAttribute('aria-label', 'scenes.toolKnife');
+    const split = screen.getByTestId('scene-knife-mode-split');
+    const windowMode = screen.getByTestId('scene-knife-mode-window');
+    expect(split).toHaveAttribute('aria-pressed', 'true');
+    expect(windowMode).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('scene-knife-hint')).toHaveTextContent(
       'scenes.knifeHint',
     );
+    // Размер проёма показывается только в режиме «Окно».
+    expect(screen.queryByTestId('scene-knife-window-size')).toBeNull();
+    expect(screen.queryByTestId('scene-knife-window-1')).toBeNull();
     expect(screen.queryByTestId('scene-role-floor')).toBeNull();
     expect(screen.queryByTestId('scene-select-all')).toBeNull();
     expect(screen.queryByTestId('scene-curve-closed')).toBeNull();
     expect(context).toContainElement(screen.getByTestId('scene-zoom-in'));
-    expect(screen.getByText('125%')).toBeInTheDocument();
+    expect(screen.getByTestId('scene-zoom-value')).toHaveTextContent('125%');
     fireEvent.click(screen.getByTestId('scene-zoom-in'));
     expect(props.onZoomIn).toHaveBeenCalledTimes(1);
+    fireEvent.click(windowMode);
+    expect(props.onKnifeModeChange).toHaveBeenLastCalledWith('window');
+
+    rerender(
+      createElement(SceneToolbar, {
+        ...props,
+        tool: 'knife',
+        zoom: 1.25,
+        knifeMode: 'window',
+        knifeWindowSize: 2,
+      }),
+    );
+    expect(screen.getByTestId('scene-knife-mode-window')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('scene-knife-mode-split')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByTestId('scene-knife-hint')).toHaveTextContent(
+      'scenes.knifeWindowHint',
+    );
+    expect(screen.getByTestId('scene-knife-window-size')).toHaveTextContent(
+      'scenes.knifeWindowSize',
+    );
+    for (const size of [1, 2, 3]) {
+      expect(
+        screen.getByTestId(`scene-knife-window-${size}`),
+      ).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('scene-knife-window-2')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('scene-knife-window-1')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    for (const size of [1, 2, 3] as const) {
+      fireEvent.click(screen.getByTestId(`scene-knife-window-${size}`));
+      expect(props.onKnifeWindowSizeChange).toHaveBeenLastCalledWith(size);
+    }
+    fireEvent.click(screen.getByTestId('scene-knife-mode-split'));
+    expect(props.onKnifeModeChange).toHaveBeenLastCalledWith('split');
+  });
+});
+
+describe('пресеты масштаба во второй строке «Руки»', () => {
+  it('hand: пресеты 25/50/100/150/200 с активным и zoomTo, без дубля «Вписать»', () => {
+    const { props, rerender } = setup({
+      tool: 'hand',
+      zoom: 1,
+      selection: SELECTED_TOKEN,
+    });
+    const context = screen.getByTestId('scene-toolbar-context');
+    expect(context).toHaveAttribute('aria-label', 'scenes.toolbarZoom');
+    expect(context).toContainElement(
+      screen.getByText('scenes.handZoomPresets'),
+    );
+    for (const percent of [25, 50, 100, 150, 200]) {
+      expect(context).toContainElement(
+        screen.getByTestId(`scene-hand-zoom-${percent}`),
+      );
+    }
+    expect(screen.getByTestId('scene-hand-zoom-100')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (const percent of [25, 50, 150, 200]) {
+      expect(screen.getByTestId(`scene-hand-zoom-${percent}`)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+    }
+    // Дубля «Вписать»/«100%» в руке нет; «Вписать» остаётся в zoom-секции.
+    expect(screen.queryByTestId('scene-context-zoom-fit')).toBeNull();
+    expect(screen.queryByTestId('scene-context-zoom-reset')).toBeNull();
+    expect(screen.getByTestId('scene-zoom-fit')).toBeInTheDocument();
+    expect(screen.queryByTestId('scene-role-floor')).toBeNull();
+    expect(screen.queryByTestId('scene-select-all')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('scene-hand-zoom-150'));
+    expect(props.onZoomTo).toHaveBeenLastCalledWith(150);
+    fireEvent.click(screen.getByTestId('scene-hand-zoom-25'));
+    expect(props.onZoomTo).toHaveBeenLastCalledWith(25);
+    expect(props.onZoomFit).not.toHaveBeenCalled();
+
+    // Активный пресет следует за округлённым зумом.
+    rerender(
+      createElement(SceneToolbar, { ...props, tool: 'hand', zoom: 1.5 }),
+    );
+    expect(screen.getByTestId('scene-hand-zoom-150')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('scene-hand-zoom-100')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    rerender(
+      createElement(SceneToolbar, { ...props, tool: 'hand', zoom: 0.25 }),
+    );
+    expect(screen.getByTestId('scene-hand-zoom-25')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 

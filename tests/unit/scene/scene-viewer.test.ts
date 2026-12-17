@@ -26,11 +26,19 @@ vi.mock('@/components/scene/scene-canvas', async () => {
       renderModel,
       memberColors,
       occlusionMode,
+      readOnly,
+      wheelZoom,
+      panOnDrag,
+      view,
     }: {
       scene: SceneRecord;
       renderModel?: SceneRenderModel;
       memberColors?: Record<string, string>;
       occlusionMode?: string;
+      readOnly?: boolean;
+      wheelZoom?: boolean;
+      panOnDrag?: boolean;
+      view?: { zoom: number; panX: number; panY: number };
     }) =>
       h('div', {
         'data-testid': 'canvas-mock',
@@ -39,6 +47,11 @@ vi.mock('@/components/scene/scene-canvas', async () => {
         'data-model-color': renderModel?.tokens[0]?.presentation.color ?? '',
         'data-has-member-colors': memberColors ? 'yes' : 'no',
         'data-occlusion-mode': occlusionMode ?? '',
+        'data-read-only': readOnly ? 'yes' : 'no',
+        'data-wheel-zoom': wheelZoom ? 'yes' : 'no',
+        'data-pan-on-drag': panOnDrag ? 'yes' : 'no',
+        'data-zoom': view ? String(view.zoom) : '',
+        'data-pan': view ? `${view.panX},${view.panY}` : '',
       }),
   };
 });
@@ -110,6 +123,27 @@ describe('SceneViewer: проброс render-модели', () => {
     render(createElement(SceneViewer, { scene, onClose }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('передаёт канвасу readOnly, wheelZoom и панораму перетаскиванием', () => {
+    render(createElement(SceneViewer, { scene, onClose: () => {} }));
+    const canvas = screen.getByTestId('canvas-mock');
+    expect(canvas.getAttribute('data-read-only')).toBe('yes');
+    expect(canvas.getAttribute('data-wheel-zoom')).toBe('yes');
+    expect(canvas.getAttribute('data-pan-on-drag')).toBe('yes');
+  });
+
+  it('кнопки зума меняют вид, «Вписать» возвращает 100%', () => {
+    render(createElement(SceneViewer, { scene, onClose: () => {} }));
+    const canvas = screen.getByTestId('canvas-mock');
+    fireEvent.click(screen.getByRole('button', { name: 'scenes.zoomIn' }));
+    expect(canvas.getAttribute('data-zoom')).toBe('1.25');
+    expect(screen.getByText('125%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'scenes.zoomOut' }));
+    expect(canvas.getAttribute('data-zoom')).toBe('1');
+    expect(canvas.getAttribute('data-pan')).toBe('0,0');
+    fireEvent.click(screen.getByRole('button', { name: 'scenes.zoomFit' }));
+    expect(screen.getByText('100%')).toBeTruthy();
   });
 
   describe('режим перекрытий', () => {

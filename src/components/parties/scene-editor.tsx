@@ -101,6 +101,10 @@ export function SceneEditor({
     setTokenSize,
     curveClosed,
     setCurveClosed,
+    knifeMode,
+    setKnifeMode,
+    knifeWindowSize,
+    setKnifeWindowSize,
     selection,
     setSelection,
     canSelectAll,
@@ -139,9 +143,10 @@ export function SceneEditor({
     view,
     applyView,
     zoomBy,
+    zoomTo,
   } = useSceneEditorController({ partyId, archived });
-  // `resetView` сбрасывает и зум, и панораму к дефолтному вписыванию; им же
-  // пользуются «Вписать» и «100%» в контексте инструмента «Рука».
+  // `resetView` возвращает вписывание (кнопка «Вписать» и контекстное меню),
+  // а пресеты масштаба в «Руке» центрируют карту через `zoomTo`.
   // Редактор и просмотрщик читают тот же локальный режим устройства, что ТВ
   // и игрок: отдельной кнопки в редакторе нет, по умолчанию он тактический.
   const { mode: occlusionMode } = useOcclusionMode();
@@ -478,7 +483,11 @@ export function SceneEditor({
               onZoomIn={() => zoomBy(1.25)}
               onZoomOut={() => zoomBy(1 / 1.25)}
               onZoomFit={resetView}
-              onZoomReset={resetView}
+              onZoomTo={zoomTo}
+              knifeMode={knifeMode}
+              onKnifeModeChange={setKnifeMode}
+              knifeWindowSize={knifeWindowSize}
+              onKnifeWindowSizeChange={setKnifeWindowSize}
               labelSize={labelSize}
               onLabelSizeChange={setLabelSize}
               labelOpacity={labelOpacity}
@@ -630,13 +639,6 @@ export function SceneEditor({
               aria-labelledby={`scene-panel-tab-${panelTab}`}
               className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3"
             >
-              {panelTab === 'scene' ? (
-                <DisplayLinkBox
-                  partyId={partyId}
-                  audience="gm"
-                  readOnly={readOnly}
-                />
-              ) : null}
               {scene ? (
                 <SceneInspector
                   partyId={partyId}

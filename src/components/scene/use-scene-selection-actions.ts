@@ -2,16 +2,19 @@
 
 import { useCallback } from 'react';
 
-import type { SceneSelection } from '@/components/scene/scene-editor-types';
+import type {
+  KnifeWindowSize,
+  SceneSelection,
+} from '@/components/scene/scene-editor-types';
 import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import {
-  closedPrimitiveIdsCrossedBySegment,
   expandSelectionToGroups,
   groupPrimitives,
   invertSceneSelection,
-  isClosedPrimitive,
+  isKnifeEligible,
+  knifePrimitiveIdsCrossedBySegment,
   mergePrimitives,
   primitiveIdsOf,
   selectAllSelection,
@@ -19,6 +22,7 @@ import {
   splitClosedPrimitivesByLine,
   subtractFromPrimitives,
   ungroupPrimitives,
+  type KnifeMode,
   type ScenePoint,
   type SceneRecord,
 } from '@/lib/scene';
@@ -35,11 +39,15 @@ export function useSceneSelectionActions({
   selection,
   setSelection,
   mutate,
+  knifeMode = 'split',
+  knifeWindowSize = 1,
 }: {
   scene: SceneRecord | null;
   selection: SceneSelection;
   setSelection: (selection: SceneSelection) => void;
   mutate: (next: SceneRecord) => void;
+  knifeMode?: KnifeMode;
+  knifeWindowSize?: KnifeWindowSize;
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -122,23 +130,39 @@ export function useSceneSelectionActions({
   }, [mutate, scene, selection, setSelection]);
 
   /**
-   * Разрез ножом по отрезку `a`—`b` (сырые мировые координаты). Если среди
-   * выбранных есть замкнутые фигуры, режутся только они; иначе — все
-   * замкнутые фигуры, которые пересёк отрезок. Обе части остаются, новые
-   * части становятся выделением. Если резать нечего — подсказка тостом.
+   * Нож по отрезку `a`—`b` (сырые мировые координаты). Режим и ширина проёма
+   * приходят из второй строки тулбара: `split` режет геометрию, `window`
+   * вырубает проём только в стенах. Сначала используются подходящие режиму
+   * участники выделения, иначе — все пересечённые отрезком. Неподходящие
+   * участники выделения (например, вода при проёме) игнорируются, а не
+   * блокируют разрез. Новые части становятся выделением; если резать нечего —
+   * подсказка тостом.
    */
   const applyKnife = useCallback(
     (a: ScenePoint, b: ScenePoint) => {
       if (!scene) return;
+      const options = { mode: knifeMode, windowSize: knifeWindowSize };
       const selectedIds = new Set(primitiveIdsOf(selection));
-      const hasSelectedClosed = scene.primitives.some(
-        (primitive) =>
-          selectedIds.has(primitive.id) && isClosedPrimitive(primitive),
+      const selectedTargets = scene.primitives
+        .filter(
+          (primitive) =>
+            selectedIds.has(primitive.id) &&
+            isKnifeEligible(primitive, knifeMode),
+        )
+        .map((primitive) => primitive.id);
+      const targetIds =
+        selectedTargets.length > 0
+          ? selectedTargets
+          : knifePrimitiveIdsCrossedBySegment(scene, a, b, {
+              mode: knifeMode,
+            });
+      const result = splitClosedPrimitivesByLine(
+        scene,
+        targetIds,
+        a,
+        b,
+        options,
       );
-      const targetIds = hasSelectedClosed
-        ? primitiveIdsOf(selection)
-        : closedPrimitiveIdsCrossedBySegment(scene, a, b);
-      const result = splitClosedPrimitivesByLine(scene, targetIds, a, b);
       if (!result) {
         toast({ title: t('scenes.knifeNothing') });
         return;
@@ -150,7 +174,16 @@ export function useSceneSelectionActions({
           : { kind: 'primitive', ids: result.createdIds },
       );
     },
-    [mutate, scene, selection, setSelection, t, toast],
+    [
+      knifeMode,
+      knifeWindowSize,
+      mutate,
+      scene,
+      selection,
+      setSelection,
+      t,
+      toast,
+    ],
   );
 
   return {

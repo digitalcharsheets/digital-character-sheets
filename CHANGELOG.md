@@ -35,7 +35,29 @@ assembly (D66), extruded walls/camera memory (D67), Fallout-style visibility
 with Bezier paths, flat groups, the knife/curve tools, portable 5.4 and API
 1.11.0 (D70), a custom location canvas plus a full-screen location viewer (D71), and
 scene-resize auto-fit, cropped boolean previews, draggable portals, viewer
-panning and Scenes-tab URL memory (D72).
+panning and Scenes-tab URL memory (D72), plus wall-aware knife modes, hand
+zoom presets and scene-viewer panning (D73).
+
+### Added (D73)
+
+- **Knife modes for walls.** The knife second row now offers **Split** and
+  **Window** (with 1/2/3-cell opening size). Walls are cut as open pieces:
+  a round wall becomes two unclosed smooth arcs, a rectangular wall becomes open
+  polylines, open walls split too; a filled ellipse splits into smooth path
+  halves instead of a 32-gon. Window cuts an opening in the wall around the
+  dragged segment without splitting the wall into filled blocks; non-wall
+  shapes are ignored in Window.
+- **Hand zoom presets.** The Hand tool’s second row is now 25 / 50 / 100 / 150 /
+  200% (real zoom, clamped 25–400% and centred); Fit remains in the zoom
+  section, so the row no longer duplicates it.
+- **Scene viewer panning.** After zooming in the full-screen scene viewer, drag
+  the map to pan (mouse and touch); 100% stays “fit” and a short click does not
+  interfere.
+- **Scene editor cleanup.** The duplicate “Table screen” block is removed from
+  the editor’s Scene tab and remains in the Scenes library only.
+- **Tests:** wall/window/ellipse knife unit suites, knife-mode toolbar/canvas
+  tests, hand presets, scene-viewer pan unit + new `scene-viewer-pan` visual
+  scenario.
 
 ### Added (D72)
 

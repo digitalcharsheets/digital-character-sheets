@@ -443,6 +443,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/parties/layout-resize-fit.test.ts`, `parties-scenes-resize-fit.test.ts` | Scene-resize auto-fit: canvas growth, neighbour push, limit relocation, `resize_no_space`, service integration (D72) |
 | `tests/unit/parties/location-map-{portal-drag,interactions,pan}.test.ts`, `scene-library-url.test.ts` | Portal marker drag coordinates/snap, viewer pan vs click, Scenes-tab URL restore/write (D72) |
 | `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer |
+| `tests/unit/scene/scene-knife-walls.test.ts`, `scene-knife-window.test.ts`, `scene-knife-ellipse.test.ts` | Wall-aware knife: open arcs/polylines, smooth ellipse halves, Window openings, targeting (D73) |
+| `tests/unit/scene/scene-editor-canvas-knife*.test.ts`, `scene-toolbar*.test.ts`, `scene-editor-canvas-pan.test.ts`, `scene-viewer-pan.test.ts` | Knife modes UI/apply, hand zoom presets, read-only scene-viewer pan; `tests/visual/scene-viewer-pan.spec.ts` |
 | `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1–v4 files are quarantined and not opened through `getPartyScene`, v5 (with and without portals) is upgraded to v6 on read, a newer schema (v7) is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |

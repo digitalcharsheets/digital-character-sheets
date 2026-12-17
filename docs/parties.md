@@ -84,7 +84,12 @@ can edit.
 
 The GM can create, rename, reorder and delete chapters and locations; a chapter
 can be deleted only when it is empty, and deleting a location keeps its scenes,
-turning them into standalone scenes of that chapter. A scene can be created in
+turning them into standalone scenes of that chapter. In the scene editor the Hand tool’s second row offers 25/50/100/150/200% scale
+presets (Fit is in the zoom section), the knife has Split and Window modes
+(walls become open pieces/arcs, Window cuts an opening of 1–3 cells, filled
+ellipses split smoothly), and the Scene tab no longer repeats the table-screen
+link (it lives in the Scenes library). The full-screen scene viewer can be
+panned by dragging after zoom. A scene can be created in
 the selected chapter, added to a location from the same chapter, moved between
 chapters/locations or left without a parent; moving into another location
 resets its position to `0,0` after confirmation. A standalone scene whose grid
