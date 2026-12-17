@@ -1,7 +1,6 @@
 import { countScenePoints, SCENE_LIMITS } from '../limits';
 import type { ScenePrimitive, SceneRecord } from '../model';
 import { parseSceneValue } from '../validation';
-import { tempBooleanPaths } from './boolean-temp';
 import {
   booleanComponents,
   mapCsgComponents,
@@ -20,16 +19,12 @@ import { isClosedPrimitive } from './polygon-geometry';
  * перестала бы быть простым JSON.
  *
  * Операнды — замкнутые фигуры (rect/ellipse/polygon/arc/closed path/wall).
- * L/A-геометрия идёт точным CSG (`ops/csg`): ядро кривых разбивает границы,
- * классифицирует их предикатом union/difference и собирает петли, а маппинг
- * отдаёт strict-примитивы (`polygon` на 0.5, `arc`/`ellipse`, `path` с L/A).
- * Дуги и эллипсы не уплотняются в 32-угольник, результат не прореживается и
- * не снапится.
- *
- * `path` с кубическими сегментами пока остаётся на временном пути
- * (`ops/boolean-temp`: уплотнение + `polygon-clipping` → `path` из L):
- * кубические кривые приходят в точный CSG на следующем этапе. Открытые
- * линии/кривые и метки в операциях не участвуют: это не заливка.
+ * Вся геометрия, включая кубические сегменты `path`, идёт точным CSG
+ * (`ops/csg`): ядро кривых разбивает границы, классифицирует их предикатом
+ * union/difference и собирает петли, а маппинг отдаёт strict-примитивы
+ * (`polygon` на 0.5, `arc`/`ellipse`, `path` с L/A/C). Дуги, эллипсы и кубики
+ * не уплотняются в ломаную, результат не прореживается и не снапится.
+ * Открытые линии/кривые и метки в операциях не участвуют: это не заливка.
  *
  * Rich-API `booleanOperation` возвращает причину отказа
  * (`invalid_operands|degenerate|numeric|limit`) для тоста; обёртки
@@ -149,18 +144,6 @@ function insertResults(
 }
 
 /**
- * Кубические сегменты точный CSG пока не разбирает, поэтому `path` с хотя бы
- * одним `C` (включая мигрированные v6-пути) временно идёт старым путём;
- * остальные операнды — L/A — идут точным CSG и сюда не попадают.
- */
-function needsTempBoolean(primitive: ScenePrimitive): boolean {
-  if (primitive.kind !== 'path') return false;
-  return primitive.contours.some((contour) =>
-    contour.segments.some((segment) => segment.type === 'C'),
-  );
-}
-
-/**
  * Собрать кандидата, вставить на место верхнего операнда и прогнать strict
  * v7 (как PATCH). Лимиты и геометрию уже проверили ядро и маппинг; здесь
  * ловятся границы сцены, id и структура — ошибка кандидата не должна
@@ -233,20 +216,6 @@ export function booleanOperation(
           ),
         ]
       : prepared.operands;
-  if (ordered.some(needsTempBoolean)) {
-    // Временный путь: все операнды уплотняются, результат — off-grid `path`
-    // из L. Точный CSG для C подключится на следующем этапе.
-    const operandIds = new Set(prepared.operands.map((item) => item.id));
-    const temp = tempBooleanPaths(
-      kind,
-      ordered,
-      scene,
-      operandIds,
-      styleOf(prepared.source),
-    );
-    if (!temp.ok) return { ok: false, reason: temp.reason };
-    return finalize(scene, prepared, temp.primitives);
-  }
   return exactBoolean(scene, prepared, kind, ordered);
 }
 

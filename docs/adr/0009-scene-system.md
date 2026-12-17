@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -200,13 +200,38 @@ either source, or the display contract leaks back into the table.
     openings and subtracts a strip along the drag on fills (strict arcs for
     L/A, temporary flattened `path` L for cubic fills), with whole-operation
     cancellation and a toast on geometric failure. Old rect/polygon/polyline
-    knife behaviour, and the temporary flattening Boolean for `arc`/v7 path
-    operands (until exact CSG, D74b), are unchanged otherwise. `data:upgrade`
+    knife behaviour are unchanged otherwise; the temporary flattening Boolean
+    for `arc`/v7 path operands is replaced in D74b (see 15). `data:upgrade`
     target 7 (v1–v6→7; v6 paths become C contours with Catmull-Rom 1/6; v7
     no-op; v8+ refused), lazy v6/v5 reads, strict v7 PATCH, portable 5.5
     (imports 5.0–5.5; arc/v7 path never snapped), API 1.12.0 and OpenAPI v7.
     Affine `matrix` of groups/paths/arcs is D74c (v8); vertex editing and
     nested groups remain out of scope.
+
+
+15. **Exact CSG for Boolean (amendment, D74b).** Merge/Subtract no longer use
+    `polygon-clipping` or flattening: `ops/csg` builds N closed operands as
+    even-odd regions (`ops/curve`), splits boundaries at all mutual and
+    self-intersections (`splitOperandSet`), classifies pieces by an N-operand
+    union/difference predicate (`classifyBoundary`), assembles and nests loops
+    (`assembleLoops`/`nestLoops`) and validates the result (closed, oriented
+    loops; no crossing outside shared endpoints). A tangential "pinch" contact
+    (an endpoint touching the interior of another edge with parallel tangents,
+    `CSG_EPS.tangent = 1e-4` rad) is accepted as a valid even-odd region; a
+    non-tangential T-junction and an edge overlap are `degenerate`. The
+    mapping is strict: `polygon` (all L on 0.5, ≤64 points), `ellipse` (full
+    axis-aligned, frame on 0.5, `rx,ry ≥ 0.5`), `arc` (one arc + chord,
+    axis-aligned, `sweep < 2π`), otherwise `path` with L/A/C contours and
+    even-odd holes; loops start at their lexicographically smallest vertex,
+    parts are sorted by area, the label goes to the largest part, adjacent de
+    Casteljau halves of one cubic are merged back exactly, and nothing is
+    snapped or simplified. Cubic operands are exact like every other closed
+    operand; the D74a temporary path is removed, and `polygon-clipping` stays
+    only in the knife (`polygon-geometry`). Rich `booleanOperation` returns
+    `invalid_operands | degenerate | numeric | limit`; wrappers keep
+    `scene | null`. Schema/API/portable/`data:upgrade` are unchanged
+    (v7/1.12.0/5.5/7). Window on cubic fills still temporarily flattens them
+    (D13) until an exact replacement.
 
 
 ## Consequences

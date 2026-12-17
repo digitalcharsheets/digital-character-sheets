@@ -85,17 +85,19 @@ L/A/C curve core, a precise knife and Window over walls and fills, portable
 
 ### Changed (D74b)
 
-- **Exact Merge/Subtract for straight and arc shapes (C1).** Boolean no longer
-  turns circles and ellipses into 32-gons or flattens `arc` and v7-`path`
-  operands when no operand has cubic segments: the result keeps arcs
-  (`arc`/`A`), full ellipses (`ellipse`) and straight edges (a `polygon` on the
-  0.5 grid or a `path` with L/A contours), with holes and several parts, the
-  label on the largest part and z-order by area. A result that exceeds the v7
-  limits or fails strict validation is refused and leaves the scene unchanged;
-  nothing is snapped or simplified. The operation also reports a machine
-  reason (`invalid_operands`, `degenerate`, `numeric`, `limit`) for the
-  upcoming toasts. `path` operands with cubic segments still go through the
-  temporary flattening Boolean until the next step.
+- **Exact Merge/Subtract for straight, arc and cubic shapes (D74b).** Boolean
+  no longer turns circles and ellipses into 32-gons or flattens `arc` and v7
+  `path` operands: the result keeps arcs (`arc`/`A`), full ellipses
+  (`ellipse`), cubics (`C`) and straight edges (a `polygon` on the 0.5 grid or
+  a `path` with L/A/C contours), with holes and several parts, the label on the
+  largest part and z-order by area. Adjacent pieces of one cubic cut by an
+  intersection are merged back exactly when possible; nothing is snapped or
+  simplified. A result that exceeds the v7 limits (256 segments / 32 contours
+  per `path`, the 600-point scene budget, 300 primitives) or fails strict
+  validation is refused and leaves the scene unchanged. The operation also
+  reports a machine reason (`invalid_operands`, `degenerate`, `numeric`,
+  `limit`) for the upcoming toasts, and `path` operands with cubic segments no
+  longer use the temporary flattening path.
 
 
 ## [0.55.1-rc.2] - 2026-12-17

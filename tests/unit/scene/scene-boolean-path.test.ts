@@ -29,8 +29,8 @@ import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 /**
  * Boolean с v7-`path` без кубиков: L-контуры идут точным CSG. Вершины на 0.5
  * → компактный `polygon` с `holes`; off-grid вершины → `path` из L (без
- * снапа и прореживания). `path` с C-сегментами остаётся на временном пути и
- * проверяется в `scene-boolean-curves.test.ts`.
+ * снапа и прореживания). `path` с C-сегментами идёт тем же точным CSG и
+ * проверяется в `scene-boolean-curves.test.ts` и `scene-boolean-cubic.test.ts`.
  */
 
 const SQUARE: ScenePoint[] = [

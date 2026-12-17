@@ -3,14 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
   canBoolean,
   makeEllipse,
-  makePath,
   mergePrimitives,
   subtractFromPrimitives,
 } from '@/lib/scene';
 
 import {
+  BLOB_SQUARE,
+  cubicPath,
+  exactShapeArea,
   hasArcGeometry,
+  hasCubicGeometry,
+  pathSegmentTypes,
   shapeArea,
+  singleClosedPath,
 } from '@tests/support/boolean-result-shapes';
 import {
   arc,
@@ -21,18 +26,18 @@ import {
   polygonShapeArea,
   rect,
   sceneWith,
-  singlePathResult,
   subtractFromBase,
 } from '@tests/support/curve-ops-shapes';
 import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
 
 /**
- * Boolean с `arc` и смешанными операндами: точный CSG (L/A). Дуги остаются
- * строгими (`arc`/`ellipse` или `A` внутри `path`), 32-угольников и L-подмены
- * нет: полукруг с внутренним прямоугольником схлопывается обратно в `arc`,
- * круг с внутренней дугой — в `ellipse`, а прямоугольник−дуга даёт `polygon`,
- * когда граница вырождается в прямые на 0.5. Временный путь остаётся только
- * у `path` с кубиками (последний тест).
+ * Boolean с `arc`, `path` и смешанными операндами: точный CSG (L/A/C). Дуги
+ * и кубики остаются строгими (`arc`/`ellipse` или `A`/`C` внутри `path`),
+ * 32-угольников и L-подмены нет: полукруг с внутренним прямоугольником
+ * схлопывается обратно в `arc`, круг с внутренней дугой — в `ellipse`,
+ * прямоугольник−дуга даёт `polygon`, когда граница вырождается в прямые на
+ * 0.5, а `path` с кубиками сохраняет C-сегменты (см. также
+ * `scene-boolean-cubic.test.ts`).
  */
 
 describe('Boolean: arc на точном CSG', () => {
@@ -254,25 +259,59 @@ describe('Boolean: arc на точном CSG', () => {
     expect(source.primitives).toHaveLength(2);
   });
 
-  it('path с кубиками по-прежнему идёт временным путём: L-контуры', () => {
-    // Кубические сегменты точный CSG пока не разбирает: операнд уплотняется,
-    // результат — off-grid `path` только из L, а не C.
-    const curve = makePath(
-      GRID,
-      [point(2, 2), point(8, 2), point(8, 8), point(2, 8)],
-      { role: 'water', closed: true, label: 'Кривая' },
-    );
+  it('path с кубиками идёт точным CSG: строгие C, а не L-ломаная', () => {
+    // Замкнутый Catmull-Rom-блоб 2…8 (4 C) и квадрат 5…11 × 5…11: результат —
+    // path из 4 C и 4 L, без уплотнения в ломаную и без снапа. Квадрат
+    // накрывает правую нижнюю четверть симметричного блоба.
+    const curve = cubicPath(BLOB_SQUARE, {
+      role: 'water',
+      label: 'Кривая',
+    });
     const block = rect(5, 5, 6, 6, 'hazard');
-    const merged = mergePrimitives(sceneWith(curve, block), [
-      curve.id,
-      block.id,
-    ])!;
-    const shape = singlePathResult(merged);
-    expect(shape).toMatchObject({ role: 'hazard' });
+    const source = sceneWith(curve, block);
+    expect(canBoolean(source, [curve.id, block.id])).toBe(true);
+    const merged = mergePrimitives(source, [curve.id, block.id])!;
+    expect(merged).not.toBeNull();
+    const shape = singleClosedPath(merged);
+    expect(shape).toMatchObject({ role: 'hazard', fillRule: 'evenodd' });
     expect(shape.label).toBeUndefined();
-    // Кривая Catmull-Rom сглажена: вершины off-grid, площадь меньше 36+36−9.
-    expect(pathArea(shape)).toBeGreaterThan(40);
-    expect(shape.contours[0].segments.length).toBeGreaterThan(20);
+    expect(shape.contours).toHaveLength(1);
+    expect(hasCubicGeometry(shape)).toBe(true);
+    const types = pathSegmentTypes(shape);
+    expect(types.filter((type) => type === 'C')).toHaveLength(4);
+    expect(types.filter((type) => type === 'L')).toHaveLength(4);
+    expect(types).not.toContain('A');
+    // Полностью сохранившиеся исходные кубики Catmull-Rom: боковые стороны
+    // блоба остались C-сегментами, а не хордами.
+    const segments = shape.contours[0].segments;
+    expect(segments[0]).toEqual({
+      type: 'C',
+      c1x: 1,
+      c1y: 3,
+      c2x: 1,
+      c2y: 7,
+      x: 2,
+      y: 8,
+    });
+    expect(segments[segments.length - 1]).toEqual({
+      type: 'C',
+      c1x: 7,
+      c1y: 1,
+      c2x: 3,
+      c2y: 1,
+      x: 2,
+      y: 2,
+    });
+    // Площадь: блоб 49.2 + квадрат 36 − квадрант блоба 12.3 = 72.9.
+    const blobArea = exactShapeArea(curve);
+    expect(blobArea).toBeCloseTo(49.2, 9);
+    const expected = blobArea + 36 - blobArea / 4;
+    expect(expected).toBeCloseTo(72.9, 9);
+    expect(exactShapeArea(shape)).toBeCloseTo(expected, 7);
+    // Ядро S0 считает площадь результата независимо от Грина — согласно.
+    expect(pathArea(shape)).toBeCloseTo(expected, 5);
+    expect(exactShapeArea(shape)).toBeGreaterThan(blobArea);
+    expect(exactShapeArea(shape)).toBeLessThan(blobArea + 36);
     expectValidScene(merged);
   });
 });

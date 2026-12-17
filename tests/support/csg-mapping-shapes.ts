@@ -7,13 +7,19 @@ import {
   curveLoopSignedArea,
   parseScenePatch,
   parseSceneValue,
+  segmentEnd,
+  segmentStart,
+  splitSegmentAt,
   toCurveContours,
   toCurveRegion,
   type CurveArc,
   type CurveComponent,
+  type CurveCubic,
   type CurveLoop,
   type CurveRegion,
   type CurveSegment,
+  type ScenePathCubicSegment,
+  type ScenePathSegment,
   type ScenePoint,
   type ScenePrimitive,
   type ScenePrimitiveRole,
@@ -69,7 +75,7 @@ export function cubicSegment(
   c1: ScenePoint,
   c2: ScenePoint,
   p3: ScenePoint,
-): CurveSegment {
+): CurveCubic {
   return {
     kind: 'C',
     p0: { ...p0 },
@@ -347,6 +353,125 @@ export function teardropLoop(): CurveLoop {
   };
 }
 
+/** Поделить C на две половины через S0 `splitSegmentAt` (de Casteljau). */
+export function splitCubicPair(
+  cubic: CurveCubic,
+  t: number,
+): [CurveCubic, CurveCubic] {
+  const [left, right] = splitSegmentAt(cubic, t);
+  if (left.kind !== 'C' || right.kind !== 'C') {
+    throw new Error('splitCubicPair: ожидались два C');
+  }
+  return [left, right];
+}
+
+/**
+ * Замкнутая петля «квадрат с выпуклой C-стороной»: три L и C от (2,10) к
+ * (2,2) с контрольными `x = controlX`. Контрольные в запасе сетки (|x| ≤ 48)
+ * дают валидный path, за запасом — отказ; концы и вершины всегда в сетке.
+ */
+export function bulgeLoop(controlX: number): CurveLoop {
+  return {
+    segments: [
+      line(P(2, 2), P(10, 2)),
+      line(P(10, 2), P(10, 10)),
+      line(P(10, 10), P(2, 10)),
+      cubicSegment(P(2, 10), P(controlX, 8), P(controlX, 4), P(2, 2)),
+    ],
+  };
+}
+
+/**
+ * Дуга четверти окружности и C-хорда (прямая кубика) к её началу: петля,
+ * которая без C стала бы `arc`, а с C обязана уйти в `path` (C + A).
+ */
+export function arcWithCubicChordLoop(): CurveLoop {
+  return {
+    segments: [
+      arcSegment(8, 8, 3, 3, 0, Math.PI / 2),
+      cubicSegment(P(8, 11), P(9, 10), P(10, 9), P(11, 8)),
+    ],
+  };
+}
+
+/**
+ * «Полный эллипс» с C-половиной: первая половина — A (0→π), вторая — две
+ * C-четверти с kappa-ручками. Без C это был бы `ellipse`, с C — только `path`.
+ */
+export function ellipseWithCubicHalfLoop(): CurveLoop {
+  const k = 0.5522847498307936;
+  const r = 3;
+  return {
+    segments: [
+      arcSegment(8, 8, r, r, 0, Math.PI),
+      cubicSegment(P(5, 8), P(5, 8 - r * k), P(8 - r * k, 5), P(8, 5)),
+      cubicSegment(P(8, 5), P(8 + r * k, 5), P(11, 8 - r * k), P(11, 8)),
+    ],
+  };
+}
+
+/**
+ * Два разных кубика с общей горизонтальной касательной в (8,6) — «арка» из
+ * двух половин, но не точное деление одного кубика: слияние обязано их не
+ * трогать.
+ */
+export function archCubicPairLoop(): CurveLoop {
+  return closeWithLine([
+    cubicSegment(P(2, 8), P(2, 4), P(6, 6), P(8, 6)),
+    cubicSegment(P(8, 6), P(10, 6), P(14, 4), P(14, 8)),
+  ]);
+}
+
+/** Замкнуть набор сегментов прямой от конца последнего к началу первого. */
+export function closeWithLine(segments: readonly CurveSegment[]): CurveLoop {
+  if (segments.length === 0) throw new Error('closeWithLine: пустой набор');
+  const first = segmentStart(segments[0]);
+  const last = segmentEnd(segments[segments.length - 1]);
+  return { segments: [...segments, line(last, first)] };
+}
+
+/**
+ * Гладкая замкнутая петля из `segmentCount` C по окружности: кубики
+ * дуг с касательными в концах и ручкой `(4/3)·tan(Δ/4)·r`, поэтому середина
+ * каждой дуги лежит на окружности. Нужна для лимитов C (256/257) и проверки,
+ * что деление кубиков пополам реально уменьшает число сегментов.
+ */
+export function cubicCircleLoop(
+  segmentCount: number,
+  cx: number,
+  cy: number,
+  radius: number,
+): CurveLoop {
+  if (segmentCount < 3) throw new Error('cubicCircleLoop: нужно ≥3 сегментов');
+  const step = (Math.PI * 2) / segmentCount;
+  const handle = (4 / 3) * Math.tan(step / 4) * radius;
+  const point = (angle: number): ScenePoint =>
+    P(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+  const tangent = (angle: number): ScenePoint =>
+    P(-Math.sin(angle), Math.cos(angle));
+  // Последний конец — ровно старт первой дуги: sin(2π) даёт -2.4e-16, и без
+  // подмены контур замыкался бы только в пределах допуска, а не точно.
+  const origin = point(0);
+  const segments: CurveSegment[] = [];
+  for (let index = 0; index < segmentCount; index += 1) {
+    const from = index * step;
+    const to = (index + 1) * step;
+    const start = point(from);
+    const end = index + 1 === segmentCount ? { ...origin } : point(to);
+    const startTangent = tangent(from);
+    const endTangent = tangent(to);
+    segments.push(
+      cubicSegment(
+        start,
+        P(start.x + handle * startTangent.x, start.y + handle * startTangent.y),
+        P(end.x - handle * endTangent.x, end.y - handle * endTangent.y),
+        end,
+      ),
+    );
+  }
+  return { segments };
+}
+
 // ─── Опции маппинга ───────────────────────────────────────────────────────────
 
 export const DEFAULT_STYLE: CsgStyle = { role: 'water', opacity: 0.8 };
@@ -428,6 +553,16 @@ export function totalMappedArea(
   primitives: readonly SceneShapePrimitive[],
 ): number {
   return primitives.reduce((sum, primitive) => sum + mappedArea(primitive), 0);
+}
+
+/** Сегмент path ожидаемого вида `C` — иначе понятная ошибка теста. */
+export function cubicPathSegment(
+  segment: ScenePathSegment,
+): ScenePathCubicSegment {
+  if (segment.type !== 'C') {
+    throw new Error(`ожидался C, получен ${segment.type}`);
+  }
+  return segment;
 }
 
 /** Примитив ожидаемого вида с сужением типа — иначе понятная ошибка теста. */

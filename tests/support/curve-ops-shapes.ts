@@ -23,7 +23,7 @@ import { TEST_SCENE_GRID as GRID, makeTestScene } from './scene-fixtures';
 
 /**
  * ─── LANDMARK: CURVE OPS TEST SHAPES ──────────────────────────────────────
- * Общие фикстуры и инварианты тестов `ops/edit` и временного Boolean для
+ * Общие фикстуры и инварианты тестов `ops/edit` и Boolean/CSG для
  * `arc`/v7 `path`: конструкторы фигур (`rect`, `arc`, `path`, `lPath`),
  * сцена из набора примитивов, площадь результата по точному evenodd-ядру
  * (независимый оракул для L) и проверки формы результата. Вынесены в
@@ -144,7 +144,7 @@ export function lPath(
 
 /**
  * Площадь заливки `path` по точному evenodd-ядру — независимый оракул для
- * L-контуров: результат временного Boolean не проверяется его же булевой
+ * L-контуров: результат Boolean/CSG не проверяется его же булевой
  * библиотекой.
  */
 export function pathArea(primitive: ScenePrimitive): number {
@@ -190,7 +190,7 @@ export function ringWithHole(
   };
 }
 
-/** Результат временного Boolean обязан быть off-grid `path` из замкнутых L. */
+/** Результат Boolean/CSG из одних L обязан быть off-grid `path` из замкнутых L. */
 export function expectPathResult(
   primitive: ScenePrimitive,
 ): ScenePathPrimitive {

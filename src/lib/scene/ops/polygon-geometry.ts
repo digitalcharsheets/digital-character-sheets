@@ -2,25 +2,16 @@ import polygonClipping from 'polygon-clipping';
 
 import { SCENE_LIMITS } from '../limits';
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from '../model';
-import {
-  CURVE_EPS,
-  flattenContour,
-  toCurveContours,
-  type CurveContour,
-} from './curve';
 
 /**
  * ─── LANDMARK: SCENE POLYGONS ─────────────────────────────────────────────
- * Общая полигональная геометрия для булевых операций и ножа: перевод
- * замкнутой фигуры (rect/ellipse/polygon/closed path) в кольца
+ * Полигональная геометрия старого ножа и признак замкнутой фигуры для
+ * Boolean: перевод старых фигур (rect/ellipse/polygon) в кольца
  * `polygon-clipping`, привязка результата к сетке 0.5 и прореживание до
- * лимита точек. Эллипс аппроксимируется 32 отрезками, замкнутая кривая —
- * сэмплами Catmull-Rom. Открытые линии и метки полигонами не являются.
- *
- * Для `arc` и v7 `path` полигон — временный: контуры уплотняются ядром
- * кривых с допуском `CURVE_BOOLEAN_TOLERANCE` (без привязки к 0.5, чтобы
- * Boolean не давал ступенек). Это компромисс до точного CSG; результат
- * временного Boolean — тоже `path` из `L`-сегментов (см. `ops/boolean.ts`).
+ * лимита точек. Эллипс здесь аппроксимируется 32 отрезками, потому что нож
+ * режет старые прямые заливки через `polygon-clipping`; точный CSG Boolean
+ * этот модуль не использует, кривые `arc`/`path` он обрабатывает ядром.
+ * Открытые линии и метки полигонами не являются.
  */
 
 export type Pair = [number, number];
@@ -32,13 +23,6 @@ export type MultiPolygon = Polygon[];
 export type ClippingGeom = Polygon | MultiPolygon;
 
 const ELLIPSE_SEGMENTS = 32;
-
-/**
- * Допуск адаптивного уплотнения временного Boolean/полигона: стрелка
- * 0.015 клетки. Заметно меньше 32-угольной «пилы» на больших радиусах и
- * не раздувает результат до лимита сегментов.
- */
-export const CURVE_BOOLEAN_TOLERANCE = 0.015;
 
 // Типы библиотеки объявлены как ambient-модуль без default-экспорта, а
 // ESM-сборка отдаёт объект по умолчанию. Держим локальные типы, чтобы не
@@ -59,41 +43,9 @@ export function closeRing(points: readonly ScenePoint[]): Ring {
 }
 
 /**
- * Кольца polygon-clipping из замкнутых контуров примитива (временное
- * уплотнение). Для старых фигур тоже работает через адаптеры ядра, но
- * `primitivePolygon` их по-прежнему строит точно и на 0.5.
- */
-export function closedCurveRings(primitive: ScenePrimitive): Ring[] {
-  const rings: Ring[] = [];
-  const contours = toCurveContours(primitive).filter(
-    (contour) => contour.closed && contour.segments.length > 0,
-  );
-  for (const contour of contours) {
-    const ring = flattenClosedContour(contour);
-    if (ring) rings.push(ring);
-  }
-  return rings;
-}
-
-/**
- * Уплотнить замкнутый контур в кольцо. Если на грубом допуске контур
- * схлопнулся в две точки (очень маленькая дуга/петля), пробуем точный
- * допуск ядра: иначе крошечная, но валидная фигура выпала бы из Boolean.
- */
-function flattenClosedContour(contour: CurveContour): Ring | null {
-  const coarse = flattenContour(contour, CURVE_BOOLEAN_TOLERANCE);
-  if (coarse.length >= 3) return closeRing(coarse);
-  const fine = flattenContour(contour, CURVE_EPS.flatten);
-  return fine.length >= 3 ? closeRing(fine) : null;
-}
-
-/**
- * Замкнутая фигура как кольца polygon-clipping: внешнее кольцо первым,
- * дырки — внутренними. `null` у polyline, label и открытой кривой: это не
- * заливка, в булевых операциях и ноже они не участвуют.
- *
- * Старые фигуры (rect/ellipse/polygon) остаются точными и на 0.5; для `arc`
- * и v7 `path` кольца — уплотнение замкнутых контуров (временный путь).
+ * Старая замкнутая фигура как кольца polygon-clipping: внешнее кольцо первым,
+ * дырки — внутренними. `null` у polyline, label, `arc` и `path`: кривые нож
+ * режет ядром, а точный CSG Boolean этот модуль не вызывает.
  */
 export function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
   if (primitive.kind === 'rect') {
@@ -125,10 +77,6 @@ export function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
       closeRing(primitive.points),
       ...(primitive.holes ?? []).map((ring) => closeRing(ring)),
     ];
-  }
-  if (primitive.kind === 'arc' || primitive.kind === 'path') {
-    const rings = closedCurveRings(primitive);
-    return rings.length > 0 ? rings : null;
   }
   return null;
 }
@@ -192,5 +140,5 @@ export function simplify(points: ScenePoint[], max: number): ScenePoint[] {
   return result;
 }
 
-/** Размер лимита точек в одном контуре — один для boolean и ножа. */
+/** Размер лимита точек в одном контуре — для склейки частей ножа. */
 export const RING_POINT_LIMIT = SCENE_LIMITS.pointsPerPrimitive;

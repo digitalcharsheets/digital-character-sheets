@@ -29,6 +29,12 @@ import {
   type CurveSegment,
 } from '../curve';
 import {
+  cubicControlsInMargin,
+  mergeCubicLoop,
+  rotateLoopToMinVertex,
+  rotateToMinVertex,
+} from './mapping-cubic';
+import {
   CSG_EPS,
   type CsgFailure,
   type CsgFailureReason,
@@ -222,36 +228,6 @@ export function prepareComponent(
       index,
     },
   };
-}
-
-// ─── Канонический старт петли ────────────────────────────────────────────────
-
-/**
- * Циклический поворот к лексикографически минимальной вершине (min по x,
- * затем y): ориентация, порядок и типы не меняются. Нужен, чтобы результат
- * не зависел от порядка операндов и старта сборки петли в S0.
- */
-function rotateToMinVertex<T>(
-  items: readonly T[],
-  vertexAt: (item: T) => ScenePoint,
-): T[] {
-  let bestIndex = 0;
-  let best = vertexAt(items[0]);
-  for (let index = 1; index < items.length; index += 1) {
-    const point = vertexAt(items[index]);
-    if (point.x < best.x || (point.x === best.x && point.y < best.y)) {
-      bestIndex = index;
-      best = point;
-    }
-  }
-  if (bestIndex === 0) return [...items];
-  return [...items.slice(bestIndex), ...items.slice(0, bestIndex)];
-}
-
-function rotateLoopToMinVertex(
-  segments: readonly CurveSegment[],
-): CurveSegment[] {
-  return rotateToMinVertex(segments, segmentStart);
 }
 
 // ─── Polygon ────────────────────────────────────────────────────────────────
@@ -538,10 +514,14 @@ function arcDeviation(original: CurveArc, reconstructed: CurveArc): number {
 /**
  * Подготовка сегментов к `path`: одиночный A/C и почти полная дуга делятся
  * S0-разбиением (closed-контуру нужно ≥2 сегментов, SVG-A с почти нулевой
- * хордой не восстанавливается); остальное переносится 1:1.
+ * хордой не восстанавливается); соседние C-половины одного кубика сливаются
+ * точным обратным de Casteljau (иначе лишние сегменты съедают лимит 256);
+ * остальное переносится 1:1. Слияние уменьшает длину на один, поэтому
+ * замкнувшаяся в один C петля снова делится пополам.
  */
 function prepareLoopSegments(
   segments: readonly CurveSegment[],
+  grid: MapGrid,
 ): { ok: true; segments: CurveSegment[] } | CsgFailure {
   if (segments.length === 0) {
     return failure('degenerate', 'пустой контур');
@@ -572,7 +552,15 @@ function prepareLoopSegments(
     }
     prepared.push(segment);
   }
-  return { ok: true, segments: prepared };
+  const merged = mergeCubicLoop(prepared, grid);
+  if (merged.length === 1) {
+    const split = splitSegmentAtParams(merged[0], [0.5]);
+    if (split.length < 2) {
+      return failure('degenerate', 'не удалось разбить замкнутый сегмент');
+    }
+    return { ok: true, segments: split };
+  }
+  return { ok: true, segments: rotateLoopToMinVertex(merged) };
 }
 
 /**
@@ -593,21 +581,13 @@ function pathSegment(
     return { ok: true, segment: { type: 'L', x: end.x, y: end.y } };
   }
   if (segment.kind === 'C') {
-    // Контрольные точки C в v7: запас `2 × max(cols, rows)`, как у валидатора.
-    const margin = 2 * Math.max(grid.cols, grid.rows);
-    const controls = [segment.c1, segment.c2];
-    for (const control of controls) {
-      if (
-        control.x < -margin ||
-        control.x > grid.cols + margin ||
-        control.y < -margin ||
-        control.y > grid.rows + margin
-      ) {
-        return failure(
-          'degenerate',
-          'контрольная точка C вне допустимого запаса сетки',
-        );
-      }
+    // Контрольные точки C в v7: запас `2 × max(cols, rows)` — общий с
+    // валидатором и слиянием, иначе слияние могло бы выдать reject-кубик.
+    if (!cubicControlsInMargin(segment, grid)) {
+      return failure(
+        'degenerate',
+        'контрольная точка C вне допустимого запаса сетки',
+      );
     }
     return {
       ok: true,
@@ -707,7 +687,10 @@ function pathContour(
   loop: CurveLoop,
   grid: MapGrid,
 ): { ok: true; contour: ScenePathContour } | CsgFailure {
-  const prepared = prepareLoopSegments(rotateLoopToMinVertex(loop.segments));
+  const prepared = prepareLoopSegments(
+    rotateLoopToMinVertex(loop.segments),
+    grid,
+  );
   if (!prepared.ok) return prepared;
   const expanded = expandArcs(prepared.segments, grid);
   if (!expanded.ok) return expanded;
