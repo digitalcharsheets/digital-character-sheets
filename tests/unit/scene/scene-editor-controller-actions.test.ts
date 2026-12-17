@@ -119,12 +119,14 @@ describe('опции новых объектов', () => {
       labelOpacity: 1,
       tokenKind: 'enemy',
       tokenSize: 1,
+      curveClosed: true,
     });
     act(() => {
       result.current.setLabelSize(0.75);
       result.current.setLabelOpacity(0.5);
       result.current.setTokenKind('pc');
       result.current.setTokenSize(2);
+      result.current.setCurveClosed(false);
       result.current.setTool('label');
     });
     expect(result.current).toMatchObject({
@@ -132,6 +134,7 @@ describe('опции новых объектов', () => {
       labelOpacity: 0.5,
       tokenKind: 'pc',
       tokenSize: 2,
+      curveClosed: false,
       tool: 'label',
     });
     // Переключение инструмента не сбрасывает выбранные опции.
@@ -141,7 +144,10 @@ describe('опции новых объектов', () => {
       tokenSize: 2,
       labelSize: 0.75,
       labelOpacity: 0.5,
+      curveClosed: false,
     });
+    act(() => result.current.setTool('curve'));
+    expect(result.current.tool).toBe('curve');
   });
 });
 

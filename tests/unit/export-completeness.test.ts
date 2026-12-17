@@ -24,7 +24,7 @@ import {
 
 /**
  * ─── LANDMARK: EXPORT COMPLETENESS ────────────────────────────────────────
- * Parity-гейт экспорта 5.3: манифест (`src/lib/transfer/export-manifest.ts`)
+ * Parity-гейт экспорта 5.4: манифест (`src/lib/transfer/export-manifest.ts`)
  * перечисляет сущности/поля, которые обязаны быть в файле, и явные исключения
  * (uid, участники, инвайты, токены, секреты, поля прежних версий). Тест
  * собирает реалистичный бэкап и проверяет:
@@ -33,14 +33,14 @@ import {
  *   • новых ключей нет — иначе сущность попала в экспорт без записи в манифест
  *     (храповик полноты);
  *   • запрещённые ключи не встречаются нигде, даже рекурсивно;
- *   • формат остаётся 5.3, а legacy-поля (включая папку сцены) вырезаются из
+ *   • формат остаётся 5.4, а legacy-поля (включая папку сцены) вырезаются из
  *     любого экспорта, включая fallback удалённого плагина.
  *
  * Отдельно проверяются импорт/архив/сцены: существующие тесты
  * `tests/unit/export/*` и `portable-table-scenes` не заменяются этим файлом.
  */
 
-// Лист берём через реальный экспорт 5.3: манифест проверяет то, что уходит
+// Лист берём через реальный экспорт 5.4: манифест проверяет то, что уходит
 // в файл, вместе со служебными и legacy-ключами.
 const CHARACTER = buildCharacterExport(
   makeCharacter('dnd5e') as never,
@@ -160,9 +160,9 @@ function collectKeys(
   return out;
 }
 
-describe('export 5.3: манифест и конверт', () => {
-  it('формат 5.3', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('5.3');
+describe('export 5.4: манифест и конверт', () => {
+  it('формат 5.4', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.4');
     expect(BACKUP.metadata.version).toBe(EXPORT_FORMAT_VERSION);
   });
 
@@ -197,7 +197,7 @@ describe('export 5.3: манифест и конверт', () => {
   });
 });
 
-describe('export 5.3: стол, заметки, журнал и сцены', () => {
+describe('export 5.4: стол, заметки, журнал и сцены', () => {
   it('переносимый стол покрыт манифестом', () => {
     const table = BACKUP.tables[0]!;
     assertKeysCovered(keysOf(table), shapeFor('table'), 'table');
@@ -283,7 +283,7 @@ describe('export 5.3: стол, заметки, журнал и сцены', () 
   });
 });
 
-describe('export 5.3: исключения и храповик', () => {
+describe('export 5.4: исключения и храповик', () => {
   it('запрещённые ключи не встречаются нигде в экспорте', () => {
     const keys = collectKeys(BACKUP);
     for (const exclusion of EXPORT_EXCLUSIONS) {

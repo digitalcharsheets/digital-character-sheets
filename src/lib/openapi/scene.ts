@@ -29,7 +29,7 @@ export const scenePaths = {
       operationId: 'createPartyScene',
       summary: 'Create a scene',
       description:
-        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per primitive, 600 points per scene, 1 MiB per scene file.',
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 anchors/points per primitive, 600 points per scene (path anchors included), 1 MiB per scene file.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('SceneCreateRequest')),
       responses: {
@@ -82,7 +82,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene (schema v5), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
+        'GM only. Returns the full scene (schema v6), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -97,7 +97,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole (a smaller grid cannot leave tokens or portals outside). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v6 (a smaller grid cannot leave tokens or portals outside; `path` anchors count toward the 600-point scene budget). Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -215,7 +215,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `path` is a smooth curve through its anchors (`closed` boolean; open paths may carry `width`, closed paths may not, and `holes` are not allowed). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -243,6 +243,7 @@ export const sceneSchemas = {
             maximum: 10,
             description: 'Dash gap in line widths; default 2.',
           },
+          groupId: ref('SceneGroupId'),
         },
         additionalProperties: false,
       },
@@ -272,6 +273,7 @@ export const sceneSchemas = {
             maximum: 10,
             description: 'Dash gap in line widths; default 2.',
           },
+          groupId: ref('SceneGroupId'),
         },
         additionalProperties: false,
       },
@@ -321,6 +323,52 @@ export const sceneSchemas = {
             maximum: 10,
             description: 'Dash gap in line widths; default 2.',
           },
+          groupId: ref('SceneGroupId'),
+        },
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        required: ['id', 'kind', 'role', 'opacity', 'points', 'closed'],
+        description:
+          'Smooth curve through the anchors (2–64; a closed path needs at least 3). Points snap to 0.5 and stay inside the grid.',
+        properties: {
+          id: {
+            type: 'string',
+            pattern: '^sp_[0-9A-HJKMNP-TV-Z]{10}$',
+          },
+          kind: { type: 'string', enum: ['path'] },
+          role: ref('ScenePrimitiveRole'),
+          opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+          points: {
+            type: 'array',
+            minItems: 2,
+            maxItems: 64,
+            items: ref('ScenePoint'),
+          },
+          closed: {
+            type: 'boolean',
+            description: 'Closed smooth contour; requires at least 3 anchors.',
+          },
+          width: {
+            type: 'number',
+            minimum: 0.1,
+            maximum: 2,
+            description:
+              'Open-path stroke width in cells; default 0.24. Not allowed on a closed path.',
+          },
+          label: { type: 'string', maxLength: 80 },
+          dash: {
+            type: 'boolean',
+            description: 'Dashed contour (any shape, not only polylines).',
+          },
+          dashSpacing: {
+            type: 'number',
+            minimum: 1,
+            maximum: 10,
+            description: 'Dash gap in line widths; default 2.',
+          },
+          groupId: ref('SceneGroupId'),
         },
         additionalProperties: false,
       },
@@ -343,10 +391,17 @@ export const sceneSchemas = {
             maximum: 3,
             description: 'Label text scale; default 1.',
           },
+          groupId: ref('SceneGroupId'),
         },
         additionalProperties: false,
       },
     ],
+  },
+  SceneGroupId: {
+    type: 'string',
+    pattern: '^grp_[0-9A-HJKMNP-TV-Z]{10}$',
+    description:
+      'Group id shared by primitives that move and cut together; generated by the editor. Not allowed on tokens.',
   },
   ScenePrimitiveRole: {
     type: 'string',
@@ -356,7 +411,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['id', 'kind', 'label', 'x', 'y', 'size', 'visible', 'showHp'],
     description:
-      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy.',
+      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy. Tokens are not group members: `groupId` is accepted on primitives only.',
     properties: {
       id: {
         type: 'string',
@@ -452,7 +507,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [5] },
+      v: { type: 'integer', enum: [6] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -603,8 +658,14 @@ export const sceneSchemas = {
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `primitives` may include `path` curves and `groupId`; `tokens` may not carry `groupId`.',
     properties: {
+      v: {
+        type: 'integer',
+        enum: [6],
+        description:
+          'Optional schema version; when present it must be 6 (a v5 or other version answers 400).',
+      },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
       background: {

@@ -31,12 +31,19 @@ import {
   type ShapeEditing,
 } from '@/components/scene/scene-canvas-overlays';
 import { SceneContextMenu } from '@/components/scene/scene-context-menu';
+import { SceneContourOverlay } from '@/components/scene/scene-contour-overlay';
 import type {
   SceneDragState,
   SceneSelection,
   SceneTool,
   SceneView,
 } from '@/components/scene/scene-editor-types';
+import {
+  primitiveClickSelection,
+  resolveGroupedMarqueeSelection,
+  toggleGroupInSelection,
+} from '@/components/scene/scene-group-selection';
+import { SceneKnifeLine } from '@/components/scene/scene-knife-line';
 import { SceneMarqueeRect } from '@/components/scene/scene-marquee-rect';
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
@@ -48,6 +55,10 @@ import {
   type OcclusionMode,
 } from '@/components/scene/use-occlusion-mode';
 import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
+import {
+  isContourTool,
+  useSceneContourTool,
+} from '@/components/scene/use-scene-contour-tool';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import {
@@ -57,8 +68,6 @@ import {
   clampScenePoint,
   makeEllipse,
   makeLabel,
-  makePolygon,
-  makePolyline,
   makeRect,
   makeToken,
   moveToken,
@@ -66,11 +75,9 @@ import {
   primitiveBounds,
   primitiveIdsOf,
   resizePrimitiveInGrid,
-  resolveMarqueeSelection,
   SCENE_LIMITS,
   SCENE_PALETTE,
   selectionCount,
-  togglePrimitiveInSelection,
   tokenIdsOf,
   toRenderModelFromRecord,
   translateSelectionInGrid,
@@ -91,11 +98,13 @@ import { cn } from '@/lib/utils';
  * вызывается один раз по завершении жеста — иначе undo-стек получал бы по
  * кадру на каждое движение мыши.
  *
- * Прямоугольник и эллипс рисуются протяжкой, полигон и линия — кликами
- * (Enter/двойной клик завершает, Escape отменяет, Backspace убирает точку).
- * Выбранная фигура тянется целиком; Shift+клик добавляет её к выбору, а у
- * одной выбранной фигуры появляются угловые ручки масштаба. Роль поверхности
- * приходит из тулбара: геометрия и смысл разделены.
+ * Прямоугольник и эллипс рисуются протяжкой, полигон, линия и кривая —
+ * кликами (Enter/двойной клик завершает, Escape отменяет, Backspace убирает
+ * точку). Нож тянет линию разреза по сырым мировым координатам и режет
+ * замкнутые фигуры. Клик по участнику группы выбирает её целиком, Ctrl/Cmd —
+ * только элемент; Shift+клик переключает группу. Выбранная фигура тянется
+ * целиком, а у одиночной (не кривой и не группы) появляются ручки масштаба.
+ * Роль поверхности приходит из тулбара: геометрия и смысл разделены.
  *
  * Координаты считаются с учётом `preserveAspectRatio: meet`: карта
  * вписывается в контейнер с полями, и без поправки на letterbox токен прыгал
@@ -143,6 +152,8 @@ interface SceneCanvasProps {
   /** Действия выделения из контроллера редактора (для контекстного меню). */
   onDuplicateSelection?: () => void;
   onDeleteSelection?: () => void;
+  onGroupSelection?: () => void;
+  onUngroupSelection?: () => void;
   onMoveSelectionLayer?: (direction: 'forward' | 'backward') => void;
   onApplySelectionRole?: (role: ScenePrimitiveRole) => void;
   onOpenPanel?: (
@@ -157,6 +168,10 @@ interface SceneCanvasProps {
   /** Новые токены: вид и размер из второй строки тулбара. */
   tokenKind?: 'pc' | 'npc' | 'enemy';
   tokenSize?: 1 | 2 | 3;
+  /** Новые кривые: замкнут ли контур (вторая строка тулбара). */
+  curveClosed?: boolean;
+  /** Нож: разрез по отрезку в сырых мировых координатах. */
+  onKnife?: (a: ScenePoint, b: ScenePoint) => void;
 }
 
 const HANDLE_TOLERANCE = 0.45;
@@ -177,6 +192,8 @@ function SceneEditCanvas({
   renderModel,
   onDuplicateSelection,
   onDeleteSelection,
+  onGroupSelection,
+  onUngroupSelection,
   onMoveSelectionLayer,
   onApplySelectionRole,
   onOpenPanel,
@@ -186,6 +203,8 @@ function SceneEditCanvas({
   labelOpacity = 1,
   tokenKind = 'enemy',
   tokenSize = 1,
+  curveClosed = true,
+  onKnife,
   portalTargetNames,
 }: SceneCanvasProps) {
   const { t } = useTranslation();
@@ -194,8 +213,6 @@ function SceneEditCanvas({
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
   const [labelEditing, setLabelEditing] = useState<LabelEditing | null>(null);
   const [shapeEditing, setShapeEditing] = useState<ShapeEditing | null>(null);
-  const [polyPoints, setPolyPoints] = useState<ScenePoint[]>([]);
-  const [hoverPoint, setHoverPoint] = useState<ScenePoint | null>(null);
   const spacePressed = useSpacePan();
   const { mode: localOcclusionMode } = useOcclusionMode();
   const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
@@ -209,6 +226,16 @@ function SceneEditCanvas({
     setPreviewScene,
   });
   const { clearHover } = stack;
+  // Полигон, линия и кривая: точки, превью и клавиатура контура живут в
+  // отдельном хуке, чтобы канвас оставался в бюджете строк.
+  const contour = useSceneContourTool({
+    tool,
+    scene,
+    role,
+    curveClosed,
+    onChange,
+    onSelect,
+  });
 
   // Геометрия канваса вынесена в `scene-canvas-math`: те же формулы нужны
   // run-канвасу, и расхождение координат сдвигало бы токен мимо курсора.
@@ -293,63 +320,11 @@ function SceneEditCanvas({
   const singleResizable = singleResizablePrimitive(selectedPrimitives);
   const handlePoints = resizeHandlesFor(singleResizable);
 
-  const finishPolygon = useCallback(
-    (points: ScenePoint[] = polyPoints) => {
-      // Сервер принимает полигон от трёх точек и линию от двух; клиент не
-      // должен создавать заведомо несохраняемую фигуру.
-      const minPoints = tool === 'polygon' ? 3 : 2;
-      const limited = points.slice(0, SCENE_LIMITS.pointsPerPrimitive);
-      if (limited.length < minPoints) return;
-      if (scene.primitives.length >= SCENE_LIMITS.primitivesPerScene) return;
-      const primitive =
-        tool === 'polygon'
-          ? makePolygon(limited, role)
-          : makePolyline(limited, role);
-      setPolyPoints([]);
-      setHoverPoint(null);
-      onSelect({ kind: 'primitive', ids: [primitive.id] });
-      onChange(addPrimitive(scene, primitive));
-    },
-    [onChange, onSelect, polyPoints, role, scene, tool],
-  );
-
-  // Смена инструмента прерывает начатый контур: иначе точки полигона
-  // превращались бы в линию (или наоборот) при завершении.
+  // Смена инструмента прерывает начатый контур (внутри хука) и снимает
+  // hover токена: подсветка не должна переезжать в другой инструмент.
   useEffect(() => {
-    setPolyPoints([]);
-    setHoverPoint(null);
     clearHover();
   }, [clearHover, tool]);
-
-  useEffect(() => {
-    if (polyPoints.length === 0) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      // Пока контур активен, поля инспектора остаются рабочими: Enter,
-      // Backspace и Escape в них не должны забирать точки контура.
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.closest('input, textarea, select, [contenteditable="true"]') ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        finishPolygon();
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setPolyPoints([]);
-        setHoverPoint(null);
-      } else if (event.key === 'Backspace') {
-        event.preventDefault();
-        setPolyPoints((current) => current.slice(0, -1));
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [finishPolygon, polyPoints.length]);
 
   const commitLabelEditing = useCallback(
     (value?: string) => {
@@ -394,6 +369,14 @@ function SceneEditCanvas({
       return;
     }
 
+    if (tool === 'knife') {
+      // Нож — такой же жест по канвасу, как рамка: сырые мировые координаты
+      // (без снапа), объекты под курсором не выбираются и не двигаются.
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDrag({ kind: 'knife', start: marqueePoint, current: marqueePoint });
+      return;
+    }
+
     if (tool === 'select') {
       // Ручки масштаба проверяются раньше фигур: они поверх карты.
       if (singleResizable && handlePoints) {
@@ -426,17 +409,26 @@ function SceneEditCanvas({
 
       const primitive = primitiveAtPoint(scene, point, 0.2);
       if (primitive) {
+        // Ctrl/Cmd — одиночный элемент (в т.ч. участник группы); Shift
+        // переключает группу целиком (Ctrl+Shift — участника); обычный клик
+        // выбирает группу, но не сужает уже собранное множественное
+        // выделение, чтобы drag тянул его целиком.
+        const single = event.ctrlKey || event.metaKey;
         if (event.shiftKey) {
-          onSelect(togglePrimitiveInSelection(selection, primitive.id));
+          onSelect(
+            toggleGroupInSelection(scene, selection, primitive.id, single),
+          );
           return;
         }
         const inGroup =
           selection !== null &&
           selectionCount(selection) > 1 &&
           selectedIds.includes(primitive.id);
-        const nextSelection: SceneSelection = inGroup
-          ? selection
-          : { kind: 'primitive', ids: [primitive.id] };
+        const nextSelection: SceneSelection = single
+          ? primitiveClickSelection(scene, primitive.id, true)
+          : inGroup
+            ? selection
+            : primitiveClickSelection(scene, primitive.id);
         onSelect(nextSelection);
         event.currentTarget.setPointerCapture(event.pointerId);
         setDrag({
@@ -464,24 +456,8 @@ function SceneEditCanvas({
       return;
     }
 
-    if (tool === 'polygon' || tool === 'line') {
-      const closePolygon =
-        tool === 'polygon' &&
-        polyPoints.length >= 3 &&
-        Math.hypot(snapped.x - polyPoints[0].x, snapped.y - polyPoints[0].y) <=
-          0.5;
-      if (closePolygon) {
-        finishPolygon();
-        return;
-      }
-      setPolyPoints((current) => {
-        if (current.length >= SCENE_LIMITS.pointsPerPrimitive) return current;
-        const last = current[current.length - 1];
-        if (last && last.x === snapped.x && last.y === snapped.y)
-          return current;
-        return [...current, snapped];
-      });
-      setHoverPoint(snapped);
+    if (isContourTool(tool)) {
+      contour.addPoint(snapped);
       return;
     }
 
@@ -530,8 +506,8 @@ function SceneEditCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
 
-    if (polyPoints.length > 0) {
-      setHoverPoint(clampScenePoint(point, scene.grid));
+    if (contour.active) {
+      contour.setHoverPoint(clampScenePoint(point, scene.grid));
     }
     if (!drag) {
       if (!readOnly && tool === 'select') stack.hoverAt(point);
@@ -554,6 +530,12 @@ function SceneEditCanvas({
 
     if (drag.kind === 'marquee') {
       // Рамка идёт от курсора: текущая точка тоже сырая, без снапа.
+      setDrag({ ...drag, current: clampMarqueePoint(point, scene.grid) });
+      return;
+    }
+
+    if (drag.kind === 'knife') {
+      // Линия разреза следует за курсором без снапа, как и рамка.
       setDrag({ ...drag, current: clampMarqueePoint(point, scene.grid) });
       return;
     }
@@ -593,7 +575,10 @@ function SceneEditCanvas({
     setPreviewScene(addPrimitive(drag.preview, shape));
   };
 
-  const finishDrag = (event?: React.PointerEvent<HTMLDivElement>) => {
+  const finishDrag = (
+    event?: React.PointerEvent<HTMLDivElement>,
+    cancelled = false,
+  ) => {
     contextMenu.cancelLongPress();
     if (!drag) return;
     if (drag.kind === 'pan') {
@@ -601,11 +586,25 @@ function SceneEditCanvas({
       setDrag(null);
       return;
     }
+    if (drag.kind === 'knife') {
+      const { start, current } = drag;
+      setDrag(null);
+      // Отменённый указатель (pointercancel) разрез не применяет; клик без
+      // протяжки не режет: иначе промах ножом давал бы тост.
+      if (
+        !cancelled &&
+        Math.hypot(current.x - start.x, current.y - start.y) >= 0.1
+      ) {
+        onKnife?.(start, current);
+      }
+      return;
+    }
     if (drag.kind === 'marquee') {
       // В «Выборе» рамка по-прежнему заменяет выделение; в «Рамке» Shift
       // добавляет попавшее к текущему, Alt — вычитает, без них — заменяет.
+      // Попавший участник группы расширяется до группы до union/subtract.
       onSelect(
-        resolveMarqueeSelection(
+        resolveGroupedMarqueeSelection(
           scene,
           selection,
           drag,
@@ -629,10 +628,10 @@ function SceneEditCanvas({
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (readOnly) return;
-    if (tool === 'polygon' || tool === 'line') {
+    if (isContourTool(tool)) {
       // Двойной клик завершает контур; недостающие точки не создают
       // вырожденную фигуру, а остаются в наборе до следующего клика.
-      finishPolygon();
+      contour.finish();
       return;
     }
     if (tool !== 'select') return;
@@ -665,18 +664,7 @@ function SceneEditCanvas({
     });
   };
 
-  const previewPolygon =
-    polyPoints.length > 0
-      ? tool === 'polygon'
-        ? makePolygon(
-            hoverPoint ? [...polyPoints, hoverPoint] : polyPoints,
-            role,
-          )
-        : makePolyline(
-            hoverPoint ? [...polyPoints, hoverPoint] : polyPoints,
-            role,
-          )
-      : null;
+  const previewPolygon = contour.preview;
 
   const shapeTarget = shapeEditing
     ? scene.primitives.find((primitive) => primitive.id === shapeEditing.id)
@@ -736,7 +724,7 @@ function SceneEditCanvas({
     <div
       ref={containerRef}
       data-testid="scene-canvas"
-      data-polygon-active={polyPoints.length > 0 ? 'true' : undefined}
+      data-polygon-active={contour.active ? 'true' : undefined}
       data-occlusion-mode={occlusionMode}
       role="application"
       style={{
@@ -753,14 +741,16 @@ function SceneEditCanvas({
         readOnly && !wheelZoom && 'pointer-events-none',
         (tool === 'hand' || spacePressed) &&
           (drag?.kind === 'pan' ? 'cursor-grabbing' : 'cursor-grab'),
-        tool === 'marquee' && !spacePressed && 'cursor-crosshair',
+        (tool === 'marquee' || tool === 'knife' || tool === 'curve') &&
+          !spacePressed &&
+          'cursor-crosshair',
       )}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={() => {
         stack.cancelClick();
-        finishDrag();
+        finishDrag(undefined, true);
       }}
       onPointerLeave={(event) => {
         contextMenu.cancelLongPress();
@@ -814,6 +804,17 @@ function SceneEditCanvas({
               )
             }
           />
+          {contour.active ? (
+            <SceneContourOverlay
+              points={contour.points}
+              hoverPoint={contour.hoverPoint}
+              positionOf={clientFromCell}
+              closed={tool === 'polygon' || (tool === 'curve' && curveClosed)}
+            />
+          ) : null}
+          {drag?.kind === 'knife' ? (
+            <SceneKnifeLine drag={drag} positionOf={clientFromCell} />
+          ) : null}
         </div>
       ) : null}
       {contextMenu.triggerPosition ? (
@@ -862,10 +863,10 @@ function SceneEditCanvas({
       <SceneCanvasHint
         readOnly={readOnly}
         grid={scene.grid}
-        polygonActive={polyPoints.length > 0}
+        polygonActive={contour.active}
         tool={tool}
-        minPointsReached={polyPoints.length >= (tool === 'polygon' ? 3 : 2)}
-        onDone={finishPolygon}
+        minPointsReached={contour.minPointsReached}
+        onDone={contour.finish}
       />
       {contextMenu.menu ? (
         <SceneContextMenu
@@ -877,6 +878,8 @@ function SceneEditCanvas({
           onChange={onChange}
           onDuplicate={onDuplicateSelection}
           onDeleteSelection={onDeleteSelection}
+          onGroup={onGroupSelection}
+          onUngroup={onUngroupSelection}
           onMoveLayer={onMoveSelectionLayer}
           onApplyRole={onApplySelectionRole}
           onOpenPanel={onOpenPanel}

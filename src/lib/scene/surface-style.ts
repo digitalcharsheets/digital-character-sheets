@@ -14,8 +14,13 @@ import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
  *    не пола;
  *  - `dashSpacing` действует только при `dash: true`, иначе у роли свой шаг.
  *
- * Экструдированные `wall`-полилинии диорамы рисуются отдельными гранями и
- * остаются сплошными: выразить пунктир на экструзии нечем (известный предел).
+ * Замкнутая кривая (`path`, `closed: true`) красится как полигон: заливка
+ * ролью и обводка по правилам роли; открытая — как полилиния: только
+ * обводка толщиной `width` (по умолчанию 0.24).
+ *
+ * Экструдированные `wall`-полилинии и открытые `wall`-кривые диорамы
+ * рисуются отдельными гранями и остаются сплошными: выразить пунктир на
+ * экструзии нечем (известный предел).
  */
 
 const CELL = SCENE_CELL_PX;
@@ -70,7 +75,11 @@ export interface SurfaceStyle {
  */
 export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
   const { role } = primitive;
-  const isLine = primitive.kind === 'polyline';
+  // Открытая линия: полилиния или незамкнутая кривая. Замкнутая кривая —
+  // заливка, как полигон.
+  const isLine =
+    primitive.kind === 'polyline' ||
+    (primitive.kind === 'path' && !primitive.closed);
   // Стена и дверь — контурные роли: заливки нет, обводка нужна всегда.
   const strokeOnly = role === 'wall' || role === 'door';
   const roleDashed = ROLE_DASHED.has(role);
@@ -80,10 +89,14 @@ export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
   // Сплошная заливка без обводки: ни контур, ни пунктир не нужны.
   if (!isLine && !strokeOnly && !dashed) return { fill };
 
+  const lineWidth =
+    primitive.kind === 'polyline' || primitive.kind === 'path'
+      ? primitive.width
+      : undefined;
   const strokeWidth = round(
     CELL *
       (isLine
-        ? (primitive.width ??
+        ? (lineWidth ??
           (role === 'door' ? DOOR_STROKE_CELLS : DEFAULT_STROKE_CELLS))
         : role === 'door'
           ? DOOR_STROKE_CELLS

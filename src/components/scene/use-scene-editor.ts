@@ -16,6 +16,7 @@ import {
   sceneSaveErrorKey,
   type SceneSaveErrorInfo,
 } from '@/components/scene/scene-save-errors';
+import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
@@ -462,6 +463,7 @@ export function useSceneEditorController({
     if (!current || !previous) return;
     markDirty(previous);
     applyScene(previous);
+    setSelection((current) => pruneSelectionToScene(previous, current));
     applyStacks(undoRef.current.slice(0, -1), [
       ...redoRef.current.slice(-99),
       current,
@@ -474,6 +476,7 @@ export function useSceneEditorController({
     if (!current || !next) return;
     markDirty(next);
     applyScene(next);
+    setSelection((current) => pruneSelectionToScene(next, current));
     applyStacks(
       [...undoRef.current.slice(-99), current],
       redoRef.current.slice(0, -1),
@@ -631,6 +634,8 @@ export function useSceneEditorController({
     pasteClipboard,
     duplicateSelection,
     selectAll: selectionActions.selectAll,
+    groupSelection: selectionActions.groupSelection,
+    ungroupSelection: selectionActions.ungroupSelection,
     setTool,
     tool,
     scene,

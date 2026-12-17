@@ -1,4 +1,8 @@
-import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
+import {
+  newSceneGroupId,
+  newScenePrimitiveId,
+  newSceneTokenId,
+} from '@/lib/storage/shared';
 
 import type { ScenePrimitive, SceneRecord, SceneToken } from '../model';
 import {
@@ -56,14 +60,45 @@ export function duplicateTokens(
   };
 }
 
+/**
+ * Копии группы получают собственный `groupId`: иначе дубликат слился бы с
+ * исходной группой (а вставка из буфера — с чужой группой той же сцены).
+ * Если из группы скопирован один участник, группы у копии нет: одиночная
+ * группа ничего не значит, и ops её не создают.
+ */
+function remapCopiedGroups(copies: ScenePrimitive[]): ScenePrimitive[] {
+  const counts = new Map<string, number>();
+  for (const copy of copies) {
+    if (copy.groupId === undefined) continue;
+    counts.set(copy.groupId, (counts.get(copy.groupId) ?? 0) + 1);
+  }
+  const mapping = new Map<string, string>();
+  return copies.map((copy) => {
+    const sourceGroup = copy.groupId;
+    if (sourceGroup === undefined) return copy;
+    if ((counts.get(sourceGroup) ?? 0) < 2) {
+      const { groupId: _dropped, ...rest } = copy;
+      return rest as ScenePrimitive;
+    }
+    let next = mapping.get(sourceGroup);
+    if (next === undefined) {
+      next = newSceneGroupId();
+      mapping.set(sourceGroup, next);
+    }
+    return { ...copy, groupId: next };
+  });
+}
+
 export function insertPrimitives(
   scene: SceneRecord,
   primitives: ScenePrimitive[],
 ): DuplicatedPrimitives {
-  const copies = primitives.map((primitive) => ({
-    ...structuredClone(primitive),
-    id: newScenePrimitiveId(),
-  })) as ScenePrimitive[];
+  const copies = remapCopiedGroups(
+    primitives.map((primitive) => ({
+      ...structuredClone(primitive),
+      id: newScenePrimitiveId(),
+    })) as ScenePrimitive[],
+  );
   if (copies.length === 0) return { scene, ids: [] };
   return {
     scene: { ...scene, primitives: [...scene.primitives, ...copies] },
@@ -96,13 +131,12 @@ export function duplicatePrimitives(
   // месте (наложение допустимо, невалидная координата — нет).
   const dx = fitShift(offset, left, right, scene.grid.cols);
   const dy = fitShift(offset, top, bottom, scene.grid.rows);
-  const copies = selected.map((primitive) => {
-    const copy = {
+  const copies = remapCopiedGroups(
+    selected.map((primitive) => ({
       ...translatePrimitive(primitive, dx, dy),
       id: newScenePrimitiveId(),
-    } as ScenePrimitive;
-    return copy;
-  });
+    })) as ScenePrimitive[],
+  );
   return {
     scene: {
       ...scene,

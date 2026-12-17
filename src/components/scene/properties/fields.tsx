@@ -158,6 +158,7 @@ export const KIND_LABELS = {
   ellipse: 'scenes.toolEllipse',
   polygon: 'scenes.toolPolygon',
   polyline: 'scenes.toolLine',
+  path: 'scenes.toolCurve',
   label: 'scenes.toolLabel',
 } as const;
 

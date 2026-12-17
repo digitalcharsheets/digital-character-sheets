@@ -28,8 +28,36 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
-Scene engine audit: correctness fixes in the SVG renderers, the editor/save
-pipeline and the scene core. No scene schema, API or export-format change.
+Scene engine audit and editor development: correctness fixes in the SVG
+renderers, the editor/save pipeline and the scene core; location canvas and
+assembly (D66), extruded walls/camera memory (D67), Fallout-style visibility
+(D68), editor Stage 1 with focus aura and boolean previews (D69), and scene v6
+with Bezier paths, flat groups, the knife/curve tools, portable 5.4 and API
+1.11.0 (D70).
+
+### Added (D70)
+
+- **Scene v6: smooth Bezier curves and flat groups.** New `kind: 'path'`
+  primitive stores anchors, a `closed` flag and optional open `width`; the
+  shape is a Catmull-Rom interpolation rendered as cubic Bezier segments in
+  flat/skew and sampled walls/fills/lines in the diorama. Shape and label
+  primitives may carry a flat `groupId` (`grp_…`); tokens stay outside groups.
+- **Curve, Knife and Group tools.** The Curve tool places anchors and smooths
+  the contour with a "Close contour" toggle (default closed). The Knife tool
+  drags a straight cut across selected closed shapes (or all crossed ones when
+  nothing is selected), splitting them into polygons; both parts stay and are
+  selected. Plain click on a group member selects the group, double-click or
+  Ctrl/Cmd-click selects one member; Ctrl+G / Ctrl+Shift+G, the selection row
+  and the context menu group/ungroup; duplicate creates fresh group ids.
+- **Scene v6 compatibility.** Portable export/import is 5.4 (old 5.0–5.3 files
+  remain importable; v5 scenes are upgraded on import), API 1.11.0 exposes
+  `path`/`groupId` and SceneView v6, `data:upgrade` converts scenes v5→v6 and
+  the runtime upgrades v5 scenes on read (`upgradeSceneV5`). Strict writes and
+  PATCH require v6. Resize/rotate of groups and paths is out of scope.
+- **Tests and fixtures:** scene v6/path/group/knife unit suites, curve/knife/
+  group editor scenarios and a new `scene-editor-curve-group-en` visual
+  baseline; update/import/OpenAPI/data-upgrade fixtures cover 5.3→5.4 and
+  v5→v6.
 
 ### Fixed
 

@@ -829,7 +829,7 @@ export function buildBridgeOverCanyon({
   };
 
   return {
-    v: 5,
+    v: 6,
     id,
     name: BRIDGE_SCENE_NAME,
     grid: BRIDGE_GRID,
@@ -1109,7 +1109,7 @@ export function buildCampByTheRiver({
   ];
 
   return {
-    v: 5,
+    v: 6,
     id,
     name: CAMP_SCENE_NAME,
     grid: CAMP_GRID,
@@ -1508,7 +1508,7 @@ export function buildHallOfTheDrowned({
   };
 
   return {
-    v: 5,
+    v: 6,
     id,
     name: HALL_SCENE_NAME,
     grid: HALL_GRID,
@@ -1782,7 +1782,7 @@ export function buildCollapsedCorridor({
   ];
 
   return {
-    v: 5,
+    v: 6,
     id,
     name: CORRIDOR_SCENE_NAME,
     grid: CORRIDOR_GRID,
@@ -2098,7 +2098,7 @@ export function buildEastChamber({
     : [];
 
   return {
-    v: 5,
+    v: 6,
     id,
     name: EAST_SCENE_NAME,
     grid: EAST_GRID,

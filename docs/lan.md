@@ -504,7 +504,7 @@ archive, same as the public archive installation.
    stay outside; the new archive does not touch them.
 4. **Stop** the server.
 5. **Convert the data** only when the release changes the data baseline (for
-   example 0.52 → scene v5 or 0.51 → 0.52): run `node ops/data-upgrade.mjs --dry-run` then
+   example 0.52 → scene v6 (through v5) or 0.51 → 0.52): run `node ops/data-upgrade.mjs --dry-run` then
    `--apply` from the new archive before starting it (see the previous
    section). A normal release that keeps the baseline needs no conversion.
 6. **Start** the new version (switch `WorkingDirectory`/symlink or start

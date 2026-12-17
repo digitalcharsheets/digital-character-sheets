@@ -25,11 +25,13 @@ import {
 } from '@tests/support/data-upgrade-harness';
 
 /**
- * Сцены: ошибки версий (ниже/выше/без версии), `folder` в v4/v5, порталы в
- * v4 и невалидные порталы v5 (форма, координаты, подпись, цель, локация,
+ * Сцены: ошибки версий (ниже/выше/без версии), `folder` в v4/v5/v6, порталы в
+ * v4 и невалидные порталы v5/v6 (форма, координаты, подпись, цель, локация,
  * кросс-файловая целостность), невалидные родители, родитель в v3, битая
  * структура v2/v3 и нечитаемый JSON — ошибка без записи и без частичных
- * изменений. Успешные конвертации — в `data-upgrade-scenes.test.ts`.
+ * изменений. Успешные конвертации — в `data-upgrade-scenes.test.ts` и
+ * `data-upgrade-scenes-v5.test.ts`; `path`/`groupId` schema v6 — в
+ * `data-upgrade-scenes-v6.test.ts`.
  */
 
 const { workspace, args, sceneFile, seedParty, seedScene, chapterForDungeon } =
@@ -68,13 +70,13 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v6 — ошибка «новее поддерживаемой», файл не перезаписывается', () => {
-    const file = seedScene({ ...makeSceneV5(), v: 6 }, BASELINE_SCENE_ID);
+  it('v7 — ошибка «новее поддерживаемой», файл не перезаписывается', () => {
+    const file = seedScene({ ...makeSceneV5(), v: 7 }, BASELINE_SCENE_ID);
     const { applied } = rejectedApply(
       'новее поддерживаемой',
       `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
     );
-    expect(readJsonFile(file).v).toBe(6);
+    expect(readJsonFile(file).v).toBe(7);
     expect(applied.json.counts.applied).toBe(0);
   });
 
@@ -85,6 +87,15 @@ describe('версии и структура сцены', () => {
     const run = runUpgradeJson(args('--dry-run'));
     expect(run.status).toBe(1);
     expect(run.json.errors[0].message).toContain('отсутствует или нечисловая');
+  });
+
+  it('v6 с лишним folder — ошибка fail-closed', () => {
+    const file = seedScene(
+      { ...makeSceneV5(), v: 6, folder: 'Подземелье' },
+      BASELINE_SCENE_ID,
+    );
+    rejectedApply('folder не поддерживается в v6');
+    expect(readJsonFile(file).v).toBe(6);
   });
 
   it('v4 с лишним folder — ошибка fail-closed, файл не трогается', () => {

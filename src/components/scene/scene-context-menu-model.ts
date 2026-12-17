@@ -2,6 +2,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  Group,
   HeartPulse,
   ListOrdered,
   Maximize2,
@@ -9,6 +10,7 @@ import {
   Ruler,
   Settings2,
   Trash2,
+  Ungroup,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,6 +19,7 @@ import {
   SCENE_ROLES,
   type SceneSelection,
 } from '@/components/scene/scene-editor-types';
+import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
 import type { TranslationKey, TranslationVars } from '@/lib/i18n';
 import {
   addInitiativeEntry,
@@ -65,6 +68,8 @@ export interface SceneContextMenuHandlers {
   onChange: (scene: SceneRecord) => void;
   onDuplicate?: () => void;
   onDeleteSelection?: () => void;
+  onGroup?: () => void;
+  onUngroup?: () => void;
   onMoveLayer?: (direction: 'forward' | 'backward') => void;
   onApplyRole?: (role: ScenePrimitiveRole) => void;
   onOpenPanel?: (
@@ -236,6 +241,30 @@ export function buildSceneMenuEntries({
           label: t('scenes.deleteSelection'),
           icon: Trash2,
           onSelect: handlers.onDeleteSelection,
+        });
+      }
+      // Группировка — только для фигур/меток: токены в группы не входят.
+      // Пункт «Сгруппировать» остаётся видимым у набора фигур и гаснет,
+      // когда это уже полный состав одной группы; «Разгруппировать» — пока
+      // среди выбранных есть участник группы (в т.ч. одиночный выбор).
+      const groupFlags = groupSelectionFlags(scene, selection);
+      if (handlers.onGroup && primitiveIds.length >= 2) {
+        items.push({
+          kind: 'action',
+          id: 'group',
+          label: t('scenes.group'),
+          icon: Group,
+          disabled: !groupFlags.canGroup,
+          onSelect: handlers.onGroup,
+        });
+      }
+      if (handlers.onUngroup && groupFlags.canUngroup) {
+        items.push({
+          kind: 'action',
+          id: 'ungroup',
+          label: t('scenes.ungroup'),
+          icon: Ungroup,
+          onSelect: handlers.onUngroup,
         });
       }
       if (primitiveIds.length > 0 && handlers.onMoveLayer) {

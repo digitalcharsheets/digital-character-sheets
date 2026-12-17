@@ -42,9 +42,11 @@ describe('openapi: документ не изменился после split п�
     // /api/parties/trash` и `/api/parties/trash/{id}`); `cardSummary` в
     // списке архива/корзины и поля `PartyTrashEntry` для переиспользования
     // `PartyCard`; 1.10.0 — холст локации `cols`/`rows` в LocationView и
-    // create/update, `scene_out_of_canvas`, пресеты сцены и portable 5.3.
+    // create/update, `scene_out_of_canvas`, пресеты сцены и portable 5.3;
+    // 1.11.0 — сцена v6 (`path`-примитив, `groupId` у примитивов,
+    // опциональный `v: 6` в PATCH) и portable 5.4.
     expect(hash).toBe(
-      'b63306d394fe81ffae1208a6ace367741447d4383fb8417cbe3dfca885ae76c8',
+      '6c618220a812d37adc527822a253d1bff05d655dcbc7743b93b65596eed30f07',
     );
   });
 });

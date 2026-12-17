@@ -255,14 +255,18 @@ export function SceneCanvasHint({
     <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-end justify-between gap-2">
       <p className="text-muted-foreground bg-card/85 max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1 text-[11px]">
         {polygonActive
-          ? t('scenes.polygonHint')
+          ? tool === 'curve'
+            ? t('scenes.curveHint')
+            : t('scenes.polygonHint')
           : tool === 'marquee'
             ? t('scenes.marqueeHint')
-            : t('scenes.canvasHint', {
-                size: grid.size,
-                unit:
-                  grid.unit === 'ft' ? t('scenes.unitFt') : t('scenes.unitM'),
-              })}
+            : tool === 'knife'
+              ? t('scenes.knifeHint')
+              : t('scenes.canvasHint', {
+                  size: grid.size,
+                  unit:
+                    grid.unit === 'ft' ? t('scenes.unitFt') : t('scenes.unitM'),
+                })}
       </p>
       {polygonActive && onDone ? (
         <Button
@@ -273,7 +277,9 @@ export function SceneCanvasHint({
           aria-label={
             tool === 'polygon'
               ? t('scenes.finishPolygon')
-              : t('scenes.finishLine')
+              : tool === 'curve'
+                ? t('scenes.polygonDone')
+                : t('scenes.finishLine')
           }
           disabled={!minPointsReached}
           onPointerDown={(event) => event.stopPropagation()}

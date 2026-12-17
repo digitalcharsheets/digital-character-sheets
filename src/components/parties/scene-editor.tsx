@@ -97,10 +97,17 @@ export function SceneEditor({
     setTokenKind,
     tokenSize,
     setTokenSize,
+    curveClosed,
+    setCurveClosed,
     selection,
     setSelection,
     canSelectAll,
     canInvertSelection,
+    canGroup,
+    canUngroup,
+    groupSelection,
+    ungroupSelection,
+    applyKnife,
     conflictRemote,
     setConflictRemote,
     undo,
@@ -447,6 +454,10 @@ export function SceneEditor({
               onInvertSelection={invertSelection}
               onClearSelection={clearSelection}
               onDeleteSelection={deleteSelection}
+              canGroup={canGroup}
+              canUngroup={canUngroup}
+              onGroupSelection={groupSelection}
+              onUngroupSelection={ungroupSelection}
               canUndo={undo.length > 0}
               canRedo={redo.length > 0}
               onUndo={undoEdit}
@@ -464,6 +475,8 @@ export function SceneEditor({
               onTokenKindChange={setTokenKind}
               tokenSize={tokenSize}
               onTokenSizeChange={setTokenSize}
+              curveClosed={curveClosed}
+              onCurveClosedChange={setCurveClosed}
               readOnly={readOnly}
             />
             <div className="border-border bg-card relative min-h-0 flex-1 overflow-hidden rounded-lg border p-2">
@@ -482,13 +495,17 @@ export function SceneEditor({
                   labelOpacity={labelOpacity}
                   tokenKind={tokenKind}
                   tokenSize={tokenSize}
+                  curveClosed={curveClosed}
                   onChange={mutate}
                   onSelect={setSelection}
                   onViewChange={applyView}
                   memberColors={memberColors}
                   occlusionMode={occlusionMode}
+                  onKnife={applyKnife}
                   onDuplicateSelection={duplicateSelection}
                   onDeleteSelection={deleteSelection}
+                  onGroupSelection={groupSelection}
+                  onUngroupSelection={ungroupSelection}
                   onMoveSelectionLayer={moveSelectionLayer}
                   onApplySelectionRole={applySelectionRole}
                   onOpenPanel={openPanel}

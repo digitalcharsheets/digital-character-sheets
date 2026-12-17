@@ -111,6 +111,69 @@ describe('StrictMode: undo/redo', () => {
     expect(result.current.redo).toHaveLength(2);
   });
 
+  it('undo после разрезки/замены примитивов убирает из выделения исчезнувшие id', async () => {
+    mockApi();
+    const { result } = await renderController();
+    const rect = makeRect(
+      TEST_SCENE_GRID,
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+      'floor',
+    )!;
+    const withRect = addPrimitive(
+      makeTestScene({ id: SCENE_A_ID, name: 'A' }),
+      rect,
+    );
+    act(() => result.current.mutate(withRect));
+    // Имитация ножа: прямоугольник заменён двумя новыми частями, они выбраны.
+    const cut = {
+      ...withRect,
+      primitives: [
+        { ...rect, id: 'sp_BBBBBBBBBB' },
+        { ...rect, id: 'sp_CCCCCCCCCC' },
+      ],
+    };
+    act(() => {
+      result.current.mutate(cut);
+      result.current.setSelection({
+        kind: 'primitive',
+        ids: ['sp_BBBBBBBBBB', 'sp_CCCCCCCCCC'],
+      });
+    });
+    act(() => result.current.undoEdit());
+    expect(result.current.scene?.primitives).toHaveLength(1);
+    expect(result.current.selection).toBeNull();
+  });
+
+  it('undo сохраняет выделение, если его объекты остались в снимке', async () => {
+    mockApi();
+    const { result } = await renderController();
+    const rect = makeRect(
+      TEST_SCENE_GRID,
+      { x: 2, y: 2 },
+      { x: 4, y: 4 },
+      'floor',
+    )!;
+    const first = addPrimitive(
+      makeTestScene({ id: SCENE_A_ID, name: 'A' }),
+      rect,
+    );
+    const second = addPrimitive(
+      first,
+      makeRect(TEST_SCENE_GRID, { x: 6, y: 6 }, { x: 8, y: 8 }, 'floor')!,
+    );
+    act(() => {
+      result.current.mutate(first);
+      result.current.setSelection({ kind: 'primitive', ids: [rect.id] });
+    });
+    const selected = result.current.selection;
+    act(() => result.current.mutate(second));
+    act(() => result.current.undoEdit());
+    expect(result.current.selection).toBe(selected);
+    act(() => result.current.redoEdit());
+    expect(result.current.selection).toBe(selected);
+  });
+
   it('после undo и новой правки redo очищается', async () => {
     mockApi();
     const { result } = await renderController();

@@ -8,7 +8,7 @@ export const transferPaths = {
       operationId: 'exportCharacters',
       summary: 'Export sheets or tables in the portable format',
       description:
-        'Writes the current portable format (`5.3`) without legacy fields: sheets, one portable table or the owner tables. Locations carry their `cols`×`rows` canvas (5.3); table scenes may carry `portals` (5.2): targets are scene indices, not server ids; a broken portal aborts the export with `broken_portal`.',
+        'Writes the current portable format (`5.4`) without legacy fields: sheets, one portable table or the owner tables. Table scenes are schema v6 (5.4): primitives keep `path` curves and `groupId` as-is. Locations carry their `cols`×`rows` canvas (5.3+); table scenes may carry `portals` (5.2): targets are scene indices, not server ids; a broken portal aborts the export with `broken_portal`.',
       parameters: [
         paramRef('CharacterIdQuery'),
         paramRef('TableIdQuery'),
@@ -34,7 +34,7 @@ export const transferPaths = {
       operationId: 'importExport',
       summary: 'Import a portable character, table or backup',
       description:
-        'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. Only current-format exports (`5.x`) are accepted: 5.0 (`folder` → chapters), 5.1 (chapters/locations), 5.2 (plus scene portals restored after scenes are created) and 5.3 (location `cols`/`rows` canvas); files from older versions are rejected with a message to re-export. A 5.0–5.2 location without `cols`/`rows` gets the legacy canvas `max(48, bbox)` × `max(32, bbox)` by its placed scenes; a 5.3 location without them, or a scene outside the location canvas, is `invalid_table`. Portal conflicts during import are reported as the `portal_restore_failed` warning without losing scenes. Invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
+        'Creates new copies in the caller account: characters first, then owner tables with grants mapped to the new sheet ids. Only current-format exports (`5.x`) are accepted: 5.0 (`folder` → chapters), 5.1 (chapters/locations), 5.2 (plus scene portals restored after scenes are created), 5.3 (location `cols`/`rows` canvas) and 5.4 (scenes v6 with `path`/`groupId`); files from older versions are rejected with a message to re-export. Scene content from 5.0–5.3 (v5) is upgraded leniently to v6 on import; a 5.4 file keeps `path` and `groupId` as written. A 5.0–5.2 location without `cols`/`rows` gets the legacy canvas `max(48, bbox)` × `max(32, bbox)` by its placed scenes; a 5.3+ location without them, or a scene outside the location canvas, is `invalid_table`. Portal conflicts during import are reported as the `portal_restore_failed` warning without losing scenes. Invites, display tokens and other members are not restored. A table file is limited to 8 MiB and a backup to 20 MiB.',
       requestBody: jsonBody({
         type: 'object',
         additionalProperties: true,

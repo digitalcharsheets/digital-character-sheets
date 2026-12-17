@@ -8,7 +8,12 @@ import {
   updatePartyScene,
   type PartyRecordV1,
 } from '@/lib/parties';
-import type { ScenePortal, SceneRecord, SceneToken } from '@/lib/scene';
+import {
+  upgradeSceneV5,
+  type ScenePortal,
+  type SceneRecord,
+  type SceneToken,
+} from '@/lib/scene';
 import { newPortalId } from '@/lib/storage/shared';
 
 import type {
@@ -31,7 +36,9 @@ import type { ImportWarning } from './import-service';
  *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
  *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
  *      геометрия старого бэкапа нормализуется к сетке 0.5 перед PATCH
- *      (`import-geometry`), затем `placeScene` ставит её в главу/локацию;
+ *      (`import-geometry`), содержимое v5-сцен из файлов 5.0–5.3 поднимается
+ *      до v6 lenient-чтением `upgradeSceneV5`, затем `placeScene` ставит её в
+ *      главу/локацию;
  *   4. порталы 5.2 — после расстановки сцен: цель задана индексом, поэтому
  *      новые id целей уже известны. Порталы ставятся только между сценами
  *      одной локации; конфликт (сцена/цель не размещены, сбой PATCH) даёт
@@ -54,6 +61,22 @@ export interface RestoreLayoutInput {
   activeSceneIndex: number | undefined;
   idMap: Map<string, string>;
   warnings: ImportWarning[];
+  /**
+   * Версия формата из конверта. 5.4 пишет сцены v6; в 5.0–5.3 содержимое
+   * сцен — v5, и импорт поднимает его до v6 перед строгим PATCH. Без версии
+   * файл считается текущим.
+   */
+  formatVersion?: string;
+}
+
+/** 5.0–5.3: содержимое сцен ещё schema v5 и требует lenient-апгрейда. */
+function isLegacySceneFormat(formatVersion: string | undefined): boolean {
+  if (formatVersion === undefined) return false;
+  const [majorPart, minorPart] = formatVersion.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return false;
+  return major < 5 || (major === 5 && minor < 4);
 }
 
 interface RestoredLocation {
@@ -91,6 +114,7 @@ async function restoreSceneContent(
   actorUid: string,
   scene: PortableScene,
   idMap: Map<string, string>,
+  formatVersion: string | undefined,
 ): Promise<SceneRecord> {
   const record = await createPartyScene(party, actorUid, {
     name: scene.name,
@@ -104,17 +128,48 @@ async function restoreSceneContent(
     scene.primitives,
     portableTokens(scene, idMap),
   );
-  await updatePartyScene(
-    party,
-    actorUid,
-    record.id,
-    {
+  let primitives = geometry.primitives;
+  let tokens = geometry.tokens;
+  let initiative = scene.initiative;
+  let visibleToPlayers = scene.visibleToPlayers;
+  if (isLegacySceneFormat(formatVersion)) {
+    // 5.0–5.3 несли сцены v5: поля валидны в v6, но до строгого PATCH
+    // содержимое проходит тот же lenient-апгрейд, что и чтение с диска.
+    // Синтезируем полную v5-запись из уже снапнутого контента; серверные
+    // поля (id/rev/время) нужны только для разбора и в PATCH не уходят.
+    const upgraded = upgradeSceneV5({
+      v: 5,
+      id: record.id,
+      name: scene.name,
+      grid: scene.grid,
+      background: scene.background,
       primitives: geometry.primitives,
       tokens: geometry.tokens,
       visibleToPlayers: scene.visibleToPlayers,
       ...(scene.initiative === undefined
         ? {}
         : { initiative: scene.initiative }),
+      rev: record.rev,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    });
+    if (!upgraded) {
+      throw new Error('legacy scene content is not a valid v5 scene');
+    }
+    primitives = upgraded.primitives;
+    tokens = upgraded.tokens;
+    initiative = upgraded.initiative;
+    visibleToPlayers = upgraded.visibleToPlayers;
+  }
+  await updatePartyScene(
+    party,
+    actorUid,
+    record.id,
+    {
+      primitives,
+      tokens,
+      visibleToPlayers,
+      ...(initiative === undefined ? {} : { initiative }),
     },
     record.rev,
   );
@@ -138,6 +193,7 @@ export async function restoreTableLayout(
     activeSceneIndex,
     idMap,
     warnings,
+    formatVersion,
   } = input;
   const tableName = party.name;
   if (
@@ -257,6 +313,7 @@ export async function restoreTableLayout(
             : {}),
         },
         idMap,
+        formatVersion,
       );
     } catch (error) {
       warnings.push({

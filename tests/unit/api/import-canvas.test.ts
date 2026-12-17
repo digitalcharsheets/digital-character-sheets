@@ -41,7 +41,7 @@ function legacyLocation(overrides: Record<string, unknown> = {}) {
 }
 
 describe('POST /api/import: холст локации', () => {
-  it('5.3: экспорт/импорт сохраняет cols/rows и расстановку', async () => {
+  it('5.4: экспорт/импорт сохраняет cols/rows и расстановку', async () => {
     const owner = await registerAs('imp-canvas-roundtrip');
     const party = await newParty(owner.uid);
     const { location } = await createChapterLocation(party, owner.uid, {

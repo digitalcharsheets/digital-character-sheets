@@ -31,7 +31,8 @@ import { cn } from '@/lib/utils';
 /**
  * ─── LANDMARK: DIORAMA SVG ────────────────────────────────────────────────
  * ТВ-диорама: изометрия пола/сетки/воды/зон, экструдированные стены всех
- * wall-форм, токены-стендики с HP/ход-кольцами и подписи поверх геометрии.
+ * wall-форм (включая замкнутые и открытые кривые), токены-стендики с
+ * HP/ход-кольцами и подписи поверх геометрии.
  * Компонент чистый и получает только `SceneRenderModel` из allowlist-вида
  * (скрытые токены отфильтрованы сервером и дополнительно не рисуются).
  *
@@ -219,7 +220,12 @@ function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
   const points = dioramaPrimitivePoints(primitive);
 
   let shape: React.ReactNode;
-  if (primitive.kind === 'polyline') {
+  if (
+    primitive.kind === 'polyline' ||
+    (primitive.kind === 'path' && !primitive.closed)
+  ) {
+    // Открытая кривая в диораме — плоская линия по сэмплам, как полилиния:
+    // изометрия линейна, поэтому достаточно спроецировать сэмплы.
     shape = <polyline points={pointString(points)} {...paint} />;
   } else if (primitive.kind === 'polygon' && primitive.holes?.length) {
     const d = [

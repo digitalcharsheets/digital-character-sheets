@@ -1,5 +1,6 @@
 import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
+import { distanceToSegment, pointInPolygon } from '../geometry';
 import { SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
@@ -16,12 +17,14 @@ import type {
   SceneTokenSize,
 } from '../model';
 import { flatTokenOrder } from '../occlusion';
+import { pathContainsPoint, pathToPolyline } from '../path-geometry';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
+import { pruneSingletonGroups } from './group-membership';
 import { labelStyle, type LabelStyleOptions } from './label-style';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
- * Чистые операции редактора сцены (схема v5): привязка к половине клетки,
+ * Чистые операции редактора сцены (схема v6): привязка к половине клетки,
  * создание фигур из протяжки, клэмп при уменьшении сетки, неизменяемые
  * мутации, попадание курсора. Модуль без React и DOM, поэтому его проверяет
  * unit-тест, а компонент лишь вызывает функции.
@@ -229,7 +232,9 @@ export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
       h: primitive.ry * 2,
     };
   }
-  return pointsBounds(primitive.points);
+  return pointsBounds(
+    primitive.kind === 'path' ? pathToPolyline(primitive) : primitive.points,
+  );
 }
 
 /**
@@ -242,42 +247,6 @@ export function primitiveMoveBounds(primitive: ScenePrimitive): PlaneBounds {
     return { x: primitive.x, y: primitive.y, w: 0, h: 0 };
   }
   return primitiveBounds(primitive);
-}
-
-function pointInPolygon(point: ScenePoint, polygon: ScenePoint[]): boolean {
-  let inside = false;
-  for (
-    let index = 0, previous = polygon.length - 1;
-    index < polygon.length;
-    previous = index, index += 1
-  ) {
-    const a = polygon[index];
-    const b = polygon[previous];
-    const crosses =
-      a.y > point.y !== b.y > point.y &&
-      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x;
-    if (crosses) inside = !inside;
-  }
-  return inside;
-}
-
-function distanceToSegment(
-  point: ScenePoint,
-  a: ScenePoint,
-  b: ScenePoint,
-): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) {
-    return Math.hypot(point.x - a.x, point.y - a.y);
-  }
-  const t = clamp(
-    ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared,
-    0,
-    1,
-  );
-  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
 /**
@@ -297,6 +266,9 @@ export function primitiveContainsPoint(
       point.y >= bounds.y - tolerance &&
       point.y <= bounds.y + bounds.h + tolerance
     );
+  }
+  if (primitive.kind === 'path') {
+    return pathContainsPoint(primitive, point, tolerance);
   }
   if (primitive.kind === 'rect') {
     const bounds = primitiveBounds(primitive);
@@ -443,7 +415,7 @@ export function scenePointCount(scene: SceneRecord): number {
   let total = 0;
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label') continue;
-    if (primitive.kind === 'polygon' || primitive.kind === 'polyline') {
+    if ('points' in primitive) {
       total += primitive.points.length;
       if (primitive.kind === 'polygon' && primitive.holes) {
         total += primitive.holes.reduce((sum, ring) => sum + ring.length, 0);
@@ -624,7 +596,10 @@ export function addPrimitive(
   return { ...scene, primitives: [...scene.primitives, primitive] };
 }
 
-/** Толщина линии в клетках: 0.1…2, шаг 0.05. Для полилиний редактора. */
+/**
+ * Толщина линии в клетках: 0.1…2, шаг 0.05. Для полилиний и открытых
+ * кривых редактора: у замкнутой кривой толщины нет (она заливается ролью).
+ */
 export function updatePolylineWidth(
   scene: SceneRecord,
   id: string,
@@ -636,7 +611,8 @@ export function updatePolylineWidth(
     SCENE_LIMITS.strokeWidthMax,
   );
   return updatePrimitiveById(scene, id, (primitive) =>
-    primitive.kind === 'polyline'
+    primitive.kind === 'polyline' ||
+    (primitive.kind === 'path' && !primitive.closed)
       ? { ...primitive, width: clamped }
       : primitive,
   );
@@ -669,10 +645,13 @@ export function updateTokenManualVitals(
 }
 
 export function removePrimitive(scene: SceneRecord, id: string): SceneRecord {
-  return {
-    ...scene,
-    primitives: scene.primitives.filter((primitive) => primitive.id !== id),
-  };
+  const primitives = scene.primitives.filter(
+    (primitive) => primitive.id !== id,
+  );
+  // Удаление участника группы не должно оставлять группу из одного: иначе
+  // в сцене остаётся невидимый «групповой» остаток, который UI показывает
+  // как группу.
+  return pruneSingletonGroups({ ...scene, primitives });
 }
 
 /**
@@ -1121,7 +1100,9 @@ export function resizePrimitiveInGrid(
   point: ScenePoint,
 ): SceneRecord {
   const primitive = scene.primitives.find((item) => item.id === id);
-  if (!primitive) return scene;
+  // Группу масштабируют целиком (пока не реализовано), а кривая/полигон
+  // тянутся вершинами; ручки масштаба есть только у одиночных rect/ellipse/label.
+  if (!primitive || primitive.groupId !== undefined) return scene;
   if (primitive.kind === 'label') {
     const bounds = labelBounds(primitive);
     const startDistance = Math.hypot(bounds.w / 2, bounds.h / 2);
@@ -1129,7 +1110,7 @@ export function resizePrimitiveInGrid(
     const nextSize = ((primitive.size ?? 1) * distance) / startDistance;
     return updateLabelSize(scene, id, nextSize);
   }
-  if (primitive.kind === 'polyline' || primitive.kind === 'polygon') {
+  if (['polyline', 'polygon', 'path'].includes(primitive.kind)) {
     return scene;
   }
   const target = clampScenePoint(point, scene.grid);

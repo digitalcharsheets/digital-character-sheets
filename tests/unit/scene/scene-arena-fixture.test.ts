@@ -51,7 +51,7 @@ const half = (value: number) => Number.isInteger(value * 2);
 describe('фикстура «Sunken arena»: схема, лимиты и PATCH', () => {
   it('проходит строгий parseSceneValue и укладывается в лимиты', () => {
     expect(parsed).toMatchObject({
-      v: 5,
+      v: 6,
       id: ARENA_SCENE_ID,
       name: ARENA_SCENE_NAME,
       background: 'stone-dark',

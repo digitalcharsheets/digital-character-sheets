@@ -9,7 +9,9 @@ import {
   expectDisplayLibrary,
   openSceneEditorTab,
   openScenesTab,
+  openScratchScenesTab,
   sceneCanvasTools,
+  seedScratchParty,
 } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
@@ -868,6 +870,116 @@ test.describe('редактор сцен', () => {
       await screenshotPage(page, 'scenes-gallery-mobile-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
+      });
+    },
+  );
+});
+
+/**
+ * Кривая, нож и группы: новый инструмент «Кривая» создаёт замкнутый path,
+ * рамка собирает кривую и прямоугольник, Ctrl+G группирует их; вторая строка
+ * показывает «Сгруппировать»/«Разгруппировать», инспектор — подсказку группы,
+ * а «Нож» даёт подсказку и крестик курсора. Свой временный стол, чтобы не
+ * зависеть от демо-сцены и не менять чужие снимки.
+ */
+test.describe('кривая, нож и группы', () => {
+  test(
+    'desktop: замкнутая кривая, группа и инструменты',
+    { tag: ['@desktop'] },
+    async ({ page, context }) => {
+      const scratch = await seedScratchParty(page, context, {
+        name: 'Curve group scratch',
+        chapters: ['Chapter One'],
+        standalone: [
+          { name: 'Curve group', chapter: 0, grid: { cols: 24, rows: 16 } },
+        ],
+      });
+      await openScratchScenesTab(page, scratch.partyId);
+      await page.getByTestId('scene-gallery-edit').first().click();
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      const canvas = page.getByTestId('scene-canvas');
+      await expect(canvas).toBeVisible();
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      const point = (fx: number, fy: number) => ({
+        x: box!.x + box!.width * fx,
+        y: box!.y + box!.height * fy,
+      });
+
+      // Кривая: четыре опорных точки, «Замкнуть контур» включён по умолчанию,
+      // завершение кнопкой «Готово» даёт замкнутый path.
+      await page.getByRole('button', { name: 'Curve' }).click();
+      await expect(page.getByTestId('scene-curve-closed')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      for (const [fx, fy] of [
+        [0.2, 0.4],
+        [0.3, 0.28],
+        [0.41, 0.36],
+        [0.34, 0.52],
+      ]) {
+        const anchor = point(fx, fy);
+        await page.mouse.click(anchor.x, anchor.y);
+      }
+      await expect(page.getByTestId('scene-polygon-done')).toBeEnabled();
+      await page.getByTestId('scene-polygon-done').click();
+      await expect(page.locator('[data-primitive-kind="path"]')).toHaveCount(1);
+
+      // Вторая фигура для группы — прямоугольник справа.
+      await page.getByRole('button', { name: 'Rectangle' }).click();
+      const rectFrom = point(0.58, 0.3);
+      const rectTo = point(0.78, 0.52);
+      await page.mouse.move(rectFrom.x, rectFrom.y);
+      await page.mouse.down();
+      await page.mouse.move(rectTo.x, rectTo.y, { steps: 6 });
+      await page.mouse.up();
+      await expect(page.locator('[data-primitive-kind="rect"]')).toHaveCount(1);
+
+      // Рамка собирает обе фигуры, Ctrl+G группирует их.
+      await page.getByTestId('scene-tool-marquee').click();
+      const frameFrom = point(0.12, 0.16);
+      const frameTo = point(0.88, 0.64);
+      await page.mouse.move(frameFrom.x, frameFrom.y);
+      await page.mouse.down();
+      await page.mouse.move(frameTo.x, frameTo.y, { steps: 8 });
+      await page.mouse.up();
+      await expect(page.getByText('Selected: 2')).toBeVisible();
+      await page.keyboard.press('Control+g');
+      await expect(page.getByTestId('scene-group-selection')).toBeDisabled();
+      await expect(page.getByTestId('scene-ungroup-selection')).toBeEnabled();
+
+      // Нож: подсказка во второй строке, крестик курсора и отключённое ПКМ.
+      await page.getByTestId('scene-tool-knife').click();
+      await expect(page.getByTestId('scene-knife-hint')).toBeVisible();
+      await expect(canvas).toHaveClass(/cursor-crosshair/);
+      const empty = point(0.06, 0.9);
+      await page.mouse.click(empty.x, empty.y, { button: 'right' });
+      await expect(page.getByTestId('scene-context-menu')).toHaveCount(0);
+
+      // «Выбор» показывает группу: обе фигуры выделены, Group выключен,
+      // Ungroup активен, инспектор подсказывает поведение группы.
+      await page.getByTestId('scene-tool-select').click();
+      await expect(page.getByTestId('scene-tool-select')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('primitive-selection')).toHaveCount(2);
+      await expect(page.getByTestId('scene-group-selection')).toBeDisabled();
+      await expect(page.getByTestId('scene-ungroup-selection')).toBeEnabled();
+      await expect(page.getByTestId('scene-group-hint')).toBeVisible();
+      await expect(page.getByTestId('scene-tool-curve')).toBeVisible();
+      await expect(page.getByTestId('scene-tool-knife')).toBeVisible();
+
+      await expectNoRawI18nKeys(page, 'кривая и группа (en)');
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'кривая и группа: axe serious/critical',
+      ).toEqual([]);
+      await screenshotPage(page, 'scene-editor-curve-group-en.png', {
+        maskAvatar: false,
+        maxDiffPixelRatio: 0.02,
       });
     },
   );

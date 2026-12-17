@@ -1,15 +1,22 @@
-import polygonClipping from 'polygon-clipping';
-
 import { newScenePrimitiveId } from '@/lib/storage/shared';
 
-import { SCENE_LIMITS } from '../limits';
 import type {
-  ScenePoint,
   ScenePrimitive,
   ScenePrimitiveRole,
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
+import { pruneSingletonGroups } from './group-membership';
+import {
+  clipping,
+  isClosedPrimitive,
+  primitivePolygon,
+  RING_POINT_LIMIT,
+  ringToPoints,
+  simplify,
+  type MultiPolygon,
+  type Polygon,
+} from './polygon-geometry';
 
 /**
  * ─── LANDMARK: SCENE BOOLEANS ─────────────────────────────────────────────
@@ -19,106 +26,15 @@ import type {
  * перестала бы быть простым JSON.
  *
  * Геометрия — MIT `polygon-clipping` (D7); контуры приходят из
- * rect/ellipse/polygon, эллипс аппроксимируется 32 отрезками. Сцена хранит
+ * rect/ellipse/polygon/closed path (см. `polygon-geometry.ts`), эллипс
+ * аппроксимируется 32 отрезками, замкнутая кривая — сэмплами. Сцена хранит
  * полигоны с дырками (D42), поэтому входные дырки передаются в библиотеку
  * как внутренние кольца, а внутренние кольца результата сохраняются в
- * `holes`. Полилинии в операциях не участвуют: это линия, а не заливка.
+ * `holes`. Открытые полилинии/кривые и метки в операциях не участвуют: это
+ * не заливка.
  */
 
-const ELLIPSE_SEGMENTS = 32;
-
-// Типы библиотеки объявлены как ambient-модуль без default-экспорта, а
-// ESM-сборка отдаёт объект по умолчанию. Держим локальные типы, чтобы не
-// зависеть от формы её d.ts.
-type Pair = [number, number];
-type Ring = Pair[];
-type Polygon = Ring[];
-type MultiPolygon = Polygon[];
-
-const { union, difference } = polygonClipping as unknown as {
-  union: (geom: Polygon, ...geoms: Polygon[]) => MultiPolygon;
-  difference: (subject: Polygon, ...clips: Polygon[]) => MultiPolygon;
-};
-
-function closeRing(points: readonly ScenePoint[]): Ring {
-  const ring: Ring = points.map(
-    (point) => [point.x, point.y] as [number, number],
-  );
-  ring.push([...ring[0]] as Pair);
-  return ring;
-}
-
-function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
-  if (primitive.kind === 'rect') {
-    return [
-      [
-        [primitive.x, primitive.y],
-        [primitive.x + primitive.w, primitive.y],
-        [primitive.x + primitive.w, primitive.y + primitive.h],
-        [primitive.x, primitive.y + primitive.h],
-        [primitive.x, primitive.y],
-      ],
-    ];
-  }
-  if (primitive.kind === 'ellipse') {
-    const ring: Ring = [];
-    for (let index = 0; index < ELLIPSE_SEGMENTS; index += 1) {
-      const angle = (index / ELLIPSE_SEGMENTS) * Math.PI * 2;
-      ring.push([
-        primitive.cx + Math.cos(angle) * primitive.rx,
-        primitive.cy + Math.sin(angle) * primitive.ry,
-      ]);
-    }
-    ring.push([...ring[0]] as Pair);
-    return [ring];
-  }
-  if (primitive.kind === 'polygon') {
-    if (primitive.points.length < 3) return null;
-    return [
-      closeRing(primitive.points),
-      ...(primitive.holes ?? []).map((ring) => closeRing(ring)),
-    ];
-  }
-  // Полилиния — линия, а не заливка: в булевых операциях не участвует.
-  return null;
-}
-
-function snap(value: number): number {
-  return Math.round(value * 2) / 2;
-}
-
-function ringToPoints(ring: Ring, cols: number, rows: number): ScenePoint[] {
-  const points = ring
-    .slice(0, -1)
-    .map(([x, y]) => ({
-      x: Math.min(cols, Math.max(0, snap(x))),
-      y: Math.min(rows, Math.max(0, snap(y))),
-    }))
-    // Схлопнувшиеся после привязки вершины не нужны.
-    .filter(
-      (point, index, list) =>
-        index === 0 ||
-        point.x !== list[index - 1].x ||
-        point.y !== list[index - 1].y,
-    );
-  if (points.length > 2) {
-    const first = points[0];
-    const last = points[points.length - 1];
-    if (first.x === last.x && first.y === last.y) points.pop();
-  }
-  return points;
-}
-
-/** Равномерное прореживание кольца до лимита точек сцены. */
-function simplify(points: ScenePoint[], max: number): ScenePoint[] {
-  if (points.length <= max) return points;
-  const step = points.length / max;
-  const result: ScenePoint[] = [];
-  for (let index = 0; index < max; index += 1) {
-    result.push(points[Math.floor(index * step)]);
-  }
-  return result;
-}
+export { isClosedPrimitive } from './polygon-geometry';
 
 function styleOf(primitive: ScenePrimitive): {
   role: ScenePrimitiveRole;
@@ -126,6 +42,7 @@ function styleOf(primitive: ScenePrimitive): {
   label?: string;
   dash?: boolean;
   dashSpacing?: number;
+  groupId?: string;
 } {
   if (primitive.kind === 'label') {
     return { role: 'decor', opacity: primitive.opacity };
@@ -138,6 +55,7 @@ function styleOf(primitive: ScenePrimitive): {
     ...(primitive.dashSpacing === undefined
       ? {}
       : { dashSpacing: primitive.dashSpacing }),
+    ...(primitive.groupId === undefined ? {} : { groupId: primitive.groupId }),
   };
 }
 
@@ -153,7 +71,7 @@ function resultPrimitives(
     if (!outer) continue;
     const points = simplify(
       ringToPoints(outer, scene.grid.cols, scene.grid.rows),
-      SCENE_LIMITS.pointsPerPrimitive,
+      RING_POINT_LIMIT,
     );
     if (points.length < 3) continue;
     // Внутренние кольца сохраняем как дырки: иначе «Вычесть» заливал бы
@@ -163,7 +81,7 @@ function resultPrimitives(
       .map((ring) =>
         simplify(
           ringToPoints(ring, scene.grid.cols, scene.grid.rows),
-          SCENE_LIMITS.pointsPerPrimitive,
+          RING_POINT_LIMIT,
         ),
       )
       .filter((ring) => ring.length >= 3);
@@ -177,6 +95,7 @@ function resultPrimitives(
       ...(style.dashSpacing === undefined
         ? {}
         : { dashSpacing: style.dashSpacing }),
+      ...(style.groupId === undefined ? {} : { groupId: style.groupId }),
       points,
       ...(holes.length === 0 ? {} : { holes }),
     });
@@ -268,7 +187,9 @@ function applyResult(
     ),
   );
   primitives.splice(insertIndex, 0, ...results);
-  return { ...scene, primitives };
+  // Результат наследует группу верхней фигуры; если в группе он остался
+  // один (все остальные участники были операндами), группа растворяется.
+  return pruneSingletonGroups({ ...scene, primitives });
 }
 
 /** Объединить выбранные замкнутые фигуры в полигоны (внешние кольца). */
@@ -278,7 +199,7 @@ export function mergePrimitives(
 ): SceneRecord | null {
   return applyResult(
     scene,
-    (rings) => union(rings[0], ...rings.slice(1)),
+    (rings) => clipping.union(rings[0], ...rings.slice(1)),
     ids,
     2,
   );
@@ -296,7 +217,7 @@ export function subtractPrimitives(
   );
   return applyResult(
     scene,
-    (geoms) => difference(geoms[0], ...geoms.slice(1)),
+    (geoms) => clipping.difference(geoms[0], ...geoms.slice(1)),
     ordered,
     2,
   );
@@ -321,21 +242,11 @@ export function subtractFromPrimitives(
   if (!unique.includes(baseId) || unique.length < 2) return null;
   return applyResult(
     scene,
-    (geoms) => difference(geoms[0], ...geoms.slice(1)),
+    (geoms) => clipping.difference(geoms[0], ...geoms.slice(1)),
     unique,
     2,
     baseId,
   );
-}
-
-/**
- * Замкнутая фигура (rect/ellipse/polygon с ≥3 точками): только такие
- * участвуют в булевых операциях и могут быть базой вычитания.
- */
-export function isClosedPrimitive(
-  primitive: ScenePrimitive,
-): primitive is SceneShapePrimitive {
-  return primitivePolygon(primitive) !== null;
 }
 
 /** Есть ли среди выбранных хотя бы две замкнутые фигуры для булевой операции. */

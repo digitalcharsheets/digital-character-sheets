@@ -71,13 +71,13 @@ export interface SceneMigrationHarness extends UpgradeTestHarness {
   chapterForDungeon(): string;
 }
 
-/** Локация «Зал» в целевом столе v4: база для сцен v4/v5 и порталов. */
+/** Локация «Зал» в целевом столе v4: база для сцен v4–v6 и порталов. */
 export const LOCATED_SCENE_LOCATION_ID = 'loc_0000000001';
 
 /**
  * Целевой стол v4 с главой и локацией 48×32, в которой стоят `sceneIds` (по
  * умолчанию две сцены миграционного харнесса 24×16). Сцены в локацию кладёт
- * сам тест; холст и расстановка валидны для v5-no-op и шага 4→5.
+ * сам тест; холст и расстановка валидны для v6-no-op и шагов 4/5→6.
  */
 export function seedLocatedSceneParty(
   seedParty: UpgradeTestHarness['seedParty'],
@@ -148,6 +148,7 @@ export function expectSceneMigrationDryRun(
   root: string,
   sceneId: string,
   fromVersion: number,
+  toVersion = 6,
 ): UpgradeJsonRun {
   const before = snapshotTree(root);
   const dry = runUpgradeJson(args);
@@ -157,7 +158,7 @@ export function expectSceneMigrationDryRun(
     kind: 'scene',
     path: `parties/${PARTY_ID}/scenes/${sceneId}.json`,
     fromVersion,
-    toVersion: 5,
+    toVersion,
   });
   expect(snapshotTree(root)).toEqual(before);
   return dry;

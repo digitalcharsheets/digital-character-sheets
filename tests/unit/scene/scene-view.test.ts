@@ -12,7 +12,7 @@ import { SCENE_SCHEMA_VERSION, type SceneRecord } from '@/lib/scene';
  */
 
 const scene = {
-  v: 5,
+  v: 6,
   id: 'sc_TESTSCENE01',
   name: 'Bridge',
   grid: { cols: 24, rows: 16, unit: 'ft', cellSize: 5 },

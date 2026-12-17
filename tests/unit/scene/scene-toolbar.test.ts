@@ -40,6 +40,10 @@ function setup(overrides: Partial<SceneToolbarProps> = {}) {
     onInvertSelection: vi.fn(),
     onClearSelection: vi.fn(),
     onDeleteSelection: vi.fn(),
+    canGroup: false,
+    canUngroup: false,
+    onGroupSelection: vi.fn(),
+    onUngroupSelection: vi.fn(),
     canUndo: true,
     canRedo: false,
     onUndo: vi.fn(),
@@ -57,6 +61,8 @@ function setup(overrides: Partial<SceneToolbarProps> = {}) {
     onTokenKindChange: vi.fn(),
     tokenSize: 1,
     onTokenSizeChange: vi.fn(),
+    curveClosed: true,
+    onCurveClosedChange: vi.fn(),
     ...overrides,
   };
   const rendered = render(createElement(SceneToolbar, props));
@@ -112,7 +118,9 @@ describe('секции и иконки', () => {
     setup({ tool: 'rect' });
     expect(iconClass('scene-tool-marquee')).toContain('lucide-box-select');
     expect(iconClass('scene-tool-polygon')).toContain('lucide-pentagon');
-    expect(iconClass('scene-tool-line')).toContain('lucide-spline');
+    expect(iconClass('scene-tool-line')).toContain('lucide-minus');
+    expect(iconClass('scene-tool-curve')).toContain('lucide-spline');
+    expect(iconClass('scene-tool-knife')).toContain('lucide-slice');
     expect(iconClass('scene-tool-rect')).toContain('lucide-square');
     expect(iconClass('scene-tool-ellipse')).toContain('lucide-circle');
     expect(iconClass('scene-tool-label')).toContain('lucide-tag');
@@ -350,6 +358,8 @@ describe('readOnly', () => {
       'scene-tool-hand',
       'scene-tool-marquee',
       'scene-tool-rect',
+      'scene-tool-curve',
+      'scene-tool-knife',
       'scene-undo',
       'scene-zoom-in',
       'scene-zoom-fit',

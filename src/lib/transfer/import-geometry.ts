@@ -15,9 +15,10 @@ import type {
  *
  * Эллипс проверяется по углам габаритной рамки: законные четвертные
  * `cx/cy/rx/ry` (рамка уже на 0.5) сохраняются без изменений, а не-сеточная
- * рамка округляется к 0.5 и пересобирается в `cx/rx/cy/ry`. Остальные поля
- * (id, порядок, роли, opacity, dash/width, manualVitals, initiative) не
- * меняются.
+ * рамка округляется к 0.5 и пересобирается в `cx/rx/cy/ry`. `path` (schema
+ * v6) снапится по опорным точкам; `closed`, `width` и `groupId` остаются как
+ * есть. Остальные поля (id, порядок, роли, opacity, dash, manualVitals,
+ * initiative) не меняются.
  */
 
 const STEP = 0.5;
@@ -128,6 +129,13 @@ function normalizePrimitive(
             }),
       };
     case 'polyline':
+      return {
+        ...primitive,
+        points: primitive.points.map((point) => normalizePoint(point, grid)),
+      };
+    case 'path':
+      // Опорные точки кривой — те же узлы сетки, что у ломаной; замкнутость,
+      // толщина и членство в группе не геометрия сетки и сохраняются как есть.
       return {
         ...primitive,
         points: primitive.points.map((point) => normalizePoint(point, grid)),

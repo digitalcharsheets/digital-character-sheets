@@ -444,6 +444,7 @@ async function importTable(
     activeSceneIndex: table.activeSceneIndex,
     idMap,
     warnings,
+    formatVersion: input.parsed.metadata.version,
   });
 
   if (table.archivedAt) {

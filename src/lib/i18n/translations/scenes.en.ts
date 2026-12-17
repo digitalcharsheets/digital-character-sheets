@@ -36,6 +36,19 @@ export const enScenes = {
     'This sheet is already linked to another player token. Pick another sheet or “No character”.',
   'scenes.marqueeHint':
     'Drag a frame over shapes and tokens · Shift adds to selection · Alt removes from selection',
+  'scenes.toolKnife': 'Knife',
+  'scenes.toolCurve': 'Curve',
+  'scenes.curveClosed': 'Close contour',
+  'scenes.knifeHint':
+    'Drag the knife across shapes: the selected closed shapes are cut, otherwise every crossed one; both parts stay.',
+  'scenes.curveHint':
+    'Click anchor points; Enter, double-click or Done finishes the curve.',
+  'scenes.group': 'Group',
+  'scenes.ungroup': 'Ungroup',
+  'scenes.groupHint':
+    'Clicking a member selects the whole group; double-click or Ctrl-click selects a single element.',
+  'scenes.knifeNothing':
+    'The knife did not cross any closed shape. Select a shape or draw across one.',
   'scenes.vitalsLabel': 'HP / Wounds',
   'scenes.vitalsCurrent': 'Current',
   'scenes.vitalsMax': 'Max',

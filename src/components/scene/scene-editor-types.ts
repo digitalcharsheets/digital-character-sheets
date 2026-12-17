@@ -17,6 +17,8 @@ export type SceneTool =
   | 'ellipse'
   | 'polygon'
   | 'line'
+  | 'curve'
+  | 'knife'
   | 'label'
   | 'token';
 
@@ -71,6 +73,12 @@ export type SceneDragState =
       current: ScenePoint;
     }
   | { kind: 'draw'; preview: SceneRecord; start: ScenePoint }
+  | {
+      kind: 'knife';
+      /** Сырые мировые координаты начала и конца разреза (без снапа). */
+      start: ScenePoint;
+      current: ScenePoint;
+    }
   | {
       kind: 'resize';
       preview: SceneRecord;

@@ -13,6 +13,8 @@
  * `npm run systems:check`.
  */
 
+import { CROCKFORD_BODY_LENGTH, randomCrockfordBody } from './crockford';
+
 /**
  * LANDMARK: PATH SAFETY (CLIENT)
  * id приходит из URL и попадает в путь на сервере, но проверка нужна и клиенту:
@@ -21,6 +23,21 @@
  * проверка выхода из каталога (`resolveInside`) — в `path-safety.ts`.
  */
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Группа примитивов сцены: `grp_` + 10 Crockford base32. Как и id примитива,
+ * генерируется клиентом до сохранения; в файл попадает только как поле
+ * `groupId` примитива, отдельной сущности у группы нет.
+ */
+const SCENE_GROUP_ID_RE = /^grp_[0-9A-HJKMNP-TV-Z]{10}$/;
+
+export function isSceneGroupId(value: unknown): value is string {
+  return typeof value === 'string' && SCENE_GROUP_ID_RE.test(value);
+}
+
+export function newSceneGroupId(): string {
+  return `grp_${randomCrockfordBody(CROCKFORD_BODY_LENGTH)}`;
+}
 
 /** Максимальная длина безопасного id (совпадает с литералом в `SAFE_ID_RE`). */
 export const MAX_SAFE_ID_LENGTH = 64;

@@ -86,7 +86,7 @@ sorting and free-placement helpers); portal checks live in `layout-portals.ts`. 
 `scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
 list route returns `chapters`/`locations` together with the summaries.
 
-Scene portals (v5) are cross-file links inside one location: the scene parser
+Scene portals (v5+) are cross-file links inside one location: the scene parser
 checks their local shape, while the layout model/service verifies that the
 target exists, is not the scene itself and is in the same location. A PATCH
 with invalid portals answers `409 layout_conflict` with `code`

@@ -578,7 +578,7 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   `ownerUid`, GM notes, handouts, journal, documents, full sheets or the token
   hash. Hidden scene tokens and `showHp: false` vitals are removed on the
   server before the response is built, so CSS cannot leak them. Scene portals
-  (v5) are GM-only and never enter the display payload or the player allowlist:
+  (v5+) are GM-only and never enter the display payload or the player allowlist:
   the public scene view is built from explicit fields, so `portals`, `po_…` and
   the target scene id stay on the GM side (D60);
 - NPC/enemy vitals additionally need a players-visible grant: a visible token

@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.3: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.4: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.3';
+export const EXPORT_FORMAT_VERSION = '5.4';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -91,7 +91,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'archivedAt',
       ],
     },
-    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.1+ пишет всегда (пустые массивы, если структуры нет); локации с 5.3 несут холст cols/rows.',
+    note: 'Гранты — только владельца; чужие и участники не экспортируются. Главы и локации 5.1+ пишет всегда (пустые массивы, если структуры нет); локации с 5.3+ несут холст cols/rows.',
   },
   {
     id: 'table.settings',
@@ -157,7 +157,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
       ],
       optional: ['chapterRef', 'portals', 'initiative'],
     },
-    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится.',
+    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится. Содержимое сцены — schema v6 (5.4): примитивы со всеми полями, включая path (anchors/closed/width) и groupId, переносятся как есть; v/rev/id сцены в файл не пишутся.',
   },
   {
     id: 'table.portal',
@@ -197,7 +197,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
       ],
       optional: [],
     },
-    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes; cols/rows (5.3) — холст локации, в который целиком влезает каждая размещённая сцена. В 5.0–5.2 полей нет, импорт строит легаси-холст по bbox.',
+    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes; cols/rows (5.3+) — холст локации, в который целиком влезает каждая размещённая сцена. В 5.0–5.2 полей нет, импорт строит легаси-холст по bbox.',
   },
   {
     id: 'table.locationGrid',
@@ -307,7 +307,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'folder',
     ],
     reason:
-      'Формат 5.3 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+      'Формат 5.4 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
     policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];

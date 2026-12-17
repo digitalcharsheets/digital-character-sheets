@@ -14,8 +14,10 @@ import type {
   SceneSelection,
   SceneTool,
 } from '@/components/scene/scene-editor-types';
+import { primitiveClickSelection } from '@/components/scene/scene-group-selection';
 import {
   primitiveAtPoint,
+  primitiveIdsOf,
   selectionBounds,
   selectionCount,
   tokenAtPoint,
@@ -92,9 +94,9 @@ export function useSceneContextMenu({
     (event: React.MouseEvent<HTMLDivElement>) => {
       if (readOnly) return;
       event.preventDefault();
-      // Инструмент «Рамка» не открывает контекстное меню: ПКМ и долгий тап
-      // в нём не должны спорить с протяжкой рамки.
-      if (tool === 'marquee') return;
+      // «Рамка» и «Нож» не открывают контекстное меню: ПКМ и долгий тап не
+      // должны спорить с протяжкой рамки/разрезом.
+      if (tool === 'marquee' || tool === 'knife') return;
       const targetElement = event.target as HTMLElement;
       if (
         targetElement.closest(
@@ -117,16 +119,15 @@ export function useSceneContextMenu({
         } else {
           const primitive = primitiveAtPoint(scene, point, 0.2);
           if (primitive) {
-            const inGroup =
-              selection !== null &&
-              selectionCount(selection) > 1 &&
-              (selection.kind === 'primitive' || selection.kind === 'mixed') &&
-              (selection.kind === 'primitive'
-                ? selection.ids
-                : selection.primitiveIds
-              ).includes(primitive.id);
-            if (!inGroup) {
-              onSelect({ kind: 'primitive', ids: [primitive.id] });
+            // Выделение уже содержит этот примитив — не сужаем его и не
+            // разворачиваем в группу (например, одиночный выбор Ctrl+кликом
+            // или рамка): ПКМ лишь открывает меню. Иначе клик по участнику
+            // выбирает группу целиком, как обычный клик.
+            const alreadySelected = primitiveIdsOf(selection).includes(
+              primitive.id,
+            );
+            if (!alreadySelected) {
+              onSelect(primitiveClickSelection(scene, primitive.id));
             }
             target = 'selection';
           }
@@ -154,7 +155,13 @@ export function useSceneContextMenu({
   );
 
   const triggerPosition = useMemo<SceneMenuTrigger | null>(() => {
-    if (readOnly || tool === 'marquee' || !selection || !containerRef.current) {
+    if (
+      readOnly ||
+      tool === 'marquee' ||
+      tool === 'knife' ||
+      !selection ||
+      !containerRef.current
+    ) {
       return null;
     }
     const bounds = selectionBounds(scene, selection);
@@ -177,7 +184,7 @@ export function useSceneContextMenu({
   }, [containerRef, getClientFromCell, readOnly, scene, selection, tool]);
 
   useEffect(() => {
-    if (readOnly || tool === 'marquee') return;
+    if (readOnly || tool === 'marquee' || tool === 'knife') return;
     const onKeyDown = (event: KeyboardEvent) => {
       const isMenuKey =
         event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');

@@ -6,6 +6,7 @@ import {
   parseSceneValue,
   SCENE_LIMITS,
   SCENE_SCHEMA_VERSION,
+  upgradeSceneV5,
   type ScenePortal,
   type SceneRecord,
 } from '@/lib/scene';
@@ -28,7 +29,7 @@ function portal(overrides: Partial<ScenePortal> = {}): ScenePortal {
   };
 }
 
-function sceneV5(overrides: Partial<SceneRecord> = {}): SceneRecord {
+function sceneV6(overrides: Partial<SceneRecord> = {}): SceneRecord {
   return {
     ...makeTestScene(),
     chapterId: CHAPTER_ID,
@@ -36,11 +37,17 @@ function sceneV5(overrides: Partial<SceneRecord> = {}): SceneRecord {
   };
 }
 
-describe('сцена v5: родитель и совместимость', () => {
+/** Сырая запись v5: те же поля, что у v6, но с прежней версией. */
+function sceneV5(overrides: Record<string, unknown> = {}) {
+  const { v: _version, ...rest } = sceneV6();
+  return { ...rest, v: 5, ...overrides };
+}
+
+describe('сцена v6: родитель и совместимость', () => {
   it('принимает одиночную сцену в главе и сцену в локации', () => {
-    const inChapter = parseSceneValue(sceneV5(), null, false);
+    const inChapter = parseSceneValue(sceneV6(), null, false);
     expect(inChapter).toMatchObject({
-      v: 5,
+      v: 6,
       id: 'sc_AAAAAAAAAA',
       chapterId: CHAPTER_ID,
     });
@@ -49,17 +56,17 @@ describe('сцена v5: родитель и совместимость', () => 
     expect(inChapter).not.toHaveProperty('portals');
 
     const inLocation = parseSceneValue(
-      sceneV5({ chapterId: undefined, locationId: LOCATION_ID }),
+      sceneV6({ chapterId: undefined, locationId: LOCATION_ID }),
       null,
       false,
     );
-    expect(inLocation).toMatchObject({ v: 5, locationId: LOCATION_ID });
+    expect(inLocation).toMatchObject({ v: 6, locationId: LOCATION_ID });
     expect(inLocation).not.toHaveProperty('chapterId');
   });
 
   it('допускает сцену без родителя', () => {
     const scene = parseSceneValue(
-      sceneV5({ chapterId: undefined }),
+      sceneV6({ chapterId: undefined }),
       null,
       false,
     );
@@ -70,34 +77,34 @@ describe('сцена v5: родитель и совместимость', () => 
   it('запрещает folder и одновременных родителей', () => {
     expect(
       normalizeSceneRecord(
-        sceneV5({ folder: 'Chapter 1' } as unknown as Partial<SceneRecord>),
+        sceneV6({ folder: 'Chapter 1' } as unknown as Partial<SceneRecord>),
       ),
     ).toBeNull();
     expect(
       normalizeSceneRecord(
-        sceneV5({ locationId: LOCATION_ID, chapterId: CHAPTER_ID }),
+        sceneV6({ locationId: LOCATION_ID, chapterId: CHAPTER_ID }),
       ),
     ).toBeNull();
   });
 
   it('проверяет формат id родителя', () => {
-    expect(normalizeSceneRecord(sceneV5({ chapterId: 'bad' }))).toBeNull();
+    expect(normalizeSceneRecord(sceneV6({ chapterId: 'bad' }))).toBeNull();
     expect(
-      normalizeSceneRecord(sceneV5({ locationId: 'ch_0000000001' })),
+      normalizeSceneRecord(sceneV6({ locationId: 'ch_0000000001' })),
     ).toBeNull();
     expect(
-      normalizeSceneRecord(sceneV5({ chapterId: 'loc_0000000001' })),
+      normalizeSceneRecord(sceneV6({ chapterId: 'loc_0000000001' })),
     ).toBeNull();
   });
 
   it('не принимает v4 и не пропускает битое ядро сцены', () => {
     expect(
-      normalizeSceneRecord({ ...sceneV5(), v: 4 } as unknown as SceneRecord),
+      normalizeSceneRecord({ ...sceneV6(), v: 4 } as unknown as SceneRecord),
     ).toBeNull();
-    // Ядро v5 всё ещё проверяет геометрию/токены: битый токен не пройдёт.
+    // Ядро v6 всё ещё проверяет геометрию/токены: битый токен не пройдёт.
     expect(
       normalizeSceneRecord(
-        sceneV5({
+        sceneV6({
           tokens: [
             {
               id: 'tk_AAAAAAAAAA',
@@ -115,16 +122,86 @@ describe('сцена v5: родитель и совместимость', () => 
     ).toBeNull();
   });
 
-  it('рантайм читает v5', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(5);
+  it('рантайм читает v6, а v5 мягко поднимает при чтении', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(6);
     expect(normalizeSceneRecord(makeTestScene())).not.toBeNull();
-    expect(normalizeSceneRecord(sceneV5())).not.toBeNull();
+    expect(normalizeSceneRecord(sceneV6())).not.toBeNull();
+    // Строгая запись v5 не принимает: версия должна быть текущей.
+    expect(() => parseSceneValue(sceneV5(), null, false)).toThrow(
+      'scene version is not supported',
+    );
+    // Чтение с диска и старых portable поднимает v5 до v6 без новых полей.
+    const upgraded = normalizeSceneRecord(sceneV5());
+    expect(upgraded).toMatchObject({
+      v: 6,
+      id: 'sc_AAAAAAAAAA',
+      chapterId: CHAPTER_ID,
+    });
+    expect(upgraded).not.toHaveProperty('folder');
+    expect(upgraded?.primitives).toEqual([]);
+    expect(upgraded?.tokens).toEqual([]);
+  });
+
+  it('upgradeSceneV5 поднимает только v5 и возвращает v6', () => {
+    const upgraded = upgradeSceneV5(
+      sceneV5({
+        primitives: [
+          {
+            id: 'sp_0123456789',
+            kind: 'polygon',
+            role: 'floor',
+            opacity: 1,
+            points: [
+              { x: 1, y: 1 },
+              { x: 4, y: 1 },
+              { x: 4, y: 4 },
+            ],
+            label: 'Зал',
+          },
+        ],
+      }),
+    );
+    expect(upgraded).toMatchObject({ v: 6, chapterId: CHAPTER_ID });
+    expect(upgraded?.primitives[0]).toMatchObject({
+      id: 'sp_0123456789',
+      kind: 'polygon',
+      label: 'Зал',
+    });
+    expect(upgraded?.primitives[0]).not.toHaveProperty('groupId');
+    // Текущая v6 — не апгрейд; битая/чужая версия — null.
+    expect(upgradeSceneV5(makeTestScene())).toBeNull();
+    expect(upgradeSceneV5(sceneV5({ v: 4 }))).toBeNull();
+    expect(upgradeSceneV5(sceneV5({ tokens: 'oops' }))).toBeNull();
+    expect(upgradeSceneV5(null)).toBeNull();
+  });
+
+  it('v5 с координатами вне шага читается, но остаётся на месте', () => {
+    const legacy = sceneV5({
+      primitives: [
+        {
+          id: 'sp_0123456789',
+          kind: 'rect',
+          role: 'floor',
+          opacity: 1,
+          x: 1.3,
+          y: 1,
+          w: 2,
+          h: 2,
+        },
+      ],
+    });
+    const upgraded = normalizeSceneRecord(legacy);
+    expect(upgraded?.v).toBe(6);
+    expect(upgraded?.primitives[0]).toMatchObject({ x: 1.3 });
+    expect(() => parseSceneValue(legacy, null, true)).toThrow(
+      'scene version is not supported',
+    );
   });
 });
 
 describe('сцена v5: порталы', () => {
   const inLocation = (portals: unknown[]): SceneRecord =>
-    sceneV5({
+    sceneV6({
       chapterId: undefined,
       locationId: LOCATION_ID,
       portals: portals as ScenePortal[],
@@ -163,10 +240,10 @@ describe('сцена v5: порталы', () => {
   });
 
   it('запрещает порталы у сцены без locationId', () => {
-    expect(normalizeSceneRecord(sceneV5({ portals: [portal()] }))).toBeNull();
+    expect(normalizeSceneRecord(sceneV6({ portals: [portal()] }))).toBeNull();
     expect(
       normalizeSceneRecord(
-        sceneV5({ chapterId: CHAPTER_ID, portals: [portal()] }),
+        sceneV6({ chapterId: CHAPTER_ID, portals: [portal()] }),
       ),
     ).toBeNull();
   });
@@ -262,5 +339,6 @@ describe('лимиты LOCATIONS и порталов в SCENE_LIMITS', () => {
     expect(SCENE_LIMITS.chapterNameChars).toBe(80);
     expect(SCENE_LIMITS.locationNameChars).toBe(80);
     expect(SCENE_LIMITS.portalsPerScene).toBe(20);
+    expect(SCENE_LIMITS.minPointsPerClosedPrimitive).toBe(3);
   });
 });

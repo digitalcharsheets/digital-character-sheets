@@ -8,7 +8,7 @@ import type { SceneSelection, SceneTool } from './scene-editor-types';
 
 /**
  * ─── LANDMARK: SCENE SHORTCUTS ───────────────────────────────────────────
- * Горячие клавиши полноэкранного редактора: Ctrl+S/Z/Y/C/V/D, стрелки,
+ * Горячие клавиши полноэкранного редактора: Ctrl+S/Z/Y/C/V/D/G, стрелки,
  * Delete и Esc. Вынесены из контроллера, чтобы сочетания оставались одним
  * местом, а компонент не разрастался. `readOnly` здесь означает «шорткаты
  * выключены»: контроллер передаёт сюда и закрытый полноэкранный редактор,
@@ -25,6 +25,8 @@ export function useSceneShortcuts({
   pasteClipboard,
   duplicateSelection,
   selectAll,
+  groupSelection,
+  ungroupSelection,
   setTool,
   tool,
   scene,
@@ -41,6 +43,8 @@ export function useSceneShortcuts({
   pasteClipboard: () => void;
   duplicateSelection: () => void;
   selectAll: () => void;
+  groupSelection: () => void;
+  ungroupSelection: () => void;
   setTool: (tool: SceneTool) => void;
   tool: SceneTool;
   scene: SceneRecord | null;
@@ -116,6 +120,15 @@ export function useSceneShortcuts({
         redoEdit();
         return;
       }
+      // Ctrl+G / Ctrl+Shift+G: группировка и разгруппировка. В полях ввода и
+      // inline-редакторах сочетание не перехватываем (выше уже вышли), а
+      // браузерный «найти далее» в открытом редакторе не нужен.
+      if (modifier && event.code === 'KeyG') {
+        event.preventDefault();
+        if (event.shiftKey) ungroupSelection();
+        else groupSelection();
+        return;
+      }
       if (
         selection &&
         scene &&
@@ -169,6 +182,7 @@ export function useSceneShortcuts({
     copySelection,
     deleteSelection,
     duplicateSelection,
+    groupSelection,
     mutate,
     pasteClipboard,
     readOnly,
@@ -180,5 +194,6 @@ export function useSceneShortcuts({
     setTool,
     tool,
     undoEdit,
+    ungroupSelection,
   ]);
 }

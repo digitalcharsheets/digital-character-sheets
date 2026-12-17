@@ -5,6 +5,7 @@ import {
   declutterLabels,
   DEFAULT_OCCLUSION_MODE,
   estimateLabelWidth,
+  pathToSvgD,
   primitiveBounds,
   SCENE_CELL_PX,
   SCENE_PALETTE,
@@ -30,7 +31,7 @@ import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
  * редактор сцены; экран лишь передаёт отфильтрованные сервером токены.
  *
  * Геометрия отделена от роли: заливка/обводка выбирается по `role`, а фигура
- * может быть прямоугольником, эллипсом, полигоном или линией. Карта — контент:
+ * может быть прямоугольником, эллипсом, полигоном, линией или кривой. Карта — контент:
  * цвета берутся из `SCENE_PALETTE`, а не из токенов темы, чтобы светлая тема
  * не превращала «тёмный камень» в белую доску.
  *
@@ -165,6 +166,12 @@ function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
         {...paint}
       />
     );
+  }
+
+  if (primitive.kind === 'path') {
+    // Плавная кривая: `C`-команды Catmull-Rom → Безье; замкнутая
+    // заливается ролью, открытая рисуется обводкой (см. `surfaceStyle`).
+    return <path d={pathToSvgD(primitive)} {...paint} />;
   }
 
   const points = toPoints(primitive.points);

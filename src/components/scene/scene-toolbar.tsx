@@ -8,18 +8,22 @@ import {
   Circle,
   DoorOpen,
   Flower2,
+  Group,
   Hand,
   LayoutGrid,
   Maximize2,
+  Minus,
   MousePointer2,
   Pentagon,
   Redo2,
+  Slice,
   Spline,
   Square,
   Tag,
   Trash2,
   TriangleAlert,
   Undo2,
+  Ungroup,
   UserRound,
   Waves,
   ZoomIn,
@@ -46,16 +50,22 @@ import { cn } from '@/lib/utils';
  * Две строки редактора: сверху секции инструментов (взаимодействие, формы,
  * токен, история, масштаб) с разделителями, снизу — контекст выбранного
  * инструмента. Роль поверхности живёт в контексте форм, а не отдельной
- * постоянной строкой: у «Выбора» и «Рамки» там действия выделения, у метки —
- * размер/прозрачность новых меток, у токена — вид/размер новых токенов.
+ * постоянной строкой: у «Выбора» и «Рамки» там действия выделения и
+ * группировка, у кривой — поверхности и замыкание контура, у ножа — подсказка,
+ * у метки — размер/прозрачность новых меток, у токена — вид/размер новых
+ * токенов.
  */
 
 const INTERACTION_TOOLS: readonly SceneTool[] = ['select', 'hand', 'marquee'];
+// «Нож» живёт в секции форм: это инструмент разрезания геометрии, а не
+// отдельный режим взаимодействия. Порядок: фигуры, затем кривая и нож.
 const SHAPE_TOOLS: readonly SceneTool[] = [
   'rect',
   'ellipse',
   'polygon',
   'line',
+  'curve',
+  'knife',
   'label',
 ];
 const SURFACE_TOOLS: readonly SceneTool[] = [
@@ -63,6 +73,7 @@ const SURFACE_TOOLS: readonly SceneTool[] = [
   'ellipse',
   'polygon',
   'line',
+  'curve',
 ];
 
 const TOOL_META: Record<
@@ -75,7 +86,9 @@ const TOOL_META: Record<
   rect: { icon: Square, label: 'scenes.toolRect' },
   ellipse: { icon: Circle, label: 'scenes.toolEllipse' },
   polygon: { icon: Pentagon, label: 'scenes.toolPolygon' },
-  line: { icon: Spline, label: 'scenes.toolLine' },
+  line: { icon: Minus, label: 'scenes.toolLine' },
+  curve: { icon: Spline, label: 'scenes.toolCurve' },
+  knife: { icon: Slice, label: 'scenes.toolKnife' },
   label: { icon: Tag, label: 'scenes.toolLabel' },
   token: { icon: UserRound, label: 'scenes.toolToken' },
 };
@@ -100,6 +113,8 @@ const CONTEXT_LABEL: Record<SceneTool, TranslationKey> = {
   ellipse: 'scenes.roleLabel',
   polygon: 'scenes.roleLabel',
   line: 'scenes.roleLabel',
+  curve: 'scenes.roleLabel',
+  knife: 'scenes.toolKnife',
   label: 'scenes.toolLabel',
   token: 'scenes.toolToken',
 };
@@ -160,6 +175,11 @@ export interface SceneToolbarProps {
   onInvertSelection: () => void;
   onClearSelection: () => void;
   onDeleteSelection: () => void;
+  /** Группировка доступна, только когда выбрано ≥2 фигур не из одной группы. */
+  canGroup: boolean;
+  canUngroup: boolean;
+  onGroupSelection: () => void;
+  onUngroupSelection: () => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -177,6 +197,9 @@ export interface SceneToolbarProps {
   onTokenKindChange: (kind: SceneTokenKind) => void;
   tokenSize: SceneTokenSize;
   onTokenSizeChange: (size: SceneTokenSize) => void;
+  /** Замкнут ли контур новой кривой; переключатель во второй строке. */
+  curveClosed: boolean;
+  onCurveClosedChange: (closed: boolean) => void;
   readOnly?: boolean;
 }
 
@@ -205,7 +228,7 @@ function ToolbarSection({
       role="group"
       aria-label={label}
       data-testid={`scene-toolbar-section-${id}`}
-      className="flex flex-wrap items-center gap-1"
+      className="flex flex-wrap items-center gap-0.5"
     >
       {children}
     </div>
@@ -235,7 +258,7 @@ function ToolButton({
       disabled={disabled}
       data-testid={`scene-tool-${id}`}
       onClick={() => onSelect(id)}
-      className={cn('gap-1 px-2', active && 'font-semibold')}
+      className={cn('gap-1 px-1.5', active && 'font-semibold')}
     >
       <Icon className="h-4 w-4" aria-hidden />
       <span className="hidden sm:inline">{t(label)}</span>
@@ -255,6 +278,10 @@ export function SceneToolbar({
   onInvertSelection,
   onClearSelection,
   onDeleteSelection,
+  canGroup,
+  canUngroup,
+  onGroupSelection,
+  onUngroupSelection,
   canUndo,
   canRedo,
   onUndo,
@@ -272,6 +299,8 @@ export function SceneToolbar({
   onTokenKindChange,
   tokenSize,
   onTokenSizeChange,
+  curveClosed,
+  onCurveClosedChange,
   readOnly = false,
 }: SceneToolbarProps) {
   const { t } = useTranslation();
@@ -332,7 +361,7 @@ export function SceneToolbar({
       <div
         role="toolbar"
         aria-label={t('scenes.title')}
-        className="flex flex-wrap items-center gap-1"
+        className="flex flex-wrap items-center gap-0.5"
       >
         <ToolbarSection id="interaction" label={t('scenes.toolbarInteraction')}>
           {INTERACTION_TOOLS.map((id) => (
@@ -447,6 +476,30 @@ export function SceneToolbar({
                   {t('scenes.deleteSelection')}
                 </Button>
               )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canGroup}
+                title={t('scenes.groupHint')}
+                data-testid="scene-group-selection"
+                onClick={onGroupSelection}
+              >
+                <Group className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.group')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!canUngroup}
+                title={t('scenes.groupHint')}
+                data-testid="scene-ungroup-selection"
+                onClick={onUngroupSelection}
+              >
+                <Ungroup className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.ungroup')}
+              </Button>
             </>
           ) : null}
 
@@ -501,7 +554,28 @@ export function SceneToolbar({
                   </Button>
                 );
               })}
+              {tool === 'curve' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={curveClosed ? 'secondary' : 'ghost'}
+                  aria-pressed={curveClosed}
+                  data-testid="scene-curve-closed"
+                  onClick={() => onCurveClosedChange(!curveClosed)}
+                >
+                  {t('scenes.curveClosed')}
+                </Button>
+              ) : null}
             </>
+          ) : null}
+
+          {tool === 'knife' ? (
+            <span
+              className="text-muted-foreground px-1 text-[11px]"
+              data-testid="scene-knife-hint"
+            >
+              {t('scenes.knifeHint')}
+            </span>
           ) : null}
 
           {tool === 'label' ? (

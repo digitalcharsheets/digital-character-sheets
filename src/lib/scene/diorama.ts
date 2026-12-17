@@ -6,6 +6,7 @@ import {
 } from './occlusion-labels';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
+import { pathToPolyline } from './path-geometry';
 import {
   estimateLabelWidth,
   type SceneRenderModel,
@@ -34,9 +35,9 @@ const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
 const WALL_HEIGHT = 1;
 /**
- * Толщина стены по умолчанию в клетках. В схеме `width` есть только у
- * `polyline`, поэтому `wall`-rect/ellipse/polygon получают ту же толщину,
- * что и полилиния без явного `width`.
+ * Толщина стены по умолчанию в клетках. В схеме `width` есть у `polyline`
+ * и открытой `path`, поэтому `wall`-rect/ellipse/polygon/closed path
+ * получают ту же толщину, что и линия без явного `width`.
  */
 const DEFAULT_WALL_WIDTH = 0.24;
 const TOKEN_LABEL_FONT = DIORAMA_CELL_PX * 0.42;
@@ -103,6 +104,10 @@ function shapeContour(primitive: SceneShapePrimitive): ScenePoint[] {
     case 'polygon':
     case 'polyline':
       return primitive.points;
+    case 'path':
+      // Кривая в диораме идёт по сэмплам: изометрия линейна, но экструзия
+      // строит призмы по рёбрам контура, а не по контрольным точкам Безье.
+      return pathToPolyline(primitive);
   }
 }
 
@@ -268,14 +273,20 @@ interface WallContour {
 }
 
 /**
- * Контуры стены. У `polyline` — открытая ломаная; у `rect`/`ellipse`/`polygon`
- * — замкнутый обход по рёбрам. Дырки полигона тоже обходятся замкнутыми
- * контурами: стена идёт по всем границам фигуры, а не только по внешней,
- * иначе «Вычесть» оставлял бы внутреннюю границу без стены.
+ * Контуры стены. У `polyline` и открытой `path` — открытая ломаная; у
+ * `rect`/`ellipse`/`polygon`/замкнутой `path` — замкнутый обход по рёбрам.
+ * Дырки полигона тоже обходятся замкнутыми контурами: стена идёт по всем
+ * границам фигуры, а не только по внешней, иначе «Вычесть» оставлял бы
+ * внутреннюю границу без стены.
  */
 function wallContours(primitive: SceneShapePrimitive): WallContour[] {
   if (primitive.kind === 'polyline') {
     return [{ points: primitive.points, closed: false, segmentPrefix: 's' }];
+  }
+  if (primitive.kind === 'path' && !primitive.closed) {
+    return [
+      { points: pathToPolyline(primitive), closed: false, segmentPrefix: 's' },
+    ];
   }
   if (primitive.kind === 'polygon') {
     return [
@@ -296,9 +307,10 @@ function wallContours(primitive: SceneShapePrimitive): WallContour[] {
  * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
  * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
  * дают детерминированные объекты для сортировки. Высота одна —
- * `WALL_HEIGHT`, толщина — `width` полилинии или `DEFAULT_WALL_WIDTH` у
- * фигур, которым схема `width` не даёт. Пунктир здесь не участвует: у
- * объёмной стены нет обводки, по которой его можно провести.
+ * `WALL_HEIGHT`, толщина — `width` полилинии/открытой кривой или
+ * `DEFAULT_WALL_WIDTH` у фигур, которым схема `width` не даёт. Пунктир
+ * здесь не участвует: у объёмной стены нет обводки, по которой его можно
+ * провести.
  */
 function wallBoxes(scene: SceneRenderModel): WallBox[] {
   const boxes: WallBox[] = [];
@@ -306,7 +318,7 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
     const width =
-      primitive.kind === 'polyline'
+      primitive.kind === 'polyline' || primitive.kind === 'path'
         ? (primitive.width ?? DEFAULT_WALL_WIDTH)
         : DEFAULT_WALL_WIDTH;
     const opacity = primitive.opacity ?? 1;

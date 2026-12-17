@@ -1,4 +1,8 @@
-import type { SceneGrid, SceneRecord } from '@/lib/scene';
+import {
+  SCENE_SCHEMA_VERSION,
+  type SceneGrid,
+  type SceneRecord,
+} from '@/lib/scene';
 
 /**
  * Общая сцена для unit-тестов редактора и булевых операций: без fs и без
@@ -15,7 +19,7 @@ export function makeTestScene(
   overrides: Partial<SceneRecord> = {},
 ): SceneRecord {
   return {
-    v: 5,
+    v: SCENE_SCHEMA_VERSION,
     id: 'sc_AAAAAAAAAA',
     name: 'Тест',
     grid: TEST_SCENE_GRID,

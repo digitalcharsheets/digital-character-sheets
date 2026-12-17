@@ -18,7 +18,7 @@ files are served from a process-local cache (see
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
 - The versions below are the **current data baseline** (0.52.0 plus the
-  scene v5 / party v4 / export 5.3 step): the runtime reads and writes only these
+  scene v6 / party v4 / export 5.4 step): the runtime reads and writes only these
   versions, and data directories written by 0.48, 0.51 or 0.52 are converted
   offline before the new build starts (see
   [Data baseline](#data-baseline) and
@@ -50,7 +50,7 @@ files are served from a process-local cache (see
       shared.json               notes/handouts with `visibility`
       journal.json              sessions; `gmNotes` is GM-only
       scenes/
-        <scene-id>.json         vector scene (schema v5): grid, primitives, tokens, parent, portals
+        <scene-id>.json         vector scene (schema v6): grid, primitives (path/groupId), tokens, parent, portals
         <scene-id>.json.bak     previous scene version (one copy)
   settings/
     game-catalog.json           runtime visibility/statuses + site title
@@ -290,7 +290,7 @@ The runtime reads and writes only the current versions:
 | `sandbox` sheet | 5 |
 | scene | 5 |
 | `party.json` | 4 |
-| export envelope | 5.3 |
+| export envelope | 5.4 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -618,7 +618,7 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
-`scenes/<scene-id>.json` is a vector scene (schema v5), not an image: the grid
+`scenes/<scene-id>.json` is a vector scene (schema v6), not an image: the grid
 (`cols`, `rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
 (geometry `rect|ellipse|polygon|polyline` + surface `role`
 `floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
@@ -631,12 +631,12 @@ players’ Scenes tab, and the optional `initiative` block (`enabled`, `round`,
 that also covers `holes`. A scene has at most one parent: `chapterId` (a single
 scene in a chapter) or `locationId` (a scene in a location; the chapter is
 inherited through the location); both absent means no parent. The old `folder`
-string is gone. A location scene may carry optional `portals` (v5, D60):
+string is gone. A location scene may carry optional `portals` (v5+, D60), a shape/label may carry `groupId`, and a `path` primitive stores Bezier anchors (D70):
 `{ id: 'po_…', targetSceneId: 'sc_…', x, y, label? }`, at most 20 per scene,
 the point on the 0.5 grid inside the scene, `label` 1–80 trimmed, the target
 another scene of the same location and never the scene itself. A portal is a
 GM-only object: it never enters the display payload, the player allowlist or
-the scene summary. The runtime reads and writes v5 only: scene v1–v4 files are
+the scene summary. Strict writes and PATCH require v6; the reader upgrades v5 scenes (D70): scene v1–v4 files are
 not migrated on read; the offline `data:upgrade` converts them (v1 through a
 frozen converter in the script; v3 `folder` becomes a chapter; v4 → v5 keeps
 the parent, bumps `rev`/`updatedAt` and adds no portals), and a newer schema is
@@ -1034,7 +1034,7 @@ offline upgrade script, which converts data directories written by 0.48,
 directory (scene 4, party 3) goes through the 4 → 5 scene step and the
 3 → 4 party step (each location gets its canvas by the bbox of its placed
 scenes); a 0.51 directory (scene 3, party 2) is converted in place: `folder`
-becomes chapters and scenes move through v4 to v5; 0.48 data goes through the
+becomes chapters and scenes move through v4 to v5 to v6; 0.48 data goes through the
 old chain first.
 
 ### `data:upgrade` command and flags
@@ -1098,10 +1098,10 @@ Skipped and listed with a reason in the report: `*.bak`, `history/` (only a
 `shares.json` are verified as version 1 and never rewritten.
 
 Input accepts the 0.48 versions (profile 8, sheets 3/10/8/4, scene 2 or 1,
-party 1), the 0.51 versions (scene 3, party 2) and the 0.52 versions (scene 4,
-party 3), plus documents/named invites/shares 1; the target is scene 5 /
-party 4. A file on the baseline is a no-op; a lower version, a newer version
-(scene v6, party v5), a missing or non-numeric version, a sheet without
+party 1), the 0.51 versions (scene 3, party 2), the 0.52 versions (scene 4,
+party 3) and the 0.53 versions (scene 5, party 4), plus documents/named
+invites/shares 1; the target is scene 6 / party 4. A file on the baseline is a no-op; a lower version, a newer version
+(scene v7, party v5), a missing or non-numeric version, a sheet without
 `systemId` or an unreadable file is reported as an error and nothing is
 written (exit `1`). The only exception is scene v1: its small frozen converter
 (`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second
@@ -1118,19 +1118,22 @@ run on the baseline reports no changes and exits `0`.
   `Document ID`, `_key`), moves DH1 `advancedPath`/`alternatePath` into
   `rankChoices` when the map is absent, keeps plugin fields, bumps `rev`, writes
   a `.bak` and appends a `migration` marker to `history/<id>.jsonl`.
-- **Scenes 1/2/3/4 → 5:** scene v1 primitives go through the frozen converter;
-  scenes v1/v2 become v3 and then v5, while a v3 scene keeps its content and
+- **Scenes 1/2/3/4/5 → 6:** scene v1 primitives go through the frozen converter;
+  scenes v1/v2 become v3 and then v6, while a v3 scene keeps its content and
   gets `chapterId` from its `folder` (unique trimmed folders in scene order,
   then `createdAt`/id); `folder` is removed. A v4 scene keeps its parent
   (`chapterId`/`locationId`), bumps `rev` and gets a fresh `updatedAt` with no
-  portals added. The result is validated as a v5 scene before writing (local
+  portals added. The result is validated as a v6 scene before writing (local
   portal invariants included), with a `.bak`. A scene without a folder stays
-  without a parent. A v5 scene is a no-op; its portals are checked against the
-  table (the location exists, the target scene exists and is in the same
-  location, not the scene itself), and an invalid or inconsistent v5 scene
-  stops the run fail-closed. A scene of an older version that carries
-  `portals`, `chapterId` or `locationId` is an inconsistent state; v4 + `folder`
-  is an error.
+  without a parent. A v5 scene gets `v: 6`, `rev + 1` and a fresh `updatedAt`
+  (fields, portals, initiative and parent preserved; no `path`/`groupId`
+  added), then is validated as v6. A v6 scene is a no-op (validated, including
+  `path`/`groupId`); its portals are checked against the table (the location
+  exists, the target scene exists and is in the same location, not the scene
+  itself), and an invalid or inconsistent scene stops the run fail-closed. A
+  scene of an older version that carries `portals`, `chapterId` or `locationId`
+  is an inconsistent state; v4 + `folder` is an error. A v7+ scene is a
+  newer-version error.
 - **Parties 1/2 → 4:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random
   invite or a 43-character display link is removed so the owner reissues it),
@@ -1146,7 +1149,7 @@ run on the baseline reports no changes and exits `0`.
 - **Parties 3 → 4:** a 0.52 table keeps its chapters and locations; every
   location gets `cols = max(48, bboxCols)` and `rows = max(32, bboxRows)` over
   its placed scenes (an empty location gets 48×32). The scenes must already be
-  v4/v5 with a valid grid, otherwise the bbox cannot be computed and the run
+  v4/v5/v6 with a valid grid, otherwise the bbox cannot be computed and the run
   stops fail-closed; a bbox above the 480 canvas limit is also an error instead
   of a clamp, because scene positions are never moved by the upgrade. `rev` is
   bumped, `updatedAt` is set, with a `.bak`; scene files are not rewritten by

@@ -137,12 +137,12 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v5 с плоской геометрией читает как есть', async () => {
+  it('сцену v5 с плоской геометрией читает и мягко поднимает до v6', async () => {
     writeSceneFile(sceneFile(5, [FLAT_FLOOR]));
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene.v).toBe(5);
+    expect(scene.v).toBe(6);
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -180,7 +180,7 @@ describe('версии сцены в рантайме', () => {
     writeSceneFile(source);
 
     const scene = (await readScene()) as Record<string, unknown>;
-    expect(scene).toMatchObject({ v: 5, locationId: 'loc_0123456789' });
+    expect(scene).toMatchObject({ v: 6, locationId: 'loc_0123456789' });
     expect(scene.portals).toEqual([
       {
         id: 'po_0123456789',
@@ -201,8 +201,8 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('более новую схему (v6) не переписывает и не карантинит', async () => {
-    const value = sceneFile(6, []);
+  it('более новую схему (v7) не переписывает и не карантинит', async () => {
+    const value = sceneFile(7, []);
     const raw = JSON.stringify(value);
     writeSceneFile(value);
 

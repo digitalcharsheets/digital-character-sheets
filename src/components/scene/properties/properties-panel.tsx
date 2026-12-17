@@ -8,6 +8,7 @@ import {
   SCENE_ROLES,
   type SceneSelection,
 } from '@/components/scene/scene-editor-types';
+import { selectedGroupId } from '@/components/scene/scene-group-selection';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -116,6 +117,8 @@ export function ScenePropertiesPanel({
   const selectedPrimitive =
     selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
   const multipleSelected = selectionCount(selection) > 1;
+  // Полный состав одной группы: подсказываем, как выбрать отдельный элемент.
+  const groupId = selectedGroupId(scene, selection);
 
   // База вычитания: выбор живёт в state и привязан к ключу сцены и набора
   // выбранных фигур. Смена выделения или сцены меняет ключ, поэтому база
@@ -222,6 +225,15 @@ export function ScenePropertiesPanel({
               </li>
             ))}
           </ul>
+
+          {groupId !== null ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="scene-group-hint"
+            >
+              {t('scenes.groupHint')}
+            </p>
+          ) : null}
 
           {selectedPrimitives.length > 0 ? (
             <>
@@ -504,7 +516,8 @@ export function ScenePropertiesPanel({
               ) : null}
 
               {selectedPrimitive.kind === 'polygon' ||
-              selectedPrimitive.kind === 'polyline' ? (
+              selectedPrimitive.kind === 'polyline' ||
+              selectedPrimitive.kind === 'path' ? (
                 <p className="text-muted-foreground text-xs">
                   {t('scenes.pointsCount', {
                     count: selectedPrimitive.points.length,
@@ -552,7 +565,9 @@ export function ScenePropertiesPanel({
                   </>
                 ) : null}
               </div>
-              {selectedPrimitive.kind === 'polyline' ? (
+              {selectedPrimitive.kind === 'polyline' ||
+              (selectedPrimitive.kind === 'path' &&
+                !selectedPrimitive.closed) ? (
                 <div className="space-y-1">
                   <Label htmlFor="primitive-stroke">
                     {t('scenes.strokeWidth')}

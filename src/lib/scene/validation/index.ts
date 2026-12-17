@@ -1,6 +1,8 @@
 /**
  * ─── LANDMARK: SCENE VALIDATION ───────────────────────────────────────────
- * Разбор и нормализация сцены: схема v5, лимиты и патч.
+ * Разбор и нормализация сцены: схема v6, лимиты и патч. Запись строго v6;
+ * чтение с диска мягко поднимает v5 (`upgradeSceneV5`), потому что поля v5
+ * валидны в v6 и новых полей у старых сцен нет.
  * Вынесено из `scenes.ts`, чтобы сервис (файлы, версии, активная сцена)
  * и валидатор читались и правились раздельно.
  */
@@ -9,12 +11,12 @@ import {
   isLocationId,
   isMemberId,
   isSafeId,
+  isSceneGroupId,
   isSceneId,
   isScenePrimitiveId,
   isSceneTokenId,
 } from '@/lib/storage/shared';
 
-import { DEFAULT_BACKGROUND, DEFAULT_GRID } from '../defaults';
 import { PartySceneError } from '../errors';
 import { SCENE_LIMITS } from '../limits';
 import {
@@ -25,7 +27,6 @@ import {
   type SceneInitiative,
   type SceneInitiativeEntry,
   type ScenePatch,
-  type ScenePoint,
   type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
@@ -42,6 +43,8 @@ import {
   text,
   toIso,
 } from './fields';
+import { normalizePathGeometry } from './path';
+import { normalizeHoles, normalizePoints } from './points';
 import { normalizePortals, parsePortals } from './portals';
 import {
   coordinateInRange,
@@ -72,6 +75,7 @@ const GEOMETRY_KINDS: ReadonlySet<string> = new Set([
   'ellipse',
   'polygon',
   'polyline',
+  'path',
 ]);
 
 const TOKEN_KINDS: ReadonlySet<string> = new Set(['pc', 'npc', 'enemy']);
@@ -144,21 +148,6 @@ export function normalizeBackground(value: unknown): SceneBackground {
   return value as SceneBackground;
 }
 
-function normalizePoint(
-  value: unknown,
-  grid: SceneGrid,
-  ctx: GeometryContext,
-): ScenePoint {
-  if (!isRecord(value)) invalid('point must be an object');
-  if (!coordinateInRange(value.x, grid.cols, 'x', ctx)) {
-    invalid(`point.x must be snapped inside 0…${grid.cols}`);
-  }
-  if (!coordinateInRange(value.y, grid.rows, 'y', ctx)) {
-    invalid(`point.y must be snapped inside 0…${grid.rows}`);
-  }
-  return { x: value.x, y: value.y };
-}
-
 function normalizeOpacity(value: unknown): number {
   if (value === undefined) return 1;
   if (
@@ -172,34 +161,6 @@ function normalizeOpacity(value: unknown): number {
     );
   }
   return value;
-}
-
-function normalizePoints(
-  value: unknown,
-  grid: SceneGrid,
-  ctx: GeometryContext,
-  min: number = SCENE_LIMITS.minPointsPerPrimitive,
-): ScenePoint[] {
-  if (!Array.isArray(value)) invalid('geometry.points must be an array');
-  if (value.length < min || value.length > SCENE_LIMITS.pointsPerPrimitive) {
-    invalid(
-      `geometry.points must be ${min}…${SCENE_LIMITS.pointsPerPrimitive}`,
-    );
-  }
-  return value.map((point) => normalizePoint(point, grid, ctx));
-}
-
-/** Дырки полигона: кольцо минимум из трёх точек. */
-function normalizeHoles(
-  value: unknown,
-  grid: SceneGrid,
-  ctx: GeometryContext,
-): ScenePoint[][] {
-  if (!Array.isArray(value)) invalid('geometry.holes must be an array');
-  if (value.length > SCENE_LIMITS.pointsPerPrimitive) {
-    invalid('too many polygon holes');
-  }
-  return value.map((ring) => normalizePoints(ring, grid, ctx, 3));
 }
 
 type SceneGeometryPayload = Pick<SceneShapePrimitive, 'kind'> &
@@ -259,6 +220,9 @@ function normalizeGeometry(
     if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
     return { kind: 'ellipse', cx, cy, rx, ry };
   }
+  if (value.kind === 'path') {
+    return normalizePathGeometry(value, grid, ctx);
+  }
   const points = normalizePoints(
     value.points,
     grid,
@@ -291,6 +255,13 @@ function normalizeGeometry(
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
+/** Группа примитива: `grp_` + 10 Crockford; `undefined` — не в группе. */
+function normalizeGroupId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (!isSceneGroupId(value)) invalid('primitive.groupId is invalid');
+  return value;
+}
+
 function normalizePrimitive(
   value: unknown,
   grid: SceneGrid,
@@ -299,6 +270,7 @@ function normalizePrimitive(
   if (!isRecord(value)) invalid('primitive must be an object');
   if (!isScenePrimitiveId(value.id)) invalid('primitive id is invalid');
   const opacity = normalizeOpacity(value.opacity);
+  const groupId = normalizeGroupId(value.groupId);
 
   if (value.kind === 'label') {
     if (!coordinateInRange(value.x, grid.cols, 'x', ctx)) {
@@ -333,6 +305,7 @@ function normalizePrimitive(
       }),
       opacity,
       ...(size === undefined ? {} : { size }),
+      ...(groupId === undefined ? {} : { groupId }),
     };
   }
 
@@ -364,6 +337,7 @@ function normalizePrimitive(
     ...(value.dashSpacing === undefined
       ? {}
       : { dashSpacing: value.dashSpacing }),
+    ...(groupId === undefined ? {} : { groupId }),
   } as SceneShapePrimitive;
   if (value.label !== undefined) {
     primitive.label = text(value.label, {
@@ -393,6 +367,9 @@ function normalizeToken(
 ): SceneToken {
   if (!isRecord(value)) invalid('token must be an object');
   if (!isSceneTokenId(value.id)) invalid('token id is invalid');
+  if (value.groupId !== undefined) {
+    invalid('groupId is not allowed for tokens');
+  }
   if (typeof value.kind !== 'string' || !TOKEN_KINDS.has(value.kind)) {
     invalid('token kind is not supported');
   }
@@ -566,10 +543,7 @@ export function parseSceneValue(
     if (primitiveIds.has(primitive.id)) invalid('duplicate primitive id');
     primitiveIds.add(primitive.id);
     if (primitive.kind !== 'label') {
-      totalPoints +=
-        primitive.kind === 'polygon' || primitive.kind === 'polyline'
-          ? primitive.points.length
-          : 4;
+      totalPoints += 'points' in primitive ? primitive.points.length : 4;
       if (primitive.kind === 'polygon' && primitive.holes) {
         totalPoints += primitive.holes.reduce(
           (sum, ring) => sum + ring.length,
@@ -627,7 +601,7 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v5');
+    invalid('folder is not supported in scene v6');
   }
   const portals = normalizePortals(value.portals, grid, value.id);
   if (portals !== undefined && portals.length > 0 && locationId === undefined) {
@@ -658,11 +632,41 @@ export function parseSceneValue(
   };
 }
 
-/** Сцена с диска или `null`; битый файл сцены не роняет список. */
+/**
+ * Мягко поднять сцену v5 до v6: поля v5 валидны в v6, новых полей у старых
+ * сцен нет, поэтому достаточно подменить версию и разобрать запись с той же
+ * терпимостью к legacy-геометрии, что и чтение с диска. Не-v5 (включая v6)
+ * возвращает `null`: это не апгрейд, а обычный разбор.
+ */
+export function upgradeSceneV5(
+  value: unknown,
+  memberIds: ReadonlySet<string> = new Set(),
+): SceneRecord | null {
+  if (!isRecord(value) || value.v !== 5) return null;
+  try {
+    return parseSceneValue(
+      { ...value, v: SCENE_SCHEMA_VERSION },
+      memberIds,
+      false,
+      { lenientGeometry: true },
+    );
+  } catch (error) {
+    if (error instanceof ScenePayloadError) return null;
+    throw error;
+  }
+}
+
+/**
+ * Сцена с диска или `null`; битый файл сцены не роняет список. Принимает
+ * текущую v6 и мягко поднимает v5 (старые файлы и portable-бэкапы).
+ */
 export function normalizeSceneRecord(
   value: unknown,
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
+  if (isRecord(value) && value.v === 5) {
+    return upgradeSceneV5(value, memberIds);
+  }
   try {
     return parseSceneValue(value, memberIds, false, { lenientGeometry: true });
   } catch (error) {
@@ -677,6 +681,11 @@ export function parseScenePatch(
   options: SceneParseOptions = {},
 ): ScenePatch {
   const ctx = geometryContext({ legacy: options.legacy });
+  // PATCH работает в схеме v6: тело без `v` — норма, но явная старая версия
+  // не должна молча притворяться текущей.
+  if (input.v !== undefined && input.v !== SCENE_SCHEMA_VERSION) {
+    invalid('scene version is not supported');
+  }
   const patch: ScenePatch = {};
   if (input.name !== undefined) {
     patch.name = text(input.name, {

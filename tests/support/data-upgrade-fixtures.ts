@@ -781,7 +781,7 @@ export function makeSceneV4(
 }
 
 /**
- * Сцена уже на целевой версии 5: поля v4 плюс порталы (по умолчанию их нет).
+ * Сцена v5 (вход): поля v4 плюс порталы (по умолчанию их нет).
  * `portals` из overrides передаётся как есть; `folder` отбрасывается, как и в
  * `makeSceneV4`.
  */
@@ -795,6 +795,23 @@ export function makeSceneV5(
   });
   const { v: _v, folder: _folder, ...rest } = scene;
   return { ...rest, v: 5 };
+}
+
+/**
+ * Сцена v6 (цель): поля v5 плюс `path`-примитивы и `groupId`; по умолчанию
+ * новых полей нет — так выглядит сцена после шага 5→6. `folder` отбрасывается,
+ * как и в `makeSceneV5`.
+ */
+export function makeSceneV6(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const scene = makeSceneV3({
+    id: BASELINE_SCENE_ID,
+    rev: 5,
+    ...overrides,
+  });
+  const { v: _v, folder: _folder, ...rest } = scene;
+  return { ...rest, v: 6 };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────
