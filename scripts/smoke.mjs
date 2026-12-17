@@ -43,6 +43,22 @@ const TERMS_VERSION = JSON.parse(
   ),
 ).version;
 
+// Версия формата экспорта — из единственного источника (`export-shared.ts`):
+// при бампе portable smoke не должен падать из-за застывшей строки в скрипте.
+const EXPORT_FORMAT_VERSION = (() => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/export-shared.ts'),
+    'utf8',
+  );
+  const match = /EXPORT_FORMAT_VERSION\s*=\s*'([^']+)'/u.exec(source);
+  if (!match) {
+    throw new Error(
+      'smoke: не найден EXPORT_FORMAT_VERSION в src/lib/export-shared.ts',
+    );
+  }
+  return match[1];
+})();
+
 const argv = process.argv.slice(2);
 const opts = {
   baseUrl: process.env.BASE_URL || 'http://localhost:3000',
@@ -865,8 +881,8 @@ await check(
       `pre-consent export: format = ${payload?.metadata?.format}`,
     );
     assert(
-      payload?.metadata?.version === '5.2',
-      `pre-consent export: version = ${payload?.metadata?.version}`,
+      payload?.metadata?.version === EXPORT_FORMAT_VERSION,
+      `pre-consent export: version = ${payload?.metadata?.version}, ожидалась ${EXPORT_FORMAT_VERSION}`,
     );
     assert(
       Array.isArray(payload?.characters),
