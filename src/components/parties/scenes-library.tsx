@@ -57,6 +57,7 @@ export function ScenesLibrary({
   readOnly,
   library,
   onOpenViewer,
+  onOpenLocationViewer,
   onOpenEditor,
   onActivateScene,
   onDeleteScene,
@@ -69,6 +70,8 @@ export function ScenesLibrary({
   readOnly: boolean;
   library: SceneLibraryController;
   onOpenViewer: (sceneId: string) => void;
+  /** Клик по картинке локации: полноэкранный read-only просмотр. */
+  onOpenLocationViewer: (locationId: string) => void;
   onOpenEditor: (sceneId: string) => void;
   onActivateScene: (sceneId: string) => void;
   onDeleteScene: (sceneId: string) => void;
@@ -225,6 +228,7 @@ export function ScenesLibrary({
     scenes: list.scenes,
     activeSceneId: list.activeSceneId,
     canManage: !readOnly,
+    onPreview: () => onOpenLocationViewer(location.id),
     onOpen: () => library.selectLocation(location.id),
     onEdit: () => setLocationDialog({ mode: 'edit', location }),
     onMoveUp: () =>

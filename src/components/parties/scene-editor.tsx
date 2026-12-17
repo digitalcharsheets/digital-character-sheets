@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 
@@ -32,6 +32,7 @@ import {
   layoutErrorNotice,
 } from './layout-client';
 import { LocationOverview } from './location-overview';
+import { LocationViewer } from './location-viewer';
 import { SceneConflictDialog } from './scene-conflict-dialog';
 import { SceneCreateDialog } from './scene-create-dialog';
 import { SceneInspector } from './scene-inspector';
@@ -153,6 +154,29 @@ export function SceneEditor({
     reorderScenes,
   });
   const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
+  // Просмотр локации — отдельный слой над библиотекой; сцена из него
+  // открывается поверх, поэтому id просмотра сцены и локации живут раздельно.
+  const [locationViewerId, setLocationViewerId] = useState<string | null>(null);
+  const viewerLocation =
+    list && locationViewerId
+      ? (list.locations.find((item) => item.id === locationViewerId) ?? null)
+      : null;
+  const openLocationViewer = useCallback(
+    (locationId: string) => {
+      // Если сцена ещё висит в состоянии (грузится/закрывается), карточка
+      // локации не должна открывать просмотр под ней: сбрасываем сцену.
+      setViewerId(null);
+      setLocationViewerId(locationId);
+    },
+    [setViewerId],
+  );
+  const closeLocationViewer = useCallback(() => setLocationViewerId(null), []);
+  const openViewerLocationOverview = useCallback(() => {
+    if (!viewerLocation) return;
+    const id = viewerLocation.id;
+    setLocationViewerId(null);
+    library.selectLocation(id);
+  }, [library, viewerLocation]);
 
   // Глубокий вход в редактор: `?tab=scenes&scene=<id>` открывает нужную сцену
   // (например, из экрана ведения). Адрес чистим сразу после открытия, чтобы
@@ -726,6 +750,7 @@ export function SceneEditor({
           readOnly={readOnly}
           library={library}
           onOpenViewer={openViewer}
+          onOpenLocationViewer={openLocationViewer}
           onOpenEditor={openEditor}
           onActivateScene={(id) => void showActive(id)}
           onDeleteScene={(id) => void deleteScene(id)}
@@ -733,6 +758,20 @@ export function SceneEditor({
           focusLocationId={focusLocationId}
           onFocusHandled={() => setFocusLocationId(null)}
         />
+        {/* Просмотр локации монтируется раньше SceneViewer: портал сцены
+            оказывается в body позже и с тем же z-50, поэтому сцена ложится
+            поверх просмотра локации. */}
+        {viewerLocation ? (
+          <LocationViewer
+            partyId={partyId}
+            location={viewerLocation}
+            scenes={list.scenes}
+            activeSceneId={list.activeSceneId}
+            onOpenScene={openViewer}
+            onOpenOverview={openViewerLocationOverview}
+            onClose={closeLocationViewer}
+          />
+        ) : null}
         {viewerId !== null && scene?.id === viewerId ? (
           <SceneViewer
             scene={scene}
@@ -745,6 +784,10 @@ export function SceneEditor({
                 : () => {
                     const id = scene.id;
                     setViewerId(null);
+                    // Редактор — отдельный полноэкранный режим: просмотр
+                    // локации под ним не сохраняем, иначе он всплыл бы после
+                    // закрытия редактора.
+                    setLocationViewerId(null);
                     openEditor(id);
                   }
             }

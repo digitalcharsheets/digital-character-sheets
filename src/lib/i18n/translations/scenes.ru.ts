@@ -333,6 +333,12 @@ export const ruScenes = {
   'scenes.locationMeta': 'Сцен: {scenes} · {cols}×{rows} клеток',
   'scenes.openLocation': 'Открыть локацию',
   'scenes.openLocationNamed': 'Открыть локацию «{name}»',
+  'scenes.previewLocationNamed': 'Просмотреть локацию «{name}»',
+  'scenes.locationViewerTitle': 'Локация «{name}»',
+  'scenes.locationViewerHint':
+    'Просмотр без редактирования · клик по сцене — открыть сцену · Esc — закрыть',
+  'scenes.locationViewerClose': 'Закрыть локацию',
+  'scenes.locationViewerOverview': 'Открыть обзор',
   'scenes.locationActions': 'Действия с локацией',
   'scenes.locationOrderUp': 'Поднять локацию',
   'scenes.locationOrderDown': 'Опустить локацию',
@@ -555,12 +561,20 @@ export const ruScenes = {
   // ─── Холст локации, пресеты и авто-раскладка ─────────────────────────────
   'scenes.canvasLabel': 'Холст карты',
   'scenes.locationCanvasHint':
-    'Карта рисуется на фиксированном холсте. Сцены должны в него помещаться: 48×32 — по умолчанию, на 72×48 помещается больше сцен.',
+    'Карта рисуется на фиксированном холсте. Сцены должны в него помещаться: 48×32 — по умолчанию, на 72×48 помещается больше сцен, или задайте свой размер до 150×150.',
   'scenes.canvasPresetDefault': 'По умолчанию',
   'scenes.canvasPresetLarge': 'Большой',
   'scenes.canvasPresetCustom': 'Нестандартный ({cols}×{rows})',
+  'scenes.canvasCustomTitle': 'Свой размер',
+  'scenes.canvasCustomHint':
+    'Ширина и высота — от 8 до 150 клеток; ГМ выбирает размер сам. Сцены должны помещаться в холст.',
+  'scenes.canvasWidth': 'Ширина, клеток',
+  'scenes.canvasHeight': 'Высота, клеток',
+  'scenes.canvasRange': 'Целые числа от {min} до {max} клеток.',
+  'scenes.canvasLegacyHint':
+    'Сторона больше {max} клеток сохранена для совместимости: её можно уменьшить, но не увеличить.',
   'scenes.canvasPresetCustomHint':
-    'У локации нестандартный холст. Выберите пресет, чтобы его изменить.',
+    'Свой холст: ширину и высоту можно изменить ниже.',
   'scenes.canvasShrinkBlocked':
     'Сцены не помещаются в холст {cols}×{rows}: {names}. Сначала сдвиньте или уменьшите их.',
   'scenes.gridPresetLabel': 'Размер сцены',

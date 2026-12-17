@@ -331,6 +331,12 @@ export const enScenes = {
   'scenes.locationMeta': 'Scenes: {scenes} · {cols}×{rows} cells',
   'scenes.openLocation': 'Open location',
   'scenes.openLocationNamed': 'Open location “{name}”',
+  'scenes.previewLocationNamed': 'View location “{name}”',
+  'scenes.locationViewerTitle': 'Location “{name}”',
+  'scenes.locationViewerHint':
+    'Read-only view · click a scene to open it · Esc to close',
+  'scenes.locationViewerClose': 'Close location',
+  'scenes.locationViewerOverview': 'Open overview',
   'scenes.locationActions': 'Location actions',
   'scenes.locationOrderUp': 'Move location up',
   'scenes.locationOrderDown': 'Move location down',
@@ -560,12 +566,20 @@ export const enScenes = {
   // Location canvas, presets and auto-arrange
   'scenes.canvasLabel': 'Map canvas',
   'scenes.locationCanvasHint':
-    'The map is drawn on a fixed canvas. Scenes must fit inside it: 48×32 is the default, 72×48 fits more scenes.',
+    'The map is drawn on a fixed canvas. Scenes must fit inside it: 48×32 is the default, 72×48 fits more scenes, or set a custom size up to 150×150.',
   'scenes.canvasPresetDefault': 'Default',
   'scenes.canvasPresetLarge': 'Large',
   'scenes.canvasPresetCustom': 'Custom ({cols}×{rows})',
+  'scenes.canvasCustomTitle': 'Custom size',
+  'scenes.canvasCustomHint':
+    'Width and height: 8 to 150 cells; the GM picks the size. Scenes must fit inside.',
+  'scenes.canvasWidth': 'Width (cells)',
+  'scenes.canvasHeight': 'Height (cells)',
+  'scenes.canvasRange': 'Whole numbers from {min} to {max} cells.',
+  'scenes.canvasLegacyHint':
+    'A side larger than {max} cells is kept for compatibility: you can shrink it, not grow it.',
   'scenes.canvasPresetCustomHint':
-    'This location uses a custom canvas. Pick a preset to change it.',
+    'Custom canvas: change the width and height below.',
   'scenes.canvasShrinkBlocked':
     'The scenes do not fit the {cols}×{rows} canvas: {names}. Move or shrink them first.',
   'scenes.gridPresetLabel': 'Scene size',

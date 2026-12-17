@@ -74,7 +74,7 @@ owns the file layer (read/write/quarantine) and `scenes-policy.ts` owns
 GM/archived/member checks; the engine itself is `src/lib/scene`.
 
 Chapters, locations and scene placement live in `party.json` (schema 4); each
-location stores its fixed `cols`×`rows` canvas (8–480, presets 48×32/72×48)
+location stores its fixed `cols`×`rows` canvas (technical 8–480, presets 48×32/72×48; the editor offers custom 8–150 per side, legacy sides above 150 stay editable/reducible, D71)
 and every placed scene must fit it (D66). They are
 changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
 `layout-service-core.ts`): `createChapter`/`updateChapter`/`reorderChapters`/

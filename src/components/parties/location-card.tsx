@@ -35,9 +35,10 @@ import { fitCanvasRect } from './location-map-geometry';
 /**
  * ─── LANDMARK: LOCATION CARD ──────────────────────────────────────────────
  * Карточка локации в библиотеке: композитная карта на фиксированном холсте,
- * счётчики и переход в обзор. Превью фиксировано 16:10, а холст (48×32 или
- * 72×48, то есть 3:2) вписывается в него по высоте и центрируется: карточки
- * локаций, сцен и создания в одной сетке одной высоты и не «прыгают».
+ * счётчики, полноэкранный просмотр по клику на карту и переход в обзор
+ * отдельной кнопкой. Превью фиксировано 16:10, а холст (48×32 или 72×48, то
+ * есть 3:2) вписывается в него по высоте и центрируется: карточки локаций,
+ * сцен и создания в одной сетке одной высоты и не «прыгают».
  * Активная сцена локации помечена так же, как на карте: мастер видит, что
  * уйдёт на ТВ, не открывая обзор.
  */
@@ -48,6 +49,7 @@ export function LocationCard({
   activeSceneId,
   canManage,
   dragHandle,
+  onPreview,
   onOpen,
   onEdit,
   onMoveUp,
@@ -64,6 +66,9 @@ export function LocationCard({
   /** Показывать меню действий (GM на десктопе и планшете). */
   canManage: boolean;
   dragHandle?: ReactNode;
+  /** Клик по картинке: полноэкранный read-only просмотр локации. */
+  onPreview: () => void;
+  /** Кнопка «Открыть локацию»: переход в обзор/редактор. */
   onOpen: () => void;
   onEdit: () => void;
   onMoveUp: () => void;
@@ -118,14 +123,15 @@ export function LocationCard({
             )}
           />
         </div>
-        {/* Прозрачная кнопка поверх карты: клик открывает обзор, а SVG-превью
-            не попадает под `[&_svg]` контрола кита. */}
+        {/* Прозрачная кнопка поверх карты: клик открывает полноэкранный
+            просмотр локации, а SVG-превью не попадает под `[&_svg]` контрола
+            кита. Обзор остаётся за кнопкой «Открыть локацию» ниже. */}
         <Button
           type="button"
           variant="ghost"
-          onClick={onOpen}
-          aria-label={t('scenes.openLocationNamed', { name: location.name })}
-          data-testid="location-open"
+          onClick={onPreview}
+          aria-label={t('scenes.previewLocationNamed', { name: location.name })}
+          data-testid="location-preview"
           data-location-id={location.id}
           className="absolute inset-0 z-10 block! h-full! w-full! rounded-none! bg-transparent! p-0! hover:bg-transparent! focus-visible:ring-2 focus-visible:ring-inset"
         />

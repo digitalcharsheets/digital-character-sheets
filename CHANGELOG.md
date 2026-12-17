@@ -33,7 +33,26 @@ renderers, the editor/save pipeline and the scene core; location canvas and
 assembly (D66), extruded walls/camera memory (D67), Fallout-style visibility
 (D68), editor Stage 1 with focus aura and boolean previews (D69), and scene v6
 with Bezier paths, flat groups, the knife/curve tools, portable 5.4 and API
-1.11.0 (D70).
+1.11.0 (D70), and a custom location canvas plus a full-screen location viewer
+(D71).
+
+### Added (D71)
+
+- **Custom location canvas on create and edit.** The location dialog now has
+  editable width and height fields next to the 48×32 and 72×48 presets: the GM
+  can set any size from 8 to 150 cells per side. The server/API/import limit
+  stays 8–480, and legacy locations with a side above 150 stay editable
+  (preserve or reduce it, not grow it); unsafe shrinking under placed scenes is
+  still blocked, invalid input disables save, and a custom-canvas screenshot
+  covers the dialog.
+- **Full-screen location viewer.** Clicking a location image opens a read-only
+  full-screen view of the whole location (zoom/pan, active-scene highlight)
+  like the scene viewer; clicking a scene tile opens that scene's viewer on top
+  and closing it returns to the location. “Open location” and “Open overview”
+  still lead to the location overview; close/Esc returns focus to the card.
+- **Tests:** location canvas helpers/dialog/viewer unit suites, updated
+  location library scenario and new desktop/tablet/mobile viewer specs with
+  `location-dialog-custom-en` and `location-viewer-desktop-en` baselines.
 
 ### Added (D70)
 

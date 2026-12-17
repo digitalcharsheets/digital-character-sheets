@@ -53,20 +53,26 @@ locations as cards with a mosaic preview, and its standalone scenes as scene
 cards. Scenes without a chapter or location (for example, scenes that had no
 folder before the upgrade) appear under **No chapter**, so migration data stays
 reachable. A location has a **fixed canvas** of `cols`×`rows` cells (presets
-48×32, the default, and 72×48; integers 8–480) and every scene must fit it.
+48×32, the default, and 72×48; the editor lets the GM enter a custom size of
+8–150 cells per side, while 8–480 stays the technical/import limit for legacy
+data and API; D71) and every scene must fit it.
 The scene editor offers size presets 24×16 (default), 24×24 and 16×12; a scene
 inside a location inherits the location’s `unit`/`size` and background. A
-location card opens the **location overview**: all its scenes are drawn as one
-read-only composite map at their integer `x`/`y` cells on the canvas, the
-active scene is outlined and marked `ON TV`, and **Show** (or a click) makes a
-scene active on the existing table display. The overview has a «Lay out
+location card’s image opens a full-screen read-only **location viewer** (D71):
+all its scenes are drawn as one composite map at their integer `x`/`y` cells on
+the canvas with zoom/pan, the active scene is outlined; clicking a scene tile
+opens that scene in the full-screen scene viewer on top, and «Open overview» or
+the card’s **Open location** button opens the **location overview**. In the
+overview, **Show** (or a click) makes a scene active on the existing table
+display. The overview has a «Lay out
 scenes» mode with zoom/pan, a cell grid, edge snaps to neighbours and the
 canvas, collision highlighting, guides, X/Y fields and automatic row/column/grid
 packing. Overlaps and scenes that leave the canvas (`scene_out_of_canvas`) are
-blocked before the request, and the server repeats both checks. Tokens, HP and
-initiative stay in the editor and active scene and are not drawn in the
-overview (D15). On a phone the library and overview are read-only; a tablet and
-desktop can edit.
+blocked before the request, and the server repeats both checks. The composite
+map and the location viewer use the GM scene preview (tokens, HP and hidden
+markers are visible to the GM, D66/D71); the TV still shows only the active
+scene. On a phone the library and overview are read-only; a tablet and desktop
+can edit.
 
 The GM can create, rename, reorder and delete chapters and locations; a chapter
 can be deleted only when it is empty, and deleting a location keeps its scenes,
@@ -77,8 +83,10 @@ resets its position to `0,0` after confirmation. A standalone scene whose grid
 or background differs from the target location can be matched explicitly; a
 scene already in a location does not expose shared grid/background fields in
 the editor (the location owns them). The location dialog offers the canvas presets
-48×32 and 72×48 (or a custom size 8–480); resizing the canvas does not rewrite
-scenes and is refused while a placed scene would leave it. Errors and limits
+48×32 and 72×48 plus editable **custom width/height** fields (8–150 per side,
+D71): a legacy side above 150 can be kept or reduced but not grown; the server
+still accepts 8–480. Resizing the canvas does not rewrite scenes and is refused
+while a placed scene would leave it. Errors and limits
 are shown in place: overlap names the blocking scene and cell, a scene outside
 the canvas names the scene and canvas size, grid/background conflicts explain
 which location owns the values, and the 50/30/20/200 limits are explained.

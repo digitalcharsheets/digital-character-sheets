@@ -1,14 +1,20 @@
 import { expect, test } from '@playwright/test';
 
 import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
-import { expectNoHorizontalOverflow, expectNoRawI18nKeys } from './helpers';
+import {
+  expectNoHorizontalOverflow,
+  expectNoRawI18nKeys,
+  screenshotPage,
+} from './helpers';
 
 /**
  * Библиотека сцен мастера на временном столе: создание, переименование,
  * ручной порядок и удаление глав и локаций; пресеты холста 48×32 / 72×48,
- * нестандартный холст как есть и запрет уменьшения под размещённые сцены;
- * пресеты размера сцены при создании. Демо-стол не мутируется, чтобы
- * параллельные спеки игрока и редактора видели стабильную библиотеку.
+ * свой размер 8…150 при создании и редактировании, легаси-холст 200×100
+ * (сохраняется и уменьшается, но не растёт) и запрет уменьшения под
+ * размещённые сцены; пресеты размера сцены при создании. Демо-стол не
+ * мутируется, чтобы параллельные спеки игрока и редактора видели стабильную
+ * библиотеку.
  */
 test.describe('библиотека сцен: правка', () => {
   test(
@@ -276,13 +282,21 @@ test.describe('библиотека сцен: правка', () => {
       );
       expect(created).toMatchObject({ cols: 72, rows: 48 });
 
-      // Нестандартный холст: в диалоге отдельная плитка «Custom», пресеты не
-      // выбраны; переименование не меняет размеры.
+      // Нестандартный холст: в диалоге блок «Custom» с полями 60/40, пресеты
+      // не выбраны; переименование не меняет размеры.
       await card('Custom hall').getByTestId('location-menu').click();
       await page.getByTestId('location-edit').click();
       const customDialog = page.getByTestId('location-dialog');
       await expect(page.getByTestId('location-canvas-custom')).toContainText(
         'Custom (60×40)',
+      );
+      await expect(page.getByTestId('location-canvas-custom')).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+      await expect(page.getByTestId('location-canvas-width')).toHaveValue('60');
+      await expect(page.getByTestId('location-canvas-height')).toHaveValue(
+        '40',
       );
       await expect(
         page.getByTestId('location-canvas-48x32'),
@@ -303,6 +317,18 @@ test.describe('библиотека сцен: правка', () => {
       await page.getByTestId('location-canvas-48x32').click();
       const overflow = page.getByTestId('location-canvas-overflow');
       await expect(overflow).toContainText('48×32');
+      await expect(overflow).toContainText('Wing');
+      await expect(
+        wideDialog.getByTestId('location-dialog-submit'),
+      ).toBeDisabled();
+      // Свой размер 60×48 тоже не вмещает Wing (60…72): overflow считается и
+      // для custom-значений, а не только для пресетов.
+      await page.getByTestId('location-canvas-width').fill('60');
+      await page.getByTestId('location-canvas-height').fill('48');
+      await expect(page.getByTestId('location-canvas-custom')).toContainText(
+        'Custom (60×48)',
+      );
+      await expect(overflow).toContainText('60×48');
       await expect(overflow).toContainText('Wing');
       await expect(
         wideDialog.getByTestId('location-dialog-submit'),
@@ -351,6 +377,216 @@ test.describe('библиотека сцен: правка', () => {
       expect(watch?.locationId).toBeUndefined();
 
       await expectNoRawI18nKeys(page, 'пресеты (en)');
+      await expectNoHorizontalOverflow(page);
+    },
+  );
+
+  test(
+    'desktop: свой размер холста при создании и редактировании, лимит и легаси',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const scratch = await seedScratchParty(page, context, {
+        chapters: ['Chapter One'],
+        locations: [
+          { chapter: 0, name: 'Custom hall', cols: 60, rows: 40 },
+          { chapter: 0, name: 'Legacy hall', cols: 200, rows: 100 },
+        ],
+      });
+      await openScratchScenesTab(page, scratch.partyId);
+      const locationsJson = async () =>
+        (
+          (await (
+            await page.request.get(`/api/parties/${scratch.partyId}/scenes`)
+          ).json()) as {
+            locations: Array<{
+              id: string;
+              name: string;
+              cols: number;
+              rows: number;
+            }>;
+          }
+        ).locations;
+      const card = (name: string) =>
+        page.getByTestId('location-card').filter({ hasText: name });
+
+      // Создание со своим размером 96×80: невалидные значения дают ошибки и
+      // блокируют сохранение, валидные — показывают «Custom (96×80)».
+      await page.getByTestId('location-create-tile').click();
+      const createDialog = page.getByTestId('location-dialog');
+      await createDialog.getByLabel('Location name').fill('Sunken vault');
+      await page.getByTestId('location-canvas-width').fill('151');
+      await expect(
+        page.getByTestId('location-canvas-width-error'),
+      ).toContainText('from 8 to 150');
+      await page.getByTestId('location-canvas-height').fill('7');
+      await expect(
+        page.getByTestId('location-canvas-height-error'),
+      ).toContainText('from 8 to 150');
+      await expect(
+        createDialog.getByTestId('location-dialog-submit'),
+      ).toBeDisabled();
+      // Пустое поле — ошибка, а не 0; пресеты при этом не выбраны.
+      await page.getByTestId('location-canvas-width').fill('');
+      await expect(
+        page.getByTestId('location-canvas-width-error'),
+      ).toContainText('from 8 to 150');
+      await expect(
+        page.getByTestId('location-canvas-48x32'),
+      ).not.toHaveAttribute('aria-pressed', 'true');
+      await expect(
+        createDialog.getByTestId('location-dialog-submit'),
+      ).toBeDisabled();
+      await page.getByTestId('location-canvas-width').fill('96');
+      await page.getByTestId('location-canvas-height').fill('80');
+      await expect(page.getByTestId('location-canvas-width-error')).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByTestId('location-canvas-height-error'),
+      ).toHaveCount(0);
+      await expect(page.getByTestId('location-canvas-custom')).toContainText(
+        'Custom (96×80)',
+      );
+      await expect(page.getByTestId('location-canvas-custom')).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+      await expect(
+        page.getByTestId('location-canvas-72x48'),
+      ).not.toHaveAttribute('aria-pressed', 'true');
+      // Эталон снимает lead после сборки; сценарий должен проходить под
+      // --update-snapshots.
+      await screenshotPage(page, 'location-dialog-custom-en.png');
+      await createDialog.getByTestId('location-dialog-submit').click();
+      await expect(createDialog).toHaveCount(0);
+      await expect(
+        card('Sunken vault').getByTestId('location-meta'),
+      ).toContainText('96×80');
+      expect(
+        (await locationsJson()).find((item) => item.name === 'Sunken vault'),
+      ).toMatchObject({ cols: 96, rows: 80 });
+
+      // Редактирование Custom hall: 60×40 → 100×90 своим вводом.
+      await card('Custom hall').getByTestId('location-menu').click();
+      await page.getByTestId('location-edit').click();
+      const editDialog = page.getByTestId('location-dialog');
+      await expect(page.getByTestId('location-canvas-width')).toHaveValue('60');
+      await expect(page.getByTestId('location-canvas-height')).toHaveValue(
+        '40',
+      );
+      await expect(page.getByTestId('location-canvas-custom')).toContainText(
+        'Custom (60×40)',
+      );
+      await page.getByTestId('location-canvas-width').fill('100');
+      await page.getByTestId('location-canvas-height').fill('90');
+      await expect(page.getByTestId('location-canvas-custom')).toContainText(
+        'Custom (100×90)',
+      );
+      await expect(page.getByTestId('location-canvas-custom')).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+      await editDialog.getByTestId('location-dialog-submit').click();
+      await expect(editDialog).toHaveCount(0);
+      await expect(
+        card('Custom hall').getByTestId('location-meta'),
+      ).toContainText('100×90');
+      expect(
+        (await locationsJson()).find((item) => item.name === 'Custom hall'),
+      ).toMatchObject({ cols: 100, rows: 90 });
+
+      // Обратно на пресет 72×48: поля показывают его значения, custom снят.
+      await card('Custom hall').getByTestId('location-menu').click();
+      await page.getByTestId('location-edit').click();
+      const presetDialog = page.getByTestId('location-dialog');
+      await expect(page.getByTestId('location-canvas-width')).toHaveValue(
+        '100',
+      );
+      await page.getByTestId('location-canvas-72x48').click();
+      await expect(page.getByTestId('location-canvas-width')).toHaveValue('72');
+      await expect(page.getByTestId('location-canvas-height')).toHaveValue(
+        '48',
+      );
+      await expect(page.getByTestId('location-canvas-72x48')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId('location-canvas-custom')).toHaveAttribute(
+        'data-selected',
+        'false',
+      );
+      await presetDialog.getByTestId('location-dialog-submit').click();
+      await expect(presetDialog).toHaveCount(0);
+      await expect(
+        card('Custom hall').getByTestId('location-meta'),
+      ).toContainText('72×48');
+      expect(
+        (await locationsJson()).find((item) => item.name === 'Custom hall'),
+      ).toMatchObject({ cols: 72, rows: 48 });
+
+      // Легаси 200×100: сторона сохраняется и уменьшается, но не растёт;
+      // вторая сторона ограничена 150.
+      await card('Legacy hall').getByTestId('location-menu').click();
+      await page.getByTestId('location-edit').click();
+      const legacyDialog = page.getByTestId('location-dialog');
+      await expect(page.getByTestId('location-canvas-width')).toHaveValue(
+        '200',
+      );
+      await expect(page.getByTestId('location-canvas-height')).toHaveValue(
+        '100',
+      );
+      await expect(page.getByTestId('location-canvas-width')).toHaveAttribute(
+        'max',
+        '200',
+      );
+      await expect(page.getByTestId('location-canvas-height')).toHaveAttribute(
+        'max',
+        '150',
+      );
+      await expect(
+        page.getByTestId('location-canvas-legacy-hint'),
+      ).toContainText('larger than 150 cells');
+      await page.getByTestId('location-canvas-width').fill('201');
+      await expect(
+        page.getByTestId('location-canvas-width-error'),
+      ).toContainText('from 8 to 200');
+      await expect(
+        legacyDialog.getByTestId('location-dialog-submit'),
+      ).toBeDisabled();
+      await page.getByTestId('location-canvas-width').fill('180');
+      await page.getByTestId('location-canvas-height').fill('151');
+      await expect(
+        page.getByTestId('location-canvas-height-error'),
+      ).toContainText('from 8 to 150');
+      await expect(
+        legacyDialog.getByTestId('location-dialog-submit'),
+      ).toBeDisabled();
+      await page.getByTestId('location-canvas-height').fill('100');
+      await expect(
+        page.getByTestId('location-canvas-height-error'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByTestId('location-canvas-legacy-hint'),
+      ).toBeVisible();
+      // Уменьшение до ≤150 убирает подсказку; возврат к 180 — снова легаси.
+      await page.getByTestId('location-canvas-width').fill('150');
+      await expect(page.getByTestId('location-canvas-legacy-hint')).toHaveCount(
+        0,
+      );
+      await page.getByTestId('location-canvas-width').fill('180');
+      await expect(
+        page.getByTestId('location-canvas-legacy-hint'),
+      ).toBeVisible();
+      await legacyDialog.getByTestId('location-dialog-submit').click();
+      await expect(legacyDialog).toHaveCount(0);
+      await expect(
+        card('Legacy hall').getByTestId('location-meta'),
+      ).toContainText('180×100');
+      expect(
+        (await locationsJson()).find((item) => item.name === 'Legacy hall'),
+      ).toMatchObject({ cols: 180, rows: 100 });
+
+      await expectNoRawI18nKeys(page, 'свой холст (en)');
       await expectNoHorizontalOverflow(page);
     },
   );

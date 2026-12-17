@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { ChoiceTile } from '@/components/ui/choice-tile';
 import {
   Dialog,
   DialogContent,
@@ -26,7 +25,8 @@ import {
 import { useTranslation } from '@/context/language-context';
 import {
   DEFAULT_LOCATION_CANVAS,
-  LOCATION_CANVAS_PRESETS,
+  parseLocationCanvasInput,
+  validateLocationCanvasInput,
 } from '@/lib/parties/shared';
 import {
   DEFAULT_BACKGROUND,
@@ -44,14 +44,16 @@ import {
   type LocationUpdateInput,
 } from './layout-client';
 import { LayoutErrorAlert, LayoutWarning } from './layout-dialog-parts';
+import { LocationCanvasField } from './location-canvas-field';
 
 type LocationFormState = {
   name: string;
   unit: SceneGridUnit;
   size: number;
   background: SceneBackground;
-  cols: number;
-  rows: number;
+  /** Текст полей холста: пустое и нечисловое не превращаем в 0/NaN. */
+  colsText: string;
+  rowsText: string;
 };
 
 function formFromLocation(location: {
@@ -66,8 +68,8 @@ function formFromLocation(location: {
     unit: location.grid.unit,
     size: location.grid.size,
     background: location.background,
-    cols: location.cols,
-    rows: location.rows,
+    colsText: String(location.cols),
+    rowsText: String(location.rows),
   };
 }
 
@@ -76,28 +78,21 @@ const DEFAULT_FORM: LocationFormState = {
   unit: DEFAULT_GRID.unit,
   size: DEFAULT_GRID.size,
   background: DEFAULT_BACKGROUND,
-  cols: DEFAULT_LOCATION_CANVAS.cols,
-  rows: DEFAULT_LOCATION_CANVAS.rows,
+  colsText: String(DEFAULT_LOCATION_CANVAS.cols),
+  rowsText: String(DEFAULT_LOCATION_CANVAS.rows),
 };
-
-function isPresetCanvas(cols: number, rows: number): boolean {
-  return LOCATION_CANVAS_PRESETS.some(
-    (preset) => preset.cols === cols && preset.rows === rows,
-  );
-}
 
 /**
  * ─── LANDMARK: LOCATION DIALOG ────────────────────────────────────────────
- * Создание и настройка локации: имя, холст (48×32 / 72×48), общая сетка и
- * фон. Холст фиксированный: сцены обязаны в него влезать, поэтому уменьшение
- * холста под уже размещённые сцены блокируется с именами мешающих сцен (сервер
- * повторит проверку `scene_out_of_canvas`). Сетка и фон принадлежат локации и
- * обязаны совпадать со всеми её сценами, поэтому при их изменении у
- * размещённых сцен запрашивается явное подтверждение и `applyToScenes`.
- *
- * Нестандартный (не из пресетов) холст показывается как есть отдельной
- * плиткой «Custom»: открыть и переименовать такую локацию можно, не теряя
- * размеры; изменить его можно выбором пресета.
+ * Создание и настройка локации: имя, холст (пресеты 48×32 / 72×48 или свой
+ * размер), общая сетка и фон. Холст фиксированный: сцены обязаны в него
+ * влезать, поэтому уменьшение холста под уже размещённые сцены блокируется с
+ * именами мешающих сцен (сервер повторит проверку `scene_out_of_canvas`).
+ * Свой размер ограничен 150 клетками на сторону; легаси-холст больше 150
+ * открывается как есть, его сторону можно уменьшить, но не увеличить.
+ * Сетка и фон принадлежат локации и обязаны совпадать со всеми её сценами,
+ * поэтому при их изменении у размещённых сцен запрашивается явное
+ * подтверждение и `applyToScenes`.
  */
 export function LocationDialog({
   open,
@@ -158,10 +153,29 @@ export function LocationDialog({
   }, [location, mode, open]);
 
   const initial = location ? formFromLocation(location) : DEFAULT_FORM;
+  const initialCanvas = location
+    ? { cols: location.cols, rows: location.rows }
+    : null;
+  const parsedCanvas = parseLocationCanvasInput(form.colsText, form.rowsText);
+  const validCanvas =
+    parsedCanvas !== null &&
+    validateLocationCanvasInput(
+      parsedCanvas.cols,
+      parsedCanvas.rows,
+      initialCanvas,
+    ) === 'ok'
+      ? parsedCanvas
+      : null;
   const gridChanged = form.unit !== initial.unit || form.size !== initial.size;
   const backgroundChanged = form.background !== initial.background;
+  // Сравниваем только валидные значения: «1» или пустое поле — ещё не новый
+  // холст, и кнопка сохранения не должна оживать от недописанного числа.
   const canvasChanged =
-    form.cols !== initial.cols || form.rows !== initial.rows;
+    validCanvas !== null &&
+    (validCanvas.cols !==
+      (initialCanvas?.cols ?? DEFAULT_LOCATION_CANVAS.cols) ||
+      validCanvas.rows !==
+        (initialCanvas?.rows ?? DEFAULT_LOCATION_CANVAS.rows));
   const dirty =
     mode === 'create' ||
     form.name.trim() !== initial.name ||
@@ -176,14 +190,15 @@ export function LocationDialog({
   );
   // Уменьшение холста не должно молча отрезать размещённые сцены: показываем,
   // какие именно сцены не влезают, и не даём сохранить, пока их не подвинут.
+  // При невалидном вводе не считаем: ошибка диапазона и так блокирует submit.
   const overflowScenes =
-    mode === 'edit' && canvasChanged && location
+    mode === 'edit' && canvasChanged && validCanvas && location
       ? location.scenes.flatMap((placement) => {
           const grid = sceneGridById.get(placement.sceneId);
           if (!grid) return [];
           if (
-            placement.x + grid.cols <= form.cols &&
-            placement.y + grid.rows <= form.rows
+            placement.x + grid.cols <= validCanvas.cols &&
+            placement.y + grid.rows <= validCanvas.rows
           ) {
             return [];
           }
@@ -203,7 +218,18 @@ export function LocationDialog({
 
   const submit = async () => {
     const name = form.name.trim();
-    if (!name || !sizeValid || submitting || overflowScenes.length > 0) return;
+    const targetCanvas = validCanvas;
+    if (
+      !name ||
+      !sizeValid ||
+      !targetCanvas ||
+      submitting ||
+      overflowScenes.length > 0
+    ) {
+      return;
+    }
+    const canvasCols = targetCanvas.cols;
+    const canvasRows = targetCanvas.rows;
     if (mode === 'edit' && location && !dirty) {
       onOpenChange(false);
       return;
@@ -226,16 +252,16 @@ export function LocationDialog({
           name,
           grid: { unit: form.unit, size: form.size },
           background: form.background,
-          cols: form.cols,
-          rows: form.rows,
+          cols: canvasCols,
+          rows: canvasRows,
         });
       } else if (location) {
         await onUpdate(location.id, {
           name,
           grid: { unit: form.unit, size: form.size },
           background: form.background,
-          cols: form.cols,
-          rows: form.rows,
+          cols: canvasCols,
+          rows: canvasRows,
           ...(needsApply || confirmApply ? { applyToScenes: true } : {}),
         });
       }
@@ -255,7 +281,7 @@ export function LocationDialog({
       } else {
         setError(
           layoutErrorNotice(caught, sceneNames, {
-            canvas: { cols: form.cols, rows: form.rows },
+            canvas: { cols: canvasCols, rows: canvasRows },
             locationName: location?.name ?? form.name.trim(),
           }),
         );
@@ -334,70 +360,23 @@ export function LocationDialog({
                   autoFocus
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label>{t('scenes.canvasLabel')}</Label>
-                <div
-                  className="grid grid-cols-2 gap-2"
-                  data-testid="location-canvas-presets"
+              <LocationCanvasField
+                draft={{ colsText: form.colsText, rowsText: form.rowsText }}
+                initial={initialCanvas}
+                onChange={(next) => patch(next)}
+              />
+              {overflowScenes.length > 0 && validCanvas ? (
+                <p
+                  className="text-warning text-xs"
+                  data-testid="location-canvas-overflow"
                 >
-                  {LOCATION_CANVAS_PRESETS.map((preset) => {
-                    const selected =
-                      form.cols === preset.cols && form.rows === preset.rows;
-                    const isDefault =
-                      preset.cols === DEFAULT_LOCATION_CANVAS.cols &&
-                      preset.rows === DEFAULT_LOCATION_CANVAS.rows;
-                    return (
-                      <ChoiceTile
-                        key={`${preset.cols}x${preset.rows}`}
-                        title={`${preset.cols}×${preset.rows}`}
-                        description={
-                          isDefault
-                            ? t('scenes.canvasPresetDefault')
-                            : t('scenes.canvasPresetLarge')
-                        }
-                        selected={selected}
-                        onClick={() =>
-                          patch({ cols: preset.cols, rows: preset.rows })
-                        }
-                        testId={`location-canvas-${preset.cols}x${preset.rows}`}
-                        className="p-2.5"
-                      />
-                    );
+                  {t('scenes.canvasShrinkBlocked', {
+                    cols: validCanvas.cols,
+                    rows: validCanvas.rows,
+                    names: overflowScenes.join(', '),
                   })}
-                </div>
-                {!isPresetCanvas(form.cols, form.rows) ? (
-                  <div
-                    data-testid="location-canvas-custom"
-                    data-selected="true"
-                    className="border-primary bg-accent/40 rounded-lg border p-2.5 text-sm"
-                  >
-                    <span className="block font-semibold">
-                      {t('scenes.canvasPresetCustom', {
-                        cols: form.cols,
-                        rows: form.rows,
-                      })}
-                    </span>
-                    <span className="text-muted-foreground mt-0.5 block text-xs">
-                      {t('scenes.canvasPresetCustomHint')}
-                    </span>
-                  </div>
-                ) : null}
-                <p className="text-muted-foreground text-xs">
-                  {t('scenes.locationCanvasHint')}
                 </p>
-                {overflowScenes.length > 0 ? (
-                  <p
-                    className="text-warning text-xs"
-                    data-testid="location-canvas-overflow"
-                  >
-                    {t('scenes.canvasShrinkBlocked', {
-                      cols: form.cols,
-                      rows: form.rows,
-                      names: overflowScenes.join(', '),
-                    })}
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label>{t('scenes.gridUnit')}</Label>
@@ -496,6 +475,7 @@ export function LocationDialog({
                 disabled={
                   !form.name.trim() ||
                   !sizeValid ||
+                  !validCanvas ||
                   submitting ||
                   !dirty ||
                   overflowScenes.length > 0

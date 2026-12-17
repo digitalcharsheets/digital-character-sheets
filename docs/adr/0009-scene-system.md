@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -108,7 +108,10 @@ either source, or the display contract leaks back into the table.
 
 9. **Location canvas and composite assembly (amendment, D66).**
    A location owns a fixed `cols`×`rows` canvas (48×32 default, 72×48,
-   8–480); every placed scene must fit it. `party.json` is v4, portable is
+   8–480; the editor offers custom 8–150 per side, legacy sides above 150 stay
+   editable/reducible, D71); every placed scene must fit it. A location image
+   opens a full-screen read-only location viewer (D71) while "Open location"
+   still opens the overview. `party.json` is v4, portable is
    5.3 and API 1.10.0; `data:upgrade` 3→4 and import 5.0–5.2 derive the
    legacy `max(48,bbox)×max(32,bbox)` canvas. Scene creation offers grid
    presets 24×16/24×24/16×12. The location overview is one read-only GM map

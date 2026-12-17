@@ -4,9 +4,13 @@ import { SCENE_LIMITS } from '@/lib/scene';
  * ─── LANDMARK: LOCATION CANVAS ─────────────────────────────────────────────
  * Фиксированный холст локации: `cols`/`rows` в клетках. Сцена целиком обязана
  * помещаться в холст (`x + cols <= location.cols`, `y + rows <= location.rows`),
- * поэтому размеры теперь есть и у локации, а не только у сцены. Модуль чистый:
- * его читают модель раскладки, сервис, перенос, `data:upgrade` (своя копия
- * правил в автономном скрипте) и UI-пресеты.
+ * поэтому размеры есть и у локации, а не только у сцены. Модуль чистый: его
+ * читают модель раскладки, сервис, перенос, `data:upgrade` (своя копия правил
+ * в автономном скрипте) и UI.
+ *
+ * UI ограничивает сторону нового/увеличенного холста 150 клетками, а
+ * технический предел 480 остаётся для старых записей, импорта и API: иначе
+ * легаси-локации перестали бы открываться и сохраняться.
  */
 
 export interface PartyLocationCanvas {
@@ -37,6 +41,13 @@ export const LOCATION_CANVAS_PRESETS: readonly LocationCanvasPreset[] = [
 export const LOCATION_CANVAS_MIN = SCENE_LIMITS.locationCanvasMin;
 export const LOCATION_CANVAS_MAX = SCENE_LIMITS.locationCanvasMax;
 
+/**
+ * Предел стороны холста в UI: ГМ задаёт свой размер до 150×150. Технический
+ * `LOCATION_CANVAS_MAX` (480) выше намеренно: старые локации, импорт и API
+ * продолжают принимать и отдавать до 480, не теряя существующие данные.
+ */
+export const LOCATION_CANVAS_CUSTOM_MAX = 150;
+
 /** Одна сторона холста: целое 8…480. */
 export function isValidLocationCanvasSize(value: unknown): value is number {
   return (
@@ -55,6 +66,85 @@ export function isValidLocationCanvas(
     value !== null &&
     isValidLocationCanvasSize((value as PartyLocationCanvas).cols) &&
     isValidLocationCanvasSize((value as PartyLocationCanvas).rows)
+  );
+}
+
+/**
+ * Предел одной стороны в UI: 150 для обычной локации и текущая сторона для
+ * легаси-холста больше 150 — такую сторону можно уменьшать, но не увеличивать.
+ * Выше технического максимума предел не поднимается.
+ */
+export function canvasSideLimit(initialSide?: number): number {
+  const legacy =
+    typeof initialSide === 'number' && Number.isFinite(initialSide)
+      ? initialSide
+      : 0;
+  return Math.min(
+    LOCATION_CANVAS_MAX,
+    Math.max(LOCATION_CANVAS_CUSTOM_MAX, legacy),
+  );
+}
+
+/**
+ * Допустимая сторона холста из UI: целое 8…`canvasSideLimit(initialSide)`.
+ * `initialSide` — сторона редактируемой локации; при создании не передаётся.
+ */
+export function isCustomCanvasSideValid(
+  value: unknown,
+  initialSide?: number,
+): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= LOCATION_CANVAS_MIN &&
+    value <= canvasSideLimit(initialSide)
+  );
+}
+
+/** Итог проверки пары сторон холста из формы. */
+export type LocationCanvasInputCheck = 'ok' | 'invalid';
+
+/**
+ * Проверить пару сторон: создание — 8…150; редактирование — 8…предел стороны,
+ * где легаси-сторона больше 150 сохраняется, а новая/увеличенная — ≤150.
+ */
+export function validateLocationCanvasInput(
+  cols: unknown,
+  rows: unknown,
+  initial?: PartyLocationCanvas | null,
+): LocationCanvasInputCheck {
+  return isCustomCanvasSideValid(cols, initial?.cols) &&
+    isCustomCanvasSideValid(rows, initial?.rows)
+    ? 'ok'
+    : 'invalid';
+}
+
+/** Разобрать текст поля стороны: только целое без знака и дроби; пустое — null. */
+export function parseCanvasSideText(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+/**
+ * Разобрать пару текстовых полей в числа без проверки диапазона: её делает
+ * `validateLocationCanvasInput`. Нужна, чтобы «1», «12.5» и пустое поле не
+ * превращались в 0/NaN ещё до проверки.
+ */
+export function parseLocationCanvasInput(
+  colsText: string,
+  rowsText: string,
+): PartyLocationCanvas | null {
+  const cols = parseCanvasSideText(colsText);
+  const rows = parseCanvasSideText(rowsText);
+  return cols === null || rows === null ? null : { cols, rows };
+}
+
+/** Валидная пара сторон совпадает с одним из пресетов 48×32 / 72×48. */
+export function isPresetLocationCanvas(cols: number, rows: number): boolean {
+  return LOCATION_CANVAS_PRESETS.some(
+    (preset) => preset.cols === cols && preset.rows === rows,
   );
 }
 
