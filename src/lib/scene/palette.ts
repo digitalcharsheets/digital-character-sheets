@@ -34,6 +34,13 @@ export const SCENE_PALETTE = {
   hpHigh: '#3f8f5f', // ui-kit: allow — карта: HP в порядке
   hpMid: '#c08b2e', // ui-kit: allow — карта: HP ниже половины
   hpLow: '#a8453f', // ui-kit: allow — карта: HP на нуле
+  auraCore: '#000000', // ui-kit: allow — карта: ядро ауры фокуса
+  auraMid: '#8a8a8a', // ui-kit: allow — карта: середина ауры фокуса
+  auraEdge: '#ffffff', // ui-kit: allow — карта: край ауры фокуса
+  dioramaMask: '#ffffff', // ui-kit: allow — карта: белое поле маски диорамы
+  portalLinkShadow: 'rgba(0, 0, 0, 0.45)', // ui-kit: allow — карта: тень стрелки перехода
+  portalLinkEdge: 'rgba(255, 255, 255, 0.9)', // ui-kit: allow — карта: светлый кант маркера перехода
+  portalArrowEdge: 'rgba(0, 0, 0, 0.35)', // ui-kit: allow — карта: контур наконечника стрелки
 } as const;
 
 /** Сколько пикселей вьюбокса приходится на одну клетку сетки. */

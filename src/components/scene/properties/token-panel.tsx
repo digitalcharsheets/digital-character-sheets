@@ -250,7 +250,7 @@ export function SceneTokenPropertiesPanel({
           <p
             id="token-link-busy"
             data-testid="token-link-busy"
-            className="text-destructive text-xs"
+            className="text-destructive-soft-foreground text-xs"
           >
             {t('scenes.linkSheetBusy')}
           </p>

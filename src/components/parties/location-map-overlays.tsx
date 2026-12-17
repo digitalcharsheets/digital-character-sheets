@@ -133,7 +133,7 @@ export function LocationMapPortals({
               <path
                 d={link.path}
                 fill="none"
-                stroke="rgba(0, 0, 0, 0.45)"
+                stroke={SCENE_PALETTE.portalLinkShadow}
                 strokeWidth={0.38}
                 strokeLinecap="round"
               />
@@ -149,7 +149,7 @@ export function LocationMapPortals({
                 cy={link.from.y}
                 r={0.36}
                 fill={stroke}
-                stroke="rgba(255, 255, 255, 0.9)"
+                stroke={SCENE_PALETTE.portalLinkEdge}
                 strokeWidth={0.12}
               />
               <polygon
@@ -157,7 +157,7 @@ export function LocationMapPortals({
                   .map((point) => `${point.x},${point.y}`)
                   .join(' ')}
                 fill={stroke}
-                stroke="rgba(0, 0, 0, 0.35)"
+                stroke={SCENE_PALETTE.portalArrowEdge}
                 strokeWidth={0.08}
               />
             </g>

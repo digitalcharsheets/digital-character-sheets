@@ -144,7 +144,13 @@ function AuraMask({
         width={width}
         height={height}
       >
-        <rect x={x} y={y} width={width} height={height} fill="#ffffff" />
+        <rect
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          fill={SCENE_PALETTE.dioramaMask}
+        />
         {focuses.map((focus) => (
           <circle
             key={focus.tokenId}

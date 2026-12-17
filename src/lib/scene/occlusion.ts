@@ -25,6 +25,8 @@
  * занимает у переднего».
  */
 
+import { SCENE_PALETTE } from './palette';
+
 export type OcclusionMode = 'tactical' | 'cinematic';
 
 /** Ключ localStorage для режима перекрытий: общий для ТВ, редактора и GM-RUN. */
@@ -63,10 +65,10 @@ export const OCCLUSION = {
 export const DIORAMA_AURA = {
   radiusCells: 2.4,
   stops: [
-    { offset: 0, color: '#000000' },
-    { offset: 0.55, color: '#000000' },
-    { offset: 0.78, color: '#8a8a8a' },
-    { offset: 1, color: '#ffffff' },
+    { offset: 0, color: SCENE_PALETTE.auraCore },
+    { offset: 0.55, color: SCENE_PALETTE.auraCore },
+    { offset: 0.78, color: SCENE_PALETTE.auraMid },
+    { offset: 1, color: SCENE_PALETTE.auraEdge },
   ],
 } as const;
 
