@@ -127,7 +127,7 @@ export function SceneTransformPanel({
         <p
           role="alert"
           data-testid="scene-transform-error"
-          className="text-destructive text-xs"
+          className="text-destructive-soft-foreground text-xs"
         >
           {t(error)}
         </p>
