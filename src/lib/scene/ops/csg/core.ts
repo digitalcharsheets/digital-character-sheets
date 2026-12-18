@@ -1,4 +1,5 @@
 import type { ScenePoint, ScenePrimitive } from '../../model';
+import { toWorldRegion } from '../../world-geometry';
 import {
   assembleLoops,
   booleanCurved,
@@ -18,7 +19,6 @@ import {
   segmentStart,
   segmentUnitTangent,
   splitOperandSet,
-  toCurveRegion,
   type CurveBounds,
   type CurveComponent,
   type CurveContour,
@@ -208,7 +208,7 @@ function collectCsgOperands(
   for (let index = 0; index < primitives.length; index += 1) {
     const primitive = primitives[index];
     const label = `операнд ${index} (${primitive.id})`;
-    const region = toCurveRegion(primitive);
+    const region = toWorldRegion(primitive);
     if (!region || region.contours.length === 0) {
       return failure('invalid_operands', `${label}: нет замкнутой области`);
     }

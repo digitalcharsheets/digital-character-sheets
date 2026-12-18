@@ -315,9 +315,15 @@ export function expectStrictArcTransforms(): void {
   }
 }
 
-/** Замкнутая дуга: хорда — образ локальной хорды, заливка и hit в мире. */
+/**
+ * Замкнутая дуга: контур связный (хорда замыкает дугу), заливка и hit в мире.
+ * При отражении контур разворачивается целиком: порядок `[L, A]`, хорда идёт
+ * от образа начала дуги к образу конца, а дуга — от конца к началу; при
+ * `det>0` порядок `[A, L]` и хорда — от конца к началу.
+ */
 export function expectClosedArcWorld(): void {
   for (const matrix of [SKEW_X, REFLECT_X]) {
+    const reflected = matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0;
     const prim = arcPrimitive({
       cx: 8,
       cy: 8,
@@ -332,14 +338,18 @@ export function expectClosedArcWorld(): void {
     const contours = toWorldContours(prim);
     expect(contours).toHaveLength(1);
     expect(contours[0].closed).toBe(true);
-    expect(contours[0].segments.map((segment) => segment.kind)).toEqual([
-      'A',
-      'L',
-    ]);
-    const chord = contours[0].segments[1];
+    expectConnected(contours[0]);
+    expect(contours[0].segments.map((segment) => segment.kind)).toEqual(
+      reflected ? ['L', 'A'] : ['A', 'L'],
+    );
+    const chordIndex = reflected ? 0 : 1;
+    const chord = contours[0].segments[chordIndex];
     if (chord.kind !== 'L') throw new Error('хорда L ожидалась');
-    expectPointClose(chord.a, mapped(matrix, 4, 8));
-    expectPointClose(chord.b, mapped(matrix, 12, 8));
+    // Локальная дуга 0→180°: начало (12, 8), конец (4, 8); хорда локально
+    // идёт от конца к началу. При отражении контур развёрнут, поэтому хорда
+    // идёт от образа начала к образу конца.
+    expectPointClose(chord.a, mapped(matrix, reflected ? 12 : 4, 8));
+    expectPointClose(chord.b, mapped(matrix, reflected ? 4 : 12, 8));
     // Полукруг ниже хорды: (8, 10) внутри, (8, 6) снаружи.
     expect(primitiveWorldContainsPoint(prim, mapped(matrix, 8, 10))).toBe(true);
     expect(primitiveWorldContainsPoint(prim, mapped(matrix, 8, 6))).toBe(false);

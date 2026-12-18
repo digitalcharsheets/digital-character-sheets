@@ -22,6 +22,7 @@ import {
   type CurveContour,
   type CurveCubic,
   type CurveLine,
+  type CurveRegion,
   type CurveSegment,
 } from './ops/curve';
 import {
@@ -324,33 +325,17 @@ function transformContour(
 }
 
 /**
- * Контур `arc`-примитива: дуга и (у замкнутой) хорда сохраняют порядок
- * «A, затем хорда». Хорда — образ локальной хорды, то есть прямая от образа
- * конца дуги к образу её начала; при отражении она идёт в ту же сторону,
- * что и положительно ориентированная дуга, и рендер замыкает область без
- * разрыва. Открытая дуга — один сегмент `A`.
- */
-function transformArcPrimitiveContour(
-  contour: CurveContour,
-  matrix: SceneMatrix,
-  detSign: 1 | -1,
-): CurveContour {
-  return {
-    closed: contour.closed,
-    segments: contour.segments.map((segment) =>
-      segment.kind === 'A'
-        ? transformArc(segment, matrix, detSign, 'positive').arc
-        : transformOutline(segment as CurveLine | CurveCubic, matrix),
-    ),
-  };
-}
-
-/**
  * Мировые контуры примитива: rect — один замкнутый; ellipse — один замкнутый
  * из двух полудуг; polygon — внешний замкнутый и дырки замкнутыми; polyline —
  * открытый; arc — дуга и хорда (`closed`) или одна дуга; path — контуры L/C/A
  * с замыканием в старт, как у `toCurveContours`; label — пусто. Без матрицы
  * результат совпадает с `toCurveContours`.
+ *
+ * Замкнутый `arc` идёт через общий `transformContour`: при отражении (`det<0`)
+ * его контур, как и любой другой, разворачивается целиком, поэтому хорда
+ * стыкуется с положительно ориентированной дугой, а не идёт с ней в одну
+ * сторону. Иначе `toWorldContours` отдавал бы разомкнутый контур из `A` и `L`
+ * с общим началом — рендер замыкал бы его сам, а CSG/нож теряли хорду.
  */
 export function toWorldContours(primitive: ScenePrimitive): CurveContour[] {
   if (primitive.kind === 'label') return [];
@@ -358,11 +343,7 @@ export function toWorldContours(primitive: ScenePrimitive): CurveContour[] {
   if (!matrix) return toCurveContours(primitive);
   const local = toCurveContours(primitive);
   const detSign = matrixSvd(matrix).reflected ? -1 : 1;
-  return local.map((contour) =>
-    primitive.kind === 'arc'
-      ? transformArcPrimitiveContour(contour, matrix, detSign)
-      : transformContour(contour, matrix, detSign),
-  );
+  return local.map((contour) => transformContour(contour, matrix, detSign));
 }
 
 /** Мировые сегменты примитива подряд; без матрицы — локальные, как в v7. */
@@ -370,6 +351,22 @@ export function toWorldSegments(primitive: ScenePrimitive): CurveSegment[] {
   if (primitive.kind === 'label') return [];
   if (!activeSceneMatrix(primitive)) return toCurveSegments(primitive);
   return toWorldContours(primitive).flatMap((contour) => contour.segments);
+}
+
+/**
+ * Заливаемый регион примитива в мировых координатах: только замкнутые
+ * контуры (как `toCurveRegion`), но с учётом `matrix`. Без матрицы результат
+ * совпадает с локальным регионом, поэтому identity-сцены идут прежним путём;
+ * под матрицей дуги уже пришли SVD-образом (`rx ≥ ry`, `rotation = φ`), а
+ * контуры L/C — аффинным образом. `null` у метки, полилинии, открытой дуги и
+ * `path` без замкнутых контуров: это не область для CSG.
+ */
+export function toWorldRegion(primitive: ScenePrimitive): CurveRegion | null {
+  const closed = toWorldContours(primitive).filter(
+    (contour) => contour.closed && contour.segments.length > 0,
+  );
+  if (closed.length === 0) return null;
+  return { contours: closed };
 }
 
 // ─── Границы ────────────────────────────────────────────────────────────────
