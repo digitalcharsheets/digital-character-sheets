@@ -28,7 +28,7 @@ hand, run `npm run plugins:generate`.
 
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
-on the current baseline versions (profile 9; sheets 4/11/9/5; scene 8; party 4).
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 9; party 4).
 A data directory with older files does not start — the server prints the files
 and the `npm run data:upgrade -- --dry-run` command; convert the data offline
 first. On a clean or baseline data directory the startup fills missing profile
@@ -187,25 +187,25 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-Unit counts are current as of the SCENE_TRANSFORM stage 4 run (2026-12-18); the
-final release figures are in the SCENE_TRANSFORM tracker journal (§11). The
-checkout is a 9p mount, where temp-file-heavy suites can be several times
-slower than on ext4: the plugin run took 4.5 min on a busy 9p checkout while
-other test jobs were running, so treat wall-clock as an upper bound and
-`--list` as the source of the current visual case count.
+File counts are current as of the SURFACE_TEXTURES close (2026-12-18); the
+passed-test totals and final release figures are in the SURFACE_TEXTURES
+tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
+can be several times slower than on ext4: the plugin run took 4.5 min on a busy
+9p checkout while other test jobs were running, so treat wall-clock as an upper
+bound and `--list` as the source of the current visual case count.
 
 | Command | Scope | Time |
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 615 files (host unit + the fixture test; 194 scene-kernel files among them) | ~3 min |
-| `npm test` | 722 files / 6 217 unit + integration tests (6 215 passed + 2 skipped) | 4–7 min |
+| `npm run test:host` | 627 files (host unit; 203 scene-kernel files among them) | ~3 min |
+| `npm test` | all test files: 627 host unit + the fixture test + 4 integration + 103 plugin (735 files); the passed-test total is in the SURFACE_TEXTURES journal | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (the PNG count grows with the spec map; the current figure is in the SCENE_TRANSFORM journal) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (the current count is in the SCENE_TRANSFORM journal; `--list` prints the scenario count) | ~15–20 min |
+| `npm run test:visual:host -- --skip-build` | host screens (280 PNG baselines: desktop 158, mobile 80, tablet 42; the five `soft` demo scenes, the Bridge island and the new `scene-texture` set are covered) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (476 PNGs; `--list` prints the scenario count) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -466,8 +466,9 @@ Versions are independent:
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
-| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 8, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
-| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.6** (scene v8 `arc`, `path` contours L/C/A, `fillRule`, `groupId` and affine `matrix`; additive to 5.5 v7, 5.4 v6, 5.3 canvas, 5.2 portals and 5.1 layout). Import accepts 5.0–5.6; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 9, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
+| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.7** (scene v9 with the required `texture` `off \| soft \| strong`, plus `arc`, `path` contours L/C/A, `fillRule`, `groupId` and affine `matrix`; additive to 5.6 v8 matrix, 5.5 v7, 5.4 v6, 5.3 canvas, 5.2 portals and 5.1 layout). Import accepts 5.0–5.7; a 5.7 scene without `texture` is `invalid_table`; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.14.0** (scene v9 with `texture`; 1.13.0 added scene v8 `matrix`, 1.12.0 v7 `arc`/`path`, 1.11.0 v6 `path`/`groupId`, 1.10.0 the location canvas). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
 
 The Plugin API follows a freeze-and-deprecate policy (2.x):
 
@@ -486,20 +487,22 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   ship together in 0.49.0; export 5.1 and the scene 4 / party 3 schema versions
   ship with 0.52.0; export 5.2 with scene 5 (portals), export 5.3 with
   party 4 (location canvas), export 5.4 with scene 6 (`path`/`groupId`) and
-  export 5.5 with scene 7 (`arc`, `path` contours L/C/A, `fillRule`) and
-  export 5.6 with scene 8 (affine `matrix`) follow additively;
+  export 5.5 with scene 7 (`arc`, `path` contours L/C/A, `fillRule`), export 5.6
+  with scene 8 (affine `matrix`) and export 5.7 with scene 9 (surface
+  `texture`) follow additively;
   they are independent axes: a new `data:upgrade` step or
   an export minor does not silently move `PLUGIN_API_VERSION`, and a future 2.1
   SDK addition does not renumber sheets.
 
-The current data baseline (profile 9; sheets 4/11/9/5; scene 8; party 4; export
-5.6) replaces the old runtime chains: profiles and sheets from 0.48 and
-tables/scenes from 0.48 through 0.54 plus v6/v7 scenes (scene 4 → 5 keeps the
-parent and adds no portals; scene 5 → 6 adds no fields; scene 6 → 7 converts
+The current data baseline (profile 9; sheets 4/11/9/5; scene 9; party 4; export
+5.7; API contract 1.14.0) replaces the old runtime chains: profiles and sheets from 0.48 and
+tables/scenes from 0.48 through 0.54 plus v6/v7/v8 scenes (scene 4 → 5 keeps
+the parent and adds no portals; scene 5 → 6 adds no fields; scene 6 → 7 converts
 `path` anchors into C-contours; scene 7 → 8 validates v7 strictly and writes
-`v: 8` without a matrix; scene 8 is a no-op that validates the matrix rules and
-world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scenes;
-v8 and v4 are no-ops at their target) are converted by `npm run
+`v: 8` without a matrix; scene 8 → 9 validates v8 strictly and adds
+`texture: 'off'`; scene 9 is a no-op that validates `texture`, the matrix rules
+and world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scenes;
+v9 and v4 are no-ops at their target) are converted by `npm run
 data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
 them on read.

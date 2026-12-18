@@ -91,10 +91,13 @@ exporter: tables where the user is a player are never exported.
 - `scenes` with vector primitives and tokens, `activeSceneIndex` (index in the
   array, validated against the scenes array) and, per scene, the required
   `texture` (`off | soft | strong`), `visibleToPlayers`, `chapterRef`, optional
-  `portals` and the initiative tracker. A primitive carries the v8/v9 geometry
-  (`arc`, `path` contours L/C/A, `groupId`) and, since 5.6, its optional affine
+  `portals` and the initiative tracker. A primitive carries the v9 geometry
+  (`arc`, `path` contours L/C/A), `groupId` and, since 5.6, its optional affine
   `matrix` as written; the scene `v`/`id`/`rev` are server-owned and not written.
-  `texture` is mandatory in 5.7: a 5.7 file without it is `invalid_table`. Tokens keep `characterId` but never `memberId`:
+  `texture` is mandatory in 5.7: a 5.7 file without it (or with a value other
+  than `off | soft | strong`) is `invalid_table`; `texture` is a scene field
+  only — a `texture` on a primitive, token or portal is rejected by the strict
+  scene parse. Tokens keep `characterId` but never `memberId`:
   member ids are not portable, so an import drops the link to a sheet that was
   not exported.
 - `portals` (5.2): `[{ targetSceneIndex, x, y, label? }]`, at most 20 per scene,

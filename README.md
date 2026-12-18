@@ -36,7 +36,11 @@ the active scene, party vitals and visible enemies.
   account. Shapes and whole groups can be rotated, scaled and skewed right in
   the editor — arcs and Bézier curves stay exact, and the knife and Boolean
   merge/subtract work on the transformed shapes — with one undo per gesture and
-  a numeric Transform panel. On a TV the scene has three presentations — an
+  a numeric Transform panel. A scene can also carry a surface texture — Off,
+  Soft or Strong — that adds procedural stone, water, hazard, decor and wall
+  patterns to floors, ground and walls; the choice is saved with the scene and
+  looks the same in the editor, on the TV, in GM run and for players (new
+  scenes start at Off, so existing maps keep their look). On a TV the scene has three presentations — an
   isometric SVG diorama with extruded walls and token standees with HP/turn
   rings (default), a flat map and a 30° skew; the TV chooses manually, and the
   GM can push the view from the run screen at any time (`As on TV` returns

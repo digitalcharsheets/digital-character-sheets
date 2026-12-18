@@ -655,10 +655,13 @@ shape/label may carry `groupId`: `{ id: 'po_…', targetSceneId: 'sc_…', x, y,
 label? }`, at most 20 per scene, the point on the 0.5 grid inside the scene,
 `label` 1–80 trimmed, the target another scene of the same location and never
 the scene itself. A portal is a GM-only object: it never enters the display
-payload, the player allowlist or the scene summary. `texture` (v9+) is
-forwards to the GM view, the scene summaries, the players’ Scenes tab and the
-public display payload (and its `ETag`), never widening the allowlist. Scene v9
-requires `texture`: a v9 record without it or with an unknown value is invalid,
+payload, the player allowlist or the scene summary. `texture` (v9+, D76) is a
+scene property and is forwarded to the GM view, the scene summaries, the
+players’ Scenes tab and the public display payload (and its `ETag`), never
+widening the allowlist; new scenes and migrated or imported old scenes get
+`off` (`DEFAULT_TEXTURE`/`MIGRATED_TEXTURE`), so no map changes appearance
+without the author's choice. Scene v9 requires `texture`: a v9 record without
+it or with an unknown value is invalid,
 and `texture` on a primitive/token/portal is an error. Strict writes and PATCH
 require v9 (an explicit `v` other than 9 — including `v: 8` and `v: 7` — and the
 v6 `path` form `points`/`closed` are rejected); the reader upgrades v8 scenes

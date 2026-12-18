@@ -31,9 +31,77 @@ the scene fixes it announced were not actually applied; they are corrected in
 Scene engine: **scene v7** with parametric arcs and cubic paths over a new
 L/A/C curve core, a precise knife and Window over walls and fills, portable
 5.5, API 1.12.0 and `data:upgrade` target 7 (D74a), exact Boolean CSG (D74b),
-and **scene v8** with free affine transformations of shapes and groups, world
+**scene v8** with free affine transformations of shapes and groups, world
 geometry and rendering, CSG/knife in world coordinates, portable 5.6, API
-1.13.0 and `data:upgrade` target 8 (D74c).
+1.13.0 and `data:upgrade` target 8 (D74c), and **scene v9** with procedural
+surface textures (Off/Soft/Strong) in flat, skew and the diorama, portable 5.7,
+API 1.14.0 and `data:upgrade` target 9 (D76).
+
+### Added (D76)
+
+- **Surface textures: Off, Soft and Strong.** Every scene has a surface texture
+  mode. **Off** keeps the map exactly as before; **Soft** adds restrained
+  procedural patterns; **Strong** is richer. The author picks it in the scene
+  properties; the choice is saved with the scene and shows the same in the
+  editor, gallery preview, player viewer, GM run screen and on the TV. New
+  scenes and migrated or imported old scenes get Off, so old maps do not change
+  on their own.
+- **Procedural patterns for every surface.** SVG patterns anchored to the grid
+  (1 m, 5 ft and 2 m cells and any map size look the same): stone or paper base
+  grain, floor slabs, water waves, hazard hatch, decor boards, a stone hatch on
+  closed walls in flat/skew, and isometric wall tops with skewed wall sides in
+  the diorama. Door lines, open walls, labels, tokens, HP/turn rings, portals
+  and the D68/D69 cutaway, ghost and focus aura are not textured. Rotated,
+  scaled and skewed shapes fill their world path with the pattern in map
+  coordinates — the surface does not rotate with the figure. No rasters,
+  filters or randomness: the same scene draws the same SVG on every run.
+- **Scene v9, portable 5.7, API 1.14.0, target 9.** `texture`
+  (`off | soft | strong`) is part of the scene schema and of the display and
+  player payload (and its `ETag`), without widening the allowlist. Strict PATCH
+  accepts v9 only (a `v: 8` body answers `400`); `data:upgrade` converts
+  v8 → v9 with `texture: 'off'`, v9 is a no-op, and older chains reach v9.
+  Portable format 5.7 writes v9 with `texture`; import accepts 5.0–5.7, gives
+  old files `off`, and rejects a 5.7 scene without `texture` as
+  `invalid_table`. OpenAPI 1.14.0 exposes `SceneTexture` in the scene, display
+  and player schemas.
+- **Textures in fixtures and visuals.** A new `Texture showcase` fixture (16×12,
+  1 m cells, paper, all roles, closed/open walls, arcs, cubic paths with holes,
+  matrix shapes and a group, tokens with manual HP, a hidden enemy, initiative
+  and a portal) and a `scene-texture` visual scenario on desktop, mobile and
+  tablet. The five demo scenes and the arena/occlusion fixtures use Soft; the
+  **Bridge over the canyon** island is now a hexagonal opening in the river with
+  a floor ellipse under the boulder (`24 shapes · 6 tokens`) instead of a square
+  hole.
+
+### Fixed (D76)
+
+- **Choosing a texture now persists.** A texture change in the scene properties
+  went through the editor save body, which did not include `texture`; the
+  selector could show the new mode and then revert after a reload because the
+  PATCH never carried it. The save body now includes `texture` for Off, Soft and
+  Strong, so the choice survives Save, autosave and reload.
+- **No more square hole around the Bridge island.** The River fixture used a
+  2×2 rectangular hole, so water and the island met with a square gap; the
+  opening now follows the island contour (a six-point hole on the 0.5 grid) and
+  a floor ellipse under the boulder closes its edges.
+
+### Changed (D76)
+
+- **Texture selector in Scene properties.** The properties panel gains a
+  **Surface texture** selector (Off/Soft/Strong) with a short hint. It is a
+  scene property, so it stays available while a location locks the background
+  and grid, and it is disabled only in read-only. The five new labels and the
+  hint exist in both English and Russian.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [display.md](docs/system/display.md),
+  [transfer.md](docs/system/transfer.md), [data-storage.md](docs/data-storage.md),
+  [export-format.md](docs/export-format.md), [api.md](docs/api.md),
+  [testing.md](docs/testing.md), [deployment.md](docs/deployment.md),
+  [development.md](docs/development.md), [ADR 0009](docs/adr/0009-scene-system.md)
+  (amendment 17), [ADR 0013](docs/adr/0013-data-baseline.md), [decisions.md](docs/decisions.md)
+  (D76) and the README describe scene v9, textures, portable 5.7 and target 9.
+  Textures add no new UI tokens or components, and the location overview stays
+  untextured.
 
 ### Added (D74a)
 

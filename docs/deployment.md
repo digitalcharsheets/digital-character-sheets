@@ -770,7 +770,7 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 8 and party 4, with export format 5.6
+4/11/9/5, scene 9 and party 4, with export format 5.7
 ([ADR 0013](adr/0013-data-baseline.md)). Older
 files are not migrated on read or at startup: the startup preflight refuses to
 start and points to the offline upgrade. A newer version of a file is also
@@ -830,16 +830,17 @@ convert data, and the new build will refuse to start on a 0.48 directory.
    steps (`npm run data:upgrade` is the checkout form). The preflight never
    migrates or quarantines old data itself.
 
-### Upgrading 0.51/0.52 and later baselines (LOCATIONS, v6, v7, v8)
+### Upgrading 0.51/0.52 and later baselines (LOCATIONS, v6–v9)
 
 The 0.52 baseline was scene 4 / party 3 / export 5.1: the upgrade turns every
 scene `folder` into a chapter, removes `folder`, adds `chapters`/`locations` to
 `party.json` and rewrites the export format. Later releases raised the same
 target further: scene 5 / party 4 (location canvas, export 5.3), scene 6 /
 export 5.4 (Bezier `path`, `groupId`), scene 7 / export 5.5 (`arc` and L/C/A
-`path` contours) and now **scene 8 / party 4 / export 5.6** (affine `matrix`,
-world bounds, API 1.13.0). Older builds cannot read the converted data, so
-treat this as a one-way baseline change.
+`path` contours), scene 8 / export 5.6 (affine `matrix`, world bounds,
+API 1.13.0) and now **scene 9 / party 4 / export 5.7** (surface `texture`,
+API 1.14.0, D76). Older builds cannot read the converted data, so treat this as
+a one-way baseline change.
 
 1. Stop the 0.51 server and take an operator backup (the same way as in the
    0.48 → 0.49 steps above).
@@ -849,38 +850,52 @@ treat this as a one-way baseline change.
    node ops/data-upgrade.mjs --apply
    ```
    The script accepts 0.48 (scene 1/2 / party 1), 0.51 (scene 3 / party 2),
-   0.52 (scene 4 / party 3), 0.53/0.54 (scene 5/6, party 4) and v7 (scene 7,
-   party 4) data, chains it to the current target **scene 8 / party 4**, writes
-   `party.json` before its scenes and creates a `.bak`/tar backup. A retry
-   after a partial write matches folders to the existing chapters; a missing or
-   ambiguous chapter stops the run. A 0.52 directory (scene 4) is converted by
-   the 4 → 5 → 6 → 7 → 8 scene steps with the party untouched: v5 → v6 adds no
-   fields, v6 → v7 turns each `path` into one C-contour, v7 → v8 writes `v: 8`
-   without a matrix (`rev+1`, fresh `updatedAt`, `.bak`); a v6 scene goes
-   v6 → v7 → v8, a v7 scene is validated strictly as v7 (any `matrix` there is
-   an error) and written as v8 with no new fields, and a v8 scene is a no-op
-   that validates its matrix (6 finite numbers, `|det| ≥ 1e-6`, σ 0.01–100,
-   `|e|,|f| ≤ 10000`, rounding 1e-6) and world canvas bounds. Portals are
-   checked against the table for every input and target. The 0.51 export
-   format 5.0 is still importable: `folder` becomes chapters and a file
-   without hierarchy yields empty chapters/locations; new exports are **5.6**
-   and carry scene v8 with the optional affine `matrix` (since 5.2 a table
-   carries scene portals, since 5.3 the location canvas, since 5.6 the matrix).
+   0.52 (scene 4 / party 3), 0.53/0.54 (scene 5/6, party 4), v7 (scene 7,
+   party 4) and v8 (scene 8, party 4) data, chains it to the current target
+   **scene 9 / party 4**, writes `party.json` before its scenes and creates a
+   `.bak`/tar backup. A retry after a partial write matches folders to the
+   existing chapters; a missing or ambiguous chapter stops the run. A 0.52
+   directory (scene 4) is converted by the 4 → 5 → 6 → 7 → 8 → 9 scene steps
+   with the party untouched: v5 → v6 adds no fields, v6 → v7 turns each `path`
+   into one C-contour, v7 → v8 writes `v: 8` without a matrix (`rev+1`, fresh
+   `updatedAt`, `.bak`), and v8 → v9 adds `texture: 'off'` (`rev+1`, fresh
+   `updatedAt`, `.bak`); a v6 scene goes v6 → v7 → v8 → v9, a v7 scene is
+   validated strictly as v7 (any `matrix` or `texture` there is an error) and
+   written as v9 with no new geometry fields and `texture: 'off'`, and a v8
+   scene is validated strictly as v8 — its matrix (6 finite numbers,
+   `|det| ≥ 1e-6`, σ 0.01–100, `|e|,|f| ≤ 10000`, rounding 1e-6) and world
+   canvas bounds — and written as v9 with `texture: 'off'` and the matrix as
+   is. A v9 scene is a no-op validated as v9, including `texture`
+   (`off | soft | strong`), the matrix and world bounds; a v9 record with
+   `texture` on a primitive/token/portal or a v8 record with any `texture` is
+   rejected, and a v10+ scene is a newer-version error. Portals are checked
+   against the table for every input and target. The 0.51 export format 5.0 is
+   still importable: `folder` becomes chapters and a file without hierarchy
+   yields empty chapters/locations; new exports are **5.7** and carry scene v9
+   with the required `texture` and the optional affine `matrix` (since 5.2 a
+   table carries scene portals, since 5.3 the location canvas, since 5.6 the
+   matrix and since 5.7 the texture). Import accepts 5.0–5.7; a 5.7 scene
+   without `texture` is `invalid_table`, and a 5.6 scene becomes v9 with
+   `texture: 'off'`.
 3. Start the current build (0.56) and check `/api/version`, `/api/health` and
    the logs. The preflight does not migrate; it refuses to start on anything
-   older than scene 8 / party 4 files and prints both upgrade commands.
+   older than scene 9 / party 4 files and prints both upgrade commands.
 
 ### Rollback
 
 After the baseline conversion an older binary cannot read the new data
 directory: a pre-0.56 build (0.55.1-rc.2 and earlier, baseline scene v6)
-refuses scene v7 and v8 files, a build that knows v7 but not v8 refuses v8
-files, a pre-0.53 build refuses scene v6 files, a 0.52 build refuses scene v5
-files, and a 0.51 build refuses scene 4/5. The current build reads scene v8
-(strict PATCH), lazily upgrades v7/v6/v5 on read and refuses v9+. To roll back,
-stop the new server, restore the data directory from the operator backup taken
-in step 2 (or from the script's tar backup), and start the previous binary. A
-binary downgrade alone is not enough.
+refuses scene v7, v8 and v9 files; a build that knows v7 but not v8 refuses v8
+and v9 files; a build from the v8 stage (API 1.13.0, no v9 support) refuses v9
+files; a pre-0.53 build refuses scene v6
+files, a 0.52 build refuses scene v5 files, and a 0.51 build refuses scene
+4/5. The current build reads scene v9 (strict PATCH), lazily upgrades
+v8/v7/v6/v5 on read and refuses v10+. An older importer also cannot restore a
+5.7 file: it rejects the newer minor with `unsupported_version` (or treats it
+as major 5 and lacks `texture`), so re-export with the newer build instead of
+downgrading. To roll back, stop the new server, restore the data directory
+from the operator backup taken in step 2 (or from the script's tar backup),
+and start the previous binary. A binary downgrade alone is not enough.
 
 ### Archive installations
 

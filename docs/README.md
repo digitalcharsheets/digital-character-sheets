@@ -19,13 +19,13 @@ deploying lives here, one topic per page.
 | [system/storage.md](system/storage.md) | Storage as a system: paths, atomic writes, locks, read cache, path safety, ids and the one-process guard |
 | [system/kernel.md](system/kernel.md) | Kernel primitives: trash, config, ids and routes, API helpers, security foundations and i18n |
 | [system/parties.md](system/parties.md) | Tables as a system: records, access matrix, grants, invites, documents, journal and scene persistence |
-| [system/scene.md](system/scene.md) | Vector scenes: schema v8 with affine matrices, world geometry, validation, editor transforms, CSG/knife and one render model with flat/skew and diorama renderers |
-| [system/display.md](system/display.md) | The public TV screen: bearer link policy, payload allowlist, flat/skew/diorama rendering of transformed scenes, rate limits and the display route |
+| [system/scene.md](system/scene.md) | Vector scenes: schema v9 with procedural surface textures, affine matrices, world geometry, validation, editor transforms, CSG/knife and one render model with flat/skew and diorama renderers |
+| [system/display.md](system/display.md) | The public TV screen: bearer link policy, payload allowlist, flat/skew/diorama rendering of transformed and textured scenes, rate limits and the display route |
 | [system/characters.md](system/characters.md) | Character sheets as a system: storage, revisions, change history, guest shares, archive and trash |
 | [system/identity.md](system/identity.md) | Accounts and sessions as a system: registration, sign-in, two-factor, recovery, sudo and account deletion |
 | [system/mail.md](system/mail.md) | The optional email channel as a system: contact address, verification, reset, queue, transport and letters |
 | [system/admin.md](system/admin.md) | The admin panel as a system: users and roles, site settings, the games catalog, stats and mail status |
-| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 5.6 envelope, matrix-aware scene import, layout, location canvas, portals, the parity manifest, tables, Excel and limits |
+| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 5.7 envelope, texture- and matrix-aware scene import, layout, location canvas, portals, the parity manifest, tables, Excel and limits |
 | [ui-contract.md](ui-contract.md) | Core UI palette: light/dark/warm tokens, surfaces, fields, borders and status families |
 | [ui-kit.md](ui-kit.md) | UI kit inventory generated from `kit.registry.ts`: components, size pairs and open allowances |
 | [plugin-sdk.md](plugin-sdk.md) | **SDK 2.0**: manifest, entry points, sheet/form, UI slots, i18n, edit mode and autosave, versioning, conformance |
@@ -49,7 +49,7 @@ deploying lives here, one topic per page.
 | [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
 | [adr/0011-storage.md](adr/0011-storage.md) | ADR: storage as the bottom system, one client save engine and the additive section SDK |
 | [adr/0012-plugin-sdk-2.md](adr/0012-plugin-sdk-2.md) | ADR: Plugin SDK 2.0 with one edit mode and autosave, the frozen public surface and the 2.x versioning policy |
-| [adr/0013-data-baseline.md](adr/0013-data-baseline.md) | ADR: the data baseline versions, export 5.6, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling |
+| [adr/0013-data-baseline.md](adr/0013-data-baseline.md) | ADR: the data baseline versions, export 5.7, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |

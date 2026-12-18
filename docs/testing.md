@@ -15,12 +15,12 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (614 files, including 194 scene-kernel files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (627 files, including 203 scene-kernel files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (61 host specs, including `scene-transform.spec.ts` and `scene-transform.tablet.spec.ts`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (63 host specs, including `scene-transform*.spec.ts` and `scene-texture*.spec.ts`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -35,15 +35,17 @@ see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
 
-The tracked unit set is 728 test files (620 host unit + the fixture test + 4
-integration + 103 plugin). The SURFACE_TEXTURES stage 1 run at HEAD `9c459439`
-reported **726 passed / 728 unit files** (2 skipped), **6 297 tests passed / 2
-skipped**, `deadcode` 3 531 (used 2 732, dead 4, export-only 617, test-only
-178/180) and `dedupe` 117/2 249 (threshold 118/2 259). The SCENE_TRANSFORM
-stage-5 run reported `dedupe` 118/2 256 and the full visual 727 tests → 723
-passed / 4 skipped; the final release figures are recorded in the
-SURFACE_TEXTURES tracker journal (§11). The scene kernel alone is 196 files
-under `tests/unit/scene/`.
+The unit set is 735 test files: 627 host unit files (203 of them under
+`tests/unit/scene/`), the fixture test in `tests/fixtures/example-plugin`, 4
+integration files and 103 plugin test files. The SURFACE_TEXTURES close figures
+— passed/total unit tests, `deadcode`, `dedupe`, `TEST_ONLY_MAX`, the full
+visual result and the per-project PNG counts — are recorded in the
+SURFACE_TEXTURES tracker journal (§11). For comparison, the SCENE_TRANSFORM
+close reported 722 files / 6 217 tests (2 skipped), `deadcode` 3 524 and
+`dedupe` 118/2 256, with the full visual 727 tests → 723 passed / 4 skipped; the
+SURFACE_TEXTURES stage 1 run reported 728 files / 6 297 tests; stage 3 reported
+733 files / 6 341 tests (2 skipped), `deadcode` 3 555 and `dedupe` 116/2 208.
+The scene kernel alone is 203 files under `tests/unit/scene/`.
 
 Component tests are part of the unit layer, not a separate run: a file opts into
 `jsdom` with the pragma `// @vitest-environment jsdom` and uses
@@ -450,6 +452,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene/scene-affine-render*.test.ts`, `scene-affine-diorama*.test.ts` | transformed flat/skew rendering (world paths, `A`/`C` preserved, unscaled width/dash, rotated/scaled labels, zone labels), diorama world contours/extrusion, label billboards and transformed wall faces for D68/D69 occlusion |
 | `tests/unit/scene/scene-transform-ops*.test.ts`, `scene-transform-panel.test.ts`, `scene-editor-controller-transform.test.ts`, `scene-editor-canvas-transform*.test.ts`, `scene-edit-transform.test.ts` | transform ops (rotate/resize/skew/numeric/reset, full groups, local vs world axes, Shift 15°, matrix limits and world bounds), panel fields/errors/read-only, one undo and save/draft with `matrix`, handles/oriented frame/full-group-only rule, gestures and Escape, context-menu reset, matrix-aware move/duplicate |
 | `tests/unit/scene/scene-affine-csg*.test.ts`, `scene-affine-knife*.test.ts`, `scene-affine-csg-corpus.test.ts`, `scene-affine-knife-corpus.test.ts`, `scene-affine-editor-ops.test.ts`, `scene-affine-csg-perf.test.ts`, `scene-affine-knife-measure.test.ts` | CSG and knife on transformed operands: world regions/operands, result with identity matrix, strict arcs (`path A` canonical `rx ≥ ry`/rotation `[0,180)`), the reflected closed-arc contour fix, Window 1/2/3 with exact `booleanCurved` including `C`, errors/undo/PATCH, the independent affine oracle/corpus and 2–10-operand measurements |
+| `tests/unit/scene/surface-texture.test.ts` (18), `scene-svg-texture.test.ts` (13, 398/400), `diorama-texture.test.ts` (8), `surface-texture-perf.test.ts` (2), `scene-panel-texture.test.ts` (3) | D76 surface textures: `off` builds no patterns; Soft/Strong produce the full surface set and differ in density; tiles are cell-anchored (2×2 floor, 3.5×1.8 water, 0.8×0.8 hazard, 1×1.1 decor, wall hatch, 1×1 iso top, 0.8×0.4 skewed sides); colours derive from `SCENE_PALETTE`; ids are unique per instance; flat/skew closed shapes, closed walls (hatch), open walls and `door` (no pattern), closed/open `arc` and `path` layers, mixed wall paths, matrix shapes (pattern in world coordinates, `d` unchanged), skew wrapper; diorama base/ground/faces with `patternTransform`, D68/D69 and labels unchanged; `off` equals v8 markup plus `data-texture`; deterministic repeat render; the 300-primitive perf budget (median <500 ms) and no shape duplication; the Scene properties Select (Off/Soft/Strong, hint, read-only, location-locked background while the Select stays enabled) |
+| `tests/unit/scene/scene-texture-fixture.test.ts` (6), `scene-texture-geometry.test.ts` (6) | the `Texture showcase` fixture (`tests/support/scene-texture.ts`): strict v9 and limits, PATCH `off`/`soft`/`strong` preserving tokens/initiative/portal, the neighbouring scene, matrix shapes and the full group, tokens/hidden/manual HP and expectation consistency; all roles and geometry kinds, polygon and path holes, closed/open walls, arcs, door and dashed fissure, 0.5 grid and the 48×32 location with its portal |
 | `tests/unit/data-upgrade-scenes-v8.test.ts`, `data-upgrade-scenes-v9.test.ts`, `tests/unit/transfer-portable-v56.test.ts`, `transfer-portable-v57.test.ts`, `tests/unit/api/import-scenes-v6.test.ts`, `tests/unit/openapi-scene-v9.test.ts`, `openapi-scene-v9-matrix.test.ts` | 8→9 upgrade (`texture:'off'`, `rev+1`, `.bak`, matrix/world kept, v8 with `texture` refused) and v9 no-op (with `texture`/`matrix`/world, v10/v11 untouched, idempotence); portable 5.7 export/import (`texture`, 5.7 without `texture` → `invalid_table`) and 5.0–5.7 compatibility (5.6→v9+`off`, matrix-aware import, off-grid under an active matrix → `scene_restore_failed`); OpenAPI 1.14.0 `SceneMatrix` + `SceneTexture`, `texture` in SceneView/create/patch/player/display, `v: 9` and Ajv validation |
 | `tests/unit/scene/scene-boolean*.test.ts`, `scene-csg-*.test.ts`, `scene-boolean-feedback.test.ts` | exact Merge/Subtract (D74b): strict `polygon`/`ellipse`/`arc`/`path` results with holes/parts, cubic merge, N operands, canonical loop start (including split closed cubic loops), limits and reason codes; UI reason-toast mapping, preview crop and memoization; analytic corpus with S0 oracle, Paper.js cross-check (`scene-csg-oracle*`: `paper` 0.17.0 is a devDependency used only in `tests/support/csg-oracle.ts`, never shipped; `THIRD-PARTY-NOTICES.md` lists it as development), the §5.5 degeneration matrix (`scene-csg-degenerate`), deterministic fuzz (`scene-csg-fuzz-extended`, seed `0x51cec4a4`, 48 cases + oracle subset) and 2/5/10-shape measurements (`scene-csg-perf`; C1–C4) |
 | `tests/unit/scene/scene-editor-canvas-{curve,knife,groups}.test.ts`, `scene-editor-controller-groups.test.ts`, `scene-context-menu-groups.test.ts` | Curve anchors/close toggle, knife targeting/splitting, group click/double/Ctrl, grouping shortcuts/menu and selection pruning (the transform overlay adds reset for a single shape with a matrix) |
@@ -472,7 +476,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
 | `tests/visual/scene-curves.spec.ts`, `scene-curves.tablet.spec.ts`, `scene-csg.spec.ts`, `scene-csg.tablet.spec.ts` | v7 curves (arcs, Window walls, cubic paths) and the exact Boolean scenario: operand selection, Merge/Subtract previews with exact crop, Subtract apply producing one `path` with an arc cut and a round hole whose `d` matches the preview; tablet 340 px panel; phone result in the viewer without Boolean controls (desktop/mobile/tablet baselines) |
 | `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts`, `tests/visual/transform-helpers.ts`), 9 tests: desktop — full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, resize (group in world axes with Shift, single shape in local axes), TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles, numeric Apply and the applied result on the canvas. 15 new PNG baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop 10: group, group-applied, single, rotate, reset, resize-group, resize-single, tv-flat, tv-skew, tv-diorama; mobile 2: viewer, tv; tablet 3: group, applied, applied-canvas) |
-| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile |
+| `tests/visual/scene-texture.spec.ts`, `scene-texture.tablet.spec.ts` | texture showcase (`tests/support/scene-texture.ts`, `tests/visual/texture-helpers.ts`), 6 tests, 14 new PNGs: desktop — TV flat Off/Soft/Strong after PATCH and reload, diorama Soft/Strong, skew Soft (declared patterns and unique ids, `data-texture`, world-coordinate pattern for matrix shapes, readable token labels, hidden token/portal not leaked, axe/overflow/i18n checks), editor Soft → Strong via the Select with a reload/reopen check (tokens, labels, portal and geometry unchanged); mobile — player screen at Strong and read-only viewer; tablet — 340 px panel with the Select and hint inside, canvas Soft → Strong and TV flat. Baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-texture*/` (desktop 8: TV flat off/soft/strong, diorama soft/strong, skew soft, editor soft/strong; mobile 2: display, viewer; tablet 4: editor soft/strong, editor canvas, TV flat); the soft demo fixtures and the Bridge island were re-shot in the same pass — final list/counts in the SURFACE_TEXTURES journal |
+| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile; the fixture scenes carry `texture: 'soft'` and their baselines were re-shot for the patterns |
 | `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views; 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls and three-button view group; tablet 810 and phone stay flat |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
@@ -621,10 +626,15 @@ The unified edit mode and autosave have their own layer:
 
 The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view push) and the scene editor are covered by
 `tests/visual/display.spec.ts`, `scene-editor.spec.ts`,
-`scene-editor.tablet.spec.ts`, `scene-transform.spec.ts` and
-`scene-transform.tablet.spec.ts`; the editor specs exercise the context menu,
-touch long-press, polygon/line completion, the Transform section and panel
-widths in addition to the screenshots. The visual setup seeds a dedicated
+`scene-editor.tablet.spec.ts`, `scene-transform.spec.ts`,
+`scene-transform.tablet.spec.ts`, `scene-texture.spec.ts` and
+`scene-texture.tablet.spec.ts`; the editor specs exercise the context menu,
+touch long-press, polygon/line completion, the Transform section, the Surface
+texture Select and panel widths in addition to the screenshots. The five
+visual-seed scenes, the arena/occlusion fixtures and the `scene-texture`
+showcase carry `texture: 'soft'` (or switch between Off/Soft/Strong), so TV,
+GM-RUN, player and editor shots show the patterned surfaces; the
+`scene-transform`, CSG and curve fixtures stay `off`. The visual setup seeds a dedicated
 `visual-display` account with a party, a vector scene, an active-scene link and
 a display token, so the TV snapshot is the real public payload (the hidden
 token is filtered out) and the editor is opened through `?tab=scenes`. The TV
@@ -697,9 +707,11 @@ The core shell is part of the screenshots, not just of the CSS:
   project (`desktop`, `mobile`, `tablet`, `desktop-games`, `mobile-games`,
   `tablet-games`). They grow with the spec map and are not hand-maintained
   here: `npm run test:visual -- --list` prints the current cases, and the
-  SCENE_TRANSFORM tracker journal (§11) records the current per-project PNG
-  counts (host and plugin). The new `scene-transform` baselines live in
-  `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/`.
+  SURFACE_TEXTURES tracker journal (§11) records the current per-project PNG
+  counts (host and plugin). The `scene-transform` baselines live in
+  `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/`,
+  and the 14 new `scene-texture` baselines in
+  `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-texture*/`.
   Project runs are one per scenario × project, not per PNG.
   `npm run test:visual:update` rewrites baselines; update them deliberately
   after a shell/width/theme change, never to hide a diff.
@@ -910,22 +922,34 @@ languages/sections in `src/games/<id>/tests/visual.json`, the host keeps only th
 game-agnostic screens — that test, not this page, is the source of truth for
 what has to exist.
 
-At the SCENE_TRANSFORM close the set is **266 host PNGs** (desktop 150, mobile
+At the SCENE_TRANSFORM close the set was **266 host PNGs** (desktop 150, mobile
 78, tablet 38) and **196 plugin PNGs** (desktop-games 127, mobile-games 61,
-tablet-games 8), about 30 MB: most screens have a desktop and a mobile baseline,
-and the host `tablet` project owns the tablet PNGs (landscape and portrait).
-Plugin baselines live in their own folder inside the plugin. `npm run test:visual
--- --list` prints the specs and tests, the HTML report shows current coverage,
-and the SCENE_TRANSFORM tracker journal (§11) records the final visual run and
-counts, so the numbers cannot drift away from the code.
+tablet-games 8), about 30 MB. SURFACE_TEXTURES adds the 14 `scene-texture`
+baselines (desktop 8, mobile 2, tablet 4), so the tracked set is **280 host
+PNGs** (desktop 158, mobile 80, tablet 42) and **196 plugin PNGs**
+(desktop-games 127, mobile-games 61, tablet-games 8): most screens have a
+desktop and a mobile baseline, and the host `tablet` project owns the tablet
+PNGs (landscape and portrait). Plugin baselines live in their own folder inside
+the plugin. The `soft` fixtures (the five demo scenes, arena, occlusion and the
+Bridge island) and the shots that include them were re-shot in 54 existing
+baselines across `display`, `gm-run` (+ tablet), `player-scenes`, `locations`
+(+ overview/library/tablet), `location-viewer`, `scene-arena`, `scene-occlusion`
+and `scene-editor` (+ tablet), including the mobile shots; an existing baseline
+is replaced, so the count does not change. `scene-save`, `scene-library-persist`,
+`scene-viewer-pan` and `locations-library` compared clean, and the `off`
+fixtures (`scene-transform`, CSG, curves) are unchanged. `npm run test:visual --
+--list` prints the specs and tests, the HTML report shows current coverage, and
+the SURFACE_TEXTURES tracker journal (§11) records the final visual run and the
+re-shot list, so the numbers cannot drift away from the code.
 
-One existing baseline differed in the SCENE_TRANSFORM stage-5 run:
-`tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`.
-After Subtract the result is selected, so the frame now shows the stage-3
+The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
+`tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
+after Subtract the result is selected, so the frame now shows the stage-3
 oriented frame, four corner handles, the rotate handle and the Transform
-section; the baseline predates that UI. Re-shoot it deliberately in a separate
-`test(visual)` commit; `scene-csg-preview-desktop-en.png` and the other 14
-existing specs compared clean.
+section. In SURFACE_TEXTURES the deliberate re-shoot is the `soft`/Bridge set
+above (54 existing PNGs, `df2be5d1`); the complete list and final counts are in
+the SURFACE_TEXTURES tracker journal (§11). Never re-baseline a failing test
+without looking at the diff.
 
 Updating, only when the layout changed on purpose:
 
@@ -1020,7 +1044,8 @@ when no component code changed:
 | `archive.spec.ts` | `/archive`: archived sheets, restore, delete and trash purge; archive/trash cards reuse the dashboard `CharacterCard` view and `PartyCard`; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, clear archive, clear trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
 | `docs.spec.ts` | Public `/docs`: the root map, one long article (`/docs/architecture`) with sidebar, table of contents, code blocks and its own scroll container, and the `docs-back-to-top` button. The four PNG baselines (`docs-en.png`, `docs-architecture-en.png` in desktop and mobile) are rendered from `docs/*.md`, so a documentation edit can change them — update them in a separate `test(visual)` commit (see *Docs baselines* below) |
-| `scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | The transformed scene (9 tests, 15 new PNGs): group selection with the world frame/handles/rotate and neutral Transform fields, numeric Apply with reload, a single transformed shape, rotate with Shift 15°/undo/Reset, resize in world vs local axes, TV flat/skew/diorama, read-only mobile viewer/TV, and the tablet 340 px panel with Apply and the applied canvas; details and final counts are in the SCENE_TRANSFORM tracker journal |
+| `scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | The transformed scene (9 tests, 15 new PNGs): group selection with the world frame/handles/rotate and neutral Transform fields, numeric Apply with reload, a single transformed shape, rotate with Shift 15°/undo/Reset, resize in world vs local axes, TV flat/skew/diorama, read-only mobile viewer/TV, and the tablet 340 px panel with Apply and the applied canvas; the fixture stays `off` in SURFACE_TEXTURES; details and final counts are in the SCENE_TRANSFORM tracker journal |
+| `scene-texture.spec.ts`, `scene-texture.tablet.spec.ts` | Surface textures (6 tests, 14 new PNGs): TV flat Off/Soft/Strong after PATCH and reload, diorama Soft/Strong, skew Soft; the editor's Surface texture Select (enabled while the location locks the background), Strong save/reopen and unchanged tokens/labels/portals; mobile player screen and read-only viewer at Strong; tablet 340 px panel with the Select/hint inside, canvas Soft → Strong and TV flat; checks for `data-texture`, declared patterns and unique ids, world-coordinate pattern of matrix shapes, readable labels, no raw keys, no overflow and axe; details and final counts are in the SURFACE_TEXTURES tracker journal |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |
 | `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |
 | `maintenance.spec.ts` | Maintenance probe, the maintenance screen and the return to the app |
@@ -1164,9 +1189,8 @@ file fails the build, and so does a `src/` file nobody imports. Exceptions live
 in `scripts/quality/dead-code-allowlist.json` and must carry a `reason`; an
 entry that is no longer needed is itself an error. `test-only` exports are
 capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs` (currently
-180; 178 in use after SCENE_TRANSFORM stage 4): a new test seam must be a
-deliberate change (drop a production-dead export or raise the cap in the same
-commit).
+180; 178 in use after SURFACE_TEXTURES): a new test seam must be a deliberate
+change (drop a production-dead export or raise the cap in the same commit).
 
 The dependency and asset gates work the same way. `knip.jsonc` holds the
 dependency exceptions (a plugin loaded by `eslint-config-next`, type packages

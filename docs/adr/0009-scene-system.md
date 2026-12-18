@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75)
+- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -313,6 +313,59 @@ either source, or the display contract leaks back into the table.
     their ceilings. `polygon-clipping` remains only for the knife.
 
 
+17. **Surface textures in scene v9: procedural SVG patterns over the world grid
+    (amendment, D76).** A scene carries the required `texture: 'off' | 'soft' |
+    'strong'`; new, migrated and imported old scenes get `off`, and the author
+    enables Soft or Strong in the Scene properties panel. Why a scene field with
+    procedural patterns rather than raster tiles/biomes, SVG filters, a
+    per-device switch or auto-texturing from the background: rasters bring
+    assets, licences, weight, DPR/zoom drift and a new schema;
+    `feTurbulence`/`feDiffuseLighting` rasterise differently across browsers and
+    destabilise baselines; a local toggle would make the TV, GM-RUN and editor
+    disagree and break the author's intent; auto-texturing would change old maps
+    without consent. Procedural patterns keep one deterministic vector look on
+    every screen at any zoom, with no assets and no allowlist change (D1–D3,
+    D10). The engine (`surface-texture.ts`) is pure pattern data (no React,
+    filters, rasters, randomness or time); tiles are `userSpaceOnUse` at 40
+    px/cell (base grain 1×1, floor 2×2, water 3.5×1.8, hazard 0.8×0.8, decor
+    1×1.1, flat wall hatch 0.8×0.8, diorama top 1×1 with
+    `matrix(0.866 0.5 -0.866 0.5 0 0)` and sides 0.8×0.4 with ±30° skew), all
+    colours are derived from `SCENE_PALETTE`, and Soft/Strong only change
+    density and opacity. `scene-texture-defs.tsx` emits the `<pattern>`s with
+    per-instance ids (`useId`/`svgIdPart`); `paintFor` (`surface-paint.ts`)
+    swaps only the `fill` of closed textured surfaces. `off` adds no pattern or
+    `url(#…)`: it is the v8 markup plus `data-texture="off"`, so existing `off`
+    baselines stay identical (6/6 rich/arena flat/skew/diorama HTML baselines
+    matched after stripping the attribute). The scope is closed shapes of the
+    six roles except `door`, closed wall shapes (hatch), open path layers
+    (stroke only), the diorama base/floor/water/hazard/decor and the extruded
+    wall faces; labels, tokens, HP/turn rings, portals, ghost/cutaway,
+    selection and the D69 aura are never textured, and D68/D69 keep their
+    behaviour. For a primitive with a `matrix` the pattern fills the world path
+    in world coordinates and does not rotate or skew with the figure (D13): the
+    map's surface belongs to the grid, while the figure's geometry belongs to
+    the world layer. Flat/skew draw patterns in the map (under `SKEW_MATRIX`);
+    the diorama draws them on the ground and the wall faces. `scene-panel.tsx`
+    gains a `Select` (Off/Soft/Strong) that is a scene property — disabled only
+    by `readOnly`, not by `locationLocked`; the save body carries `texture` so a
+    Save cannot revert it. The TV, GM-RUN, player viewer and previews follow the
+    scene; `texture` travels in summaries, the player allowlist and the display
+    payload/`ETag` and never widens the allowlist; there is no local toggle and
+    the location overview is untextured. Versions: scene **v9**, portable
+    **5.7** (required `texture`; 5.0–5.6 → `off`; 5.7 without it →
+    `invalid_table`), API **1.14.0**, `data:upgrade` target **9** (v8→v9 adds
+    `texture: 'off'`; v9 no-op; v10+ untouched); strict PATCH v9 only (v8 →
+    `400`), lazy v8→v9. Verified by the engine/renderer/UI/fixture unit suites,
+    data-upgrade/portable/OpenAPI suites, the `scene-texture` visual scenario
+    on desktop/mobile/tablet and the re-shot `soft` fixtures (arena, occlusion,
+    the five visual-seed scenes, Bridge island). Known limits: patterns repeat
+    on large maps; no raster/biome/battlemap, per-primitive
+    `texture`/`textureScale`, physical scale, local override, contour-hole
+    helper or overview textures; `surface-texture.ts` 688/800 and
+    `scene-svg-texture.test.ts` 398/400; `texturePatterns` `prefix` is unused;
+    a flat map declares a `-tex-wall` hatch even with no closed walls.
+
+
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
@@ -322,6 +375,11 @@ either source, or the display contract leaks back into the table.
   are the same on both (D64). A new token field is added in the model, the
   render model and the adapters, and both renderers/visual specs catch a
   regression once.
+- Surface textures stay a pure presentation of the render model: the scene
+  stores one mode, the display payload and player summary carry it, and the
+  renderers own the patterns. A new pattern surface is added in
+  `surface-texture.ts` and the defs, not in the persistence, the allowlist or
+  the scene parser; `off` remains the v8 look.
 - The table and the public screen can change independently as long as the
   render model and the structural adapter inputs stay compatible.
 - The engine's pure layers are unit-testable without the table; the scene
