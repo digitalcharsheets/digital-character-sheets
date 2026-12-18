@@ -54,7 +54,7 @@ import { ScenePortalsPanel, type ScenePortalTarget } from './portals-panel';
 /**
  * ─── LANDMARK: SCENE SETTINGS PANEL ──────────────────────────────────────
  * Вкладка «Scene»: имя, сетка, фон, видимость для игроков и действия над
- * сценой (показать на экране, удалить). Сетка проверяется клэмпом, чтобы
+ * сценой (показать в эфире, удалить). Сетка проверяется клэмпом, чтобы
  * уменьшение не оставило токены за краем. У сцены в локации размер клетки и
  * фон принадлежат локации: поля заблокированы с подсказкой, где их менять,
  * иначе сцена разошлась бы со своей локацией.
@@ -121,7 +121,9 @@ export function SceneSettingsPanel({
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('scenes.sceneSection')}</h3>
           {active ? (
-            <Badge variant="success">{t('scenes.onScreen')}</Badge>
+            <Badge variant="success" data-testid="scene-panel-on-air">
+              {t('scenes.onAir')}
+            </Badge>
           ) : null}
         </div>
         <div className="mt-2 space-y-2">
@@ -300,7 +302,7 @@ export function SceneSettingsPanel({
               disabled={readOnly || active}
               onClick={onShowActive}
             >
-              {t('scenes.showOnScreen')}
+              {t('scenes.showOnAir')}
             </Button>
             <Button
               type="button"

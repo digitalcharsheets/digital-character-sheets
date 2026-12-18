@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
  * ─── LANDMARK: GM RUN SCENES ──────────────────────────────────────────────
  * Список сцен стола для контекста и ручного перехода: глава → локация → сцена
  * (одиночные сцены — под главой, сцены без главы — в конце). Активная сцена
- * помечена текстом «На экране», текущая — подсветкой и `aria-current`.
+ * помечена зелёной точкой, текущая — подсветкой и `aria-current`; текстового
+ * бейджа «В эфире» в списке нет — статус показан один раз в шапке ведения.
  *
  * Два вида одной разметки: боковая колонка на десктопе и горизонтальная
  * полоса над картой на планшете, где место дороже. На телефоне список не
@@ -130,11 +131,6 @@ export function GmRunScenes({
                     )}
                   />
                   <span className="min-w-0 truncate">{scene.name}</span>
-                  {active ? (
-                    <span className="bg-success-soft text-success-soft-foreground shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
-                      {t('scenes.onScreen')}
-                    </span>
-                  ) : null}
                 </button>
               );
             })}
@@ -193,11 +189,6 @@ export function GmRunScenes({
                       <span className="min-w-0 flex-1 truncate">
                         {scene.name}
                       </span>
-                      {active ? (
-                        <span className="text-success-soft-foreground bg-success-soft shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
-                          {t('scenes.onScreen')}
-                        </span>
-                      ) : null}
                     </button>
                   </li>
                 );

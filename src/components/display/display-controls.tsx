@@ -17,7 +17,6 @@ import {
 import { useTheme } from 'next-themes';
 
 import type { OcclusionMode } from '@/components/scene/use-occlusion-mode';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { surfaceSwatch } from '@/lib/scene';
@@ -93,13 +92,14 @@ export function DisplayControls({
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* Все органы управления — один размер 32×32: язык, группа тем
-          (внешняя рамка с внутренними 28) и полный экран. Иконки 16 px. */}
+      {/* Все органы управления — один стандарт: одиночные кнопки outline
+          icon-md 32×32 в общей рамке border-border, группы тем и видов —
+          внешняя рамка h-8 с внутренними icon-sm 28×28; иконки 16 px. */}
       <Button
         type="button"
         variant="outline"
         size="icon-md"
-        className="shrink-0 text-xs font-bold"
+        className="border-border shrink-0 rounded-md text-xs font-bold"
         onClick={() => setLanguage(language === 'en' ? 'ru' : 'en')}
         aria-label={t('display.language')}
       >
@@ -125,10 +125,19 @@ export function DisplayControls({
         ))}
       </div>
       {canChooseView && onSelectView ? (
-        <div className="flex shrink-0 items-center gap-1">
+        // Пояснение о блокировке живёт в title/aria, а не видимым текстом:
+        // бейдж «Выбрано мастером» дублировал бы и без того очевидное
+        // состояние disabled-кнопок.
+        <div
+          className="flex shrink-0 items-center gap-1"
+          data-testid={overridden ? 'display-view-by-gm' : undefined}
+          data-overridden={overridden ? 'true' : undefined}
+          title={overridden ? t('display.viewByGmHint') : undefined}
+        >
           <div
             role="group"
             aria-label={t('display.view')}
+            title={overridden ? t('display.viewByGmHint') : undefined}
             className="border-border flex h-8 shrink-0 items-center gap-0.5 rounded-md border p-0.5"
             data-testid="display-view-group"
           >
@@ -139,8 +148,12 @@ export function DisplayControls({
                 variant={viewMode === id ? 'secondary' : 'ghost'}
                 size="icon-sm"
                 aria-pressed={viewMode === id}
-                aria-label={t(label)}
-                title={t(label)}
+                aria-label={
+                  overridden
+                    ? `${t(label)} — ${t('display.viewByGmHint')}`
+                    : t(label)
+                }
+                title={overridden ? t('display.viewByGm') : t(label)}
                 disabled={overridden}
                 onClick={() => onSelectView(id)}
                 data-testid={`display-view-${id}`}
@@ -149,27 +162,23 @@ export function DisplayControls({
               </Button>
             ))}
           </div>
-          {overridden ? (
-            <Badge
-              variant="outline"
-              className="hidden text-[10px] sm:inline-flex"
-              data-testid="display-view-by-gm"
-            >
-              {t('display.viewByGm')}
-            </Badge>
-          ) : null}
         </div>
       ) : null}
       {canChooseView && onToggleOcclusion ? (
         // Рентген-режим — настройка ТВ, как и группа видов: на планшете и
         // телефоне диорамы нет, поэтому кнопка там не нужна. Иконка и
         // aria-pressed показывают, включён ли тактический срез (Eye) или
-        // кинематографичный режим без срезов (EyeOff).
+        // кинематографичный режим без срезов (EyeOff). Рамка остаётся
+        // одинаковой в обоих режимах, активный лишь заливается фоном.
         <Button
           type="button"
-          variant={occlusionMode === 'cinematic' ? 'secondary' : 'outline'}
+          variant="outline"
           size="icon-md"
-          className="shrink-0"
+          className={cn(
+            'border-border shrink-0 rounded-md',
+            occlusionMode === 'cinematic' &&
+              'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+          )}
           aria-pressed={occlusionMode === 'cinematic'}
           aria-label={t('display.occlusionToggle')}
           title={t(
@@ -191,7 +200,7 @@ export function DisplayControls({
         type="button"
         variant="outline"
         size="icon-md"
-        className="shrink-0"
+        className="border-border shrink-0 rounded-md"
         onClick={() => void toggleFullscreen()}
         aria-label={
           fullscreen ? t('display.exitFullscreen') : t('display.fullscreen')

@@ -97,3 +97,29 @@ describe('GmRunHeader: переключатель режима перекрыт�
     expect(screen.queryByTestId('gm-run-occlusion-toggle')).toBeNull();
   });
 });
+
+describe('GmRunHeader: статус эфира', () => {
+  it('активная сцена: один бейдж «В эфире: name» в шапке', () => {
+    renderHeader({ isActive: true });
+    expect(screen.getByTestId('gm-run-on-tv').textContent).toContain(
+      'scenes.onAirNamed',
+    );
+    expect(screen.queryByTestId('gm-run-off-tv')).toBeNull();
+    expect(screen.queryByTestId('gm-run-activate')).toBeNull();
+    expect(screen.queryByText('scenes.onScreen')).toBeNull();
+    expect(screen.queryByText('scenes.onAir')).toBeNull();
+  });
+
+  it('неактивная: «Не в эфире» и кнопка «Показать в эфире»', () => {
+    renderHeader({ isActive: false });
+    expect(screen.getByTestId('gm-run-off-tv').textContent).toBe(
+      'scenes.notOnAir',
+    );
+    expect(screen.getByTestId('gm-run-activate').textContent).toContain(
+      'scenes.showOnAir',
+    );
+    expect(screen.queryByTestId('gm-run-on-tv')).toBeNull();
+    expect(screen.queryByText('scenes.notOnTv')).toBeNull();
+    expect(screen.queryByText('scenes.showOnScreen')).toBeNull();
+  });
+});

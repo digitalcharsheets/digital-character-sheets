@@ -283,32 +283,38 @@ export function ScenesLibrary({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Один индикатор «В эфире» на всю библиотеку: он живёт в строке
+              счётчика, а не отдельной плашкой, чтобы не дублировать статус
+              на каждой карточке. */}
           <span
-            data-testid="library-on-tv"
-            className="border-border bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
-          >
-            <span
-              aria-hidden
-              className={
-                activeScene
-                  ? 'bg-success h-2 w-2 shrink-0 rounded-full'
-                  : 'bg-muted-foreground/50 h-2 w-2 shrink-0 rounded-full'
-              }
-            />
-            <span className="truncate">
-              {activeScene
-                ? t('scenes.onTvNamed', { name: activeScene.name })
-                : t('scenes.notOnTv')}
-            </span>
-          </span>
-          <span
-            className="text-muted-foreground text-xs tabular-nums"
+            className="text-muted-foreground inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums"
             title={t('scenes.limitHint', {
               limit: SCENE_LIMITS.scenesPerParty,
             })}
             data-testid="library-scene-count"
           >
-            {list.scenes.length} / {SCENE_LIMITS.scenesPerParty}
+            <span
+              data-testid="library-on-tv"
+              className="text-foreground inline-flex min-w-0 items-center gap-1.5 font-medium"
+            >
+              <span
+                aria-hidden
+                className={
+                  activeScene
+                    ? 'bg-success h-2 w-2 shrink-0 rounded-full'
+                    : 'border-muted-foreground/60 h-2 w-2 shrink-0 rounded-full border'
+                }
+              />
+              <span className="truncate">
+                {activeScene
+                  ? t('scenes.onAirNamed', { name: activeScene.name })
+                  : t('scenes.notOnAir')}
+              </span>
+            </span>
+            <span aria-hidden>·</span>
+            <span className="shrink-0">
+              {list.scenes.length} / {SCENE_LIMITS.scenesPerParty}
+            </span>
           </span>
         </div>
       </div>

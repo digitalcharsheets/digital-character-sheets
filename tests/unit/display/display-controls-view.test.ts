@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DisplayControls } from '@/components/display/display-controls';
@@ -39,6 +45,7 @@ describe('DisplayControls: выбор вида карты', () => {
   it('на планшете/телефоне группы видов нет', () => {
     render(wrap({ viewMode: 'flat', canChooseView: false }));
     expect(screen.queryByTestId('display-view-group')).toBeNull();
+    expect(screen.queryByTestId('display-view-by-gm')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Screen language' }),
     ).toBeTruthy();
@@ -123,7 +130,7 @@ describe('DisplayControls: выбор вида карты', () => {
     expect(screen.queryByTestId('display-occlusion-toggle')).toBeNull();
   });
 
-  it('переопределение ГМ блокирует кнопки и показывает отметку', () => {
+  it('переопределение ГМ блокирует кнопки и объясняет блокировку подсказкой', () => {
     render(
       wrap({
         viewMode: 'flat',
@@ -132,14 +139,79 @@ describe('DisplayControls: выбор вида карты', () => {
         onSelectView: vi.fn(),
       }),
     );
-    expect(screen.getByTestId('display-view-by-gm').textContent).toBe(
-      'Chosen by the GM',
+    const wrapper = screen.getByTestId('display-view-by-gm');
+    expect(wrapper.getAttribute('data-overridden')).toBe('true');
+    expect(wrapper.getAttribute('title')).toBe(
+      'View selected by the GM — switching is locked',
     );
+    // Видимого бейджа «Chosen by the GM» и полного пояснения в тексте нет:
+    // подсказка живёт только в title/aria.
+    expect(wrapper.textContent).not.toContain('Chosen by the GM');
+    expect(wrapper.textContent).not.toContain('View selected by the GM');
     for (const mode of ['flat', 'skew', 'diorama']) {
-      expect(
-        (screen.getByTestId(`display-view-${mode}`) as HTMLButtonElement)
-          .disabled,
-      ).toBe(true);
+      const button = screen.getByTestId(
+        `display-view-${mode}`,
+      ) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('title')).toBe('Chosen by the GM');
+      expect(button.getAttribute('aria-label')).toContain(
+        'View selected by the GM — switching is locked',
+      );
+    }
+  });
+
+  it('без переопределения обёртки-подсказки нет, кнопки видов активны', () => {
+    render(
+      wrap({
+        viewMode: 'flat',
+        canChooseView: true,
+        overridden: false,
+        onSelectView: vi.fn(),
+      }),
+    );
+    expect(screen.queryByTestId('display-view-by-gm')).toBeNull();
+    expect(screen.getByTestId('display-view-group')).toBeTruthy();
+    const flat = screen.getByTestId('display-view-flat');
+    expect(flat).toBeEnabled();
+    expect(flat.getAttribute('title')).toBe('Flat map');
+    expect(flat.getAttribute('aria-label')).toBe('Flat map');
+  });
+
+  it('ТВ-угол: одиночные кнопки и группы в одном стандарте обводки', () => {
+    render(
+      wrap({
+        viewMode: 'flat',
+        canChooseView: true,
+        onSelectView: vi.fn(),
+        occlusionMode: 'cinematic',
+        onToggleOcclusion: vi.fn(),
+      }),
+    );
+    const singles = [
+      screen.getByRole('button', { name: 'Screen language' }),
+      screen.getByTestId('display-occlusion-toggle'),
+      screen.getByRole('button', { name: 'Fullscreen' }),
+    ];
+    for (const button of singles) {
+      // Рамка остаётся и у включённого рентгена: активный только заливается.
+      expect(button.className).toContain('h-8');
+      expect(button.className).toContain('w-8');
+      expect(button.className).toContain('rounded-md');
+      expect(button.className).toContain('border-border');
+    }
+    for (const name of ['Screen theme', 'Screen view']) {
+      const group = screen.getByRole('group', { name });
+      expect(group.className).toContain('h-8');
+      expect(group.className).toContain('rounded-md');
+      expect(group.className).toContain('border');
+      expect(group.className).toContain('p-0.5');
+      for (const button of within(group).getAllByRole('button')) {
+        expect(button.className).toContain('h-7');
+        expect(button.className).toContain('w-7');
+        const icon = button.querySelector('svg');
+        expect(icon?.getAttribute('class')).toContain('h-4');
+        expect(icon?.getAttribute('class')).toContain('w-4');
+      }
     }
   });
 });

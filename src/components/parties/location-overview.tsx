@@ -50,8 +50,10 @@ interface PendingPortalMove {
  * Обзор локации для мастера: единая read-only карта на фиксированном холсте
  * (48×32 / 72×48) с токенами, HP и маркером скрытых, список сцен, выбранная
  * сцена с явной кнопкой «Показать» и переходы. Клик по плитке только
- * выбирает сцену; на ТВ её включает кнопка «Показать» (в строке и в панели
- * выбранной сцены), а активная сцена отмечена на карте бейджем.
+ * выбирает сцену; в эфир её включает кнопка «Показать» (в строке и в панели
+ * выбранной сцены), а активная сцена отмечена на карте кольцом и
+ * `aria-current`; статус стола показан один раз — в шапке секции «Сцены в
+ * локации».
  *
  * В режиме расстановки плитки перетаскиваются с магнитом к краям соседей и
  * холста, наложение подсвечивается красным и не сохраняется; доступны
@@ -338,23 +340,6 @@ export function LocationOverview({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            data-testid="overview-on-tv"
-            className="border-border bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'h-2 w-2 shrink-0 rounded-full',
-                activeScene ? 'bg-success' : 'bg-muted-foreground/50',
-              )}
-            />
-            <span className="truncate">
-              {activeScene
-                ? t('scenes.onTvNamed', { name: activeScene.name })
-                : t('scenes.notOnTv')}
-            </span>
-          </span>
           {canEdit ? (
             <>
               <Button
@@ -518,7 +503,7 @@ export function LocationOverview({
           </div>
 
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-1">
               <h3 className="text-sm font-semibold">
                 {t('scenes.locationScenes')}
               </h3>
@@ -529,6 +514,27 @@ export function LocationOverview({
                   rows,
                 })}
               </p>
+              {/* Единственный статус эфира в обзоре: плитка, строка и панель
+                  выбранной сцены отмечают активную только кольцом/фоном. */}
+              <span
+                data-testid="overview-on-tv"
+                className="border-border bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'h-2 w-2 shrink-0 rounded-full',
+                    activeScene
+                      ? 'bg-success'
+                      : 'border-muted-foreground/60 border',
+                  )}
+                />
+                <span className="truncate">
+                  {activeScene
+                    ? t('scenes.onAirNamed', { name: activeScene.name })
+                    : t('scenes.notOnAir')}
+                </span>
+              </span>
             </div>
             {canEdit ? (
               <div className="flex flex-wrap items-center gap-1.5">

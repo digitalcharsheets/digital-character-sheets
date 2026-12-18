@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 
+import { ChevronLeft } from 'lucide-react';
+
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
@@ -150,7 +152,6 @@ export function SceneEditor({
   // Редактор и просмотрщик читают тот же локальный режим устройства, что ТВ
   // и игрок: отдельной кнопки в редакторе нет, по умолчанию он тактический.
   const { mode: occlusionMode } = useOcclusionMode();
-
   const library = useSceneLibrary({
     partyId,
     readOnly,
@@ -160,7 +161,6 @@ export function SceneEditor({
     reorderScenes,
   });
   const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
-
   // Глубокий вход в редактор: `?tab=scenes&scene=<id>` открывает нужную сцену
   // (например, из экрана ведения). Адрес чистим сразу после открытия, чтобы
   // закрытие редактора и F5 не открывали его заново; неизвестный id просто
@@ -204,7 +204,6 @@ export function SceneEditor({
   });
   // Просмотрщик держит на onClose эффект фокуса/overflow: ссылка стабильна.
   const closeViewer = useCallback(() => closeSceneViewer(), [closeSceneViewer]);
-
   if (listError) {
     return (
       <Alert variant="destructive">
@@ -217,7 +216,6 @@ export function SceneEditor({
       </Alert>
     );
   }
-
   if (list === null) {
     return (
       <div className="space-y-3" data-testid="scene-editor-loading">
@@ -405,10 +403,12 @@ export function SceneEditor({
             type="button"
             variant="ghost"
             size="sm"
+            className="-ml-2"
             onClick={() => void backToGallery()}
             data-testid="scene-editor-back"
           >
-            ← {t('scenes.backToScenes')}
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+            {t('scenes.backToScenes')}
           </Button>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">

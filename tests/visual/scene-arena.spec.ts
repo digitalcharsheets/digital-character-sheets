@@ -360,7 +360,7 @@ test.describe('сложная арена «Sunken arena»', () => {
         .filter({ hasText: ARENA_EXPECTED.sceneName });
       await expect(card, 'карточка арены в галерее').toHaveCount(1);
       await expect(page.getByTestId('library-on-tv')).toContainText(
-        ARENA_EXPECTED.sceneName,
+        `Live: ${ARENA_EXPECTED.sceneName}`,
       );
       await expect(
         card.getByTestId('scene-gallery-activate'),

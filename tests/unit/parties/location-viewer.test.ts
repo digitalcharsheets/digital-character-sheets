@@ -13,7 +13,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationViewer } from '@/components/parties/location-viewer';
 import type { SceneSummaryView } from '@/lib/scene';
 
-import { location as makeLocation } from '@tests/support/layout-fixtures';
+import {
+  location as makeLocation,
+  sceneSummary as makeSceneSummary,
+} from '@tests/support/layout-fixtures';
 
 const { fetchSceneRecord } = vi.hoisted(() => ({ fetchSceneRecord: vi.fn() }));
 
@@ -80,21 +83,10 @@ vi.mock('@/components/parties/location-map', async () => {
   };
 });
 
-const sceneSummary: SceneSummaryView = {
+const sceneSummary: SceneSummaryView = makeSceneSummary({
   id: 'sc_hall',
   name: 'Hall of the drowned',
-  grid: { cols: 16, rows: 10, unit: 'ft', size: 5 },
-  background: 'stone-dark',
-  texture: 'off',
-  rev: 1,
-  createdAt: '2026-12-11T00:00:00.000Z',
-  updatedAt: '2026-12-11T00:00:00.000Z',
-  primitiveCount: 0,
-  tokenCount: 0,
-  visibleTokenCount: 0,
-  active: false,
-  visibleToPlayers: true,
-};
+});
 
 const location = makeLocation({
   id: 'loc_AAAAAAAAAA',
@@ -179,6 +171,23 @@ describe('LocationViewer', () => {
     expect(onOpenOverview).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('location-viewer-close'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('показывает статус эфира одним индикатором в шапке', () => {
+    renderViewer();
+    const live = screen.getByTestId('location-viewer-on-tv');
+    expect(live.textContent).toBe('scenes.onAirNamed:Hall of the drowned');
+    expect(screen.getAllByTestId('location-viewer-on-tv')).toHaveLength(1);
+    // Бейджей на плитке/строке/панели больше нет: статус только в шапке.
+    expect(screen.queryByTestId('location-row-on-tv')).toBeNull();
+    expect(screen.queryByTestId('location-selected-on-tv')).toBeNull();
+    expect(screen.queryByTestId('location-on-tv')).toBeNull();
+
+    cleanup();
+    renderViewer({ activeSceneId: null });
+    expect(screen.getByTestId('location-viewer-on-tv').textContent).toBe(
+      'scenes.notOnAir',
+    );
   });
 
   it('загружает переходы только сцен локации и показывает их без drag', async () => {

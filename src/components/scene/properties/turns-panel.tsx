@@ -125,7 +125,7 @@ export function SceneTurnsPanel({
               disabled={readOnly}
               onClick={onShowActive}
             >
-              {t('scenes.showOnScreen')}
+              {t('scenes.showOnAir')}
             </Button>
           ) : null}
         </div>

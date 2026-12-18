@@ -139,14 +139,26 @@ export function GmRunHeader({
             <Badge
               variant="success"
               data-testid="gm-run-on-tv"
-              className="hidden shrink-0 sm:inline-flex"
+              className="hidden shrink-0 gap-1.5 sm:inline-flex"
             >
-              {t('scenes.onScreen')}
+              <span
+                aria-hidden
+                className="bg-success h-1.5 w-1.5 shrink-0 rounded-full"
+              />
+              {t('scenes.onAirNamed', { name: scene.name })}
             </Badge>
           ) : (
             <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
-              <Badge variant="warning" data-testid="gm-run-off-tv">
-                {t('scenes.notOnTv')}
+              <Badge
+                variant="warning"
+                data-testid="gm-run-off-tv"
+                className="gap-1.5"
+              >
+                <span
+                  aria-hidden
+                  className="border-warning h-1.5 w-1.5 shrink-0 rounded-full border"
+                />
+                {t('scenes.notOnAir')}
               </Badge>
               <Button
                 type="button"
@@ -157,7 +169,7 @@ export function GmRunHeader({
                 className="px-2 text-xs"
               >
                 <MonitorPlay aria-hidden className="h-3.5 w-3.5" />
-                {t('scenes.showOnScreen')}
+                {t('scenes.showOnAir')}
               </Button>
             </div>
           )

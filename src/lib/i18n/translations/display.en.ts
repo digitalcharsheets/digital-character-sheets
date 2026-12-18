@@ -40,6 +40,7 @@ export const enDisplay = {
   'display.viewDiorama': 'Diorama',
   'display.viewSkew': 'Skew',
   'display.viewByGm': 'Chosen by the GM',
+  'display.viewByGmHint': 'View selected by the GM — switching is locked',
   'display.viewFlat': 'Flat map',
   'display.occlusionTactical': 'Tactical',
   'display.occlusionCinematic': 'Cinematic',

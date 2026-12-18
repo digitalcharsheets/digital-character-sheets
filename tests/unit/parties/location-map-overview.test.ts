@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocationOverview } from '@/components/parties/location-overview';
 import type { SceneLibraryController } from '@/components/parties/use-scene-library';
-import type { ScenePortal, SceneSummaryView } from '@/lib/scene';
+import type { ScenePortal } from '@/lib/scene';
 
 import {
   chapter as makeChapter,
   location as makeLocation,
+  sceneSummary,
 } from '@tests/support/layout-fixtures';
 
 /**
@@ -30,7 +31,11 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@/context/language-context', () => ({
-  useTranslation: () => ({ language: 'en', t: (key: string) => key }),
+  useTranslation: () => ({
+    language: 'en',
+    t: (key: string, vars?: Record<string, unknown>) =>
+      vars?.name ? `${key}:${String(vars.name)}` : key,
+  }),
 }));
 
 vi.mock('@/components/parties/use-location-portals', () => ({
@@ -104,28 +109,13 @@ vi.mock('@/components/parties/place-scene-dialog', () => ({
   PlaceSceneDialog: () => null,
 }));
 
-const HALL: SceneSummaryView = {
-  id: 'sc_hall',
-  name: 'Hall',
-  grid: { cols: 16, rows: 10, unit: 'ft', size: 5 },
-  background: 'stone-dark',
-  texture: 'off',
-  rev: 1,
-  createdAt: '2026-12-17T00:00:00.000Z',
-  updatedAt: '2026-12-17T00:00:00.000Z',
-  primitiveCount: 0,
-  tokenCount: 0,
-  visibleTokenCount: 0,
-  active: false,
-  visibleToPlayers: true,
-};
-
-const EAST: SceneSummaryView = {
+const HALL = sceneSummary({ id: 'sc_hall', name: 'Hall' });
+const EAST = sceneSummary({
   ...HALL,
   id: 'sc_east',
   name: 'East chamber',
   grid: { cols: 12, rows: 8, unit: 'ft', size: 5 },
-};
+});
 
 const PORTAL: ScenePortal = {
   id: 'po_1',
@@ -145,6 +135,7 @@ function renderOverview(
     saveScenePortals?: SavePortals;
     reportError?: (error: unknown, context?: unknown) => { key: string };
     readOnly?: boolean;
+    activeSceneId?: string | null;
   } = {},
 ) {
   const saveScenePortals =
@@ -164,7 +155,7 @@ function renderOverview(
         scenes: [HALL, EAST],
         chapters: [],
         locations: [],
-        activeSceneId: null,
+        activeSceneId: overrides.activeSceneId ?? null,
         scenesRev: 1,
       },
       location: makeLocation({
@@ -320,5 +311,29 @@ describe('перенос портала в обзоре', () => {
     first.unmount();
     renderOverview({ readOnly: true });
     expect(screen.queryByTestId('location-link-doors')).toBeNull();
+  });
+
+  it('индикатор эфира один и живёт в секции «Сцены в локации»', () => {
+    const view = renderOverview({ activeSceneId: 'sc_hall' });
+    const indicators = screen.getAllByTestId('overview-on-tv');
+    expect(indicators).toHaveLength(1);
+    const indicator = indicators[0];
+    expect(indicator.textContent).toBe('scenes.onAirNamed:Hall');
+    // Не в шапке локации, а рядом с заголовком секции списка сцен.
+    expect(indicator.closest('aside')).not.toBeNull();
+    expect(screen.getByTestId('location-title').closest('aside')).toBeNull();
+    const heading = screen.getByRole('heading', {
+      name: 'scenes.locationScenes',
+    });
+    expect(heading.parentElement?.contains(indicator)).toBe(true);
+    // Старых бейджей и подписей «На ТВ» в обзоре нет.
+    expect(screen.queryByTestId('location-on-tv')).toBeNull();
+    expect(screen.queryByText('scenes.onTv')).toBeNull();
+    view.unmount();
+
+    renderOverview({ activeSceneId: null });
+    expect(screen.getByTestId('overview-on-tv').textContent).toBe(
+      'scenes.notOnAir',
+    );
   });
 });

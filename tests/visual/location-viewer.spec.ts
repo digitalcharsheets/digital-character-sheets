@@ -65,6 +65,10 @@ test.describe('просмотр локации', () => {
       await expect(viewer.getByTestId('location-viewer-title')).toHaveText(
         'Flooded crypt',
       );
+      // Статус эфира в read-only просмотре — один индикатор в шапке.
+      await expect(viewer.getByTestId('location-viewer-on-tv')).toContainText(
+        'Live: Bridge over the canyon',
+      );
       const meta = viewer.getByTestId('location-viewer-meta');
       await expect(meta).toContainText('Scenes: 3 · 48×32 cells');
       await expect(meta).toContainText(
@@ -232,17 +236,26 @@ test.describe('просмотр локации', () => {
       );
       const map = viewer.getByTestId('location-map');
       await expect(map.getByTestId('location-map-tile')).toHaveCount(2);
-      // Hall — активная сцена стола: бейдж «On TV» и кольцо на плитке.
+      // Hall — активная сцена стола: статус в шапке, плитка — зелёным кольцом
+      // и aria-current, без текстового бейджа.
+      await expect(viewer.getByTestId('location-viewer-on-tv')).toContainText(
+        'Live: Hall',
+      );
       await expect(
         map.locator(
           `[data-testid="location-map-tile-wrap"][data-scene-id="${hallId}"]`,
         ),
-      ).toContainText('On TV');
+      ).not.toContainText('Live');
       await expect(
         viewer.locator(
           `[data-testid="location-map-tile"][data-scene-id="${hallId}"]`,
         ),
       ).toHaveAttribute('data-active', 'true');
+      await expect(
+        viewer.locator(
+          `[data-testid="location-map-tile"][data-scene-id="${hallId}"]`,
+        ),
+      ).toHaveAttribute('aria-current', 'true');
       await expect(
         viewer.locator(
           `[data-testid="location-map-tile"][data-scene-id="${eastId}"]`,

@@ -112,6 +112,16 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      // Возврат — единая иконка ChevronLeft, как в обзоре локации; сырой
+      // стрелки в кнопке нет.
+      const back = page.getByTestId('scene-editor-back');
+      await expect(back).toBeVisible();
+      await expect(back).toContainText('Back to scenes');
+      await expect(back).not.toContainText('←');
+      await expect(back.locator('svg.lucide-chevron-left')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
       // Тулбар: секции инструментов и динамическая вторая строка. В «Выборе»
       // это действия выделения, а не поверхности.
       await expect(page.getByTestId('scene-toolbar-context')).toBeVisible();

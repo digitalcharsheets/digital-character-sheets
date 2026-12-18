@@ -49,9 +49,12 @@ test.describe('обзор локации', () => {
       const eastTile = tile(eastId);
 
       // Первая созданная сцена (Hall) уже активна; клик по East только
-      // выбирает сцену и НЕ включает ТВ.
-      await expect(hall.getByTestId('location-row-on-tv')).toBeVisible();
+      // выбирает сцену и НЕ включает эфир.
+      await expect(hall).toHaveAttribute('aria-current', 'true');
       await expect(hallTile).toHaveAttribute('data-active', 'true');
+      await expect(page.getByTestId('overview-on-tv')).toContainText(
+        'Live: Hall',
+      );
       await eastTile.click();
       await expect(page.getByTestId('location-selected-name')).toHaveText(
         'East chamber',
@@ -59,21 +62,30 @@ test.describe('обзор локации', () => {
       await expect(eastTile).toHaveAttribute('data-selected', 'true');
       await expect(east).toHaveAttribute('data-selected', 'true');
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: Hall',
+        'Live: Hall',
       );
-      await expect(hall.getByTestId('location-row-on-tv')).toBeVisible();
+      await expect(page.getByTestId('overview-on-tv')).toHaveCount(1);
+      await expect(hall).toHaveAttribute('aria-current', 'true');
+      await expect(east).not.toHaveAttribute('aria-current', 'true');
       await expect(eastTile).not.toHaveAttribute('data-active', 'true');
 
-      // Явная кнопка «Показать» в панели выбранной сцены переключает ТВ.
+      // Явная кнопка «Показать» в панели выбранной сцены переключает эфир.
       await page.getByTestId('location-selected-show').click();
-      await expect(east.getByTestId('location-row-on-tv')).toBeVisible();
+      await expect(east).toHaveAttribute('aria-current', 'true');
       await expect(eastTile).toHaveAttribute('data-active', 'true');
       await expect(hallTile).not.toHaveAttribute('data-active', 'true');
-      await expect(hall.getByTestId('location-row-on-tv')).toHaveCount(0);
+      await expect(hall).not.toHaveAttribute('aria-current', 'true');
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: East chamber',
+        'Live: East chamber',
       );
-      await expect(page.getByTestId('location-selected-on-tv')).toBeVisible();
+      // У активной сцены кнопки «Показать» в панели и строке нет.
+      await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
+      await expect(page.getByTestId('location-selected-scene')).toHaveAttribute(
+        'data-active',
+        'true',
+      );
+      await expect(east.getByTestId('location-show')).toHaveCount(0);
+      await expect(hall.getByTestId('location-show')).toBeVisible();
 
       // Клик по Hall меняет только выбор; кнопка «Показать» в строке — явная.
       await hallTile.click();
@@ -81,18 +93,28 @@ test.describe('обзор локации', () => {
         'Hall',
       );
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: East chamber',
+        'Live: East chamber',
       );
+      await expect(
+        page.getByTestId('location-selected-scene'),
+      ).not.toHaveAttribute('data-active', 'true');
       await hall.getByTestId('location-show').click();
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: Hall',
+        'Live: Hall',
       );
       await expect(hallTile).toHaveAttribute('data-active', 'true');
+      await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
+      await expect(page.getByTestId('location-selected-scene')).toHaveAttribute(
+        'data-active',
+        'true',
+      );
 
-      // Активная сцена отражена в библиотеке.
+      // Активная сцена отражена в библиотеке одним индикатором у счётчика.
       await page.getByTestId('location-back').click();
       await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await expect(page.getByTestId('location-on-tv')).toContainText('Hall');
+      await expect(page.getByTestId('library-on-tv')).toContainText(
+        'Live: Hall',
+      );
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
 

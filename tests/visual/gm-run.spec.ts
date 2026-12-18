@@ -71,7 +71,9 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-context')).toContainText(
         'Chapter 1',
       );
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText('On screen');
+      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
+        'Live: Hall of the drowned',
+      );
       await expect(page.getByTestId('gm-run-tv-status')).toHaveAttribute(
         'data-state',
         'live',
@@ -467,7 +469,9 @@ test.describe('экран ведения', () => {
       await expect(corridorItem).toHaveAttribute('data-active', 'true');
       await expect(corridorItem).toHaveAttribute('aria-current', 'true');
       await expect(hallItem).toHaveAttribute('data-active', 'false');
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText('On screen');
+      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
+        'Live: Collapsed corridor',
+      );
       await expect
         .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
           message: 'активная сцена не переключилась на коридор',
@@ -887,7 +891,9 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Hall of the drowned',
       );
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText('On screen');
+      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
+        'Live: Hall of the drowned',
+      );
       await expect
         .poll(async () => (await runSceneList(page, partyId)).activeSceneId)
         .toBe(hallId);
@@ -953,8 +959,25 @@ test.describe('экран ведения', () => {
         'flat',
       );
       await expect(tv.getByTestId('display-view-flat')).toBeDisabled();
-      await expect(tv.getByTestId('display-view-by-gm')).toContainText(
+      // Видимого бейджа «Chosen by the GM» нет: только обёртка с признаком
+      // переопределения и подсказка в title/aria.
+      const viewByGm = tv.getByTestId('display-view-by-gm');
+      await expect(viewByGm).toHaveAttribute('data-overridden', 'true');
+      await expect(viewByGm).toHaveAttribute(
+        'title',
+        'View selected by the GM — switching is locked',
+      );
+      await expect(viewByGm).not.toContainText('Chosen by the GM');
+      await expect(viewByGm).not.toContainText(
+        'View selected by the GM — switching is locked',
+      );
+      await expect(tv.getByTestId('display-view-flat')).toHaveAttribute(
+        'title',
         'Chosen by the GM',
+      );
+      await expect(tv.getByTestId('display-view-flat')).toHaveAttribute(
+        'aria-label',
+        'Flat map — View selected by the GM — switching is locked',
       );
 
       // ГМ переопределяет на скос и на диораму в любой момент.

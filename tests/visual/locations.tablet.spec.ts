@@ -82,14 +82,19 @@ test.describe('библиотека и обзор локации (планшет
       'East chamber',
     );
     await expect(page.getByTestId('overview-on-tv')).toContainText(
-      'On TV: Hall',
+      'Live: Hall',
     );
     await page.getByTestId('location-selected-show').click();
     await expect(page.getByTestId('overview-on-tv')).toContainText(
-      'On TV: East chamber',
+      'Live: East chamber',
     );
     await expect(eastTile).toHaveAttribute('data-active', 'true');
-    await expect(eastRow.getByTestId('location-row-on-tv')).toBeVisible();
+    await expect(eastRow).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
+    await expect(page.getByTestId('location-selected-scene')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
 
     // Расстановка стрелками: сцена вправо на клетку, без наложений.
     await page.getByTestId('location-edit-layout').click();

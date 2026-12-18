@@ -24,14 +24,18 @@ afterEach(cleanup);
  */
 function renderPanel(
   scene: SceneRecord,
-  options: { readOnly?: boolean; locationName?: string } = {},
+  options: {
+    readOnly?: boolean;
+    locationName?: string;
+    active?: boolean;
+  } = {},
 ) {
   return render(
     createElement(SceneSettingsPanel, {
       scene,
       readOnly: options.readOnly ?? false,
       locationName: options.locationName,
-      active: false,
+      active: options.active ?? false,
       onSceneChange: vi.fn(),
       onShowActive: vi.fn(),
       onDeleteScene: vi.fn(),
@@ -67,6 +71,24 @@ describe('настройка фактуры сцены', () => {
     expect(
       screen.getByRole('combobox', { name: 'scenes.background' }),
     ).toBeDisabled();
+  });
+
+  it('статус эфира: «В эфире» у активной и кнопка «Показать в эфире»', () => {
+    const activeView = renderPanel(makeTestScene(), { active: true });
+    expect(screen.getByTestId('scene-panel-on-air').textContent).toBe(
+      'scenes.onAir',
+    );
+    expect(
+      screen.getByRole('button', { name: 'scenes.showOnAir' }),
+    ).toBeDisabled();
+    activeView.unmount();
+
+    renderPanel(makeTestScene(), { active: false });
+    expect(screen.queryByTestId('scene-panel-on-air')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'scenes.showOnAir' }),
+    ).toBeEnabled();
+    expect(screen.queryByText('scenes.onScreen')).toBeNull();
   });
 
   it('сцена в локации: фон заблокирован, фактура доступна', () => {

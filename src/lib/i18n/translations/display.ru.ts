@@ -40,6 +40,7 @@ export const ruDisplay = {
   'display.viewDiorama': 'Диорама',
   'display.viewSkew': 'Скос',
   'display.viewByGm': 'Выбрано мастером',
+  'display.viewByGmHint': 'Вид выбран мастером — переключатель заблокирован',
   'display.viewFlat': 'Плоская карта',
   'display.occlusionTactical': 'Тактический',
   'display.occlusionCinematic': 'Кинематографичный',

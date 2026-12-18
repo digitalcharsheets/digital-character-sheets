@@ -460,7 +460,7 @@ export function LocationMap({
             'absolute overflow-hidden',
             isCollision && 'ring-destructive z-20 ring-2 ring-inset',
             !isCollision && isDragging && 'z-20 opacity-80',
-            !isCollision && isActive && 'ring-primary z-10 ring-2 ring-inset',
+            !isCollision && isActive && 'ring-success z-10 ring-2 ring-inset',
             !isCollision &&
               !isActive &&
               isSelected &&
@@ -481,15 +481,6 @@ export function LocationMap({
               <span className="pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-tight font-semibold tracking-wide text-white uppercase">
                 {scene.name}
               </span>
-              {isActive ? (
-                <span className="bg-success-soft text-success-soft-foreground pointer-events-none absolute top-1 right-1 z-10 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] leading-tight font-semibold shadow-sm">
-                  <span
-                    className="bg-success h-1.5 w-1.5 rounded-full"
-                    aria-hidden
-                  />
-                  {t('scenes.onTv')}
-                </span>
-              ) : null}
               {isCollision ? (
                 <span
                   aria-hidden
@@ -503,8 +494,10 @@ export function LocationMap({
               ) : null}
             </>
           );
+          // Активная плитка отличается кольцом и aria-current, а не
+          // текстовым бейджем: статус стола один на весь экран.
           const label = isActive
-            ? t('scenes.mapTileOnTv', {
+            ? t('scenes.mapTileOnAir', {
                 name: scene.name,
                 x: placement.x,
                 y: placement.y,
@@ -547,6 +540,7 @@ export function LocationMap({
                       !isDragging && isSnapTarget ? 'true' : undefined
                     }
                     aria-label={label}
+                    aria-current={isActive ? 'true' : undefined}
                     aria-pressed={isSelected}
                     className={cn(
                       'absolute inset-0 block! h-full! w-full! rounded-none! border-0! bg-transparent! p-0! text-transparent hover:bg-transparent! focus-visible:ring-offset-0! focus-visible:ring-inset',
@@ -593,6 +587,7 @@ export function LocationMap({
                   data-active={isActive ? 'true' : undefined}
                   role="img"
                   aria-label={label}
+                  aria-current={isActive ? 'true' : undefined}
                   className="relative block h-full w-full"
                 >
                   {content}

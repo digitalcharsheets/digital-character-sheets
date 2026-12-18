@@ -8,13 +8,11 @@ import {
   ArrowDown,
   ArrowUp,
   GripVertical,
-  MonitorPlay,
   MoreHorizontal,
   Pencil,
   Trash2,
 } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -39,8 +37,9 @@ import { fitCanvasRect } from './location-map-geometry';
  * отдельной кнопкой. Превью фиксировано 16:10, а холст (48×32 или 72×48, то
  * есть 3:2) вписывается в него по высоте и центрируется: карточки локаций,
  * сцен и создания в одной сетке одной высоты и не «прыгают».
- * Активная сцена локации помечена так же, как на карте: мастер видит, что
- * уйдёт на ТВ, не открывая обзор.
+ * Активная сцена локации отмечена только на самой карте (кольцо плитки и
+ * `aria-current`): отдельного бейджа «В эфире» на карточке нет, статус стола
+ * показывает один индикатор в строке счётчика библиотеки.
  */
 export function LocationCard({
   partyId,
@@ -79,13 +78,6 @@ export function LocationCard({
 }) {
   const { t } = useTranslation();
   const { cols, rows } = location;
-  const sceneById = new Map(scenes.map((scene) => [scene.id, scene]));
-  const activeHere =
-    activeSceneId === null
-      ? null
-      : (location.scenes
-          .map((placement) => sceneById.get(placement.sceneId))
-          .find((scene) => scene?.id === activeSceneId) ?? null);
   // Холст шире 16:10 (нестандартный размер) вписываем по ширине, обычные
   // 48×32 и 72×48 — по высоте; направление выбирается по чистому расчёту fit.
   const fitBox = fitCanvasRect(
@@ -135,19 +127,6 @@ export function LocationCard({
           data-location-id={location.id}
           className="absolute inset-0 z-10 block! h-full! w-full! rounded-none! bg-transparent! p-0! hover:bg-transparent! focus-visible:ring-2 focus-visible:ring-inset"
         />
-        {activeHere ? (
-          <Badge
-            variant="success"
-            data-testid="location-on-tv"
-            className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)] gap-1 shadow-sm"
-          >
-            <MonitorPlay className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="truncate">
-              {t('scenes.onTvScene', { name: activeHere.name })}
-            </span>
-          </Badge>
-        ) : null}
-
         {dragHandle ? (
           <div className="absolute top-2 left-2 z-20">{dragHandle}</div>
         ) : null}

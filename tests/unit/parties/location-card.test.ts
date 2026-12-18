@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LocationCard } from '@/components/parties/location-card';
 import type { SceneSummaryView } from '@/lib/scene';
 
-import { location as makeLocation } from '@tests/support/layout-fixtures';
+import {
+  location as makeLocation,
+  sceneSummary,
+} from '@tests/support/layout-fixtures';
 
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({
@@ -22,11 +25,13 @@ vi.mock('@/components/parties/location-map', async () => {
     LocationMap: (props: {
       interactive?: boolean;
       location: { name: string };
+      activeSceneId?: string | null;
     }) =>
       h('div', {
         'data-testid': 'location-map-mock',
         'data-interactive': String(Boolean(props.interactive)),
         'data-location-name': props.location.name,
+        'data-active-scene': props.activeSceneId ?? '',
       }),
   };
 });
@@ -38,7 +43,12 @@ const location = makeLocation({
 });
 const noScenes: SceneSummaryView[] = [];
 
-function renderCard() {
+function renderCard(
+  overrides: {
+    activeSceneId?: string | null;
+    scenes?: SceneSummaryView[];
+  } = {},
+) {
   const onPreview = vi.fn();
   const onOpen = vi.fn();
   const onEdit = vi.fn();
@@ -46,8 +56,8 @@ function renderCard() {
     createElement(LocationCard, {
       partyId: 'party_1',
       location,
-      scenes: noScenes,
-      activeSceneId: null,
+      scenes: overrides.scenes ?? noScenes,
+      activeSceneId: overrides.activeSceneId ?? null,
       canManage: false,
       onPreview,
       onOpen,
@@ -95,5 +105,19 @@ describe('LocationCard: просмотр и обзор', () => {
     fireEvent.click(open);
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('активная сцена не рисует бейдж на карточке: статус остаётся на карте', () => {
+    const activeScene = sceneSummary({
+      id: 'sc_hall',
+      name: 'Hall',
+      active: true,
+    });
+    renderCard({ activeSceneId: activeScene.id, scenes: [activeScene] });
+    expect(screen.queryByTestId('location-on-tv')).toBeNull();
+    expect(screen.queryByText(/scenes\.(onTv|onAir)/)).toBeNull();
+    expect(
+      screen.getByTestId('location-map-mock').getAttribute('data-active-scene'),
+    ).toBe('sc_hall');
   });
 });

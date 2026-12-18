@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import { ArrowRightLeft, MonitorPlay, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -15,7 +15,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
@@ -45,9 +44,10 @@ export type GallerySceneView = Pick<
  * ─── LANDMARK: SCENE CARD ─────────────────────────────────────────────────
  * Карточка витрины сцен: превью, название и счётчики. У мастера поверх
  * превью живут два быстрых действия — карандаш (полноэкранный редактор) и
- * круг активации (сцена на экране ТВ); перенос в главу/локацию и удаление с
+ * круг активации (сцена в эфире); перенос в главу/локацию и удаление с
  * подтверждением стоят в нижнем ряду рядом с «Открыть». Игрок видит ту же
- * карточку без действий.
+ * карточку без действий. Статус эфира на карточке не пишется текстом: он
+ * есть в строке счётчика библиотеки и в состоянии кнопки активации.
  *
  * Кнопки вынесены из кнопки-превью отдельными элементами: вложенные
  * интерактивные элементы ломают доступность и перехватывают клик.
@@ -119,16 +119,6 @@ export function SceneCard({
               audience={audience}
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-            {active ? (
-              <Badge
-                className="absolute bottom-2 left-2 gap-1 bg-white/95 text-[11px] shadow-sm hover:bg-white"
-                style={{ color: SCENE_PALETTE.npc }}
-                variant="secondary"
-              >
-                <MonitorPlay className="h-3 w-3" aria-hidden />
-                {t('scenes.onScreen')}
-              </Badge>
-            ) : null}
           </div>
         </button>
 
@@ -160,10 +150,10 @@ export function SceneCard({
                 aria-pressed={active}
                 aria-label={
                   active
-                    ? t('scenes.activeNamed', { name: scene.name })
-                    : t('scenes.activateNamed', { name: scene.name })
+                    ? t('scenes.activeOnAirNamed', { name: scene.name })
+                    : t('scenes.showOnAirNamed', { name: scene.name })
                 }
-                title={active ? t('scenes.onScreen') : t('scenes.showOnScreen')}
+                title={active ? t('scenes.onAir') : t('scenes.showOnAir')}
                 disabled={active}
                 onClick={onActivate}
                 data-testid="scene-gallery-activate"

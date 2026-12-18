@@ -4,7 +4,6 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 
 import { MoreHorizontal, Pencil } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -25,9 +24,12 @@ import { ScenePreview } from './scene-preview';
  * ─── LANDMARK: LOCATION SCENE ROW ─────────────────────────────────────────
  * Строка сцены в обзоре локации: превью, имя, позиция и действия «Показать»,
  * «Редактировать», «Переместить». Имя сцены — кнопка выбора (как клик по
- * плитке на карте); «Показать» на ТВ остаётся явной кнопкой. В режиме расстановки вместо подписи позиции —
- * поля X/Y; они сохраняются по Enter или потере фокуса, а невалидное число
- * возвращает прежние координаты и показывает подсказку.
+ * плитке на карте); «Показать» в эфир остаётся явной кнопкой. Активная сцена
+ * отмечена фоном, рамкой и `aria-current`, а не текстом или бейджем; её
+ * кнопка «Показать» скрыта, чтобы не дублировать состояние. В режиме
+ * расстановки вместо подписи позиции — поля X/Y; они сохраняются по Enter или
+ * потере фокуса, а невалидное число возвращает прежние координаты и
+ * показывает подсказку.
  *
  * Превью — GM-`ScenePreview`: токены, HP и маркер скрытых видны мастеру, как
  * в редакторе; на ТВ и игрокам они не попадают из обзора.
@@ -127,6 +129,7 @@ export function LocationSceneRow({
       data-scene-id={scene.id}
       data-active={active ? 'true' : undefined}
       data-selected={selected ? 'true' : undefined}
+      aria-current={active ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-2 rounded-lg border p-2 transition-colors',
         active ? 'border-primary bg-primary-soft' : 'border-border bg-card',
@@ -176,24 +179,13 @@ export function LocationSceneRow({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {active ? (
-                <Badge
-                  variant="success"
-                  className="gap-1"
-                  data-testid="location-row-on-tv"
-                >
-                  <span
-                    className="bg-success h-1.5 w-1.5 rounded-full"
-                    aria-hidden
-                  />
-                  {t('scenes.onTv')}
-                </Badge>
-              ) : canEdit ? (
+              {!active && canEdit ? (
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  aria-label={t('scenes.showNamed', { name: scene.name })}
+                  aria-label={t('scenes.showOnAirNamed', { name: scene.name })}
+                  title={t('scenes.showOnAir')}
                   onClick={onShow}
                   data-testid="location-show"
                 >

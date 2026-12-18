@@ -39,7 +39,7 @@ test.describe('библиотека сцен', () => {
       await openScenesTab(page, context, display!.id);
       await expectDisplayLibrary(page);
       await expect(page.getByTestId('library-on-tv')).toContainText(
-        'On TV: Bridge over the canyon',
+        'Live: Bridge over the canyon',
       );
       await expect(page.getByTestId('chapter-select')).toHaveCount(2);
       await expect(page.getByTestId('chapter-title')).toHaveText('Chapter 1');
@@ -94,7 +94,7 @@ test.describe('библиотека сцен', () => {
       // Активная сцена ТВ — одиночный «Мост», вне локации: плитки не активны.
       await expect(map.locator('[data-active="true"]')).toHaveCount(0);
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: Bridge over the canyon',
+        'Live: Bridge over the canyon',
       );
       // 2D-раскладка из сидов: зал слева, коридор и восточный зал справа.
       await expect(
@@ -147,10 +147,12 @@ test.describe('библиотека сцен', () => {
           .filter({ hasText: 'Hall of the drowned' }),
       ).toHaveAttribute('data-selected', 'true');
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: Bridge over the canyon',
+        'Live: Bridge over the canyon',
       );
       await expect(page.getByTestId('location-selected-show')).toBeVisible();
-      await expect(page.getByTestId('location-selected-on-tv')).toHaveCount(0);
+      await expect(
+        page.getByTestId('location-selected-scene'),
+      ).not.toHaveAttribute('data-active', 'true');
       await expect(page.getByTestId('location-show')).toHaveCount(3);
 
       // Выбор переходит на другую плитку, ТВ остаётся прежним.
@@ -160,7 +162,7 @@ test.describe('библиотека сцен', () => {
       );
       await expect(tiles.nth(0)).not.toHaveAttribute('data-selected', 'true');
       await expect(page.getByTestId('overview-on-tv')).toContainText(
-        'On TV: Bridge over the canyon',
+        'Live: Bridge over the canyon',
       );
       await tiles.nth(0).click();
       await expect(page.getByTestId('location-selected-name')).toHaveText(

@@ -26,15 +26,16 @@ test.describe('сцены игрока', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openPlayerScenesTab(page, context, display!.id);
-      // Витрина та же, что у мастера: карточка, превью, счётчики и бейдж
-      // «на экране» (активная сцена открыта игрокам). Главы и локации —
-      // оболочка мастера, поэтому у игрока список плоский.
+      // Витрина та же, что у мастера: карточка, превью, счётчики; активная
+      // сцена открыта игрокам и отмечена кольцом, а не текстовым бейджем.
+      // Главы и локации — оболочка мастера, поэтому у игрока список плоский.
       const panel = page.getByTestId('player-scenes');
       await expect(panel.getByTestId('scenes-gallery')).toBeVisible();
       await expect(panel.getByTestId('scene-gallery-card')).toHaveCount(1);
       const card = panel.getByTestId('scene-gallery-card').first();
       await expect(card).toContainText(BRIDGE_EXPECTED.name);
-      await expect(card).toContainText('On screen');
+      await expect(card).not.toContainText('On screen');
+      await expect(card).toHaveClass(/ring-2/);
       // Счётчик токенов считает только видимые: в сцене семь токенов, один
       // скрыт мастером, поэтому на карточке шесть.
       await expect(card).toContainText(BRIDGE_EXPECTED.cardMeta);

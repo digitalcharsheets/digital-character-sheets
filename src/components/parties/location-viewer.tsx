@@ -19,7 +19,9 @@ const VIEWER_SHELL = '#15171d'; // ui-kit: allow — фон read-only просм
  * ─── LANDMARK: LOCATION VIEWER ────────────────────────────────────────────
  * Полноэкранный read-only просмотр локации по клику на её картинку: та же
  * композитная GM-карта, что в обзоре (зум/панорама, токены и скрытые), но без
- * списков и инструментов. Переходы локации показываются только для чтения:
+ * списков и инструментов. Статус эфира показан один раз — индикатором в
+ * шапке; активная плитка отличается только кольцом и `aria-current`.
+ * Переходы локации показываются только для чтения:
  * стрелки и подписи без ручек перетаскивания. Панораму можно тянуть с любого
  * места карты, включая плитку сцены; короткий клик по ней по-прежнему открывает
  * SceneViewer поверх. Esc/крестик закрывают только верхний слой, а «Открыть
@@ -121,6 +123,9 @@ export function LocationViewer({
 
   if (typeof document === 'undefined') return null;
   const ratio = location.cols / location.rows;
+  const activeScene = activeSceneId
+    ? (scenes.find((scene) => scene.id === activeSceneId) ?? null)
+    : null;
   return createPortal(
     <div
       ref={rootRef}
@@ -133,12 +138,34 @@ export function LocationViewer({
     >
       <header className="flex min-h-14 flex-none items-center gap-3 border-b border-white/10 px-4 py-2 text-white">
         <div className="min-w-0 flex-1">
-          <p
-            className="truncate text-sm font-semibold"
-            data-testid="location-viewer-title"
-          >
-            {location.name}
-          </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <p
+              className="truncate text-sm font-semibold"
+              data-testid="location-viewer-title"
+            >
+              {location.name}
+            </p>
+            {/* Статус эфира в read-only просмотре — один, в шапке; на плитке
+                и в списках его нет, активную сцену выдаёт кольцо. */}
+            <span
+              data-testid="location-viewer-on-tv"
+              className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white"
+            >
+              <span
+                aria-hidden
+                className={
+                  activeScene
+                    ? 'bg-success h-2 w-2 shrink-0 rounded-full'
+                    : 'h-2 w-2 shrink-0 rounded-full border border-white/40'
+                }
+              />
+              <span className="truncate">
+                {activeScene
+                  ? t('scenes.onAirNamed', { name: activeScene.name })
+                  : t('scenes.notOnAir')}
+              </span>
+            </span>
+          </div>
           {/* На узком экране подсказка переносится, а не обрезается: она
               объясняет, что клик по сцене открывает её, а Esc закрывает. */}
           <p
