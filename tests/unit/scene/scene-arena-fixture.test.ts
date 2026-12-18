@@ -58,7 +58,7 @@ describe('фикстура «Sunken arena»: схема, лимиты и PATCH',
       id: ARENA_SCENE_ID,
       name: ARENA_SCENE_NAME,
       background: 'stone-dark',
-      texture: 'off',
+      texture: 'soft',
       visibleToPlayers: true,
     });
     expect(parsed.grid).toEqual({ cols: 24, rows: 24, unit: 'ft', size: 5 });
@@ -87,6 +87,7 @@ describe('фикстура «Sunken arena»: схема, лимиты и PATCH',
       name: ARENA_SCENE_NAME,
       grid: ARENA_GRID,
       background: 'stone-dark',
+      texture: 'soft',
       visibleToPlayers: true,
     });
     expect(patch.primitives).toEqual(parsed.primitives);

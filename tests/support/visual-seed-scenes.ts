@@ -19,8 +19,9 @@ import type {
  *
  * Композиция:
  * - «Bridge over the canyon» 24×16 — мост через каньон: две скальные полки,
- *   река с каменным островом (дырка в воде), сторожевые башни (стена rect и
- *   ellipse), скала-стена polygon, ворота, опасные камни и трещина, декор,
+ *   река с каменным островом (шестиугольная дырка в воде + floor-эллипс
+ *   острова под валуном), сторожевые башни (стена rect и ellipse),
+ *   скала-стена polygon, ворота, опасные камни и трещина, декор,
  *   подписи зон; PC + враги + НПС, скрытый шаман и инициатива;
  * - «Camp by the river» 24×24 — лагерь на берегу: частокол с воротами,
  *   сторожевой пост, палатки, костёр, стол, ящики, брёвна, причал, река с
@@ -148,6 +149,8 @@ export const BRIDGE_PRIMITIVE_IDS = {
   riverLabel: bp(21),
   westLabel: bp(22),
   eastLabel: bp(23),
+  /** Пол острова под валуном: эллипс чуть шире шестиугольной дырки в воде. */
+  islandFloor: bp(24),
 } as const;
 
 export const CAMP_PRIMITIVE_IDS = {
@@ -346,7 +349,7 @@ export const HALL_INITIATIVE_SEED = {
  */
 export const BRIDGE_EXPECTED = {
   name: BRIDGE_SCENE_NAME,
-  cardMeta: '23 shapes · 6 tokens',
+  cardMeta: '24 shapes · 6 tokens',
   visibleTokenLabels: [
     'Mira Voss',
     'Harpy A',
@@ -476,7 +479,9 @@ export function buildBridgeOverCanyon({
       w: 8,
       h: 16,
     },
-    // Река в каньоне: полоса x 8…16 с каменным островом-дыркой.
+    // Река в каньоне: полоса x 8…16 с шестиугольной дыркой под островом.
+    // Шестиугольник (а не квадрат 2×2) повторяет контур острова на той же
+    // 0.5-сетке: вода обходит его, не оставляя прямоугольного просвета.
     {
       id: BRIDGE_PRIMITIVE_IDS.water,
       kind: 'polygon',
@@ -490,12 +495,26 @@ export function buildBridgeOverCanyon({
       ],
       holes: [
         [
-          { x: 11, y: 11.5 },
-          { x: 13, y: 11.5 },
-          { x: 13, y: 13.5 },
-          { x: 11, y: 13.5 },
+          { x: 11.5, y: 11.5 },
+          { x: 12.5, y: 11.5 },
+          { x: 13, y: 12.5 },
+          { x: 12.5, y: 13.5 },
+          { x: 11.5, y: 13.5 },
+          { x: 11, y: 12.5 },
         ],
       ],
+    },
+    // Пол острова: эллипс шире дырки, поэтому вода вокруг него обходит
+    // остров плавно; валун ложится сверху и закрывает центр.
+    {
+      id: BRIDGE_PRIMITIVE_IDS.islandFloor,
+      kind: 'ellipse',
+      role: 'floor',
+      opacity: 0.95,
+      cx: 12,
+      cy: 12.5,
+      rx: 1.5,
+      ry: 1.5,
     },
     // Настил моста поверх реки и обоих берегов.
     {
@@ -834,7 +853,7 @@ export function buildBridgeOverCanyon({
     name: BRIDGE_SCENE_NAME,
     grid: BRIDGE_GRID,
     background: 'stone-dark',
-    texture: 'off',
+    texture: 'soft',
     visibleToPlayers: true,
     chapterId,
     primitives,
@@ -1115,7 +1134,7 @@ export function buildCampByTheRiver({
     name: CAMP_SCENE_NAME,
     grid: CAMP_GRID,
     background: 'paper',
-    texture: 'off',
+    texture: 'soft',
     visibleToPlayers,
     ...(chapterId === undefined ? {} : { chapterId }),
     primitives,
@@ -1515,7 +1534,7 @@ export function buildHallOfTheDrowned({
     name: HALL_SCENE_NAME,
     grid: HALL_GRID,
     background: 'stone-dark',
-    texture: 'off',
+    texture: 'soft',
     visibleToPlayers: false,
     locationId,
     primitives,
@@ -1790,7 +1809,7 @@ export function buildCollapsedCorridor({
     name: CORRIDOR_SCENE_NAME,
     grid: CORRIDOR_GRID,
     background: 'stone-dark',
-    texture: 'off',
+    texture: 'soft',
     visibleToPlayers: false,
     locationId,
     primitives,
@@ -2107,7 +2126,7 @@ export function buildEastChamber({
     name: EAST_SCENE_NAME,
     grid: EAST_GRID,
     background: 'stone-dark',
-    texture: 'off',
+    texture: 'soft',
     visibleToPlayers: false,
     locationId,
     primitives,

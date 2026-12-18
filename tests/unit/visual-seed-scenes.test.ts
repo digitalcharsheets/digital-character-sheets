@@ -167,6 +167,8 @@ describe('visual-сиды: сцены проходят строгий разбо
       expect(scene.grid, key).toEqual(
         expectedGrids[key as keyof typeof expectedGrids],
       );
+      // Демо-сцены ТВ/ведения/локаций показывают фактуры: soft у всех пяти.
+      expect(scene.texture, key).toBe('soft');
       expect(sceneWithinLimits(scene), key).toBe(true);
       expect(scene.primitives.length, key).toBeLessThanOrEqual(
         SCENE_LIMITS.primitivesPerScene,
@@ -223,6 +225,47 @@ describe('visual-сиды: сцены проходят строгий разбо
     );
     const water = byId(bridge, BP.water);
     expect(water.kind === 'polygon' && water.holes?.length).toBe(1);
+    if (water.kind !== 'polygon') throw new Error('ожидался polygon воды');
+    // Остров Bridge: шестиугольная дырка по контуру на 0.5-сетке вместо
+    // квадрата 2×2; вода обходит остров, а floor-эллипс под валуном чуть
+    // шире дырки и закрывает её края.
+    const islandHole = water.holes![0]!;
+    expect(islandHole).toEqual([
+      { x: 11.5, y: 11.5 },
+      { x: 12.5, y: 11.5 },
+      { x: 13, y: 12.5 },
+      { x: 12.5, y: 13.5 },
+      { x: 11.5, y: 13.5 },
+      { x: 11, y: 12.5 },
+    ]);
+    expect(islandHole).toHaveLength(6);
+    const islandFloor = byId(bridge, BP.islandFloor);
+    if (islandFloor.kind !== 'ellipse') {
+      throw new Error('ожидался floor-эллипс острова');
+    }
+    expect(islandFloor).toMatchObject({
+      role: 'floor',
+      cx: 12,
+      cy: 12.5,
+      rx: 1.5,
+      ry: 1.5,
+    });
+    expect(islandFloor.cx - islandFloor.rx).toBeLessThan(
+      Math.min(...islandHole.map((point) => point.x)),
+    );
+    expect(islandFloor.cx + islandFloor.rx).toBeGreaterThan(
+      Math.max(...islandHole.map((point) => point.x)),
+    );
+    expect(islandFloor.cy - islandFloor.ry).toBeLessThan(
+      Math.min(...islandHole.map((point) => point.y)),
+    );
+    expect(islandFloor.cy + islandFloor.ry).toBeGreaterThan(
+      Math.max(...islandHole.map((point) => point.y)),
+    );
+    const bridgeOrder = (id: string) =>
+      bridge.primitives.findIndex((primitive) => primitive.id === id);
+    expect(bridgeOrder(BP.water)).toBeLessThan(bridgeOrder(BP.islandFloor));
+    expect(bridgeOrder(BP.islandFloor)).toBeLessThan(bridgeOrder(BP.rock));
     expect(byId(bridge, BP.westGate)).toMatchObject({
       role: 'door',
       kind: 'polyline',

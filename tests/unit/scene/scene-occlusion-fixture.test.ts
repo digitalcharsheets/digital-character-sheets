@@ -96,7 +96,7 @@ describe('фикстура «Twilight wharf»: схема, лимиты и PATCH
       id: OCCLUSION_SCENE_ID,
       name: OCCLUSION_SCENE_NAME,
       background: 'stone-dark',
-      texture: 'off',
+      texture: 'soft',
       visibleToPlayers: true,
     });
     expect(parsed.grid).toEqual({ cols: 16, rows: 12, unit: 'ft', size: 5 });
@@ -106,9 +106,6 @@ describe('фикстура «Twilight wharf»: схема, лимиты и PATCH
     expect(scenePointCount(parsed)).toBe(12);
     // sceneWithinLimits проверяет и число примитивов/токенов, и сумму точек.
     expect(sceneWithinLimits(parsed)).toBe(true);
-    expect(scenePointCount(parsed)).toBeLessThanOrEqual(
-      SCENE_LIMITS.totalPointsPerScene,
-    );
   });
 
   it('PATCH-тело сериализуется в ту же запись', () => {
@@ -121,6 +118,7 @@ describe('фикстура «Twilight wharf»: схема, лимиты и PATCH
       name: OCCLUSION_SCENE_NAME,
       grid: OCCLUSION_GRID,
       background: 'stone-dark',
+      texture: 'soft',
       visibleToPlayers: true,
     });
     expect(patch.primitives).toEqual(parsed.primitives);

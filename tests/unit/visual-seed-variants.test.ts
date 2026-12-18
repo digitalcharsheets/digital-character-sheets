@@ -249,6 +249,16 @@ describe('visual-сиды: варианты ТВ/ведение и контра�
     }
   });
 
+  it('все пять демо-сцен несут soft в обоих вариантах сида', () => {
+    const display = buildDisplayScenes();
+    const run = buildRunScenes();
+    for (const [key, scene] of Object.entries({ ...display, ...run })) {
+      expect(scene.texture, key).toBe('soft');
+    }
+    // Bridge-остров добавлен новым floor-эллипсом: карточка считает 24 фигуры.
+    expect(BRIDGE_EXPECTED.cardMeta).toBe('24 shapes · 6 tokens');
+  });
+
   it('сборщики детерминированы: тот же вход даёт тот же JSON', () => {
     expect(JSON.stringify(buildDisplayScenes())).toBe(
       JSON.stringify(buildDisplayScenes()),
