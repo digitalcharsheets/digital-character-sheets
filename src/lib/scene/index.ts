@@ -44,3 +44,4 @@ export * from './validation';
 export * from './curve-sampling';
 export * from './scene-lod';
 export * from './label-layout';
+export * from './ops/vertex-edit';
