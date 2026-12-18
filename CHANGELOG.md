@@ -43,8 +43,13 @@ dashed walls, and closes the E-14/E-15/E-16/R-17/C-13/C-14 audit debts;
 viewer and the GM/player previews (4:3 on the TV, one-cell margin, 6×6-cell
 minimum, hybrid static/token frame) and a unified «В эфире»/Live status with a
 standardized TV corner, no visible «Chosen by the GM» badge and a
-`ChevronLeft` back button; scene v9, API 1.14.0, portable 5.7 and
-`data:upgrade` target 9 did not change.
+`ChevronLeft` back button; **SCENE_TAILS** (D82) closes the remaining small
+tails and the Edge dev warning: a localized accessible name on the toast close
+button, a test-side fix for the `locations-overview` auto-layout/drag flake,
+completion of a missing reverse door-link side, texture-fixture cleanup and a
+Node-only instrumentation module that removes the Edge Runtime warnings from
+`next dev --turbopack`; scene v9, API 1.14.0, portable 5.7 and `data:upgrade`
+target 9 did not change.
 
 ### Added (D77)
 
@@ -232,6 +237,82 @@ standardized TV corner, no visible «Chosen by the GM» badge and a
   [ADR 0013](docs/adr/0013-data-baseline.md) (baseline unchanged),
   [decisions.md](docs/decisions.md) (D81) and the README describe the new
   behaviour; the visual baselines are re-shot in the SCENE_TV stage.
+
+### Fixed (D82)
+
+- **The toast close button has an accessible name.** The button that closes a
+  toast is icon-only, so a screen reader had no name for it and axe reported
+  `button-name` while a toast was visible. It now uses the existing localized
+  `common.close` («Закрыть»/“Close”) as its default `aria-label`, the `X` icon
+  is hidden from assistive technology, and a caller can override the label.
+  The look is unchanged and no new keys were added; `ToastClose` now requires
+  `LanguageProvider`, like dialogs and sheets. Both locales are covered by a
+  jsdom test that renders the real `Toaster` and runs the real axe
+  `button-name` rule.
+- **A retry after a partial door-link failure finishes the pair.** When the
+  second save of a **Link doors** pair failed, the first transition stayed and
+  the next run skipped the pair as already linked, leaving a one-way
+  transition. Now, if the saved forward transition is an unlabelled automatic
+  one at the planned door point and the reverse side is missing, the next run
+  adds only the reverse transition and leaves the saved one untouched. A
+  labelled manual transition, or one placed elsewhere or aiming at another
+  scene, is still treated as already linked and is never changed; a pair with
+  both sides is skipped and a repeat creates nothing. An unlabelled manual
+  transition placed exactly at the door point cannot be told apart from an
+  automatic one and is completed — the known limitation.
+- **The `locations-overview` auto-layout/drag flake is gone.** Both races were
+  in the test, not in the app: auto-layout is shown optimistically while the
+  save is still in flight, and the X/Y fields show the draft while the tile is
+  still in the old cell. The test now waits for the saved placements and for
+  the tile's actual position before a drag; assertions, timeouts and retries
+  did not change. Under load the scenario passed 20/20 with 20 CPU hogs, 25/25
+  with `--repeat-each=5`, and a temporary 500 ms save delay passed 2/2 (it
+  failed before the fix).
+- **`next dev --turbopack` no longer prints Edge Runtime warnings for
+  instrumentation.** Turbopack compiled `src/instrumentation.ts` for Edge as
+  well and pulled the Node-only graph (`node:fs`/`node:path`,
+  `BroadcastChannel`, `process.*`) into the Edge build even though
+  `register()` returned early outside Node.js: a clean dev start printed 70
+  unique warnings (140 with repeats). The Node-only startup (preflight,
+  maintenance, mail worker, memory watchdog, daily sweep) now lives in
+  `src/instrumentation-node.ts`, imported only in the Node branch, so the same
+  dev run prints none; the dev server starts, `/api/health` and `/` answer 200,
+  the startup logs are unchanged and a clean production build after the split
+  succeeds.
+
+### Changed (D82)
+
+- **Door-link dialog and notifications.** A pair that will get only its
+  reverse side is marked in the dialog with a **finish the reverse side** badge
+  (RU «доделать обратную сторону»); the confirmation text explains completion,
+  the success toast reports how many reverse sides were finished and the
+  failure toast reports how many transitions were saved as soon as at least
+  one save succeeded. Two scene-dictionary keys were added
+  (`scenes.doorLinkComplete`, `scenes.doorLinksDoneComplete`) and
+  `scenes.doorLinksDesc` was reworded; both locales have **2 110** keys (hashes
+  updated).
+- **Texture fixture cleanup and budgets.** The dead `texturePatterns` `prefix`
+  option is removed (`surface-texture.ts` 687/800; the defs component builds
+  the pattern ids), `-tex-wall` is absent from the arena fixture (its walls are
+  open lines), and the `wallHatchPattern` definition that every flat map
+  declares is documented as a harmless def, not dead code (closed flat walls
+  are filled with it). The texture test stays at 398/400; the 804-line support
+  fixture is outside the app budget because `systems:check` covers `src/`
+  only.
+- **No data or API change.** Scene schema v9, API 1.14.0, portable 5.7 and
+  `data:upgrade` target 9 are unchanged: door-link completion adds an ordinary
+  `portals` entry through the existing PATCH, the toast label and dialog texts
+  are DOM/i18n only, the flake fix touches one visual test and the
+  instrumentation split moves Node-only code between two source modules.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [parties.md](docs/system/parties.md), [parties.md](docs/parties.md),
+  [testing.md](docs/testing.md), [development.md](docs/development.md),
+  [deployment.md](docs/deployment.md),
+  [ADR 0009](docs/adr/0009-scene-system.md) (amendment 23),
+  [ADR 0013](docs/adr/0013-data-baseline.md) (baseline unchanged),
+  [decisions.md](docs/decisions.md) (D82) and the README describe the new
+  behaviour; the door-links dialog baseline is re-shot in the SCENE_TAILS
+  stage.
 
 ### Added (D76)
 

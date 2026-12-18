@@ -93,9 +93,20 @@ pair of transitions is created at the door points. The dialog lists the pairs
 to create and the skipped pairs (already linked, no doors, doors do not line
 up, or the 20-transition limit); existing and manual transitions are never
 changed, duplicated or removed, non-adjacent pairs are left alone, and a
-second run creates nothing. Applying goes through the ordinary scene save
+second run creates nothing. If the action has nothing to create or finish, it
+says «Нечего связывать»/“Nothing to link” instead of showing the dialog.
+Applying goes through the ordinary scene save
 queue; if a later PATCH fails, the already created transitions stay, the error
-says so, and running the action again finishes the remaining pairs.
+says how many were saved, and running the action again finishes the remaining
+pairs. A pair that already has its forward transition at the planned door
+point but is missing the reverse one — for example after such a partial
+failure — is shown with the **finish the reverse side** badge and only the
+missing reverse transition is added; the saved one is left untouched. A
+labelled manual transition, or one placed elsewhere or aiming at another
+scene, is treated as already linked and never touched; an unlabelled manual
+transition placed exactly at the door point cannot be told apart from an
+automatic one, so it is completed (the known limitation). The done toast says
+how many pairs were created and how many reverse sides were finished.
 The overview has a «Lay out
 scenes» mode with zoom/pan, a cell grid, edge snaps to neighbours and the
 canvas, collision highlighting, guides, X/Y fields and automatic row/column/grid

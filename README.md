@@ -45,7 +45,8 @@ the active scene, party vitals and visible enemies.
   the flat map. Unsaved edits are kept in the browser tab and survive scene
   schema upgrades; in the location overview **Link doors** creates mutual
   transitions between neighbouring scenes with doors on their shared side
-  without touching manual ones, and the Scenes tab remembers browser
+  without touching manual ones (and finishes the missing reverse side if an
+  earlier run was interrupted), and the Scenes tab remembers browser
   Back/Forward and scroll position across chapters, locations and scene views.
   The GM previews and the run screen show live HP from linked character
   sheets. On a TV the scene has three presentations — an

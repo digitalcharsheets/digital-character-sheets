@@ -46,14 +46,32 @@ directory:
 DCS_DATA_DIR=/tmp/dcs-dev npm run dev
 ```
 
-**Known dev-mode warning.** `next dev --turbopack` (Next 16) compiles an Edge
-instrumentation bundle and logs Edge Runtime warnings / `Ecmascript file had an
-error` for Node-only code reached through `src/instrumentation.ts` (`path` in
-`src/lib/trash.ts`, `BroadcastChannel` and `process.*` through the
-characters/parties store chain). The dev server still starts (`Ready`),
-`/api/health` and `/` answer 200, and `next build`/`next start` (the production
-path and `npm run verify`) are unaffected. The triage on a clean `DCS_DATA_DIR`
-(2026-12-18) is recorded in the backlog; a fix is outside the current scope.
+**Instrumentation and the dev server.** `src/instrumentation.ts` is the Next.js
+entry for both server runtimes and only chooses the runtime: on anything other
+than `NEXT_RUNTIME === 'nodejs'` it returns immediately, otherwise it
+dynamically imports `./instrumentation-node` and awaits `registerNode()`. All
+Node-only work — env validation, the LAN warning, TOTP key check, startup
+maintenance/preflight, mail worker, memory watchdog and the daily maintenance
+sweep — lives unchanged in `src/instrumentation-node.ts` (152 lines). The split
+exists because Turbopack compiles `instrumentation.ts` for Edge as well: with
+the Node-only imports in that file it pulled `node:fs`/`node:path`,
+`BroadcastChannel` and `process.*` into the Edge graph even after the early
+`return`, and `next dev --turbopack` printed 70 unique Edge Runtime warnings
+(140 with repeat) on a clean `DCS_DATA_DIR`. Moving the Node-only module behind
+the Node-branch import lets Turbopack fold the condition and skip it; the same
+dev run now prints none.
+
+To check it locally: `DCS_DATA_DIR=$(mktemp -d) PORT=3199 npx next dev --turbopack`
+— the server reports Ready, prints the usual `[dcs] startup: …` lines and the
+bootstrap-admin block, `/api/health` and `/` answer 200, and no `not supported
+in the Edge Runtime` warnings appear (the `Custom Cache-Control` and `Slow
+filesystem` notices are unrelated). The runtime routing is pinned by
+`tests/unit/instrumentation-runtime.test.ts` (4) and the Node startup order and
+daily sweep by `tests/unit/instrumentation-node.test.ts` (2). A clean
+production build after the split succeeds (`next build` exit 0 after removing
+the stale `.next`; the first attempt had hung on it); `npm run verify` and the
+smoke test are covered by the final gate. The triage and after logs are
+`.temp/edge-*` in the workspace.
 
 ## Production-like run
 
@@ -196,23 +214,26 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SCENE_TV docs close (2026-12-18): SCENE_TV
-adds eight host unit files (six under `tests/unit/scene/`, two under
-`tests/unit/parties/`; the scene kernel has 221 files) and updates the display,
-location, GM-RUN, preview and viewer suites. The last full `npm run verify`
-before SCENE_TV, at HEAD `8767e8a` (`verify-20261218T142648.log`) during the
-SCENE_WORKFLOW close, reported unit 753 passed / 2 skipped of 755 files (6 565
-tests passed / 2 skipped), `deadcode` 3 610 exports (test-only 178; the cleanup
-commit `09366abd` lowered `TEST_ONLY_MAX` to 178), `dedupe` 117/2 188, eol
-2 380, build `8767e8a-mxt3389h` and smoke 100/100; `npm run
-test:visual -- --list` printed 745 tests in 102 files. SCENE_TV's final
-`npm run verify` at HEAD `790cfd09` (`verify-20261218T165757.log`) reported unit
-761 passed / 2 skipped of 763 files (6647 tests passed / 2 skipped),
-`deadcode` 3 627 (test-only 177/178), `dedupe` 116/2 162, eol 2 390, build
-`790cfd0-mxt8hnb5`, smoke 100/100; its full visual run was 745 тестов → 741 passed / 4 skipped / 0 failed (8.5m) (exit 0) with
-101 re-shot existing PNGs (no new files; 288 host + 196 plugin) — see the
-SCENE_TV tracker journal (§11), as are the SCENE_WORKFLOW final re-run and
-full visual result. The checkout is a
+File counts are current as of the SCENE_TAILS docs close (2026-12-18):
+SCENE_TAILS adds five host unit files (three at the root of `tests/unit/`:
+`toast-a11y`, `instrumentation-runtime`, `instrumentation-node`; two under
+`tests/unit/parties/`: `layout-door-links-complete`,
+`location-door-links-complete-ui`), so the host unit set is 660 files (221
+scene-kernel, 31 under `tests/unit/parties/`) and the full unit set is 768
+files (660 host + the fixture test + 4 integration + 103 plugin).
+SCENE_TV's final `npm run verify` at HEAD `790cfd09`
+(`verify-20261218T165757.log`) reported unit 761 passed / 2 skipped of 763
+files (6647 tests passed / 2 skipped), `deadcode` 3 627 (test-only 177/178),
+`dedupe` 116/2 162, eol 2 390, build `790cfd0-mxt8hnb5`, smoke 100/100; its
+full visual run was 745 тестов → 741 passed / 4 skipped / 0 failed (8.5m)
+(exit 0) with 101 re-shot existing PNGs (no new files; 288 host + 196 plugin)
+— see the SCENE_TV tracker journal (§11), as are the SCENE_WORKFLOW final
+re-run and full visual result. SCENE_TAILS' pre-visual checks reported
+`deadcode` 3 627 (export-only 634, test-only 178/178, at the cap), `dedupe`
+116/2 162, `knip --include unlisted` exit 0 and the same 745 tests in 102
+files; its final
+verify/build/smoke and full visual run are in the SCENE_TAILS tracker journal
+(§11). The checkout is a
 9p mount, where temp-file-heavy suites
 can be several times slower than on ext4: the plugin run took 4.5 min on a busy
 9p checkout while other test jobs were running, so treat wall-clock as an upper
@@ -222,13 +243,13 @@ bound and `--list` as the source of the current visual case count.
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 655 files at SCENE_TV (host unit; 221 scene-kernel files among them; 29 under `tests/unit/parties/`; 647/215/27 at the SCENE_WORKFLOW close) | ~3 min |
-| `npm test` | all test files: 655 host unit + the fixture test + 4 integration + 103 plugin (763 files at SCENE_TV; the SCENE_WORKFLOW close ran 755 files / 753 passed / 2 skipped, 6 565 tests passed / 2 skipped; SCENE_TV: 763 files / 6647 tests passed / 2 skipped) | 4–7 min |
+| `npm run test:host` | 660 files at SCENE_TAILS (host unit; 221 scene-kernel files among them; 31 under `tests/unit/parties/`; 655/221/29 at the SCENE_TV close; 647/215/27 at the SCENE_WORKFLOW close) | ~3 min |
+| `npm test` | all test files: 660 host unit + the fixture test + 4 integration + 103 plugin (768 files at SCENE_TAILS; the SCENE_TV close ran 763 files / 6647 tests passed / 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines at the SCENE_WORKFLOW close: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames; SCENE_TV re-shoots the TV/preview/on-air baselines, see journal §11) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines since the SCENE_WORKFLOW close: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames; SCENE_TV re-shoots the TV/preview/on-air baselines and SCENE_TAILS the door-links dialog baseline, see journal §11) | ≈9–10 min (estimated from the full-run share) |
 | `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (484 PNGs at the SCENE_WORKFLOW close; `--list` prints the current cases) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
@@ -326,7 +347,9 @@ Two neighbouring gates cover what the TypeScript program cannot see:
 Deliberate exclusions — entry points and vendored code, not dead code:
 
 - Next entry points: `src/app/**`, `src/instrumentation.ts`,
-  `src/proxy.ts` (Next 16; middleware переименован);
+  `src/proxy.ts` (Next 16; middleware переименован); `src/instrumentation-node.ts`
+  is reached through the Node-branch dynamic import in `src/instrumentation.ts`,
+  so it is excluded as a dynamic-import target;
 - plugin entry files (`games/<id>/{index,ui,sheet,create-form}`) and any
   `<file>#<export>` target named by `plugin.json`;
 - files marked `AUTO-GENERATED` (DH2 rule data is written by
@@ -529,10 +552,13 @@ and world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scene
 v9 and v4 are no-ops at their target) are converted by `npm run
 data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
-them on read. SCENE_WORKFLOW (D77–D80) and SCENE_TV (D81) did not move any of
-these versions — scene 9, party 4, export 5.7, API 1.14.0 and `data:upgrade`
-target 9 stay, so there is no new migration step; SCENE_TV's auto-fit frame and
-Live status are presentation and i18n only.
+them on read. SCENE_WORKFLOW (D77–D80), SCENE_TV (D81) and SCENE_TAILS (D82)
+did not move any of these versions — scene 9, party 4, export 5.7, API 1.14.0
+and `data:upgrade` target 9 stay, so there is no new migration step;
+SCENE_TV's auto-fit frame and Live status are presentation and i18n only, and
+SCENE_TAILS's changes are the toast close label, the door-link completion and
+dialog wording (i18n), a test-only flake fix, the texture-fixture cleanup and
+the Node-only instrumentation split.
 `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
 backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
 reads the manifests and schema constants), so the next bump cannot leave the

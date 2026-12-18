@@ -15,7 +15,7 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (655 files, including 221 scene-kernel files and 29 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (660 files, including 221 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
@@ -44,6 +44,17 @@ the fixture test in `tests/fixtures/example-plugin`, 4 integration files and
 `tests/unit/parties/` (`scenes-on-air`, `location-on-air`) — so the scene
 kernel has 221 files and `tests/unit/parties/` 29; the final file and test
 counts after the SCENE_TV close are in the SCENE_TV tracker journal (§11).
+SCENE_TAILS adds five host unit files — `toast-a11y`, `instrumentation-runtime`
+and `instrumentation-node` at the root of `tests/unit/`, plus
+`layout-door-links-complete` and `location-door-links-complete-ui` under
+`tests/unit/parties/` — so the host unit set is 660 files (221 scene-kernel
+files, 31 under `tests/unit/parties/`) and the full unit set is 768 files (660
+host + the fixture test + 4 integration + 103 plugin); the dictionaries are
+2 110 keys per locale (EN `4a576808…`, RU `a2ac0b18…`, 561 `scenes.*`), pinned
+by `i18n-split-equivalence`. SCENE_TAILS's final `npm run verify` and full
+visual run are in the SCENE_TAILS tracker journal (§11); its pre-visual checks
+reported `deadcode` 3 627 (export-only 634, test-only 178/178, at the cap),
+`dedupe` 116/2 162 and `knip --include unlisted` exit 0.
 The SCENE_TV final `npm run verify` at HEAD `790cfd09`
 (`verify-20261218T165757.log`) reported **761 passed / 763 unit
 files** (2 skipped), **6647 tests passed / 2 skipped**, `deadcode` 3 627
@@ -139,7 +150,7 @@ The full visual run (~19 min with the build) and the full `npm run verify`
 
 ## Test kit
 
-Shared helpers live in `tests/support/` (94 files; the package index re-exports
+Shared helpers live in `tests/support/` (96 files; the package index re-exports
 only the four below, the rest are imported by subpath such as
 `@tests/support/mail-smtp`). The alias `@tests/*` is declared in
 `tsconfig.json` and `vitest.config.ts`:
@@ -343,6 +354,18 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   `D<n>` reference resolves), `docs-meta` (meta generator), `docs-links`
   (link rewriting) and `docs-manifest-examples` (manifest examples in
   `plugin-sdk.md`/`game-modules.md` pass the schema and baseline rule).
+- `tests/unit/toast-a11y.test.ts` (2) pins the toast close button: jsdom, the
+  real `Toaster` inside `LanguageProvider` in EN and RU, a visible toast, the
+  `aria-label`/`aria-hidden` check and the real axe `button-name` rule (core
+  resolved through the declared `@axe-core/playwright`, so no `package.json`
+  entry and `knip --include unlisted` stays clean). Removing the `aria-label`
+  makes the test fail (D82).
+- `tests/unit/instrumentation-runtime.test.ts` (4) pins the runtime choice of
+  `src/instrumentation.ts` (Edge or no `NEXT_RUNTIME` → no Node load; Node.js
+  → awaited `registerNode()`), and `tests/unit/instrumentation-node.test.ts`
+  (2) pins the startup order and that the daily maintenance tick runs every
+  cleanup. Together they protect the Node-only instrumentation split (D82; see
+  [development.md](development.md) and [deployment.md](deployment.md)).
 - Tests of one edition live in `src/games/<id>/tests/unit/` (for example
   `fields`, `psy`, `rules`) and are found by the same `npm test`. Tests that
   import two editions at once (DH parity, shared labels, schema versions) stay
@@ -487,8 +510,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/parties/location-map-{portal-drag,interactions,pan}.test.ts`, `scene-library-url.test.ts` | Portal marker drag coordinates/snap, viewer pan vs click, Scenes-tab URL restore/write (D72); `sceneView`, `locationView` without a location, preserved `tab`/`scene`/hash and invalid ids (D79) |
 | `tests/unit/parties/scene-library-history.test.ts` (12), `tests/visual/scene-history.spec.ts` (3: desktop 2 + phone 1), `scene-history-helpers.ts` | Scenes-tab history and scroll (D79): `dcsScenes` marker with foreign/Next fields kept, push/replace, depth/base, overlay close plans (`history.back()` vs `replaceState`), editor-from-viewer return, scroll key/resolution, `repairSceneLibraryHistory`; browser: chapter → overview → location view → scene view, Back/Forward, scroll restore, F5, deep links (`locationView`/`sceneView`), `?tab=scenes&scene=…` opens the editor and clears `scene`, `tab`/hash preserved, axe/overflow/i18n/console checks — no new PNGs |
 | `tests/visual/scene-resize.spec.ts` + `.tablet.spec.ts` (2), `scene-knife.spec.ts` + `.tablet.spec.ts` (2), `scene-resize-helpers.ts` (447), `scene-knife-helpers.ts` (657), `tests/support/scene-resize.ts` (103), `scene-knife.ts` (332), `editor-helpers.ts` additions | D77 resize and knife end to end: 130×130 location with A 4×4 at (126,0) and B 4×4 at (126,4) → edit A to 24×8 → Save → PATCH auto-fit grows the canvas to 150×130 and moves B to (122,4); list/overview refresh without F5; F5 keeps it; tablet through the slide-over. Knife: Split y=7 through the round wall and the filled circle → 4 `arc` (2 open wall, 2 closed fill), labels/roles/opacity/group kept, no `polygon`/`path`; Window 2 cells through the round wall → C-arc, through a straight wall → 2 open polylines; miss → `knifeNothing` toast, scene unchanged; Save → F5 strict; axe/i18n/overflow on desktop; 3 new desktop baselines |
-| `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer; D81: the «Scenes in location» section pill, active-tile ring/`aria-current`, hidden «Show» for the active scene and the re-shot overview baselines (see the SCENE_TV journal) |
-| `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (5), `location-door-links-ui.test.ts` (5), `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` (3), `scene-door-links-helpers.ts` (357), `tests/support/scene-door-links.ts` (95) | Adjacent door links (D78): touching/1-cell gap, non-neighbours, doors on the shared side (±1 cell, any shape, matrix-aware), nearest pair and tie-break, one mutual pair per scene pair, existing portal in either direction, limit 20 with planned pairs, deterministic/idempotent/immutable plan; UI fresh-record load → dialog pairs/skips → sequential `saveScenePortals`, partial failure + retry, busy/disabled; browser: mutual portals, manual portal kept, `already-linked` skip, repeat = nothing, arrows/labels, F5, axe, mobile read-only — one new dialog baseline and three re-shot overview baselines |
+| `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer; D81: the «Scenes in location» section pill, active-tile ring/`aria-current`, hidden «Show» for the active scene and the re-shot overview baselines (see the SCENE_TV journal); D82: the auto-layout and X/Y-then-drag races are gone (saved placements polled with `expect.poll`, tile position awaited via its `aria-label`), the door-links dialog baseline is re-shot for the reworded `scenes.doorLinksDesc` and no new PNG is added |
+| `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (6), `layout-door-links-complete.test.ts` (6), `location-door-links-ui.test.ts` (5), `location-door-links-complete-ui.test.ts` (2), `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` (3), `scene-door-links-helpers.ts` (357), `tests/support/scene-door-links.ts` (95), `door-links-fixtures.ts` (97), `door-links-ui-harness.ts` (210) | Adjacent door links (D78/D82): touching/1-cell gap, non-neighbours, doors on the shared side (±1 cell, any shape, matrix-aware), nearest pair and tie-break, one mutual pair per scene pair, existing portal in either direction, limit 20 with planned pairs, deterministic/idempotent/immutable plan; D82 completion: exactly one unlabelled forward portal at the planned door point → `mode: 'complete'` adds only the reverse side, a labelled manual/different anchor/edge/target/reverse/2+ portal stays `already-linked`, completion limit only in the target scene, repeat = `already-linked`; UI fresh-record load → dialog pairs/skips (completion row `data-mode="complete"` + `door-link-complete` badge) → sequential `saveScenePortals`, no forward PATCH for `complete`, `doorLinksDone` + `doorLinksDoneComplete`/`doorLinksPartial` toasts, partial failure + retry, busy/disabled; browser: mutual portals, manual portal kept, `already-linked` skip, repeat = nothing, arrows/labels, F5, axe, mobile read-only — one new dialog baseline and three re-shot overview baselines (D78); the D82 dialog wording re-shoots `locations-overview-door-links-dialog-desktop-en.png` in `locations-overview.spec.ts` |
 | `tests/unit/api/party-if-match-lists.test.ts` (4), `tests/unit/parties-scenes-single-read.test.ts` (2) | C-14b: `If-Match` lists (`"1", "2"`/`"2", "1"`) accepted for notes/shared/journal/scene/chapters when the current revision is in the list, mismatch `409 rev_mismatch`, unquoted list `400 invalid_if_match`, `*`/missing unchanged; C-14c: `listPartyScenes` reads the party exactly once and keeps fresh `activeSceneId`/`scenesRev` |
 | `tests/unit/scene/scene-knife-walls.test.ts`, `scene-knife-window.test.ts`, `scene-knife-ellipse.test.ts` | Wall-aware knife: open arcs/polylines, smooth ellipse halves, Window openings, targeting (D73) |
 | `tests/unit/scene/scene-editor-canvas-knife*.test.ts`, `scene-toolbar*.test.ts`, `scene-editor-canvas-pan.test.ts`, `scene-viewer-pan.test.ts` | Knife modes UI/apply, hand zoom presets, read-only scene-viewer pan; `tests/visual/scene-viewer-pan.spec.ts` |
@@ -684,7 +707,13 @@ previews or on-air indicators) update their selectors/assertions — the old
 view lock is checked through `display-view-by-gm`/`data-overridden` plus
 `title`/`aria-label`, and the editor back button is `ChevronLeft` — and their
 PNG baselines are re-shot in the SCENE_TV stage (the exact list and counts are
-in the SCENE_TV tracker journal §11). The five
+in the SCENE_TV tracker journal §11). In **SCENE_TAILS** (D82) the
+`locations-overview` auto-layout/drag flake is fixed in the test, not in the
+app (`expect.poll` on the saved placements and `expectEastAt` by the tile
+`aria-label`; assertions, timeouts and retries are unchanged — the two races
+and the evidence are under [Determinism](#determinism)); the door-links dialog
+re-shoots its baseline for the reworded `scenes.doorLinksDesc`, and
+`ToastClose` gains a localized accessible name with no visual change. The five
 visual-seed scenes, the arena/occlusion fixtures and the `scene-texture`
 showcase carry `texture: 'soft'` (or switch between Off/Soft/Strong), so TV,
 GM-RUN, player and editor shots show the patterned surfaces; the
@@ -965,6 +994,21 @@ there.
   (`gameTheme` in `prepare()`), so sheet baselines keep exercising the plugin
   palette and font. Scenarios that check the default pass `gameTheme: false` and
   get the core palette.
+- Two test-side races in `locations-overview.spec.ts` were fixed without
+  weakening assertions (D82). Auto-layout is optimistic (`commitList` +
+  `PUT /placement`), so the test used to read `GET /scenes` before the PATCH
+  finished (trace: GET 2 ms before the PATCH, Delta `48,16` → `24,16`) and now
+  polls the saved placements with `expect.poll`; after typing X/Y the fields
+  hold the draft while the tile is still in the old cell (trace: mouse down
+  before the 147 ms `PUT (16,1)` finished), so `expectEastAt(x,y)` waits for
+  the tile `aria-label` (built from the real `placement.x/y`) after each X/Y
+  Enter and before each drag. `retries: 2`, `timeout: 90 s` and
+  `expect.timeout: 15 s` did not change; under load the scenario passed 20/20
+  with 20 CPU hogs, 25/25 with `--repeat-each=5`, and a temporary 500 ms `PUT`
+  delay passed 2/2 (2 failed before the fix). Evidence:
+  `.temp/flake-evidence-tail-flake.md` and `.temp/flake-*.log` in the
+  workspace; the final full visual run is in the SCENE_TAILS tracker journal
+  (§11).
 
 ### Baselines
 
@@ -1021,6 +1065,15 @@ adds scenarios; the exact re-shot list, the counts and the final full visual
 run are in the SCENE_TV tracker journal (§11), and
 `npm run test:visual -- --list` prints the current cases.
 
+SCENE_TAILS (D82) also adds no new PNG baselines: it re-shoots one existing
+file, `locations-overview-door-links-dialog-desktop-en.png`, because
+`scenes.doorLinksDesc` now mentions finishing the reverse side (commit
+`c322d3d3`; the door-links scenario ran 3/3 and only that PNG changed). The
+tracked set stays 288 host PNGs (desktop 166, mobile 80, tablet 42) and 196
+plugin PNGs (484 in total). The `locations-overview` auto-layout/drag flake
+fix is test-side and changes no PNG; the final full visual run is in the
+SCENE_TAILS tracker journal (§11).
+
 The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 `tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
 after Subtract the result is selected, so the frame now shows the stage-3
@@ -1035,8 +1088,11 @@ for R-10 (`b276bd42`); the complete list and the full-run counts are in the
 SCENE_WORKFLOW tracker journal (§11). In SCENE_TV the deliberate re-shoots are
 the baselines that show the auto-fit frame, the one-row TV corner, the unified
 Live indicators and the `ChevronLeft` back button — the exact list and counts
-are in the SCENE_TV tracker journal (§11). Never re-baseline a failing test
-without looking at the diff.
+are in the SCENE_TV tracker journal (§11). In SCENE_TAILS (D82) the deliberate
+re-shoot is the existing door-links dialog baseline for the reworded
+`scenes.doorLinksDesc` (`c322d3d3`, one PNG); the full visual run is in the
+SCENE_TAILS tracker journal (§11). Never re-baseline a failing test without looking at the
+diff.
 
 Updating, only when the layout changed on purpose:
 

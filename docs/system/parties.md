@@ -23,8 +23,8 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 45 files / 11 080 lines, `src/components/parties` 81
-files / 21 971 lines, and `src/app/api/parties` 40 route files / 62 handlers.
+`src/lib/parties` is 45 files / 11 178 lines, `src/components/parties` 81
+files / 22 005 lines, and `src/app/api/parties` 40 route files / 62 handlers.
 
 ## Current files
 
@@ -35,7 +35,7 @@ files / 21 971 lines, and `src/app/api/parties` 40 route files / 62 handlers.
 | Grants | `grants.ts`, `grant-revoke.ts`, `grant-presets.ts`, `grant-selection.ts`, `character-parties.ts`, `party-character.ts` | Owner grant list, revocation and presets, the sheet → tables list, sheet reads through a grant. |
 | Invites | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts` | Code format and HMAC, common and named invites, joining. |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts` | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope. |
-| Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter), [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts) (pure adjacent-door plan) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`; `layout-door-links.ts` plans one mutual portal pair per adjacent scene pair (D78). |
+| Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter), [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts) (pure adjacent-door plan) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`; `layout-door-links.ts` plans one mutual portal pair per adjacent scene pair (D78) and completes a missing reverse side when a matching forward portal is already saved (D82). |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views | `roster.ts`, `table-tab.ts` | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system. |
 | Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
@@ -117,13 +117,16 @@ overview contain no direct `fetch`.
 
 Two Scenes-tab helper groups live in `components/parties/` next to the screen
 that uses them. [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts)
-is the pure adjacent-door plan (D78): one mutual portal pair per neighbouring
-scene pair with doors on the shared side, manual/existing portals untouched,
-`already-linked`/`limit`/`no-door`/`no-match` skips, limit 20, idempotent;
-`door-links-control.tsx` and `door-links-dialog.tsx` read fresh GM records,
-show pairs and skips and apply pairs sequentially through the existing
-`saveScenePortals` queue (fresh `If-Match`, list refresh, partial-failure
-retry). [`scene-library-history.ts`](../../src/components/parties/scene-library-history.ts)
+(519) is the pure adjacent-door plan (D78, D82): one mutual portal pair per
+neighbouring scene pair with doors on the shared side, `pair` for a new pair
+and `complete` for a pair whose forward portal is already saved at the planned
+door point and whose reverse side is missing, `already-linked`/`limit`/`no-door`/
+`no-match` skips, limit 20, idempotent; `door-links-control.tsx` (231) and
+`door-links-dialog.tsx` (166) read fresh GM records, show pairs and skips
+(completion rows carry the `door-link-complete` badge and `data-mode="complete"`)
+and apply pairs sequentially through the existing `saveScenePortals` queue
+(fresh `If-Match`, list refresh, partial-failure retry).
+[`scene-library-history.ts`](../../src/components/parties/scene-library-history.ts)
 owns the browser history/scroll rules of the tab (D79): the `dcsScenes` marker
 in `history.state` (role, depth, base, `scrollTop`) with Next.js/foreign
 fields preserved, push/replace decisions, overlay close (`history.back()` or
@@ -135,6 +138,34 @@ reads/writes the URL (`chapter`, `location`, `locationView`, `sceneView`, with
 [`use-scene-library-url.ts`](../../src/components/parties/use-scene-library-url.ts)
 orchestrates `pushState`/`popstate` without touching the editor, which stays
 outside history.
+
+**Door links: completing the reverse side (D82).** If the second PATCH of a
+D78 pair fails, the first portal stays in the source scene and the pair used
+to be skipped as `already-linked` on the next run, leaving it one-way. The
+plan now has `DoorLinkMode = 'pair' | 'complete'`: when the scenes have exactly
+one forward portal whose target is the neighbour and whose anchor equals the
+planned door point (within `EPSILON`), it carries no `label` and there is no
+reverse portal, the pair is planned as `complete`. Applying a `complete` pair
+does not PATCH the existing forward portal at all — it only appends the
+`reversePortal` to the target scene (`saveScenePortals` with a fresh
+`If-Match`); a repeat after completion is `already-linked`/“0 new”. A labelled
+manual portal (even at the door point), a different anchor, edge or target, a
+reverse portal, two or more portals between the scenes, or a pair without a
+matching door point stays `already-linked` and is never changed. The 20-portal
+limit gives a new pair a slot in both scenes and a completion only in the
+target scene, where the reverse portal is added. The dialog marks completion
+rows with `data-mode="complete"` and the `scenes.doorLinkComplete` badge
+(«доделать обратную сторону»/“finish the reverse side”) and the control
+ignores the forward PATCH for them. On success the `doorLinksDone` toast uses
+`scenes.doorLinksDoneComplete` as its description when at least one reverse
+side was finished; `scenes.doorLinksPartial` appears as soon as at least one
+PATCH was saved (its count is the number of saved portals). `scenes.doorLinksDesc`
+was reworded; `scenes.doorLinkComplete` and `scenes.doorLinksDoneComplete`
+are new — dictionaries are **2 110** keys per locale (EN `4a576808…`, RU
+`a2ac0b18…`, 561 `scenes.*`), pinned by `i18n-split-equivalence`. Known
+limit: an unlabelled manual portal placed exactly at the planned door point is
+indistinguishable from an automatic one and is completed with a reverse
+portal; labelled or otherwise placed manual portals are untouched.
 
 **Scenes-tab air status (D81).** The Scenes tab and the run/edit screens call
 the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirNamed`,
@@ -191,8 +222,12 @@ SCENE_TV tracker journal (§11).
   closed (`409 broken_reference`).
 - The adjacent-door action only adds portals for neighbouring scenes with
   doors on the shared side; it never overwrites, duplicates or removes an
-  existing portal, skips a pair that already has one in either direction, keeps
-  the 20-portal limit and is idempotent. The Scenes tab keeps the URL as the
+  existing portal. A pair with a complete set, a labelled/mismatched/reverse
+  portal or more than one portal is skipped as `already-linked`; a pair with
+  exactly one unlabelled forward portal at the planned door point is completed
+  by adding only the reverse side (the limit applies to the target scene for a
+  completion and to both scenes for a new pair), and the action is
+  deterministic and idempotent (D78/D82). The Scenes tab keeps the URL as the
   single source: user transitions push one history record, normalization and
   overlay replacement do not, `history.state` keeps Next.js and foreign fields,
   and the editor stays out of history (D78/D79).
@@ -242,9 +277,12 @@ SCENE_TV tracker journal (§11).
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders)
   and visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
-  and layout. The SCENE_WORKFLOW additions are covered by
-  `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (5),
-  `location-door-links-ui.test.ts` (5), `scene-library-url.test.ts` (24),
+  and layout. The door-links additions are covered by
+  `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (6),
+  `layout-door-links-complete.test.ts` (6), `location-door-links-ui.test.ts` (5)
+  and `location-door-links-complete-ui.test.ts` (2), with the shared
+  `tests/support/door-links-fixtures.ts` (97) and `door-links-ui-harness.ts`
+  (210); the other SCENE_WORKFLOW additions are `scene-library-url.test.ts` (24),
   `scene-library-history.test.ts` (12), `tests/unit/api/party-if-match-lists.test.ts` (4)
   and `tests/unit/parties-scenes-single-read.test.ts` (2), plus
   `tests/unit/parties/location-map-overview.test.ts` for the button visibility.
@@ -264,6 +302,23 @@ SCENE_TV tracker journal (§11).
   stage (the exact list and final counts are in the SCENE_TV tracker journal
   §11). `tests/support/layout-fixtures.ts` adds the shared `sceneSummary`
   factory for these UI tests.
+- The SCENE_TAILS changes (D82): the door-link completion is covered by
+  `layout-door-links-complete.test.ts` (6) and
+  `location-door-links-complete-ui.test.ts` (2) plus the extended
+  `layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (6) and
+  `location-door-links-ui.test.ts` (5); `tests/support/door-links-fixtures.ts`
+  (97) and `door-links-ui-harness.ts` (210) hold the shared fixtures, and
+  `dedupe:check` reported 116/2 162. The `locations-overview.spec.ts` flake is
+  fixed test-side (`expect.poll` on saved placements, `expectEastAt` by the
+  tile `aria-label`; evidence `.temp/flake-evidence-tail-flake.md` in the
+  workspace) and the same spec re-shoots the existing door-links dialog
+  baseline because `scenes.doorLinksDesc` changed (the tracked set stays 288
+  host + 196 plugin PNGs; the final visual counts are in the SCENE_TAILS
+  tracker journal §11). `ToastClose` a11y and the Edge instrumentation split
+  are app-level: `tests/unit/toast-a11y.test.ts` (2),
+  `tests/unit/instrumentation-runtime.test.ts` (4) and
+  `tests/unit/instrumentation-node.test.ts` (2) are listed in
+  [testing.md](../testing.md).
 
 ## Known debt
 
@@ -279,13 +334,30 @@ SCENE_TV tracker journal (§11).
   tab shell; `layout-door-links.ts` is a pure helper in `src/lib/parties/`.
 - Door links are a one-shot helper, not a subscription: moving, resizing or
   deleting a door leaves existing portals alone (the user removes stale ones).
-  If the second PATCH of a pair fails, the first portal stays (a one-way
-  portal); the error toast says that applied transitions remain and the retry
-  skips the pair as `already-linked` — the user has to add the reverse side or
-  delete the pair manually. `locations-overview` automatic layout drag is a
-  known timing flake under full-suite load (a retry passes). The shared
-  `ToastClose` button has no accessible name (pre-existing UI-kit a11y debt,
-  not introduced by the scene toasts; axe serious/critical checks pass).
+  If the second PATCH of a pair fails, the first portal stays; the next run
+  completes only the missing reverse side when the saved forward portal
+  matches the planned door point (D82), so a partial failure no longer leaves
+  a permanent one-way portal. Known limit: an unlabelled manual portal placed
+  exactly at the planned door point is indistinguishable from an automatic
+  one and is completed with a reverse portal; a labelled manual portal, or one
+  at another point/edge/target, is never touched. `ToastClose` has a
+  localized accessible name (`common.close`, RU «Закрыть»/EN “Close”) and a
+  hidden `X` icon; axe `button-name` is covered by
+  `tests/unit/toast-a11y.test.ts`, and `ToastClose` now requires
+  `LanguageProvider`, like `DialogContent`/`SheetContent` (D82). The
+  `locations-overview` auto-layout/drag flake was a test-side timing race
+  fixed in `tests/visual/locations-overview.spec.ts` (`expect.poll` +
+  `expectEastAt`) without weakening assertions, timeouts or retries; the
+  evidence is in `.temp/flake-evidence-tail-flake.md` in the workspace (D82).
+- Budgets: `layout-door-links.ts` 519/800, `door-links-control.tsx` 231/800,
+  `door-links-dialog.tsx` 166/800; `surface-texture.ts` 687/800 (the dead
+  `texturePatterns.prefix` was removed), `scene-svg-texture.test.ts` 398/400,
+  and the support fixture `tests/support/scene-texture.ts` (804) is outside
+  the app budget (`systems:check` covers `src/` only). `deadcode:check`
+  reported 3 627 exports (used 2 811, dead 4, export-only 634, test-only
+  178/178, at the cap), `dedupe:check` 116/2 162 and `knip --include unlisted`
+  exit 0;
+  the final release figures are in the SCENE_TAILS tracker journal (§11).
 - The table screen has one data layer now: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
   primitive. The page is 328 lines and its sections live in

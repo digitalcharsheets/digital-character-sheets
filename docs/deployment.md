@@ -261,7 +261,8 @@ tooling) rather than repository scripts.
 ## Environment variables
 
 The app validates the form of runtime `DCS_*` values in `src/lib/env.ts` on
-startup (`instrumentation.ts`): a typo such as `DCS_HISTORY_MAX_BYTES=2MB`, a
+startup (`src/instrumentation-node.ts`, called from the Next.js entry
+`src/instrumentation.ts`): a typo such as `DCS_HISTORY_MAX_BYTES=2MB`, a
 malformed `DCS_PUBLIC_URL` or both cookie flags at once aborts the boot instead
 of silently falling back to a default. Start from
 [`.env.example`](../.env.example) and keep the file out of the repository.
@@ -331,7 +332,8 @@ loopback bind and overwritten `X-Forwarded-For` as required by
 `/privacy` names concrete periods. Keep the server in line with them:
 
 - **Trash** — 14 days, then destroyed. The app sweeps expired entries on start
-  and once a day from `src/instrumentation.ts`; no external cron is required.
+  and once a day from `src/instrumentation-node.ts` (the Node-only part of
+  `src/instrumentation.ts`); no external cron is required.
   If you restart rarely, that daily timer is what keeps the promise.
 - **Web server access logs** — up to 14 days. Set `logrotate` for the nginx
   access log accordingly, e.g. `daily` + `rotate 14` with `compress`; do the same
@@ -463,8 +465,9 @@ port 465 for implicit TLS. The password lives only in the local
 `dcs.config.json` (`0600`). `mail.transport=file` is a development aid: it renders `.eml` into
 `<data-dir>/mail/preview/` and is rejected in production.
 
-The worker starts from `src/instrumentation.ts` only when the channel is
-available: one tick every 5 seconds, at most 10 letters per tick. It does not
+The worker starts from `src/instrumentation-node.ts` (the Node-only part of
+`src/instrumentation.ts`) only when the channel is available: one tick every
+5 seconds, at most 10 letters per tick. It does not
 need cron or an external queue. Retention: `sent` 30 days, `failed` 7 days,
 `keys` 30 days, `events` 30 days, preview files 1 day; cleanup runs on startup
 and once a day. Queued and failed letters contain the recipient address and the
@@ -930,6 +933,17 @@ Startup maintenance runs once per process after the preflight:
 Startup work is best-effort for a broken file once the versions check passed;
 check the startup log for warnings. The mail worker starts after this
 maintenance, so the first letter never sees an old-version profile.
+
+The Next.js entry `src/instrumentation.ts` only selects the runtime: on the
+Edge runtime it returns, and in Node.js it imports `src/instrumentation-node.ts`
+and awaits `registerNode()`; that module holds the preflight, startup
+maintenance, mail worker, memory watchdog and the daily maintenance sweep.
+Why two files: Turbopack compiles `instrumentation.ts` for Edge as well, and
+keeping the Node-only imports in it pulled `node:fs`/`node:path`,
+`BroadcastChannel` and `process.*` into the Edge graph (Edge Runtime warnings
+in `next dev --turbopack`). The split keeps that graph out of Edge; the
+production build, `next start` and the data baseline are unchanged, and no
+operator action is required.
 
 ## Scaling notes
 

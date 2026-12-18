@@ -5,7 +5,7 @@ description: "ADR: the data baseline versions, export 5.7, location canvas, the 
 
 # ADR 0013: data baseline, export 5.7 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D81: baseline unchanged)
+- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D82: baseline unchanged)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -504,6 +504,37 @@ old fields, personal data and guessing rules alive.
   `dioramaViewBox(scene)` remains the default and the fallback for empty
   content; R-14 (LOD/labels) and the rest of `SCENE_ADVANCED` are unchanged.
   Rollback advice is therefore unchanged from the scene v9 section above.
+
+
+### Update after 0.56: SCENE_TAILS (D82) — no baseline change
+
+- **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
+  SCENE_TAILS adds no file field, envelope version, API minor or migration
+  step: the toast close label and the door-link dialog texts are dictionaries
+  only, the door-link completion writes the same ordinary `portals` through the
+  existing scene PATCH, the `locations-overview` flake fix is test-only, the
+  texture cleanup removes a dead build-time option and the instrumentation
+  split only moves Node-only startup code between two `src/` modules. The
+  startup preflight, the offline upgrade and the export/import rules above
+  apply unchanged; no operator action beyond the existing 0.56 upgrade is
+  required.
+- **No new stored or payload data.** Door-link completion adds the missing
+  reverse portal (`ScenePortal`) to the target scene and leaves the existing
+  forward portal untouched; the scene schema, the display/player allowlists,
+  their `ETag`, the summaries and the portable 5.7 envelope are unchanged.
+  `ToastClose` adds only an `aria-label` and `aria-hidden` to the DOM, and the
+  `locations-overview` fix changes only the visual test's waits.
+- **i18n keys are UI-only.** `scenes.doorLinkComplete` and
+  `scenes.doorLinksDoneComplete` are added and `scenes.doorLinksDesc` is
+  reworded; both dictionaries are at 2 110 keys and the hashes are pinned by
+  `i18n-split-equivalence`. `common.close` is reused for the toast close
+  button, so there is no new key there. No API error text, schema field or
+  export field is affected.
+- **Edge instrumentation is a runtime split, not a data change.**
+  `src/instrumentation.ts` only routes the runtime and
+  `src/instrumentation-node.ts` keeps the Node-only startup/maintenance; the
+  `data` directory, preflight and `data:upgrade` are untouched. Rollback
+  advice is therefore unchanged from the scene v9 section above.
 
 ## Consequences
 

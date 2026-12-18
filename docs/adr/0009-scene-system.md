@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81)
+- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -429,7 +429,9 @@ either source, or the display contract leaks back into the table.
     helper is not a subscription: moving, resizing or deleting a door does not
     update or remove existing portals — they remain explicit objects, and the
     user deletes stale ones. A failure of the second PATCH can leave a
-    one-way portal; the repeat skips that pair as `already-linked`. Portals
+    one-way portal; the repeat skipped that pair as `already-linked` — D82
+    (amendment 23) changes that to completing only the missing reverse side
+    when the saved forward portal matches the planned door point. Portals
     remain GM-only (never in the display/player payload, TV or player viewer).
     Scene schema, API and portable do not change; 17 i18n keys were added in
     both locales.
@@ -657,6 +659,98 @@ either source, or the display contract leaks back into the table.
     the full-grid `dioramaViewBox(scene)` remains the default for callers that
     do not pass `fit`; the target-TV manual check (3 m, 30 poll cycles) and the
     final full visual run stay with the owner, as does R-14.
+
+23. **SCENE_TAILS: toast close name, test-side flake fix, door-link
+    completion, texture budgets and Edge instrumentation (amendment, D82).**
+    This amendment closes the small SCENE_WORKFLOW tails and the Edge
+    dev-mode warning without a schema, API, portable or data-baseline change.
+    **Toast close button.** `ToastClose` in `src/components/ui/toast.tsx` is
+    an icon-only button, so a visible toast had no accessible name and axe
+    reported `button-name`. Why an existing key and a default in the kit: the
+    toast is rendered by the shared UI kit in both locales, and `common.close`
+    already carries «Закрыть»/“Close”; `ToastClose` now sets
+    `aria-label={t('common.close')}` before `{...props}` so a caller can
+    override it, and the `X` icon is `aria-hidden="true"` so the name is not
+    read twice. `toaster.tsx` is unchanged (`Toaster` already sits inside
+    `LanguageProvider`); `ToastClose` now requires `LanguageProvider`, like
+    `DialogContent`/`SheetContent`, and the look is unchanged. The rule is
+    pinned by `tests/unit/toast-a11y.test.ts` (2): jsdom, the real `Toaster`
+    in EN and RU, a visible toast, the `aria-label`/`aria-hidden` check and
+    the real axe `button-name` rule (core resolved through the declared
+    `@axe-core/playwright`; no new dependency, `knip --include unlisted` exits
+    0); removing the `aria-label` makes the test fail.
+    **`locations-overview` flake.** The application was not changed: both
+    races were in `tests/visual/locations-overview.spec.ts`. Auto-layout is
+    optimistic (`commitList` and a PATCH) while the test's `GET /scenes` could
+    finish first (trace `eff8d`: GET 2 ms before the PATCH for Delta
+    `48,16` → `24,16`), so the saved placements are polled with `expect.poll`
+    before the snapshot; after typing X/Y the fields hold the draft while the
+    tile is still in the old cell (trace: mouse down before the 147 ms
+    `PUT (16,1)` finished), so `expectEastAt(x,y)` waits for the tile
+    `aria-label` (built from the real `placement.x/y`) before each drag.
+    Assertions, timeouts and retries did not change; 20/20 under 20 CPU hogs,
+    25/25 `--repeat-each=5`, a 500 ms PATCH delay 2/2 (2 failed before).
+    **Door-link completion.** When the second PATCH of a pair fails, the first
+    portal stays; a repeat used to skip the pair as `already-linked`, leaving
+    a one-way portal forever. Now a neighbouring pair with exactly one
+    unlabelled forward portal whose target is the neighbour and whose anchor
+    equals the planned door point (`EPSILON`), with no reverse portal, is
+    planned as `mode: 'complete'`: only `reversePortal` is added to the target
+    scene, the existing portal is never PATCHed, rewritten, duplicated or
+    removed. A labelled manual portal (even at the door point), a different
+    anchor, edge or target, a reverse portal or two or more portals between
+    the scenes stays `already-linked`; the 20-portal limit gives a new pair a
+    slot in both scenes and a completion only in the target; after a
+    completion a repeat is `already-linked`/“0 new”. The confirmation dialog
+    marks completion rows with `data-mode="complete"` and the
+    `door-link-complete` badge; the done toast uses `doorLinksDoneComplete` as
+    its description, `doorLinksPartial` appears as soon as at least one PATCH
+    was saved, and the `scenes.doorLinksDesc` text explains the completion.
+    i18n adds `scenes.doorLinkComplete` and `scenes.doorLinksDoneComplete`;
+    both dictionaries are **2 110** keys (EN `4a576808…`, RU `a2ac0b18…`, 561
+    `scenes.*`). Known limit: an unlabelled manual portal placed exactly at
+    the planned door point is indistinguishable from an automatic one and is
+    completed with a reverse portal; labelled or otherwise placed manual
+    portals are untouched. The `pair` flow, manual-portal protection, limit
+    and idempotency of D78 are unchanged.
+    **Budgets.** `texturePatterns.prefix` was a dead option (the defs
+    component builds the ids), so it is removed: `texturePatterns(texture,
+    options)`, `surface-texture.ts` 688 → 687/800, `scene-texture-defs.tsx`
+    passes no `prefix`, `surface-texture.test.ts` is updated. `-tex-wall`
+    does not exist in `tests/support/scene-arena.ts` (the arena walls are open
+    polylines); `wallHatchPattern` is not dead code — closed flat walls are
+    filled with it — only its pattern def is declared on every flat map, a
+    harmless def. `scene-svg-texture.test.ts` stays 398/400; the support
+    fixture `tests/support/scene-texture.ts` (804) is outside the app budget
+    because `systems:check` covers `src/` only; `knip --include unlisted`
+    exits 0.
+    **Edge instrumentation.** `next dev --turbopack` compiled `instrumentation.ts`
+    for Edge too and pulled the Node-only graph (`node:fs`/`node:path` through
+    `trash.ts`, `BroadcastChannel`, `process.*`) into the Edge build through
+    the top-level dynamic imports and `process` references, even though
+    `register()` returned early on `NEXT_RUNTIME !== 'nodejs'`: on a clean
+    `DCS_DATA_DIR` it printed 70 unique Edge warnings (140 with repeat) while
+    the server still started. Why splitting the module: Turbopack folds the
+    runtime condition in `src/instrumentation.ts` and does not descend into a
+    module imported only inside the Node branch, so `instrumentation.ts` is
+    now a 23-line router (`NEXT_RUNTIME !== 'nodejs'` → return; dynamic import
+    of `./instrumentation-node`; `await registerNode()`) and
+    `src/instrumentation-node.ts` (152) holds the unchanged Node-only work
+    (env validation, LAN warning, TOTP key check, startup maintenance, mail
+    worker, memory watchdog, daily sweep). After the split the same dev run
+    prints 0 Edge warnings, the startup logs are intact and `/api/health` and
+    `/` answer 200; a clean production build after the split succeeds
+    (`next build` exit 0 after removing the stale `.next`), and the final
+    verify, smoke and full visual run are in the SCENE_TAILS journal. `tests/unit/instrumentation-runtime.test.ts` (4) pins the
+    runtime choice (edge/no env → no Node load; Node → awaited startup) and
+    `tests/unit/instrumentation-node.test.ts` (2) pins the startup order and
+    that the daily tick runs every cleanup. Known limits: the toast close
+    button cannot be used outside `LanguageProvider`; the `locations-overview`
+    fix is in the test, so a future UI change that delays PATCH completion
+    further must keep the tile-based waits; the door-link completion relies on
+    an unlabelled portal at the exact door point; the Edge fix removes the
+    warnings but does not add an Edge runtime path (there is still no Edge
+    route that needs Node-only startup).
 
 ## Consequences
 
