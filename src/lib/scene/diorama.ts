@@ -25,6 +25,7 @@ import { activeSceneMatrix } from './world-geometry';
 
 export {
   DIORAMA_CELL_PX,
+  DIORAMA_WALL_DASH_STROKE,
   dioramaPrimitiveContours,
   dioramaPrimitivePoints,
   isoProject,
@@ -32,6 +33,8 @@ export {
 export type {
   DioramaContour,
   DioramaPoint,
+  DioramaWallDash,
+  DioramaWallDashEdge,
   DioramaWallFace,
   DioramaWallFaceKind,
   DioramaWallObject,

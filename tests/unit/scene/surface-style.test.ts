@@ -4,6 +4,8 @@ import {
   SCENE_PALETTE,
   surfaceStyle,
   surfaceSwatch,
+  wallDashArray,
+  wallWidthCells,
   type ScenePrimitiveRole,
   type SceneShapePrimitive,
 } from '@/lib/scene';
@@ -217,6 +219,25 @@ describe('surfaceStyle: роли и пунктир', () => {
       stroke: SCENE_PALETTE.wallEdge,
       strokeWidth: 9.6,
     });
+  });
+
+  it('стена: толщина и шаг пунктира — общие для flat и диорамы', () => {
+    // `width` схема хранит у polyline, открытой arc и path; у rect/ellipse/
+    // polygon и замкнутой arc его нет — толщина 0.24, даже если поле
+    // положить в модель, рендер не расходится со схемой.
+    expect(wallWidthCells(polyline('wall', { width: 0.5 }))).toBe(0.5);
+    expect(wallWidthCells(rect('wall'))).toBe(0.24);
+    const forcedRect = Object.assign(rect('wall'), { width: 0.5 });
+    expect(wallWidthCells(forcedRect)).toBe(0.24);
+    expect(surfaceStyle(forcedRect)).toEqual({
+      fill: 'none',
+      stroke: SCENE_PALETTE.wallEdge,
+      strokeWidth: 9.6,
+    });
+    // Шаг: штрих и пробел — `dashSpacing` толщин; те же числа, что в диораме.
+    expect(wallDashArray(9.6, 3)).toBe('28.8 28.8');
+    expect(wallDashArray(20, undefined)).toBe('40 40');
+    expect(wallDashArray(9.6, 5)).toBe('48 48');
   });
 
   it('пользовательский dash у hazard/door задаёт свой шаг вместо ролевого', () => {

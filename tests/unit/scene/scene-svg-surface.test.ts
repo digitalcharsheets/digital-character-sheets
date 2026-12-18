@@ -19,9 +19,9 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
  * ─── LANDMARK: SURFACE STYLE PARITY (FLAT / DIORAMA) ───────────────────────
  * Оба рендерера берут стиль из `surfaceStyle`. Проверяем на одних и тех же
  * примитивах: polyline door/hazard пунктирны в flat и диораме, decor-пунктир
- * обводится цветом decor. В плоской карте wall уважает custom dash; в
- * диораме все wall-формы экструдируются и остаются сплошными (dash на
- * экструзии не выразить).
+ * обводится цветом decor. Wall уважает custom dash в обоих рендерах: в
+ * плоской карте это обводка, в диораме — пунктир видимых кромок с тем же
+ * шагом (`width` × `dashSpacing`), поэтому ритм flat и диорамы совпадает.
  */
 
 const SCENE: SceneRenderModel = toRenderModelFromRecord(
@@ -205,12 +205,23 @@ describe('surface style: диорама', () => {
     }
   });
 
-  it('все wall-формы экструдированы и остаются сплошными (dash на экструзии не выразить)', () => {
+  it('wall-формы экструдированы; dash стены — пунктир кромок с шагом flat', () => {
     const markup = dioramaMarkup(scenePrimitives);
-    for (const id of ['sp_wall_line', 'sp_wall_rect', 'sp_wall_plain']) {
+    // flat: 20 × 3 и 9.6 × 3; диорама считает шаг по той же формуле.
+    const expected: Record<string, string> = {
+      sp_wall_line: '60 60',
+      sp_wall_rect: '28.8 28.8',
+    };
+    for (const [id, dashArray] of Object.entries(expected)) {
       const wall = groupBlock(markup, `data-wall-id="${id}:s0"`);
       expect(wall).toContain('data-wall-face="top"');
-      expect(wall).not.toContain('stroke-dasharray');
+      expect(wall).toContain('data-wall-dash="true"');
+      expect(wall).toContain(`stroke-dasharray="${dashArray}"`);
     }
+    // Стена без dash остаётся сплошной: ни пунктира, ни лишних узлов.
+    const plain = groupBlock(markup, 'data-wall-id="sp_wall_plain:s0"');
+    expect(plain).toContain('data-wall-face="top"');
+    expect(plain).not.toContain('data-wall-dash');
+    expect(plain).not.toContain('stroke-dasharray');
   });
 });

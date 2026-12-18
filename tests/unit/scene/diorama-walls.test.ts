@@ -22,9 +22,8 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
  * ─── LANDMARK: DIORAMA WALLS ──────────────────────────────────────────────
- * Все wall-фигуры (polyline, rect, ellipse, polygon) — объёмные стены одной
- * высоты; door/water/hazard/decor остаются плоскими, а dash объёмной стены
- * не рисуется. Здесь проверяются контуры, торцы/стыки, толщина и слои.
+ * Все wall-фигуры — объёмные стены одной высоты, прочие роли плоские; `dash`
+ * стены даёт пунктир видимых кромок. Здесь — контуры, торцы, толщина и слои.
  */
 
 const CELL = DIORAMA_CELL_PX;
@@ -298,13 +297,17 @@ describe('объёмные стены диорамы', () => {
     expect(wall.some((object) => object.id === 'w_polyline:s1')).toBe(false);
   });
 
-  it('стены всех форм — в objects, а не на полу; dash объёмной стены игнорируется', () => {
+  it('стены всех форм — в objects, а не на полу; dash стены — пунктир кромок', () => {
     const markup = render(WALL_SHAPES);
     const floor = layer(markup, 'floor');
     const objects = layer(markup, 'objects');
     expect(floor).not.toContain('data-primitive-id=');
     expect(markup).not.toContain('data-primitive-id=');
-    expect(markup).not.toContain('stroke-dasharray');
+    // Wall-формы не плоские: их пунктир — рёбра видимых граней, не обводка пола.
+    expect(floor).not.toContain('stroke-dasharray');
+    expect(objects).toContain('data-wall-dash="true"');
+    expect(objects).toContain('stroke-dasharray="19.2 19.2"');
+    expect(objects).toContain('stroke-dasharray="40 40"');
     for (const wall of WALL_SHAPES) {
       expect(objects).toContain(`data-wall-id="${wall.id}:s0"`);
     }

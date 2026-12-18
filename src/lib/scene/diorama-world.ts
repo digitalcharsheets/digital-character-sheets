@@ -2,6 +2,7 @@ import { dioramaCurveContours, dioramaWorldContours } from './diorama-curves';
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
 import { SCENE_CELL_PX } from './palette';
 import type { SceneRenderModel } from './render-model';
+import { wallDashArray, wallWidthCells } from './surface-style';
 
 /**
  * ─── LANDMARK: DIORAMA WORLD ──────────────────────────────────────────────
@@ -10,11 +11,13 @@ import type { SceneRenderModel } from './render-model';
  * поэтому стены, пол и сэмплы дуг строятся по одному мировому образу;
  * изометрия линейна, и проекция применяется уже к мировым точкам.
  *
- * Толщина стены (`width`/`DEFAULT_WALL_WIDTH`) и `WALL_HEIGHT` — в мировых
- * клетках и матрицей не масштабируются: растянутая фигура остаётся стеной
- * той же толщины и высоты. Старые фигуры без матрицы сохраняют прежние
- * обходы (`ELLIPSE_STEPS = 48`, точки `polygon`/`polyline`): identity-сцена
- * обязана остаться пиксельно прежней.
+ * Толщина стены (`width` или 0.24, см. `wallWidthCells`) и `WALL_HEIGHT` — в
+ * мировых клетках и матрицей не масштабируются: растянутая фигура остаётся
+ * стеной той же толщины и высоты. `dash: true` даёт пунктир по видимым
+ * кромкам граней (`DioramaWallDash`), шаг — тот же, что у плоской стены;
+ * без `dash` объекты стен и их разметка прежние. Старые фигуры без матрицы
+ * сохраняют прежние обходы (`ELLIPSE_STEPS = 48`, точки
+ * `polygon`/`polyline`): identity-сцена обязана остаться пиксельно прежней.
  */
 export const DIORAMA_CELL_PX = SCENE_CELL_PX;
 /** Сегментов эллипса: одна аппроксимация для пола и объёмной стены. */
@@ -24,11 +27,11 @@ const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
 const WALL_HEIGHT = 1;
 /**
- * Толщина стены по умолчанию в клетках. В схеме `width` есть у `polyline`,
- * `arc` (только open) и `path` v7, поэтому `wall`-rect/ellipse/polygon
- * получают ту же толщину, что и линия без явного `width`.
+ * Толщина штриха пунктирной стены в пикселях viewBox. Кромка тоньше призмы
+ * (0.24 клетки = 9.6 px): широкая обводка съела бы верхнюю грань; шаг
+ * пунктира при этом считается от толщины стены, как у плоской обводки.
  */
-const DEFAULT_WALL_WIDTH = 0.24;
+export const DIORAMA_WALL_DASH_STROKE = DIORAMA_CELL_PX * 0.1;
 
 export interface DioramaPoint {
   x: number;
@@ -165,12 +168,31 @@ export interface DioramaWallFace {
   points: DioramaPoint[];
 }
 
+/** Видимая кромка стены в экранных координатах: отрезок для пунктира. */
+export interface DioramaWallDashEdge {
+  from: DioramaPoint;
+  to: DioramaPoint;
+}
+
+/**
+ * Пунктир стены. `edges` — только рёбра обращённых к камере граней без
+ * повторов общих кромок top/боковин; `dashArray` — шаг в единицах viewBox,
+ * посчитанный от толщины стены (`width`) и `dashSpacing`.
+ */
+export interface DioramaWallDash {
+  edges: DioramaWallDashEdge[];
+  strokeWidth: number;
+  dashArray: string;
+}
+
 export interface DioramaWallObject {
   kind: 'wall';
   id: string;
   depth: number;
   opacity: number;
   faces: DioramaWallFace[];
+  /** Только у стены с `dash: true`; без `dash` поле отсутствует. */
+  dash?: DioramaWallDash;
 }
 
 interface WallBox {
@@ -178,6 +200,10 @@ interface WallBox {
   corners: ScenePoint[];
   depth: number;
   opacity: number;
+  /** Толщина стены в клетках: от неё считается шаг пунктира. */
+  width: number;
+  dash: boolean;
+  dashSpacing?: number;
 }
 
 interface WallCube {
@@ -185,6 +211,8 @@ interface WallCube {
   y: number;
   width: number;
   opacity: number;
+  dash: boolean;
+  dashSpacing?: number;
 }
 
 function addWallCube(
@@ -193,14 +221,28 @@ function addWallCube(
   y: number,
   width: number,
   opacity: number,
+  dash: boolean,
+  dashSpacing: number | undefined,
 ): void {
   const key = `${Math.round(x * 1000)}:${Math.round(y * 1000)}`;
   const existing = cubes.get(key);
   if (existing) {
     existing.opacity = Math.max(existing.opacity, opacity);
+    existing.width = Math.max(existing.width, width);
+    if (dash && !existing.dash) {
+      existing.dash = true;
+      existing.dashSpacing = dashSpacing;
+    }
     return;
   }
-  cubes.set(key, { x, y, width, opacity });
+  cubes.set(key, {
+    x,
+    y,
+    width,
+    opacity,
+    dash,
+    ...(dashSpacing === undefined ? {} : { dashSpacing }),
+  });
 }
 
 interface WallContour {
@@ -269,27 +311,25 @@ function wallContours(primitive: SceneShapePrimitive): WallContour[] {
  * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
  * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
  * дают детерминированные объекты для сортировки. Высота одна —
- * `WALL_HEIGHT`, толщина — `width` полилинии/`arc`/`path` или
- * `DEFAULT_WALL_WIDTH` у фигур, которым схема `width` не даёт. Пунктир
- * здесь не участвует: у объёмной стены нет обводки, по которой её можно
- * провести.
+ * `WALL_HEIGHT`; толщина — `width` (polyline, открытая arc, path) или 0.24
+ * (`wallWidthCells`: rect/ellipse/polygon/замкнутая arc `width` не хранят).
+ * `dash: true` переносится на призмы и кубы: пунктир строится по их видимым
+ * кромкам в `dioramaWallObjects`.
  */
 function wallBoxes(scene: SceneRenderModel): WallBox[] {
   const boxes: WallBox[] = [];
   const cubes = new Map<string, WallCube>();
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
-    const width =
-      primitive.kind === 'polyline' ||
-      primitive.kind === 'arc' ||
-      primitive.kind === 'path'
-        ? (primitive.width ?? DEFAULT_WALL_WIDTH)
-        : DEFAULT_WALL_WIDTH;
+    const width = wallWidthCells(primitive);
     const opacity = primitive.opacity ?? 1;
+    // `dashSpacing` действует только вместе с `dash`; иначе стена сплошная.
+    const dash = primitive.dash === true;
+    const dashSpacing = dash ? primitive.dashSpacing : undefined;
     for (const contour of wallContours(primitive)) {
       const { points, closed, segmentPrefix } = contour;
       for (const point of points) {
-        addWallCube(cubes, point.x, point.y, width, opacity);
+        addWallCube(cubes, point.x, point.y, width, opacity, dash, dashSpacing);
       }
       const edges = closed ? points.length : points.length - 1;
       for (let index = 0; index < edges; index += 1) {
@@ -329,6 +369,9 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
           ],
           depth: cx + cy,
           opacity,
+          width,
+          dash,
+          ...(dashSpacing === undefined ? {} : { dashSpacing }),
         });
       }
     }
@@ -345,6 +388,11 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
       ],
       depth: cube.x + cube.y,
       opacity: cube.opacity,
+      width: cube.width,
+      dash: cube.dash,
+      ...(cube.dashSpacing === undefined
+        ? {}
+        : { dashSpacing: cube.dashSpacing }),
     });
   }
   return boxes;
@@ -391,23 +439,99 @@ function wallFaces(corners: ScenePoint[]): DioramaWallFace[] {
   return faces;
 }
 
+function roundPoint(point: DioramaPoint): DioramaPoint {
+  return {
+    x: Math.round(point.x * 100) / 100,
+    y: Math.round(point.y * 100) / 100,
+  };
+}
+
+/**
+ * Кромка в каноническом направлении (сверху вниз, затем слева направо):
+ * общее ребро top и боковины приходит из разных граней в разном порядке и
+ * должно дать один ключ и одну фазу пунктира. `null` — вырожденное ребро.
+ */
+function normalizeEdge(
+  a: DioramaPoint,
+  b: DioramaPoint,
+): { key: string; edge: DioramaWallDashEdge } | null {
+  const first = roundPoint(a);
+  const second = roundPoint(b);
+  if (first.x === second.x && first.y === second.y) return null;
+  const swap =
+    first.y > second.y || (first.y === second.y && first.x > second.x);
+  const from = swap ? second : first;
+  const to = swap ? first : second;
+  return {
+    key: `${from.x}:${from.y}/${to.x}:${to.y}`,
+    edge: { from, to },
+  };
+}
+
+/**
+ * Видимые кромки пунктирной стены: рёбра только обращённых к камере граней
+ * (`wallFaces`) без повторов общих рёбер top/боковин. Так пунктир ложится на
+ * верх, вертикали и нижние рёбра передних граней, а скрытые стороны в него
+ * не попадают.
+ */
+function wallDashEdges(
+  faces: readonly DioramaWallFace[],
+): DioramaWallDashEdge[] {
+  const edges: DioramaWallDashEdge[] = [];
+  const seen = new Set<string>();
+  for (const face of faces) {
+    for (let index = 0; index < face.points.length; index += 1) {
+      const normalized = normalizeEdge(
+        face.points[index],
+        face.points[(index + 1) % face.points.length],
+      );
+      if (normalized === null || seen.has(normalized.key)) continue;
+      seen.add(normalized.key);
+      edges.push(normalized.edge);
+    }
+  }
+  return edges;
+}
+
+/**
+ * Пунктир стены: шаг — `width` × `dashSpacing`, как у плоской обводки.
+ * Объект без `dash` пунктира не получает, поэтому сплошные стены сохраняют
+ * прежнюю разметку байт-в-байт.
+ */
+function wallDash(
+  box: WallBox,
+  faces: readonly DioramaWallFace[],
+): DioramaWallDash {
+  // Толщину округляем до сотых, как flat (`surfaceStyle`): иначе на дробных
+  // `width` шаг пунктира разошёлся бы на округлении.
+  const strokeWidth = Math.round(DIORAMA_CELL_PX * box.width * 100) / 100;
+  return {
+    edges: wallDashEdges(faces),
+    strokeWidth: Math.round(DIORAMA_WALL_DASH_STROKE * 100) / 100,
+    dashArray: wallDashArray(strokeWidth, box.dashSpacing),
+  };
+}
+
 /**
  * Стены диорамы в порядке обхода сцены: призмы рёбер и кубы вершин.
  * `dioramaObjects` добавляет к ним токены и сортирует по глубине.
  * Трансформированные `wall`-фигуры дают грани по мировым рёбрам, поэтому
  * перекрытия и аура считаются по тем же видимым граням без отдельной ветки.
+ * У стены с `dash: true` объект несёт `dash` — кромки тех же видимых граней.
  */
 export function dioramaWallObjects(
   scene: SceneRenderModel,
 ): DioramaWallObject[] {
   const objects: DioramaWallObject[] = [];
   for (const box of wallBoxes(scene)) {
+    const faces = wallFaces(box.corners);
     objects.push({
       kind: 'wall',
       id: box.id,
       depth: box.depth,
       opacity: box.opacity,
-      faces: wallFaces(box.corners),
+      faces,
+      ...(box.dash ? { dash: wallDash(box, faces) } : {}),
     });
   }
   return objects;

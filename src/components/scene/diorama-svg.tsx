@@ -21,6 +21,7 @@ import {
   wallFacePatternSurface,
   type DioramaObject,
   type DioramaTokenObject,
+  type DioramaWallDashEdge,
   type DioramaWallObject,
   type OcclusionMode,
   type SceneRenderModel,
@@ -61,6 +62,11 @@ const HP_COLORS = {
   mid: SCENE_PALETTE.hpMid,
   low: SCENE_PALETTE.hpLow,
 } as const;
+/**
+ * Кромка пунктирной стены: светлее верхней грани (`wallEdge`), иначе штрих
+ * сливается с заливкой top-грани, но остаётся в семье цветов стены.
+ */
+const WALL_DASH_COLOR = shadeHex(SCENE_PALETTE.wallEdge, 1.8);
 
 export interface DioramaSvgProps {
   scene: SceneRenderModel;
@@ -158,6 +164,20 @@ function AuraMask({
   );
 }
 
+/**
+ * `d` пунктира стены: по подпути на каждую видимую кромку. Один `<path>` на
+ * объект, а не элемент на ребро: у эллипса-стены 48 призм и десятки кубов,
+ * и лишние узлы на объект заметны на плотной сцене.
+ */
+function wallDashPath(edges: readonly DioramaWallDashEdge[]): string {
+  return edges
+    .map(
+      (edge) =>
+        `M ${round(edge.from.x)} ${round(edge.from.y)} L ${round(edge.to.x)} ${round(edge.to.y)}`,
+    )
+    .join(' ');
+}
+
 function WallObject({
   wall,
   cutaway,
@@ -205,6 +225,20 @@ function WallObject({
           }
         />
       ))}
+      {wall.dash ? (
+        // Пунктир лежит внутри группы стены: opacity, cutaway-срез и
+        // аура-маска (D68/D69) применяются к кромкам вместе с гранями.
+        <path
+          data-wall-dash="true"
+          d={wallDashPath(wall.dash.edges)}
+          fill="none"
+          stroke={WALL_DASH_COLOR}
+          strokeWidth={round(wall.dash.strokeWidth)}
+          strokeDasharray={wall.dash.dashArray}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : null}
     </g>
   );
 }
