@@ -66,6 +66,11 @@ export interface PatchCall {
   ifMatch: string | null;
 }
 
+export interface ActiveCall {
+  sceneId: string;
+  body: Record<string, unknown>;
+}
+
 export interface ApiHandlers {
   list?: () => Response | Promise<Response>;
   getScene?: Record<
@@ -76,6 +81,11 @@ export interface ApiHandlers {
     sceneId: string,
     context: RouteContext,
     call: PatchCall,
+  ) => Response | Promise<Response>;
+  /** `PUT /active-scene`: по умолчанию меняет активную сцену на сервере. */
+  active?: (
+    sceneId: string,
+    context: RouteContext,
   ) => Response | Promise<Response>;
 }
 
@@ -163,6 +173,7 @@ export function applyPatch(
 /** Управляемый fetch: маршруты можно менять по ходу теста. */
 export function mockApi(handlers: ApiHandlers = {}) {
   const patchCalls: PatchCall[] = [];
+  const activeCalls: ActiveCall[] = [];
   const fetchMock = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://localhost');
@@ -185,6 +196,21 @@ export function mockApi(handlers: ApiHandlers = {}) {
         url.pathname === `/api/parties/${PARTY}/characters`
       ) {
         return jsonResponse({ success: true, characters: [] });
+      }
+      if (
+        method === 'PUT' &&
+        url.pathname === `/api/parties/${PARTY}/active-scene`
+      ) {
+        const sceneId = typeof body.sceneId === 'string' ? body.sceneId : '';
+        activeCalls.push({ sceneId, body });
+        if (handlers.active) return handlers.active(sceneId, context);
+        server.activeSceneId = sceneId;
+        server.scenesRev += 1;
+        return jsonResponse({
+          success: true,
+          activeSceneId: server.activeSceneId,
+          scenesRev: server.scenesRev,
+        });
       }
       const sceneMatch = url.pathname.match(
         new RegExp(`^/api/parties/${PARTY}/scenes/([^/]+)$`),
@@ -223,7 +249,7 @@ export function mockApi(handlers: ApiHandlers = {}) {
     },
   );
   vi.stubGlobal('fetch', fetchMock);
-  return { fetchMock, patchCalls };
+  return { fetchMock, patchCalls, activeCalls };
 }
 
 function wrapper({ children }: { children: ReactNode }) {

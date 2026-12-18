@@ -44,11 +44,8 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
-import {
-  deleteSceneRequest,
-  fetchSceneRecord,
-  setActiveSceneRequest,
-} from './scene-client';
+import { deleteSceneRequest, fetchSceneRecord } from './scene-client';
+import { useSceneActiveScene } from './use-scene-active-scene';
 import { useSceneData } from './use-scene-data';
 import { useSceneShortcuts } from './use-scene-shortcuts';
 import { useSceneViews } from './use-scene-views';
@@ -171,6 +168,12 @@ export function useSceneEditorController({
     [t, toast],
   );
 
+  // Ожидание PATCH ограничено по времени: зависший запрос не должен держать
+  // «Готово»/Esc; черновик к этому моменту уже отдан в sessionStorage.
+  const handleSaveTimeout = useCallback(() => {
+    toast({ title: t('scenes.saveTimeout') });
+  }, [t, toast]);
+
   const saveController = useSceneSave({
     partyId,
     scene,
@@ -178,6 +181,7 @@ export function useSceneEditorController({
     onSaved: handleSaved,
     onConflict: handleConflict,
     onError: handleSaveError,
+    onTimeout: handleSaveTimeout,
   });
   // Стабильные методы контроллера: сам объект статуса пересоздаётся при
   // каждом изменении, поэтому им нельзя быть зависимостью загрузки сцены —
@@ -645,6 +649,9 @@ export function useSceneEditorController({
     scene,
     selection,
     setSelection,
+    // На планшете открытая панель свойств — верхний слой: Esc сначала
+    // закрывает её, затем «руку», затем редактор.
+    panelOpen: isTabletScreen && panelOpen,
   });
 
   const deleteScene = async (id: string) => {
@@ -667,34 +674,19 @@ export function useSceneEditorController({
     }
   };
 
-  const showActive = async (id: string) => {
-    if (list?.activeSceneId === id) return;
-    const previous = list?.activeSceneId ?? null;
-    // Оптимистично: переключение сцены — быстрый жест во время игры, и ждать
-    // ответа сервера, чтобы подсветить кружок, незачем.
-    setList((current) =>
-      current ? { ...current, activeSceneId: id } : current,
-    );
-    try {
-      const state = await setActiveSceneRequest(partyId, id);
-      // `active-scene` двигает `scenesRev`: без свежей ревизии следующая
-      // мутация раскладки получила бы `rev_mismatch`.
-      setList((current) =>
-        current
-          ? {
-              ...current,
-              activeSceneId: state.activeSceneId,
-              scenesRev: state.scenesRev,
-            }
-          : current,
-      );
-    } catch {
-      setList((current) =>
-        current ? { ...current, activeSceneId: previous } : current,
-      );
-      toast({ variant: 'destructive', title: t('scenes.saveError') });
-    }
-  };
+  const handleActiveError = useCallback(() => {
+    toast({ variant: 'destructive', title: t('scenes.saveError') });
+  }, [t, toast]);
+
+  // Desired-state переключения активной сцены: последний выбор выигрывает,
+  // один запрос в полёте, откат — к подтверждённой сцене, а не к прежнему
+  // оптимистичному значению.
+  const { showActive } = useSceneActiveScene({
+    partyId,
+    list,
+    setList,
+    onError: handleActiveError,
+  });
 
   const active = scene ? list?.activeSceneId === scene.id : false;
   const overLimits = scene ? !sceneWithinLimits(scene) : false;

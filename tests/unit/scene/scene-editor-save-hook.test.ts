@@ -2,12 +2,15 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { saveSceneDraft } from '@/components/scene/scene-draft-storage';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { makeRect } from '@/lib/scene';
 
 import {
+  deferred,
   getServer,
   idle,
+  jsonResponse,
   makeTestScene,
   mockApi,
   overLimitScene,
@@ -16,6 +19,7 @@ import {
   SCENE_A_ID,
   storedDraft,
   TEST_SCENE_GRID,
+  UPDATED_AT,
 } from '@tests/support/scene-editor-harness';
 
 /**
@@ -30,6 +34,7 @@ function saveOptions(
   const onSaved = vi.fn();
   const onConflict = vi.fn();
   const onError = vi.fn();
+  const onTimeout = vi.fn();
   const rendered = renderHook(() =>
     useSceneSave({
       partyId: PARTY,
@@ -38,11 +43,12 @@ function saveOptions(
       onSaved,
       onConflict,
       onError,
+      onTimeout,
       persistDraft: false,
       ...overrides,
     }),
   );
-  return { ...rendered, onSaved, onConflict, onError };
+  return { ...rendered, onSaved, onConflict, onError, onTimeout };
 }
 
 beforeEach(() => {
@@ -50,11 +56,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+// Дедлайн ожидания сохранения (см. SCENE_SAVE_WAIT_TIMEOUT_MS).
+const SCENE_SAVE_WAIT_TIMEOUT_MS = 12_000;
 
 describe('useSceneSave: pre-save guard', () => {
   it('GM-RUN с кастомным saveBody не блокируется пустым именем и шлёт только своё тело', async () => {
@@ -170,5 +180,105 @@ describe('useSceneSave: pre-save guard', () => {
     });
     unmount();
     expect(storedDraft(SCENE_A_ID)?.name).toBe('Draft on unmount');
+  });
+});
+
+describe('useSceneSave: дедлайн ожидания PATCH', () => {
+  it('зависший PATCH: saveNow возвращает false по таймауту, onTimeout и черновик; поздний успех штатный', async () => {
+    const patch = deferred<Response>();
+    const { patchCalls } = mockApi({ patch: () => patch.promise });
+    const scene = makeTestScene({ id: SCENE_A_ID, name: 'A' });
+    const { result, onTimeout, onSaved } = saveOptions(scene, {
+      persistDraft: true,
+    });
+    act(() => {
+      result.current.markDirty({ ...scene, name: 'Hung' });
+    });
+    vi.useFakeTimers();
+    let pendingSave!: Promise<boolean>;
+    act(() => {
+      pendingSave = result.current.saveNow();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SCENE_SAVE_WAIT_TIMEOUT_MS + 50);
+    });
+    expect(await pendingSave).toBe(false);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(storedDraft(SCENE_A_ID)?.name).toBe('Hung');
+    expect(patchCalls).toHaveLength(1);
+    expect(result.current.status).toBe('saving');
+
+    // Поздний ответ: PATCH не отменён, статус/сцена обновляются, черновик чист.
+    await act(async () => {
+      patch.resolve(
+        jsonResponse({
+          success: true,
+          scene: { ...scene, name: 'Hung', rev: 2, updatedAt: UPDATED_AT },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(result.current.status).toBe('saved');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(storedDraft(SCENE_A_ID)).toBeNull();
+    expect(patchCalls).toHaveLength(1);
+  });
+
+  it('успех до таймаута: saveNow true, onTimeout не вызван, черновик очищен', async () => {
+    const patch = deferred<Response>();
+    mockApi({ patch: () => patch.promise });
+    const scene = makeTestScene({ id: SCENE_A_ID, name: 'A' });
+    const { result, onTimeout } = saveOptions(scene, { persistDraft: true });
+    saveSceneDraft(PARTY, { ...scene, name: 'Fast' });
+    act(() => {
+      result.current.markDirty({ ...scene, name: 'Fast' });
+    });
+    vi.useFakeTimers();
+    let pendingSave!: Promise<boolean>;
+    act(() => {
+      pendingSave = result.current.saveNow();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    await act(async () => {
+      patch.resolve(
+        jsonResponse({
+          success: true,
+          scene: { ...scene, name: 'Fast', rev: 2, updatedAt: UPDATED_AT },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(await pendingSave).toBe(true);
+    expect(onTimeout).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('saved');
+    expect(storedDraft(SCENE_A_ID)).toBeNull();
+  });
+
+  it('ошибка до таймаута: saveNow false, onTimeout не вызван, статус error', async () => {
+    const patch = deferred<Response>();
+    const { patchCalls } = mockApi({ patch: () => patch.promise });
+    const scene = makeTestScene({ id: SCENE_A_ID, name: 'A' });
+    const { result, onTimeout, onError } = saveOptions(scene);
+    act(() => {
+      result.current.markDirty({ ...scene, name: 'Fails' });
+    });
+    vi.useFakeTimers();
+    let pendingSave!: Promise<boolean>;
+    act(() => {
+      pendingSave = result.current.saveNow();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+      patch.resolve(jsonResponse({ success: false }, 500));
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(await pendingSave).toBe(false);
+    expect(onTimeout).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('error');
+    expect(patchCalls).toHaveLength(1);
   });
 });

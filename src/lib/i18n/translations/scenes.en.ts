@@ -200,6 +200,8 @@ export const enScenes = {
   'scenes.loadError': 'Could not load the scene.',
   'scenes.retry': 'Retry',
   'scenes.saveError': 'Could not save the scene.',
+  'scenes.saveTimeout':
+    'Saving is taking longer than usual. The draft is kept — try again in a moment.',
   'scenes.conflict':
     'The scene changed in another window. Reload it to continue.',
   'scenes.reload': 'Reload',

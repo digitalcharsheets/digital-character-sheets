@@ -13,6 +13,7 @@ import {
   renderController,
   resetHarness,
   SCENE_A_ID,
+  storedDraft,
   UPDATED_AT,
   type ApiHandlers,
   type PatchCall,
@@ -41,11 +42,36 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/** PATCH из отложенного ответа: применяет тело к серверу и отвечает сценой. */
+function deferredPatch(
+  patch: ReturnType<typeof deferred<Response>>,
+): (
+  sceneId: string,
+  context: { body: Record<string, unknown> },
+) => Promise<Response> {
+  return (sceneId, context) => {
+    const saved: SceneRecord = {
+      ...getServer().scenes[sceneId],
+      ...(context.body as Partial<SceneRecord>),
+      rev: getServer().scenes[sceneId].rev + 1,
+      updatedAt: UPDATED_AT,
+    };
+    return patch.promise.then(() => {
+      getServer().scenes[sceneId] = saved;
+      return jsonResponse({ success: true, scene: saved });
+    });
+  };
+}
+
+// Дедлайн ожидания сохранения (см. SCENE_SAVE_WAIT_TIMEOUT_MS).
+const SCENE_SAVE_WAIT_TIMEOUT_MS = 12_000;
 
 describe('сохранение: «Готово» и PATCH в полёте', () => {
   it('«Готово» ждёт идущий PATCH и закрывает редактор только после успеха', async () => {
@@ -269,5 +295,105 @@ describe('серверная нормализация', () => {
     expect(result.current.scene?.name).toBe('Second');
     expect(result.current.scene?.rev).toBe(3);
     expect(result.current.saveController.dirty).toBe(false);
+  });
+});
+
+describe('ожидание сохранения: дедлайн «Готово»', () => {
+  it('зависший PATCH: таймаут → тост, черновик, редактор открыт; поздний успех штатный', async () => {
+    const patch = deferred<Response>();
+    const { patchCalls } = mockApi({ patch: deferredPatch(patch) });
+    const { result } = await renderController();
+    act(() => {
+      result.current.mutate({ ...result.current.scene!, name: 'Hung' });
+      result.current.setEditorOpen(true);
+    });
+    vi.useFakeTimers();
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.backToGallery();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(patchCalls).toHaveLength(1);
+    // До дедлайна «Готово» ещё ждёт: редактор открыт, тоста нет.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SCENE_SAVE_WAIT_TIMEOUT_MS - 100);
+    });
+    expect(result.current.editorOpen).toBe(true);
+    expect(toastMock).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    await act(async () => {
+      await done;
+    });
+    expect(result.current.editorOpen).toBe(true);
+    expect(result.current.saveController.saving).toBe(true);
+    expect(patchCalls).toHaveLength(1);
+    expect(storedDraft(SCENE_A_ID)?.name).toBe('Hung');
+    expect(toastMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'scenes.saveTimeout' }),
+    );
+    // Поздний успех: PATCH не отменён, сцена/статус обновляются, черновик чист.
+    await act(async () => {
+      patch.resolve(jsonResponse({ ok: true }));
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(result.current.saveController.status).toBe('saved');
+    expect(result.current.scene?.rev).toBe(2);
+    expect(result.current.scene?.name).toBe('Hung');
+    expect(result.current.editorOpen).toBe(true);
+    expect(storedDraft(SCENE_A_ID)).toBeNull();
+    expect(patchCalls).toHaveLength(1);
+  });
+
+  it('PATCH уже в полёте: «Готово» ждёт только дедлайн; поздняя ошибка сохраняет черновик', async () => {
+    const patch = deferred<Response>();
+    const { patchCalls } = mockApi({ patch: () => patch.promise });
+    const { result } = await renderController();
+    act(() => {
+      result.current.mutate({ ...result.current.scene!, name: 'While saving' });
+      result.current.setEditorOpen(true);
+    });
+    vi.useFakeTimers();
+    let save!: Promise<boolean>;
+    act(() => {
+      save = result.current.saveNow();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.saveController.saving).toBe(true);
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.backToGallery();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SCENE_SAVE_WAIT_TIMEOUT_MS + 100);
+    });
+    await act(async () => {
+      await done;
+    });
+    expect(result.current.editorOpen).toBe(true);
+    expect(await save).toBe(false);
+    expect(patchCalls).toHaveLength(1);
+    expect(storedDraft(SCENE_A_ID)?.name).toBe('While saving');
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'scenes.saveTimeout' }),
+    );
+    await act(async () => {
+      patch.resolve(jsonResponse({ success: false }, 500));
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(result.current.editorOpen).toBe(true);
+    expect(result.current.saveController.status).toBe('error');
+    expect(result.current.saveController.dirty).toBe(true);
+    expect(storedDraft(SCENE_A_ID)?.name).toBe('While saving');
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'scenes.saveError' }),
+    );
+    expect(patchCalls).toHaveLength(1);
   });
 });

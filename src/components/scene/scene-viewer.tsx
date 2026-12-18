@@ -68,6 +68,13 @@ export function SceneViewer({
   // Рамка канваса: по её метрикам кнопки зума поджимают панораму, как колесо.
   const frameRef = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<Element | null>(null);
+  // Свежий `onClose` читается из ref: эффект фокуса/overflow/trap должен
+  // жить от монтирования до размонтирования и не перезапускаться, когда
+  // родитель перерисовался с новой ссылкой на колбэк.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     previousFocus.current = document.activeElement;
@@ -76,7 +83,7 @@ export function SceneViewer({
     closeRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !rootRef.current) return;
@@ -103,7 +110,7 @@ export function SceneViewer({
       const target = previousFocus.current;
       if (target instanceof HTMLElement) target.focus();
     };
-  }, [onClose]);
+  }, []);
 
   const zoomBy = (factor: number) =>
     setView((current) =>

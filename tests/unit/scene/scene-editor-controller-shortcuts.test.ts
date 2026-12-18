@@ -36,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  viewportFlags.isTabletScreen = false;
   cleanup();
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
@@ -238,5 +239,102 @@ describe('горячие клавиши', () => {
       pressKey(document.body, { key: 'Escape', code: 'Escape' });
     });
     await waitFor(() => expect(result.current.editorOpen).toBe(false));
+  });
+});
+
+describe('Esc на планшете: приоритет слоёв', () => {
+  it('панель → «рука» → редактор', async () => {
+    viewportFlags.isTabletScreen = true;
+    putScene(sceneWithRect());
+    mockApi();
+    const { result } = await renderController();
+    act(() => {
+      result.current.setEditorOpen(true);
+      result.current.setTool('hand');
+      result.current.openPanel('properties');
+    });
+    expect(result.current.panelOpen).toBe(true);
+    expect(result.current.tool).toBe('hand');
+
+    act(() => {
+      pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(result.current.panelOpen).toBe(false);
+    expect(result.current.tool).toBe('hand');
+    expect(result.current.editorOpen).toBe(true);
+
+    act(() => {
+      pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(result.current.tool).toBe('select');
+    expect(result.current.editorOpen).toBe(true);
+
+    await act(async () => {
+      pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    await waitFor(() => expect(result.current.editorOpen).toBe(false));
+  });
+
+  it('открытая панель закрывается раньше снятия выделения', async () => {
+    viewportFlags.isTabletScreen = true;
+    putScene(sceneWithRect());
+    mockApi();
+    const { result } = await renderController();
+    const rectId = result.current.scene!.primitives[0].id;
+    act(() => {
+      result.current.setEditorOpen(true);
+      result.current.setSelection({ kind: 'primitive', ids: [rectId] });
+      result.current.openPanel('properties');
+    });
+
+    act(() => {
+      pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(result.current.panelOpen).toBe(false);
+    expect(result.current.selection).not.toBeNull();
+    expect(result.current.editorOpen).toBe(true);
+
+    act(() => {
+      pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(result.current.selection).toBeNull();
+    expect(result.current.editorOpen).toBe(true);
+  });
+
+  it('меню и диалог забирают Esc первыми: выделение, «рука» и редактор не трогаются', async () => {
+    putScene(sceneWithRect());
+    mockApi();
+    const { result } = await renderController();
+    const rectId = result.current.scene!.primitives[0].id;
+    expect(result.current.scene?.id).toBe(SCENE_A_ID);
+    act(() => {
+      result.current.setEditorOpen(true);
+      result.current.setSelection({ kind: 'primitive', ids: [rectId] });
+      result.current.setTool('hand');
+    });
+
+    const menu = fakeElement('data-scene-context-menu');
+    let menuEsc!: KeyboardEvent;
+    act(() => {
+      menuEsc = pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(menuEsc.defaultPrevented).toBe(false);
+    expect(result.current.selection).not.toBeNull();
+    expect(result.current.tool).toBe('hand');
+    expect(result.current.editorOpen).toBe(true);
+    menu.remove();
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'alertdialog');
+    document.body.appendChild(dialog);
+    let dialogEsc!: KeyboardEvent;
+    act(() => {
+      dialogEsc = pressKey(document.body, { key: 'Escape', code: 'Escape' });
+    });
+    expect(dialogEsc.defaultPrevented).toBe(false);
+    expect(result.current.selection).not.toBeNull();
+    expect(result.current.tool).toBe('hand');
+    expect(result.current.editorOpen).toBe(true);
+    dialog.remove();
   });
 });

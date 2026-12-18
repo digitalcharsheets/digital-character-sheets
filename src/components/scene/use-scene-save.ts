@@ -77,6 +77,11 @@ export interface UseSceneSaveOptions {
   /** `info` заполнен, когда сервер назвал машинную причину отказа. */
   onError: (info?: SceneSaveErrorInfo) => void;
   /**
+   * PATCH не завершился за дедлайн ожидания: запрос не отменён, черновик уже
+   * отдан в sessionStorage, редактор остаётся открытым.
+   */
+  onTimeout?: () => void;
+  /**
    * Период автосохранения после правки. По умолчанию — страховочные 60 с
    * редактора; экран ведения сохраняет live-состояние сам, без кнопки Save,
    * поэтому ему нужен короткий дебаунс.
@@ -119,17 +124,35 @@ async function fetchScene(
 }
 
 /**
+ * Дедлайн ожидания PATCH: зависший запрос не должен держать «Готово»/Esc
+ * бесконечно. По истечении редактор остаётся открытым, черновик пишется в
+ * sessionStorage, а сам PATCH продолжается и поздний ответ обрабатывается
+ * штатно (`saved`/`error`/конфликт). 10–15 с — компромисс между медленной
+ * сетью и живым отзывом кнопки.
+ */
+const SCENE_SAVE_WAIT_TIMEOUT_MS = 12_000;
+/** Шаг опроса статуса: событийной подписки у контроллера нет. */
+const SAVE_SETTLE_POLL_MS = 25;
+
+/**
  * Дождаться, пока контроллер закончит цепочку PATCH-ей. `saveNow` во время
  * идущего запроса возвращает false и ставит продолжение в очередь, поэтому
  * «Готово»/Esc должны смотреть на фактический статус, а не на этот false.
  * Итог — только подтверждённое сервером сохранение (`clean` — сцену успели
- * перечитать, ждать больше нечего).
+ * перечитать, ждать больше нечего); по дедлайну возвращается false, не
+ * отменяя запрос.
  */
 async function waitForSaveToSettle(
   controller: SaveController<SceneRecord>,
+  timeoutMs = SCENE_SAVE_WAIT_TIMEOUT_MS,
 ): Promise<boolean> {
-  while (controller.status === 'saving') {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  const deadline = Date.now() + timeoutMs;
+  while (isSaving(controller)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return false;
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(SAVE_SETTLE_POLL_MS, remaining)),
+    );
   }
   return controller.status === 'saved' || controller.status === 'clean';
 }
@@ -146,13 +169,14 @@ export function useSceneSave({
   onSaved,
   onConflict,
   onError,
+  onTimeout,
   autosaveMs,
   saveBody,
   persistDraft = true,
 }: UseSceneSaveOptions): SceneSaveController {
   const saveBodyFn = saveBody ?? sceneSaveBody;
   const [status, setStatus] = useState<SceneSaveStatus>('clean');
-  const callbacksRef = useRef({ onSaved, onConflict, onError });
+  const callbacksRef = useRef({ onSaved, onConflict, onError, onTimeout });
   const controllerRef = useRef<{
     partyId: string;
     readOnly: boolean;
@@ -162,8 +186,8 @@ export function useSceneSave({
   const sceneIdRef = useRef<string | null>(scene?.id ?? null);
 
   useEffect(() => {
-    callbacksRef.current = { onSaved, onConflict, onError };
-  }, [onSaved, onConflict, onError]);
+    callbacksRef.current = { onSaved, onConflict, onError, onTimeout };
+  }, [onSaved, onConflict, onError, onTimeout]);
 
   // Контроллер один на стол/режим: транспорт читает актуальные callbacks через
   // ref, а при переходе к другому столу старый экземпляр уничтожается.
@@ -321,6 +345,21 @@ export function useSceneSave({
     [controller, saveBody],
   );
 
+  /** Дождаться цепочки PATCH-ей с дедлайном; по таймауту — черновик и тост. */
+  const settleWithDeadline = useCallback(async (): Promise<boolean> => {
+    const settled = await waitForSaveToSettle(controller);
+    if (!settled && isSaving(controller)) {
+      // Дедлайн истёк, PATCH всё ещё в полёте: не отменяем его, но черновик
+      // отдаём в sessionStorage и предупреждаем, что ожидание затянулось.
+      if (persistDraft) {
+        const draft = controller.getData();
+        if (draft) saveSceneDraft(partyId, draft);
+      }
+      callbacksRef.current.onTimeout?.();
+    }
+    return settled;
+  }, [controller, partyId, persistDraft]);
+
   const saveNow = useCallback(async (): Promise<boolean> => {
     const reason = blockReason();
     if (reason) {
@@ -330,13 +369,21 @@ export function useSceneSave({
     // Идущий PATCH уже несёт актуальный на момент отправки снимок; правки,
     // пришедшие в полёте, контроллер дошлёт сам. Ждём итог цепочки, а не
     // ложный `false` из `performSave`.
-    if (isSaving(controller)) return waitForSaveToSettle(controller);
-    const saved = await controller.saveNow();
+    if (isSaving(controller)) return settleWithDeadline();
+    // Запускаем PATCH и ждём его с дедлайном, а не напрямую: зависший запрос
+    // не должен держать «Готово»/Esc дольше таймаута. Сам PATCH не
+    // отменяется — поздний ответ обновит статус и сцену как обычно.
+    const started = controller.saveNow();
+    if (isSaving(controller)) {
+      void started.catch(() => false);
+      return settleWithDeadline();
+    }
+    const saved = await started;
     if (saved) return true;
     // Гонка: PATCH начался между проверкой статуса и вызовом.
-    if (isSaving(controller)) return waitForSaveToSettle(controller);
+    if (isSaving(controller)) return settleWithDeadline();
     return false;
-  }, [blockReason, controller]);
+  }, [blockReason, controller, settleWithDeadline]);
 
   const forceSave = useCallback(
     (serverRev: number) => {

@@ -32,6 +32,7 @@ export function useSceneShortcuts({
   scene,
   selection,
   setSelection,
+  panelOpen = false,
 }: {
   readOnly: boolean;
   saveNow: () => void;
@@ -50,6 +51,11 @@ export function useSceneShortcuts({
   scene: SceneRecord | null;
   selection: SceneSelection;
   setSelection: (selection: SceneSelection) => void;
+  /**
+   * Открытая панель свойств на планшете — верхний слой: Esc закрывает её, а
+   * не снимает выделение/«руку» (это делает эффект полноэкранного редактора).
+   */
+  panelOpen?: boolean;
 }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -91,8 +97,9 @@ export function useSceneShortcuts({
       if (event.key === 'Escape') {
         // Если отменять нечего, не перехватываем Esc: его обработает
         // глобальный выход из полноэкранного редактора, inline-редактор или
-        // контур полигона.
-        if (inlineEditorOpen || polygonActive) return;
+        // контур полигона. Открытая панель свойств на планшете — тоже верхний
+        // слой: её закрывает эффект редактора, а не снятие выделения.
+        if (inlineEditorOpen || polygonActive || panelOpen) return;
         if (!selection && tool !== 'hand') return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -184,6 +191,7 @@ export function useSceneShortcuts({
     duplicateSelection,
     groupSelection,
     mutate,
+    panelOpen,
     pasteClipboard,
     readOnly,
     redoEdit,

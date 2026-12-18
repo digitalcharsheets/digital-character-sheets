@@ -59,6 +59,7 @@ vi.mock('@/components/scene/scene-canvas', async () => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  document.body.style.overflow = '';
 });
 
 /**
@@ -123,6 +124,52 @@ describe('SceneViewer: проброс render-модели', () => {
     render(createElement(SceneViewer, { scene, onClose }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('смена onClose не перезапускает эффект фокуса/overflow и не теряет focus-return', () => {
+    const trigger = document.createElement('button');
+    trigger.textContent = 'trigger';
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender, unmount } = render(
+      createElement(SceneViewer, { scene, onClose: first }),
+    );
+    expect(screen.getByTestId('scene-viewer-close')).toHaveFocus();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Уводим фокус с крестика: перезапуск эффекта вернул бы его обратно.
+    const zoomIn = screen.getByRole('button', { name: 'scenes.zoomIn' });
+    zoomIn.focus();
+    expect(zoomIn).toHaveFocus();
+
+    rerender(createElement(SceneViewer, { scene, onClose: second }));
+    expect(zoomIn).toHaveFocus();
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(screen.getByTestId('scene-viewer-close')).not.toHaveFocus();
+
+    unmount();
+    expect(trigger).toHaveFocus();
+    expect(document.body.style.overflow).toBe('');
+    trigger.remove();
+  });
+
+  it('после rerender Escape и крестик зовут свежий onClose', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(
+      createElement(SceneViewer, { scene, onClose: first }),
+    );
+    rerender(createElement(SceneViewer, { scene, onClose: second }));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('scene-viewer-close'));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(2);
   });
 
   it('передаёт канвасу readOnly, wheelZoom и панораму перетаскиванием', () => {

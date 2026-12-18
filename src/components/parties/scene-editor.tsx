@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 
@@ -202,6 +202,8 @@ export function SceneEditor({
     openEditor,
     editorOpen,
   });
+  // Просмотрщик держит на onClose эффект фокуса/overflow: ссылка стабильна.
+  const closeViewer = useCallback(() => closeSceneViewer(), [closeSceneViewer]);
 
   if (listError) {
     return (
@@ -779,7 +781,7 @@ export function SceneEditor({
             scene={scene}
             memberColors={memberColors}
             occlusionMode={occlusionMode}
-            onClose={closeSceneViewer}
+            onClose={closeViewer}
             onEdit={
               readOnly
                 ? undefined

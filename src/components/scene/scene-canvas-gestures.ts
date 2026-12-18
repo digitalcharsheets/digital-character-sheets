@@ -39,17 +39,65 @@ import { isContourTool } from './use-scene-contour-tool';
  * редактор одинаково понимали панораму и не держали две копии обработчика.
  */
 
-/** Пробел включает панорамирование, только когда фокус не в поле ввода. */
+const CANVAS_SELECTOR = '[data-testid="scene-canvas"]';
+/**
+ * Элементы, которым Space принадлежит по смыслу: поля, кнопки, ссылки и
+ * открытые меню. Проверяются только внутри канваса (у редактора и
+ * просмотрщика канвас вложен в `role="dialog"`, поэтому общий предок-диалог
+ * здесь не признак чужого слоя).
+ */
+const CANVAS_CONTROL_SELECTOR = [
+  'input',
+  'textarea',
+  'select',
+  'button',
+  'a[href]',
+  'summary',
+  '[contenteditable="true"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="listbox"]',
+  '[role="option"]',
+  '[data-scene-context-menu]',
+].join(',');
+/**
+ * Открытые поверх канваса меню/диалоги: даже с фокусом на `body` Space
+ * достаётся им.
+ */
+const OVERLAY_SELECTOR =
+  '[role="alertdialog"], [role="menu"], [data-scene-context-menu]';
+
+/**
+ * Пробел включает панорамирование, когда фокус на канвасе (или его потомке,
+ * кроме полей/кнопок/меню) либо на `body` после клика по карте. На элементах
+ * управления и в открытых меню/диалогах Space не перехватывается: иначе
+ * кнопка не нажималась бы, а поле не вводило пробел.
+ */
+function allowsSpacePan(target: EventTarget | null): boolean {
+  if (target === document.body) {
+    return document.querySelector(OVERLAY_SELECTOR) === null;
+  }
+  if (!(target instanceof Element)) return false;
+  if (target.closest(CANVAS_SELECTOR) === null) return false;
+  return target.closest(CANVAS_CONTROL_SELECTOR) === null;
+}
+
+/**
+ * Пробел как временная «рука»: `true`, пока клавиша удерживается на канвасе.
+ * Фокус на `body` — обычное состояние после клика по карте (контейнер не
+ * фокусируемый); фокус на самом канвасе/его потомках тоже даёт панораму.
+ */
 export function useSpacePan(enabled = true): boolean {
   const [spacePressed, setSpacePressed] = useState(false);
   useEffect(() => {
-    if (!enabled) return;
-    const isTyping = (target: EventTarget | null) => target !== document.body;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || isTyping(event.target)) return;
+      if (!enabled) return;
+      if (event.code !== 'Space' || !allowsSpacePan(event.target)) return;
       event.preventDefault();
       setSpacePressed(true);
     };
+    // keyup слушаем и в выключенном режиме: иначе отпущенный после смены
+    // read-only Space оставлял бы «руку» зажатой.
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.code === 'Space') setSpacePressed(false);
     };
@@ -60,7 +108,7 @@ export function useSpacePan(enabled = true): boolean {
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [enabled]);
-  return spacePressed;
+  return enabled && spacePressed;
 }
 
 /**
