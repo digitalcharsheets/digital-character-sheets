@@ -30,6 +30,10 @@ function isPortalCoordinate(value: unknown, max: number): value is number {
  */
 function normalizePortal(value: unknown, grid: SceneGrid): ScenePortal {
   if (!isRecord(value)) invalid('portal must be an object');
+  // Портал — точка перехода, а не фигура: матрица на нём не хранится.
+  if (value.matrix !== undefined) {
+    invalid('matrix is not allowed for portals');
+  }
   if (!isPortalId(value.id)) invalid('portal id is invalid');
   if (!isSceneId(value.targetSceneId)) {
     invalid('portal.targetSceneId is invalid');

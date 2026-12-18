@@ -143,8 +143,16 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * `computeBooleanResult` (считает превью и проверяется тестами) остались без
  * прод-вызовов. Потолок поднят на 2 осознанно; при удалении обёрток или
  * возврате прод-вызова — опустить.
+ *
+ * 180 — SCENE_TRANSFORM этап 1 (D74c): в публичном `transform.ts` появились
+ * `applyMatrix`, `multiplyMatrices`, `invertMatrix` — математика аффинной
+ * матрицы v8; на этапе 1 её покрывают только unit-тесты (валидация зовёт
+ * `matrixDet`/`matrixSingularValues`/`roundSceneMatrix`/`isIdentityMatrix`),
+ * а геометрия мира и редактор подключат их на этапах 2–3 того же плана.
+ * `upgradeSceneV7` уже используется импортом portable, поэтому не в счёте.
+ * После этапов 2–3 потолок опускается до фактического.
  */
-export const TEST_ONLY_MAX = 177;
+export const TEST_ONLY_MAX = 180;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

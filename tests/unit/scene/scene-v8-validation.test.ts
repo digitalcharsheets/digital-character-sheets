@@ -1,0 +1,358 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  normalizeSceneRecord,
+  parseScenePatch,
+  parseSceneValue,
+  roundSceneMatrix,
+  type SceneMatrix,
+} from '@/lib/scene';
+
+import {
+  LOCATION_ID,
+  pt,
+  testArc,
+  testLabel,
+  testPath,
+  testPortal,
+  testToken,
+  withPrimitives,
+  withTokens,
+} from '@tests/support/curve-validation-shapes';
+import { makeTestScene } from '@tests/support/scene-fixtures';
+
+/**
+ * Схема v8: `matrix` на фигурах и метках, строгий разбор и PATCH. Проверяются
+ * алгебраические пределы матрицы и локальные правила v7; **мировые границы**
+ * (AABB образа в холсте с допуском 1e-4) на этом этапе не проверяются — они
+ * появятся вместе с мировой геометрией. Поэтому, например, `|e| = 10000`
+ * принимается: это предел переноса, а не проверка выхода за холст. Ленивое
+ * чтение v7/v6/v5 и lenient-режим — в соседнем `scene-v8-migration.test.ts`.
+ */
+
+const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
+// Поворот rect 6×3 вокруг центра (7, 5.5) на 90° — пример из контракта.
+const ROTATE_90: SceneMatrix = [0, 1, -1, 0, 12.5, -1.5];
+
+/** Все семь видов-носителей `matrix` с заданным значением поля. */
+/** Все семь видов-носителей `matrix` с заданным значением поля. */
+function allKindsWith(matrix: unknown) {
+  return [
+    {
+      id: 'sp_0000000001',
+      kind: 'rect',
+      role: 'floor',
+      opacity: 1,
+      x: 4,
+      y: 4,
+      w: 6,
+      h: 3,
+      matrix,
+    },
+    {
+      id: 'sp_0000000002',
+      kind: 'ellipse',
+      role: 'water',
+      opacity: 1,
+      cx: 8,
+      cy: 8,
+      rx: 3,
+      ry: 2,
+      matrix,
+    },
+    testArc({ id: 'sp_0000000003', matrix }),
+    testPath({ id: 'sp_0000000004', matrix }),
+    {
+      id: 'sp_0000000005',
+      kind: 'polygon',
+      role: 'floor',
+      opacity: 1,
+      points: [pt(1, 1), pt(4, 1), pt(4, 4)],
+      matrix,
+    },
+    {
+      id: 'sp_0000000006',
+      kind: 'polyline',
+      role: 'wall',
+      opacity: 1,
+      points: [pt(1, 1), pt(4, 4)],
+      width: 0.4,
+      matrix,
+    },
+    testLabel({ id: 'sp_0000000007', matrix }),
+  ];
+}
+
+function rectWith(matrix: unknown) {
+  return {
+    id: 'sp_0000000001',
+    kind: 'rect',
+    role: 'floor',
+    opacity: 1,
+    x: 4,
+    y: 4,
+    w: 6,
+    h: 3,
+    matrix,
+  };
+}
+
+describe('strict v8: matrix на фигурах и метках', () => {
+  it('сохраняет валидную матрицу у всех семи видов и перечитывает её', () => {
+    const parsed = parseSceneValue(
+      withPrimitives(...allKindsWith(ROTATE_90)),
+      null,
+      true,
+    );
+    expect(parsed.v).toBe(8);
+    expect(parsed.primitives.map((primitive) => primitive.kind)).toEqual([
+      'rect',
+      'ellipse',
+      'arc',
+      'path',
+      'polygon',
+      'polyline',
+      'label',
+    ]);
+    for (const primitive of parsed.primitives) {
+      expect(primitive.matrix, primitive.id).toEqual(ROTATE_90);
+    }
+    // Записанное значение проходит тот же строгий разбор без изменений.
+    const reread = parseSceneValue(
+      JSON.parse(JSON.stringify(parsed)),
+      null,
+      true,
+    );
+    expect(reread).toEqual(parsed);
+  });
+
+  it('округляет до 1e-6: cos 90° = 0, -0 → 0, длинные дроби режутся', () => {
+    const parsed = parseSceneValue(
+      withPrimitives(
+        {
+          ...rectWith(undefined),
+          matrix: [
+            Math.cos(Math.PI / 2),
+            Math.sin(Math.PI / 2),
+            -Math.sin(Math.PI / 2),
+            Math.cos(Math.PI / 2),
+            12.5,
+            -1.5,
+          ],
+        },
+        testLabel({
+          id: 'sp_0000000002',
+          matrix: [1.2345678, -0, 0, 1, -0.0000004, 0],
+        }),
+      ),
+      null,
+      true,
+    );
+    expect(parsed.primitives[0].matrix).toEqual(ROTATE_90);
+    const labelMatrix = parsed.primitives[1].matrix!;
+    expect(labelMatrix).toEqual([1.234568, 0, 0, 1, 0, 0]);
+    expect(Object.is(labelMatrix[1], 0)).toBe(true);
+    expect(Object.is(labelMatrix[4], 0)).toBe(true);
+  });
+
+  it('identity опускается — и явная, и полученная округлением', () => {
+    for (const matrix of [IDENTITY, [1.0000004, -0, 0, 0.9999996, 6e-17, -0]]) {
+      const parsed = parseSceneValue(
+        withPrimitives(...allKindsWith(matrix)),
+        null,
+        true,
+      );
+      for (const primitive of parsed.primitives) {
+        expect(
+          primitive,
+          `${primitive.id}: ${String(matrix)}`,
+        ).not.toHaveProperty('matrix');
+      }
+    }
+  });
+
+  it('без matrix поле не появляется (identity по умолчанию)', () => {
+    const parsed = parseSceneValue(
+      withPrimitives(...allKindsWith(undefined)),
+      null,
+      true,
+    );
+    for (const primitive of parsed.primitives) {
+      expect(primitive).not.toHaveProperty('matrix');
+    }
+  });
+
+  const INVALID: Array<[string, unknown, string]> = [
+    ['не массив', 'matrix', 'primitive.matrix must be an array of 6 finite'],
+    ['null', null, 'primitive.matrix must be an array of 6 finite'],
+    [
+      '5 чисел',
+      [1, 0, 0, 1, 0],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    [
+      '7 чисел',
+      [1, 0, 0, 1, 0, 0, 0],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    [
+      'строка в компоненте',
+      [1, 0, 0, 1, 0, '0'],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    [
+      'NaN',
+      [NaN, 0, 0, 1, 0, 0],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    [
+      'Infinity',
+      [1, 0, 0, Infinity, 0, 0],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    [
+      '-Infinity',
+      [1, 0, 0, 1, 0, -Infinity],
+      'primitive.matrix must be an array of 6 finite',
+    ],
+    ['нулевой det', [0, 0, 0, 0, 0, 0], 'primitive.matrix is singular'],
+    ['вырожденный det', [1, 2, 2, 4, 0, 0], 'primitive.matrix is singular'],
+    ['|det| < 1e-6', [0.001, 0, 0, 0.0005, 0, 0], 'is singular'],
+    ['σ2 < 0.01', [0.005, 0, 0, 1, 0, 0], 'scale must be 0.01…100'],
+    ['σ1 > 100', [100.5, 0, 0, 1, 0, 0], 'scale must be 0.01…100'],
+    ['σ1 > 100 после округления', [100.0000006, 0, 0, 1, 0, 0], 'scale'],
+    [
+      '|e| > 10000',
+      [1, 0, 0, 1, 10000.5, 0],
+      'translation must be within ±10000',
+    ],
+    [
+      '|f| > 10000',
+      [1, 0, 0, 1, 0, -10000.5],
+      'translation must be within ±10000',
+    ],
+  ];
+
+  it.each(INVALID)(
+    'отклоняет невалидную матрицу на rect и label: %s',
+    (_name, matrix, message) => {
+      expect(() =>
+        parseSceneValue(withPrimitives(rectWith(matrix)), null, true),
+      ).toThrow(message);
+      expect(() =>
+        parseSceneValue(withPrimitives(testLabel({ matrix })), null, true),
+      ).toThrow(message);
+    },
+  );
+
+  it('проверяет matrix у всех семи видов, а не только у rect/label', () => {
+    expect(() =>
+      parseSceneValue(
+        withPrimitives(...allKindsWith([1, 2, 2, 4, 0, 0])),
+        null,
+        true,
+      ),
+    ).toThrow('primitive.matrix is singular');
+  });
+
+  it('принимает границы и отражение det < 0; округлённые границы — тоже', () => {
+    const accepted: SceneMatrix[] = [
+      [100, 0, 0, 1, 0, 0], // σ1 = 100
+      [0.01, 0, 0, 1, 0, 0], // σ2 = 0.01
+      [1, 0, 0, 1, 10000, -10000], // |e|,|f| = 10000 (мировые границы — этап 2)
+      [-2, 0, 0, 3, 0, 0], // отражение по X
+      [0, 1, 1, 0, 0, 0], // отражение относительно y = x
+      [100.0000004, 0, 0, 1, 0, 0], // округляется до σ1 = 100
+      [0.0099999996, 0, 0, 1, 0, 0], // округляется до σ2 = 0.01
+    ];
+    for (const matrix of accepted) {
+      const parsed = parseSceneValue(
+        withPrimitives(rectWith(matrix)),
+        null,
+        true,
+      );
+      expect(parsed.primitives[0].matrix, JSON.stringify(matrix)).toEqual(
+        roundSceneMatrix(matrix),
+      );
+    }
+  });
+
+  it('отклоняет matrix на токене, портале и самой сцене — в записи и PATCH', () => {
+    const grid = makeTestScene().grid;
+    const token = testToken({ matrix: ROTATE_90 });
+    expect(() => parseSceneValue(withTokens(token), null, true)).toThrow(
+      'matrix is not allowed for tokens',
+    );
+    expect(() => parseScenePatch({ tokens: [token] }, grid)).toThrow(
+      'matrix is not allowed for tokens',
+    );
+
+    const portal = testPortal({ matrix: ROTATE_90 });
+    const withPortal = {
+      ...makeTestScene(),
+      locationId: LOCATION_ID,
+      portals: [portal],
+    };
+    expect(() => parseSceneValue(withPortal, null, true)).toThrow(
+      'matrix is not allowed for portals',
+    );
+    expect(() => parseScenePatch({ portals: [portal] }, grid)).toThrow(
+      'matrix is not allowed for portals',
+    );
+
+    const sceneWithMatrix = { ...makeTestScene(), matrix: ROTATE_90 };
+    expect(() => parseSceneValue(sceneWithMatrix, null, true)).toThrow(
+      'matrix is not allowed on the scene',
+    );
+    expect(normalizeSceneRecord(sceneWithMatrix)).toBeNull();
+    expect(() => parseScenePatch({ matrix: ROTATE_90 }, grid)).toThrow(
+      'matrix is not allowed on the scene',
+    );
+    expect(() => parseScenePatch({ v: 8, matrix: ROTATE_90 }, grid)).toThrow(
+      'matrix is not allowed on the scene',
+    );
+  });
+});
+
+describe('PATCH v8: matrix и версия', () => {
+  const grid = makeTestScene().grid;
+
+  it('принимает v8 и матрицу в примитивах, опускает identity', () => {
+    const patch = parseScenePatch(
+      {
+        v: 8,
+        primitives: [
+          ...allKindsWith(ROTATE_90),
+          testLabel({ id: 'sp_0000000008', matrix: IDENTITY }),
+        ],
+      },
+      grid,
+    );
+    expect(patch.primitives?.map((primitive) => primitive.matrix)).toEqual([
+      ROTATE_90,
+      ROTATE_90,
+      ROTATE_90,
+      ROTATE_90,
+      ROTATE_90,
+      ROTATE_90,
+      ROTATE_90,
+      undefined,
+    ]);
+    expect(patch.primitives?.[7]).not.toHaveProperty('matrix');
+  });
+
+  it('отклоняет v7 и невалидную матрицу в PATCH', () => {
+    expect(() => parseScenePatch({ v: 7, name: 'Зал' }, grid)).toThrow(
+      'scene version is not supported',
+    );
+    expect(() =>
+      parseScenePatch(
+        { primitives: [testLabel({ matrix: [1, 2, 2, 4, 0, 0] })] },
+        grid,
+      ),
+    ).toThrow('primitive.matrix is singular');
+    expect(() =>
+      parseScenePatch({ primitives: [rectWith([0.005, 0, 0, 1, 0, 0])] }, grid),
+    ).toThrow('primitive.matrix scale must be 0.01…100');
+  });
+});

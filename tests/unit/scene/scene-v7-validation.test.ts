@@ -23,14 +23,14 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Схема v7: строгий разбор контурного `path` (L/C/A) и PATCH. Точная
- * геометрия: дроби/off-grid, `fillRule: 'evenodd'`, контуры 1…32, сегменты
- * суммарно 1…256, нулевые L/A и v6-форма запрещены; `width` допустим у
- * любого пути. Дуга `arc`, миграция v6/v5 и бюджет — в соседних
- * `scene-v7-*.test.ts`.
+ * Схема v8: строгий разбор контурного `path` (L/C/A, поле v7) и PATCH.
+ * Точная геометрия: дроби/off-grid, `fillRule: 'evenodd'`, контуры 1…32,
+ * сегменты суммарно 1…256, нулевые L/A и v6-форма запрещены; `width`
+ * допустим у любого пути. Дуга `arc`, миграция v6/v5/v7, `matrix` и бюджет —
+ * в соседних `scene-v8-validation.test.ts` и `scene-v7-*.test.ts`.
  */
 
-describe('строгий v7: path', () => {
+describe('строгий v8: path', () => {
   it('принимает контуры L/C/A с дробными координатами и width', () => {
     const rich = testPath({
       width: 0.35,
@@ -122,9 +122,13 @@ describe('строгий v7: path', () => {
   };
   it.each([
     ['v6-форма', v6Shape, 'v6 path form'],
-    ['верхнеуровневый closed', testPath({ closed: true }), 'v7'],
-    ['holes', testPath({ holes: [] }), 'path.holes is not supported in v7'],
-    ['points', testPath({ points: [] }), 'path.points is not supported in v7'],
+    [
+      'верхнеуровневый closed',
+      testPath({ closed: true }),
+      'not supported in v8',
+    ],
+    ['holes', testPath({ holes: [] }), 'path.holes is not supported in v8'],
+    ['points', testPath({ points: [] }), 'path.points is not supported in v8'],
     ['fillRule отсутствует', testPath({ fillRule: undefined }), 'fillRule'],
     ['fillRule nonzero', testPath({ fillRule: 'nonzero' }), 'fillRule'],
     ['contours не массив', testPath({ contours: 'oops' }), 'must be an array'],
@@ -268,22 +272,22 @@ describe('строгий v7: path', () => {
   });
 });
 
-describe('PATCH: строгий v7', () => {
+describe('PATCH: строгий v8', () => {
   const grid = makeTestScene().grid;
 
-  it('принимает v:7 и без v, отклоняет v:5, v:6 и v:8', () => {
+  it('принимает v:8 и без v, отклоняет v:5, v:6 и v:7', () => {
     expect(parseScenePatch({ name: 'Зал' }, grid)).toEqual({ name: 'Зал' });
-    expect(parseScenePatch({ v: 7, name: 'Зал' }, grid)).toEqual({
+    expect(parseScenePatch({ v: 8, name: 'Зал' }, grid)).toEqual({
       name: 'Зал',
     });
-    for (const version of [5, 6, 8]) {
+    for (const version of [5, 6, 7]) {
       expect(() => parseScenePatch({ v: version, name: 'Зал' }, grid)).toThrow(
         'scene version is not supported',
       );
     }
   });
 
-  it('проверяет arc/v7-path в PATCH так же строго, как запись', () => {
+  it('проверяет arc/path в PATCH так же строго, как запись', () => {
     const patch = parseScenePatch(
       { primitives: [testArc({ cx: 8.3, rx: 3.1 }), testPath()] },
       grid,

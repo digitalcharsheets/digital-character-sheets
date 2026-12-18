@@ -115,7 +115,7 @@ export function normalizeCurvePathGeometry(
   for (const field of V6_PATH_FIELDS) {
     if (value[field] !== undefined) {
       invalid(
-        `path.${field} is not supported in v7: the v6 path form is migrated to contours`,
+        `path.${field} is not supported in v8: the v6 path form is migrated to contours`,
       );
     }
   }

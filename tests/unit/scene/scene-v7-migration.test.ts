@@ -34,10 +34,11 @@ import {
 } from '@tests/support/curve-validation-shapes';
 
 /**
- * Ленивое чтение v6/v5 и общий бюджет точек v7. v6-путь (`points`/`closed`)
+ * Ленивое чтение v6/v5 и общий бюджет точек. v6-путь (`points`/`closed`)
  * конвертируется в контур C-сегментов Catmull-Rom 1/6 без потери формы;
- * остальные примитивы и поля сцены сохраняются; v5 идёт цепочкой v5→v6→v7.
- * Бюджет (`limits.ts`): arc=1, rect/ellipse=4, label=0; v7 path = якоря+2×A.
+ * остальные примитивы и поля сцены сохраняются; v5 идёт цепочкой
+ * v5→v6→v8, а результат чтения — запись v8. Бюджет (`limits.ts`): arc=1,
+ * rect/ellipse=4, label=0; path = якоря+2×A.
  */
 
 describe('ленивое чтение v6/v5', () => {
@@ -56,7 +57,7 @@ describe('ленивое чтение v6/v5', () => {
           }),
         ]),
       )!;
-      expect(parsed.v).toBe(7);
+      expect(parsed.v).toBe(8);
       const migrated = parsed.primitives[0] as ScenePathPrimitive;
       expect(migrated).toMatchObject({
         kind: 'path',
@@ -101,7 +102,7 @@ describe('ленивое чтение v6/v5', () => {
       }),
     );
     expect(parsed).toMatchObject({
-      v: 7,
+      v: 8,
       locationId: LOCATION_ID,
       portals: [portal],
       tokens: [token],
@@ -123,7 +124,7 @@ describe('ленивое чтение v6/v5', () => {
     expect(upgradeSceneV6(rawV6([testArc()]))).toBeNull();
   });
 
-  it('v5 читается цепочкой v5→v6→v7, строгий разбор v5 отклоняет', () => {
+  it('v5 читается цепочкой v5→v6→v8, строгий разбор v5 отклоняет', () => {
     const v5 = {
       ...rawV6(
         [
@@ -138,7 +139,7 @@ describe('ленивое чтение v6/v5', () => {
       v: 5,
     };
     const parsed = normalizeSceneRecord(v5)!;
-    expect(parsed.v).toBe(7);
+    expect(parsed.v).toBe(8);
     expect(parsed.locationId).toBe(LOCATION_ID);
     expect(parsed.primitives[0]).toMatchObject({
       kind: 'path',
@@ -165,7 +166,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
     const openScene = upgradeSceneV6(
       rawV6([v6Path({ points: anchors64, closed: false })]),
     )!;
-    expect(openScene.v).toBe(7);
+    expect(openScene.v).toBe(8);
     expect(countScenePoints(openScene.primitives)).toBe(64);
     expect(scenePointCount(openScene)).toBe(64);
     expect(
@@ -198,7 +199,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
       points: Array.from({ length: 24 }, (_, i) => pt(i, 15)),
     };
     const exact = normalizeSceneRecord(rawV6([...ten.slice(0, 9), polygon]))!;
-    expect(exact.v).toBe(7);
+    expect(exact.v).toBe(8);
     expect(scenePointCount(exact)).toBe(SCENE_LIMITS.totalPointsPerScene);
     expect(countScenePoints(exact.primitives)).toBe(
       SCENE_LIMITS.totalPointsPerScene,
@@ -206,7 +207,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
     expect(normalizeSceneRecord(rawV6(ten))).toBeNull();
   });
 
-  it('v7 path: якоря + 2×A, C не считаются; arc=1, rect/ellipse=4, label=0', () => {
+  it('path: якоря + 2×A, C не считаются; arc=1, rect/ellipse=4, label=0', () => {
     const arcContour = [arcSeg({ rx: 3, ry: 3, x: 10, y: 4 }), line(4, 4)];
     const prims = [
       testPathWith(closedContour(arcContour, pt(4, 4)), {
@@ -254,7 +255,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
     expect(scenePointCount(parsed)).toBe(22);
   });
 
-  it('v7: ровно 600 точек проходят, 604 отклоняются', () => {
+  it('ровно 600 точек проходят, 604 отклоняются', () => {
     const contour = openContour(
       Array.from({ length: 8 }, (_, i) => line(i === 7 ? 0 : i + 1, 0)),
       pt(0, 0),
