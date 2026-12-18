@@ -231,6 +231,12 @@ export const ruScenes = {
   'scenes.backgroundStone': 'Тёмный камень',
   'scenes.backgroundPaper': 'Бумага',
   'scenes.backgroundNone': 'Без фона',
+  'scenes.texture': 'Фактура',
+  'scenes.textureOff': 'Без фактуры',
+  'scenes.textureSoft': 'Мягкая',
+  'scenes.textureStrong': 'Выразительная',
+  'scenes.textureHint':
+    '«Без фактуры» — карта как раньше; «Мягкая» — сдержанные узоры; «Выразительная» — контрастнее.',
   'scenes.showOnScreen': 'Показать на экране',
   'scenes.selectedToken': 'Выбранный токен',
   'scenes.selectedPrimitive': 'Выбранная фигура',

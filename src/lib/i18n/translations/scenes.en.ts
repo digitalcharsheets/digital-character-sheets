@@ -229,6 +229,12 @@ export const enScenes = {
   'scenes.backgroundStone': 'Dark stone',
   'scenes.backgroundPaper': 'Paper',
   'scenes.backgroundNone': 'None',
+  'scenes.texture': 'Surface texture',
+  'scenes.textureOff': 'Off',
+  'scenes.textureSoft': 'Soft',
+  'scenes.textureStrong': 'Strong',
+  'scenes.textureHint':
+    'Off keeps the map as before; Soft adds subtle patterns; Strong is richer.',
   'scenes.showOnScreen': 'Show on screen',
   'scenes.selectedToken': 'Selected token',
   'scenes.selectedPrimitive': 'Selected shape',

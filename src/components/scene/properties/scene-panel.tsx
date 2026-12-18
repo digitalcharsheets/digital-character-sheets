@@ -34,6 +34,7 @@ import {
   type SceneBackground,
   type SceneGridUnit,
   type SceneRecord,
+  type SceneTexture,
 } from '@/lib/scene';
 
 import { ScenePortalsPanel, type ScenePortalTarget } from './portals-panel';
@@ -227,6 +228,40 @@ export function SceneSettingsPanel({
                 </SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-1">
+            <Label>{t('scenes.texture')}</Label>
+            <Select
+              value={scene.texture}
+              disabled={readOnly}
+              onValueChange={(value) =>
+                onSceneChange({
+                  ...scene,
+                  texture: value as SceneTexture,
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label={t('scenes.texture')}
+                data-testid="scene-texture-select"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">{t('scenes.textureOff')}</SelectItem>
+                <SelectItem value="soft">{t('scenes.textureSoft')}</SelectItem>
+                <SelectItem value="strong">
+                  {t('scenes.textureStrong')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="scene-texture-hint"
+            >
+              {t('scenes.textureHint')}
+            </p>
           </div>
 
           {locationLocked ? (
