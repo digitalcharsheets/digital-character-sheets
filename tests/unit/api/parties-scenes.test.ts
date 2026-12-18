@@ -58,6 +58,7 @@ async function createScene(name = 'Мост через каньон'): Promise<s
   expect(response.status).toBe(201);
   const body = await response.json();
   expect(body.success).toBe(true);
+  expect(body.scene.v).toBe(8);
   return body.scene.id as string;
 }
 
@@ -147,7 +148,9 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
       sceneParams(party.id, sceneId),
     );
     expect(read.status).toBe(200);
-    expect((await read.json()).scene.id).toBe(sceneId);
+    const readBody = await read.json();
+    expect(readBody.scene.id).toBe(sceneId);
+    expect(readBody.scene.v).toBe(8);
 
     const playerRead = await sceneGet(
       req(partyUrl(party.id, `/scenes/${sceneId}`), 'GET', {
@@ -201,7 +204,7 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
     );
     expect(first.status).toBe(200);
     const patched = (await first.json()).scene;
-    expect(patched).toMatchObject({ rev: 2, name: 'Мост (вечер)' });
+    expect(patched).toMatchObject({ v: 8, rev: 2, name: 'Мост (вечер)' });
     expect(patched.primitives).toHaveLength(1);
 
     const stale = await scenePatch(
@@ -216,6 +219,39 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({
       reason: 'rev_mismatch',
+      rev: 2,
+    });
+  });
+
+  it('принимает в PATCH только v8: тело с v7 — 400 и сцена не меняется', async () => {
+    const sceneId = await createScene();
+    const url = partyUrl(party.id, `/scenes/${sceneId}`);
+
+    const v7 = await scenePatch(
+      jsonRequest(
+        url,
+        'PATCH',
+        { v: 7, name: 'Из v7' },
+        { cookie: gmCookie, 'if-match': '"1"' },
+      ),
+      sceneParams(party.id, sceneId),
+    );
+    expect(v7.status).toBe(400);
+    expect(await v7.json()).toMatchObject({ reason: 'invalid_payload' });
+
+    const v8 = await scenePatch(
+      jsonRequest(
+        url,
+        'PATCH',
+        { v: 8, name: 'Из v8' },
+        { cookie: gmCookie, 'if-match': '"1"' },
+      ),
+      sceneParams(party.id, sceneId),
+    );
+    expect(v8.status).toBe(200);
+    expect((await v8.json()).scene).toMatchObject({
+      v: 8,
+      name: 'Из v8',
       rev: 2,
     });
   });

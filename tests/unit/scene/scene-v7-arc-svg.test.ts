@@ -4,6 +4,7 @@ import {
   arcPointAtAngle,
   arcSweep,
   parseSceneValue,
+  SCENE_SCHEMA_VERSION,
   svgArcCenter,
 } from '@/lib/scene';
 
@@ -39,7 +40,7 @@ describe('строгий v7: arc', () => {
     );
     // Точное равенство: неизвестное поле отброшено, дроби сохранены как есть.
     expect(openArc.primitives[0]).toEqual(testArc(fields));
-    expect(openArc.v).toBe(7);
+    expect(openArc.v).toBe(SCENE_SCHEMA_VERSION);
     const closedArc = parseSceneValue(
       withPrimitives(
         testArc({ closed: true, role: 'floor', extra: 'drop-me' }),
