@@ -220,7 +220,7 @@ export function sceneEditorFromViewerPlan(
  * ключ, потому что адрес библиотеки его сохраняет и разные якоря — разные
  * позиции; origin не нужен, память живёт в пределах вкладки.
  */
-export function sceneHistoryUrlKey(href: string): string {
+function sceneHistoryUrlKey(href: string): string {
   const url = new URL(href, 'http://scenes.invalid');
   return `${url.pathname}${url.search}${url.hash}`;
 }

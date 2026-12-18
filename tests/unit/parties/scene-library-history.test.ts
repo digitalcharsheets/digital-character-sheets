@@ -9,7 +9,6 @@ import {
   resolveSceneLibraryScroll,
   sceneEditorFromViewerPlan,
   sceneHistoryScrollKey,
-  sceneHistoryUrlKey,
   sceneLibraryRole,
   sceneOverlayClosePlan,
   withSceneLibraryMarker,
@@ -258,15 +257,16 @@ describe('планы закрытия и перехода в редактор', 
 });
 
 describe('ключи URL и скролл', () => {
-  it('ключ URL отбрасывает origin, хранит путь/query/hash; ключ скролла — ещё и глубину', () => {
-    expect(sceneHistoryUrlKey(`https://dcs.test${BASE}#map`)).toBe(
-      `${BASE}#map`,
+  it('ключ скролла отбрасывает origin, хранит путь/query/hash и глубину', () => {
+    expect(sceneHistoryScrollKey(`https://dcs.test${BASE}#map`, 0)).toBe(
+      `${BASE}#map::d0`,
     );
-    expect(sceneHistoryUrlKey(`${BASE}&chapter=${CHAPTER}`)).toBe(
-      `${BASE}&chapter=${CHAPTER}`,
+    expect(sceneHistoryScrollKey(`${BASE}&chapter=${CHAPTER}`, 2)).toBe(
+      `${BASE}&chapter=${CHAPTER}::d2`,
     );
-    expect(sceneHistoryScrollKey(BASE, 0)).toBe(`${BASE}::d0`);
-    expect(sceneHistoryScrollKey(BASE, 2)).toBe(`${BASE}::d2`);
+    expect(sceneHistoryScrollKey(BASE, 0)).not.toBe(
+      sceneHistoryScrollKey(BASE, 1),
+    );
   });
 
   it('выбор скролла: память важнее метки, метка чужой глубины игнорируется', () => {
