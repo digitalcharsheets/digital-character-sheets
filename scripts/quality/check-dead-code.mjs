@@ -144,13 +144,14 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * прод-вызовов. Потолок поднят на 2 осознанно; при удалении обёрток или
  * возврате прод-вызова — опустить.
  *
- * 180 — SCENE_TRANSFORM этап 1 (D74c): в публичном `transform.ts` появились
- * `applyMatrix`, `multiplyMatrices`, `invertMatrix` — математика аффинной
- * матрицы v8; на этапе 1 её покрывают только unit-тесты (валидация зовёт
- * `matrixDet`/`matrixSingularValues`/`roundSceneMatrix`/`isIdentityMatrix`),
- * а геометрия мира и редактор подключат их на этапах 2–3 того же плана.
- * `upgradeSceneV7` уже используется импортом portable, поэтому не в счёте.
- * После этапов 2–3 потолок опускается до фактического.
+ * 180 — SCENE_TRANSFORM (D74c): публичная математика аффинной матрицы v8 на
+ * этапе 1 была test-only (валидация звала `matrixDet`/`matrixSingularValues`/
+ * `roundSceneMatrix`/`isIdentityMatrix`), а мировой слой и рендер этапа 2
+ * подключили `applyMatrix`/`matrixSvd`/`decomposeSceneMatrix` — счёт вернулся
+ * к прежнему потолку. Остаются test-only до своих этапов:
+ * `multiplyMatrices`/`invertMatrix`/`composeSceneMatrix` (редактор, этап 3) и
+ * `toWorldSegments` (нож/CSG, этап 4); `upgradeSceneV7` уже используется
+ * импортом portable. После этапов 3–4 потолок опускается до фактического.
  */
 export const TEST_ONLY_MAX = 180;
 

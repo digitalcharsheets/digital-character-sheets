@@ -1,27 +1,40 @@
 import { memo, useId } from 'react';
 
 import {
+  activeSceneMatrix,
+  applyMatrix,
   arcPrimitiveToSvgD,
   computeFlatOcclusion,
+  contoursToSvgD,
   declutterLabels,
+  decomposeSceneMatrix,
   DEFAULT_OCCLUSION_MODE,
-  estimateLabelWidth,
+  fitLabelAnchor,
+  fitLabelCenterX,
+  fitLabelCenterY,
+  LABEL_EDGE_PAD,
+  labelTransformValue,
   pathPrimitiveToSvgD,
   pathSurfaceLayers,
   pathToSvgD,
   primitiveBounds,
+  primitiveWorldBounds,
+  roundLabelMetric,
   SCENE_CELL_PX,
   SCENE_PALETTE,
   SKEW_MATRIX,
   skewViewBox,
   surfaceStyle,
+  toWorldContours,
   type LabelCandidate,
   type LabelPlacement,
+  type LabelTransformParts,
   type OcclusionMode,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
+  type SceneShapePrimitive,
   type SurfaceStyle,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
@@ -80,39 +93,8 @@ function toPoints(points: { x: number; y: number }[]): string {
   return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
 }
 
-const LABEL_EDGE_PAD = CELL * 0.08;
 const ZONE_LABEL_FONT = CELL * 0.24;
 const TOKEN_LABEL_FONT = CELL * 0.26;
-
-/**
- * Прижимает центр подписи по X внутрь карты: длинное имя у левого/правого
- * края иначе обрезается viewBox'ом. Если текст шире самой карты, центрируем
- * его — уменьшать кегль или резать имя рендер не вправе; 80-символьные имена
- * на крошечной сетке остаются известным пределом (см. отчёт/роадмап).
- */
-function fitLabelCenterX(
-  centerX: number,
-  frameWidth: number,
-  text: string,
-  fontSize: number,
-  letterSpacing = 0,
-): number {
-  const halfWidth =
-    estimateLabelWidth(text, fontSize, letterSpacing) / 2 + LABEL_EDGE_PAD;
-  if (halfWidth * 2 >= frameWidth) return frameWidth / 2;
-  return Math.min(Math.max(centerX, halfWidth), frameWidth - halfWidth);
-}
-
-/** То же по Y для подписей с `dominantBaseline="middle"`. */
-function fitLabelCenterY(
-  centerY: number,
-  frameHeight: number,
-  fontSize: number,
-): number {
-  const halfHeight = fontSize * 0.6 + LABEL_EDGE_PAD;
-  if (halfHeight * 2 >= frameHeight) return frameHeight / 2;
-  return Math.min(Math.max(centerY, halfHeight), frameHeight - halfHeight);
-}
 
 /**
  * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
@@ -152,8 +134,67 @@ function paintFor(style: SurfaceStyle, opacity: number) {
   };
 }
 
+/**
+ * Фигура с матрицей: мировой путь по `toWorldContours`, `d` — в пикселях
+ * viewBox. `L`/`C`/`A` остаются собой (дуга под skew — всё ещё `A`), а
+ * толщина/пунктир/прозрачность берутся из того же `surfaceStyle`, что у
+ * локального рендера: стиль задан в клетках и матрицей не масштабируется.
+ * `path` со смешанными контурами делится на слои, как в identity-ветке.
+ */
+function WorldShapePrimitive({
+  primitive,
+}: {
+  primitive: SceneShapePrimitive;
+}) {
+  const contours = toWorldContours(primitive);
+  if (primitive.kind === 'path') {
+    const layers = pathSurfaceLayers(primitive);
+    if (layers.whole) {
+      return (
+        <path
+          d={contoursToSvgD(contours, CELL)}
+          fillRule="evenodd"
+          {...paintFor(layers.whole, primitive.opacity)}
+        />
+      );
+    }
+    const closed = contours.filter((contour) => contour.closed);
+    const open = contours.filter((contour) => !contour.closed);
+    return (
+      <>
+        {layers.closed && closed.length > 0 ? (
+          <path
+            d={contoursToSvgD(closed, CELL)}
+            fillRule="evenodd"
+            {...paintFor(layers.closed, primitive.opacity)}
+          />
+        ) : null}
+        {layers.open && open.length > 0 ? (
+          <path
+            d={contoursToSvgD(open, CELL)}
+            {...paintFor(layers.open, primitive.opacity)}
+          />
+        ) : null}
+      </>
+    );
+  }
+  // arc: замкнутая — заливка/обводка по роли, открытая — только обводка
+  // (`surfaceStyle` уже отдаёт `fill: none`); rect/ellipse/polygon(+holes)/
+  // polyline — один evenodd-путь по мировым контурам.
+  return (
+    <path
+      d={contoursToSvgD(contours, CELL)}
+      fillRule="evenodd"
+      {...paintFor(surfaceStyle(primitive), primitive.opacity)}
+    />
+  );
+}
+
 function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
   if (primitive.kind === 'label') return null;
+  if (activeSceneMatrix(primitive)) {
+    return <WorldShapePrimitive primitive={primitive} />;
+  }
 
   if (primitive.kind === 'arc') {
     // Дуга — честная SVG-`A` без ломаной: при скосе аффинный образ эллипса
@@ -251,6 +292,12 @@ interface FlatLabelBase {
   fontWeight: number;
   fill: string;
   opacity?: number;
+  /**
+   * Поворот/масштаб метки с матрицей. `scaleY` — модуль: отражение глифы не
+   * зеркалит, а skew не переносится; кегль и `letterSpacing` уже умножены на
+   * `scaleY`, горизонтальный масштаб добавляет `labelTransformValue`.
+   */
+  transform?: LabelTransformParts;
 }
 
 interface FlatLabelEntry extends FlatLabelBase {
@@ -281,6 +328,43 @@ function buildFlatLabels({
     if (primitive.kind === 'label') {
       const fontSize = CELL * 0.3 * (primitive.size ?? 1);
       const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
+      const matrix = activeSceneMatrix(primitive);
+      if (matrix) {
+        // Метка с матрицей: якорь — мировой образ точки, прижатие к краям и
+        // разводка — по мировому AABB отрисованной рамки (как bounds/hit).
+        // Кегль и шаг несут вертикальный масштаб, горизонтальный — в
+        // transform; наклон глифов и отражение не переносятся.
+        const anchor = applyMatrix(matrix, primitive);
+        const bounds = primitiveWorldBounds(primitive);
+        const placed = fitLabelAnchor(bounds, anchor, frameWidth, frameHeight);
+        const parts = decomposeSceneMatrix(matrix);
+        const scaleY = Math.abs(parts.scaleY);
+        bases.push({
+          candidate: {
+            key: `label-${primitive.id}`,
+            text: primitive.text,
+            x: placed.x * CELL,
+            y: placed.y * CELL,
+            fontSize: roundLabelMetric(fontSize * scaleY),
+            letterSpacing: roundLabelMetric(letterSpacing * scaleY),
+            boxWidth: bounds.w * CELL,
+            boxHeight: bounds.h * CELL,
+            priority: 2,
+            baseline: 'middle',
+          },
+          kind: 'label',
+          primitiveId: primitive.id,
+          fontWeight: 700,
+          fill: SCENE_PALETTE.markerLabel,
+          opacity: primitive.opacity,
+          transform: {
+            angle: parts.angle,
+            scaleX: parts.scaleX,
+            scaleY,
+          },
+        });
+        continue;
+      }
       bases.push({
         candidate: {
           key: `label-${primitive.id}`,
@@ -391,6 +475,9 @@ function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
   const fontSize = entry.candidate.fontSize;
   const text = entry.candidate.text;
   if (entry.kind === 'label') {
+    const transform = entry.transform
+      ? labelTransformValue(entry.transform, placement.x, placement.y)
+      : undefined;
     return (
       <g data-primitive-id={entry.primitiveId} data-primitive-kind="label">
         <text
@@ -405,6 +492,7 @@ function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
           opacity={entry.opacity}
           data-label-kind="label"
           data-label-moved={placement.moved ? 'true' : undefined}
+          {...(transform === undefined ? {} : { transform })}
         >
           {text}
         </text>

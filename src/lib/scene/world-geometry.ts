@@ -35,7 +35,7 @@ import {
   decomposeSceneMatrix,
   isIdentityMatrix,
   linearSvd,
-  matrixDet,
+  matrixSvd,
   roundSceneMatrix,
 } from './transform';
 
@@ -357,7 +357,7 @@ export function toWorldContours(primitive: ScenePrimitive): CurveContour[] {
   const matrix = activeSceneMatrix(primitive);
   if (!matrix) return toCurveContours(primitive);
   const local = toCurveContours(primitive);
-  const detSign = matrixDet(matrix) < 0 ? -1 : 1;
+  const detSign = matrixSvd(matrix).reflected ? -1 : 1;
   return local.map((contour) =>
     primitive.kind === 'arc'
       ? transformArcPrimitiveContour(contour, matrix, detSign)

@@ -311,15 +311,11 @@ function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
   if (primitive.kind === 'polyline') {
     shape = <polyline points={pointString(points)} {...paint} />;
   } else if (primitive.kind === 'polygon' && primitive.holes?.length) {
-    const d = [
-      pathString(points, true),
-      ...primitive.holes.map((hole) =>
-        pathString(
-          hole.map((point) => isoProject(point.x, point.y)),
-          true,
-        ),
-      ),
-    ].join(' ');
+    // Кольца берутся из мировых контуров: у полигона с матрицей дырки тоже
+    // трансформированы, а без матрицы это прежние outer+holes в проекции.
+    const d = dioramaPrimitiveContours(primitive)
+      .map((contour) => pathString(contour.points, true))
+      .join(' ');
     shape = <path d={d} fillRule="evenodd" {...paint} />;
   } else {
     shape = <polygon points={pointString(points)} {...paint} />;
