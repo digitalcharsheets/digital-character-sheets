@@ -6,6 +6,7 @@ import {
   ref,
 } from './helpers';
 import { sceneCurveSchemas } from './scene-curves';
+import { sceneTextureSchemas } from './scene-texture';
 
 /** Фрагмент OpenAPI-документа: scene. Собран из монолита без изменения контракта. */
 export const scenePaths = {
@@ -15,7 +16,7 @@ export const scenePaths = {
       operationId: 'listPartyScenes',
       summary: 'Scenes of a table',
       description:
-        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest), the chapter/location tree (`chapters`, `locations`), `activeSceneId` and `scenesRev`. Scene summaries carry `chapterId`/`locationId` for their parent. A broken layout reference or a file of another schema version fails closed. A broken scene file or a file of another schema version is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
+        'GM only. Returns summaries (no primitives/tokens) ordered by `sceneOrder` (creation time for the rest), the chapter/location tree (`chapters`, `locations`), `activeSceneId` and `scenesRev`. Scene summaries carry `chapterId`/`locationId` for their parent and `texture`. A broken layout reference or a file of another schema version fails closed. A broken scene file or a file of another schema version is quarantined and skipped; a newer version is left untouched. Archived parties stay readable.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Scenes.', ref('SceneListResponse')),
@@ -30,7 +31,7 @@ export const scenePaths = {
       operationId: 'createPartyScene',
       summary: 'Create a scene',
       description:
-        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, empty primitives and tokens. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per polygon/polyline, 256 segments and 32 contours per `path`, 600 points per scene (`arc` = 1; `path` = anchors + 2×A segments, `C` control points are not counted), 1 MiB per scene file.',
+        'GM only. Defaults: 24×16 grid, 1 m cells, `stone-dark` background, `texture: "off"`, empty primitives and tokens. `texture` is `off | soft | strong`; an explicit unknown value answers `400 invalid_payload`. `grid` accepts any valid scene size (4–24 per side; presets 24×16, 24×24, 16×12); the location canvas is checked later when the scene is placed. The first scene — or one replacing a vanished active scene — becomes active. Limits: 200 scenes per table, 300 primitives, 64 tokens, 64 points per polygon/polyline, 256 segments and 32 contours per `path`, 600 points per scene (`arc` = 1; `path` = anchors + 2×A segments, `C` control points are not counted), 1 MiB per scene file.',
       parameters: [paramRef('PartyId')],
       requestBody: jsonBody(ref('SceneCreateRequest')),
       responses: {
@@ -83,7 +84,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene (schema v8: v7 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId`, plus optional affine `matrix` on shapes and labels), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
+        'GM only. Returns the full scene (schema v9: v8 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId`, optional affine `matrix` on shapes and labels, plus `texture`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -98,7 +99,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v8 (strict: an explicit `v` different from 8 — including `v: 7` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v9 (strict: an explicit `v` different from 9 — including `v: 8` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `texture` (`off | soft | strong`) is an ordinary scene field: it changes `rev`/`ETag` and an unknown value answers `400 invalid_payload`. `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -139,7 +140,7 @@ export const scenePaths = {
       operationId: 'listPlayerVisibleScenes',
       summary: 'Scenes the GM opened to players',
       description:
-        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the counts of visible shapes/tokens and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
+        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the counts of visible shapes/tokens, `texture` and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),
@@ -155,7 +156,7 @@ export const scenePaths = {
       operationId: 'getPlayerVisibleScene',
       summary: 'One scene opened to players',
       description:
-        'Any party member. Answers with the public allowlist view of the scene: hidden tokens and NPC/enemy vitals without `showHp` are filtered server-side; no uids, notes or full sheets. An unopened, unknown or foreign scene answers the same `404`.',
+        'Any party member. Answers with the public allowlist view of the scene (including `texture`, so the player view matches the TV): hidden tokens and NPC/enemy vitals without `showHp` are filtered server-side; no uids, notes or full sheets. An unopened, unknown or foreign scene answers the same `404`.',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Visible scene.', ref('PlayerSceneResponse')),
@@ -191,6 +192,7 @@ export const scenePaths = {
 
 export const sceneSchemas = {
   ...sceneCurveSchemas,
+  ...sceneTextureSchemas,
   SceneGrid: {
     type: 'object',
     required: ['cols', 'rows', 'unit', 'size'],
@@ -464,12 +466,15 @@ export const sceneSchemas = {
   },
   SceneView: {
     type: 'object',
+    description:
+      'Scene schema v9: v8 geometry (`arc`, `path` contours L/C/A, `fillRule`, `groupId`, optional affine `matrix`) plus the required `texture` (`off` — no patterns, `soft`/`strong` — procedural surface patterns).',
     required: [
       'v',
       'id',
       'name',
       'grid',
       'background',
+      'texture',
       'primitives',
       'tokens',
       'visibleToPlayers',
@@ -478,7 +483,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [8] },
+      v: { type: 'integer', enum: [9] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -486,6 +491,7 @@ export const sceneSchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
       primitives: {
         type: 'array',
         maxItems: 300,
@@ -533,6 +539,7 @@ export const sceneSchemas = {
       'name',
       'grid',
       'background',
+      'texture',
       'rev',
       'createdAt',
       'updatedAt',
@@ -550,6 +557,7 @@ export const sceneSchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
       rev: { type: 'integer', minimum: 1 },
       createdAt: { type: 'string', format: 'date-time' },
       updatedAt: { type: 'string', format: 'date-time' },
@@ -615,7 +623,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['name'],
     description:
-      'A new scene starts empty and without a parent or portals. `grid` accepts any valid scene size (presets 24×16, 24×24, 16×12); it is not tied to a location until placement. Portals are set with `PATCH /scenes/{sceneId}` after the scene is placed in a location; `portals` in the create body answers `400 invalid_payload`.',
+      'A new scene starts empty and without a parent or portals, with `texture: "off"` unless explicitly set. `grid` accepts any valid scene size (presets 24×16, 24×24, 16×12); it is not tied to a location until placement. Portals are set with `PATCH /scenes/{sceneId}` after the scene is placed in a location; `portals` in the create body answers `400 invalid_payload`.',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -623,19 +631,20 @@ export const sceneSchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
     },
     additionalProperties: false,
   },
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId` and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected; `tokens` may not carry `groupId` or `matrix`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `texture` (`off | soft | strong`) changes the surface texture and bumps `rev`/`ETag`; an unknown value answers `400 invalid_payload`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId` and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected; `tokens` may not carry `groupId` or `matrix`.',
     properties: {
       v: {
         type: 'integer',
-        enum: [8],
+        enum: [9],
         description:
-          'Optional schema version; when present it must be 8 (a v7 or other version answers 400).',
+          'Optional schema version; when present it must be 9 (a v8 or other version answers 400).',
       },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -643,6 +652,7 @@ export const sceneSchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
       primitives: {
         type: 'array',
         maxItems: 300,

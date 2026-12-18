@@ -48,9 +48,11 @@ describe('openapi: документ не изменился после split п�
     // (`arc`, `path`-контуры L/C/A, `fillRule`, `SceneArc`/`ScenePath*`),
     // `v: 7` в SceneView/PATCH и portable 5.5; 1.13.0 — сцена v8
     // (`SceneMatrix`, `matrix` на фигурах/метках, `v: 8` в SceneView/PATCH)
-    // и portable 5.6.
+    // и portable 5.6; 1.14.0 — сцена v9 (`texture` off|soft|strong в
+    // SceneView/сводках/display/create/patch, `v: 9` в SceneView/PATCH) и
+    // portable 5.7.
     expect(hash).toBe(
-      'b754ab17f508a3fe6f833526c53fad4c18795a86e3dbdb0b1880565b1168f4ea',
+      'fccfaac060dd5b1141af08233200377336e74dcde688351fe8884bb4fbafbaac',
     );
   });
 });

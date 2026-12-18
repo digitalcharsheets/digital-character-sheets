@@ -6,6 +6,7 @@ import { openApiDocument } from '@/lib/openapi';
 import {
   arcPrimitive,
   byKind,
+  displayScene,
   getValidator,
   GROUP_ID,
   legacyPath,
@@ -15,33 +16,114 @@ import {
   resolve,
   ROTATION,
   scene,
+  sceneSummary,
   schemas,
+  TEXTURE_REF,
+  TEXTURE_VALUES,
   type Variant,
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.13.0: сцена schema v8 (v7-геометрия плюс аффинная `matrix` на
- * фигурах и метках), portable 5.6 в transfer-описаниях. Здесь — форма схем
- * (`SceneMatrix`, `matrix` во всех вариантах `ScenePrimitive`), версии и
- * PATCH; Ajv-сцена с матрицами и запреты — в `openapi-scene-v8-matrix.test.ts`.
+ * OpenAPI 1.14.0: сцена schema v9 (v8-геометрия плюс обязательная `texture`
+ * off|soft|strong), portable 5.7 в transfer-описаниях. Здесь — форма схем
+ * (`SceneTexture` в SceneView/сводках/display/create/patch, `SceneMatrix`,
+ * `matrix` во всех вариантах `ScenePrimitive`), версии и PATCH; Ajv-сцена с
+ * матрицами и запреты — в `openapi-scene-v9-matrix.test.ts`.
  */
 
-describe('OpenAPI 1.13.0: сцена v8 и matrix', () => {
-  it('версия API 1.13.0, SceneView.v = 8 и PATCH v = 8', () => {
-    expect(API_VERSION).toBe('1.13.0');
-    expect(openApiDocument.info.version).toBe('1.13.0');
+describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
+  it('версия API 1.14.0, SceneView.v = 9 и PATCH v = 9', () => {
+    expect(API_VERSION).toBe('1.14.0');
+    expect(openApiDocument.info.version).toBe('1.14.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
-      enum: [8],
+      enum: [9],
     });
     expect(schemas.ScenePatchRequest.properties.v).toMatchObject({
       type: 'integer',
-      enum: [8],
+      enum: [9],
     });
     const validate = getValidator('SceneView');
     expect(validate(scene())).toBe(true);
+    expect(validate(scene({ v: 8 }))).toBe(false);
     expect(validate(scene({ v: 7 }))).toBe(false);
-    expect(validate(scene({ v: 6 }))).toBe(false);
+  });
+
+  it('SceneTexture: enum off|soft|strong и описание; texture обязательна в SceneView', () => {
+    expect(schemas.SceneTexture).toMatchObject({
+      type: 'string',
+      enum: TEXTURE_VALUES,
+    });
+    const description = String(schemas.SceneTexture.description);
+    for (const token of ['off', 'soft', 'strong', 'background', 'allowlist']) {
+      expect(description, token).toContain(token);
+    }
+    expect(schemas.SceneView.required).toContain('texture');
+    expect(schemas.SceneView.properties.texture).toEqual(TEXTURE_REF);
+    const validate = getValidator('SceneView');
+    for (const texture of TEXTURE_VALUES) {
+      expect(validate(scene({ texture })), texture).toBe(true);
+    }
+    const { texture: _missing, ...withoutTexture } = scene();
+    expect(validate(withoutTexture)).toBe(false);
+    expect(validate(scene({ texture: 'soft ' }))).toBe(false);
+    expect(validate(scene({ texture: 'stronger' }))).toBe(false);
+    expect(validate(scene({ texture: null }))).toBe(false);
+  });
+
+  it('texture в сводках мастера/игрока и display-виде; create/patch — необязательна', () => {
+    for (const name of [
+      'SceneSummaryView',
+      'PlayerSceneSummaryView',
+      'DisplaySceneView',
+    ]) {
+      const schema = schemas[name];
+      const required = schema.required as string[];
+      expect(required, `${name}: texture обязательна`).toContain('texture');
+      expect(schema.properties.texture, `${name}: $ref`).toEqual(TEXTURE_REF);
+      expect(schema.additionalProperties, `${name}: закрытая схема`).toBe(
+        false,
+      );
+    }
+    const validateSummary = getValidator('SceneSummaryView');
+    expect(validateSummary(sceneSummary())).toBe(true);
+    expect(validateSummary(sceneSummary({ texture: 'soft' }))).toBe(true);
+    const { texture: _summaryTexture, ...summaryWithout } = sceneSummary();
+    expect(validateSummary(summaryWithout)).toBe(false);
+    expect(validateSummary(sceneSummary({ texture: 'x' }))).toBe(false);
+
+    const validatePlayer = getValidator('PlayerSceneSummaryView');
+    const playerSummary = {
+      id: 'sc_0000000001',
+      name: 'Кривые',
+      grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+      background: 'stone-dark',
+      texture: 'strong',
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+      primitiveCount: 0,
+      tokenCount: 0,
+    };
+    expect(validatePlayer(playerSummary)).toBe(true);
+    expect(
+      validatePlayer({
+        ...playerSummary,
+        texture: 'stronger',
+      }),
+    ).toBe(false);
+    expect(validatePlayer({ ...playerSummary, texture: undefined })).toBe(
+      false,
+    );
+
+    const validateDisplay = getValidator('DisplaySceneView');
+    expect(validateDisplay(displayScene())).toBe(true);
+    expect(validateDisplay(displayScene({ texture: 'strong' }))).toBe(true);
+    expect(validateDisplay(displayScene({ texture: 'x' }))).toBe(false);
+
+    expect(schemas.SceneCreateRequest.properties.texture).toEqual(TEXTURE_REF);
+    expect(schemas.SceneCreateRequest.required).not.toContain('texture');
+    expect(schemas.ScenePatchRequest.properties.texture).toEqual(TEXTURE_REF);
+    expect(schemas.ScenePatchRequest.required ?? []).not.toContain('texture');
   });
 
   it('SceneMatrix: массив ровно из 6 чисел с описанием правил v8', () => {
@@ -139,11 +221,12 @@ describe('OpenAPI 1.13.0: сцена v8 и matrix', () => {
     });
   });
 
-  it('ScenePatchRequest: v:8 и matrix в primitives; v:7/v:6 и matrix вне примитивов — 400', () => {
+  it('ScenePatchRequest: v:9, texture и matrix; v:8/v:7, битая texture и matrix вне примитивов — 400', () => {
     const validate = getValidator('ScenePatchRequest');
     expect(
       validate({
-        v: 8,
+        v: 9,
+        texture: 'soft',
         primitives: [
           arcPrimitive({ groupId: GROUP_ID, matrix: ROTATION }),
           pathPrimitive({ width: 0.4, groupId: GROUP_ID, matrix: ROTATION }),
@@ -151,11 +234,14 @@ describe('OpenAPI 1.13.0: сцена v8 и matrix', () => {
         ],
       }),
     ).toBe(true);
+    expect(validate({ texture: 'strong' })).toBe(true);
     expect(validate({ primitives: [arcPrimitive({ matrix: ROTATION })] })).toBe(
       true,
     );
+    expect(validate({ v: 8 })).toBe(false);
     expect(validate({ v: 7 })).toBe(false);
-    expect(validate({ v: 6 })).toBe(false);
+    expect(validate({ texture: 'hard' })).toBe(false);
+    expect(validate({ texture: '' })).toBe(false);
     expect(validate({ primitives: [legacyPath] })).toBe(false);
     // matrix на верхнем уровне PATCH и у токена не принимается.
     expect(validate({ matrix: ROTATION })).toBe(false);
@@ -178,21 +264,45 @@ describe('OpenAPI 1.13.0: сцена v8 и matrix', () => {
     ).toBe(false);
   });
 
-  it('transfer-описания: export 5.6/v8 с matrix, import 5.0–5.6 с апгрейдом до v8', () => {
+  it('описания путей: v9, PATCH v8→400, texture и дефолт off у create', () => {
+    const getDescription = String(
+      (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).get
+        .description,
+    );
+    expect(getDescription).toContain('schema v9');
+    expect(getDescription).toContain('texture');
+    const patchDescription = String(
+      (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).patch
+        .description,
+    );
+    expect(patchDescription).toContain('schema v9');
+    expect(patchDescription).toContain('v: 8');
+    expect(patchDescription).toContain('`texture`');
+    const createDescription = String(
+      (openApiDocument.paths['/api/parties/{id}/scenes'] as any).post
+        .description,
+    );
+    expect(createDescription).toContain('texture: "off"');
+    expect(createDescription).toContain('soft | strong');
+  });
+
+  it('transfer-описания: export 5.7/v9 с texture и matrix, import 5.0–5.7 с апгрейдом до v9', () => {
     const exportDescription = String(
       (openApiDocument.paths['/api/export'] as any).get.description,
     );
     const importDescription = String(
       (openApiDocument.paths['/api/import'] as any).post.description,
     );
-    expect(exportDescription).toContain('5.6');
-    expect(exportDescription).toContain('v8');
+    expect(exportDescription).toContain('5.7');
+    expect(exportDescription).toContain('v9');
+    expect(exportDescription).toContain('texture');
     expect(exportDescription).toContain('matrix');
     expect(exportDescription).toContain('arc');
     expect(exportDescription).toContain('path');
     expect(exportDescription).toContain('fillRule');
     expect(exportDescription).toContain('groupId');
     for (const token of [
+      '5.7',
       '5.6',
       '5.5',
       '5.4',
@@ -201,9 +311,11 @@ describe('OpenAPI 1.13.0: сцена v8 и matrix', () => {
       'arc',
       'path',
       'fillRule',
-      'v8',
+      'v9',
       'matrix',
       'groupId',
+      'texture',
+      'invalid_table',
     ]) {
       expect(importDescription, token).toContain(token);
     }

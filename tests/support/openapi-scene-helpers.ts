@@ -4,11 +4,11 @@ import { expect } from 'vitest';
 import { openApiDocument } from '@/lib/openapi';
 
 /**
- * Общие хелперы OpenAPI-тестов сцены v8: Ajv-валидатор схем документа,
- * поиск варианта `ScenePrimitive` по `kind` и базовые фикстуры (сцена,
- * `arc`, `path`, `label`/`rect`, устаревшие формы). Вынесены в support, чтобы
- * `openapi-scene-v8.test.ts` и `openapi-scene-v8-matrix.test.ts` не дублировали
- * 90 строк boilerplate (храповик `dedupe:check`).
+ * Общие хелперы OpenAPI-тестов сцены v9: Ajv-валидатор схем документа,
+ * поиск варианта `ScenePrimitive` по `kind` и базовые фикстуры (сцена с
+ * `texture`, `arc`, `path`, `label`/`rect`, устаревшие формы). Вынесены в
+ * support, чтобы `openapi-scene-v9.test.ts` и `openapi-scene-v9-matrix.test.ts`
+ * не дублировали 90 строк boilerplate (храповик `dedupe:check`).
  */
 
 export const schemas = openApiDocument.components.schemas as Record<
@@ -17,6 +17,8 @@ export const schemas = openApiDocument.components.schemas as Record<
 >;
 export const GROUP_ID = 'grp_0000000001';
 export const MATRIX_REF = { $ref: '#/components/schemas/SceneMatrix' };
+export const TEXTURE_REF = { $ref: '#/components/schemas/SceneTexture' };
+export const TEXTURE_VALUES = ['off', 'soft', 'strong'];
 export const ROTATION = [0, 1, -1, 0, 12.5, -1.5];
 
 export interface Variant {
@@ -110,17 +112,53 @@ export function pathPrimitive(overrides: Record<string, unknown> = {}) {
 
 export function scene(overrides: Record<string, unknown> = {}) {
   return {
-    v: 8,
+    v: 9,
     id: 'sc_0000000001',
     name: 'Кривые',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
+    texture: 'off',
     primitives: [],
     tokens: [],
     visibleToPlayers: true,
     rev: 1,
     createdAt: '2026-12-10T00:00:00.000Z',
     updatedAt: '2026-12-10T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Сводка мастера (SceneSummaryView) и игрока (PlayerSceneSummaryView). */
+export function sceneSummary(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'sc_0000000001',
+    name: 'Кривые',
+    grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+    background: 'stone-dark',
+    texture: 'off',
+    rev: 1,
+    createdAt: '2026-12-10T00:00:00.000Z',
+    updatedAt: '2026-12-10T00:00:00.000Z',
+    primitiveCount: 0,
+    tokenCount: 0,
+    visibleTokenCount: 0,
+    active: true,
+    visibleToPlayers: true,
+    ...overrides,
+  };
+}
+
+/** Публичный display-вид сцены (DisplaySceneView). */
+export function displayScene(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'sc_0000000001',
+    name: 'Кривые',
+    grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+    background: 'stone-dark',
+    texture: 'off',
+    primitives: [],
+    tokens: [],
+    rev: 1,
     ...overrides,
   };
 }

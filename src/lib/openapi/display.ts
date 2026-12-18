@@ -84,7 +84,7 @@ export const displayPaths = {
       operationId: 'getDisplayPayload',
       summary: 'Read-only screen payload',
       description:
-        'Public bearer endpoint for the TV screen: the `token` from the display link is the only credential. The response is an allowlist — party name/edition/last session, the active scene without hidden tokens, PC vitals from `partySummary`, visible NPC/enemy summaries only with `showHp: true` and a players-visible grant, and initiative rows of visible tokens. `ETag` is computed over the body, so polling answers `304` while nothing changed; every refusal (unknown, revoked, expired, archived, blocked owner) is the same `404`. Rate limited per IP; `no-store`, `noindex` and `no-referrer` headers.',
+        'Public bearer endpoint for the TV screen: the `token` from the display link is the only credential. The response is an allowlist — party name/edition/last session, the active scene without hidden tokens (including its `texture`, so the TV renders the same surface texture as the GM), PC vitals from `partySummary`, visible NPC/enemy summaries only with `showHp: true` and a players-visible grant, and initiative rows of visible tokens. `ETag` is computed over the body, so polling answers `304` while nothing changed; changing `texture` changes the payload and the `ETag`. Every refusal (unknown, revoked, expired, archived, blocked owner) is the same `404`. Rate limited per IP; `no-store`, `noindex` and `no-referrer` headers.',
       parameters: [paramRef('DisplayToken')],
       responses: {
         200: jsonResponse(
@@ -355,11 +355,14 @@ export const displaySchemas = {
   },
   DisplaySceneView: {
     type: 'object',
+    description:
+      'Public allowlist view of the active scene: hidden tokens are filtered server-side and `texture` is forwarded so the TV and the player views render the same surface texture as the GM. Portals and GM-only fields never appear here.',
     required: [
       'id',
       'name',
       'grid',
       'background',
+      'texture',
       'primitives',
       'tokens',
       'rev',
@@ -372,6 +375,7 @@ export const displaySchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
       primitives: {
         type: 'array',
         items: ref('ScenePrimitive'),

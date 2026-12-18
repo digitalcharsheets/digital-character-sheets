@@ -10,6 +10,7 @@ import {
   type SceneGrid,
   type SceneInitiative,
   type ScenePrimitive,
+  type SceneTexture,
 } from '@/lib/scene';
 
 import type {
@@ -48,7 +49,7 @@ import {
 
 /**
  * ─── LANDMARK: PORTABLE PARSE ───────────────────────────────────────────────
- * Разбор и проверка переносимого стола (`dcs-export` 5.6). Вынесено из
+ * Разбор и проверка переносимого стола (`dcs-export` 5.7). Вынесено из
  * `portable-table.ts`: там осталась форма и сборка, здесь — allowlist-чтение
  * файла, сцены и сборка канонического результата. Чтение полей — в
  * `portable-parse-fields.ts`, главы/локации/расстановка — в
@@ -70,11 +71,14 @@ import {
  * и bbox больше предела 480 — ошибка `invalid_table`, а не тихая потеря.
  *
  * Содержимое сцены (примитивы, токены, инициатива) переносится как есть:
- * `arc`, `path`-контуры L/C/A, `fillRule`, `groupId` и аффинная `matrix`
- * schema v8 не теряются. `matrix` проходит здесь без изменений (её проверяет
- * строгий PATCH при импорте), в т.ч. при экспорте 5.6. Для 5.6 это
- * v8-содержимое, для 5.5 — v7, для 5.4 — v6, для 5.0–5.3 — v5; импорт
- * поднимает старые сцены до v8 (`import-layout.ts`). Здесь проверяется форма и ссылки;
+ * `arc`, `path`-контуры L/C/A, `fillRule`, `groupId`, аффинная `matrix` и
+ * `texture` schema v9 не теряются. `matrix` проходит здесь без изменений (её
+ * проверяет строгий PATCH при импорте), в т.ч. при экспорте 5.7. Для 5.7 это
+ * v9-содержимое, для 5.6 — v8, 5.5 — v7, 5.4 — v6, 5.0–5.3 — v5; импорт
+ * поднимает старые сцены до v9 (`import-layout.ts`). `texture` обязательна в
+ * 5.7 (без неё или с чужим значением — ошибка `invalid_table`); в 5.0–5.6
+ * поля не было, и сцена получает `off` (даже если в файле встретилось чужое
+ * значение: старые данные фактуры не знали). Здесь проверяется форма и ссылки;
  * непересечение, общую сетку/фон и ограничения сервиса окончательно проверяет
  * `createPartyScene`/`placeScene` при импорте (и `validateSceneLayout` при
  * экспорте). Поэтому файл с пересечением или чужой сеткой не отвергается
@@ -112,6 +116,8 @@ export interface PortableParseOptions {
   formatVersion?: string;
 }
 
+const SCENE_TEXTURES: ReadonlySet<string> = new Set(['off', 'soft', 'strong']);
+
 /** 5.0–5.2: локация без `cols`/`rows` получает легаси-холст по bbox. */
 function isLegacyCanvasVersion(version: string): boolean {
   const [majorPart, minorPart] = version.split('.');
@@ -119,6 +125,18 @@ function isLegacyCanvasVersion(version: string): boolean {
   const minor = Number.parseInt(minorPart ?? '0', 10);
   if (!Number.isFinite(major) || !Number.isFinite(minor)) return false;
   return major < 5 || (major === 5 && minor < 3);
+}
+
+/**
+ * 5.7+: `texture` сцены обязательна. Старые 5.0–5.6 её не знали и получают
+ * `off`; нераспознанная версия трактуется как текущая (fail-closed).
+ */
+function isTextureRequiredVersion(version: string): boolean {
+  const [majorPart, minorPart] = version.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return true;
+  return major > 5 || (major === 5 && minor >= 7);
 }
 
 /** Координата портала: число >= 0 с точным шагом 0.5; верхнюю границу сетки сверит сервис. */
@@ -140,6 +158,7 @@ function parseScene(
   raw: unknown,
   label: string,
   errors: string[],
+  options: { requireTexture: boolean },
 ): ParsedSceneEntry | null {
   const started = errors.length;
   if (!isRecord(raw)) {
@@ -158,6 +177,24 @@ function parseScene(
   if (!isRecord(raw.grid)) errors.push(`${label}.grid: ожидался объект.`);
   if (typeof raw.background !== 'string') {
     errors.push(`${label}.background: ожидалась строка.`);
+  }
+  // 5.7: texture обязательна и строго off|soft|strong. 5.0–5.6: поля не было,
+  // поэтому сцена получает off (как после миграции v8→v9), а случайное
+  // значение из старого файла не подменяет вид сцены.
+  let texture: SceneTexture = 'off';
+  if (options.requireTexture) {
+    if (raw.texture === undefined) {
+      errors.push(
+        `${label}.texture: обязательна в формате 5.7 (off | soft | strong).`,
+      );
+    } else if (
+      typeof raw.texture !== 'string' ||
+      !SCENE_TEXTURES.has(raw.texture)
+    ) {
+      errors.push(`${label}.texture: ожидалось off | soft | strong.`);
+    } else {
+      texture = raw.texture as SceneTexture;
+    }
   }
   if (!Array.isArray(raw.primitives)) {
     errors.push(`${label}.primitives: ожидался массив.`);
@@ -257,6 +294,7 @@ function parseScene(
     name: name as string,
     grid: raw.grid as SceneGrid,
     background: raw.background as SceneBackground,
+    texture,
     primitives: raw.primitives as ScenePrimitive[],
     tokens,
     visibleToPlayers: raw.visibleToPlayers === true,
@@ -357,7 +395,8 @@ function resolveLocationCanvases(
  * потери данных нет — неизвестные поля дают warning, legacy `folder`
  * превращается в главу или (если структура уже есть) даёт `folder_ignored`.
  * `options.formatVersion` отличает 5.3+ (холст локации обязателен) от
- * 5.0–5.2 (легаси-холст по bbox).
+ * 5.0–5.2 (легаси-холст по bbox), а 5.7+ (обязательная `texture` сцены) от
+ * 5.0–5.6 (сцена получает `off`).
  */
 export function parsePortableTable(
   raw: unknown,
@@ -370,9 +409,9 @@ export function parsePortableTable(
 
   const errors: string[] = [];
   const warnings: PortableTableWarning[] = [];
-  const requireCanvas = !isLegacyCanvasVersion(
-    options.formatVersion ?? EXPORT_FORMAT_VERSION,
-  );
+  const formatVersion = options.formatVersion ?? EXPORT_FORMAT_VERSION;
+  const requireCanvas = !isLegacyCanvasVersion(formatVersion);
+  const requireTexture = isTextureRequiredVersion(formatVersion);
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
@@ -509,7 +548,9 @@ export function parsePortableTable(
     } else {
       entries = [];
       raw.scenes.forEach((scene, index) => {
-        const parsed = parseScene(scene, `${label}.scenes[${index}]`, errors);
+        const parsed = parseScene(scene, `${label}.scenes[${index}]`, errors, {
+          requireTexture,
+        });
         if (parsed) entries!.push(parsed);
       });
     }

@@ -5,6 +5,7 @@
  */
 
 import type { PortableScene, PortableTable } from '@/lib/portable-table';
+import type { SceneTexture } from '@/lib/scene';
 
 export type LayoutSceneFixture = PortableScene & { folder?: string };
 
@@ -13,6 +14,8 @@ export interface LayoutSceneOptions {
   chapterRef?: string;
   /** Legacy 5.0: папка сцены, которую парсер превращает в главу. */
   folder?: string;
+  /** Фактура сцены (5.7+); по умолчанию `off`. */
+  texture?: SceneTexture;
 }
 
 export interface LayoutLocationOptions {
@@ -30,6 +33,7 @@ export function makeLayoutScene(
     name,
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
+    texture: options.texture ?? 'off',
     primitives: [],
     tokens: [],
     visibleToPlayers: false,

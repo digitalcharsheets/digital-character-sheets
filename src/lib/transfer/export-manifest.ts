@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.6: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.7: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.6';
+export const EXPORT_FORMAT_VERSION = '5.7';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -151,13 +151,14 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'name',
         'grid',
         'background',
+        'texture',
         'primitives',
         'tokens',
         'visibleToPlayers',
       ],
       optional: ['chapterRef', 'portals', 'initiative'],
     },
-    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится. Содержимое сцены — schema v8 (5.6): примитивы со всеми полями, включая arc, path (contours L/C/A, start, closed, fillRule, width), groupId и аффинную matrix (переносится как есть, локальная геометрия не снапится), переносятся как есть; v/rev/id сцены в файл не пишутся. Файлы 5.0–5.5 читаются и поднимаются до v8 при импорте (старые сцены без matrix = identity).',
+    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится. Содержимое сцены — schema v9 (5.7): обязательная texture (off|soft|strong) и примитивы со всеми полями, включая arc, path (contours L/C/A, start, closed, fillRule, width), groupId и аффинную matrix (переносится как есть, локальная геометрия не снапится); v/rev/id сцены в файл не пишутся. Файлы 5.0–5.6 читаются и поднимаются до v9 при импорте: старые сцены без matrix = identity и получают texture off; 5.7 без texture — ошибка формата.',
   },
   {
     id: 'table.portal',
@@ -307,7 +308,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'folder',
     ],
     reason:
-      'Формат 5.6 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+      'Формат 5.7 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
     policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];

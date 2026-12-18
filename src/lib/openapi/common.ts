@@ -393,11 +393,14 @@ export const commonSchemas = {
   },
   PlayerSceneSummaryView: {
     type: 'object',
+    description:
+      'Player-facing summary of a scene opened with `visibleToPlayers: true`: same shape as the GM summary without GM-only fields, plus `texture` so the players’ Scenes tab matches the TV.',
     required: [
       'id',
       'name',
       'grid',
       'background',
+      'texture',
       'createdAt',
       'updatedAt',
       'primitiveCount',
@@ -411,6 +414,7 @@ export const commonSchemas = {
         type: 'string',
         enum: ['stone-dark', 'paper', 'none'],
       },
+      texture: ref('SceneTexture'),
       createdAt: { type: 'string', format: 'date-time' },
       updatedAt: { type: 'string', format: 'date-time' },
       primitiveCount: { type: 'integer', minimum: 0 },

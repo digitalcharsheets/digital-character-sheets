@@ -12,8 +12,10 @@ import {
   upgradeSceneV5,
   upgradeSceneV6,
   upgradeSceneV7,
+  upgradeSceneV8,
   type ScenePortal,
   type SceneRecord,
+  type SceneTexture,
   type SceneToken,
 } from '@/lib/scene';
 import { newPortalId } from '@/lib/storage/shared';
@@ -35,13 +37,15 @@ import type { ImportWarning } from './import-service';
  *   1. главы в порядке `order` (плотный порядок 0..n-1 в порядке файла);
  *   2. локации в порядке `order` с их холстом `cols`/`rows`; локация без
  *      главы не создаётся;
- *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой и фоном
- *      локации (конфликт в файле не размещается — сцена остаётся одиночной),
- *      геометрия старого бэкапа нормализуется к сетке 0.5 перед PATCH
- *      (`import-geometry`), содержимое сцен 5.0–5.3 (v5) поднимается до v8
- *      цепочкой `upgradeSceneV5`, 5.4 (v6) — `upgradeSceneV6`, 5.5 (v7) —
- *      `upgradeSceneV7` без добавления `matrix`; сцены 5.6 (v8) пишутся как
- *      есть (с `matrix`), затем `placeScene` ставит сцену в главу/локацию;
+ *   3. сцены в порядке `scenes`: сцена локации создаётся с сеткой, фоном и
+ *      `texture` локации/сцены (конфликт в файле не размещается — сцена
+ *      остаётся одиночной), геометрия старого бэкапа нормализуется к сетке
+ *      0.5 перед PATCH (`import-geometry`), содержимое сцен 5.0–5.3 (v5)
+ *      поднимается до v9 цепочкой `upgradeSceneV5`, 5.4 (v6) —
+ *      `upgradeSceneV6`, 5.5 (v7) — `upgradeSceneV7`, 5.6 (v8) —
+ *      `upgradeSceneV8` (все старые сцены получают `texture: 'off'`, `matrix`
+ *      сохраняется только у 5.6); сцены 5.7 (v9) пишутся как есть (с `matrix`
+ *      и `texture`), затем `placeScene` ставит сцену в главу/локацию;
  *   4. порталы 5.2 — после расстановки сцен: цель задана индексом, поэтому
  *      новые id целей уже известны. Порталы ставятся только между сценами
  *      одной локации; конфликт (сцена/цель не размещены, сбой PATCH) даёт
@@ -65,36 +69,41 @@ export interface RestoreLayoutInput {
   idMap: Map<string, string>;
   warnings: ImportWarning[];
   /**
-   * Версия формата из конверта. 5.6 пишет сцены v8 и переносится как есть
-   * (включая `matrix`); 5.5 несёт v7 (`upgradeSceneV7`), 5.4 — v6
-   * (`upgradeSceneV6`), 5.0–5.3 — v5 (цепочка v5→v8). Без версии файл
-   * считается текущим (v8).
+   * Версия формата из конверта. 5.7 пишет сцены v9 и переносится как есть
+   * (включая `matrix` и `texture`); 5.6 несёт v8 (`upgradeSceneV8` → v9 с
+   * `texture: 'off'`), 5.5 — v7 (`upgradeSceneV7`), 5.4 — v6
+   * (`upgradeSceneV6`), 5.0–5.3 — v5 (цепочка v5→v9). Без версии файл
+   * считается текущим (v9).
    */
   formatVersion?: string;
 }
 
-/** Схема содержимого сцены по версии формата: 5.0–5.3 → v5, 5.4 → v6, 5.5 → v7, 5.6+ → v8. */
-type SceneContentSchema = 5 | 6 | 7 | 8;
+/**
+ * Схема содержимого сцены по версии формата: 5.0–5.3 → v5, 5.4 → v6,
+ * 5.5 → v7, 5.6 → v8, 5.7+ → v9.
+ */
+type SceneContentSchema = 5 | 6 | 7 | 8 | 9;
 
 function sceneContentSchema(
   formatVersion: string | undefined,
 ): SceneContentSchema {
-  if (formatVersion === undefined) return 8;
+  if (formatVersion === undefined) return 9;
   const [majorPart, minorPart] = formatVersion.split('.');
   const major = Number.parseInt(majorPart ?? '', 10);
   const minor = Number.parseInt(minorPart ?? '0', 10);
-  if (!Number.isFinite(major) || !Number.isFinite(minor)) return 8;
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return 9;
   if (major < 5) return 5;
-  if (major > 5) return 8;
+  if (major > 5) return 9;
   if (minor <= 3) return 5;
   if (minor === 4) return 6;
   if (minor === 5) return 7;
-  return 8;
+  if (minor === 6) return 8;
+  return 9;
 }
 
-/** 5.0–5.5: содержимое сцен старше v8 и требует ленивого апгрейда. */
+/** 5.0–5.6: содержимое сцен старше v9 и требует ленивого апгрейда. */
 function isLegacySceneFormat(formatVersion: string | undefined): boolean {
-  return sceneContentSchema(formatVersion) !== 8;
+  return sceneContentSchema(formatVersion) !== 9;
 }
 
 interface RestoredLocation {
@@ -138,6 +147,7 @@ async function restoreSceneContent(
     name: scene.name,
     grid: scene.grid,
     background: scene.background,
+    texture: scene.texture,
   });
   // Старый бэкап мог сохранить координаты вне шага 0.5: строгий PATCH
   // отклонил бы такую сцену целиком, поэтому нормализуем только её контент.
@@ -150,12 +160,16 @@ async function restoreSceneContent(
   let tokens = geometry.tokens;
   let initiative = scene.initiative;
   let visibleToPlayers = scene.visibleToPlayers;
+  // 5.7 несёт texture как есть; у старых форматов её не было — апгрейд
+  // выставляет `off` (MIGRATED_TEXTURE), поэтому `texture` берём из результата.
+  let texture: SceneTexture = scene.texture;
   if (isLegacySceneFormat(formatVersion)) {
     const contentSchema = sceneContentSchema(formatVersion);
-    // 5.0–5.3 несли сцены v5, 5.4 — v6, 5.5 — v7: до строгого PATCH v8
-    // содержимое проходит тот же апгрейд, что и ленивое чтение с диска.
+    // 5.0–5.3 несли сцены v5, 5.4 — v6, 5.5 — v7, 5.6 — v8: до строгого PATCH
+    // v9 содержимое проходит тот же апгрейд, что и ленивое чтение с диска.
     // Синтезируем полную запись нужной схемы из уже снапнутого контента;
-    // серверные поля (id/rev/время) нужны только для разбора и в PATCH не уходят.
+    // серверные поля (id/rev/время) нужны только для разбора и в PATCH не
+    // уходят, а `texture` в v8-входе запрещена — её выставит сам апгрейд.
     const snapshot = {
       id: record.id,
       name: scene.name,
@@ -172,13 +186,17 @@ async function restoreSceneContent(
       updatedAt: record.updatedAt,
     };
     const upgraded =
-      contentSchema === 7
-        ? // 5.5: v7-сцена без `matrix`; локальную геометрию уже снапнул
-          // import-geometry (arc/path точные), поэтому разбор строгий.
-          upgradeSceneV7({ ...snapshot, v: 7 })
-        : contentSchema === 6
-          ? upgradeSceneV6({ ...snapshot, v: 6 })
-          : upgradeSceneV5({ ...snapshot, v: 5 });
+      contentSchema === 8
+        ? // 5.6: v8-сцена с `matrix`; локальную геометрию с активной матрицей
+          // import-geometry не снапит, поэтому разбор строгий.
+          upgradeSceneV8({ ...snapshot, v: 8 })
+        : contentSchema === 7
+          ? // 5.5: v7-сцена без `matrix`; локальную геометрию уже снапнул
+            // import-geometry (arc/path точные), поэтому разбор строгий.
+            upgradeSceneV7({ ...snapshot, v: 7 })
+          : contentSchema === 6
+            ? upgradeSceneV6({ ...snapshot, v: 6 })
+            : upgradeSceneV5({ ...snapshot, v: 5 });
     if (!upgraded) {
       throw new Error(
         `legacy scene content is not a valid v${contentSchema} scene`,
@@ -188,6 +206,7 @@ async function restoreSceneContent(
     tokens = upgraded.tokens;
     initiative = upgraded.initiative;
     visibleToPlayers = upgraded.visibleToPlayers;
+    texture = upgraded.texture;
   }
   await updatePartyScene(
     party,
@@ -197,6 +216,7 @@ async function restoreSceneContent(
       primitives,
       tokens,
       visibleToPlayers,
+      texture,
       ...(initiative === undefined ? {} : { initiative }),
     },
     record.rev,

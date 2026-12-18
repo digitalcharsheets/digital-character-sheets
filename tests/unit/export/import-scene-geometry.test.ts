@@ -37,6 +37,7 @@ function legacyPortableScene(): PortableScene {
     name: 'Старый бэкап',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
+    texture: 'off',
     visibleToPlayers: true,
     primitives: [
       {
