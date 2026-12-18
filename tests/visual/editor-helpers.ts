@@ -1,6 +1,11 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
-import type { SceneBackground, SceneGrid } from '@/lib/scene';
+import { CANVAS_PADDING } from '@/components/scene/scene-canvas-math';
+import {
+  SCENE_CELL_PX,
+  type SceneBackground,
+  type SceneGrid,
+} from '@/lib/scene';
 
 import {
   firstSystemId,
@@ -44,6 +49,57 @@ export async function openSceneEditorTab(
 }
 
 /**
+ * Открыть полноэкранный редактор сцены по её названию в галерее временного
+ * стола: путь после F5 и для сцен, созданных в сиде. Ждёт загрузку сцены до
+ * канваса; конкретные примитивы сценарий проверяет сам.
+ */
+export async function openSceneEditorFromGallery(
+  page: Page,
+  name: string,
+): Promise<void> {
+  const card = page
+    .getByTestId('scene-gallery-card')
+    .filter({ hasText: name })
+    .first();
+  await expect(card, `карточка сцены «${name}»`).toBeVisible();
+  await card.getByTestId('scene-gallery-edit').click();
+  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+}
+
+/**
+ * Явное сохранение открытого редактора кнопкой «Save»: ждёт подтверждения
+ * сервера по бейджу `scene-save-state` («Saved»), а не по таймауту.
+ */
+export async function saveSceneEditor(page: Page): Promise<void> {
+  await page
+    .getByTestId('scene-editor-overlay')
+    .getByRole('button', { name: 'Save', exact: true })
+    .click();
+  await expect(page.getByTestId('scene-save-state')).toHaveText('Saved', {
+    timeout: 10_000,
+  });
+}
+
+/**
+ * F5 на текущем адресе: перезагрузка с теми же ожиданиями, что у `openApp`
+ * (сеть, загрузочный спиннер, шрифты, верх страницы). Адрес не меняем — в
+ * сценариях он и есть проверяемое состояние (обзор/локация переживают F5).
+ */
+export async function reloadApp(page: Page): Promise<void> {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForLoadState('networkidle');
+  await page
+    .locator('.animate-spin')
+    .first()
+    .waitFor({ state: 'detached', timeout: 10_000 })
+    .catch(() => undefined);
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(100);
+}
+
+/**
  * Открыть вкладку «Сцены» стола глазами игрока: та же партия `visual-display`,
  * но read-only и только с открытыми мастером сценами.
  */
@@ -80,6 +136,107 @@ export async function sceneCanvasTools(page: Page) {
     polygonCount: () => count('polygon'),
     lineCount: () => count('polyline'),
   };
+}
+
+/**
+ * Точка сетки сцены (клетки) → координаты окна. Повторяет `clientFromCellPoint`
+ * и вписывание `canvasMetrics`: канвас вписывает карту с полями
+ * `CANVAS_PADDING` и учитывает камеру (`data-zoom`/`data-pan`). Доля DOM-bbox
+ * здесь не годится: из-за `preserveAspectRatio: meet` и полей клетка не равна
+ * `ширина / cols`, а жесты ножа должны попадать в заданные мировые точки.
+ */
+export async function sceneWorldToClient(
+  page: Page,
+  grid: Pick<SceneGrid, 'cols' | 'rows'>,
+  point: { x: number; y: number },
+): Promise<{ x: number; y: number }> {
+  const canvas = page.getByTestId('scene-canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('канвас сцены не найден');
+  const pan = (await canvas.getAttribute('data-pan')) ?? '0,0';
+  const zoom = Number((await canvas.getAttribute('data-zoom')) ?? '1');
+  const [panX, panY] = pan.split(',').map(Number);
+  const width = grid.cols * SCENE_CELL_PX;
+  const height = grid.rows * SCENE_CELL_PX;
+  const innerWidth = box.width - CANVAS_PADDING * 2;
+  const innerHeight = box.height - CANVAS_PADDING * 2;
+  const fit = Math.min(innerWidth / width, innerHeight / height);
+  const offsetX = CANVAS_PADDING + (innerWidth - width * fit) / 2;
+  const offsetY = CANVAS_PADDING + (innerHeight - height * fit) / 2;
+  const cx = box.width / 2;
+  const cy = box.height / 2;
+  const localX = offsetX + point.x * SCENE_CELL_PX * fit;
+  const localY = offsetY + point.y * SCENE_CELL_PX * fit;
+  return {
+    x: box.x + cx + (localX - cx) * zoom + panX,
+    y: box.y + cy + (localY - cy) * zoom + panY,
+  };
+}
+
+/**
+ * Протяжка ножом между двумя мировыми точками. Указатель ведём с шагами,
+ * чтобы `pointermove` обновлял линию разреза, а `pointerup` применил разрез
+ * в конечной точке; отпускание вне канваса не нужно — обе точки внутри сетки.
+ */
+export async function dragSceneKnifeLine(
+  page: Page,
+  grid: Pick<SceneGrid, 'cols' | 'rows'>,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  const start = await sceneWorldToClient(page, grid, from);
+  const end = await sceneWorldToClient(page, grid, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up();
+}
+
+/** Область уведомлений Radix Toast (все всплывающие тосты приложения). */
+export function toastRegion(page: Page) {
+  return page.getByRole('region', { name: /^Notifications/ });
+}
+
+/** В очереди нет ни одного тоста (успешное сохранение ничего не всплывает). */
+export async function expectNoToasts(page: Page): Promise<void> {
+  await expect(toastRegion(page).locator('li')).toHaveCount(0);
+}
+
+/** Дождаться тоста с заданным текстом (заголовок/описание). */
+export async function expectToast(page: Page, text: string): Promise<void> {
+  await expect(
+    toastRegion(page).getByText(text, { exact: false }),
+  ).toBeVisible();
+}
+
+/** Ошибки рантайма сценария: pageerror, `console.error` и ответы API ≥ 400. */
+export interface RuntimeErrors {
+  pageErrors: string[];
+  consoleErrors: string[];
+  apiErrors: string[];
+}
+
+/**
+ * Собрать ошибки рантайма за сценарий. Подписки живут до конца теста; списки
+ * проверяются явно, чтобы падение называло источник, а не просто «упало».
+ */
+export function trackRuntimeErrors(page: Page): RuntimeErrors {
+  const errors: RuntimeErrors = {
+    pageErrors: [],
+    consoleErrors: [],
+    apiErrors: [],
+  };
+  page.on('pageerror', (error) => errors.pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.consoleErrors.push(message.text());
+  });
+  page.on('response', (response) => {
+    if (!response.url().includes('/api/') || response.status() < 400) return;
+    const method = response.request().method();
+    const path = new URL(response.url()).pathname;
+    errors.apiErrors.push(`${response.status()} ${method} ${path}`);
+  });
+  return errors;
 }
 
 /** Сцена для сида временного стола: глава/локация задаются индексами. */
