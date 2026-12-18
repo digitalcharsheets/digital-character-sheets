@@ -13,11 +13,12 @@ import { makeLayoutTable } from './portable-layout-fixtures';
 import { makeTestScene } from './scene-fixtures';
 
 /**
- * Общие фикстуры контрактных тестов сцен v7 (portable 5.5, импорт 5.4 и
- * 5.0–5.3, snap-нормализация): один и тот же arc, path-контур L/C/A, старый
- * v6-path, локационная таблица на две сцены и строгая проверка сцены. Тесты
- * `transfer-portable-v55`, `import-scenes-v6` и `import-geometry-path` берут
- * геометрию отсюда, чтобы не копировать её в каждом файле.
+ * Общие фикстуры контрактных тестов сцен v7–v8 (portable 5.5/5.6, импорт 5.4
+ * и 5.0–5.3, snap-нормализация): один и тот же arc, path-контур L/C/A, старый
+ * v6-path, v8-набор с `matrix`, локационная таблица на две сцены и строгая
+ * проверка сцены. Тесты `transfer-portable-v56`, `import-scenes-v6` и
+ * `import-geometry-path` берут геометрию отсюда, чтобы не копировать её в
+ * каждом файле.
  */
 
 export const SCENE_GROUP_ID = 'grp_0000000001';
@@ -173,9 +174,87 @@ export function v7CurveScenePrimitives(
   ];
 }
 
+/** Поворот на 90° вокруг (7, 5.5) из §5.1: `[a,b,c,d,e,f]` с det = 1. */
+export const SCENE_MATRIX_ROTATION = [0, 1, -1, 0, 12.5, -1.5] as const;
+
+/**
+ * Набор v8-примитивов с `matrix` на всех видах (arc, path L/C/A, rect,
+ * ellipse, polygon, polyline, label): поворот, масштаб, skew, отражение.
+ * Локальная геометрия — как у v7 (rect/ellipse/polygon/polyline/label по
+ * сетке 0.5, arc/path точные). Для round-trip portable 5.6 и matrix-импорта.
+ */
+export function v8MatrixScenePrimitives(): ScenePrimitive[] {
+  return [
+    v7ArcPrimitive({
+      groupId: SCENE_GROUP_ID,
+      matrix: [0.8, 0.6, -0.6, 0.8, 2, 1],
+    }),
+    v7PathPrimitive({
+      groupId: SCENE_GROUP_ID,
+      matrix: [1, 0.25, 0, 1, 0, 0],
+    }),
+    {
+      id: 'sp_0000000003',
+      kind: 'rect',
+      role: 'floor',
+      opacity: 1,
+      x: 12,
+      y: 2,
+      w: 3,
+      h: 2,
+      groupId: SCENE_GROUP_ID,
+      matrix: [...SCENE_MATRIX_ROTATION],
+    },
+    {
+      id: 'sp_0000000005',
+      kind: 'ellipse',
+      role: 'water',
+      opacity: 0.75,
+      cx: 10,
+      cy: 8,
+      rx: 2,
+      ry: 1,
+      matrix: [1.5, 0, 0, 0.75, 1, 1],
+    },
+    {
+      id: 'sp_0000000006',
+      kind: 'polygon',
+      role: 'hazard',
+      opacity: 1,
+      points: [
+        { x: 14, y: 2 },
+        { x: 18, y: 2 },
+        { x: 16, y: 5 },
+      ],
+      matrix: [1, 0, 0, 1, 2, 2],
+    },
+    {
+      id: 'sp_0000000007',
+      kind: 'polyline',
+      role: 'wall',
+      opacity: 1,
+      points: [
+        { x: 1, y: 6 },
+        { x: 6, y: 6 },
+      ],
+      matrix: [2, 0, 0, 1, 1, 1],
+    },
+    {
+      id: 'sp_0000000004',
+      kind: 'label',
+      x: 2,
+      y: 3,
+      text: 'Вход',
+      opacity: 1,
+      groupId: SCENE_GROUP_ID,
+      matrix: [0, 1, -1, 0, 8, 8],
+    },
+  ];
+}
+
 /**
  * Каркас переносимого стола с главой, локацией 48×32 и двумя сценами в ней
- * (позиции 0,0 и 24,0): общий для 5.5-порталов и 5.4-апгрейда, где импорт
+ * (позиции 0,0 и 24,0): общий для 5.5/5.6-порталов и 5.4-апгрейда, где импорт
  * проверяет размещение и порталы между сценами одной локации.
  */
 export function makeTwoSceneLocationTable(options: {

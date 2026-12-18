@@ -46,9 +46,11 @@ describe('openapi: документ не изменился после split п�
     // 1.11.0 — сцена v6 (`path`-примитив, `groupId` у примитивов,
     // опциональный `v: 6` в PATCH) и portable 5.4; 1.12.0 — сцена v7
     // (`arc`, `path`-контуры L/C/A, `fillRule`, `SceneArc`/`ScenePath*`),
-    // `v: 7` в SceneView/PATCH и portable 5.5.
+    // `v: 7` в SceneView/PATCH и portable 5.5; 1.13.0 — сцена v8
+    // (`SceneMatrix`, `matrix` на фигурах/метках, `v: 8` в SceneView/PATCH)
+    // и portable 5.6.
     expect(hash).toBe(
-      '0fb8a91b46517b2ff6eb46d3f2cd3943f504182e437869cf6b50a2254b89f475',
+      'b754ab17f508a3fe6f833526c53fad4c18795a86e3dbdb0b1880565b1168f4ea',
     );
   });
 });

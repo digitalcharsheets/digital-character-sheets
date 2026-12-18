@@ -105,20 +105,15 @@ export function seedLocatedSceneParty(
   );
 }
 
-/**
- * Пара валидных v7-сцен в локации: источник с порталом на цель и цель без
- * портала. Обе сцены v7 и стоят в локации `loc_0000000001`; портал источника
- * проходит кросс-файловую проверку. Id можно переопределить, если тесту нужен
- * другой набор сцен.
- */
-export function seedLocatedV7Pair(
+function seedLocatedPair(
   harness: Pick<UpgradeTestHarness, 'seedParty' | 'seedScene'>,
-  sourceId: string = PARTY_SCENE_ID,
-  targetId: string = SECOND_SCENE_ID,
+  makeScene: typeof makeSceneV7,
+  sourceId: string,
+  targetId: string,
 ): { sourceFile: string; targetFile: string } {
   seedLocatedSceneParty(harness.seedParty, [sourceId, targetId]);
   const targetFile = harness.seedScene(
-    makeSceneV7({
+    makeScene({
       id: targetId,
       locationId: LOCATED_SCENE_LOCATION_ID,
       portals: undefined,
@@ -126,7 +121,7 @@ export function seedLocatedV7Pair(
     targetId,
   );
   const sourceFile = harness.seedScene(
-    makeSceneV7({
+    makeScene({
       id: sourceId,
       locationId: LOCATED_SCENE_LOCATION_ID,
       portals: [
@@ -142,6 +137,19 @@ export function seedLocatedV7Pair(
     sourceId,
   );
   return { sourceFile, targetFile };
+}
+
+/**
+ * Пара валидных v7-сцен (вход шага 7→8) в локации: источник с порталом на
+ * цель и цель без портала. Портал источника проходит кросс-файловую
+ * проверку. Id можно переопределить, если тесту нужен другой набор сцен.
+ */
+export function seedLocatedV7Pair(
+  harness: Pick<UpgradeTestHarness, 'seedParty' | 'seedScene'>,
+  sourceId: string = PARTY_SCENE_ID,
+  targetId: string = SECOND_SCENE_ID,
+): { sourceFile: string; targetFile: string } {
+  return seedLocatedPair(harness, makeSceneV7, sourceId, targetId);
 }
 
 /** Сцены миграционных тестов: в каждом тесте уже есть целевой стол v4 с главой. */
@@ -188,7 +196,7 @@ export function expectSceneMigrationDryRun(
   root: string,
   sceneId: string,
   fromVersion: number,
-  toVersion = 7,
+  toVersion = 8,
 ): UpgradeJsonRun {
   const before = snapshotTree(root);
   const dry = runUpgradeJson(args);
@@ -225,6 +233,25 @@ export function expectNoopDryRun(
   }
   expect(snapshotTree(root)).toEqual(before);
   return dry;
+}
+
+/** No-op-записи сцен: `kind: 'scene'`, путь сцены и целевая версия. */
+export function expectSceneNoops(
+  noops: unknown,
+  sceneIds: readonly string[],
+  version = 8,
+): void {
+  expect(noops).toEqual(
+    expect.arrayContaining(
+      sceneIds.map((sceneId) =>
+        expect.objectContaining({
+          kind: 'scene',
+          path: `parties/${PARTY_ID}/scenes/${sceneId}.json`,
+          version,
+        }),
+      ),
+    ),
+  );
 }
 
 /** Apply на цели: exit 0, изменений и бэкапа нет, снимок цел. */

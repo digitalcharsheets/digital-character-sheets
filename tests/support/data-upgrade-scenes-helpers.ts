@@ -10,6 +10,7 @@ import {
   BASELINE_SCENE_ID,
   makeSceneV6,
   makeSceneV7,
+  makeSceneV8,
   PARTY_ID,
   readJsonFile,
   runUpgradeJson,
@@ -50,6 +51,16 @@ export function sceneWithV7Primitives(
 ): Record<string, unknown> {
   return {
     ...makeSceneV7({ locationId: undefined, portals: undefined }),
+    primitives,
+  };
+}
+
+/** Сцена v8-формы (целевая, с `matrix`) без портала и локации. */
+export function sceneWithV8Primitives(
+  primitives: Array<Record<string, unknown>>,
+): Record<string, unknown> {
+  return {
+    ...makeSceneV8({ locationId: undefined, portals: undefined }),
     primitives,
   };
 }
@@ -96,12 +107,12 @@ export function expectSceneRefused(
   return applied;
 }
 
-/** Шапка мигрированной сцены: `v: 7`, `rev+1`, свежий `updatedAt`, прежний `createdAt`. */
+/** Шапка мигрированной сцены: `v: 8`, `rev+1`, свежий `updatedAt`, прежний `createdAt`. */
 export function expectSceneMigratedHeader(
   stored: Record<string, any>,
   original: Record<string, any>,
 ): void {
-  expect(stored.v).toBe(7);
+  expect(stored.v).toBe(8);
   expect(stored.rev).toBe(original.rev + 1);
   expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
     Date.parse(original.updatedAt as string),
@@ -116,7 +127,7 @@ export function expectSceneMigratedHeader(
 export function expectLocatedScenesDryRun(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
   expected: ReadonlyArray<{ sceneId: string; fromVersion: number }>,
-  toVersion = 7,
+  toVersion = 8,
 ): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
   const before = snapshotTree(harness.workspace.root);
   const dry = runUpgradeJson(harness.args('--dry-run'));

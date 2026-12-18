@@ -63,12 +63,12 @@ describe('POST /api/auth/pre-consent', () => {
 
     const payload = await res.json();
     expect(payload.metadata.kind).toBe('backup');
-    expect(payload.metadata.version).toBe('5.5');
+    expect(payload.metadata.version).toBe('5.6');
     expect(Array.isArray(payload.characters)).toBe(true);
     expect(payload.tables).toEqual([]);
   });
 
-  it('экспорт 5.5 не переносит legacy-поля листа', async () => {
+  it('экспорт 5.6 не переносит legacy-поля листа', async () => {
     await saveCharacterToServer(
       legacyUid,
       makeCharacter(PARTY_TEST_SYSTEM, {
@@ -105,7 +105,7 @@ describe('POST /api/auth/pre-consent', () => {
     });
     expect(res.status).toBe(200);
     const payload = await res.json();
-    expect(payload.metadata.version).toBe('5.5');
+    expect(payload.metadata.version).toBe('5.6');
     expect(payload.characters).toHaveLength(1);
 
     const item = payload.characters[0] as Record<string, unknown>;

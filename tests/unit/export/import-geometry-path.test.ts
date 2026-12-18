@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  parseSceneValue,
   upgradeSceneV6,
   type ScenePathPrimitive,
   type ScenePrimitive,
@@ -17,14 +18,21 @@ import {
   v7ArcPrimitive,
   v7PathPrimitive,
 } from '@tests/support/import-scenes-helpers';
-import { TEST_SCENE_GRID as GRID } from '@tests/support/scene-fixtures';
+import {
+  TEST_SCENE_GRID as GRID,
+  makeTestScene,
+} from '@tests/support/scene-fixtures';
 
 /**
  * Snap-нормализация геометрии при импорте: старые формы (rect/ellipse/
  * polygon/polyline/tokens и v6-path с `points`/`closed`) округляются к 0.5 и
  * клампятся в сетку, как раньше; точная геометрия v7 (`arc` и `path` с
- * `contours` L/C/A) не снапится. После снапа v6-path поднимается до v7
+ * `contours` L/C/A) не снапится. После снапа v6-path поднимается до v8
  * (`upgradeSceneV6`) C-контурами и проходит строгий разбор.
+ *
+ * Сцена v8: при активной `matrix` локальная геометрия не снапится (снап
+ * изменил бы мир); off-grid локальная геометрия тогда отклоняется строгим
+ * PATCH, а не подгоняется молча. Явная identity — прежний снап.
  */
 
 function rect(overrides: Record<string, unknown> = {}) {
@@ -70,7 +78,7 @@ function upgradeV6(primitives: ScenePrimitive[]): ScenePrimitive[] {
     createdAt: '2026-12-10T00:00:00.000Z',
     updatedAt: '2026-12-10T00:00:00.000Z',
   });
-  expect(upgraded, 'v6-сцена должна подняться до v7').not.toBeNull();
+  expect(upgraded, 'v6-сцена должна подняться до v8').not.toBeNull();
   return upgraded!.primitives;
 }
 
@@ -82,7 +90,7 @@ function pathOf(primitives: ScenePrimitive[]): ScenePathPrimitive {
   return found!;
 }
 
-describe('v6 path → v7: anchors снапятся, форма и поля сохраняются', () => {
+describe('v6 path → v8: anchors снапятся, форма и поля сохраняются', () => {
   it('открытая кривая: anchors к 0.5, width/groupId/стиль на месте, C-контур', () => {
     const source = v6PathPrimitive({
       width: 0.4,
@@ -105,7 +113,7 @@ describe('v6 path → v7: anchors снапятся, форма и поля со�
       label: 'Стена',
       points: V6_PATH_SNAPPED_POINTS,
     });
-    // До апгрейда v6-форма не проходит strict v7 — её поднимает upgradeSceneV6.
+    // До апгрейда v6-форма не проходит strict v8 — её поднимает upgradeSceneV6.
     const upgraded = upgradeV6(primitives);
     const path = pathOf(upgraded);
     expect(path).toMatchObject({
@@ -180,8 +188,8 @@ describe('v6 path → v7: anchors снапятся, форма и поля со�
   });
 });
 
-describe('v7: arc и path с contours не снапятся', () => {
-  it('off-grid arc и path L/C/A сохраняются без изменений и проходят strict v7', () => {
+describe('v7–v8: arc, path с contours и matrix не снапятся', () => {
+  it('off-grid arc и path L/C/A сохраняются без изменений и проходят strict v8', () => {
     const source = [v7ArcPrimitive({ dashSpacing: 2.5 }), v7PathPrimitive()];
     const { primitives } = normalizeImportedGeometry(GRID, source, []);
     expect(primitives).toEqual(source);
@@ -228,5 +236,78 @@ describe('v7: arc и path с contours не снапятся', () => {
     // v7-часть уже строго валидна; v6-часть валидна после снапа и апгрейда.
     expectSceneStrictlyValid([primitives[1], primitives[3]]);
     expectSceneStrictlyValid(upgradeV6([primitives[0], primitives[2]]));
+  });
+});
+
+describe('v8 matrix: локальная геометрия не снапится, мир не меняется', () => {
+  const ROTATION = [0, 1, -1, 0, 12.5, -1.5];
+
+  it('rect с matrix и on-grid локальной геометрией сохраняется и strict-валиден', () => {
+    const source = rect({
+      x: 12.5,
+      y: 2,
+      w: 3,
+      h: 2,
+      matrix: ROTATION,
+    });
+    const { primitives } = normalizeImportedGeometry(GRID, [source], []);
+    expect(primitives[0]).toEqual(source);
+    expectSceneStrictlyValid(primitives);
+    // Идемпотентно: повторный проход ничего не меняет.
+    expect(normalizeImportedGeometry(GRID, primitives, [])).toEqual({
+      primitives,
+      tokens: [],
+    });
+  });
+
+  it('rect с matrix и off-grid локальной геометрией не снапится — strict отклоняет', () => {
+    const source = rect({ x: 1.3, y: 2.2, w: 2.7, h: 3.1, matrix: ROTATION });
+    const { primitives } = normalizeImportedGeometry(GRID, [source], []);
+    // Никакого тихого снапа к 1.5/2/2.5/3: локаль и матрица как в файле.
+    expect(primitives[0]).toEqual(source);
+    expect(primitives[0]).toMatchObject({ x: 1.3, y: 2.2, w: 2.7, h: 3.1 });
+    // Строгий v8 не ослабляет локальную сетку 0.5 под матрицей — импорт
+    // получит понятную ошибку scene_restore_failed, а не искажённый мир.
+    expect(() =>
+      parseSceneValue(makeTestScene({ primitives }), null, true),
+    ).toThrow();
+  });
+
+  it('label с matrix: позиция не снапится; identity и отсутствие matrix — прежний снап', () => {
+    const label = (overrides: Record<string, unknown> = {}) =>
+      ({
+        id: 'sp_0000000003',
+        kind: 'label',
+        x: 3.3,
+        y: 5.6,
+        text: 'Вход',
+        opacity: 1,
+        ...overrides,
+      }) as unknown as ScenePrimitive;
+
+    const withMatrix = label({ matrix: ROTATION });
+    expect(
+      normalizeImportedGeometry(GRID, [withMatrix], []).primitives[0],
+    ).toEqual(withMatrix);
+
+    const withIdentity = label({ matrix: [1, 0, 0, 1, 0, 0] });
+    expect(
+      normalizeImportedGeometry(GRID, [withIdentity], []).primitives[0],
+    ).toMatchObject({ x: 3.5, y: 5.5, matrix: [1, 0, 0, 1, 0, 0] });
+
+    const withoutMatrix = label();
+    expect(
+      normalizeImportedGeometry(GRID, [withoutMatrix], []).primitives[0],
+    ).toMatchObject({ x: 3.5, y: 5.5 });
+  });
+
+  it('arc и path с matrix: точная геометрия и матрица сохраняются, strict-валидно', () => {
+    const source = [
+      v7ArcPrimitive({ matrix: [0.8, 0.6, -0.6, 0.8, 2, 1] }),
+      v7PathPrimitive({ matrix: [1, 0.25, 0, 1, 0, 0] }),
+    ];
+    const { primitives } = normalizeImportedGeometry(GRID, source, []);
+    expect(primitives).toEqual(source);
+    expectSceneStrictlyValid(primitives);
   });
 });

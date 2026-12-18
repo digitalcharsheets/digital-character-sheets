@@ -19,12 +19,46 @@ import type {
  * (до миграции в v7 ещё с `points`/`closed`) снапится по опорным точкам,
  * `closed`, `width` и `groupId` остаются как есть. Точная геометрия v7 —
  * `arc` и `path` с `contours` (сегменты L/C/A) — не снапится: это допустимые
- * off-grid значения. Остальные поля (id, порядок, роли, opacity, dash,
+ * off-grid значения.
+ *
+ * Сцена v8: при активной (не identity) `matrix` локальную геометрию снапить
+ * и клампить нельзя — матрица отображает её в мир, и снап сдвинул бы фигуру
+ * в мире. Такие примитивы возвращаются как есть; невалидную матрицу или
+ * off-grid локальную геометрию отклонит строгий PATCH с понятной ошибкой, а
+ * не тихий снап. Явная identity эквивалентна отсутствию поля и сохраняет
+ * прежний снап. Остальные поля (id, порядок, роли, opacity, dash,
  * manualVitals, initiative) не меняются.
  */
 
 const STEP = 0.5;
 const MIN_EXTENT = 1;
+
+/**
+ * Активная matrix: поле есть и после округления до 1e-6 это не identity.
+ * Невалидная форма тоже считается активной: её отклонит PATCH, а не снап.
+ */
+function hasActiveMatrix(primitive: ScenePrimitive): boolean {
+  const raw = (primitive as { matrix?: unknown }).matrix;
+  if (raw === undefined) return false;
+  if (!Array.isArray(raw) || raw.length !== 6) return true;
+  if (
+    !raw.every((value) => typeof value === 'number' && Number.isFinite(value))
+  ) {
+    return true;
+  }
+  const rounded = raw.map((value) => {
+    const result = Math.round(value * 1e6) / 1e6;
+    return Object.is(result, -0) ? 0 : result;
+  });
+  return !(
+    rounded[0] === 1 &&
+    rounded[1] === 0 &&
+    rounded[2] === 0 &&
+    rounded[3] === 1 &&
+    rounded[4] === 0 &&
+    rounded[5] === 0
+  );
+}
 
 function snap(value: number): number {
   return Math.round(value / STEP) * STEP + 0;
@@ -83,6 +117,8 @@ function normalizePrimitive(
   primitive: ScenePrimitive,
   grid: SceneGrid,
 ): ScenePrimitive {
+  // Снап локальной геометрии изменил бы мир под матрицей; фигуру не трогаем.
+  if (hasActiveMatrix(primitive)) return primitive;
   switch (primitive.kind) {
     case 'label':
       return {

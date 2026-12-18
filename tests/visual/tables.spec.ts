@@ -118,7 +118,7 @@ test.describe('столы: список', () => {
       expect(payload.metadata).toMatchObject({
         appName: 'Digital Character Sheets',
         kind: 'table',
-        version: '5.5',
+        version: '5.6',
         tableCount: 1,
       });
       expect(payload.table.name).toBeTruthy();
@@ -166,7 +166,7 @@ test.describe('столы: список', () => {
       expect(payload.metadata).toMatchObject({
         appName: 'Digital Character Sheets',
         kind: 'backup',
-        version: '5.5',
+        version: '5.6',
       });
       // Посеянный аккаунт владеет одним столом; игрок в чужом в бэкап не идёт.
       expect(payload.metadata.tableCount).toBeGreaterThan(0);

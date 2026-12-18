@@ -17,9 +17,9 @@ files are served from a process-local cache (see
 - Override: `DCS_DATA_DIR=/absolute/or/relative/path`.
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
-- The versions below are the **current data baseline** (scene v7 / party v4 /
-  export 5.5): the runtime reads and writes only these versions, and data
-  directories written before it (0.48 through scene v6) are converted offline
+- The versions below are the **current data baseline** (scene v8 / party v4 /
+  export 5.6): the runtime reads and writes only these versions, and data
+  directories written before it (0.48 through scene v7) are converted offline
   before the new build starts (see [Data baseline](#data-baseline) and
   [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade)).
 
@@ -49,7 +49,7 @@ files are served from a process-local cache (see
       shared.json               notes/handouts with `visibility`
       journal.json              sessions; `gmNotes` is GM-only
       scenes/
-        <scene-id>.json         vector scene (schema v7): grid, primitives (arc/path/groupId), tokens, parent, portals
+        <scene-id>.json         vector scene (schema v8): grid, primitives (arc/path/groupId/matrix), tokens, parent, portals
         <scene-id>.json.bak     previous scene version (one copy)
   settings/
     game-catalog.json           runtime visibility/statuses + site title
@@ -287,9 +287,9 @@ The runtime reads and writes only the current versions:
 | `dh1` sheet | 11 |
 | `dh2` sheet | 9 |
 | `sandbox` sheet | 5 |
-| scene | 7 |
+| scene | 8 |
 | `party.json` | 4 |
-| export envelope | 5.5 |
+| export envelope | 5.6 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -620,21 +620,31 @@ filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
 and each file carries a `rev`/`updatedAt`.
 
-`scenes/<scene-id>.json` is a vector scene (schema v7), not an image: the grid
+`scenes/<scene-id>.json` is a vector scene (schema v8), not an image: the grid
 (`cols`, `rows`, `unit: ft|m`, `size`), a `background`, up to 300 primitives
 (geometry `rect|ellipse|polygon|polyline|arc|path` + surface `role`
-`floor|wall|door|water|hazard|decor` + `opacity`, or a `label` point) and up to
-64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional `memberId`/`characterId`,
-visibility, `showHp`, `opacity`), plus optional polygon `holes` for merged/
-subtracted shapes. Array order is the z-order. `arc` is a parametric
-elliptical arc (`cx`, `cy`, `rx`, `ry`, `start`/`end` angles in degrees,
-`closed`) and `path` is one or more contours of L/C/A segments with
+`floor|wall|door|water|hazard|decor` + `opacity`, optional affine `matrix`, or
+a `label` point) and up to 64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional
+`memberId`/`characterId`, visibility, `showHp`, `opacity`), plus optional
+polygon `holes` for merged/subtracted shapes. Array order is the z-order. `arc`
+is a parametric elliptical arc (`cx`, `cy`, `rx`, `ry`, `start`/`end` angles in
+degrees, `closed`) and `path` is one or more contours of L/C/A segments with
 `fillRule: "evenodd"`; both carry exact (off-grid) geometry, while the other
-shapes, labels, tokens and portals snap to half a cell. `visibleToPlayers`
+shapes, labels, tokens and portals snap to half a cell. Scene v8 adds an
+optional affine **`matrix`** on every shape and on labels: `[a, b, c, d, e, f]`
+(2×3, SVG `matrix`): `x' = a·x + c·y + e`, `y' = b·x + d·y + f`, mapping the
+primitive’s local geometry into world cells; absent means identity. The local
+geometry stays in its v7 grid (a matrix does not relax the 0.5 snap for
+rect/ellipse/polygon/polyline/label; `arc`/`path` remain exact). The matrix is
+validated strictly: 6 finite numbers, rounded to 1e-6, `|det| >= 1e-6`, singular
+values 0.01–100, `|e|,|f| <= 10000`, `det < 0` (reflection) allowed; an explicit
+identity is normalized away; the limits and world-bounds checks are shared with
+the editor. Tokens, portals and the scene itself never carry a matrix, and
+`matrix` on them is an explicit error, not a silent drop. `visibleToPlayers`
 (default `false`) gates the read-only players’ Scenes tab, and the optional
 `initiative` block (`enabled`, `round`, `turnTokenId`, `entries`) is this
 scene’s turn tracker with a 600-point budget that also covers `holes`
-(`arc` = 1; v7 `path` = anchors + 2×A segments, `C` control points are not
+(`arc` = 1; `path` = anchors + 2×A segments, `C` control points are not
 counted). A scene has at most one parent: `chapterId` (a single scene in a
 chapter) or `locationId` (a scene in a location; the chapter is inherited
 through the location); both absent means no parent. The old `folder` string is
@@ -644,14 +654,15 @@ label? }`, at most 20 per scene, the point on the 0.5 grid inside the scene,
 `label` 1–80 trimmed, the target another scene of the same location and never
 the scene itself. A portal is a GM-only object: it never enters the display
 payload, the player allowlist or the scene summary. Strict writes and PATCH
-require v7 (an explicit `v` other than 7 — including `v: 6` — and the v6 `path`
-form `points`/`closed` are rejected); the reader upgrades v6 and v5 scenes
-(`upgradeSceneV6` converts `path` anchors to one C-contour; v5 goes
-v5→v6→v7). Scene v1–v4 files are not migrated on read; the offline
-`data:upgrade` converts them (v1 through a frozen converter in the script; v3
-`folder` becomes a chapter; v4 → v5 keeps the parent, bumps `rev`/`updatedAt`
-and adds no portals; then v6 → v7 for `path`). A newer schema (v8) is
-left untouched. The file carries its own `rev` for
+require v8 (an explicit `v` other than 8 — including `v: 7` — and the v6 `path`
+form `points`/`closed` are rejected); the reader upgrades v7 scenes
+(`upgradeSceneV7`: v7 → v8, no `matrix` appears), v6 (`upgradeSceneV6`: `path`
+anchors to one C-contour) and v5 (chained v5→v6→v8). Scene v1–v4 files are not
+migrated on read; the offline `data:upgrade` converts them (v1 through a frozen
+converter in the script; v3 `folder` becomes a chapter; v4 → v8 keeps the
+parent, bumps `rev`/`updatedAt` and adds no portals; v5/v6 are chained; v7 → v8
+only bumps the version and validates v7 without a matrix). A newer schema (v9)
+is left untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
 plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
 `withSheetLock('party:<id>')` with `keepRevision`, so it does not move the
@@ -682,7 +693,7 @@ party, 10 active grants per sheet, 100 documents per file (200 sessions in the
 journal), 50 000 characters per document body, 2 MiB per notes/shared/journal
 file, 20 MiB per party directory, 8 MiB for a party request body, and for
 scenes: 200 per table, 300 primitives, 64 tokens, 20 portals, 64 points per polygon/polyline, 256 segments and 32 contours per `path`, 600
-points across the scene (`arc` = 1; v7 `path` = anchors + 2×A segments), opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells; scene presets 24×16, 24×24 and 16×12)
+points across the scene (`arc` = 1; `path` = anchors + 2×A segments), opacity 0.05–1, 80 characters per name/label, a grid up to 24×24 (default 24×16, 1 m cells; scene presets 24×16, 24×24 and 16×12)
 cell grid, and 1 MiB per scene file. Layout adds 50 chapters, 30 locations and
 20 scenes per location; a location canvas is `cols`×`rows` with integers 8–480
 (presets 48×32 and 72×48); chapter/location names are 80 characters.
@@ -1046,13 +1057,14 @@ and ADR 0002/0004 were removed; the pre-baseline schemas are not described here
 anymore ([ADR 0013](adr/0013-data-baseline.md), D52–D55 and D59 in
 [decisions.md](decisions.md)). The only place that still knows them is the
 offline upgrade script, which converts data directories written by 0.48
-through 0.54 to the current baseline before the new build starts. The v6
-scene / v4 party baseline converts scenes 6 → 7 (`path` anchors become
-C-contours); a 0.52 directory (scene 4, party 3) goes through the 4 → 5 scene
-step and the 3 → 4 party step (each location gets its canvas by the bbox of its
-placed scenes); a 0.51 directory (scene 3, party 2) is converted in place:
-`folder` becomes chapters and scenes move through v4 to v5 to v6 to v7; 0.48
-data goes through the old chain first.
+through 0.54 to the current baseline before the new build starts. The v7
+scene / v4 party baseline converts scenes 7 → 8 (v7 is validated without
+`matrix` and written as v8 with no new fields); the v6 baseline chains 6 → 7 →
+8 (`path` anchors become C-contours); a 0.52 directory (scene 4, party 3) goes
+through the 4 → 5 scene step and the 3 → 4 party step (each location gets its
+canvas by the bbox of its placed scenes); a 0.51 directory (scene 3, party 2)
+is converted in place: `folder` becomes chapters and scenes move through v4 to
+v8; 0.48 data goes through the old chain first.
 
 ### `data:upgrade` command and flags
 
@@ -1116,10 +1128,11 @@ Skipped and listed with a reason in the report: `*.bak`, `history/` (only a
 
 Input accepts the 0.48 versions (profile 8, sheets 3/10/8/4, scene 2 or 1,
 party 1), the 0.51 versions (scene 3, party 2), the 0.52 versions (scene 4,
-party 3), the 0.53+ versions (scene 5, party 3 or 4) and v6 scenes (the
-location-canvas + scene-v6 baseline, party 4), plus documents/named
-invites/shares 1; the target is scene 7 / party 4. A file on the baseline is a no-op; a lower version, a newer version
-(scene v8, party v5), a missing or non-numeric version, a sheet without
+party 3), the 0.53+ versions (scene 5, party 3 or 4), v6 scenes (the
+location-canvas + scene-v6 baseline, party 4) and v7 scenes (the scene-v7
+baseline, party 4), plus documents/named invites/shares 1; the target is
+scene 8 / party 4. A file on the baseline is a no-op; a lower version, a newer version
+(scene v9, party v5), a missing or non-numeric version, a sheet without
 `systemId` or an unreadable file is reported as an error and nothing is
 written (exit `1`). The only exception is scene v1: its small frozen converter
 (`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second
@@ -1136,26 +1149,32 @@ run on the baseline reports no changes and exits `0`.
   `Document ID`, `_key`), moves DH1 `advancedPath`/`alternatePath` into
   `rankChoices` when the map is absent, keeps plugin fields, bumps `rev`, writes
   a `.bak` and appends a `migration` marker to `history/<id>.jsonl`.
-- **Scenes 1/2/3/4/5/6 → 7:** scene v1 primitives go through the frozen
-  converter; scenes v1/v2 become v3 and then v7, while a v3 scene keeps its
+- **Scenes 1/2/3/4/5/6/7 → 8:** scene v1 primitives go through the frozen
+  converter; scenes v1/v2 become v3 and then v8, while a v3 scene keeps its
   content and gets `chapterId` from its `folder` (unique trimmed folders in
   scene order, then `createdAt`/id); `folder` is removed. A v4 scene keeps its
   parent (`chapterId`/`locationId`), bumps `rev` and gets a fresh `updatedAt`
-  with no portals added. A v5 scene moves through v6 to v7 (`rev + 1`, fresh
-  `updatedAt`; fields, portals, initiative and parent preserved; no `path`/
-  `groupId` invented). A v6 scene is converted to v7: each `path` (`points`/
-  `closed`/`width`) becomes one C-contour with the same Catmull-Rom formula the
-  runtime uses, `fillRule: 'evenodd'`, open `width` kept, other primitives
-  copied; `rev + 1`, fresh `updatedAt`, a `.bak`, and the result is validated
-  as v7. The result of every step is validated as a v7 scene before writing
-  (local portal invariants included), with a `.bak`. A scene without a folder
-  stays without a parent. A v7 scene is a no-op (validated, including `arc`/
-  `path`/`groupId`); its portals are checked against the table (the location
-  exists, the target scene exists and is in the same location, not the scene
-  itself), and an invalid or inconsistent scene stops the run fail-closed. A
-  scene of an older version that carries `portals`, `chapterId` or `locationId`
-  is an inconsistent state; v4 + `folder` is an error. A v8+ scene is a
-  newer-version error.
+  with no portals added. A v5 scene moves through v6 and v7 to v8 (`rev + 1`,
+  fresh `updatedAt`; fields, portals, initiative and parent preserved; no
+  `path`/`groupId`/`matrix` invented). A v6 scene is converted to v7 and then
+  v8: each `path` (`points`/`closed`/`width`) becomes one C-contour with the
+  same Catmull-Rom formula the runtime uses, `fillRule: 'evenodd'`, open
+  `width` kept, other primitives copied; `rev + 1`, fresh `updatedAt`, a
+  `.bak`. A v7 scene is validated strictly as v7 (including `arc`, `path`,
+  `groupId`; any `matrix` in a v7 record is an error), then written as v8 with
+  no new fields, `rev + 1`/fresh `updatedAt`/`.bak`; a second run is a no-op.
+  A v8 scene is a no-op validated as v8, including the matrix rules (6 finite
+  numbers, `|det| >= 1e-6`, σ 0.01–100, `|e|,|f| <= 10000`, rounding 1e-6,
+  identity accepted; world bounds are checked by the scene layer, not the
+  migration); `matrix` on tokens, portals or the scene is an error. The result
+  of every step is validated as a v8 scene before writing (local portal
+  invariants included), with a `.bak`. A scene without a folder stays without a
+  parent. Portals of every migrated or target scene are checked against the
+  table (the location exists, the target scene exists and is in the same
+  location, not the scene itself), and an invalid or inconsistent scene stops
+  the run fail-closed. A scene of an older version that carries `portals`,
+  `chapterId` or `locationId` is an inconsistent state; v4 + `folder` is an
+  error. A v9+ scene is a newer-version error and is left untouched.
 - **Parties 1/2 → 4:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random
   invite or a 43-character display link is removed so the owner reissues it),
@@ -1171,7 +1190,7 @@ run on the baseline reports no changes and exits `0`.
 - **Parties 3 → 4:** a 0.52 table keeps its chapters and locations; every
   location gets `cols = max(48, bboxCols)` and `rows = max(32, bboxRows)` over
   its placed scenes (an empty location gets 48×32). The scenes must already be
-  v4–v7 with a valid grid, otherwise the bbox cannot be computed and the run
+  v4–v8 with a valid grid, otherwise the bbox cannot be computed and the run
   stops fail-closed; a bbox above the 480 canvas limit is also an error instead
   of a clamp, because scene positions are never moved by the upgrade. `rev` is
   bumped, `updatedAt` is set, with a `.bak`; scene files are not rewritten by

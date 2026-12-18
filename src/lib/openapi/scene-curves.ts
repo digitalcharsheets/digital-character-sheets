@@ -2,11 +2,12 @@ import { ref } from './helpers';
 
 /**
  * ─── LANDMARK: OPENAPI SCENE CURVES ────────────────────────────────────────
- * Схемы кривых сцены v7: параметрическая дуга `arc` и `path` из контуров с
- * сегментами L/C/A. Вынесены из `scene.ts`, чтобы документ оставался в
- * бюджете 800 строк: `scene.ts` ссылается на `SceneArc`/`ScenePath` в
- * `ScenePrimitive.oneOf`, а общие `ScenePoint`/`SceneGroupId`/
- * `ScenePrimitiveRole` подключаются по `$ref` (сборка — в `openapi/index.ts`).
+ * Схемы кривых сцены v7–v8: параметрическая дуга `arc` и `path` из контуров с
+ * сегментами L/C/A (в v8 обе несут опциональную `matrix`). Вынесены из
+ * `scene.ts`, чтобы документ оставался в бюджете 800 строк: `scene.ts`
+ * ссылается на `SceneArc`/`ScenePath` в `ScenePrimitive.oneOf`, а общие
+ * `ScenePoint`/`SceneGroupId`/`ScenePrimitiveRole`/`SceneMatrix` подключаются
+ * по `$ref` (сборка — в `openapi/index.ts`).
  *
  * Геометрия v7 точная (off-grid): конечные точки сегментов и `start` лежат в
  * сетке, но не обязаны попадать на шаг 0.5; контрольные точки `C` могут
@@ -135,7 +136,7 @@ export const sceneCurveSchemas = {
       'closed',
     ],
     description:
-      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall and may carry `width`; `closed: true` is the area "arc + straight chord" and forbids `width` (stroked walls use 0.24). `role`, `opacity`, `dash`, `dashSpacing`, `label` and an optional `groupId` work as on other shapes; `points`/`holes` are not accepted.',
+      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall and may carry `width`; `closed: true` is the area "arc + straight chord" and forbids `width` (stroked walls use 0.24). `role`, `opacity`, `dash`, `dashSpacing`, `label`, an optional `groupId` and the scene-v8 affine `matrix` work as on other shapes; `points`/`holes` are not accepted.',
     properties: {
       id: PRIMITIVE_ID,
       kind: { type: 'string', enum: ['arc'] },
@@ -171,6 +172,7 @@ export const sceneCurveSchemas = {
       dash: DASH,
       dashSpacing: DASH_SPACING,
       groupId: ref('SceneGroupId'),
+      matrix: ref('SceneMatrix'),
     },
     additionalProperties: false,
   },
@@ -178,7 +180,7 @@ export const sceneCurveSchemas = {
     type: 'object',
     required: ['id', 'kind', 'role', 'opacity', 'fillRule', 'contours'],
     description:
-      'Scene v7 path: one or more contours of L/C/A segments (`contours` 1–32, up to 256 segments in total). `fillRule` is required and is exactly `evenodd`: closed contours fill (and act as holes/parts by evenodd), open contours are stroked; `wall`/`door` paths are stroked only. `width` is allowed on any v7 path and sets the stroke width. Geometry is exact (off-grid); endpoints stay inside the grid, `C` control points may overhang, the full ellipse of each `A` segment must fit the grid. The v6 form (`points`/`closed`) and `holes` are not accepted by the v7 schema.',
+      'Scene v7 path: one or more contours of L/C/A segments (`contours` 1–32, up to 256 segments in total). `fillRule` is required and is exactly `evenodd`: closed contours fill (and act as holes/parts by evenodd), open contours are stroked; `wall`/`door` paths are stroked only. `width` is allowed on any v7 path and sets the stroke width. Geometry is exact (off-grid); endpoints stay inside the grid, `C` control points may overhang, the full ellipse of each `A` segment must fit the grid. The v6 form (`points`/`closed`) and `holes` are not accepted; scene v8 adds an optional affine `matrix`.',
     properties: {
       id: PRIMITIVE_ID,
       kind: { type: 'string', enum: ['path'] },
@@ -200,6 +202,7 @@ export const sceneCurveSchemas = {
       dash: DASH,
       dashSpacing: DASH_SPACING,
       groupId: ref('SceneGroupId'),
+      matrix: ref('SceneMatrix'),
     },
     additionalProperties: false,
   },

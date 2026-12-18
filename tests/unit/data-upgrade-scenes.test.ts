@@ -30,11 +30,12 @@ import { expectSceneMigratedHeader } from '@tests/support/data-upgrade-scenes-he
 
 /**
  * Сцены: v1 — замороженный migratePrimitiveV1 (floor/water/hazard → polygon,
- * wall/door → polyline, label → label), v2/v3 → 7 (папка → глава, `folder`
- * удаляется), v4 → 7 (`rev+1`, `updatedAt`, родитель сохраняется, порталов
- * нет). Шаги v5 → 7 и v6 → 7 — в `data-upgrade-scenes-v5.test.ts` и
- * `data-upgrade-scenes-v6.test.ts`; no-op v7 — в
- * `data-upgrade-scenes-v7.test.ts`; смешанные входы — в
+ * wall/door → polyline, label → label), v2/v3 → 8 (папка → глава, `folder`
+ * удаляется), v4 → 8 (`rev+1`, `updatedAt`, родитель сохраняется, порталов
+ * нет). Шаги v5 → 8 и v6 → 8 — в `data-upgrade-scenes-v5.test.ts` и
+ * `data-upgrade-scenes-v6.test.ts`; v7 → 8 — в
+ * `data-upgrade-scenes-v7.test.ts`; no-op v8 — в
+ * `data-upgrade-scenes-v8.test.ts`; смешанные входы — в
  * `data-upgrade-mixed-v3-v5.test.ts`; ошибки версий, структуры, родителей и
  * порталов — в `data-upgrade-scenes-errors.test.ts`.
  */
@@ -44,7 +45,7 @@ const { workspace, args, seedScene, seedParty, chapterForDungeon } =
 
 const LOCATION_ID = LOCATED_SCENE_LOCATION_ID;
 
-describe('сцена v1 → v7', () => {
+describe('сцена v1 → v8', () => {
   it('замороженный конвертер: polygon/polyline/label, rev+1, updatedAt, .bak', () => {
     const file = seedScene(makeSceneV1(), PARTY_SCENE_ID);
     const original = readJsonFile(file);
@@ -52,7 +53,7 @@ describe('сцена v1 → v7', () => {
     const { change } = applyAndGetSceneChange(args('--apply'), PARTY_SCENE_ID);
     expect(change).toMatchObject({
       fromVersion: 1,
-      toVersion: 7,
+      toVersion: 8,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -65,7 +66,7 @@ describe('сцена v1 → v7', () => {
     expect(change.details.chapterId).toBeUndefined();
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(7);
+    expect(stored.v).toBe(8);
     expect(stored.rev).toBe(4);
     expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
       Date.parse(original.updatedAt as string),
@@ -108,9 +109,9 @@ describe('сцена v1 → v7', () => {
     });
     expect(stored.tokens).toEqual(original.tokens);
 
-    // Результат проходит текущий строгий парсер сцены v7.
+    // Результат проходит текущий строгий парсер сцены v8.
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(7);
+    expect(parsed.v).toBe(8);
     expect(parsed.primitives).toHaveLength(6);
     expect(parsed.tokens).toHaveLength(1);
     expect(parsed.chapterId).toBeUndefined();
@@ -162,7 +163,7 @@ describe('сцена v1 → v7', () => {
   });
 });
 
-describe('сцена v2/v3 → v7: папка → глава', () => {
+describe('сцена v2/v3 → v8: папка → глава', () => {
   it.each([
     {
       label:
@@ -186,7 +187,7 @@ describe('сцена v2/v3 → v7: папка → глава', () => {
     const { change } = applyAndGetSceneChange(args('--apply'), id);
     expect(change).toMatchObject({
       fromVersion,
-      toVersion: 7,
+      toVersion: 8,
     });
     expect(change.details).toMatchObject({
       fromVersion,
@@ -198,7 +199,7 @@ describe('сцена v2/v3 → v7: папка → глава', () => {
     });
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(7);
+    expect(stored.v).toBe(8);
     expect(stored.rev).toBe(revFrom + 1);
     expect(stored.updatedAt).not.toBe(original.updatedAt);
     expect(stored.folder).toBeUndefined();
@@ -211,14 +212,14 @@ describe('сцена v2/v3 → v7: папка → глава', () => {
     expect(stored.grid).toEqual(original.grid);
 
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(7);
+    expect(parsed.v).toBe(8);
     expect(parsed.chapterId).toBe(chapterForDungeon());
     expect(parsed.initiative).toEqual(original.initiative);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
   });
 });
 
-describe('сцена v4 → v7 (0.52)', () => {
+describe('сцена v4 → v8 (0.52)', () => {
   it('одиночная сцена в главе: rev+1, updatedAt, .bak, порталов нет, стол не меняется', () => {
     const file = seedScene(
       makeSceneV4({ id: BASELINE_SCENE_ID, chapterId: chapterForDungeon() }),
@@ -235,7 +236,7 @@ describe('сцена v4 → v7 (0.52)', () => {
     );
     expect(change).toMatchObject({
       fromVersion: 4,
-      toVersion: 7,
+      toVersion: 8,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -279,7 +280,7 @@ describe('сцена v4 → v7 (0.52)', () => {
         expect.objectContaining({
           kind: 'scene',
           path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 7,
+          version: 8,
         }),
       ]),
     );
@@ -304,7 +305,7 @@ describe('сцена v4 → v7 (0.52)', () => {
       expect(change).toMatchObject({
         kind: 'scene',
         fromVersion: 4,
-        toVersion: 7,
+        toVersion: 8,
       });
     }
     expect(snapshotTree(workspace.root)).toEqual(before);
@@ -319,7 +320,7 @@ describe('сцена v4 → v7 (0.52)', () => {
       const stored = readJsonFile<Record<string, any>>(
         `${workspace.dataDir}/parties/${PARTY_ID}/scenes/${id}.json`,
       );
-      expect(stored.v).toBe(7);
+      expect(stored.v).toBe(8);
       expect(stored.locationId).toBe(LOCATION_ID);
       expect(stored.chapterId).toBeUndefined();
       expect(stored.portals).toBeUndefined();

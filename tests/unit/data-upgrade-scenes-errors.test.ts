@@ -9,8 +9,10 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
+  makeSceneV5,
   makeSceneV6,
   makeSceneV7,
+  makeSceneV8,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -28,8 +30,8 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцены: ошибки версий (ниже/выше/без версии; v8+ — новее цели 7), `folder` в
- * v4/v6/v7, порталы в v4 и невалидные порталы v5/v6/v7 (форма, координаты,
+ * Сцены: ошибки версий (ниже/выше/без версии; v9+ — новее цели 8), `folder` в
+ * v4/v6/v7/v8, порталы в v4 и невалидные порталы v5/v6/v7 (форма, координаты,
  * подпись, цель, локация, кросс-файловая целостность), невалидные родители,
  * родитель в v3, битая структура v2/v3/v6/v7, нечитаемый JSON — ошибка без
  * записи и без частичных изменений. Локальные инварианты порталов v5 — в
@@ -52,15 +54,15 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v8/v9 — ошибка «новее поддерживаемой 7», файл не перезаписывается', () => {
-    for (const version of [8, 9]) {
+  it('v9/v10 — ошибка «новее поддерживаемой 8», файл не перезаписывается', () => {
+    for (const version of [9, 10]) {
       const file = seedScene(
-        { ...makeSceneV7(), v: version },
+        { ...makeSceneV8(), v: version },
         BASELINE_SCENE_ID,
       );
       const applied = expectSceneApplyRejected(
         harness,
-        `новее поддерживаемой 7`,
+        'новее поддерживаемой 8',
         `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       );
       expect(readJsonFile(file).v).toBe(version);
@@ -87,6 +89,14 @@ describe('версии и структура сцены', () => {
       },
       7,
     ],
+    [
+      'v8',
+      {
+        ...makeSceneV8({ locationId: undefined, portals: undefined }),
+        folder: 'Подземелье',
+      },
+      8,
+    ],
   ] as Array<[string, Record<string, unknown>, number]>)(
     '%s с лишним folder — ошибка fail-closed',
     (label, scene, version) => {
@@ -95,6 +105,79 @@ describe('версии и структура сцены', () => {
       expect(readJsonFile(file).v).toBe(version);
     },
   );
+
+  const rectWithMatrix = (matrix: unknown = [1, 0, 0, 1, 1, 1]) => ({
+    id: 'sp_0000000011',
+    kind: 'rect',
+    role: 'floor',
+    opacity: 1,
+    x: 1,
+    y: 1,
+    w: 4,
+    h: 4,
+    matrix,
+  });
+  const labelWithMatrix = (matrix: unknown = [1, 0, 0, 1, 1, 1]) => ({
+    id: 'sp_0000000012',
+    kind: 'label',
+    x: 2,
+    y: 2,
+    text: 'Метка',
+    matrix,
+  });
+
+  it.each([
+    ['v3: rect', 'v3', [rectWithMatrix()]],
+    ['v4: rect', 'v4', [rectWithMatrix()]],
+    ['v5: rect', 'v5', [rectWithMatrix()]],
+    ['v6: rect', 'v6', [rectWithMatrix()]],
+    ['v6: label', 'v6', [labelWithMatrix()]],
+    ['v7: rect', 'v7', [rectWithMatrix()]],
+    ['v7: label', 'v7', [labelWithMatrix()]],
+  ] as Array<[string, string, Array<Record<string, unknown>>]>)(
+    'matrix в %s — ошибка версии (v8-поле не проходит старый валидатор)',
+    (_label, version, primitives) => {
+      const make = {
+        v3: makeSceneV3,
+        v4: makeSceneV4,
+        v5: makeSceneV5,
+        v6: makeSceneV6,
+        v7: makeSceneV7,
+      }[version]!;
+      expectSceneRefused(
+        harness,
+        { ...make({ locationId: undefined, portals: undefined }), primitives },
+        'matrix не поддерживается',
+      );
+    },
+  );
+
+  it('v7: matrix на сцене, токене или портале — ошибка', () => {
+    const base = makeSceneV7({ locationId: undefined, portals: undefined });
+    expectSceneRefused(
+      harness,
+      { ...base, primitives: [], matrix: [1, 0, 0, 1, 0, 0] },
+      'matrix не поддерживается',
+    );
+    const token = (base.tokens as Array<Record<string, unknown>>)[0];
+    expectSceneRefused(
+      harness,
+      {
+        ...base,
+        primitives: [],
+        tokens: [{ ...token, matrix: [1, 0, 0, 1, 0, 0] }],
+      },
+      'matrix не поддерживается',
+    );
+    expectSceneRefused(
+      harness,
+      makeSceneV7({
+        primitives: [],
+        portals: [{ ...scenePortal(), matrix: [1, 0, 0, 1, 0, 0] }],
+      }),
+      'matrix не поддерживается',
+    );
+  });
 
   const pathV6 = (
     points: Array<Record<string, unknown>>,

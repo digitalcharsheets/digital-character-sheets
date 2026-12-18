@@ -51,7 +51,7 @@ describe('архивные листы в бэкапе', () => {
       archivedCharacters: archived as never,
       now: date,
     });
-    expect(payload.metadata.version).toBe('5.5');
+    expect(payload.metadata.version).toBe('5.6');
     expect(payload.metadata.archivedCharacterCount).toBe(1);
     expect(payload.archivedCharacters).toHaveLength(1);
 

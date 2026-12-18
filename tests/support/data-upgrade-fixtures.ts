@@ -819,12 +819,13 @@ export function makeSceneV6(
 export const V7_GROUP_ID = 'grp_0000000001';
 
 /**
- * Сцена v7 (цель): `arc`, `path` с контурами L/C/A и `fillRule: 'evenodd'`,
- * группа (`arc` + `path`), портал в локации `loc_0000000001` и токены с
- * инициативой. По умолчанию валидна в столе, где есть локация
- * `loc_0000000001` и сцена-цель `SECOND_SCENE_ID` в ней; для сцены без
- * портала передайте `{ locationId: undefined, portals: undefined }`, для
- * своей геометрии — `primitives` (заменяет набор целиком).
+ * Сцена v7 (вход шага 7→8): `arc`, `path` с контурами L/C/A и
+ * `fillRule: 'evenodd'`, группа (`arc` + `path`), портал в локации
+ * `loc_0000000001` и токены с инициативой. `matrix` в v7 нет. По умолчанию
+ * валидна в столе, где есть локация `loc_0000000001` и сцена-цель
+ * `SECOND_SCENE_ID` в ней; для сцены без портала передайте
+ * `{ locationId: undefined, portals: undefined }`, для своей геометрии —
+ * `primitives` (заменяет набор целиком).
  */
 export function makeSceneV7(
   overrides: Record<string, unknown> = {},
@@ -911,6 +912,17 @@ export function makeSceneV7(
     primitives,
     ...overrides,
   };
+}
+
+/**
+ * Сцена v8 (цель): та же геометрия, что у v7, плюс опциональная `matrix` на
+ * фигурах/метках (по умолчанию поля нет — identity). Для сцены с матрицей
+ * передайте `primitives` с `matrix`.
+ */
+export function makeSceneV8(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { ...makeSceneV7(overrides), v: 8 };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────
