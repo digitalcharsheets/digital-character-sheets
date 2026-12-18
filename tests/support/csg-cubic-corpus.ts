@@ -446,6 +446,33 @@ function deCasteljauSubpiece(
 }
 
 /**
+ * Параметры, где точка лежит на кубике. Для замкнутой кубики (p0≈p3)
+ * ближайшая точка может найтись на противоположном конце: у точки (8,8)
+ * параметр 0 и 1 — одна и та же вершина, но подкуски до неё разные, поэтому
+ * второй конец нужно проверить явно, иначе точный подкусок, оканчивающийся
+ * в точке замыкания, ложно не признаётся.
+ */
+function parameterCandidatesOnCubic(
+  cubic: CurveCubic,
+  target: { x: number; y: number },
+): Array<{ t: number; distance: number }> {
+  const found = parameterOnCubic(cubic, target);
+  const candidates = [found];
+  const closed =
+    Math.hypot(cubic.p0.x - cubic.p3.x, cubic.p0.y - cubic.p3.y) <=
+    CUBIC_SUBPIECE_TOL;
+  const alt = 1 - found.t;
+  if (closed && Math.abs(alt - found.t) > 1e-9) {
+    const point = cubicPoint(cubic, alt);
+    candidates.push({
+      t: alt,
+      distance: Math.hypot(point.x - target.x, point.y - target.y),
+    });
+  }
+  return candidates;
+}
+
+/**
  * Является ли `piece` точным подкуском `source` (или его разворота):
  * концы лежат на исходной кубике, а контрольные точки совпадают с
  * de Casteljau-разбиением на найденных параметрах. Хорда/рефит не пройдут:
@@ -465,18 +492,23 @@ function isCubicSubpiece(
     p3: source.p0,
   };
   for (const candidate of [direct, reversed]) {
-    const a = parameterOnCubic(candidate, piece.p0);
-    const b = parameterOnCubic(candidate, piece.p3);
-    if (a.distance > tol || b.distance > tol || !(b.t > a.t + 1e-9)) {
-      continue;
-    }
-    const expected = deCasteljauSubpiece(candidate, a.t, b.t);
-    if (
-      Math.hypot(expected.c1.x - piece.c1.x, expected.c1.y - piece.c1.y) <=
-        tol &&
-      Math.hypot(expected.c2.x - piece.c2.x, expected.c2.y - piece.c2.y) <= tol
-    ) {
-      return true;
+    const starts = parameterCandidatesOnCubic(candidate, piece.p0);
+    const ends = parameterCandidatesOnCubic(candidate, piece.p3);
+    for (const a of starts) {
+      for (const b of ends) {
+        if (a.distance > tol || b.distance > tol || !(b.t > a.t + 1e-9)) {
+          continue;
+        }
+        const expected = deCasteljauSubpiece(candidate, a.t, b.t);
+        if (
+          Math.hypot(expected.c1.x - piece.c1.x, expected.c1.y - piece.c1.y) <=
+            tol &&
+          Math.hypot(expected.c2.x - piece.c2.x, expected.c2.y - piece.c2.y) <=
+            tol
+        ) {
+          return true;
+        }
+      }
     }
   }
   return false;

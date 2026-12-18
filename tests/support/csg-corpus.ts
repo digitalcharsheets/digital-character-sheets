@@ -477,6 +477,16 @@ export function operandHasCurve(primitive: ScenePrimitive): boolean {
  * десятками вершин или path только из L) и «хорды вместо дуг» (много L при
  * одной A) ловятся по форме примитивов. Порог для L при наличии A щедрый:
  * прямые приходят только от рёбер/хорд операндов и их разбиений.
+ *
+ * Подсчёт идёт по контурам, а не по всему path: подмена дуги хордами
+ * происходит внутри одной петли, а прямые рёбра соседних контуров (дырка
+ * многоугольника, вторая часть) к дугам отношения не имеют — их суммарное
+ * число иначе ложно валило бы честный результат N-операндов. C-сегменты
+ * игнорируются в подсчёте прямых и дуг: кубика — не ломаная, а её
+ * сохранность проверяет C2 (`expectCubicSubpieces`/`minCubes`). Контур с C
+ * без A не проверяется на «уплотнённую кривую»: C в нём уже есть, а
+ * оставшиеся L — легитимные прямые рёбра; если в контуре есть и A, порог
+ * хорд для дуг сохраняется.
  */
 export function expectNoCurveSubstitution(
   primitives: readonly SceneShapePrimitive[],
@@ -493,20 +503,23 @@ export function expectNoCurveSubstitution(
       continue;
     }
     if (primitive.kind !== 'path') continue;
-    let arcs = 0;
-    let lines = 0;
     for (const contour of primitive.contours) {
+      let arcs = 0;
+      let lines = 0;
+      let cubes = 0;
       for (const segment of contour.segments) {
         if (segment.type === 'A') arcs += 1;
         else if (segment.type === 'L') lines += 1;
+        else cubes += 1;
       }
-    }
-    if (arcs === 0) {
-      expect(
-        lines,
-        'path из одних L не должен быть уплотнённой кривой',
-      ).toBeLessThan(16);
-    } else {
+      if (arcs === 0) {
+        if (cubes > 0) continue;
+        expect(
+          lines,
+          'path из одних L не должен быть уплотнённой кривой',
+        ).toBeLessThan(16);
+        continue;
+      }
       expect(
         lines,
         'прямых при дугах больше, чем нужно для рёбер/хорд',

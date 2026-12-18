@@ -91,8 +91,9 @@ L/A/C curve core, a precise knife and Window over walls and fills, portable
   (`ellipse`), cubics (`C`) and straight edges (a `polygon` on the 0.5 grid or
   a `path` with L/A/C contours), with holes and several parts, the label on the
   largest part and z-order by area. Adjacent pieces of one cubic cut by an
-  intersection are merged back exactly when possible; nothing is snapped or
-  simplified. A result that exceeds the v7 limits (256 segments / 32 contours
+  intersection are merged back exactly when possible; loop starts stay
+  canonical even when a single closed cubic loop is split for mapping; nothing
+  is snapped or simplified. A result that exceeds the v7 limits (256 segments / 32 contours
   per `path`, the 600-point scene budget, 300 primitives) or fails strict
   validation is refused and leaves the scene unchanged. Merge and Subtract
   explain a failure with a reason-specific toast (invalid operands, an

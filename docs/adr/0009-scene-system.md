@@ -234,9 +234,13 @@ either source, or the display contract leaks back into the table.
     (`booleanFailed`, `booleanFailedGeometry`, `booleanFailedLimit`) without
     touching the scene or selection, and the panel computes merge/subtract
     once per change of scene, selection or base and passes the results into
-    both previews. Schema/API/portable/`data:upgrade` are unchanged
-    (v7/1.12.0/5.5/7). Window on cubic fills still temporarily flattens them
-    (D13) until an exact replacement.
+    both previews. Tests cross-check non-degenerate L/A/C results against
+    Paper.js 0.17.0 as an independent oracle — a devDependency imported only
+    by `tests/support/csg-oracle.ts`, absent from `src/`, the bundle and the
+    release; degenerate contacts/overlaps are excluded there and covered by a
+    separate matrix, and `numeric` remains a guarded branch. Schema/API/
+    portable/`data:upgrade` are unchanged (v7/1.12.0/5.5/7). Window on cubic
+    fills still temporarily flattens them (D13) until an exact replacement.
 
 
 ## Consequences
