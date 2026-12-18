@@ -37,10 +37,12 @@ and for the subsets (`test:host`, `test:games`, `test:integration`,
 
 The unit set is 735 test files: 627 host unit files (203 of them under
 `tests/unit/scene/`), the fixture test in `tests/fixtures/example-plugin`, 4
-integration files and 103 plugin test files. The SURFACE_TEXTURES close figures
-— passed/total unit tests, `deadcode`, `dedupe`, `TEST_ONLY_MAX`, the full
-visual result and the per-project PNG counts — are recorded in the
-SURFACE_TEXTURES tracker journal (§11). For comparison, the SCENE_TRANSFORM
+integration files and 103 plugin test files. The SURFACE_TEXTURES close at
+HEAD `8d15d306` reported **733 passed / 735 unit files** (2 skipped), **6 355
+tests passed / 2 skipped**, `deadcode` 3 555 (test-only 178/180), `dedupe`
+117/2 219, build `8d15d30-mxsuxkmg` and smoke 100/100, with the full visual
+**733 tests → 729 passed / 4 skipped** (8.1m); the detailed journal is
+SURFACE_TEXTURES §11. For comparison, the SCENE_TRANSFORM
 close reported 722 files / 6 217 tests (2 skipped), `deadcode` 3 524 and
 `dedupe` 118/2 256, with the full visual 727 tests → 723 passed / 4 skipped; the
 SURFACE_TEXTURES stage 1 run reported 728 files / 6 297 tests; stage 3 reported
@@ -934,8 +936,10 @@ the plugin. The `soft` fixtures (the five demo scenes, arena, occlusion and the
 Bridge island) and the shots that include them were re-shot in 54 existing
 baselines across `display`, `gm-run` (+ tablet), `player-scenes`, `locations`
 (+ overview/library/tablet), `location-viewer`, `scene-arena`, `scene-occlusion`
-and `scene-editor` (+ tablet), including the mobile shots; an existing baseline
-is replaced, so the count does not change. `scene-save`, `scene-library-persist`,
+and `scene-editor` (+ tablet), including the mobile shots; the two `/docs` map baselines (`desktop/docs-en.png`,
+`mobile/docs-en.png`) were additionally re-shot after the D76 map edits, so
+56 existing PNGs changed in total; an existing baseline is replaced, so the
+count does not change. `scene-save`, `scene-library-persist`,
 `scene-viewer-pan` and `locations-library` compared clean, and the `off`
 fixtures (`scene-transform`, CSG, curves) are unchanged. `npm run test:visual --
 --list` prints the specs and tests, the HTML report shows current coverage, and
@@ -947,8 +951,9 @@ The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 after Subtract the result is selected, so the frame now shows the stage-3
 oriented frame, four corner handles, the rotate handle and the Transform
 section. In SURFACE_TEXTURES the deliberate re-shoot is the `soft`/Bridge set
-above (54 existing PNGs, `df2be5d1`); the complete list and final counts are in
-the SURFACE_TEXTURES tracker journal (§11). Never re-baseline a failing test
+above (54 existing PNGs, `df2be5d1`) plus the two `/docs` map baselines
+(`8d15d306`) — 56 existing PNGs in total; the complete list and final counts
+are in the SURFACE_TEXTURES tracker journal (§11). Never re-baseline a failing test
 without looking at the diff.
 
 Updating, only when the layout changed on purpose:

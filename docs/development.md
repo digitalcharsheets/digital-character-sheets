@@ -187,9 +187,10 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SURFACE_TEXTURES close (2026-12-18); the
-passed-test totals and final release figures are in the SURFACE_TEXTURES
-tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
+File counts are current as of the SURFACE_TEXTURES close (2026-12-18): the
+final run at HEAD `8d15d306` reported 6 355 passed / 2 skipped tests, build
+`8d15d30-mxsuxkmg`, full visual 729 passed / 4 skipped (8.1m); details are in
+the SURFACE_TEXTURES tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
 can be several times slower than on ext4: the plugin run took 4.5 min on a busy
 9p checkout while other test jobs were running, so treat wall-clock as an upper
 bound and `--list` as the source of the current visual case count.
@@ -199,7 +200,7 @@ bound and `--list` as the source of the current visual case count.
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
 | `npm run test:host` | 627 files (host unit; 203 scene-kernel files among them) | ~3 min |
-| `npm test` | all test files: 627 host unit + the fixture test + 4 integration + 103 plugin (735 files); the passed-test total is in the SURFACE_TEXTURES journal | 4–7 min |
+| `npm test` | all test files: 627 host unit + the fixture test + 4 integration + 103 plugin (735 files; 733 passed / 2 skipped, 6 355 tests passed / 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
