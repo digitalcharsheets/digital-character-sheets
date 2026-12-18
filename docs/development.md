@@ -46,6 +46,15 @@ directory:
 DCS_DATA_DIR=/tmp/dcs-dev npm run dev
 ```
 
+**Known dev-mode warning.** `next dev --turbopack` (Next 16) compiles an Edge
+instrumentation bundle and logs Edge Runtime warnings / `Ecmascript file had an
+error` for Node-only code reached through `src/instrumentation.ts` (`path` in
+`src/lib/trash.ts`, `BroadcastChannel` and `process.*` through the
+characters/parties store chain). The dev server still starts (`Ready`),
+`/api/health` and `/` answer 200, and `next build`/`next start` (the production
+path and `npm run verify`) are unaffected. The triage on a clean `DCS_DATA_DIR`
+(2026-12-18) is recorded in the backlog; a fix is outside the current scope.
+
 ## Production-like run
 
 ```bash
@@ -187,10 +196,14 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SURFACE_TEXTURES close (2026-12-18): the
-final run at HEAD `8d15d306` reported 6 355 passed / 2 skipped tests, build
-`8d15d30-mxsuxkmg`, full visual 729 passed / 4 skipped (8.1m); details are in
-the SURFACE_TEXTURES tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
+File counts are current as of the SCENE_WORKFLOW close (2026-12-18): the last
+full `npm run verify` at HEAD `8767e8a` (`verify-20261218T142648.log`) reported
+unit 753 passed / 2 skipped of 755 files (6 565 tests passed / 2 skipped),
+`deadcode` 3 610 exports (test-only 178; the cleanup commit `09366abd` lowered
+`TEST_ONLY_MAX` to 178), `dedupe` 117/2 188, eol 2 380, build
+`8767e8a-mxt3389h` and smoke 100/100; `npm run test:visual -- --list` prints 745 tests in 102 files. The
+final re-run after the docs/cleanup commit and the full visual result are in
+the SCENE_WORKFLOW tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
 can be several times slower than on ext4: the plugin run took 4.5 min on a busy
 9p checkout while other test jobs were running, so treat wall-clock as an upper
 bound and `--list` as the source of the current visual case count.
@@ -199,14 +212,14 @@ bound and `--list` as the source of the current visual case count.
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 627 files (host unit; 203 scene-kernel files among them) | ~3 min |
-| `npm test` | all test files: 627 host unit + the fixture test + 4 integration + 103 plugin (735 files; 733 passed / 2 skipped, 6 355 tests passed / 2 skipped) | 4–7 min |
+| `npm run test:host` | 647 files (host unit; 215 scene-kernel files among them; 27 under `tests/unit/parties/`) | ~3 min |
+| `npm test` | all test files: 647 host unit + the fixture test + 4 integration + 103 plugin (755 files; 753 passed / 2 skipped, 6 565 tests passed / 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (280 PNG baselines: desktop 158, mobile 80, tablet 42; the five `soft` demo scenes, the Bridge island and the new `scene-texture` set are covered) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (476 PNGs; `--list` prints the scenario count) | ~15–20 min |
+| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (484 PNGs; 745 tests in 102 files by `--list`) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -506,7 +519,9 @@ and world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scene
 v9 and v4 are no-ops at their target) are converted by `npm run
 data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
-them on read.
+them on read. SCENE_WORKFLOW (D77–D80) did not move any of these versions —
+scene 9, party 4, export 5.7, API 1.14.0 and `data:upgrade` target 9 stay, so
+there is no new migration step.
 `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
 backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
 reads the manifests and schema constants), so the next bump cannot leave the

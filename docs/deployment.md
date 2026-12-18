@@ -778,6 +778,14 @@ refused and left untouched for a newer build. The full details of what the
 script converts, what it backs up and what it skips are in
 [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
 
+**SCENE_WORKFLOW (D77–D80) did not change the baseline.** Scene 9, party 4,
+export 5.7, API 1.14.0 and `data:upgrade` target 9 stay as they were; there is
+no new upgrade step, and the 0.56 upgrade below covers these builds. The
+frozen offline v5 converter keeps its best-effort geometry check (C-13):
+fractional legacy coordinates are copied into the v9 file as they are, the
+runtime reads such files leniently and strict PATCH rejects new off-grid
+values; see [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
+
 ### Upgrading 0.48 → 0.49
 
 The data upgrade is a separate step **before** the new server starts. The 0.49
@@ -839,7 +847,8 @@ target further: scene 5 / party 4 (location canvas, export 5.3), scene 6 /
 export 5.4 (Bezier `path`, `groupId`), scene 7 / export 5.5 (`arc` and L/C/A
 `path` contours), scene 8 / export 5.6 (affine `matrix`, world bounds,
 API 1.13.0) and now **scene 9 / party 4 / export 5.7** (surface `texture`,
-API 1.14.0, D76). Older builds cannot read the converted data, so treat this as
+API 1.14.0, D76); SCENE_WORKFLOW (D77–D80) kept that baseline, so it needs no
+new step. Older builds cannot read the converted data, so treat this as
 a one-way baseline change.
 
 1. Stop the 0.51 server and take an operator backup (the same way as in the

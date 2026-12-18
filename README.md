@@ -40,7 +40,15 @@ the active scene, party vitals and visible enemies.
   Soft or Strong — that adds procedural stone, water, hazard, decor and wall
   patterns to floors, ground and walls; the choice is saved with the scene and
   looks the same in the editor, on the TV, in GM run and for players (new
-  scenes start at Off, so existing maps keep their look). On a TV the scene has three presentations — an
+  scenes start at Off, so existing maps keep their look). Walls can have their
+  own thickness and a dashed style, which now show in the diorama as well as on
+  the flat map. Unsaved edits are kept in the browser tab and survive scene
+  schema upgrades; in the location overview **Link doors** creates mutual
+  transitions between neighbouring scenes with doors on their shared side
+  without touching manual ones, and the Scenes tab remembers browser
+  Back/Forward and scroll position across chapters, locations and scene views.
+  The GM previews and the run screen show live HP from linked character
+  sheets. On a TV the scene has three presentations — an
   isometric SVG diorama with extruded walls and token standees with HP/turn
   rings (default), a flat map and a 30° skew; the TV chooses manually, and the
   GM can push the view from the run screen at any time (`As on TV` returns

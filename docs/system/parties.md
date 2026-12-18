@@ -23,19 +23,19 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 40 files / 9 766 lines, `src/components/parties` 35
-files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
+`src/lib/parties` is 45 files / 11 080 lines, `src/components/parties` 81
+files / 21 971 lines, and `src/app/api/parties` 40 route files / 62 handlers.
 
 ## Current files
 
 | Domain | Files | Responsibility |
 | --- | --- | --- |
 | Record and store | [`store.ts`](../../src/lib/parties/store.ts), [`record.ts`](../../src/lib/parties/record.ts), [`types.ts`](../../src/lib/parties/types.ts), `limits.ts` | `party.json` read, normalise and write under locks; server record with uids; public types with member ids; limits and ids. |
-| Access | [`access.ts`](../../src/lib/parties/access.ts), [`http.ts`](../../src/lib/parties/http.ts), [`views.ts`](../../src/lib/parties/views.ts), `membership.ts` | Access matrix, the shared route wrapper, allowlisted views, leave/remove member. |
+| Access | [`access.ts`](../../src/lib/parties/access.ts), [`http.ts`](../../src/lib/parties/http.ts), [`if-match.ts`](../../src/lib/parties/if-match.ts), [`views.ts`](../../src/lib/parties/views.ts), `membership.ts` | Access matrix, the shared route wrapper, the shared `If-Match` expectation (`ExpectedRev` = one revision, `*` or a list; `revMatches`/`collapseExpectedRev`), allowlisted views, leave/remove member. |
 | Grants | `grants.ts`, `grant-revoke.ts`, `grant-presets.ts`, `grant-selection.ts`, `character-parties.ts`, `party-character.ts` | Owner grant list, revocation and presets, the sheet → tables list, sheet reads through a grant. |
 | Invites | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts` | Code format and HMAC, common and named invites, joining. |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts` | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope. |
-| Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`. |
+| Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter), [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts) (pure adjacent-door plan) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`; `layout-door-links.ts` plans one mutual portal pair per adjacent scene pair (D78). |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views | `roster.ts`, `table-tab.ts` | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system. |
 | Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
@@ -50,7 +50,7 @@ files / 7 488 lines, and `src/app/api/parties` 30 route files / 48 handlers.
   server-side.
 - `notes.json` (GM only), `shared.json` (handouts), `journal.json` (sessions),
   `invites.json` (named invites, v1), `scenes/<sceneId>.json` (one per scene,
-  schema 5).
+  schema 9).
 - Separate files keep one document autosave from rewriting members and grants;
   every file and document has its own revision. Deleted tables live in
   `data/.trash/parties/<id>-<timestamp>/` with a `meta.json`.
@@ -88,7 +88,14 @@ neighbours / the resized scene at the limit) and applies the layout together
 with the scene write (D72); inability to fit answers `resize_no_space`. All mutations run under
 `withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
 `scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
-list route returns `chapters`/`locations` together with the summaries.
+list route returns `chapters`/`locations` together with the summaries and takes
+`activeSceneId`/`scenesRev` from the same `getPartyLayoutSnapshot()` read as the
+layout, so `listPartyScenes` never reads the party twice (C-14c). The
+`If-Match` helper accepts a comma-separated list of quoted revisions for
+documents, scenes and the layout `scenesRev` exactly as for sheets and grants:
+the current revision must be in the list, an unquoted list is `400`, `*` must
+stand alone, a missing header is `428` and a mismatch is `409 rev_mismatch`
+(C-14b).
 
 Scene portals (v5+) are cross-file links inside one location: the scene parser
 checks their local shape, while the layout model/service verifies that the
@@ -108,6 +115,27 @@ location and placement calls) and the hooks/controllers under
 `src/components/scene/`; `scene-editor.tsx`, the library and the location
 overview contain no direct `fetch`.
 
+Two Scenes-tab helper groups live in `components/parties/` next to the screen
+that uses them. [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts)
+is the pure adjacent-door plan (D78): one mutual portal pair per neighbouring
+scene pair with doors on the shared side, manual/existing portals untouched,
+`already-linked`/`limit`/`no-door`/`no-match` skips, limit 20, idempotent;
+`door-links-control.tsx` and `door-links-dialog.tsx` read fresh GM records,
+show pairs and skips and apply pairs sequentially through the existing
+`saveScenePortals` queue (fresh `If-Match`, list refresh, partial-failure
+retry). [`scene-library-history.ts`](../../src/components/parties/scene-library-history.ts)
+owns the browser history/scroll rules of the tab (D79): the `dcsScenes` marker
+in `history.state` (role, depth, base, `scrollTop`) with Next.js/foreign
+fields preserved, push/replace decisions, overlay close (`history.back()` or
+`replaceState`), `main#main-content` scroll memory keyed by canonical URL and
+depth, `sceneView` resolution and `repairSceneLibraryHistory` after an RSC
+patch; [`scene-library-url.ts`](../../src/components/parties/scene-library-url.ts)
+reads/writes the URL (`chapter`, `location`, `locationView`, `sceneView`, with
+`tab`/`scene`/hash preserved) and
+[`use-scene-library-url.ts`](../../src/components/parties/use-scene-library-url.ts)
+orchestrates `pushState`/`popstate` without touching the editor, which stays
+outside history.
+
 ## Invariants
 
 - Every route starts with the session, then membership, then role or grant.
@@ -115,6 +143,15 @@ overview contain no direct `fetch`.
 - Grants belong to the sheet owner: the owner replaces their own list with
   `PUT /api/parties/[id]/grants` and `If-Match: <grantsRev>` (`428` without it,
   `409` on conflict); one active grant per member, 10 tables per sheet.
+- Every required `If-Match` in the system (documents, scenes, the layout
+  `scenesRev`, grants) accepts one quoted revision, `*` or a comma-separated
+  list of quoted revisions: the current revision must be in the list, `*` must
+  stand alone, an unquoted list is `400 invalid_if_match`, a missing header is
+  `428 if_match_required` and a mismatch is `409 rev_mismatch`; the comparison
+  runs under the same lock as a single tag (D80).
+- `listPartyScenes` reads the party once: layout and the fresh
+  `activeSceneId`/`scenesRev` come from one `getPartyLayoutSnapshot()`, so the
+  list cannot disagree with the layout after a concurrent write (C-14c).
 - Responses carry member ids, never uid: views and the display payload are
   allowlists over the server record, which keeps `ownerUid` and member uids.
 - A scene edit moves `scenesRev`, not the party `rev` (`keepRevision`);
@@ -128,6 +165,13 @@ overview contain no direct `fetch`.
   portal target must exist, differ from the scene and be in the same location,
   and scene rectangles in a location must not overlap. A broken reference fails
   closed (`409 broken_reference`).
+- The adjacent-door action only adds portals for neighbouring scenes with
+  doors on the shared side; it never overwrites, duplicates or removes an
+  existing portal, skips a pair that already has one in either direction, keeps
+  the 20-portal limit and is idempotent. The Scenes tab keeps the URL as the
+  single source: user transitions push one history record, normalization and
+  overlay replacement do not, `history.state` keeps Next.js and foreign fields,
+  and the editor stays out of history (D78/D79).
 - An invite is 8 Crockford characters (no I, L, O, U), stored only as
   HMAC-SHA256; the common code is derived from the party id, issue time and
   invite key, and only a code whose re-derivation matches the stored hash is
@@ -153,7 +197,7 @@ overview contain no direct `fetch`.
 
 - Pages: `src/app/tables/**` (list, wizard, table screen, sheet through a
   grant), `/archive` and the home dashboard.
-- API: `src/app/api/parties/**` — 30 route files, 48 thin handlers around
+- API: `src/app/api/parties/**` — 40 route files, 62 thin handlers around
   `store`, `grants`, `docs` and `scenes`.
 - Components: `src/components/parties/*` — dashboard, table sections, panels,
   scenes gallery/editor/viewer and display UI.
@@ -171,10 +215,20 @@ overview contain no direct `fetch`.
   `parties → display`, `parties → transfer` or deep-import edges, and the
   display payload builder is composed by the display system through the
   parties entry.
-- Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders) and
-  visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
+- Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders)
+  and visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
   the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
-  and layout.
+  and layout. The SCENE_WORKFLOW additions are covered by
+  `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (5),
+  `location-door-links-ui.test.ts` (5), `scene-library-url.test.ts` (24),
+  `scene-library-history.test.ts` (12), `tests/unit/api/party-if-match-lists.test.ts` (4)
+  and `tests/unit/parties-scenes-single-read.test.ts` (2), plus
+  `tests/unit/parties/location-map-overview.test.ts` for the button visibility.
+  The browser scenarios are `tests/visual/scene-door-links.spec.ts` +
+  `.tablet.spec.ts` (desktop 1 + tablet 1) and `tests/visual/scene-history.spec.ts`
+  (desktop 2 + phone 1), with `scene-door-links-helpers.ts` (357) and
+  `scene-history-helpers.ts` (368); the door-links button also re-shot three
+  overview baselines and added one dialog baseline.
 
 ## Known debt
 
@@ -182,9 +236,21 @@ overview contain no direct `fetch`.
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Scene UI moved out: the table keeps only the thin
-  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (481)
+  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (799)
   and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-  panel switcher (102); panels and controller live in `src/components/scene/`.
+  panel switcher (111); panels and controller live in `src/components/scene/`.
+  The door-links control/dialog and the Scenes history/URL helpers stay in
+  `components/parties/` because they belong to the location overview and the
+  tab shell; `layout-door-links.ts` is a pure helper in `src/lib/parties/`.
+- Door links are a one-shot helper, not a subscription: moving, resizing or
+  deleting a door leaves existing portals alone (the user removes stale ones).
+  If the second PATCH of a pair fails, the first portal stays (a one-way
+  portal); the error toast says that applied transitions remain and the retry
+  skips the pair as `already-linked` — the user has to add the reverse side or
+  delete the pair manually. `locations-overview` automatic layout drag is a
+  known timing flake under full-suite load (a retry passes). The shared
+  `ToastClose` button has no accessible name (pre-existing UI-kit a11y debt,
+  not introduced by the scene toasts; axe serious/critical checks pass).
 - The table screen has one data layer now: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
   primitive. The page is 328 lines and its sections live in

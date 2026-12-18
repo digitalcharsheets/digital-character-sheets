@@ -35,7 +35,139 @@ L/A/C curve core, a precise knife and Window over walls and fills, portable
 geometry and rendering, CSG/knife in world coordinates, portable 5.6, API
 1.13.0 and `data:upgrade` target 8 (D74c), and **scene v9** with procedural
 surface textures (Off/Soft/Strong) in flat, skew and the diorama, portable 5.7,
-API 1.14.0 and `data:upgrade` target 9 (D76).
+API 1.14.0 and `data:upgrade` target 9 (D76). **SCENE_WORKFLOW** (D77–D80)
+adds soft upgrade of scene drafts, adjacent door links, Scenes-tab history and
+scroll memory, live sheet HP in GM preview and GM run, wall thickness and
+dashed walls, and closes the E-14/E-15/E-16/R-17/C-13/C-14 audit debts;
+scene v9, API 1.14.0, portable 5.7 and `data:upgrade` target 9 did not change.
+
+### Added (D77)
+
+- **Unsaved scene drafts survive schema upgrades.** A scene draft kept in the
+  browser tab is restored even if it was saved under an older scene schema
+  (v5–v8): it is upgraded to v9 on restore, keeps its edits and PC links, and
+  takes the server scene's id, revision and timestamp. A draft based on a
+  different server revision, a broken or unsupported draft, or a draft from a
+  newer schema is not merged: the server scene stays untouched and the draft
+  is dropped with a clear toast. Restoring never saves by itself; deleting a
+  scene clears its draft. Drafts still live only in the browser tab and keep
+  their key and lifetime.
+- **Resize and knife end-to-end scenarios.** The resize of a scene in a
+  location (130×130 canvas → the scene grows to 24×8 → Save fits the canvas to
+  150×130 and moves the neighbour; list and overview update without reload;
+  F5 keeps it) and the knife on a round wall and a filled circle (Split →
+  smooth arcs; Window 2 cells → a C-shaped wall and two straight parts; Save
+  and F5 keep strict geometry) are covered on desktop and tablet, with three
+  new desktop baselines; the phone editor stays read-only.
+
+### Added (D78)
+
+- **Link doors between adjacent scenes.** The location overview has a **Link
+  doors** action: for each pair of neighbouring scenes with doors on their
+  shared side it creates one mutual pair of transitions at the door points,
+  after showing the pairs to create and the pairs it will skip. Existing and
+  manual transitions are never changed, duplicated or removed; non-adjacent
+  pairs are not touched; the 20-transition limit is respected; a second run
+  creates nothing. If a later save fails, the transitions already created
+  stay, the error says so and running the action again finishes the rest.
+  Transitions remain GM-only and never reach the TV or players.
+
+### Added (D79)
+
+- **Scenes tab: history, scroll memory and scene view.** Browser Back and
+  Forward walk the layers the GM opened (chapter → location overview →
+  location viewer → scene viewer); the scroll position of the library and the
+  overview comes back after Back, a new transition starts at the top, and F5
+  restores the layer from the URL. The scene viewer is addressable as
+  `sceneView=sc_…`; `tab`, other parameters and the hash are preserved, and
+  the scene editor stays outside browser history (`scene=` still opens it once
+  and is removed from the URL). An in-app close does not leave duplicate
+  history records.
+
+### Added (D80)
+
+- **Live sheet HP in GM preview and GM run.** In the GM's scene previews
+  (gallery cards, location map, overview rows, location viewer composite) and
+  on the run screen, a token linked to a character sheet shows the sheet's
+  current/max health; if the sheet is unavailable it falls back to manual
+  vitals, and unlinked tokens keep their manual HP. The TV and players keep
+  their existing HP path, the editor and the full-screen scene viewer keep
+  manual HP, nothing is written into the scene or payload, and no new request
+  is made (the roster is already loaded).
+- **Wall thickness and dashed walls in the diorama and flat map.** A wall's
+  stroke width now sets its thickness in the diorama as well as the flat map
+  for polylines, open arcs and paths (0.1–2 cells, default 0.24; closed
+  rect/ellipse/polygon/closed-arc walls stay at 0.24 because the scene schema
+  does not store a width for them). The **Dash** switch on a wall now draws
+  dashed visible edges in the diorama, with the same dash rhythm as the flat
+  map and respecting cutaway, ghost, focus aura and surface textures; without
+  dash the picture is unchanged. A dense scene with dashed walls costs more
+  to draw (see the measurements in the docs).
+
+### Fixed (D80)
+
+- **Rapid active-scene switches no longer jump back.** Clicking scenes in
+  quick succession keeps the last choice: only one active-scene request runs
+  at a time, intermediate choices are skipped, the latest answer updates the
+  revision, and an error rolls the highlight back to the last confirmed scene
+  rather than to a stale one.
+- **A stuck save no longer holds Done/Esc forever.** Waiting for a save is
+  limited to 12 seconds; on timeout the editor stays open, the draft is kept,
+  a toast says saving is taking longer, and the request is neither cancelled
+  nor duplicated — a late success or error is handled normally.
+- **Space and Escape no longer fight the editor controls.** Space pans the map
+  only when the focus is on the map (or the page body with no open menu or
+  dialog); fields, buttons, links and menus keep Space. On a tablet Escape
+  closes the properties panel first, then drops the Hand tool, then leaves the
+  editor; open menus and inline editors keep priority.
+- **The scene viewer keeps focus when its parent re-renders.** A new close
+  callback reference no longer restarts the viewer's focus trap, overflow lock
+  or Escape handling; Escape always calls the latest callback and focus
+  returns to the card.
+- **Clicking a hole edge selects the polygon.** The tolerance of polygon
+  hit-testing now includes the hole rings: a click on a hole edge or vertex
+  selects the polygon, while a click deep inside the hole passes through to
+  the figure below; outer edges and polylines behave as before.
+- **Documents and scenes accept `If-Match` lists.** `If-Match` with a
+  comma-separated list of quoted revisions (`"1", "2"`) now works for
+  documents, scenes and the layout revision as it already did for sheets and
+  grants: the write proceeds when the current revision is in the list, a
+  mismatch answers `409 rev_mismatch`, an unquoted list is `400`, `*` must
+  stand alone and a missing header is still `428`.
+
+### Changed (D80)
+
+- **OpenAPI and docs describe the scene fields as they are.** `manualVitals`
+  (integers, current 0–9999, max 1–9999, current ≤ max, unlinked token with
+  `showHp`), polygon `holes` (up to 64 rings of 3–64 snapped points,
+  evenodd) and `width` (0.1–2, default 0.24; polyline, open arc and any path
+  only) are documented in the OpenAPI schema and in
+  [api.md](docs/api.md) and [data-storage.md](docs/data-storage.md); API 1.14.0
+  did not change. The list `If-Match` rule is documented in
+  [api.md](docs/api.md) and [data-storage.md](docs/data-storage.md).
+- **Frozen v5 converter limitation recorded.** The offline `data:upgrade`
+  v5 converter accepts every finite coordinate as “snapped”, so fractional
+  legacy coordinates are copied into the v9 file unchanged; the runtime reads
+  such files leniently and strict PATCH rejects new off-grid values. The
+  converter is unchanged, the limitation is in
+  [data-storage.md](docs/data-storage.md), and a characterization test pins
+  it.
+- **One party read for the scene list.** `listPartyScenes` takes the fresh
+  active scene and scene revision from the same party read as the layout, so
+  the list cannot disagree with the layout after a concurrent write.
+- **Dead code and dictionary cleanup.** The unused `scenes.zoomReset` and
+  `scenes.zoomResetTitle` keys were removed (2 109 keys per dictionary, hashes
+  updated) and the `test-only` export cap was lowered from 180 to the actual
+  178.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [parties.md](docs/system/parties.md), [display.md](docs/system/display.md),
+  [transfer.md](docs/system/transfer.md), [parties.md](docs/parties.md),
+  [testing.md](docs/testing.md), [data-storage.md](docs/data-storage.md),
+  [api.md](docs/api.md), [deployment.md](docs/deployment.md),
+  [development.md](docs/development.md), [ADR 0009](docs/adr/0009-scene-system.md)
+  (amendments 18–21), [ADR 0013](docs/adr/0013-data-baseline.md),
+  [decisions.md](docs/decisions.md) (D77–D80) and the README describe the new
+  behaviour.
 
 ### Added (D76)
 

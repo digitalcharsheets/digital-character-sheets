@@ -203,6 +203,17 @@ party types through the client-safe `@/lib/parties/shared` entry.
 
 ## Known debt
 
+- SCENE_WORKFLOW (D77–D80) did not change the portable envelope or the
+  baseline: export is still 5.7, scene 9, API 1.14.0 and `data:upgrade`
+  target 9. Token `manualVitals`, polygon `holes` and `width` already travel
+  as ordinary v9 scene fields (C-14a only documented them in OpenAPI and
+  `docs/api.md`); R-10's live sheet HP is read from the roster on the client
+  and is never stored in a scene or exported, R-11 is render-only, drafts
+  (D77) and Scenes-tab history (D79) are browser-local, and door links (D78)
+  write ordinary `portals`. The frozen v5 `data:upgrade` converter's
+  off-grid pass-through (C-13) is described in
+  [data-storage.md](../data-storage.md); an export written after such an
+  upgrade keeps the fractional coordinates until the user edits the scene.
 - `import-layout` reads a 5.5 (v7) scene strictly: old 5.5 forms are already
   snapped by `import-geometry`, so a hand-edited 5.5 export with off-grid local
   geometry is not softened; a lenient 5.5 read would be a separate option. A

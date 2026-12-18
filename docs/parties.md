@@ -66,9 +66,27 @@ the card’s **Open location** button opens the **location overview**. The viewe
 shows the location's portals read-only, and at zoom >1 the map can be panned by
 dragging anywhere, including over scene tiles (a short click still opens the
 scene); the selected chapter, overview and viewer survive a reload through URL
-parameters (D72). In the
-overview, **Show** (or a click) makes a scene active on the existing table
-display. The overview has a «Lay out
+parameters (D72), and the scene viewer is addressable as `sceneView=sc_…`
+(D79). Browser **Back** and **Forward** walk the Scenes layers in order
+(chapter → location overview → location viewer → scene viewer); the scroll
+position of the library and the overview comes back after Back, a new
+transition starts at the top, and F5 restores the layer from the URL. The
+scene editor is not part of this history: «Готово»/Esc close it and return to
+the gallery, and `?tab=scenes&scene=sc_…` still opens the editor once and
+clears the parameter; `tab`, foreign URL parameters and the hash are kept, and
+an in-app close of an overlay does not leave duplicate history records.
+In the overview, **Show** (or a click) makes a scene active on the existing
+table display, and **Link doors** (D78) connects neighbouring scenes: for
+every pair of adjacent scenes (touching or at most one cell apart with an
+overlap on the other side) that have doors on their shared side, one mutual
+pair of transitions is created at the door points. The dialog lists the pairs
+to create and the skipped pairs (already linked, no doors, doors do not line
+up, or the 20-transition limit); existing and manual transitions are never
+changed, duplicated or removed, non-adjacent pairs are left alone, and a
+second run creates nothing. Applying goes through the ordinary scene save
+queue; if a later PATCH fails, the already created transitions stay, the error
+says so, and running the action again finishes the remaining pairs.
+The overview has a «Lay out
 scenes» mode with zoom/pan, a cell grid, edge snaps to neighbours and the
 canvas, collision highlighting, guides, X/Y fields and automatic row/column/grid
 packing. Overlaps and scenes that leave the canvas (`scene_out_of_canvas`) are
@@ -123,7 +141,12 @@ cell snapping, visibility, `showHp`, HP/manual vitals, position and the scene's
 initiative tracker. `Add player` puts a PC token from the roster (or selects
 the existing one), enemies/NPCs are only manipulated. Changes are autosaved to
 the same `SceneRecord` with `If-Match`, with undo/redo and the usual conflict
-dialog; there is no Save button. The run screen lists the location's scenes,
+dialog; there is no Save button. For a token linked to a character sheet the
+run screen and the GM previews (gallery cards, location map, overview rows)
+show the sheet's live current/max health, falling back to manual vitals when
+the sheet is unavailable; the TV and players keep their own allowlist HP. On
+the TV the diorama and the flat map honour a wall's stroke width (thickness)
+and dashed style as set in the editor. The run screen lists the location's scenes,
 shows TV status, links to the editor for the current scene and back to the
 table; on a phone it is read-only. Scenes can contain **transitions**
 (`ScenePortal`: target scene in the same location, cell point, optional label).
@@ -143,11 +166,29 @@ touch targets; a phone still only gets the gallery and the read-only viewer.
 The editor header carries the save state, undo/redo, Save and Done, and the
 right panel has three tabs:
 **Properties** (the selected shape or token), **Scene** (name, grid, background,
-player visibility, transitions, and the display link; shared grid/background of
-a scene in a location is read-only and owned by the location) and **Turns**
-(initiative). Closing the editor via Done or `Esc` saves a dirty draft first
+surface texture, player visibility and transitions; the display link lives in
+the Scenes library, and the shared grid/background of a scene in a location is
+read-only and owned by the location) and **Turns** (initiative). Closing the editor via Done or `Esc` saves a dirty draft first
 (conflict/error keeps the editor open) and returns to the gallery. Phone and
 archived tables stay read-only.
+
+Unsaved changes also survive leaving the scene and reloading the tab: the
+editor keeps a per-scene draft in the browser tab, upgrades a draft saved under
+an older scene schema (v5–v8) to the current one when it can, and merges it
+only when it is based on the same server revision and the same scene —
+otherwise the draft is dropped with a clear toast and the server scene is not
+touched. Restoring a draft does not save it by itself. A save that takes longer
+than 12 seconds does not hold Done/Esc forever: the editor stays open, the
+draft is kept and a toast says that saving is taking longer. Quick switches of
+the active scene follow the last click (a late answer cannot jump the highlight
+back), Space turns the map into the Hand tool only when the focus is on the map
+(as opposed to a field, button or menu), and Escape closes the tablet
+properties panel first, then releases the Hand tool, then leaves the editor.
+The shape properties offer **Dash**, **Dash spacing** and **Stroke width** where
+the model allows them; with the diorama renderer the stroke width sets the
+thickness of walls (polylines, open arcs and paths, 0.1–2, default 0.24), and a
+dashed wall shows dashed visible edges in the diorama as well as in the flat
+map.
 
 Inside the editor, dragging on empty space draws a selection marquee that
 picks up shapes and tokens together; Shift-click toggles a single object. The

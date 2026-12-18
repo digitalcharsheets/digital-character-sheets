@@ -634,11 +634,17 @@ a `label` point) and up to 64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional
 `memberId`/`characterId`, visibility, `showHp`, optional `manualVitals`
 `{ current, max }` — integers with `current` 0–9999, `max` 1–9999 and
 `current <= max`, used as the HP band for an unlinked token with `showHp` and
-never over a linked sheet — and `opacity`), plus optional polygon `holes`
+never over a linked sheet — and `opacity`); a linked sheet's HP is never
+written into the scene file — the GM previews and GM-RUN read it live from the
+roster (R-10), and the display/player payload still computes it server-side.
+The scene also carries optional polygon `holes`
 (up to 64 inner rings of 3–64 snapped points, rendered with evenodd; allowed on
 `polygon` only) for merged/subtracted shapes. `width` (0.1–2 cells, default
 0.24) is accepted on `polyline`, open `arc` and any `path`; `rect`, `ellipse`,
-`polygon` and closed `arc` reject it. Array order is the z-order. `arc`
+`polygon` and closed `arc` reject it. The renderer uses `width` as wall
+thickness in flat and diorama and `dash`/`dashSpacing` as the dashed pattern
+(including visible diorama wall edges, R-11); the schema is unchanged, so the
+other wall kinds keep the 0.24 thickness. Array order is the z-order. `arc`
 is a parametric elliptical arc (`cx`, `cy`, `rx`, `ry`, `start`/`end` angles in
 degrees, `closed`) and `path` is one or more contours of L/C/A segments with
 `fillRule: "evenodd"`; both carry exact (off-grid) geometry, while the other
@@ -660,12 +666,16 @@ scene’s turn tracker with a 600-point budget that also covers `holes`
 counted). A scene has at most one parent: `chapterId` (a single scene in a
 chapter) or `locationId` (a scene in a location; the chapter is inherited
 through the location); both absent means no parent. The old `folder` string is
-gone. A location scene may carry optional `portals` (v5+, D60), and a
-shape/label may carry `groupId`: `{ id: 'po_…', targetSceneId: 'sc_…', x, y,
-label? }`, at most 20 per scene, the point on the 0.5 grid inside the scene,
-`label` 1–80 trimmed, the target another scene of the same location and never
-the scene itself. A portal is a GM-only object: it never enters the display
-payload, the player allowlist or the scene summary. `texture` (v9+, D76) is a
+gone. A shape/label may carry `groupId` (`grp_` + 10 Crockford characters; flat
+groups, D70), and a location scene may carry optional `portals` (v5+, D60):
+`{ id: 'po_…', targetSceneId: 'sc_…', x, y, label? }`, at most 20 per scene,
+the point on the 0.5 grid inside the scene, `label` 1–80 trimmed, the target
+another scene of the same location and never the scene itself. The adjacent
+door helper (D78) only appends ordinary portals through the scene PATCH; it
+stores no “automatic” flag, so manual and auto-created portals are
+indistinguishable in the file and existing portals are never rewritten. A
+portal is a GM-only object: it never enters the display payload, the player
+allowlist or the scene summary. `texture` (v9+, D76) is a
 scene property and is forwarded to the GM view, the scene summaries, the
 players’ Scenes tab and the public display payload (and its `ETag`), never
 widening the allowlist; new scenes and migrated or imported old scenes get

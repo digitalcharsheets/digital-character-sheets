@@ -5,7 +5,7 @@ description: "ADR: the data baseline versions, export 5.7, location canvas, the 
 
 # ADR 0013: data baseline, export 5.7 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9)
+- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D80: baseline unchanged)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -433,6 +433,48 @@ old fields, personal data and guessing rules alive.
   backup; an older importer also cannot restore a 5.7 file (a 5.7 envelope is
   a newer minor → `unsupported_version`; a v9 scene is refused by its strict
   PATCH), so re-export with the newer build instead of downgrading.
+
+
+### Update after 0.56: SCENE_WORKFLOW (D77–D80) — no baseline change
+
+- **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
+  SCENE_WORKFLOW adds no file field, envelope version, API minor or migration
+  step, so the startup preflight, the offline upgrade and the export/import
+  rules above apply unchanged; no operator action beyond the existing 0.56
+  upgrade is required.
+- **Drafts (D77) are browser-local.** The soft upgrade of a scene draft from
+  v5–v8 to v9 runs on the client through the existing lazy upgrade chain
+  (`upgradeSceneV5..V8`) plus a strict v9 parse; it never rewrites a file and
+  never sends a PATCH. Server data still requires the baseline v9.
+- **C-13 leaves the frozen v5 converter as it is.** The offline converter's
+  snap check accepts every finite value, so fractional legacy coordinates of
+  a v5 scene are copied into the v9 file as they are; the runtime reads such
+  files leniently (`normalizeSceneRecord` with `lenientGeometry`), strict
+  PATCH rejects off-grid values and keeps unchanged legacy values through the
+  allowance. `data:upgrade` still targets 9, and the characterization test
+  (`data-upgrade-scenes-v5-rounding`) pins the behaviour rather than changing
+  the migration.
+- **C-14a/C-14b change documentation and request acceptance, not the format.**
+  OpenAPI and the docs now describe `manualVitals`, `holes` and `width` as the
+  v9 parser has always accepted them; `If-Match` lists for documents, scenes
+  and the layout `scenesRev` follow the same “current revision is in the
+  list” rule as sheets and grants, without new headers, error codes or an API
+  bump. C-14c (one party read in `listPartyScenes`) and C-14d (hole-edge
+  hit-testing) are service/UI behaviour only.
+- **R-10 adds no stored or payload data.** Live sheet HP is read on the client
+  from the existing roster/sheet summary (`/characters`) and shown in GM
+  previews and GM-RUN; the scene keeps only `manualVitals` for unlinked
+  tokens, the display/player allowlist and their `ETag` are unchanged, and
+  exports never gain an HP snapshot.
+- **R-11 renders existing fields.** `width`, `dash` and `dashSpacing` already
+  round-trip as scene fields in v9 and portable 5.7; the change is in flat/
+  diorama rendering only. `rect`, `ellipse`, `polygon` and closed `arc` still
+  cannot carry `width` under the v9 schema, so their wall thickness stays
+  0.24.
+- **D78/D79 touch no files.** Door links create ordinary v5 portals through
+  the existing PATCH path (`portals`), and the Scenes-tab history/scroll lives
+  in the browser's `history.state`; neither changes the data baseline. Rollback
+  advice is therefore unchanged from the scene v9 section above.
 
 
 ## Consequences

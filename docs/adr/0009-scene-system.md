@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76)
+- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -365,6 +365,195 @@ either source, or the display contract leaks back into the table.
     `scene-svg-texture.test.ts` 398/400; `texturePatterns` `prefix` is unused;
     a flat map declares a `-tex-wall` hatch even with no closed walls.
 
+
+18. **Soft upgrade of scene drafts and end-to-end resize/knife scenarios
+    (amendment, D77).** An unsaved scene draft lives in `sessionStorage`
+    under `dcs:scene-draft:{partyId}:{sceneId}` and may have been written
+    under any schema the browser has seen (v5–v8). Why upgrade instead of
+    dropping or merging blindly: the upgrade chain v5→v9 already exists in
+    `@/lib/scene`, and dropping a draft loses the author's unsaved edits,
+    while merging across a changed server revision would silently overwrite
+    someone else's save. The store now returns the raw parsed JSON (a corrupt
+    record is a status, not an exception); `scene-draft-upgrade.ts` classifies
+    the version and restores v5–v8 through `upgradeSceneV5..V8` plus a strict
+    v9 parse with `lenientGeometry` (legacy off-grid geometry is preserved
+    without a snap, `matrix`/world/limits stay strict, `memberId` PC links
+    are kept), while a v9 draft is parsed strictly and v<5 or v>9 is not
+    applied. A draft is merged only when its id matches the server scene and
+    its `rev` equals the server `rev`: `applyScene` takes the draft's edits
+    with the server `id/rev/updatedAt`, raises `dirty` and shows
+    `draftRestored`. A different rev resets the draft with `draftOutdated`,
+    a future draft with `draftUnsupported`, an unsupported or corrupt one
+    with `draftInvalid`; the server scene is unchanged, no PATCH is sent and
+    the draft is dropped. Restoring never sends a PATCH by itself: the
+    ordinary autosave/Save contract (and its 409 dialog) follows. Deleting a
+    scene clears its draft; the key and sessionStorage lifetime do not
+    change. End to end, the desktop and tablet Playwright scenarios cover the
+    location-scene resize (130×130 canvas, A 4×4 at (126,0), B 4×4 at
+    (126,4); A resized to 24×8; Save fits the canvas to 150×130 and shifts B
+    to (122,4); list/overview refresh without F5; F5 keeps it) and the knife
+    on a round wall and a filled circle
+    (Split → four smooth arcs; Window 2 cells → a C-arc and two open
+    polyline parts; Save/F5 strict; no-op toast on a miss), each with
+    matching fixtures and three new desktop baselines; the mobile editor
+    stays read-only. Known limits: a draft is a browser-local safety net, not
+    a server document; a draft from another revision is dropped rather than
+    merged, and a strict PATCH may still reject a legacy-geometry draft with
+    the ordinary save error while the draft stays in sessionStorage.
+
+19. **Adjacent door links in a location overview (amendment, D78).** The GM
+    gets an explicit **Link doors** action in the location overview that
+    creates one mutual pair of portals for each neighbouring pair of scenes
+    that have doors on their shared side. Why an explicit one-shot action
+    instead of linking on save: automatic writes on every save would surprise
+    the author, race with editing and risk overwriting or duplicating manual
+    portals; the overview is the one screen that sees neighbouring scenes and
+    their shared border at once. Neighbours are placement rectangles of one
+    location that touch or are at most one cell apart on one axis and overlap
+    on the other; a door is any `role: 'door'` primitive (matrix-aware
+    bounds) within one cell of the shared side and inside the overlap. The
+    nearest pair within one cell along the side wins (each door once, ties by
+    the smaller coordinate); portals sit at the door points (`clampScenePoint`,
+    snapped to 0.5, no label, fresh `po_` ids). A pair is skipped when any
+    portal already connects the scenes in either direction (`already-linked`),
+    when a scene has no room under `portalsPerScene = 20` (`limit`), or when
+    doors are missing or do not line up (`no-door`/`no-match`); only adjacent
+    pairs are reported. Manual and existing portals are never overwritten,
+    duplicated or removed, non-adjacent pairs are not candidates, and a
+    repeat creates nothing. The dialog lists pairs and skips; applying goes
+    sequentially through `saveScenePortals` (queue, fresh `If-Match`,
+    refreshed list, current portals tracked in a map) with immediate arrows,
+    a `doorLinksDone` toast or `doorLinksNothing` notice, and a `layout-error`
+    with `doorLinksFailed`/`doorLinksPartial` on failure: applied PATCHes are
+    atomic and stay, a retry recomputes the plan and finishes the rest. The
+    helper is not a subscription: moving, resizing or deleting a door does not
+    update or remove existing portals — they remain explicit objects, and the
+    user deletes stale ones. A failure of the second PATCH can leave a
+    one-way portal; the repeat skips that pair as `already-linked`. Portals
+    remain GM-only (never in the display/player payload, TV or player viewer).
+    Scene schema, API and portable do not change; 17 i18n keys were added in
+    both locales.
+
+20. **Scenes-tab history, scroll memory and `sceneView` (amendment, D79).**
+    The URL remains the single source of the Scenes tab state, now including
+    `sceneView=sc_…` for the read-only scene viewer (the one-shot `scene=`
+    editor deep link keeps its meaning; `tab`, `scene`, foreign parameters
+    and hash are preserved). Why browser history and `history.state` instead
+    of an in-memory router: Back/Forward should walk the layers the GM
+    actually opened (chapter → overview → location view → scene view), F5
+    should restore the layer from the URL, and a new transition should start
+    at the top. User transitions push a record whose `history.state` carries
+    a `dcsScenes` marker (`v: 1`, role, `depth`, `base`, `scrollTop`) spread
+    over the existing state so Next.js and foreign fields survive;
+    normalization and overlay replacement use `replaceState` without a new
+    step or depth change. `popstate` restores the layer and the scroll;
+    closing an overlay from the UI calls `history.back()` when the previous
+    record is ours and `replaceState` on a deep link; going from a scene view
+    to the editor returns to the page under the overlays. The scroll
+    container is `main#main-content` (not `window`), remembered in memory by
+    canonical URL plus depth and in `history.state`, resolved memory → marker
+    of the same depth → 0; a new transition resets to the top after two frames
+    so lazy previews mount first. `repairSceneLibraryHistory` restores the
+    marker and canonical URL when Next's RSC patch replaces `history.state`.
+    The editor stays out of history; a deep link with
+    `locationView`/`sceneView` is one record. Known limits: F5 scroll
+    restoration is best-effort (from `history.state`; memory belongs to the
+    tab), other tabs and the editor are not part of this history, and the
+    existing `use-table-page` popstate handling for `tab` is untouched.
+
+21. **Audit debts, live sheet HP and wall width/dash (amendment, D80).** This
+    amendment closes E-14/E-15/E-16/R-17/C-13/C-14 and implements R-10/R-11
+    without a schema, API or portable bump. **E-14:** active-scene switching
+    is desired-state (`use-scene-active-scene.ts`): one `PUT /active-scene`
+    in flight, later clicks only move the desired target (intermediate
+    targets are not sent), the last choice wins, the optimistic highlight
+    follows it, `activeSceneId`/`scenesRev` come from the current response, a
+    stale error is ignored, the current target's error rolls back to the last
+    confirmed scene, and unmount ignores late replies. Why: without
+    serialization an older response or error could revert the highlight to a
+    scene the GM had already left. **E-15:** `SCENE_SAVE_WAIT_TIMEOUT_MS =
+    12_000` caps `waitForSaveToSettle` on both Done paths; on timeout the
+    editor stays open, `scenes.saveTimeout` is toasted, the draft is written
+    to sessionStorage, the PATCH is neither cancelled nor duplicated, and a
+    late result is handled normally. Why: a stuck request must not hold
+    Done/Esc forever, but cancelling the write or losing the draft would be
+    worse. **E-16:** Space pan works only with focus on `body` (no open
+    menu/dialog) or the canvas and its non-interactive descendants, so fields,
+    buttons, links, menus, listboxes, the context menu and dialogs keep Space;
+    keyup clears the state even when disabled. On a tablet Escape closes the
+    properties panel first, then drops the hand, then leaves the editor
+    (menus/alertdialog/inline editors first). The old “graph context menu”
+    question was re-checked: the menu model is already `'empty' | 'selection'`,
+    so no code change was needed. **R-17:** `SceneViewer` keeps `onClose` in a
+    ref and its focus/overflow/trap/Escape effect runs once per mount, so a
+    new parent callback reference does not restart focus handling; Escape
+    calls the latest callback; `scene-editor.tsx` stabilizes `closeViewer`
+    with `useCallback`. **C-13:** the frozen v5 `data:upgrade` converter's
+    snap check is true for every finite value (rounded `Number.isInteger`), so
+    fractional legacy coordinates are copied to v9 unchanged; the runtime
+    reads such files leniently (`normalizeSceneRecord` with
+    `lenientGeometry`), strict PATCH rejects off-grid values and keeps
+    unchanged legacy values through the allowance. The converter is frozen for
+    compatibility and unchanged; a characterization test pins this. **C-14a:**
+    OpenAPI and `docs/api.md`/`data-storage.md` describe the fields as they
+    are: `manualVitals` integers (`current` 0–9999, `max` 1–9999,
+    `current <= max`; unlinked token with `showHp`; a sheet wins); polygon
+    `holes` (up to 64 rings of 3–64 snapped points, evenodd, `polygon` only);
+    `width` 0.1–2 (default 0.24) on `polyline`, open `arc` and any `path`
+    only (`rect`/`ellipse`/`polygon`/closed `arc` reject it). API 1.14.0 is
+    unchanged; only the OpenAPI equivalence hash moves. **C-14b:**
+    `If-Match` accepts a comma-separated list of quoted revisions for
+    documents (`notes`/`shared`/`journal`), scenes and the layout `scenesRev`
+    as it already did for sheets and grants: the write proceeds when the
+    current revision is in the list, otherwise `409 rev_mismatch`; an
+    unquoted list (`"1, 2"`) is `400`, `*` must stand alone, a missing header
+    stays `428`, and comparison happens under the same lock. The shared
+    `ExpectedRev`/`revMatches`/`collapseExpectedRev` live in `if-match.ts`;
+    the layout wrapper collapses a list to the current `scenesRev` before the
+    lock. **C-14c:** `getPartyLayoutSnapshot()` returns `{party, layout}` from
+    one `readPartyRecord`; `listPartyScenes` takes `activeSceneId`/`scenesRev`
+    from it and no longer reads the party twice, so the list can never
+    disagree with the layout after a race. **C-14d:** `ops/hit-test.ts` takes
+    polygon hit-testing out of `ops/edit.ts` (1 176 → 1 156) and tests
+    tolerance against the outer ring and every hole ring: a click on a hole
+    edge or vertex selects the polygon, a click deep inside a hole passes
+    through to the figure below, outer edges and polylines behave as before;
+    `path`/CSG hits already used evenodd. **R-10:** GM previews (`ScenePreview`
+    in the gallery, location map, overview rows and location viewer composite)
+    and GM-RUN show live HP of a linked sheet. The existing roster summary
+    vitals (health vital by `healthVitalId`) become a `SceneMemberVitals` map;
+    the provider sits beside `SceneMemberColorsProvider` and in GM-RUN, and
+    `toRenderModelFromRecord(scene, memberColors?, memberVitals?)` uses it for
+    a `showHp` token with `characterId`, falling back to `manualVitals` when
+    the sheet or value is unavailable; unlinked tokens keep manual HP, hidden
+    tokens are unchanged, no provider means the old behaviour, and the editor
+    canvas, TV and player allowlist adapter are untouched. GM-RUN's run
+    canvas, read-only list and token panel use `runTokenHp` (sheet HP for a
+    linked `showHp` token, manual fallback); there are no new requests (the
+    roster already exists) and no snapshot in the scene or payload. Known
+    caveat: two tokens linked to one sheet (`characterId` is the key) show
+    the same HP, which in the GM preview can be a linked NPC next to its PC.
+    **R-11:** `wallWidthCells` gives `width` 0.1–2 (default 0.24) to wall
+    thickness in both flat and diorama for the shapes whose v9 schema allows
+    `width` — `polyline`, open `arc`, any `path` including closed and CSG
+    paths; `rect`/`ellipse`/`polygon`/closed `arc` stay at 0.24 (the schema
+    rejects `width` there), and a `matrix` never scales it. The default
+    keeps the previous look. `dash: true` on a wall draws dashed visible edges
+    in the diorama (top and front faces from `wallFaces`, shared edges
+    deduplicated, canonical direction) as one `<path data-wall-dash>` inside
+    the wall group, coloured from `wallEdge` and using the same
+    `wallDashArray` rhythm as flat (`dashSpacing` × stroke width, default 2;
+    `dashSpacing` only with `dash: true`); without `dash` the markup is
+    byte-identical. D67–D69 cutaway/ghost/aura, v9 textures, CSG/knife and
+    wall stacking are preserved. A dense 240-shape/40-wall scene measured
+    plain ≈97–205 ms → dashed ≈111–270 ms with 539→823 KB markup. Verified by
+    the R-10/R-11 unit suites, the `scene-walls` visual scenario (two tests,
+    four new baselines) and the 19 re-shot GM-preview/GM-RUN baselines. Known
+    limits: `width` on closed non-path walls is impossible without a schema
+    change; the dashed edges add markup and cost on dense scenes; a linked
+    NPC shares its sheet's HP; the 12-second deadline, frozen v5 converter
+    and the R-11 width scope stay documented. R-14/R-16 remain in
+    `SCENE_ADVANCED`.
 
 ## Consequences
 
