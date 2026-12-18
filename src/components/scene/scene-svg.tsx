@@ -7,9 +7,12 @@ import {
   declutterLabels,
   decomposeSceneMatrix,
   DEFAULT_OCCLUSION_MODE,
+  fitFrameKey,
   fitLabelAnchor,
   fitLabelCenterX,
   fitLabelCenterY,
+  fitViewBox,
+  flatContentBounds,
   LABEL_EDGE_PAD,
   labelTransformValue,
   primitiveBounds,
@@ -18,12 +21,17 @@ import {
   SCENE_CELL_PX,
   SCENE_PALETTE,
   SKEW_MATRIX,
+  skewContentBounds,
   skewViewBox,
   textureBaseFillUrl,
+  unionFitBounds,
+  viewBoxToFrame,
   type LabelCandidate,
   type LabelPlacement,
   type LabelTransformParts,
+  type OcclusionFrame,
   type OcclusionMode,
+  type SceneFitMode,
   type SceneRenderModel,
   type SceneRenderToken,
 } from '@/lib/scene';
@@ -36,6 +44,7 @@ import {
   SceneTransformOverlay,
   type SceneTransformOverlaySpec,
 } from './scene-transform-overlay';
+import { useSceneFitFrame } from './use-fit-view';
 
 /**
  * ─── LANDMARK: SCENE SVG ──────────────────────────────────────────────────
@@ -111,6 +120,15 @@ export interface SceneSvgProps {
    * Не влияет на плоский/скос-рендер, если не передан.
    */
   cropViewBox?: string;
+  /**
+   * Режим кадра: `grid` (дефолт) — прежний полный viewBox; `content` —
+   * авто-кадр по занятому месту (фигуры/подписи/токены + маржа). Гибрид:
+   * статика задаёт базу, токены расширяют кадр и не сжимают его до смены
+   * сцены/статики.
+   */
+  fit?: SceneFitMode;
+  /** Аспект контейнера для вписывания кадра (ТВ — 4/3); без него — по контенту. */
+  fitAspect?: number;
   className?: string;
 }
 
@@ -143,15 +161,22 @@ function buildFlatLabels({
   scene,
   orderedTokens,
   focusedTokenIds,
-  frameWidth,
-  frameHeight,
+  frame,
 }: {
   scene: SceneRenderModel;
   orderedTokens: SceneRenderToken[];
   focusedTokenIds: readonly string[];
-  frameWidth: number;
-  frameHeight: number;
+  /**
+   * Кадр подписей в мировых пикселях. У полной сетки это `0…width/height`
+   * (прежние расчёты байт-в-байт), у авто-кадра — новый viewBox или плоский
+   * кадр контента для скоса: подписи прижимаются и разводятся внутри него, а
+   * не внутри старой сетки, иначе уехали бы за край кадра.
+   */
+  frame: OcclusionFrame;
 }): FlatLabelEntry[] {
+  const { minX, minY, maxX, maxY } = frame;
+  const frameWidth = maxX - minX;
+  const frameHeight = maxY - minY;
   const focused = new Set(focusedTokenIds);
   const bases: FlatLabelBase[] = [];
   for (const primitive of scene.primitives) {
@@ -166,15 +191,27 @@ function buildFlatLabels({
         // transform; наклон глифов и отражение не переносятся.
         const anchor = applyMatrix(matrix, primitive);
         const bounds = primitiveWorldBounds(primitive);
-        const placed = fitLabelAnchor(bounds, anchor, frameWidth, frameHeight);
+        // Прижатие считается в локальных координатах кадра (0…frameWidth),
+        // поэтому мировой AABB и якорь сдвигаются на начало кадра.
+        const placed = fitLabelAnchor(
+          {
+            x: bounds.x - minX / CELL,
+            y: bounds.y - minY / CELL,
+            w: bounds.w,
+            h: bounds.h,
+          },
+          { x: anchor.x - minX / CELL, y: anchor.y - minY / CELL },
+          frameWidth,
+          frameHeight,
+        );
         const parts = decomposeSceneMatrix(matrix);
         const scaleY = Math.abs(parts.scaleY);
         bases.push({
           candidate: {
             key: `label-${primitive.id}`,
             text: primitive.text,
-            x: placed.x * CELL,
-            y: placed.y * CELL,
+            x: placed.x * CELL + minX,
+            y: placed.y * CELL + minY,
             fontSize: roundLabelMetric(fontSize * scaleY),
             letterSpacing: roundLabelMetric(letterSpacing * scaleY),
             boxWidth: bounds.w * CELL,
@@ -199,14 +236,18 @@ function buildFlatLabels({
         candidate: {
           key: `label-${primitive.id}`,
           text: primitive.text,
-          x: fitLabelCenterX(
-            primitive.x * CELL,
-            frameWidth,
-            primitive.text,
-            fontSize,
-            letterSpacing,
-          ),
-          y: fitLabelCenterY(primitive.y * CELL, frameHeight, fontSize),
+          x:
+            minX +
+            fitLabelCenterX(
+              primitive.x * CELL - minX,
+              frameWidth,
+              primitive.text,
+              fontSize,
+              letterSpacing,
+            ),
+          y:
+            minY +
+            fitLabelCenterY(primitive.y * CELL - minY, frameHeight, fontSize),
           fontSize,
           letterSpacing,
           priority: 2,
@@ -226,17 +267,21 @@ function buildFlatLabels({
       candidate: {
         key: `zone-${primitive.id}`,
         text: primitive.label,
-        x: fitLabelCenterX(
-          (bounds.x + bounds.w / 2) * CELL,
-          frameWidth,
-          primitive.label,
-          ZONE_LABEL_FONT,
-        ),
-        y: fitLabelCenterY(
-          (bounds.y + bounds.h / 2) * CELL,
-          frameHeight,
-          ZONE_LABEL_FONT,
-        ),
+        x:
+          minX +
+          fitLabelCenterX(
+            (bounds.x + bounds.w / 2) * CELL - minX,
+            frameWidth,
+            primitive.label,
+            ZONE_LABEL_FONT,
+          ),
+        y:
+          minY +
+          fitLabelCenterY(
+            (bounds.y + bounds.h / 2) * CELL - minY,
+            frameHeight,
+            ZONE_LABEL_FONT,
+          ),
         fontSize: ZONE_LABEL_FONT,
         priority: 2,
         baseline: 'middle',
@@ -255,8 +300,10 @@ function buildFlatLabels({
       candidate: {
         key: `token-label-${token.id}`,
         text: token.label,
-        x: fitLabelCenterX(cx, frameWidth, token.label, TOKEN_LABEL_FONT),
-        y: tokenLabelY(cy, radius, frameHeight, TOKEN_LABEL_FONT),
+        x:
+          minX +
+          fitLabelCenterX(cx - minX, frameWidth, token.label, TOKEN_LABEL_FONT),
+        y: minY + tokenLabelY(cy - minY, radius, frameHeight, TOKEN_LABEL_FONT),
         fontSize: TOKEN_LABEL_FONT,
         priority: focused.has(token.id) ? 0 : 1,
         baseline: 'alphabetic',
@@ -270,7 +317,7 @@ function buildFlatLabels({
   }
   const placements = declutterLabels(
     bases.map((base) => base.candidate),
-    { minX: 0, minY: 0, maxX: frameWidth, maxY: frameHeight },
+    { minX, minY, maxX, maxY },
   );
   return bases.map((base, index) => ({
     ...base,
@@ -381,6 +428,28 @@ function FlatLabelLeader({ entry }: { entry: FlatLabelEntry }) {
   );
 }
 
+/**
+ * Кадр для подписей скоса при авто-кадре. Подписи рисуются в нескошенных
+ * координатах и наклоняются вместе с группой, поэтому им нужен плоский кадр
+ * контента, а не спроецированный viewBox. Проекция плоского кадра с маржой
+ * 46 px ложится внутрь спроецированного кадра с той же маржой, так что
+ * подписи не выходят за край; пустой контент — прежняя полная сетка.
+ */
+function skewLabelFrame(scene: SceneRenderModel): OcclusionFrame {
+  const flat = flatContentBounds(scene);
+  const flatViewBox = fitViewBox({
+    bounds: unionFitBounds(flat.static, flat.dynamic),
+  });
+  return flatViewBox
+    ? viewBoxToFrame(flatViewBox)
+    : {
+        minX: 0,
+        minY: 0,
+        maxX: scene.grid.cols * CELL,
+        maxY: scene.grid.rows * CELL,
+      };
+}
+
 function SceneSvgComponent({
   scene,
   turnTokenId,
@@ -391,11 +460,27 @@ function SceneSvgComponent({
   transformOverlay,
   view = 'flat',
   cropViewBox,
+  fit,
+  fitAspect,
   className,
 }: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
   const height = scene.grid.rows * CELL;
   const isSkew = view === 'skew';
+  const fitContent = fit === 'content';
+  // Content-bounds считаются только в режиме авто-кадра: дефолтный рендер
+  // обходится прежними вызовами и остаётся байт-в-байт тем же.
+  const content = fitContent
+    ? isSkew
+      ? skewContentBounds(scene)
+      : flatContentBounds(scene)
+    : null;
+  const fitFrame = useSceneFitFrame(
+    fitFrameKey(scene.id, content?.static ?? null),
+    content?.static ?? null,
+    content?.dynamic ?? null,
+    { fit, fitAspect },
+  );
   // id паттерна сетки уникален для каждого экземпляра: одну сцену могут
   // рисовать одновременно канвас и превью/вьюер, а дубли id в DOM ломают
   // ссылку url(#…) и валидность разметки. scene.id оставляем для отладки.
@@ -439,12 +524,28 @@ function SceneSvgComponent({
   const ghostTokens = occlusion.ghostedTokenIds
     .map((id) => tokenById.get(id))
     .filter((token): token is SceneRenderToken => token !== undefined);
+  const fullViewBox = isSkew
+    ? skewViewBox(width, height, CELL * 0.7)
+    : `0 0 ${width} ${height}`;
+  // Явный `cropViewBox` (булево превью) сильнее авто-кадра: он показывает
+  // только изменяемый элемент. Пустой контент в режиме `content` падает
+  // обратно на полную сетку.
+  const fittedViewBox =
+    fitContent && !cropViewBox && fitFrame
+      ? fitViewBox({ bounds: fitFrame, fitAspect })
+      : null;
+  const viewBox = cropViewBox ?? fittedViewBox ?? fullViewBox;
+  const labelFrame: OcclusionFrame =
+    fitContent && !cropViewBox
+      ? isSkew
+        ? skewLabelFrame(scene)
+        : viewBoxToFrame(viewBox)
+      : { minX: 0, minY: 0, maxX: width, maxY: height };
   const flatLabels = buildFlatLabels({
     scene,
     orderedTokens,
     focusedTokenIds: occlusion.focusedTokenIds,
-    frameWidth: width,
-    frameHeight: height,
+    frame: labelFrame,
   });
   const shapePrimitives = scene.primitives.filter(
     (primitive) => primitive.kind !== 'label',
@@ -456,17 +557,13 @@ function SceneSvgComponent({
 
   return (
     <svg
-      viewBox={
-        cropViewBox ??
-        (isSkew
-          ? skewViewBox(width, height, CELL * 0.7)
-          : `0 0 ${width} ${height}`)
-      }
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={scene.name}
       data-testid="display-scene"
       data-view={view}
+      data-fit={fitContent ? 'content' : undefined}
       data-texture={scene.texture}
       data-occlusion-mode={occlusion.mode}
       data-focused-token-ids={

@@ -311,3 +311,20 @@ export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
 export function surfaceSwatch(role: ScenePrimitiveRole): string {
   return STROKE_BY_ROLE[role];
 }
+
+/**
+ * Запас content-bounds под половину обводки сверх safety pad авто-кадра
+ * (0.15 клетки = 6 px). Дефолтная обводка 0.24 клетки даёт половину 4.8 px и
+ * целиком укладывается в safety pad; расширяются только `width`-фигуры и
+ * толстые пунктирные контуры. Суммарно кадр отступает от геометрии на
+ * `max(safetyPad, половина обводки)`, поэтому толстая стена у края не режется.
+ * Обводка не масштабируется матрицей v8, как и в рендере.
+ */
+export function strokeContentPad(
+  primitive: SceneShapePrimitive,
+  safetyPadPx = CELL * 0.15,
+): number {
+  const strokeWidth = surfaceStyle(primitive).strokeWidth;
+  if (strokeWidth === undefined || !Number.isFinite(strokeWidth)) return 0;
+  return Math.max(0, strokeWidth / 2 - safetyPadPx);
+}

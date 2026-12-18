@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Maximize2, Minus, Pencil, Plus, X } from 'lucide-react';
@@ -14,16 +14,21 @@ import {
   SCENE_ZOOM_MIN,
   type SceneView,
 } from '@/components/scene/scene-editor-types';
+import { useSceneFitFrame } from '@/components/scene/use-fit-view';
 import {
   useOcclusionMode,
   type OcclusionMode,
 } from '@/components/scene/use-occlusion-mode';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
-import type {
-  ScenePrimitiveRole,
-  SceneRecord,
-  SceneRenderModel,
+import {
+  fitFrameAspect,
+  fitFrameKey,
+  flatContentBounds,
+  toRenderModelFromRecord,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+  type SceneRenderModel,
 } from '@/lib/scene';
 
 const VIEW_ROLE: ScenePrimitiveRole = 'floor';
@@ -62,6 +67,26 @@ export function SceneViewer({
   const { t } = useTranslation();
   const { mode: localOcclusionMode } = useOcclusionMode();
   const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
+  // Модель для кадра — та же, что соберёт read-only канвас: иначе рамка
+  // просмотрщика разошлась бы с viewBox карты. Гибридный кадр расширяется
+  // токенами так же, как внутри `SceneSvg`, поэтому аспект рамки следует за
+  // фактическим кадром (с минимальным кадром 6×6 и полями).
+  const fitModel = useMemo(
+    () => renderModel ?? toRenderModelFromRecord(scene, memberColors),
+    [memberColors, renderModel, scene],
+  );
+  const fitContent = useMemo(() => flatContentBounds(fitModel), [fitModel]);
+  const fitFrame = useSceneFitFrame(
+    fitFrameKey(scene.id, fitContent.static),
+    fitContent.static,
+    fitContent.dynamic,
+    { fit: 'content' },
+  );
+  const fittedAspect = fitFrameAspect({ bounds: fitFrame });
+  const frameAspect =
+    fittedAspect === null
+      ? `${scene.grid.cols} / ${scene.grid.rows}`
+      : String(fittedAspect);
   const [view, setView] = useState<SceneView>(SCENE_VIEW_DEFAULT);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -134,6 +159,7 @@ export function SceneViewer({
       className="fixed inset-0 z-50 flex flex-col"
       data-testid="scene-viewer"
       data-occlusion-mode={occlusionMode}
+      data-fit="content"
       style={{ backgroundColor: VIEWER_SHELL }}
     >
       <header className="flex h-14 flex-none items-center gap-3 border-b border-white/10 px-4 text-white">
@@ -173,9 +199,11 @@ export function SceneViewer({
       <div className="flex min-h-0 flex-1 items-center justify-center p-4 md:p-6">
         <div
           ref={frameRef}
+          data-testid="scene-viewer-frame"
+          data-fit="content"
           className="relative max-h-full w-full overflow-hidden rounded-xl shadow-2xl"
           style={{
-            aspectRatio: `${scene.grid.cols} / ${scene.grid.rows}`,
+            aspectRatio: frameAspect,
             maxWidth: 'min(100%, 1600px)',
             maxHeight: '100%',
           }}
@@ -189,6 +217,7 @@ export function SceneViewer({
             readOnly
             wheelZoom
             panOnDrag
+            fit="content"
             onChange={() => undefined}
             onSelect={() => undefined}
             onViewChange={setView}

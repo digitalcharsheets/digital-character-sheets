@@ -26,12 +26,16 @@ const captured = vi.hoisted(() => ({
     occlusionMode?: string;
     focusTokenIds?: readonly string[];
     turnTokenId?: string | null;
+    fit?: string;
+    fitAspect?: number;
   } | null,
   flat: null as {
     occlusionMode?: string;
     view?: string;
     focusTokenIds?: readonly string[];
     turnTokenId?: string | null;
+    fit?: string;
+    fitAspect?: number;
   } | null,
 }));
 
@@ -47,11 +51,15 @@ vi.mock('@/components/scene/diorama-svg', async () => {
       occlusionMode?: string;
       focusTokenIds?: readonly string[];
       turnTokenId?: string | null;
+      fit?: string;
+      fitAspect?: number;
     }) => {
       captured.diorama = {
         occlusionMode: props.occlusionMode,
         focusTokenIds: props.focusTokenIds,
         turnTokenId: props.turnTokenId,
+        fit: props.fit,
+        fitAspect: props.fitAspect,
       };
       return h('div', {
         'data-testid': 'diorama-svg-mock',
@@ -69,12 +77,16 @@ vi.mock('@/components/scene/scene-svg', async () => {
       view?: string;
       focusTokenIds?: readonly string[];
       turnTokenId?: string | null;
+      fit?: string;
+      fitAspect?: number;
     }) => {
       captured.flat = {
         occlusionMode: props.occlusionMode,
         view: props.view,
         focusTokenIds: props.focusTokenIds,
         turnTokenId: props.turnTokenId,
+        fit: props.fit,
+        fitAspect: props.fitAspect,
       };
       return h('div', {
         'data-testid': 'scene-svg-mock',
@@ -208,6 +220,20 @@ describe('DisplayScreen: режим перекрытий на ТВ', () => {
     // Текущий ход — единственный фокус на ТВ: в tactical он уходит в диораму.
     expect(captured.diorama?.turnTokenId).toBe('tk_tv');
     expect(captured.diorama?.focusTokenIds).toEqual(['tk_tv']);
+  });
+
+  it('все три вида ТВ получают авто-кадр с вписыванием в 4:3', () => {
+    renderScreen();
+    expect(captured.diorama?.fit).toBe('content');
+    expect(captured.diorama?.fitAspect).toBeCloseTo(4 / 3, 5);
+
+    fireEvent.click(screen.getByTestId('display-view-flat'));
+    expect(captured.flat?.fit).toBe('content');
+    expect(captured.flat?.fitAspect).toBeCloseTo(4 / 3, 5);
+
+    fireEvent.click(screen.getByTestId('display-view-skew'));
+    expect(captured.flat?.fit).toBe('content');
+    expect(captured.flat?.fitAspect).toBeCloseTo(4 / 3, 5);
   });
 
   it('переключатель меняет режим на корне, в диораме и в flat/skew', () => {

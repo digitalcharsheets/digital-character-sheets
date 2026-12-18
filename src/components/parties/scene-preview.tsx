@@ -152,7 +152,7 @@ export function ScenePreview({
           <span className="sr-only">{t('scenes.thumbFailed')}</span>
         </div>
       ) : model ? (
-        <SceneSvg scene={model} />
+        <SceneSvg scene={model} fit="content" />
       ) : (
         <Skeleton className="h-full w-full rounded-none" />
       )}

@@ -11,6 +11,18 @@ const SIN30 = 0.5;
 /** `matrix(a b c d e f)`: x' = (x−y)·cos30, y' = (x+y)·sin30. */
 export const SKEW_MATRIX = `matrix(${Math.round(COS30 * 1000) / 1000} ${SIN30} ${Math.round(-COS30 * 1000) / 1000} ${SIN30} 0 0)`;
 
+/**
+ * Точка плоской карты в системе скоса: `((x−y)·cos30, (x+y)·sin30)`.
+ * Одна формула на матрицу, кадр и content-bounds, чтобы проекция кадра не
+ * расходилась с тем, что реально рисует `SKEW_MATRIX`.
+ */
+export function skewProjectPoint(
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  return { x: (x - y) * COS30, y: (x + y) * SIN30 };
+}
+
 /** `viewBox` наклонённой карты: углы плоского прямоугольника + маржа. */
 export function skewViewBox(
   width: number,
@@ -23,10 +35,7 @@ export function skewViewBox(
     [width, 0],
     [width, height],
     [0, height],
-  ].map(([x, y]) => ({
-    x: (x - y) * COS30,
-    y: (x + y) * SIN30,
-  }));
+  ].map(([x, y]) => skewProjectPoint(x, y));
   const minX = Math.min(...projected.map((point) => point.x)) - margin;
   const maxX = Math.max(...projected.map((point) => point.x)) + margin;
   const minY = Math.min(...projected.map((point) => point.y)) - margin;

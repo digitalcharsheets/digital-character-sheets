@@ -27,11 +27,14 @@ import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
  * `SceneSvg` подменён: тест проверяет именно модель, которую ему отдали.
  */
 
-const { captured, fetchPreviewMock, stableT } = vi.hoisted(() => ({
-  captured: [] as SceneRenderModel[],
-  fetchPreviewMock: vi.fn(),
-  stableT: (key: string) => key,
-}));
+const { captured, capturedFits, fetchPreviewMock, stableT } = vi.hoisted(
+  () => ({
+    captured: [] as SceneRenderModel[],
+    capturedFits: [] as Array<string | undefined>,
+    fetchPreviewMock: vi.fn(),
+    stableT: (key: string) => key,
+  }),
+);
 
 vi.mock('@/components/scene/scene-client', () => ({
   fetchScenePreview: fetchPreviewMock,
@@ -40,8 +43,9 @@ vi.mock('@/components/scene/scene-client', () => ({
 vi.mock('@/components/scene/scene-svg', async () => {
   const { createElement: h } = await import('react');
   return {
-    SceneSvg: ({ scene }: { scene: SceneRenderModel }) => {
+    SceneSvg: ({ scene, fit }: { scene: SceneRenderModel; fit?: string }) => {
       captured.push(scene);
+      capturedFits.push(fit);
       return h('div', { 'data-testid': 'scene-svg-mock' });
     },
   };
@@ -159,6 +163,7 @@ function previewElement({
 
 beforeEach(() => {
   captured.length = 0;
+  capturedFits.length = 0;
   fetchPreviewMock.mockReset();
   vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver);
 });
@@ -175,6 +180,8 @@ describe('ScenePreview: GM-путь через запись сцены', () => {
 
     await waitFor(() => expect(captured).toHaveLength(1));
     expect(fetchPreviewMock).toHaveBeenCalledWith(PARTY, SCENE_ID, 'gm');
+    // GM-превью (карточка/обзор/карта локации) всегда на авто-кадре.
+    expect(capturedFits).toEqual(['content']);
     const model = captured[0];
     expect(model).toEqual(toRenderModelFromRecord(gmRecord(), GM_COLORS));
     // Скрытый токен не выброшен (в отличие от allowlist-вида) и сохраняет
@@ -242,6 +249,8 @@ describe('ScenePreview: GM-путь через запись сцены', () => {
     await waitFor(() => expect(captured).toHaveLength(1));
     expect(captured[0].tokens).toEqual([]);
     expect(captured[0].primitives).toEqual(record.primitives);
+    // Карта локации (hideTokens): кадр всё равно по контенту — по статике.
+    expect(capturedFits).toEqual(['content']);
   });
 });
 
@@ -256,6 +265,7 @@ describe('ScenePreview: player-путь через allowlist', () => {
 
     await waitFor(() => expect(captured).toHaveLength(1));
     expect(fetchPreviewMock).toHaveBeenCalledWith(PARTY, SCENE_ID, 'player');
+    expect(capturedFits).toEqual(['content']);
     const model = captured[0];
     expect(model).toEqual(toRenderModelFromDisplayScene(PLAYER_VIEW));
     const token = model.tokens[0];

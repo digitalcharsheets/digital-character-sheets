@@ -92,6 +92,7 @@ import {
   tokenIdsOf,
   toRenderModelFromRecord,
   updateLabelText,
+  type SceneFitMode,
   type ScenePoint,
   type ScenePortal,
   type ScenePrimitiveRole,
@@ -149,6 +150,12 @@ interface SceneCanvasProps {
   wheelZoom?: boolean;
   /** Read-only просмотр: панорама левой кнопкой или пальцем с любой точки. */
   panOnDrag?: boolean;
+  /**
+   * Режим кадра карты: `grid` (дефолт) — полная сетка редактора; `content` —
+   * авто-кадр по занятому месту (передаёт только read-only просмотрщик).
+   * В run-режиме игнорируется: GM-RUN остаётся на полной сетке.
+   */
+  fit?: SceneFitMode;
   onChange: (scene: SceneRecord) => void;
   onSelect: (selection: SceneSelection) => void;
   onViewChange: (view: SceneView) => void;
@@ -196,6 +203,7 @@ function SceneEditCanvas({
   readOnly = false,
   wheelZoom = false,
   panOnDrag = false,
+  fit = 'grid',
   onChange,
   onSelect,
   onViewChange,
@@ -693,6 +701,7 @@ function SceneEditCanvas({
       data-zoom={view.zoom}
       data-polygon-active={contour.active ? 'true' : undefined}
       data-occlusion-mode={occlusionMode}
+      data-fit={fit === 'content' ? 'content' : undefined}
       role="application"
       style={{
         backgroundColor:
@@ -755,6 +764,7 @@ function SceneEditCanvas({
           transformOverlay={transformOverlay}
           hoveredTokenId={readOnly ? null : stack.hoveredTokenId}
           occlusionMode={occlusionMode}
+          fit={fit}
         />
         {drag?.kind === 'marquee' ? (
           <SceneMarqueeRect drag={drag} grid={scene.grid} />

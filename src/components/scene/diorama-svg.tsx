@@ -5,11 +5,14 @@ import {
   DEFAULT_OCCLUSION_MODE,
   DIORAMA_AURA,
   DIORAMA_CELL_PX,
+  dioramaContentBounds,
   dioramaGridPath,
   dioramaHpArcPath,
   dioramaLabelLayout,
+  dioramaLabels,
   dioramaObjects,
   dioramaViewBox,
+  fitFrameKey,
   isoProject,
   OCCLUSION,
   SCENE_PALETTE,
@@ -24,6 +27,7 @@ import {
   type DioramaWallDashEdge,
   type DioramaWallObject,
   type OcclusionMode,
+  type SceneFitMode,
   type SceneRenderModel,
   type SceneTexture,
 } from '@/lib/scene';
@@ -36,6 +40,7 @@ import {
   round,
 } from './diorama-ground';
 import { SceneTextureDefs } from './scene-texture-defs';
+import { useSceneFitFrame } from './use-fit-view';
 
 /**
  * ─── LANDMARK: DIORAMA SVG ────────────────────────────────────────────────
@@ -78,6 +83,14 @@ export interface DioramaSvgProps {
   focusTokenIds?: readonly string[];
   /** tactical — авто-cutaway/призраки; cinematic — только focused-логика. */
   occlusionMode?: OcclusionMode;
+  /**
+   * Режим кадра: `grid` (дефолт) — прежний полный viewBox; `content` —
+   * авто-кадр по занятому месту (пол/стены/фигуры/подписи/стендики + маржа).
+   * Гибрид: статика задаёт базу, токены расширяют кадр и не сжимают его.
+   */
+  fit?: SceneFitMode;
+  /** Аспект контейнера для вписывания кадра (ТВ — 4/3); без него — по контенту. */
+  fitAspect?: number;
   className?: string;
 }
 
@@ -478,6 +491,8 @@ function DioramaSvgComponent({
   hoveredTokenId,
   focusTokenIds,
   occlusionMode = DEFAULT_OCCLUSION_MODE,
+  fit,
+  fitAspect,
   className,
 }: DioramaSvgProps) {
   const isPaper = scene.background === 'paper';
@@ -496,11 +511,22 @@ function DioramaSvgComponent({
         ? SCENE_PALETTE.paperBase
         : SCENE_PALETTE.mapBase);
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
-  const viewBox = dioramaViewBox(scene);
+  const fitContent = fit === 'content';
   // `dioramaObjects` вызывается ровно один раз за рендер: по нему видно факт
   // пересборки проекции в тесте мемоизации, а `dioramaViewBox` внутри зовёт
-  // локальную (не замоканную) копию.
+  // локальную (не замоканную) копию. В режиме авто-кадра те же объекты и
+  // подписи идут в content-bounds, чтобы не проецировать сцену второй раз.
   const objects = dioramaObjects(scene);
+  const content = fitContent
+    ? dioramaContentBounds(scene, { objects, labels: dioramaLabels(scene) })
+    : null;
+  const fitFrame = useSceneFitFrame(
+    fitFrameKey(scene.id, content?.static ?? null),
+    content?.static ?? null,
+    content?.dynamic ?? null,
+    { fit, fitAspect },
+  );
+  const viewBox = dioramaViewBox(scene, { fit, fitAspect, frame: fitFrame });
   const occlusion = computeDioramaOcclusion(objects, {
     focusTokenIds,
     hoveredTokenId,
@@ -551,6 +577,7 @@ function DioramaSvgComponent({
       aria-label={scene.name}
       data-testid="diorama-svg"
       data-view="diorama"
+      data-fit={fitContent ? 'content' : undefined}
       data-texture={texture}
       data-scene-id={scene.id}
       data-occlusion-mode={occlusion.mode}

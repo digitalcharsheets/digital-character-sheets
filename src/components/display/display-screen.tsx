@@ -45,6 +45,11 @@ import { cn } from '@/lib/utils';
 
 const POLL_INTERVAL_MS = 2500;
 const POLL_SECONDS = POLL_INTERVAL_MS / 1000;
+/**
+ * ТВ-контейнер карты — 4:3 (`aspect-[4/3]`): авто-кадр вписывается в этот
+ * аспект, чтобы контент занимал максимум площади без полей по бокам.
+ */
+const TV_FIT_ASPECT = 4 / 3;
 
 type Connection = 'live' | 'reconnecting' | 'gone' | 'rate_limited';
 
@@ -178,7 +183,7 @@ function LiveBadge({
   return (
     <span
       role="status"
-      className="border-border bg-card text-muted-foreground flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold"
+      className="border-border bg-card text-muted-foreground flex h-8 items-center gap-1.5 rounded-md border px-2 text-xs font-semibold"
     >
       <span
         aria-hidden
@@ -373,6 +378,8 @@ export function DisplayScreen({
                   turnTokenId={turnTokenId}
                   focusTokenIds={focusTokenIds}
                   occlusionMode={occlusionMode}
+                  fit="content"
+                  fitAspect={TV_FIT_ASPECT}
                   className="absolute inset-0"
                 />
               ) : (
@@ -381,6 +388,8 @@ export function DisplayScreen({
                   turnTokenId={turnTokenId}
                   view={viewMode === 'skew' ? 'skew' : 'flat'}
                   occlusionMode={occlusionMode}
+                  fit="content"
+                  fitAspect={TV_FIT_ASPECT}
                   className="absolute inset-0"
                 />
               )

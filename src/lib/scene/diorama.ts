@@ -7,6 +7,13 @@ import {
   type DioramaPoint,
   type DioramaWallObject,
 } from './diorama-world';
+import {
+  fitViewBox,
+  unionFitBounds,
+  type FitBounds,
+  type SceneContentBounds,
+  type SceneFitOptions,
+} from './fit-view';
 import type { ScenePrimitive } from './model';
 import {
   declutterLabels,
@@ -20,6 +27,7 @@ import {
   type SceneRenderModel,
   type SceneRenderToken,
 } from './render-model';
+import { strokeContentPad } from './surface-style';
 import { applyMatrix, decomposeSceneMatrix } from './transform';
 import { activeSceneMatrix } from './world-geometry';
 
@@ -267,11 +275,12 @@ function addObjectBounds(bounds: Bounds, object: DioramaObject): void {
 }
 
 /**
- * `viewBox` диорамы: сетка, содержимое пола, стены и видимые стендики с
- * подписями плюс маржа. Скрытые токены не влияют на кадр — иначе их наличие
- * угадывалось бы по пустому полю.
+ * `viewBox` полной сетки диорамы: сетка, содержимое пола, стены и видимые
+ * стендики с подписями плюс маржа. Скрытые токены не влияют на кадр — иначе
+ * их наличие угадывалось бы по пустому полю. Это дефолт рендерера и fallback
+ * авто-кадра при пустом контенте.
  */
-export function dioramaViewBox(scene: SceneRenderModel): string {
+function fullDioramaViewBox(scene: SceneRenderModel): string {
   const bounds: Bounds = {
     minX: Infinity,
     maxX: -Infinity,
@@ -306,6 +315,49 @@ export function dioramaViewBox(scene: SceneRenderModel): string {
   const width = round(bounds.maxX - bounds.minX + VIEW_MARGIN * 2);
   const height = round(bounds.maxY - bounds.minY + VIEW_MARGIN * 2);
   return `${x} ${y} ${width} ${height}`;
+}
+
+export interface DioramaContentBoundsOptions {
+  /** Готовые объекты рендера: `DioramaSvg` строит их один раз за рендер. */
+  objects?: readonly DioramaObject[];
+  /** Готовые подписи верхнего слоя (метки/зоны), если уже посчитаны. */
+  labels?: readonly DioramaLabel[];
+}
+
+export interface DioramaViewBoxOptions extends SceneFitOptions {
+  /**
+   * Гибридный кадр из `useSceneFitFrame`; `null` — контента нет, нужен
+   * fallback на полную сетку. Без поля кадр считается по content-bounds.
+   */
+  frame?: FitBounds | null;
+}
+
+/**
+ * `viewBox` диорамы. Без `fit:'content'` возвращает прежний кадр полной
+ * сетки байт-в-байт. С `fit:'content'` — авто-кадр по занятому месту: стены,
+ * пол, фигуры, подписи и видимые стендики с маржой 1 клетка, минимальным
+ * кадром 6×6 клеток и вписыванием в `fitAspect`; пустой контент — fallback
+ * на полную сетку.
+ */
+export function dioramaViewBox(
+  scene: SceneRenderModel,
+  options: DioramaViewBoxOptions = {},
+): string {
+  if (options.fit !== 'content') return fullDioramaViewBox(scene);
+  if (options.frame === null) return fullDioramaViewBox(scene);
+  const content =
+    options.frame === undefined ? dioramaContentBounds(scene) : null;
+  const bounds =
+    options.frame ?? unionFitBounds(content?.static, content?.dynamic);
+  if (!bounds) return fullDioramaViewBox(scene);
+  return (
+    fitViewBox({
+      bounds,
+      marginPx: options.marginPx,
+      minSpanPx: options.minSpanPx,
+      fitAspect: options.fitAspect,
+    }) ?? fullDioramaViewBox(scene)
+  );
 }
 
 /**
@@ -428,6 +480,86 @@ export function dioramaLabels(scene: SceneRenderModel): DioramaLabel[] {
     });
   }
   return labels;
+}
+
+function emptyDioramaBounds(): Bounds {
+  return {
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
+  };
+}
+
+function mergeDioramaBounds(target: Bounds, source: Bounds): void {
+  if (!Number.isFinite(source.minX)) return;
+  target.minX = Math.min(target.minX, source.minX);
+  target.maxX = Math.max(target.maxX, source.maxX);
+  target.minY = Math.min(target.minY, source.minY);
+  target.maxY = Math.max(target.maxY, source.maxY);
+}
+
+function expandDioramaBounds(bounds: Bounds, pad: number): void {
+  if (pad <= 0 || !Number.isFinite(bounds.minX)) return;
+  bounds.minX -= pad;
+  bounds.maxX += pad;
+  bounds.minY -= pad;
+  bounds.maxY += pad;
+}
+
+function finiteDioramaBounds(bounds: Bounds): FitBounds | null {
+  if (
+    !Number.isFinite(bounds.minX) ||
+    !Number.isFinite(bounds.maxX) ||
+    !Number.isFinite(bounds.minY) ||
+    !Number.isFinite(bounds.maxY)
+  ) {
+    return null;
+  }
+  return {
+    minX: bounds.minX,
+    minY: bounds.minY,
+    maxX: bounds.maxX,
+    maxY: bounds.maxY,
+  };
+}
+
+/**
+ * Content-bounds диорамы без углов сетки, раздельно статика и токены.
+ * Статика: пол/зоны/кривые (кроме стен), экструдированные стены, подписи
+ * меток и зон; динамика: стендики видимых токенов (кольца, карточка,
+ * подпись). Скрытые токены в `dioramaObjects` не попадают и кадр не меняют.
+ * Толщина стен уже входит в грани объектов; у плоских фигур с `width`
+ * половина обводки сверх safety pad добавляется, как в плоском кадре.
+ */
+export function dioramaContentBounds(
+  scene: SceneRenderModel,
+  options: DioramaContentBoundsOptions = {},
+): SceneContentBounds {
+  const staticBounds = emptyDioramaBounds();
+  const dynamicBounds = emptyDioramaBounds();
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label' || primitive.role === 'wall') continue;
+    const part = emptyDioramaBounds();
+    addPrimitiveBounds(part, primitive);
+    expandDioramaBounds(part, strokeContentPad(primitive));
+    mergeDioramaBounds(staticBounds, part);
+  }
+  for (const object of options.objects ?? dioramaObjects(scene)) {
+    if (object.kind === 'wall') addObjectBounds(staticBounds, object);
+    else addObjectBounds(dynamicBounds, object);
+  }
+  for (const label of options.labels ?? dioramaLabels(scene)) {
+    addTextBox(
+      staticBounds,
+      { x: label.x, y: label.y },
+      estimateLabelWidth(label.text, label.fontSize, label.letterSpacing ?? 0),
+    );
+  }
+  return {
+    static: finiteDioramaBounds(staticBounds),
+    dynamic: finiteDioramaBounds(dynamicBounds),
+  };
 }
 
 /**

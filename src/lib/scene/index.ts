@@ -19,6 +19,7 @@ export * from './palette';
 export * from './errors';
 export * from './save-body';
 export * from './render-model';
+export * from './fit-view';
 export * from './path-geometry';
 export * from './surface-style';
 export * from './surface-paint';

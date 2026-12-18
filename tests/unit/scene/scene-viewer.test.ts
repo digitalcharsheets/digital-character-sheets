@@ -30,6 +30,7 @@ vi.mock('@/components/scene/scene-canvas', async () => {
       wheelZoom,
       panOnDrag,
       view,
+      fit,
     }: {
       scene: SceneRecord;
       renderModel?: SceneRenderModel;
@@ -39,6 +40,7 @@ vi.mock('@/components/scene/scene-canvas', async () => {
       wheelZoom?: boolean;
       panOnDrag?: boolean;
       view?: { zoom: number; panX: number; panY: number };
+      fit?: string;
     }) =>
       h('div', {
         'data-testid': 'canvas-mock',
@@ -50,6 +52,7 @@ vi.mock('@/components/scene/scene-canvas', async () => {
         'data-read-only': readOnly ? 'yes' : 'no',
         'data-wheel-zoom': wheelZoom ? 'yes' : 'no',
         'data-pan-on-drag': panOnDrag ? 'yes' : 'no',
+        'data-fit': fit ?? '',
         'data-zoom': view ? String(view.zoom) : '',
         'data-pan': view ? `${view.panX},${view.panY}` : '',
       }),
@@ -178,6 +181,32 @@ describe('SceneViewer: проброс render-модели', () => {
     expect(canvas.getAttribute('data-read-only')).toBe('yes');
     expect(canvas.getAttribute('data-wheel-zoom')).toBe('yes');
     expect(canvas.getAttribute('data-pan-on-drag')).toBe('yes');
+  });
+
+  it('включает авто-кадр и подгоняет рамку под аспект кадра', () => {
+    render(createElement(SceneViewer, { scene, onClose: () => {} }));
+    expect(screen.getByTestId('scene-viewer').getAttribute('data-fit')).toBe(
+      'content',
+    );
+    expect(screen.getByTestId('canvas-mock').getAttribute('data-fit')).toBe(
+      'content',
+    );
+    const frame = screen.getByTestId('scene-viewer-frame');
+    // Один токен 1×1: контент ~87×87 px → минимальный кадр 240×240 → 1:1,
+    // а не прежний аспект сетки 24/16.
+    expect(parseFloat(frame.style.aspectRatio)).toBeCloseTo(1, 5);
+    expect(frame.getAttribute('data-fit')).toBe('content');
+  });
+
+  it('пустая сцена без контента: рамка падает на аспект сетки', () => {
+    render(
+      createElement(SceneViewer, { scene: makeTestScene(), onClose: () => {} }),
+    );
+    const frame = screen.getByTestId('scene-viewer-frame');
+    expect(frame.style.aspectRatio).toBe('24 / 16');
+    expect(screen.getByTestId('canvas-mock').getAttribute('data-fit')).toBe(
+      'content',
+    );
   });
 
   it('кнопки зума меняют вид, «Вписать» возвращает 100%', () => {
