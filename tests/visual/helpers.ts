@@ -674,6 +674,53 @@ export async function waitForScrollSettled(page: Page): Promise<void> {
   );
 }
 
+export interface BrokenImage {
+  src: string;
+  alt: string;
+  testId: string;
+}
+
+/**
+ * Видимые `<img>`, которые не смогли загрузиться. Только `complete`:
+ * ещё не догруженные `loading="lazy"` картинки — не поломка. Скрытые и
+ * нулевого размера тоже пропускаем: пользователь их не видит.
+ */
+export async function findBrokenImages(page: Page): Promise<BrokenImage[]> {
+  return page.evaluate(() =>
+    Array.from(document.images)
+      .filter((image) => image.complete && image.naturalWidth === 0)
+      .filter((image) => {
+        const rect = image.getBoundingClientRect();
+        const style = getComputedStyle(image);
+        return (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          style.visibility !== 'hidden' &&
+          style.display !== 'none'
+        );
+      })
+      .map((image) => ({
+        src: image.currentSrc || image.src || image.getAttribute('src') || '',
+        alt: image.alt || '',
+        testId: image.getAttribute('data-testid') || '',
+      })),
+  );
+}
+
+/** Проверяет, что на странице нет видимых битых изображений. */
+export async function expectNoBrokenImages(
+  page: Page,
+  label = 'страница',
+): Promise<void> {
+  const broken = await findBrokenImages(page);
+  expect(
+    broken,
+    `${label}: битые изображения: ${broken
+      .map((image) => image.src || image.testId || image.alt || '<без src>')
+      .join(', ')}`,
+  ).toEqual([]);
+}
+
 /** Проверяет, что страница не «разъехалась» по горизонтали. */
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => {

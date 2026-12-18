@@ -5,6 +5,7 @@ import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import {
   collectPageErrors,
   editModeToggle,
+  expectNoBrokenImages,
   expectNoHorizontalOverflow,
   expectViewMode,
   getState,
@@ -265,6 +266,7 @@ test.describe('адаптивность', () => {
       sheetPath(getState().dhId),
     ]) {
       await openApp(page, path);
+      await expectNoBrokenImages(page, path);
       await expectNoHorizontalOverflow(page);
 
       // Вертикальный скролл живёт на <main> (html/body в layout-е
@@ -294,6 +296,7 @@ test.describe('адаптивность', () => {
       sheetPath(getState().dhId),
     ]) {
       await openApp(page, path);
+      await expectNoBrokenImages(page, `${path} (ru)`);
       await expectNoHorizontalOverflow(page);
 
       const overflowY = await page
