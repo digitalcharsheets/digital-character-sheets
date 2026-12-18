@@ -524,14 +524,24 @@ function windowCurvedFill(
   if (!region) return null;
   const stripRegion = polygonCurveRegion(strip.corners);
   const intersection = booleanCurved('intersect', region, stripRegion);
-  if (!intersection.ok) abortKnifeGeometry();
-  if (!(intersection.area > KNIFE_MIN_AREA)) return null;
+  if (intersection.ok && !(intersection.area > KNIFE_MIN_AREA)) return null;
+  // Кромка щели ровно на ребре/хорде ломает сборку пересечения (open-loop),
+  // хотя вычитание определено: тогда «задела ли щель» решаем по убыли площади.
+  let before = 0;
+  if (!intersection.ok) {
+    const baseline = booleanCurved('union', region, { contours: [] });
+    if (!baseline.ok) abortKnifeGeometry();
+    before = baseline.area;
+  }
   const difference = booleanCurved('difference', region, stripRegion);
   if (!difference.ok) abortKnifeGeometry();
   if (
     difference.components.length === 0 ||
     !(difference.area > KNIFE_MIN_AREA)
   ) {
+    return null;
+  }
+  if (!intersection.ok && !(before - difference.area > KNIFE_MIN_AREA)) {
     return null;
   }
   return componentsToPathPrimitives(
@@ -663,6 +673,25 @@ export function windowFillPrimitive(
   if (primitive.kind === 'path' && hasCubicClosedFill(primitive)) {
     return windowFlattenedFill(primitive, strip, grid);
   }
+  return windowCurvedFill(primitive, strip, grid);
+}
+
+/**
+ * Window по мировой заливке: матричный операнд уже приведён к identity-`path`
+ * (`knife-world`), поэтому полоса вычитается точным ядром `booleanCurved` для
+ * любой формы. В отличие от v7-пути, где `path` с C уплотняется, здесь
+ * кубики и дуги остаются строгими сегментами результата — мир обязан быть
+ * таким же точным, как операнд.
+ */
+export function windowWorldFillPrimitive(
+  primitive: SceneShapePrimitive,
+  a: ScenePoint,
+  b: ScenePoint,
+  windowSize: number,
+  grid: SceneGrid,
+): ScenePrimitive[] | null {
+  const strip = buildStrip(a, b, windowSize);
+  if (!strip) return null;
   return windowCurvedFill(primitive, strip, grid);
 }
 

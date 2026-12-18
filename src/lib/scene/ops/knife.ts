@@ -1,19 +1,19 @@
 import { newScenePrimitiveId } from '@/lib/storage/shared';
 
-import { pointInPolygon, polygonArea, segmentsIntersect } from '../geometry';
+import { polygonArea } from '../geometry';
 import type {
   ScenePoint,
   ScenePrimitive,
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
-import { intersectSegments, pointInContour, toCurveContours } from './curve';
+import { activeSceneMatrix } from '../world-geometry';
 import { pruneSingletonGroups } from './group-membership';
-import { curveLineSegment } from './knife-curves';
 import {
   fillCrossedBySegment,
   splitFillPrimitive,
   windowFillPrimitive,
+  windowWorldFillPrimitive,
 } from './knife-fills';
 import {
   isWallPrimitive,
@@ -23,6 +23,16 @@ import {
   windowCurveWallPrimitive,
   windowWallPrimitive,
 } from './knife-walls';
+import {
+  closedPrimitiveIdsCrossedBySegment,
+  outerPoints,
+  validKnifeSegment,
+  worldKnifeOperand,
+  worldKnifeResultValid,
+  type KnifeMode,
+  type KnifeOptions,
+  type SplitClosedPrimitivesResult,
+} from './knife-world';
 import {
   clipping,
   isClosedPrimitive,
@@ -70,27 +80,10 @@ const WINDOW_SIZE_MIN = 0.5;
 const WINDOW_SIZE_MAX = 5;
 const WINDOW_SIZE_DEFAULT = 1;
 
-export type KnifeMode = 'split' | 'window';
-
-export interface KnifeOptions {
-  /** `split` — разрез бесконечной прямой, `window` — проём/щель вокруг отрезка. */
-  mode?: KnifeMode;
-  /** Длина проёма/ширина щели в клетках для `window`: clamp 0.5…5. */
-  windowSize?: number;
-}
-
-export interface SplitClosedPrimitivesResult {
-  scene: SceneRecord;
-  /** Новые части в порядке вставки (в порядке сцены, затем части). */
-  createdIds: string[];
-  /** Исходные id, заменённые частями. */
-  cutIds: string[];
-  /**
-   * `geometry` — операция отменена из-за геометрического сбоя/вырожденного
-   * случая: сцена идентична исходной, `createdIds`/`cutIds` пусты.
-   */
-  failure?: 'geometry';
-}
+// Публичные типы и таргетинг замкнутых живут в `knife-world` (мировой слой),
+// чтобы ими пользовались и диспетчер, и мир; здесь — реэкспорт контракта.
+export type { KnifeMode, KnifeOptions, SplitClosedPrimitivesResult };
+export { closedPrimitiveIdsCrossedBySegment };
 
 interface CutPart {
   points: ScenePoint[];
@@ -107,11 +100,6 @@ function resolveWindowSize(value: number | undefined): number {
     return WINDOW_SIZE_DEFAULT;
   }
   return Math.min(WINDOW_SIZE_MAX, Math.max(WINDOW_SIZE_MIN, value));
-}
-
-function validSegment(a: ScenePoint, b: ScenePoint): boolean {
-  if (a.x === b.x && a.y === b.y) return false;
-  return [a.x, a.y, b.x, b.y].every((value) => Number.isFinite(value));
 }
 
 /** Кривая форма: геометрия считается ядром L/A/C, а не полигонами. */
@@ -150,20 +138,6 @@ function isWindowFill(primitive: SceneShapePrimitive): boolean {
 }
 
 // ─── Старые заливки (rect/polygon): привязка к 0.5 ──────────────────────────
-
-function toPoint(pair: [number, number]): ScenePoint {
-  return { x: pair[0], y: pair[1] };
-}
-
-function outerPoints(polygon: Polygon): ScenePoint[] {
-  const outer = polygon[0];
-  if (!outer || outer.length === 0) return [];
-  const closed =
-    outer.length > 1 &&
-    outer[0][0] === outer[outer.length - 1][0] &&
-    outer[0][1] === outer[outer.length - 1][1];
-  return (closed ? outer.slice(0, -1) : outer).map(toPoint);
-}
 
 function polygonToPart(
   polygon: Polygon,
@@ -326,46 +300,44 @@ function cutPrimitive(
   windowSize: number,
   scene: SceneRecord,
 ): ScenePrimitive[] | null {
-  const wall = primitive.role === 'wall';
+  // Матричный операнд режется как его мировой identity `path`; без матрицы
+  // `source` — тот же объект, и ветки v7 работают по локальным полям как
+  // раньше.
+  const source = worldKnifeOperand(primitive);
+  const transformed = source !== primitive;
+  const wall = source.role === 'wall';
   if (mode === 'window') {
     if (wall) {
-      if (isCurvePrimitive(primitive)) {
-        return windowCurveWallPrimitive(
-          primitive,
-          a,
-          b,
-          windowSize,
-          scene.grid,
-        );
+      if (isCurvePrimitive(source)) {
+        return windowCurveWallPrimitive(source, a, b, windowSize, scene.grid);
       }
       return safeCut(() =>
-        windowWallPrimitive(primitive, a, b, windowSize, scene.grid),
+        windowWallPrimitive(source, a, b, windowSize, scene.grid),
       );
     }
-    if (!isWindowFill(primitive)) return null;
-    return windowFillPrimitive(primitive, a, b, windowSize, scene.grid);
+    if (!isWindowFill(source)) return null;
+    // Мировая заливка (в том числе с C) вычитается точным ядром: мир уже
+    // identity-`path`, поэтому C/A сохраняются, а не уплотняются как у v7.
+    if (transformed) {
+      return windowWorldFillPrimitive(source, a, b, windowSize, scene.grid);
+    }
+    return windowFillPrimitive(source, a, b, windowSize, scene.grid);
   }
   if (wall) {
-    if (isCurvePrimitive(primitive)) {
-      return splitCurveWallPrimitive(primitive, a, b, scene.grid);
+    if (isCurvePrimitive(source)) {
+      return splitCurveWallPrimitive(source, a, b, scene.grid);
     }
-    return safeCut(() => splitWallPrimitive(primitive, a, b, scene.grid));
+    return safeCut(() => splitWallPrimitive(source, a, b, scene.grid));
   }
-  if (isCurvePrimitive(primitive)) {
-    if (primitive.kind === 'arc' && !primitive.closed) return null;
-    if (primitive.kind === 'path' && !isClosedFigure(primitive)) return null;
-    return splitFillPrimitive(primitive, a, b, scene.grid);
+  if (isCurvePrimitive(source)) {
+    if (source.kind === 'arc' && !source.closed) return null;
+    if (source.kind === 'path' && !isClosedFigure(source)) return null;
+    return splitFillPrimitive(source, a, b, scene.grid);
   }
-  if (!isClosedPrimitive(primitive)) return null;
+  if (!isClosedPrimitive(source)) return null;
   let parts: CutPart[] | null = null;
   try {
-    parts = cutClosedPrimitive(
-      primitive,
-      a,
-      b,
-      scene.grid.cols,
-      scene.grid.rows,
-    );
+    parts = cutClosedPrimitive(source, a, b, scene.grid.cols, scene.grid.rows);
   } catch {
     parts = null;
   }
@@ -378,8 +350,8 @@ function cutPrimitive(
   return parts.map((part, index) =>
     partToPolygon(
       part,
-      primitive,
-      index === labelIndex ? primitive.label : undefined,
+      source,
+      index === labelIndex ? source.label : undefined,
     ),
   );
 }
@@ -405,11 +377,12 @@ export function splitClosedPrimitivesByLine(
   options: KnifeOptions = {},
 ): SplitClosedPrimitivesResult | null {
   if (ids.length === 0) return null;
-  if (!validSegment(a, b)) return null;
+  if (!validKnifeSegment(a, b)) return null;
   const mode = resolveMode(options);
   const windowSize = resolveWindowSize(options.windowSize);
   const wanted = new Set(ids);
   const replacements = new Map<string, ScenePrimitive[]>();
+  let cutMatrix = false;
   for (const primitive of scene.primitives) {
     if (!wanted.has(primitive.id) || primitive.kind === 'label') continue;
     let created: ScenePrimitive[] | null = null;
@@ -421,6 +394,7 @@ export function splitClosedPrimitivesByLine(
     }
     if (created && created.length > 0) {
       replacements.set(primitive.id, created);
+      if (activeSceneMatrix(primitive)) cutMatrix = true;
     }
   }
   if (replacements.size === 0) return null;
@@ -437,91 +411,18 @@ export function splitClosedPrimitivesByLine(
     createdIds.push(...created.map((item) => item.id));
     primitives.push(...created);
   }
+  const nextScene = pruneSingletonGroups({ ...scene, primitives });
+  // Мировой результат обязан проходить strict v8 и мировые границы: если
+  // часть (например, полный эллипс A или контроль C) не влезает в сетку,
+  // отменяем операцию целиком, а не оставляем полурезультат.
+  if (cutMatrix && !worldKnifeResultValid(scene, nextScene)) {
+    return geometryFailure(scene);
+  }
   return {
-    scene: pruneSingletonGroups({ ...scene, primitives }),
+    scene: nextScene,
     createdIds,
     cutIds,
   };
-}
-
-// ─── Таргетинг: что задето отрезком ─────────────────────────────────────────
-
-function segmentCrossesRing(
-  a: ScenePoint,
-  b: ScenePoint,
-  ring: ScenePoint[],
-): boolean {
-  for (let index = 0; index < ring.length; index += 1) {
-    const next = ring[(index + 1) % ring.length];
-    if (segmentsIntersect(a, b, ring[index], next)) return true;
-  }
-  return false;
-}
-
-/**
- * Замкнутая кривая (`arc`/`path`) задета отрезком: конец внутри любого
- * замкнутого контура (дырки не уточняют — как у старого внешнего контура)
- * или отрезок пересекает контур. Открытые `arc`/`path` сюда не входят.
- */
-function curveClosedCrossedBySegment(
-  primitive: SceneShapePrimitive,
-  a: ScenePoint,
-  b: ScenePoint,
-): boolean {
-  const contours = toCurveContours(primitive).filter(
-    (contour) => contour.closed && contour.segments.length > 0,
-  );
-  if (contours.length === 0) return false;
-  const line = curveLineSegment(a, b);
-  try {
-    for (const contour of contours) {
-      if (pointInContour(a, contour) || pointInContour(b, contour)) return true;
-      for (const segment of contour.segments) {
-        if (intersectSegments(segment, line).length > 0) return true;
-      }
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
-
-/**
- * Замкнутые фигуры, которые пересекает отрезок `a`–`b`: нужен ножу, когда
- * ничего не выделено. Старые формы считаются по внешнему контуру (дырки не
- * уточняют: фигура, через которую прошёл отрезок, режется целиком); для
- * `arc`/`path` — по замкнутым контурам ядра (конец внутри или пересечение
- * контура). Конец отрезка внутри контура тоже считается пересечением.
- */
-export function closedPrimitiveIdsCrossedBySegment(
-  scene: SceneRecord,
-  a: ScenePoint,
-  b: ScenePoint,
-): string[] {
-  if (!validSegment(a, b)) return [];
-  const ids: string[] = [];
-  for (const primitive of scene.primitives) {
-    if (primitive.kind === 'label') continue;
-    if (primitive.kind === 'arc' || primitive.kind === 'path') {
-      if (curveClosedCrossedBySegment(primitive, a, b)) {
-        ids.push(primitive.id);
-      }
-      continue;
-    }
-    if (!isClosedPrimitive(primitive)) continue;
-    const polygon = primitivePolygon(primitive);
-    if (!polygon) continue;
-    const outer = outerPoints(polygon);
-    if (outer.length < 3) continue;
-    if (
-      pointInPolygon(a, outer) ||
-      pointInPolygon(b, outer) ||
-      segmentCrossesRing(a, b, outer)
-    ) {
-      ids.push(primitive.id);
-    }
-  }
-  return ids;
 }
 
 function wallCrossedSafely(
@@ -530,7 +431,7 @@ function wallCrossedSafely(
   b: ScenePoint,
 ): boolean {
   try {
-    return wallCrossedBySegment(primitive, a, b);
+    return wallCrossedBySegment(worldKnifeOperand(primitive), a, b);
   } catch {
     return false;
   }
@@ -542,7 +443,7 @@ function fillCrossedSafely(
   b: ScenePoint,
 ): boolean {
   try {
-    return fillCrossedBySegment(primitive, a, b);
+    return fillCrossedBySegment(worldKnifeOperand(primitive), a, b);
   } catch {
     return false;
   }
@@ -562,7 +463,7 @@ export function knifePrimitiveIdsCrossedBySegment(
   b: ScenePoint,
   options: KnifeOptions = {},
 ): string[] {
-  if (!validSegment(a, b)) return [];
+  if (!validKnifeSegment(a, b)) return [];
   const mode = resolveMode(options);
   const ids: string[] = [];
   if (mode === 'window') {

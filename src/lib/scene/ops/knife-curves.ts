@@ -228,14 +228,45 @@ export function makeClosedArcPrimitive(
 
 // ─── Контуры `path` из сегментов ядра ───────────────────────────────────────
 
+/**
+ * Канон осей A-сегмента: `rx ≥ ry`, поворот в `[0, 180)`. Мировые дуги из
+ * SVD уже дают `rx = σ1 ≥ σ2 = ry`, но поворот φ бывает отрицательным или
+ * 180°; перестановка осей с +90° и приведение поворота по модулю 180° не
+ * меняют ни эллипс, ни концы, ни направление обхода, зато результат совпадает
+ * с каноном CSG-маппинга и корпуса (`rotation: 180` → `0`).
+ */
+function canonicalArcAxes(arc: CurveArc): {
+  rx: number;
+  ry: number;
+  rotation: number;
+} {
+  let rx = arc.rx;
+  let ry = arc.ry;
+  let rotation = arc.rotation;
+  if (rx < ry) {
+    const swap = rx;
+    rx = ry;
+    ry = swap;
+    rotation += Math.PI / 2;
+  }
+  rotation -= Math.floor(rotation / Math.PI) * Math.PI;
+  if (rotation < 0) rotation += Math.PI;
+  // Шум на точных 0°/180° иначе давал бы rotation ≈ 180 — вне канона.
+  if (rotation <= CURVE_EPS.angle || rotation >= Math.PI - CURVE_EPS.angle) {
+    rotation = 0;
+  }
+  return { rx, ry, rotation };
+}
+
 function pushArcSegment(out: ScenePathSegment[], arc: CurveArc): void {
   const sweep = arcSweep(arc);
   const end = arcPointAtAngle(arc, arc.end);
+  const axes = canonicalArcAxes(arc);
   out.push({
     type: 'A',
-    rx: arc.rx,
-    ry: arc.ry,
-    rotation: toDegrees(arc.rotation),
+    rx: axes.rx,
+    ry: axes.ry,
+    rotation: toDegrees(axes.rotation),
     largeArc: Math.abs(sweep) > Math.PI,
     sweep: sweep > 0,
     x: end.x,
@@ -295,7 +326,7 @@ function appendCurveSegment(
  * одиночный сегмент в замкнутом контуре недопустим (валидатор v7 требует
  * минимум два) — это вырожденный случай, отменяющий операцию.
  */
-function buildPathContour(
+export function buildPathContour(
   segments: readonly CurveSegment[],
   closed: boolean,
 ): ScenePathContour | null {
