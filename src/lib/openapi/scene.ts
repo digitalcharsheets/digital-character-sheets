@@ -227,7 +227,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `polygon` may carry `holes` (inner rings rendered with evenodd); `polyline`, open `arc` and any `path` may carry `width` (0.1–2 cells, default 0.24), while rect/ellipse/polygon and closed `arc` reject it. `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -294,6 +294,8 @@ export const sceneSchemas = {
       {
         type: 'object',
         required: ['id', 'kind', 'role', 'opacity', 'points'],
+        description:
+          'Polygon (at least 3 points) or polyline (at least 2 points) on the 0.5 grid. `holes` is allowed on `polygon` only; `width` is allowed on `polyline` only (closed shapes use the default wall stroke, `arc`/`path` carry their own width rules).',
         properties: {
           id: {
             type: 'string',
@@ -311,7 +313,7 @@ export const sceneSchemas = {
           holes: {
             type: 'array',
             description:
-              'Inner rings kept by Merge/Subtract; rendered with fill-rule evenodd.',
+              'Inner rings (holes) of a `polygon`: up to 64 rings of 3–64 snapped points, rendered with fill-rule evenodd. Allowed on `polygon` only; `holes` on `polyline`/`arc`/`path` answers `400 invalid_payload`.',
             maxItems: 64,
             items: {
               type: 'array',
@@ -325,7 +327,8 @@ export const sceneSchemas = {
             type: 'number',
             minimum: 0.1,
             maximum: 2,
-            description: 'Polyline stroke width in cells; default 0.24.',
+            description:
+              'Polyline stroke width in cells (0.1–2); default 0.24. Allowed on `polyline` only; closed shapes (`rect`/`ellipse`/`polygon`) reject it and `arc`/`path` use their own width rules.',
           },
           dash: {
             type: 'boolean',
@@ -340,6 +343,25 @@ export const sceneSchemas = {
           groupId: ref('SceneGroupId'),
           matrix: ref('SceneMatrix'),
         },
+        allOf: [
+          {
+            if: {
+              properties: { kind: { const: 'polygon' } },
+              required: ['kind'],
+            },
+            then: {
+              properties: { points: { minItems: 3 } },
+              not: { required: ['width'] },
+            },
+          },
+          {
+            if: {
+              properties: { kind: { const: 'polyline' } },
+              required: ['kind'],
+            },
+            then: { not: { required: ['holes'] } },
+          },
+        ],
         additionalProperties: false,
       },
       ref('SceneArc'),
@@ -384,7 +406,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['id', 'kind', 'label', 'x', 'y', 'size', 'visible', 'showHp'],
     description:
-      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy. Tokens are not group members: `groupId` is accepted on primitives only.',
+      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy. `manualVitals` is the manual HP band for a token without a linked sheet: it is shown only with `showHp: true` and no `characterId`; a linked sheet’s vitals take precedence. Tokens are not group members: `groupId` is accepted on primitives only.',
     properties: {
       id: {
         type: 'string',
@@ -408,7 +430,30 @@ export const sceneSchemas = {
       size: { type: 'integer', enum: [1, 2, 3] },
       visible: { type: 'boolean' },
       showHp: { type: 'boolean' },
+      manualVitals: ref('SceneTokenManualVitals'),
       opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+    },
+    additionalProperties: false,
+  },
+  SceneTokenManualVitals: {
+    type: 'object',
+    required: ['current', 'max'],
+    description:
+      'Manual vitals of a token not linked to a sheet (`characterId` absent): integer `current` 0–9999 and integer `max` 1–9999 with `current <= max`. The TV and GM screens show them only with `showHp: true`; a linked sheet’s vitals take precedence. `current <= max` is enforced by server validation (JSON Schema has no cross-field comparison).',
+    properties: {
+      current: {
+        type: 'integer',
+        minimum: 0,
+        maximum: 9999,
+        description:
+          'Current manual HP; integer 0–9999, not greater than `max`.',
+      },
+      max: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 9999,
+        description: 'Maximum manual HP; integer 1–9999.',
+      },
     },
     additionalProperties: false,
   },

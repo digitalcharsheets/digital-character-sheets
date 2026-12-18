@@ -50,9 +50,11 @@ describe('openapi: документ не изменился после split п�
     // (`SceneMatrix`, `matrix` на фигурах/метках, `v: 8` в SceneView/PATCH)
     // и portable 5.6; 1.14.0 — сцена v9 (`texture` off|soft|strong в
     // SceneView/сводках/display/create/patch, `v: 9` в SceneView/PATCH) и
-    // portable 5.7.
+    // portable 5.7; уточнение схемы без смены API 1.14.0 — `manualVitals`
+    // (`SceneTokenManualVitals`) у токена, `holes` только у `polygon`,
+    // `width` только у `polyline`, `points` полигона от 3 точек.
     expect(hash).toBe(
-      'fccfaac060dd5b1141af08233200377336e74dcde688351fe8884bb4fbafbaac',
+      '9e993c6959e4e985ca4f6c086d144465c7ca61e522037189208f866b11e0e829',
     );
   });
 });

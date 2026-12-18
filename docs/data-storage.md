@@ -618,7 +618,11 @@ Every id is checked before it is turned into a path.
 holds notes and handouts with `visibility: 'all' | member ids`; the server
 filters before sending. `journal.json` holds sessions; `gmNotes` is removed
 from the player payload. Each document carries its own `rev` for `If-Match`,
-and each file carries a `rev`/`updatedAt`.
+and each file carries a `rev`/`updatedAt`. `If-Match` accepts one quoted
+revision, `*`, or a comma-separated list of quoted revisions (`"1", "2"`):
+documents, scenes and layout `scenesRev` proceed only when the current
+revision is in the list, otherwise they answer `409 rev_mismatch` (the same
+rule as sheets and grants).
 
 `scenes/<scene-id>.json` is a vector scene (schema v9), not an image: the grid
 (`cols`, `rows`, `unit: ft|m`, `size`), a `background`, the required `texture`
@@ -627,8 +631,14 @@ background and of the allowlist), up to 300 primitives
 (geometry `rect|ellipse|polygon|polyline|arc|path` + surface `role`
 `floor|wall|door|water|hazard|decor` + `opacity`, optional affine `matrix`, or
 a `label` point) and up to 64 tokens (`pc|npc|enemy`, size 1/2/3 cells, optional
-`memberId`/`characterId`, visibility, `showHp`, `opacity`), plus optional
-polygon `holes` for merged/subtracted shapes. Array order is the z-order. `arc`
+`memberId`/`characterId`, visibility, `showHp`, optional `manualVitals`
+`{ current, max }` — integers with `current` 0–9999, `max` 1–9999 and
+`current <= max`, used as the HP band for an unlinked token with `showHp` and
+never over a linked sheet — and `opacity`), plus optional polygon `holes`
+(up to 64 inner rings of 3–64 snapped points, rendered with evenodd; allowed on
+`polygon` only) for merged/subtracted shapes. `width` (0.1–2 cells, default
+0.24) is accepted on `polyline`, open `arc` and any `path`; `rect`, `ellipse`,
+`polygon` and closed `arc` reject it. Array order is the z-order. `arc`
 is a parametric elliptical arc (`cx`, `cy`, `rx`, `ry`, `start`/`end` angles in
 degrees, `closed`) and `path` is one or more contours of L/C/A segments with
 `fillRule: "evenodd"`; both carry exact (off-grid) geometry, while the other
@@ -1202,6 +1212,7 @@ run on the baseline reports no changes and exits `0`.
   the run fail-closed. A scene of an older version that carries `portals`,
   `chapterId` or `locationId` is an inconsistent state; v4 + `folder` is an
   error. A v10+ scene is a newer-version error and is left untouched.
+
 - **Parties 1/2 → 4:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random
   invite or a 43-character display link is removed so the owner reissues it),
@@ -1228,6 +1239,19 @@ run on the baseline reports no changes and exits `0`.
   never touched. A history marker in a user shadow is written only when the
   shadow already has a `history/` directory; otherwise it is reported as
   skipped.
+
+**Known limitation of the frozen scene converter.** The geometry snap checks
+`isSnappedCoordinate`/`isExtent` in `scripts/data-upgrade.mjs` test
+`Number.isInteger(Math.round(value * 2))`, which is true for every finite
+value. Fractional legacy coordinates (for example `0.26`, `0.24`, `0.74`)
+therefore pass as “snapped” and are copied into the v9 file unchanged: the
+converter neither rounds nor rejects them, so its promise is best effort. The
+runtime reads such a migrated file leniently (`normalizeSceneRecord` with
+`lenientGeometry`); a strict `parseSceneValue` rejects off-grid geometry, and a
+PATCH preserves unchanged legacy values through the allowance while rejecting
+new ones. The converter is frozen for compatibility and is not changed;
+`tests/unit/data-upgrade-scenes-v5-rounding.test.ts` characterises this
+behaviour.
 
 A changed profile keeps a `.bak` and updates `updatedAt`; a changed sheet keeps
 a `.bak`, bumps `rev` and appends the `migration` history marker; a changed
