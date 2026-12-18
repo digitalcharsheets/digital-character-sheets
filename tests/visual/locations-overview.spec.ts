@@ -47,6 +47,16 @@ test.describe('обзор локации', () => {
       const east = row(eastId);
       const hallTile = tile(hallId);
       const eastTile = tile(eastId);
+      // Плитка и перетаскивание берут начало из фактической позиции
+      // раскладки, а поля X/Y показывают черновик: после Enter он может
+      // опережать оптимистичный коммит, который встаёт в очередь за
+      // предыдущим PATCH. Поэтому перед drag сверяемся с aria-label плитки.
+      const expectEastAt = async (x: number, y: number) => {
+        await expect(eastTile).toHaveAttribute(
+          'aria-label',
+          new RegExp(`at ${x},${y}(, live)?$`),
+        );
+      };
 
       // Первая созданная сцена (Hall) уже активна; клик по East только
       // выбирает сцену и НЕ включает эфир.
@@ -160,8 +170,15 @@ test.describe('обзор локации', () => {
       await expect(yInput).toHaveValue('1');
       await xInput.fill('16');
       await xInput.press('Enter');
+      // X применяется отдельным PATCH-ем: ждём, пока плитка реально встанет
+      // в 16,1, и только потом вводим Y — иначе черновик Y успеет сброситься
+      // эффектом от ещё не применённой позиции.
+      await expectEastAt(16, 1);
       await yInput.fill('12');
       await yInput.press('Enter');
+      // Y встаёт в очередь за PATCH-ем X; без ожидания плитки drag под
+      // нагрузкой начнётся со старой клетки 16,1 и уведёт сцену в 22,6.
+      await expectEastAt(16, 12);
       await expect(xInput).toHaveValue('16');
       await expect(yInput).toHaveValue('12');
       await expect(page.getByTestId('layout-error')).toHaveCount(0);
@@ -188,6 +205,7 @@ test.describe('обзор локации', () => {
       await page.mouse.up();
       await expect(xInput).toHaveValue('22');
       await expect(yInput).toHaveValue('17');
+      await expectEastAt(22, 17);
 
       // Магнит к стыку с Hall: сырая позиция 16.4,5.2 притягивается к 16,5;
       // направляющая показывает стык x=16, сосед подсвечен как стыкующийся.
@@ -202,6 +220,7 @@ test.describe('обзор локации', () => {
       await page.mouse.up();
       await expect(xInput).toHaveValue('16');
       await expect(yInput).toHaveValue('5');
+      await expectEastAt(16, 5);
 
       // Наложение: красный призрак и «Наложение» видны, drop не коммитится,
       // позиция остаётся прежней, а ошибка называет мешающую сцену.
@@ -570,18 +589,32 @@ test.describe('обзор локации', () => {
         .filter({ hasText: 'Delta' });
       await expect(deltaRow.getByTestId('location-scene-x')).toHaveValue('24');
       await expect(deltaRow.getByTestId('location-scene-y')).toHaveValue('16');
-      const arranged = await listJson();
-      const large = placementsOf(arranged, 'Large hall');
-      expect(large.size).toBe(5);
-      // Остальные сцены остались на местах: сетка в 3 колонки сдвинула Delta.
-      const placements = [...large.values()].map((item) => [item.x, item.y]);
-      expect(placements).toEqual([
+      const expectedPlacements = [
         [48, 0],
         [0, 0],
         [24, 0],
         [24, 16],
         [0, 16],
-      ]);
+      ];
+      // Авто-раскладка показывается на карте оптимистично, а сохраняется
+      // PATCH-ем: поля X/Y уже показывают цель, когда запрос ещё в пути.
+      // API-снимок читаем, только когда сервер догнал ожидаемые позиции;
+      // иначе под нагрузкой можно поймать прежнюю раскладку (Delta на 48,16).
+      await expect
+        .poll(async () => {
+          const body = await listJson();
+          return [...placementsOf(body, 'Large hall').values()].map((item) => [
+            item.x,
+            item.y,
+          ]);
+        })
+        .toEqual(expectedPlacements);
+      const arranged = await listJson();
+      const large = placementsOf(arranged, 'Large hall');
+      expect(large.size).toBe(5);
+      // Остальные сцены остались на местах: сетка в 3 колонки сдвинула Delta.
+      const placements = [...large.values()].map((item) => [item.x, item.y]);
+      expect(placements).toEqual(expectedPlacements);
 
       // В ряд и в колонку пять 24×16 не влезают и тоже ничего не двигают.
       await page.getByTestId('location-auto-row').click();
