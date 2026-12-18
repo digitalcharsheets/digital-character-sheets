@@ -705,7 +705,7 @@ export function SceneEditor({
 
   if (library.currentLocation) {
     return (
-      <SceneMemberColorsProvider memberColors={memberColors}>
+      <SceneMemberColorsProvider roster={roster}>
         <div data-testid="scene-editor" className="space-y-3">
           {readOnly ? (
             <Alert>
@@ -736,7 +736,7 @@ export function SceneEditor({
   }
 
   return (
-    <SceneMemberColorsProvider memberColors={memberColors}>
+    <SceneMemberColorsProvider roster={roster}>
       <div data-testid="scene-editor" className="space-y-3">
         {readOnly ? (
           <Alert>
