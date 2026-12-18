@@ -180,15 +180,28 @@ export function SceneEditor({
     }
   }, [list, openEditor, requestedSceneId]);
 
-  // Просмотр локации — отдельный слой над библиотекой; сцена из него
-  // открывается поверх, поэтому id просмотра сцены и локации живут раздельно.
-  // Хук также держит навигацию вкладки (глава/обзор/просмотр) в адресе.
+  // Навигация вкладки (глава/обзор/просмотры) и скролл живут в адресе и
+  // истории; хук держит слой просмотров и возвращает обёртки переходов.
   const {
     viewerLocation,
+    navigationLibrary,
     openLocationViewer,
     closeLocationViewer,
     openViewerLocationOverview,
-  } = useSceneLibraryUrl({ list, library, setViewerId });
+    closeLocationOverview,
+    openSceneViewer,
+    closeSceneViewer,
+    openSceneEditor,
+    closeViewerForEditor,
+  } = useSceneLibraryUrl({
+    list,
+    library,
+    viewerId,
+    openViewer,
+    setViewerId,
+    openEditor,
+    editorOpen,
+  });
 
   if (listError) {
     return (
@@ -327,7 +340,7 @@ export function SceneEditor({
           description: t(notice.key, notice.vars),
         });
       }
-      openEditor(created.id);
+      openSceneEditor(created.id);
       return true;
     } catch (error) {
       const notice = layoutErrorNotice(error);
@@ -709,11 +722,10 @@ export function SceneEditor({
             readOnly={readOnly}
             library={library}
             onBack={() => {
-              const id = library.openLocationId;
-              setFocusLocationId(id);
-              library.closeLocation();
+              setFocusLocationId(library.openLocationId);
+              closeLocationOverview();
             }}
-            onOpenEditor={openEditor}
+            onOpenEditor={openSceneEditor}
             onShowActive={(id) => void showActive(id)}
             onCreateScene={() => setCreateOpen(true)}
           />
@@ -738,10 +750,10 @@ export function SceneEditor({
           partyId={partyId}
           list={list}
           readOnly={readOnly}
-          library={library}
-          onOpenViewer={openViewer}
+          library={navigationLibrary}
+          onOpenViewer={openSceneViewer}
           onOpenLocationViewer={openLocationViewer}
-          onOpenEditor={openEditor}
+          onOpenEditor={openSceneEditor}
           onActivateScene={(id) => void showActive(id)}
           onDeleteScene={(id) => void deleteScene(id)}
           onCreateScene={() => setCreateOpen(true)}
@@ -757,7 +769,7 @@ export function SceneEditor({
             location={viewerLocation}
             scenes={list.scenes}
             activeSceneId={list.activeSceneId}
-            onOpenScene={openViewer}
+            onOpenScene={openSceneViewer}
             onOpenOverview={openViewerLocationOverview}
             onClose={closeLocationViewer}
           />
@@ -767,18 +779,13 @@ export function SceneEditor({
             scene={scene}
             memberColors={memberColors}
             occlusionMode={occlusionMode}
-            onClose={() => setViewerId(null)}
+            onClose={closeSceneViewer}
             onEdit={
               readOnly
                 ? undefined
                 : () => {
-                    const id = scene.id;
-                    setViewerId(null);
-                    // Редактор — отдельный полноэкранный режим: просмотр
-                    // локации под ним не сохраняем, иначе он всплыл бы после
-                    // закрытия редактора.
-                    closeLocationViewer();
-                    openEditor(id);
+                    closeViewerForEditor();
+                    openEditor(scene.id);
                   }
             }
           />

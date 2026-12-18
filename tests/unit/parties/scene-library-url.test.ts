@@ -7,9 +7,9 @@ import {
 } from '@/components/parties/scene-library-url';
 
 /**
- * Контракт адреса вкладки «Сцены»: `chapter`/`location`/`locationView`
- * переживают F5, `tab`/`scene` и чужие параметры не теряются, а невалидные
- * id не попадают ни в состояние, ни в адрес.
+ * Контракт адреса вкладки «Сцены»: `chapter`/`location`/`locationView` и
+ * просмотр сцены `sceneView` переживают F5, `tab`/`scene` и чужие параметры
+ * не теряются, а невалидные id не попадают ни в состояние, ни в адрес.
  */
 
 const CHAPTER_A = 'ch_0123456789';
@@ -17,6 +17,7 @@ const CHAPTER_B = 'ch_ABCDEFGHJK';
 const LOCATION_A = 'loc_0123456789';
 const LOCATION_B = 'loc_ABCDEFGHJK';
 const SCENE_ID = 'sc_0123456789';
+const SCENE_B = 'sc_ABCDEFGHJK';
 const ORIGIN = 'http://example.test';
 const BASE = '/tables/p_0000000000';
 
@@ -24,7 +25,13 @@ const state = (
   chapterId: string | null,
   locationId: string | null = null,
   locationView = false,
-): SceneLibraryUrlState => ({ chapterId, locationId, locationView });
+  sceneViewId: string | null = null,
+): SceneLibraryUrlState => ({
+  chapterId,
+  locationId,
+  locationView,
+  sceneViewId,
+});
 const EMPTY = state(null);
 
 /** Разобрать адрес, который вернула запись: относительный и абсолютный. */
@@ -147,6 +154,58 @@ describe('readSceneLibraryUrl', () => {
       readSceneLibraryUrl(`?CHAPTER=${CHAPTER_A}&LocatioN=${LOCATION_A}`),
     ).toEqual(EMPTY);
   });
+
+  it('читает просмотр сцены: с локацией, с обзором и без локации', () => {
+    expect(
+      readSceneLibraryUrl(
+        `?chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1&sceneView=${SCENE_ID}`,
+      ),
+    ).toEqual(state(CHAPTER_A, LOCATION_A, true, SCENE_ID));
+    expect(
+      readSceneLibraryUrl(
+        `?chapter=${CHAPTER_A}&location=${LOCATION_A}&sceneView=${SCENE_ID}`,
+      ),
+    ).toEqual(state(CHAPTER_A, LOCATION_A, false, SCENE_ID));
+    expect(readSceneLibraryUrl(`?sceneView=${SCENE_ID}`)).toEqual(
+      state(null, null, false, SCENE_ID),
+    );
+    expect(
+      readSceneLibraryUrl(`?chapter=${CHAPTER_A}&sceneView=${SCENE_ID}`),
+    ).toEqual(state(CHAPTER_A, null, false, SCENE_ID));
+  });
+
+  it('отбрасывает невалидный sceneView и не путает его с scene', () => {
+    for (const value of [
+      'sc_short',
+      'sc_ABCDEFGHJ',
+      'sc_abcdefghjk',
+      'sc_ABCDEFGHIL',
+      `ch_${SCENE_ID.slice(3)}`,
+      'bad',
+      '',
+    ]) {
+      expect(
+        readSceneLibraryUrl(`?chapter=${CHAPTER_A}&sceneView=${value}`),
+        `sceneView=${value}`,
+      ).toEqual(state(CHAPTER_A));
+    }
+    expect(readSceneLibraryUrl(`?tab=scenes&scene=${SCENE_ID}`)).toEqual(EMPTY);
+    expect(
+      readSceneLibraryUrl(`?scene=${SCENE_B}&sceneView=${SCENE_ID}`),
+    ).toEqual(state(null, null, false, SCENE_ID));
+  });
+
+  it('sceneView без locationView остаётся, а locationView без location — нет', () => {
+    expect(
+      readSceneLibraryUrl(`?locationView=1&sceneView=${SCENE_ID}`),
+    ).toEqual(state(null, null, false, SCENE_ID));
+    expect(
+      readSceneLibraryUrl(`?location=bad&locationView=1&sceneView=${SCENE_ID}`),
+    ).toEqual(state(null, null, false, SCENE_ID));
+    expect(readSceneLibraryUrl(`?locationView=1&sceneView=sc_bad`)).toEqual(
+      EMPTY,
+    );
+  });
 });
 
 describe('writeSceneLibraryUrl', () => {
@@ -169,6 +228,35 @@ describe('writeSceneLibraryUrl', () => {
     );
     expect(withView).toBe(
       `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1`,
+    );
+  });
+
+  it('пишет и удаляет sceneView, сохраняя scene, tab, чужие параметры и hash', () => {
+    const href = `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1#hash`;
+    const withScene = writeSceneLibraryUrl(
+      href,
+      state(CHAPTER_A, LOCATION_A, true, SCENE_B),
+    );
+    expect(withScene).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1&sceneView=${SCENE_B}#hash`,
+    );
+    expect(
+      writeSceneLibraryUrl(
+        `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar`,
+        state(CHAPTER_A, null, false, SCENE_ID),
+      ),
+    ).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}&sceneView=${SCENE_ID}`,
+    );
+    expect(
+      writeSceneLibraryUrl(withScene, state(CHAPTER_A, LOCATION_A, true)),
+    ).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1#hash`,
+    );
+    expect(
+      writeSceneLibraryUrl(withScene, state(CHAPTER_A, null, true, 'sc_bad')),
+    ).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&foo=bar&chapter=${CHAPTER_A}#hash`,
     );
   });
 
@@ -252,6 +340,8 @@ describe('writeSceneLibraryUrl', () => {
       state(CHAPTER_A),
       state(CHAPTER_A, LOCATION_A),
       state(CHAPTER_A, LOCATION_A, true),
+      state(CHAPTER_A, LOCATION_A, true, SCENE_ID),
+      state(CHAPTER_A, null, false, SCENE_B),
       state(null, LOCATION_B),
       state(CHAPTER_B),
     ];
@@ -286,6 +376,12 @@ describe('writeSceneLibraryUrl', () => {
     );
     expect(apply(state(CHAPTER_A, LOCATION_A))).toBe(
       `${BASE}?tab=scenes&scene=${SCENE_ID}&chapter=${CHAPTER_A}&location=${LOCATION_A}`,
+    );
+    expect(apply(state(CHAPTER_A, LOCATION_A, true))).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1`,
+    );
+    expect(apply(state(CHAPTER_A, LOCATION_A, true, SCENE_ID))).toBe(
+      `${BASE}?tab=scenes&scene=${SCENE_ID}&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1&sceneView=${SCENE_ID}`,
     );
     expect(apply(state(CHAPTER_A, LOCATION_A, true))).toBe(
       `${BASE}?tab=scenes&scene=${SCENE_ID}&chapter=${CHAPTER_A}&location=${LOCATION_A}&locationView=1`,

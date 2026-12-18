@@ -1,40 +1,48 @@
-import { isChapterId, isLocationId } from '@/lib/storage/shared';
+import { isChapterId, isLocationId, isSceneId } from '@/lib/storage/shared';
 
 /**
  * ─── LANDMARK: SCENE LIBRARY URL ──────────────────────────────────────────
  * Навигация вкладки «Сцены» живёт в адресе: выбранная глава (`chapter`),
- * открытый обзор локации (`location`) и полноэкранный просмотр локации
- * (`locationView=1`). Так F5 и deep link возвращают мастера туда, где он был,
- * а браузерная история не обрастает шагами от каждого клика.
+ * открытый обзор локации (`location`), полноэкранный просмотр локации
+ * (`locationView=1`) и просмотр сцены поверх (`sceneView=sc_…`). Так F5 и
+ * deep link возвращают мастера туда, где он был, а браузерная история ходит
+ * по этим состояниям. Редактор в адрес не входит: его одноразовый deep link —
+ * отдельный `scene=`.
  *
  * Адрес — единственный источник при восстановлении, поэтому чтение и запись
  * симметричны: `read` отбрасывает невалидные id, `write` удаляет отсутствующие
  * параметры и не трогает `tab`, `scene`, прочие параметры и hash. Компонент
- * пишет адрес через `window.history.replaceState`, который не обновляет
- * `useSearchParams`, поэтому и читает, и пишет `window.location` напрямую.
+ * пишет адрес через `window.history`, который не обновляет `useSearchParams`,
+ * поэтому и читает, и пишет `window.location` напрямую.
  */
 export interface SceneLibraryUrlState {
   chapterId: string | null;
   locationId: string | null;
   locationView: boolean;
+  /** Просмотр сцены (SceneViewer), а не редактор: `scene=` остаётся редактору. */
+  sceneViewId: string | null;
 }
 
 /**
- * Разобрать адрес библиотеки: `chapter`/`location` принимаются только в
- * каноническом формате id (`ch_…`/`loc_…` + 10 Crockford), иначе считаются
- * отсутствующими. Просмотр локации без валидной локации — мусор в адресе, а
- * не режим, поэтому `locationView` без `location` не поднимается.
+ * Разобрать адрес библиотеки: `chapter`/`location`/`sceneView` принимаются
+ * только в каноническом формате id, иначе считаются отсутствующими. Просмотр
+ * локации без валидной локации — мусор в адресе, а не режим, поэтому
+ * `locationView` без `location` не поднимается. Просмотр сцены без валидной
+ * сцены тоже отбрасывается, а без локации допустим: сцену можно открыть из
+ * библиотеки, а не только с карты локации.
  */
 export function readSceneLibraryUrl(search: string): SceneLibraryUrlState {
   const params = new URLSearchParams(search);
   const rawChapter = params.get('chapter');
   const rawLocation = params.get('location');
+  const rawSceneView = params.get('sceneView');
   const chapterId = isChapterId(rawChapter) ? rawChapter : null;
   const locationId = isLocationId(rawLocation) ? rawLocation : null;
   return {
     chapterId,
     locationId,
     locationView: locationId !== null && params.get('locationView') === '1',
+    sceneViewId: isSceneId(rawSceneView) ? rawSceneView : null,
   };
 }
 
@@ -53,6 +61,7 @@ export function writeSceneLibraryUrl(
 ): string {
   const chapterId = isChapterId(state.chapterId) ? state.chapterId : null;
   const locationId = isLocationId(state.locationId) ? state.locationId : null;
+  const sceneViewId = isSceneId(state.sceneViewId) ? state.sceneViewId : null;
   const hashIndex = href.indexOf('#');
   const hash = hashIndex >= 0 ? href.slice(hashIndex) : '';
   const beforeHash = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
@@ -67,6 +76,8 @@ export function writeSceneLibraryUrl(
   else params.delete('location');
   if (locationId && state.locationView) params.set('locationView', '1');
   else params.delete('locationView');
+  if (sceneViewId) params.set('sceneView', sceneViewId);
+  else params.delete('sceneView');
   const query = params.toString();
   return `${base}${query ? `?${query}` : ''}${hash}`;
 }
