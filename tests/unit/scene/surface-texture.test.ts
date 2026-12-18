@@ -70,7 +70,7 @@ interface SpecOptions {
 }
 
 function specsOf(texture: SceneTexture, options: SpecOptions = {}) {
-  return texturePatterns(texture, 'p', {
+  return texturePatterns(texture, {
     background: options.background ?? 'stone-dark',
     renderer: options.renderer ?? 'flat',
   });
@@ -326,11 +326,11 @@ describe('surface-texture: SceneTextureDefs', () => {
       background: 'stone-dark',
       renderer: 'flat',
     } as const;
-    expect(texturePatterns('soft', 'p', options)).toEqual(
-      texturePatterns('soft', 'p', options),
+    expect(texturePatterns('soft', options)).toEqual(
+      texturePatterns('soft', options),
     );
-    expect(JSON.stringify(texturePatterns('strong', 'p', options))).toBe(
-      JSON.stringify(texturePatterns('strong', 'p', options)),
+    expect(JSON.stringify(texturePatterns('strong', options))).toBe(
+      JSON.stringify(texturePatterns('strong', options)),
     );
     expect(renderDefs('soft')).toBe(renderDefs('soft'));
     expect(renderDefs('strong', 'paper', 'diorama')).toBe(

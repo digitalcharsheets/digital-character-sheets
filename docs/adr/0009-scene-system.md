@@ -361,9 +361,9 @@ either source, or the display contract leaks back into the table.
     the five visual-seed scenes, Bridge island). Known limits: patterns repeat
     on large maps; no raster/biome/battlemap, per-primitive
     `texture`/`textureScale`, physical scale, local override, contour-hole
-    helper or overview textures; `surface-texture.ts` 688/800 and
-    `scene-svg-texture.test.ts` 398/400; `texturePatterns` `prefix` is unused;
-    a flat map declares a `-tex-wall` hatch even with no closed walls.
+    helper or overview textures; `surface-texture.ts` 687/800 and
+    `scene-svg-texture.test.ts` 398/400; a flat map declares a `-tex-wall` hatch
+    even with no closed walls.
 
 
 18. **Soft upgrade of scene drafts and end-to-end resize/knife scenarios

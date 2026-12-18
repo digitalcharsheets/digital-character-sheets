@@ -105,7 +105,7 @@ export function SceneTextureDefs({
   background,
   renderer,
 }: SceneTextureDefsProps) {
-  const specs = texturePatterns(texture, prefix, { background, renderer });
+  const specs = texturePatterns(texture, { background, renderer });
   if (specs.length === 0) return null;
   return (
     <>

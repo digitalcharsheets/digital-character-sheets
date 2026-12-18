@@ -638,13 +638,12 @@ export function wallFaceBaseColor(kind: WallFaceKind): string {
 
 /**
  * Набор паттернов сцены в порядке defs: `off` — пусто; плоская карта — база
- * (если фон не `none`) и роли; диорама — ещё и грани стен. `prefix` входит в
- * контракт, чтобы рендерер и тесты строили id одним способом; сами спеки
- * описывают только рисунок.
+ * (если фон не `none`) и роли; диорама — ещё и грани стен. Спеки описывают
+ * только рисунок; id строят `SceneTextureDefs`/`texturePatternId` по префиксу
+ * экземпляра.
  */
 export function texturePatterns(
   texture: SceneTexture,
-  _prefix: string,
   options: TexturePatternOptions,
 ): TexturePatternSpec[] {
   const weight = textureLevel(texture);
