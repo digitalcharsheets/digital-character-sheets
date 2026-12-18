@@ -15,7 +15,7 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (647 files, including 215 scene-kernel files and 27 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (655 files, including 221 scene-kernel files and 29 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
@@ -44,19 +44,25 @@ the fixture test in `tests/fixtures/example-plugin`, 4 integration files and
 `tests/unit/parties/` (`scenes-on-air`, `location-on-air`) — so the scene
 kernel has 221 files and `tests/unit/parties/` 29; the final file and test
 counts after the SCENE_TV close are in the SCENE_TV tracker journal (§11).
-The last full `npm run verify` before the SCENE_WORKFLOW docs close, at HEAD
-`8767e8a` (`verify-20261218T142648.log`), reported **753 passed / 755 unit
-files** (2 skipped), **6 565 tests passed / 2 skipped**, `deadcode` 3 610
-(test-only 178), `dedupe` 117/2 188, eol 2 380, build `8767e8a-mxt3389h` and
-smoke 100/100; the cleanup commit `09366abd` then removed the orphaned i18n
-keys and lowered `TEST_ONLY_MAX` to 178. The visual
-suite lists **745 tests in 102 files** (`--list`), with 71 host specs and 484
-PNG baselines (288 host + 196 plugin); the full run and the final counts after
-the docs/cleanup commit are in the SCENE_WORKFLOW tracker journal (§11).
-SCENE_TV's pre-visual checks (profile unit batches, `tsc --noEmit`, eslint,
-`systems:check`, `deadcode` 3 627 with test-only 177/178, `dedupe` 116/2 162)
-and its final verify, full visual run and re-shot PNG count are recorded in
-the SCENE_TV tracker journal (§11). For
+The SCENE_TV final `npm run verify` at HEAD `790cfd09`
+(`verify-20261218T165757.log`) reported **761 passed / 763 unit
+files** (2 skipped), **6647 tests passed / 2 skipped**, `deadcode` 3 627
+(test-only 177/178), `dedupe` 116/2 162, eol 2 390, eslint 0 errors/186
+warnings, build `790cfd0-mxt8hnb5` and smoke 100/100. The last full `npm run verify`
+before SCENE_TV, at HEAD `8767e8a` (`verify-20261218T142648.log`) during the
+SCENE_WORKFLOW close, reported **753 passed / 755 unit files** (2 skipped),
+**6 565 tests passed / 2 skipped**, `deadcode` 3 610 (test-only 178),
+`dedupe` 117/2 188, eol 2 380, build `8767e8a-mxt3389h` and smoke 100/100;
+the cleanup commit `09366abd` then removed the orphaned i18n keys and lowered
+`TEST_ONLY_MAX` to 178. The visual suite lists **745 tests in 102 files**
+(`--list`), with 71 host specs and 484 PNG baselines (288 host: desktop 166,
+mobile 80, tablet 42; + 196 plugin: 127/61/8). SCENE_TV's full visual run on
+the final tree was **745 тестов → 741 passed / 4 skipped / 0 failed (8.5m)** (exit 0); it re-shot **101 existing PNGs**
+(desktop 74, mobile 10, tablet 17) with no new files, so the tracked set stays
+288 host + 196 plugin; the run and the review of the changed frames are in the
+SCENE_TV tracker journal (§11). SCENE_TV's pre-visual checks reported
+`deadcode` 3 627 (used 2 811, dead 4, export-only 635, test-only 177/178)
+and `dedupe` 116/2 162. For
 comparison, the SURFACE_TEXTURES close at HEAD `8d15d306` reported 733 passed /
 735 unit files (2 skipped), 6 355 tests, `deadcode` 3 555 (test-only 178/180),
 `dedupe` 117/2 219 and a full visual of 733 tests → 729 passed / 4 skipped

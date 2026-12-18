@@ -205,11 +205,14 @@ SCENE_WORKFLOW close, reported unit 753 passed / 2 skipped of 755 files (6 565
 tests passed / 2 skipped), `deadcode` 3 610 exports (test-only 178; the cleanup
 commit `09366abd` lowered `TEST_ONLY_MAX` to 178), `dedupe` 117/2 188, eol
 2 380, build `8767e8a-mxt3389h` and smoke 100/100; `npm run
-test:visual -- --list` printed 745 tests in 102 files. SCENE_TV's pre-visual
-checks reported `deadcode` 3 627 (used 2 811, dead 4, export-only 635,
-test-only 177/178) and `dedupe` 116/2 162; its final verify, build id, full
-visual run and re-shot PNG count are in the SCENE_TV tracker journal (§11), as
-are the SCENE_WORKFLOW final re-run and full visual result. The checkout is a
+test:visual -- --list` printed 745 tests in 102 files. SCENE_TV's final
+`npm run verify` at HEAD `790cfd09` (`verify-20261218T165757.log`) reported unit
+761 passed / 2 skipped of 763 files (6647 tests passed / 2 skipped),
+`deadcode` 3 627 (test-only 177/178), `dedupe` 116/2 162, eol 2 390, build
+`790cfd0-mxt8hnb5`, smoke 100/100; its full visual run was 745 тестов → 741 passed / 4 skipped / 0 failed (8.5m) (exit 0) with
+101 re-shot existing PNGs (no new files; 288 host + 196 plugin) — see the
+SCENE_TV tracker journal (§11), as are the SCENE_WORKFLOW final re-run and
+full visual result. The checkout is a
 9p mount, where temp-file-heavy suites
 can be several times slower than on ext4: the plugin run took 4.5 min on a busy
 9p checkout while other test jobs were running, so treat wall-clock as an upper
@@ -220,7 +223,7 @@ bound and `--list` as the source of the current visual case count.
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
 | `npm run test:host` | 655 files at SCENE_TV (host unit; 221 scene-kernel files among them; 29 under `tests/unit/parties/`; 647/215/27 at the SCENE_WORKFLOW close) | ~3 min |
-| `npm test` | all test files: 655 host unit + the fixture test + 4 integration + 103 plugin (763 files at SCENE_TV; the SCENE_WORKFLOW close ran 755 files / 753 passed / 2 skipped, 6 565 tests passed / 2 skipped; SCENE_TV final counts in the journal §11) | 4–7 min |
+| `npm test` | all test files: 655 host unit + the fixture test + 4 integration + 103 plugin (763 files at SCENE_TV; the SCENE_WORKFLOW close ran 755 files / 753 passed / 2 skipped, 6 565 tests passed / 2 skipped; SCENE_TV: 763 files / 6647 tests passed / 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
