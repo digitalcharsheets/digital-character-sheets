@@ -94,10 +94,12 @@ L/A/C curve core, a precise knife and Window over walls and fills, portable
   intersection are merged back exactly when possible; nothing is snapped or
   simplified. A result that exceeds the v7 limits (256 segments / 32 contours
   per `path`, the 600-point scene budget, 300 primitives) or fails strict
-  validation is refused and leaves the scene unchanged. The operation also
-  reports a machine reason (`invalid_operands`, `degenerate`, `numeric`,
-  `limit`) for the upcoming toasts, and `path` operands with cubic segments no
-  longer use the temporary flattening path.
+  validation is refused and leaves the scene unchanged. Merge and Subtract
+  explain a failure with a reason-specific toast (invalid operands, an
+  ambiguous touch/overlap, or the scene limits) and keep the scene and selection
+  untouched; the preview uses the same exact engine, crops to the result and is
+  computed once per change of the scene, selection or base. `path` operands
+  with cubic segments no longer use the temporary flattening path.
 
 
 ## [0.55.1-rc.2] - 2026-12-17

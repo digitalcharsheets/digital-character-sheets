@@ -4,7 +4,11 @@ export const enScenes = {
   'scenes.playerEmptyHint':
     'Scenes appear here when the GM marks them as visible to players.',
   'scenes.booleanFailed':
-    'Nothing to combine: select at least two closed shapes (rectangle, ellipse, polygon).',
+    'Nothing to combine: select at least two closed shapes (rectangle, ellipse, arc, polygon, path or a closed wall).',
+  'scenes.booleanFailedGeometry':
+    'Could not build an exact result: the shapes touch or overlap ambiguously. Adjust them and run the operation again.',
+  'scenes.booleanFailedLimit':
+    'The result is too complex: it exceeds the scene limits. Simplify the shapes and run the operation again.',
   'scenes.multiSelection': 'Selected: {count}',
   'scenes.merge': 'Merge',
   'scenes.subtract': 'Subtract',

@@ -9,6 +9,8 @@ import {
 import {
   addPrimitive,
   addToken,
+  makePolygon,
+  makePolyline,
   makeRect,
   makeToken,
   primitiveBounds,
@@ -241,5 +243,111 @@ describe('булева операция с явной базой', () => {
       kind: 'primitive',
       ids: [primitives[0].id],
     });
+  });
+});
+
+describe('тосты отказа точного CSG', () => {
+  const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+  /** Детерминированный валидный id `sp_` + 10 символов Crockford base32. */
+  function crockfordId(index: number): string {
+    let value = index;
+    let tail = '';
+    for (let position = 0; position < 10; position += 1) {
+      tail = CROCKFORD[value % 32] + tail;
+      value = Math.floor(value / 32);
+    }
+    return `sp_${tail}`;
+  }
+
+  it('невалидные операнды: тост «нечего объединять», сцена и выделение целы', async () => {
+    const base = {
+      ...makeRect(TEST_SCENE_GRID, { x: 2, y: 2 }, { x: 6, y: 6 }, 'floor')!,
+      id: crockfordId(1),
+    };
+    const line = {
+      ...makePolyline(
+        [
+          { x: 1, y: 1 },
+          { x: 5, y: 5 },
+        ],
+        'wall',
+      ),
+      id: crockfordId(2),
+    };
+    putScene(makeTestScene({ primitives: [base, line] }));
+    mockApi();
+    const { result } = await renderController();
+    const before = result.current.scene!.primitives.map(
+      (primitive) => primitive.id,
+    );
+    const picked = { kind: 'primitive' as const, ids: [base.id, line.id] };
+    act(() => result.current.setSelection(picked));
+
+    act(() => result.current.applyBoolean('merge'));
+
+    expect(toastMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith({
+      variant: 'destructive',
+      title: 'scenes.booleanFailed',
+    });
+    expect(
+      result.current.scene!.primitives.map((primitive) => primitive.id),
+    ).toEqual(before);
+    expect(result.current.selection).toEqual(picked);
+  });
+
+  it('лимит примитивов: тост о слишком сложном результате, сцена не меняется', async () => {
+    // 298 подписей + база + гребёнка = ровно 300 примитивов. Гребёнка режет
+    // прямоугольник на три части, а места в сцене остаётся всего на две:
+    // маппинг обязан вернуть `limit`, а не проредить или уронить фигуры.
+    const labels = Array.from({ length: 298 }, (_, index) => ({
+      id: crockfordId(index + 10),
+      kind: 'label' as const,
+      x: 0.5,
+      y: 0.5,
+      text: 'L',
+      opacity: 1,
+    }));
+    const base = {
+      ...makeRect(TEST_SCENE_GRID, { x: 4, y: 4 }, { x: 16, y: 12 }, 'floor')!,
+      id: crockfordId(2),
+    };
+    const comb = {
+      ...makePolygon(
+        [
+          { x: 8, y: 2 },
+          { x: 9, y: 2 },
+          { x: 9, y: 6 },
+          { x: 11, y: 6 },
+          { x: 11, y: 2 },
+          { x: 12, y: 2 },
+          { x: 12, y: 14 },
+          { x: 11, y: 14 },
+          { x: 11, y: 10 },
+          { x: 9, y: 10 },
+          { x: 9, y: 14 },
+          { x: 8, y: 14 },
+        ],
+        'wall',
+      ),
+      id: crockfordId(3),
+    };
+    putScene(makeTestScene({ primitives: [...labels, base, comb] }));
+    mockApi();
+    const { result } = await renderController();
+    expect(result.current.scene!.primitives).toHaveLength(300);
+    const picked = { kind: 'primitive' as const, ids: [base.id, comb.id] };
+    act(() => result.current.setSelection(picked));
+
+    act(() => result.current.applyBoolean('subtract', base.id));
+
+    expect(toastMock).toHaveBeenCalledWith({
+      variant: 'destructive',
+      title: 'scenes.booleanFailedLimit',
+    });
+    expect(result.current.scene!.primitives).toHaveLength(300);
+    expect(result.current.scene!.primitives[0].id).toBe(labels[0].id);
+    expect(result.current.selection).toEqual(picked);
   });
 });

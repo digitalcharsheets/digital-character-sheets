@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 
+import { booleanFailureToastKey } from '@/components/scene/boolean-feedback';
 import type {
   KnifeWindowSize,
   SceneSelection,
@@ -10,17 +11,16 @@ import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import {
+  booleanOperation,
   expandSelectionToGroups,
   groupPrimitives,
   invertSceneSelection,
   isKnifeEligible,
   knifePrimitiveIdsCrossedBySegment,
-  mergePrimitives,
   primitiveIdsOf,
   selectAllSelection,
   selectionCount,
   splitClosedPrimitivesByLine,
-  subtractFromPrimitives,
   ungroupPrimitives,
   type KnifeMode,
   type ScenePoint,
@@ -78,21 +78,25 @@ export function useSceneSelectionActions({
       if (!scene) return;
       const ids = primitiveIdsOf(selection);
       if (ids.length < 2) return;
-      const result =
-        kind === 'merge'
-          ? mergePrimitives(scene, ids)
-          : subtractFromPrimitives(scene, baseId, ids);
-      if (!result) {
-        toast({ variant: 'destructive', title: t('scenes.booleanFailed') });
+      // Rich API точного CSG: причина отказа решает текст тоста, а сцена и
+      // выделение при ошибке остаются как были (никакого mutate).
+      const result = booleanOperation(scene, {
+        kind,
+        ids,
+        ...(kind === 'subtract' && baseId !== undefined ? { baseId } : {}),
+      });
+      if (!result.ok) {
+        toast({
+          variant: 'destructive',
+          title: t(booleanFailureToastKey(result.reason)),
+        });
         return;
       }
-      const before = new Set(scene.primitives.map((primitive) => primitive.id));
-      const created = result.primitives
-        .filter((primitive) => !before.has(primitive.id))
-        .map((primitive) => primitive.id);
-      mutate(result);
+      mutate(result.scene);
       setSelection(
-        created.length === 0 ? null : { kind: 'primitive', ids: created },
+        result.createdIds.length === 0
+          ? null
+          : { kind: 'primitive', ids: result.createdIds },
       );
     },
     [mutate, scene, selection, setSelection, t, toast],

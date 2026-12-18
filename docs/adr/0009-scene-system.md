@@ -229,7 +229,12 @@ either source, or the display contract leaks back into the table.
     operand; the D74a temporary path is removed, and `polygon-clipping` stays
     only in the knife (`polygon-geometry`). Rich `booleanOperation` returns
     `invalid_operands | degenerate | numeric | limit`; wrappers keep
-    `scene | null`. Schema/API/portable/`data:upgrade` are unchanged
+    `scene | null`. The editor applies and previews through the rich API: a
+    failure maps to a reason-specific destructive toast
+    (`booleanFailed`, `booleanFailedGeometry`, `booleanFailedLimit`) without
+    touching the scene or selection, and the panel computes merge/subtract
+    once per change of scene, selection or base and passes the results into
+    both previews. Schema/API/portable/`data:upgrade` are unchanged
     (v7/1.12.0/5.5/7). Window on cubic fills still temporarily flattens them
     (D13) until an exact replacement.
 

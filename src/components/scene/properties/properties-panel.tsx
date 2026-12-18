@@ -57,8 +57,8 @@ import {
 
 import {
   BooleanPreview,
-  computeBooleanResult,
   isEmptyBooleanResult,
+  useBooleanPreviewResults,
 } from './boolean-preview';
 import {
   editableStrokeWidth,
@@ -142,13 +142,20 @@ export function ScenePropertiesPanel({
       : undefined;
   const basePrimitive = chosenBase ?? closedSelected[0] ?? null;
   const baseId = basePrimitive?.id ?? '';
-  const subtractEmpty =
-    selectedPrimitives.length > 1 && canBoolean
-      ? isEmptyBooleanResult(
-          scene,
-          computeBooleanResult(scene, 'subtract', baseId, closedIds),
-        )
-      : true;
+  // Оба превью и проверка пустоты вычитания считаются один раз на изменение
+  // входа (сцена, набор замкнутых фигур, база): раньше точный CSG запускался
+  // до трёх раз за рендер панели. Ключ — строка id, потому что массивы
+  // пересобираются на каждом рендере.
+  const multiSelected = selectedPrimitives.length > 1;
+  const booleanResults = useBooleanPreviewResults(
+    scene,
+    baseId,
+    closedIds.join(','),
+    multiSelected && canBoolean,
+  );
+  const subtractEmpty = booleanResults
+    ? isEmptyBooleanResult(scene, booleanResults.subtract)
+    : true;
 
   const characterHref =
     selectedToken?.characterId && selectedToken.memberId
@@ -321,6 +328,7 @@ export function ScenePropertiesPanel({
                       kind="merge"
                       baseId={baseId}
                       selectedIds={closedIds}
+                      result={booleanResults?.merge}
                     />
                     <Button
                       type="button"
@@ -340,6 +348,7 @@ export function ScenePropertiesPanel({
                       kind="subtract"
                       baseId={baseId}
                       selectedIds={closedIds}
+                      result={booleanResults?.subtract}
                     />
                     <Button
                       type="button"

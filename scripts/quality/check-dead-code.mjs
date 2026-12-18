@@ -136,8 +136,15 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * волны v7 часть экспортов ядра подключили edit/diorama/knife, а новые
  * SVG/адаптеры/knife-хелперы добавили тест-симы: фактический замер 175,
  * потолок опущен до 175.
+ *
+ * 177 — SCENE_CSG этап 3: UI и превью перешли на rich API `booleanOperation`
+ * (он ушёл из test-only), а обёртки `mergePrimitives`/`subtractFromPrimitives`
+ * (публичный контракт `@/lib/scene`: совместимость и тесты) и экспорт
+ * `computeBooleanResult` (считает превью и проверяется тестами) остались без
+ * прод-вызовов. Потолок поднят на 2 осознанно; при удалении обёрток или
+ * возврате прод-вызова — опустить.
  */
-export const TEST_ONLY_MAX = 175;
+export const TEST_ONLY_MAX = 177;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

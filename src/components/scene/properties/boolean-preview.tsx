@@ -1,11 +1,12 @@
 'use client';
 
+import { useMemo } from 'react';
+
 import { useTranslation } from '@/context/language-context';
 import {
-  mergePrimitives,
+  booleanOperation,
   primitiveBounds,
   SCENE_CELL_PX,
-  subtractFromPrimitives,
   toRenderModelFromRecord,
   type SceneRecord,
 } from '@/lib/scene';
@@ -35,16 +36,48 @@ const PREVIEW_LABEL_KEYS = {
   subtract: 'scenes.booleanPreviewSubtract',
 } as const;
 
-/** Результат операции над выбранными фигурами; `null` — операция невозможна. */
+/**
+ * Результат операции над выбранными фигурами; `null` — операция невозможна
+ * (невалидные операнды, геометрический отказ или превышение лимитов).
+ * Считается тем же rich API, что и применение (`booleanOperation`), поэтому
+ * превью и результат совпадают; причина отказа в превью не показывается —
+ * её объясняет тост при применении.
+ */
 export function computeBooleanResult(
   scene: SceneRecord,
   kind: BooleanKind,
   baseId: string,
   selectedIds: string[],
 ): SceneRecord | null {
-  return kind === 'merge'
-    ? mergePrimitives(scene, selectedIds)
-    : subtractFromPrimitives(scene, baseId, selectedIds);
+  const result = booleanOperation(scene, {
+    kind,
+    ids: selectedIds,
+    ...(kind === 'subtract' ? { baseId } : {}),
+  });
+  return result.ok ? result.scene : null;
+}
+
+/**
+ * Считает оба превью (merge и subtract) один раз на изменение входа. Хук
+ * принимает строковый ключ выделения, а не массив: массивы пересобираются на
+ * каждом рендере панели, и `useMemo` по ним не экономил бы ничего. Возвращает
+ * `null`, когда булева панель неактуальна (меньше двух фигур или нет
+ * замкнутых операндов).
+ */
+export function useBooleanPreviewResults(
+  scene: SceneRecord,
+  baseId: string,
+  closedIdsKey: string,
+  enabled: boolean,
+): { merge: SceneRecord | null; subtract: SceneRecord | null } | null {
+  return useMemo(() => {
+    if (!enabled || closedIdsKey === '') return null;
+    const ids = closedIdsKey.split(',');
+    return {
+      merge: computeBooleanResult(scene, 'merge', baseId, ids),
+      subtract: computeBooleanResult(scene, 'subtract', baseId, ids),
+    };
+  }, [scene, baseId, closedIdsKey, enabled]);
 }
 
 /**
@@ -106,6 +139,12 @@ export interface BooleanPreviewProps {
   baseId: string;
   /** Все выбранные замкнутые фигуры. */
   selectedIds: string[];
+  /**
+   * Готовый результат операции. Панель считает merge/subtract один раз на
+   * изменение входа и передаёт сюда, чтобы не запускать точный CSG трижды за
+   * рендер; без пропа превью считает результат само (удобно тестам).
+   */
+  result?: SceneRecord | null;
 }
 
 export function BooleanPreview({
@@ -113,9 +152,18 @@ export function BooleanPreview({
   kind,
   baseId,
   selectedIds,
+  result: providedResult,
 }: BooleanPreviewProps) {
   const { t } = useTranslation();
-  const result = computeBooleanResult(scene, kind, baseId, selectedIds);
+  // Дорогой точный CSG не пересчитывается на каждый рендер: пока сцена,
+  // выделение и база те же, результат берётся из кэша (или готовый с панели).
+  const result = useMemo(
+    () =>
+      providedResult !== undefined
+        ? providedResult
+        : computeBooleanResult(scene, kind, baseId, selectedIds),
+    [providedResult, scene, kind, baseId, selectedIds],
+  );
   const created = booleanResultPrimitives(scene, result);
   const empty = created.length === 0;
   // Превью — только результат операции в обрезке по его границам: чужие
