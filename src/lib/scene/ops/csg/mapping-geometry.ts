@@ -535,7 +535,10 @@ function prepareLoopSegments(
     if (split.length < 2) {
       return failure('degenerate', 'не удалось разбить замкнутый сегмент');
     }
-    return { ok: true, segments: split };
+    // Половина кубика могла оказаться левее исходного старта: канонический
+    // старт обязан быть минимальной вершиной, иначе результат зависит от
+    // того, где S0 начал сборку петли.
+    return { ok: true, segments: rotateLoopToMinVertex(split) };
   }
   const prepared: CurveSegment[] = [];
   for (const segment of segments) {
@@ -558,7 +561,7 @@ function prepareLoopSegments(
     if (split.length < 2) {
       return failure('degenerate', 'не удалось разбить замкнутый сегмент');
     }
-    return { ok: true, segments: split };
+    return { ok: true, segments: rotateLoopToMinVertex(split) };
   }
   return { ok: true, segments: rotateLoopToMinVertex(merged) };
 }
