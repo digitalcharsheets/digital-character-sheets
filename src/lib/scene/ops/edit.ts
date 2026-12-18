@@ -1,6 +1,5 @@
 import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
-import { distanceToSegment, pointInPolygon } from '../geometry';
 import { countScenePoints, SCENE_LIMITS } from '../limits';
 import type {
   SceneGrid,
@@ -36,6 +35,7 @@ import {
 } from './curve-edit';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
 import { pruneSingletonGroups } from './group-membership';
+import { polygonContainsPoint, polylineContainsPoint } from './hit-test';
 import { labelStyle, type LabelStyleOptions } from './label-style';
 
 /**
@@ -299,35 +299,15 @@ export function primitiveContainsPoint(
     return dx * dx + dy * dy <= 1;
   }
   if (primitive.kind === 'polygon') {
-    const inHole = (primitive.holes ?? []).some((hole) =>
-      pointInPolygon(point, hole),
-    );
-    if (!inHole && pointInPolygon(point, primitive.points)) return true;
-    const bounds = pointsBounds(primitive.points);
-    return (
-      point.x >= bounds.x - tolerance &&
-      point.x <= bounds.x + bounds.w + tolerance &&
-      point.y >= bounds.y - tolerance &&
-      point.y <= bounds.y + bounds.h + tolerance &&
-      primitive.points.some((segment, index) => {
-        const next = primitive.points[(index + 1) % primitive.points.length];
-        return distanceToSegment(point, segment, next) <= tolerance;
-      })
+    return polygonContainsPoint(
+      primitive.points,
+      primitive.holes,
+      point,
+      tolerance,
     );
   }
   // polyline
-  for (let index = 1; index < primitive.points.length; index += 1) {
-    if (
-      distanceToSegment(
-        point,
-        primitive.points[index - 1],
-        primitive.points[index],
-      ) <= tolerance
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return polylineContainsPoint(primitive.points, point, tolerance);
 }
 
 /** Верхний примитив под точкой (массив рисуется снизу вверх). */
