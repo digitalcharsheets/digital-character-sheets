@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80)
+- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -553,7 +553,110 @@ either source, or the display contract leaks back into the table.
     change; the dashed edges add markup and cost on dense scenes; a linked
     NPC shares its sheet's HP; the 12-second deadline, frozen v5 converter
     and the R-11 width scope stay documented. R-14/R-16 remain in
-    `SCENE_ADVANCED`.
+    `SCENE_ADVANCED` (R-16 is closed for the viewing surfaces by amendment
+    22, D81).
+
+22. **Auto-fit frame for viewing surfaces and a unified Live status (amendment,
+    D81).** Viewing surfaces no longer draw a sparse scene into a corner of the
+    full grid: the TV, the read-only scene viewer and every `ScenePreview` frame
+    the map by its visible content, while the editor and GM-RUN keep the full
+    grid because they author and run coordinates. Why content rather than the
+    grid, and why a hybrid: the owner's decisions of 2026-12-18 chose all
+    viewing surfaces plus GM previews except the editor (Q1), the visible
+    content plus a one-cell margin with a 4:3 fit on the TV and a 6×6-cell
+    minimum frame (Q2), and static geometry as the base frame with tokens only
+    expanding it (Q3): a frame that shrank whenever a token moved back inside
+    would breathe during combat, and an empty full grid wastes most of the
+    screen. The engine is pure and lives in `src/lib/scene/fit-view.ts` (468):
+    `flatContentBounds` returns `static` (shapes through `primitiveBounds`,
+    matrices and half a `width` stroke included, plus area/zone labels) and
+    `dynamic` (visible tokens with their square, HP/turn/hidden ring and
+    label); `skewContentBounds` projects the flat AABB through the 30° skew
+    matrix; `dioramaContentBounds` in `diorama.ts` measures the **actual
+    projection** of the drawn geometry (variant A — floor, curves, walls,
+    labels and token standees, not the projected flat AABB, which would
+    overstate a diagonal ring), with static geometry and token standees apart;
+    `fitViewBox` adds the 1-cell (40 px) margin plus a 6 px safety pad, enforces
+    the 6×6-cell (240 px) minimum frame centred on the content, expands the
+    shorter side from the content centre for `fitAspect` (the TV's 4/3,
+    including tall scenes, where side margins are accepted), rounds to
+    hundredths and returns `null` for empty content; `fitFrameAspect` returns
+    the frame aspect from the same calculation; `fitFrameKey` is `scene.id` plus
+    the static-bounds signature, not `rev`, so a token drag never resets the
+    frame; `unionFitBounds` returns the previous object while everything fits.
+    The hybrid hook `useSceneFitFrame` (79) renders the base frame on the first
+    paint (SSR included), lets tokens expand it and never shrink it until the
+    scene or static geometry changes or the content becomes empty. `SceneSvg`
+    and `DioramaSvg` take optional `fit?: 'grid' | 'content'` and `fitAspect`
+    (the default `grid` is byte-identical to the previous full-grid viewBox;
+    `cropViewBox` still wins over auto-fit; `data-fit="content"` appears only
+    in content mode), and `SceneCanvas` takes `fit` (default `grid`) and passes
+    it to `SceneSvg`, while GM-RUN (`SceneRunCanvas`) renders `SceneSvg` without
+    `fit`; flat labels, the skew label frame and the diorama label
+    layout use the new frame so labels are fitted and decluttered inside it,
+    and hidden tokens are absent from the TV/player allowlist and skipped by
+    the diorama, while the GM flat preview draws them with a marker (and their
+    wider hidden ring) like any token. Surfaces: the TV `/display`
+    (`display-screen.tsx`: flat, skew and diorama with `fit="content"` and
+    `fitAspect={4/3}` in the existing `aspect-[4/3]` frame), `SceneViewer`
+    (read-only `fit="content"`; its frame `aspectRatio` follows the frame and
+    falls back to `cols/rows`; pan/zoom/readOnly are preserved),
+    `ScenePreview` everywhere (gallery cards, overview rows, location map tiles
+    with `hideTokens`, location viewer composite; GM record and player
+    allowlist), while the editor (`SceneCanvas` without `fit`), GM-RUN
+    (`SceneRunCanvas`) and the boolean preview keep their existing behaviour.
+    Empty content falls back to the full grid. R-16 (`dioramaViewBox` full-grid
+    frame) is closed for the viewing surfaces; R-14 (LOD/labels) remains in
+    `SCENE_ADVANCED` G3. No schema, API or portable change (scene v9, API
+    1.14.0, portable 5.7, `data:upgrade` target 9). **UI:** the TV header
+    controls follow one standard row — an h-8 `rounded-md` «В эфире»/Live
+    status pill (`LiveBadge`), `outline icon-md` 32×32 buttons and h-8
+    `rounded-md border p-0.5` theme/view groups with `icon-sm` buttons and
+    16 px icons. The visible «Выбрано мастером»/Chosen-by-the-GM badge is
+    removed; the view buttons stay `disabled` under a GM override and the lock
+    is explained only in `title`/`aria-label` (`display.viewByGm` and
+    `display.viewByGmHint`), with `data-testid="display-view-by-gm"` and
+    `data-overridden="true"` on the wrapper. Both meanings of «В эфире» stay:
+    the TV's `display.live` is the link/connection status, while
+    `scenes.onAir*` is the scene on the table display. The deprecated
+    «На ТВ»/«На экране» wording is replaced: the library shows one indicator in
+    the counter row (`● В эфире: km2 · 14 / 200` or `● Не в эфире · …`) and
+    scene/location cards lose their badges (the active card keeps its ring and
+    the activation button its `aria-pressed`/title); the location overview has
+    one pill in the «Сцены в локации» section header, the active tile a green
+    ring and `aria-current`, the active row and selected-scene panel
+    highlight/ring and `aria-current` with «Показать» hidden, and the read-only
+    `LocationViewer` one indicator in its header; the scene editor's Scene
+    panel shows «В эфире»/Live, its back button is `ChevronLeft` (16 px,
+    `aria-hidden`) plus «К сценам»/Back to scenes (`scene-editor-back` kept, no
+    raw `←`), and GM-RUN keeps one header badge (`● В эфире: name` / `○ Не в
+    эфире`) while both scene lists show a green dot for the live scene and a
+    highlight + `aria-current` for the currently opened one, with no text
+    badge. i18n: new `scenes.onAir`, `onAirNamed`, `onAirScene`,
+    `notOnAir`, `showOnAir`, `showOnAirNamed`, `activeOnAirNamed`,
+    `mapTileOnAir`, `display.viewByGmHint`; removed `scenes.onTv`, `onTvNamed`,
+    `onTvScene`, `notOnTv`, `onScreen`, `showOnScreen`, `activateNamed`,
+    `activeNamed`, `showNamed`, `mapTileOnTv`; 2 108 keys per dictionary (EN
+    `f88a0f70…`, RU `ea4829e8…`, 559 `scenes.*`). Verified by `fit-view`
+    (18), `fit-view-examples` (11; flat sparse 2.89× / Arena 0.95× /
+    Occlusion 0.84× / Texture 0.86×; diorama variant A sparse 3.33× /
+    Arena 1.41× / Occlusion 0.94× / Texture 1.07×), `diorama-fit-view` (12),
+    `use-fit-view` (6), `scene-svg-fit` (12), `scenes-on-air` (5),
+    `location-on-air` (5), `gm-run-scenes-on-air` (2) and the updated
+    display/location/GM-RUN/panel/preview/viewer suites; the visual specs
+    assert the new frame, controls and statuses and their PNG baselines are
+    re-shot in the SCENE_TV stage (the exact re-shot list and final counts are
+    in the SCENE_TV tracker journal §11). Known limits: the editor and GM-RUN
+    intentionally stay on the full grid; an expanded hybrid frame does not
+    shrink back until the scene/static geometry changes or the content becomes
+    empty; the 6×6 minimum frame can leave an empty margin around tiny content;
+    the skew frame projects the flat content AABB (conservative, may include
+    empty corners); the diorama frame excludes grid corners and hidden tokens
+    (the GM flat preview counts the hidden tokens it draws, with the wider
+    hidden ring);
+    the full-grid `dioramaViewBox(scene)` remains the default for callers that
+    do not pass `fit`; the target-TV manual check (3 m, 30 poll cycles) and the
+    final full visual run stay with the owner, as does R-14.
 
 ## Consequences
 
@@ -569,6 +672,11 @@ either source, or the display contract leaks back into the table.
   renderers own the patterns. A new pattern surface is added in
   `surface-texture.ts` and the defs, not in the persistence, the allowlist or
   the scene parser; `off` remains the v8 look.
+- Auto-fit is an opt-in presentation of the same render model: the pure
+  bounds/fit functions live in the scene engine, the hybrid frame in
+  `use-fit-view.ts`, and a new viewing surface passes `fit="content"` (plus
+  `fitAspect` when it fills a fixed container); the default `grid` keeps the
+  editor, GM-RUN and existing callers byte-identical.
 - The table and the public screen can change independently as long as the
   render model and the structural adapter inputs stay compatible.
 - The engine's pure layers are unit-testable without the table; the scene

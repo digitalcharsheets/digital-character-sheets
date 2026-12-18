@@ -36,7 +36,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST` |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
-| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default); the GM can push a view from the run screen for the current session |
+| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -57,7 +57,12 @@ reachable. A location has a **fixed canvas** of `cols`×`rows` cells (presets
 8–150 cells per side, while 8–480 stays the technical/import limit for legacy
 data and API; D71) and every scene must fit it.
 The scene editor offers size presets 24×16 (default), 24×24 and 16×12; a scene
-inside a location inherits the location’s `unit`/`size` and background. A
+inside a location inherits the location’s `unit`/`size` and background. The
+Scenes tab uses one status term, **Live** (RU «В эфире»), for the scene on the
+table display: the library counter row carries the single indicator
+`● Live: name · 14 / 200` (or `● Not live · …`), scene and location cards show
+no status badge (the active card keeps its ring and the activation button its
+`aria-pressed`/title), and the old «On TV»/«On screen» wording is gone (D81). A
 location card’s image opens a full-screen read-only **location viewer** (D71):
 all its scenes are drawn as one composite map at their integer `x`/`y` cells on
 the canvas with zoom/pan, the active scene is outlined; clicking a scene tile
@@ -75,8 +80,13 @@ scene editor is not part of this history: «Готово»/Esc close it and retu
 the gallery, and `?tab=scenes&scene=sc_…` still opens the editor once and
 clears the parameter; `tab`, foreign URL parameters and the hash are kept, and
 an in-app close of an overlay does not leave duplicate history records.
-In the overview, **Show** (or a click) makes a scene active on the existing
-table display, and **Link doors** (D78) connects neighbouring scenes: for
+In the overview, clicking a tile selects a scene and **Show** makes it live on
+the existing table display; the section header «Сцены в локации» carries the
+single status pill (`● Live: name` or `● Not live`), the active tile is marked
+by a green ring and `aria-current` (no text badge), the active row and the
+selected-scene panel use highlight/ring and `aria-current` and hide «Show»,
+and the read-only location viewer shows one indicator in its header (D81).
+**Link doors** (D78) connects neighbouring scenes: for
 every pair of adjacent scenes (touching or at most one cell apart with an
 overlap on the other side) that have doors on their shared side, one mutual
 pair of transitions is created at the door points. The dialog lists the pairs
@@ -124,12 +134,13 @@ which location owns the values, and the 50/30/20/200 limits are explained.
 A **New scene** tile opens the name dialog with the 24×16 / 24×24 / 16×12 size
 presets; a scene created inside a location inherits its shared grid/background
 and takes a free cell inside the canvas. The player’s
-read-only Scenes tab remains a flat gallery: the same previews, visible-object
-counts and “on screen” badge, and a card opens the same full-screen viewer, but
+read-only Scenes tab remains a flat gallery: the same auto-fitted previews
+(D81) and visible-object counts, the active scene is marked by a ring rather
+than a text badge, and a card opens the same full-screen viewer, but
 with no pencil, activation, delete, create, layout or drag controls. The
-counts and the badge come from `/scenes/visible`, which counts visible objects
-only and reports the active scene id only while that scene is opened to
-players. Both the list and the opened scene are polled every 4 s with the
+counts and the active-scene mark come from `/scenes/visible`, which counts
+visible objects only and reports the active scene id only while that scene is
+opened to players. Both the list and the opened scene are polled every 4 s with the
 visibility pause used by the rest of the table, so a scene the GM opens or
 hides during a game appears without a reload; a failed list shows a retry
 button.
@@ -146,9 +157,13 @@ run screen and the GM previews (gallery cards, location map, overview rows)
 show the sheet's live current/max health, falling back to manual vitals when
 the sheet is unavailable; the TV and players keep their own allowlist HP. On
 the TV the diorama and the flat map honour a wall's stroke width (thickness)
-and dashed style as set in the editor. The run screen lists the location's scenes,
-shows TV status, links to the editor for the current scene and back to the
-table; on a phone it is read-only. Scenes can contain **transitions**
+and dashed style as set in the editor. The run screen keeps the full grid (the
+auto-fit frame of D81 is for the TV, the scene viewer and the previews) and
+lists the location's scenes: a single header badge shows `● Live: name` or
+`○ Not live`, while both scene lists show a green dot for the live scene and
+a highlight plus `aria-current` for the currently opened one (no text badge).
+It links to the editor for the current scene and back to the table; on a
+phone it is read-only. Scenes can contain **transitions**
 (`ScenePortal`: target scene in the same location, cell point, optional label).
 The GM authors them in the editor's Scene tab (Transitions section) and in the
 location overview (markers/arrows on the map and a transitions list: source
@@ -158,18 +173,23 @@ scene active; tokens, HP and initiative stay in their own scenes and are never
 moved automatically. Portals are GM-only: they are not rendered on the TV or
 in the players' gallery, and the display/player allowlists do not change.
 
-The read-only viewer zooms with the mouse wheel as well as the `−`/`+`/fit
-controls, and the GM can jump straight into the editor from its header. The
+The read-only viewer auto-fits the scene to its content frame (D81) and zooms
+with the mouse wheel as well as the `−`/`+`/fit controls, and the GM can jump
+straight into the editor from its header. The
 editor opens over the whole app. On a tablet (768–1299 px) the properties panel
 becomes a slide-over opened from the header, and the editor’s controls get 40 px
 touch targets; a phone still only gets the gallery and the read-only viewer.
-The editor header carries the save state, undo/redo, Save and Done, and the
+The editor header carries the back button (`ChevronLeft` + «Back to scenes»,
+like the location overview; the old raw `←` is gone), the save state,
+undo/redo, Save and Done, and the
 right panel has three tabs:
 **Properties** (the selected shape or token), **Scene** (name, grid, background,
-surface texture, player visibility and transitions; the display link lives in
-the Scenes library, and the shared grid/background of a scene in a location is
-read-only and owned by the location) and **Turns** (initiative). Closing the editor via Done or `Esc` saves a dirty draft first
-(conflict/error keeps the editor open) and returns to the gallery. Phone and
+surface texture, player visibility and transitions; the active scene is marked
+«Live»/«В эфире»; the display link lives in the Scenes library, and the shared
+grid/background of a scene in a location is read-only and owned by the
+location) and **Turns** (initiative). Closing the editor via Done or `Esc`
+saves a dirty draft first (conflict/error keeps the editor open) and returns
+to the gallery. Phone and
 archived tables stay read-only.
 
 Unsaved changes also survive leaving the scene and reloading the tab: the
@@ -229,7 +249,12 @@ RU/EN switch, keeps the screen awake with the Screen Wake Lock API, and shows
 only what the server allowlisted: hidden tokens and `showHp: false` vitals never
 reach the page. The party panel lists **every** PC grant of the table, not just
 the active sheet, and a linked PC token with `showHp` draws its HP ring from the
-same `partySummary` allowlist as its card. The GM issues, rotates and revokes the one link per table; the token is
+same `partySummary` allowlist as its card. The TV auto-fits the active scene to
+the occupied content and the 4:3 frame (D81); its header controls follow one
+standard row — the «Live»/«В эфире» status pill (`display.live`, the link state),
+32×32 outline buttons and h-8 groups — and under a GM view override the view
+buttons are disabled, with the lock explained in `title`/`aria` rather than a
+visible «Chosen by the GM» badge. The GM issues, rotates and revokes the one link per table; the token is
 HMAC-derived from the instance secret, the table id and the issue time, so the
 same link is visible in the panel at any time while only its hash is stored.
 The panel reports the link honestly: `state` is `expired`, `archived` or

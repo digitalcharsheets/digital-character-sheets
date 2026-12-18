@@ -196,14 +196,21 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SCENE_WORKFLOW close (2026-12-18): the last
-full `npm run verify` at HEAD `8767e8a` (`verify-20261218T142648.log`) reported
-unit 753 passed / 2 skipped of 755 files (6 565 tests passed / 2 skipped),
-`deadcode` 3 610 exports (test-only 178; the cleanup commit `09366abd` lowered
-`TEST_ONLY_MAX` to 178), `dedupe` 117/2 188, eol 2 380, build
-`8767e8a-mxt3389h` and smoke 100/100; `npm run test:visual -- --list` prints 745 tests in 102 files. The
-final re-run after the docs/cleanup commit and the full visual result are in
-the SCENE_WORKFLOW tracker journal (§11). The checkout is a 9p mount, where temp-file-heavy suites
+File counts are current as of the SCENE_TV docs close (2026-12-18): SCENE_TV
+adds eight host unit files (six under `tests/unit/scene/`, two under
+`tests/unit/parties/`; the scene kernel has 221 files) and updates the display,
+location, GM-RUN, preview and viewer suites. The last full `npm run verify`
+before SCENE_TV, at HEAD `8767e8a` (`verify-20261218T142648.log`) during the
+SCENE_WORKFLOW close, reported unit 753 passed / 2 skipped of 755 files (6 565
+tests passed / 2 skipped), `deadcode` 3 610 exports (test-only 178; the cleanup
+commit `09366abd` lowered `TEST_ONLY_MAX` to 178), `dedupe` 117/2 188, eol
+2 380, build `8767e8a-mxt3389h` and smoke 100/100; `npm run
+test:visual -- --list` printed 745 tests in 102 files. SCENE_TV's pre-visual
+checks reported `deadcode` 3 627 (used 2 811, dead 4, export-only 635,
+test-only 177/178) and `dedupe` 116/2 162; its final verify, build id, full
+visual run and re-shot PNG count are in the SCENE_TV tracker journal (§11), as
+are the SCENE_WORKFLOW final re-run and full visual result. The checkout is a
+9p mount, where temp-file-heavy suites
 can be several times slower than on ext4: the plugin run took 4.5 min on a busy
 9p checkout while other test jobs were running, so treat wall-clock as an upper
 bound and `--list` as the source of the current visual case count.
@@ -212,14 +219,14 @@ bound and `--list` as the source of the current visual case count.
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 647 files (host unit; 215 scene-kernel files among them; 27 under `tests/unit/parties/`) | ~3 min |
-| `npm test` | all test files: 647 host unit + the fixture test + 4 integration + 103 plugin (755 files; 753 passed / 2 skipped, 6 565 tests passed / 2 skipped) | 4–7 min |
+| `npm run test:host` | 655 files at SCENE_TV (host unit; 221 scene-kernel files among them; 29 under `tests/unit/parties/`; 647/215/27 at the SCENE_WORKFLOW close) | ~3 min |
+| `npm test` | all test files: 655 host unit + the fixture test + 4 integration + 103 plugin (763 files at SCENE_TV; the SCENE_WORKFLOW close ran 755 files / 753 passed / 2 skipped, 6 565 tests passed / 2 skipped; SCENE_TV final counts in the journal §11) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (484 PNGs; 745 tests in 102 files by `--list`) | ~15–20 min |
+| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines at the SCENE_WORKFLOW close: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames; SCENE_TV re-shoots the TV/preview/on-air baselines, see journal §11) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (484 PNGs at the SCENE_WORKFLOW close; `--list` prints the current cases) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -519,9 +526,10 @@ and world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scene
 v9 and v4 are no-ops at their target) are converted by `npm run
 data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
-them on read. SCENE_WORKFLOW (D77–D80) did not move any of these versions —
-scene 9, party 4, export 5.7, API 1.14.0 and `data:upgrade` target 9 stay, so
-there is no new migration step.
+them on read. SCENE_WORKFLOW (D77–D80) and SCENE_TV (D81) did not move any of
+these versions — scene 9, party 4, export 5.7, API 1.14.0 and `data:upgrade`
+target 9 stay, so there is no new migration step; SCENE_TV's auto-fit frame and
+Live status are presentation and i18n only.
 `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a full
 backup first. The baseline values live in one place (`src/lib/data-baseline/versions.ts`
 reads the manifests and schema constants), so the next bump cannot leave the

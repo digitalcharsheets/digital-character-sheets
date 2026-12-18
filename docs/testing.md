@@ -35,24 +35,34 @@ see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
 
-The unit set is 755 test files: 647 host unit files (215 of them under
-`tests/unit/scene/`, 27 under `tests/unit/parties/`), the fixture test in
-`tests/fixtures/example-plugin`, 4 integration files and 103 plugin test
-files. The last full `npm run verify` before the docs close, at HEAD `8767e8a`
-(`verify-20261218T142648.log`), reported **753 passed / 755 unit files** (2
-skipped), **6 565 tests passed / 2 skipped**, `deadcode` 3 610 (test-only
-178), `dedupe` 117/2 188, eol 2 380, build `8767e8a-mxt3389h` and smoke
-100/100; the cleanup commit `09366abd` then removed the orphaned i18n keys and
-lowered `TEST_ONLY_MAX` to 178 (178 used). The visual
+The unit set was 755 test files at the SCENE_WORKFLOW close: 647 host unit
+files (215 of them under `tests/unit/scene/`, 27 under `tests/unit/parties/`),
+the fixture test in `tests/fixtures/example-plugin`, 4 integration files and
+103 plugin test files. SCENE_TV adds eight host unit files — six under
+`tests/unit/scene/` (`fit-view`, `fit-view-examples`, `diorama-fit-view`,
+`use-fit-view`, `scene-svg-fit`, `gm-run-scenes-on-air`) and two under
+`tests/unit/parties/` (`scenes-on-air`, `location-on-air`) — so the scene
+kernel has 221 files and `tests/unit/parties/` 29; the final file and test
+counts after the SCENE_TV close are in the SCENE_TV tracker journal (§11).
+The last full `npm run verify` before the SCENE_WORKFLOW docs close, at HEAD
+`8767e8a` (`verify-20261218T142648.log`), reported **753 passed / 755 unit
+files** (2 skipped), **6 565 tests passed / 2 skipped**, `deadcode` 3 610
+(test-only 178), `dedupe` 117/2 188, eol 2 380, build `8767e8a-mxt3389h` and
+smoke 100/100; the cleanup commit `09366abd` then removed the orphaned i18n
+keys and lowered `TEST_ONLY_MAX` to 178. The visual
 suite lists **745 tests in 102 files** (`--list`), with 71 host specs and 484
 PNG baselines (288 host + 196 plugin); the full run and the final counts after
-the docs/cleanup commit are in the SCENE_WORKFLOW tracker journal (§11). For
+the docs/cleanup commit are in the SCENE_WORKFLOW tracker journal (§11).
+SCENE_TV's pre-visual checks (profile unit batches, `tsc --noEmit`, eslint,
+`systems:check`, `deadcode` 3 627 with test-only 177/178, `dedupe` 116/2 162)
+and its final verify, full visual run and re-shot PNG count are recorded in
+the SCENE_TV tracker journal (§11). For
 comparison, the SURFACE_TEXTURES close at HEAD `8d15d306` reported 733 passed /
 735 unit files (2 skipped), 6 355 tests, `deadcode` 3 555 (test-only 178/180),
 `dedupe` 117/2 219 and a full visual of 733 tests → 729 passed / 4 skipped
 (8.1m); the SCENE_TRANSFORM close reported 722 files / 6 217 tests (2 skipped),
 `deadcode` 3 524 and `dedupe` 118/2 256, with 727 tests → 723 passed / 4
-skipped. The scene kernel alone is 215 files under `tests/unit/scene/`.
+skipped. The scene kernel alone is 221 files under `tests/unit/scene/`.
 
 Component tests are part of the unit layer, not a separate run: a file opts into
 `jsdom` with the pragma `// @vitest-environment jsdom` and uses
@@ -465,13 +475,13 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene/scene-boolean*.test.ts`, `scene-csg-*.test.ts`, `scene-boolean-feedback.test.ts` | exact Merge/Subtract (D74b): strict `polygon`/`ellipse`/`arc`/`path` results with holes/parts, cubic merge, N operands, canonical loop start (including split closed cubic loops), limits and reason codes; UI reason-toast mapping, preview crop and memoization; analytic corpus with S0 oracle, Paper.js cross-check (`scene-csg-oracle*`: `paper` 0.17.0 is a devDependency used only in `tests/support/csg-oracle.ts`, never shipped; `THIRD-PARTY-NOTICES.md` lists it as development), the §5.5 degeneration matrix (`scene-csg-degenerate`), deterministic fuzz (`scene-csg-fuzz-extended`, seed `0x51cec4a4`, 48 cases + oracle subset) and 2/5/10-shape measurements (`scene-csg-perf`; C1–C4) |
 | `tests/unit/scene/scene-editor-canvas-{curve,knife,groups}.test.ts`, `scene-editor-controller-groups.test.ts`, `scene-context-menu-groups.test.ts` | Curve anchors/close toggle, knife targeting/splitting, group click/double/Ctrl, grouping shortcuts/menu and selection pruning (the transform overlay adds reset for a single shape with a matrix) |
 | `tests/unit/parties/location-canvas-custom.test.ts`, `location-canvas-field.test.ts`, `location-dialog-canvas.test.ts` | Custom location canvas 8–150 per side, presets sync, legacy >150 preserved/reducible, invalid/overflow guards (D71) |
-| `tests/unit/parties/location-viewer.test.ts`, `location-card.test.ts` | Location viewer open/close/focus, scene viewer on top, overlay scrim/zoom, card image vs overview button (D71) |
-| `tests/visual/locations-library.spec.ts`, `location-viewer.spec.ts`, `location-viewer.tablet.spec.ts` | Custom canvas creation/edit dialog and screenshot; location viewer desktop/mobile/tablet (zoom, pan, portals, scene-on-top, Esc, overview, fit) |
+| `tests/unit/parties/location-viewer.test.ts`, `location-card.test.ts` | Location viewer open/close/focus, scene viewer on top, overlay scrim/zoom, card image vs overview button (D71); D81: the viewer header's single `Live: name`/`Not live` indicator and the card without a status badge |
+| `tests/visual/locations-library.spec.ts`, `location-viewer.spec.ts`, `location-viewer.tablet.spec.ts` | Custom canvas creation/edit dialog and screenshot; location viewer desktop/mobile/tablet (zoom, pan, portals, scene-on-top, Esc, overview, fit); D81: one header Live indicator, active tile ring/`aria-current` without a text badge, re-shot baselines (see the SCENE_TV journal) |
 | `tests/unit/parties/layout-resize-fit.test.ts`, `parties-scenes-resize-fit.test.ts` | Scene-resize auto-fit: canvas growth, neighbour push, limit relocation, `resize_no_space`, service integration (D72) |
 | `tests/unit/parties/location-map-{portal-drag,interactions,pan}.test.ts`, `scene-library-url.test.ts` | Portal marker drag coordinates/snap, viewer pan vs click, Scenes-tab URL restore/write (D72); `sceneView`, `locationView` without a location, preserved `tab`/`scene`/hash and invalid ids (D79) |
 | `tests/unit/parties/scene-library-history.test.ts` (12), `tests/visual/scene-history.spec.ts` (3: desktop 2 + phone 1), `scene-history-helpers.ts` | Scenes-tab history and scroll (D79): `dcsScenes` marker with foreign/Next fields kept, push/replace, depth/base, overlay close plans (`history.back()` vs `replaceState`), editor-from-viewer return, scroll key/resolution, `repairSceneLibraryHistory`; browser: chapter → overview → location view → scene view, Back/Forward, scroll restore, F5, deep links (`locationView`/`sceneView`), `?tab=scenes&scene=…` opens the editor and clears `scene`, `tab`/hash preserved, axe/overflow/i18n/console checks — no new PNGs |
 | `tests/visual/scene-resize.spec.ts` + `.tablet.spec.ts` (2), `scene-knife.spec.ts` + `.tablet.spec.ts` (2), `scene-resize-helpers.ts` (447), `scene-knife-helpers.ts` (657), `tests/support/scene-resize.ts` (103), `scene-knife.ts` (332), `editor-helpers.ts` additions | D77 resize and knife end to end: 130×130 location with A 4×4 at (126,0) and B 4×4 at (126,4) → edit A to 24×8 → Save → PATCH auto-fit grows the canvas to 150×130 and moves B to (122,4); list/overview refresh without F5; F5 keeps it; tablet through the slide-over. Knife: Split y=7 through the round wall and the filled circle → 4 `arc` (2 open wall, 2 closed fill), labels/roles/opacity/group kept, no `polygon`/`path`; Window 2 cells through the round wall → C-arc, through a straight wall → 2 open polylines; miss → `knifeNothing` toast, scene unchanged; Save → F5 strict; axe/i18n/overflow on desktop; 3 new desktop baselines |
-| `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer |
+| `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer; D81: the «Scenes in location» section pill, active-tile ring/`aria-current`, hidden «Show» for the active scene and the re-shot overview baselines (see the SCENE_TV journal) |
 | `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (5), `location-door-links-ui.test.ts` (5), `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` (3), `scene-door-links-helpers.ts` (357), `tests/support/scene-door-links.ts` (95) | Adjacent door links (D78): touching/1-cell gap, non-neighbours, doors on the shared side (±1 cell, any shape, matrix-aware), nearest pair and tie-break, one mutual pair per scene pair, existing portal in either direction, limit 20 with planned pairs, deterministic/idempotent/immutable plan; UI fresh-record load → dialog pairs/skips → sequential `saveScenePortals`, partial failure + retry, busy/disabled; browser: mutual portals, manual portal kept, `already-linked` skip, repeat = nothing, arrows/labels, F5, axe, mobile read-only — one new dialog baseline and three re-shot overview baselines |
 | `tests/unit/api/party-if-match-lists.test.ts` (4), `tests/unit/parties-scenes-single-read.test.ts` (2) | C-14b: `If-Match` lists (`"1", "2"`/`"2", "1"`) accepted for notes/shared/journal/scene/chapters when the current revision is in the list, mismatch `409 rev_mismatch`, unquoted list `400 invalid_if_match`, `*`/missing unchanged; C-14c: `listPartyScenes` reads the party exactly once and keeps fresh `activeSceneId`/`scenesRev` |
 | `tests/unit/scene/scene-knife-walls.test.ts`, `scene-knife-window.test.ts`, `scene-knife-ellipse.test.ts` | Wall-aware knife: open arcs/polylines, smooth ellipse halves, Window openings, targeting (D73) |
@@ -482,14 +492,16 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-remove-token-initiative.test.ts` | `If-Match` helpers, saved revision reconciliation; removing a token clears its initiative row/current turn so the next PATCH stays valid |
 | `tests/unit/scene/scene-draft-storage.test.ts` (28, 385), `scene-draft-upgrade.test.ts` (40, 399), `scene-editor-controller-drafts.test.ts` (15, 399) | D77 drafts: raw JSON read (`ok`/`empty`/`corrupt`), v5–v8 → v9 restore with `upgradedFrom`, `memberId`, strict v9, refusals (`outdated`/`future`/`unsupported`/`corrupt`), toast mapping; controller: restore with server `id/rev/updatedAt`, `dirty`, no PATCH/no PATCH on reset, delete clears the draft |
-| `tests/unit/scene/scene-editor-controller-active.test.ts` (9, 279), `scene-editor-controller-save.test.ts` (7, 399), `scene-editor-save-hook.test.ts` (9, 284), `scene-canvas-gestures.test.ts` (6, 213), `scene-editor-controller-shortcuts.test.ts` (11, 340), `scene-viewer.test.ts` (10, 234) | D80 editor debts: E-14 desired-state active switch (deferred A→B→C, coalescing, `scenesRev` from the current response, rollback to confirmed, stale error ignored, unmount); E-15 fake-timer 12 s deadline (editor open, toast, draft, PATCH not cancelled/duplicated, late success); E-16 Space only on canvas/body and Escape priorities (panel → hand → editor); R-17 new `onClose` reference does not restart focus/trap, Esc calls the latest callback |
+| `tests/unit/scene/scene-editor-controller-active.test.ts` (9, 279), `scene-editor-controller-save.test.ts` (7, 399), `scene-editor-save-hook.test.ts` (9, 284), `scene-canvas-gestures.test.ts` (6, 213), `scene-editor-controller-shortcuts.test.ts` (11, 340), `scene-viewer.test.ts` (12, 263) | D80 editor debts: E-14 desired-state active switch (deferred A→B→C, coalescing, `scenesRev` from the current response, rollback to confirmed, stale error ignored, unmount); E-15 fake-timer 12 s deadline (editor open, toast, draft, PATCH not cancelled/duplicated, late success); E-16 Space only on canvas/body and Escape priorities (panel → hand → editor); R-17 new `onClose` reference does not restart focus/trap, Esc calls the latest callback; D81 auto-fit frame in `SceneViewer` (`data-fit="content"`, frame aspect from the frame, grid fallback) |
+| `tests/unit/scene/fit-view.test.ts` (18, 381), `fit-view-examples.test.ts` (11, 244), `diorama-fit-view.test.ts` (12, 327), `use-fit-view.test.ts` (6, 289), `scene-svg-fit.test.ts` (12, 391) | D81 auto-fit: 1-cell margin + 6 px safety pad, 4:3 from the content centre, 6×6-cell minimum, empty/invalid fallback, content bounds of shapes/labels/tokens (matrix, `width` stroke, hidden tokens), pixel examples (flat sparse 2.89× / Arena 0.95× / Occlusion 0.84× / Texture 0.86×; diorama variant A 3.33× / 1.41× / 0.94× / 1.07×), actual diorama projection and hidden-token exclusion, hybrid (`tokens expand, never shrink`, reset by scene id + static bounds, `rev` does not reset, empty → none), `SceneSvg`/`DioramaSvg` `fit`/`fitAspect` (default byte-identical, `data-fit`, labels inside the frame, skew label frame, `ScenePreview`/`SceneViewer` forwarding) |
+| `tests/unit/parties/scenes-on-air.test.ts` (5, 212), `location-on-air.test.ts` (5, 185), `tests/unit/scene/gm-run-scenes-on-air.test.ts` (2, 82) | D81 unified Live status: library counter row `Live: name · N / 200` / `Not live` without a duplicate pill, scene card activation (`aria-pressed`, `Show live`/`Live`, no «On screen» text), hidden activate button for players; overview/location viewer/GM-RUN single indicator, active tile ring + `aria-current`, active row/panel highlight, hidden «Show» on the active scene, GM-RUN lists: live scene by a green dot, open scene by highlight + `aria-current` (no text) |
 | `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts`, `skew-view.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; explicit HP arc (start/top, length, full circle), visible track, turn ring, `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot; skew matrix/viewBox and skewed `SceneSvg` |
 | `tests/unit/scene/render-model-vitals.test.ts` (15, 256), `scene-member-vitals.test.ts` (8, 143), `scene-preview-vitals.test.ts` (6, 220), `gm-run-token-panel-vitals.test.ts` (6, 197), `gm-run-readonly-vitals.test.ts` (1, 229), `scene-run-canvas.test.ts` (398) | R-10 live sheet HP: `hpFromSummaryVitals` by `healthVitalId`, `sceneMemberVitalsFromRoster`/`runTokenHp`, `toRenderModelFromRecord` third argument (linked `showHp` token gets sheet HP, manual fallback, unlinked manual, hidden unchanged, no provider = old behaviour), GM preview jsdom with a real `SceneSvg`, GM-RUN token panel/read-only list/run canvas, TV/player allowlist adapter untouched |
 | `tests/unit/scene/diorama-wall-style.test.ts` (5, 190), `diorama-wall-dash-render.test.ts` (3, 296), `scene-walls-fixture.test.ts` (4, 218), `tests/support/scene-wall-style.ts` (117), `scene-walls.ts` (262), `tests/visual/scene-walls.spec.ts` (2, 239), `scene-walls-helpers.ts` (168) | R-11 walls: `wallWidthCells` (polyline/open `arc`/`path` width, 0.24 for rect/ellipse/polygon/closed arc), `wallDashArray` (`dashSpacing` only with `dash:true`), diorama prism thickness and dashed visible edges (top + vertical, deduplicated, canonical, cutaway/ghost/aura, soft textures, CSG), default markup byte-identical without `dash`; `Wall styles` fixture 24×16 (solid 0.24/0.45/0.8, dashed 0.24/0.45/0.7, closed rect/path wall, two tokens) and the TV diorama/flat + editor scenario with 4 new desktop baselines |
-| `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts` | TV/tablet three-view mode (flat/skew/diorama, default diorama on TV) and local persistence; GM override precedence and clearing; `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change; three-button view group visibility, labels and disabled state under override |
+| `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts`, `display-screen-occlusion.test.ts` | TV/tablet three-view mode (flat/skew/diorama, default diorama on TV) and local persistence; GM override precedence and clearing; `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change; three-button view group visibility, labels and disabled state under override; D81: the override wrapper (`display-view-by-gm`/`data-overridden`), `title`/`aria-label` hint and no visible «Chosen by the GM» text with disabled buttons, no wrapper without an override; all three TV views pass `fit="content"` with 4:3 |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
-| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
+| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative; D81: the back button is `ChevronLeft` + «Back to scenes» with no raw `←`, and the baselines are re-shot for the auto-fit previews, the Live indicators and the back icon (see the SCENE_TV journal) |
 | `tests/visual/scene-curves.spec.ts`, `scene-curves.tablet.spec.ts`, `scene-csg.spec.ts`, `scene-csg.tablet.spec.ts` | v7 curves (arcs, Window walls, cubic paths) and the exact Boolean scenario: operand selection, Merge/Subtract previews with exact crop, Subtract apply producing one `path` with an arc cut and a round hole whose `d` matches the preview; tablet 340 px panel; phone result in the viewer without Boolean controls (desktop/mobile/tablet baselines) |
 | `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts`, `tests/visual/transform-helpers.ts`), 9 tests: desktop — full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, resize (group in world axes with Shift, single shape in local axes), TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles, numeric Apply and the applied result on the canvas. 15 new PNG baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop 10: group, group-applied, single, rotate, reset, resize-group, resize-single, tv-flat, tv-skew, tv-diorama; mobile 2: viewer, tv; tablet 3: group, applied, applied-canvas) |
 | `tests/visual/scene-texture.spec.ts`, `scene-texture.tablet.spec.ts` | texture showcase (`tests/support/scene-texture.ts`, `tests/visual/texture-helpers.ts`), 6 tests, 14 new PNGs: desktop — TV flat Off/Soft/Strong after PATCH and reload, diorama Soft/Strong, skew Soft (declared patterns and unique ids, `data-texture`, world-coordinate pattern for matrix shapes, readable token labels, hidden token/portal not leaked, axe/overflow/i18n checks), editor Soft → Strong via the Select with a reload/reopen check (tokens, labels, portal and geometry unchanged); mobile — player screen at Strong and read-only viewer; tablet — 340 px panel with the Select and hint inside, canvas Soft → Strong and TV flat. Baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-texture*/` (desktop 8: TV flat off/soft/strong, diorama soft/strong, skew soft, editor soft/strong; mobile 2: display, viewer; tablet 4: editor soft/strong, editor canvas, TV flat); the soft demo fixtures and the Bridge island were re-shot in the same pass — final list/counts in the SURFACE_TEXTURES journal |
@@ -497,8 +509,8 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` | D78 adjacent door links (desktop 1 + tablet 1; new dialog baseline + 3 re-shot overview baselines): mutual portals for adjacent scenes, a manual portal kept, an already-linked pair skipped, repeat creates nothing, arrows/labels, F5, axe, mobile read-only; fixture `tests/support/scene-door-links.ts` (95), helper `scene-door-links-helpers.ts` (357) |
 | `tests/visual/scene-history.spec.ts` | D79 Scenes-tab history and scroll (desktop 2 + phone 1, no new PNGs): chapter → overview → location view → scene view, Back/Forward, scroll restore, F5, deep links, `scene=` cleanup, `tab`/hash preserved, axe/overflow/i18n/console checks; helper `scene-history-helpers.ts` (368) |
 | `tests/visual/scene-walls.spec.ts` | R-11 wall styles (desktop 2, 4 new PNGs): solid walls 0.24/0.45/0.8 and dashed walls 0.24/0.45/0.7 with different `dashSpacing`, closed rect and `width` 0.5 path walls, TV diorama dark/soft and flat dark, editor canvas; asserts prism thickness, `data-wall-dash` placement, step parity with flat, cutaway/ghost/aura and soft textures; fixture `tests/support/scene-walls.ts` (262), helper `scene-walls-helpers.ts` (168) |
-| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile; the fixture scenes carry `texture: 'soft'` and their baselines were re-shot for the patterns and again for R-10, when linked tokens began showing live sheet HP in the GM preview and GM-RUN (see the baselines section) |
-| `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views; 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls and three-button view group; tablet 810 and phone stay flat |
+| `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile; the fixture scenes carry `texture: 'soft'` and their baselines were re-shot for the patterns and again for R-10, when linked tokens began showing live sheet HP in the GM preview and GM-RUN (see the baselines section); D81: the single `Live: name` / `Not live` header badge, the scene lists without text (dot/highlight + `aria-current`), the view-by-GM hint without a visible badge, and the re-shot baselines (see the SCENE_TV journal) |
+| `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views (D81: auto-fit content frame, 4:3, `data-fit="content"`); 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls, one-row TV corner and three-button view group; tablet 810 and phone stay flat; D81 baselines re-shot (see the SCENE_TV journal) |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
 | `tests/unit/api/party-display.test.ts` | display link lifecycle: issue/rotate/revoke, only the hash is stored, expiry, archived status `active:false` |
@@ -513,7 +525,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/export/portable-table.test.ts` | owner-only portable table: no uid/member ids/invite hash, restricted visibility and owner attendance, grant limits, parser rejects bad modes/dates/member-id visibility, scenes/unknown fields only warn |
 | `tests/unit/api/export-table.test.ts` | `GET /api/export?tableId=`: owner-only table JSON, member `403 gm_required`, non-member `404`, bad id `400`, archived table with `archivedAt`, `?tables=1` owner list, no secrets |
 | `tests/unit/api/import.test.ts` | `POST /api/import`: full 5.0 round-trip with new ids and mapped grants, documents/journal restored, repeat import = copy, per-table import warns about unresolved grants, old versions rejected, oversized table `413` |
-| `tests/support/party-fixtures.ts`, `tests/support/table-fixtures.ts` | shared party/player/sheet and portable-table fixtures |
+| `tests/support/party-fixtures.ts`, `tests/support/table-fixtures.ts`, `tests/support/layout-fixtures.ts` (`sceneSummary`) | shared party/player/sheet and portable-table fixtures; layout factories and the scene summary used by the D81 on-air UI tests |
 
 ## Integration tests
 
@@ -655,7 +667,18 @@ The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view p
 `scene-walls.spec.ts`; the editor specs exercise the context menu,
 touch long-press, polygon/line completion, the Transform section, the Surface
 texture Select, resize/knife saving, the door-links dialog, Back/Forward and
-panel widths in addition to the screenshots. The five
+panel widths in addition to the screenshots. In **SCENE_TV** (D81) the TV, the
+read-only scene viewer and every `ScenePreview` switch to the content auto-fit
+frame (4:3 on the TV), the TV header controls follow one standard row and
+«В эфире»/Live becomes the single scene-status term; the affected specs
+(`display`, `gm-run`, `location-viewer`, `locations*`, `player-scenes`,
+`scene-arena`, `scene-editor*` and the other shots that capture the TV,
+previews or on-air indicators) update their selectors/assertions — the old
+«On screen» text is gone, the player's active card is marked by a ring, the GM
+view lock is checked through `display-view-by-gm`/`data-overridden` plus
+`title`/`aria-label`, and the editor back button is `ChevronLeft` — and their
+PNG baselines are re-shot in the SCENE_TV stage (the exact list and counts are
+in the SCENE_TV tracker journal §11). The five
 visual-seed scenes, the arena/occlusion fixtures and the `scene-texture`
 showcase carry `texture: 'soft'` (or switch between Off/Soft/Strong), so TV,
 GM-RUN, player and editor shots show the patterned surfaces; the
@@ -980,6 +1003,18 @@ shows current coverage, and the SCENE_WORKFLOW tracker journal (§11) records
 the final full visual run and the re-shot list, so the numbers cannot drift
 away from the code.
 
+SCENE_TV adds no new PNG baselines of its own: it re-shoots the existing
+baselines that show the TV, previews, library/overview/location viewer,
+GM-RUN and the scene editor for the auto-fit frame (4:3 on the TV), the
+one-row TV corner, the unified Live indicators (the player's active card is a
+ring instead of the old «On screen» text, GM-RUN keeps one `Live: name` /
+`Not live` header badge, the library/overview/editor indicators moved) and the
+`ChevronLeft` back button. The tracked set stays 288 host PNGs (desktop 166,
+mobile 80, tablet 42) and 196 plugin PNGs (484 in total) unless the re-shoot
+adds scenarios; the exact re-shot list, the counts and the final full visual
+run are in the SCENE_TV tracker journal (§11), and
+`npm run test:visual -- --list` prints the current cases.
+
 The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 `tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
 after Subtract the result is selected, so the frame now shows the stage-3
@@ -991,7 +1026,10 @@ re-shoots are the two `/docs` map baselines for the v9 description
 (`57adfa49`), the three overview baselines with the **Link doors** button and
 the new dialog baseline (`aeb7317c`), and the 19 GM preview/GM-RUN baselines
 for R-10 (`b276bd42`); the complete list and the full-run counts are in the
-SCENE_WORKFLOW tracker journal (§11). Never re-baseline a failing test
+SCENE_WORKFLOW tracker journal (§11). In SCENE_TV the deliberate re-shoots are
+the baselines that show the auto-fit frame, the one-row TV corner, the unified
+Live indicators and the `ChevronLeft` back button — the exact list and counts
+are in the SCENE_TV tracker journal (§11). Never re-baseline a failing test
 without looking at the diff.
 
 Updating, only when the layout changed on purpose:

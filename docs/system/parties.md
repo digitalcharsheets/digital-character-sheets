@@ -136,6 +136,30 @@ reads/writes the URL (`chapter`, `location`, `locationView`, `sceneView`, with
 orchestrates `pushState`/`popstate` without touching the editor, which stays
 outside history.
 
+**Scenes-tab air status (D81).** The Scenes tab and the run/edit screens call
+the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirNamed`,
+`onAirScene`, `notOnAir`, `showOnAir`, `showOnAirNamed`, `activeOnAirNamed`,
+`mapTileOnAir`), while the TV header keeps `display.live` for the link/
+connection state. The library shows one indicator in the counter row
+(`● Live: name · 14 / 200` or `● Not live · …`) and removes the badges from
+scene and location cards; the location overview shows one pill in the «Scenes
+in location» section header (the old header pill is removed); GM-RUN shows one
+badge in its header (`● Live: name` / `○ Not live`), its scene lists show a
+green dot for the live scene and a highlight + `aria-current` for the open
+one with no text; the scene editor's Scene panel shows `Live`; and the read-only
+location viewer shows one indicator in its header. Map tiles, rows and the
+selected-scene panel no longer carry text: the active scene is marked by a
+ring/highlight and `aria-current`, its «Show» action is hidden, and the active
+scene card keeps its ring and the activation button its `aria-pressed`/title
+(the player's read-only gallery marks the active card by the same ring). The
+scene editor's back action is `ChevronLeft` (16 px, `aria-hidden`) plus «Back
+to scenes», like the location overview, and keeps the `scene-editor-back` test
+id. Unit suites: `tests/unit/parties/scenes-on-air.test.ts` (5),
+`location-on-air.test.ts` (5) and `tests/unit/scene/gm-run-scenes-on-air.test.ts`
+(2); `tests/support/layout-fixtures.ts` provides the shared `sceneSummary`
+factory. The visual specs and their re-shot baselines are listed in the
+SCENE_TV tracker journal (§11).
+
 ## Invariants
 
 - Every route starts with the session, then membership, then role or grant.
@@ -229,6 +253,17 @@ outside history.
   (desktop 2 + phone 1), with `scene-door-links-helpers.ts` (357) and
   `scene-history-helpers.ts` (368); the door-links button also re-shot three
   overview baselines and added one dialog baseline.
+- The SCENE_TV status rules are covered by
+  `tests/unit/parties/scenes-on-air.test.ts` (5),
+  `tests/unit/parties/location-on-air.test.ts` (5),
+  `tests/unit/scene/gm-run-scenes-on-air.test.ts` (2), the updated
+  `location-card`, `location-map-overview`, `location-viewer`,
+  `gm-run-header-occlusion` and `scene-panel-texture` tests, and the updated
+  `locations*`, `location-viewer`, `gm-run`, `player-scenes` and
+  `scene-editor` visual specs; the PNG baselines are re-shot in the SCENE_TV
+  stage (the exact list and final counts are in the SCENE_TV tracker journal
+  §11). `tests/support/layout-fixtures.ts` adds the shared `sceneSummary`
+  factory for these UI tests.
 
 ## Known debt
 
@@ -236,7 +271,7 @@ outside history.
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Scene UI moved out: the table keeps only the thin
-  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (799)
+  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (799/800)
   and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   panel switcher (111); panels and controller live in `src/components/scene/`.
   The door-links control/dialog and the Scenes history/URL helpers stay in

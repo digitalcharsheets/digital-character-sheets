@@ -53,7 +53,16 @@ the active scene, party vitals and visible enemies.
   rings (default), a flat map and a 30° skew; the TV chooses manually, and the
   GM can push the view from the run screen at any time (`As on TV` returns
   control to the TV). Tablets and phones stay flat (the phone editor is
-  read-only). See [docs/parties.md](docs/parties.md) and
+  read-only). Viewing surfaces frame the map by its occupied content: the TV
+  fits it into its 4:3 frame, and the read-only scene viewer and every GM/player
+  preview use the same auto-fit (a one-cell margin, a 6×6-cell minimum, static
+  geometry sets the baseline and tokens only expand it), while the editor and
+  the run screen keep the full grid. The Scenes library, location overview, run
+  screen, scene editor and read-only location viewer share one **Live /
+  «В эфире»** status for the scene on the display, the TV corner follows one
+  control standard, and the scene editor's back button uses the same
+  `ChevronLeft` icon as the location overview. See
+  [docs/parties.md](docs/parties.md) and
   [docs/system/display.md](docs/system/display.md).
 - **Play on your own Wi-Fi:** run the app on a laptop at the table and let
   players join from phones or tablets on the same trusted local network — no

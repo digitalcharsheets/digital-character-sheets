@@ -5,7 +5,7 @@ description: "ADR: the data baseline versions, export 5.7, location canvas, the 
 
 # ADR 0013: data baseline, export 5.7 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D80: baseline unchanged)
+- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D81: baseline unchanged)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -476,6 +476,34 @@ old fields, personal data and guessing rules alive.
   in the browser's `history.state`; neither changes the data baseline. Rollback
   advice is therefore unchanged from the scene v9 section above.
 
+
+### Update after 0.56: SCENE_TV (D81) — no baseline change
+
+- **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
+  SCENE_TV adds no file field, envelope version, API minor or migration step:
+  the auto-fit frame is a render-time calculation over the existing scene
+  record and render model (`matrix`, `texture` and the allowlist are unchanged),
+  and the unified «В эфире»/Live status and TV-corner changes are UI and
+  dictionaries only. The startup preflight, the offline upgrade and the
+  export/import rules above apply unchanged; no operator action beyond the
+  existing 0.56 upgrade is required.
+- **No new stored or payload data.** The frame is computed on the client from
+  the visible content (`src/lib/scene/fit-view.ts`, `diorama.ts` and
+  `use-fit-view.ts`) and never written back: scene schema v9, the display/
+  player allowlists, their `ETag`, the scene summaries and the portable 5.7
+  envelope are untouched. A camera/frame choice is not table state; the hybrid
+  reset key (`scene.id` plus static bounds) is local to the component and is
+  not persisted.
+- **i18n keys are UI-only.** `scenes.onAir`, `onAirNamed`, `onAirScene`,
+  `notOnAir`, `showOnAir`, `showOnAirNamed`, `activeOnAirNamed`,
+  `mapTileOnAir` and `display.viewByGmHint` replace the old «На ТВ»/«На экране»
+  keys; both dictionaries stay at 2 108 keys and the hashes are pinned by
+  `i18n-split-equivalence`. No API error text, schema field or export field is
+  affected.
+- **R-16 is closed for viewing surfaces; R-14 stays.** The full-grid
+  `dioramaViewBox(scene)` remains the default and the fallback for empty
+  content; R-14 (LOD/labels) and the rest of `SCENE_ADVANCED` are unchanged.
+  Rollback advice is therefore unchanged from the scene v9 section above.
 
 ## Consequences
 

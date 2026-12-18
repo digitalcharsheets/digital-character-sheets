@@ -39,7 +39,12 @@ API 1.14.0 and `data:upgrade` target 9 (D76). **SCENE_WORKFLOW** (D77–D80)
 adds soft upgrade of scene drafts, adjacent door links, Scenes-tab history and
 scroll memory, live sheet HP in GM preview and GM run, wall thickness and
 dashed walls, and closes the E-14/E-15/E-16/R-17/C-13/C-14 audit debts;
-scene v9, API 1.14.0, portable 5.7 and `data:upgrade` target 9 did not change.
+**SCENE_TV** (D81) adds an auto-fit map frame for the TV, the read-only scene
+viewer and the GM/player previews (4:3 on the TV, one-cell margin, 6×6-cell
+minimum, hybrid static/token frame) and a unified «В эфире»/Live status with a
+standardized TV corner, no visible «Chosen by the GM» badge and a
+`ChevronLeft` back button; scene v9, API 1.14.0, portable 5.7 and
+`data:upgrade` target 9 did not change.
 
 ### Added (D77)
 
@@ -168,6 +173,65 @@ scene v9, API 1.14.0, portable 5.7 and `data:upgrade` target 9 did not change.
   (amendments 18–21), [ADR 0013](docs/adr/0013-data-baseline.md),
   [decisions.md](docs/decisions.md) (D77–D80) and the README describe the new
   behaviour.
+
+### Added (D81)
+
+- **Maps fill the screen on the TV, in the viewer and in previews.** Instead of
+  drawing a sparse scene in a corner of the full grid, the TV (flat, skew and
+  diorama), the read-only scene viewer and every GM/player preview now frame
+  the map by its visible content: a margin of at least one cell, a 6×6-cell
+  minimum, and on the TV a fit into the 4:3 frame. A sparse 24×24 scene with
+  6×6 content is about three times larger on the TV (2.89× flat, 3.33×
+  diorama); full scenes keep their layout (Arena 0.95× flat, 1.41× diorama).
+  The frame is hybrid: static geometry sets the base and tokens only expand
+  it, so moving tokens during a fight does not make the map breathe; a change
+  of scene or static geometry resets it, an empty scene falls back to the full
+  grid, hidden tokens stay filtered from the TV/player payload and skipped by
+  the diorama (the GM preview shows them, as before), and labels stay inside
+  it. The editor and GM run screen keep the full grid. R-16 (the diorama's full-grid
+  frame) is closed for the viewing surfaces; R-14 (LOD/labels) remains planned.
+- **One term for the scene on the table display: «В эфире» / “Live”.** The
+  Scenes library shows `● Live: name · 14 / 200` next to the counter and no
+  longer puts status badges on scene or location cards; the location overview
+  keeps one pill in the «Scenes in location» section header, marks the active
+  tile with a ring and `aria-current` and hides its «Show» action; GM run
+  shows one `● Live: name` / `○ Not live` badge in the header and marks the
+  live scene in its lists with a green dot and the open one with a highlight,
+  without text badges; the scene editor shows «Live» in its Scene panel; the
+  read-only location viewer shows one indicator in its header. The old «На ТВ»/«На экране» wording and the duplicate badges on
+  tiles, rows, cards and the selected-scene panel are gone. The TV's own
+  «В эфире» pill still reports the connection state, so both meanings are kept.
+- **The scene editor's back button matches the rest of the UI.** The raw `←`
+  is replaced by the `ChevronLeft` icon plus «К сценам» / “Back to scenes”, as
+  in the location overview.
+- **A tidier TV corner.** The status pill, the 32×32 buttons and the theme/view
+  groups now share one row standard (`h-8` pill and groups, `rounded-md`,
+  32×32 single buttons, 16 px icons, equal borders). Under a GM view push the
+  view buttons stay disabled, but the visible «Chosen by the GM» badge is gone:
+  the lock is explained in the tooltip and accessible name (and on the wrapper)
+  instead.
+
+### Changed (D81)
+
+- **Live-status dictionaries.** The scene dictionary now uses `scenes.onAir`,
+  `onAirNamed`, `onAirScene`, `notOnAir`, `showOnAir`, `showOnAirNamed`,
+  `activeOnAirNamed` and `mapTileOnAir`, and the display dictionary adds
+  `display.viewByGmHint`; the old `scenes.onTv*`, `notOnTv`, `onScreen`,
+  `showOnScreen`, `activateNamed`, `activeNamed`, `showNamed` and
+  `mapTileOnTv` keys are removed. Both locales have 2 108 keys (hashes
+  updated).
+- **No data or API change.** Scene schema v9, API 1.14.0, portable 5.7 and
+  `data:upgrade` target 9 are unchanged: the frame is computed on the client
+  and never stored, the allowlist and payload are untouched, and the auto-fit
+  is presentation only.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [display.md](docs/system/display.md), [parties.md](docs/system/parties.md),
+  [parties.md](docs/parties.md), [testing.md](docs/testing.md),
+  [development.md](docs/development.md),
+  [ADR 0009](docs/adr/0009-scene-system.md) (amendment 22),
+  [ADR 0013](docs/adr/0013-data-baseline.md) (baseline unchanged),
+  [decisions.md](docs/decisions.md) (D81) and the README describe the new
+  behaviour; the visual baselines are re-shot in the SCENE_TV stage.
 
 ### Added (D76)
 
