@@ -6,12 +6,15 @@ import { MoreHorizontal } from 'lucide-react';
 
 import {
   beginPan,
+  handleCanvasDoubleClick,
+  moveCanvasDrag,
   useSpacePan,
+  useTransformEscape,
 } from '@/components/scene/scene-canvas-gestures';
 import {
-  handlePointList,
-  resizeHandlesFor,
-  singleResizablePrimitive,
+  handleToleranceFor,
+  hitTransformHandle,
+  transformOverlayFor,
 } from '@/components/scene/scene-canvas-handles';
 import {
   CANVAS_PADDING,
@@ -29,6 +32,11 @@ import {
   type LabelEditing,
   type ShapeEditing,
 } from '@/components/scene/scene-canvas-overlays';
+import {
+  beginTransformDrag,
+  finishTransformDrag,
+  isTransformDrag,
+} from '@/components/scene/scene-canvas-transform';
 import {
   beginReadOnlyPan,
   panViewFromDrag,
@@ -72,23 +80,18 @@ import {
   addToken,
   clampMarqueePoint,
   clampScenePoint,
-  makeEllipse,
+  hasTransformMatrix,
   makeLabel,
-  makeRect,
   makeToken,
-  moveToken,
   primitiveAtPoint,
   primitiveBounds,
   primitiveIdsOf,
-  resizePrimitiveInGrid,
   SCENE_LIMITS,
   SCENE_PALETTE,
   selectionCount,
   tokenIdsOf,
   toRenderModelFromRecord,
-  translateSelectionInGrid,
   updateLabelText,
-  type ResizeCorner,
   type ScenePoint,
   type ScenePortal,
   type ScenePrimitiveRole,
@@ -109,8 +112,10 @@ import { cn } from '@/lib/utils';
  * точку). Нож тянет линию разреза по сырым мировым координатам и режет
  * замкнутые фигуры. Клик по участнику группы выбирает её целиком, Ctrl/Cmd —
  * только элемент; Shift+клик переключает группу. Выбранная фигура тянется
- * целиком, а у одиночной (не кривой и не группы) появляются ручки масштаба.
- * Роль поверхности приходит из тулбара: геометрия и смысл разделены.
+ * целиком; у одиночной фигуры вне группы и у полной группы появляется
+ * ориентированная рамка с четырьмя угловыми ручками и ручкой поворота
+ * (только инструмент «Выбор»), у остальных выделений — прежняя рамка без
+ * ручек. Роль поверхности приходит из тулбара: геометрия и смысл разделены.
  *
  * Координаты считаются с учётом `preserveAspectRatio: meet`: карта
  * вписывается в контейнер с полями, и без поправки на letterbox токен прыгал
@@ -182,8 +187,6 @@ interface SceneCanvasProps {
   onKnife?: (a: ScenePoint, b: ScenePoint) => void;
 }
 
-const HANDLE_TOLERANCE = 0.45;
-
 function SceneEditCanvas({
   scene,
   tool = 'select',
@@ -235,6 +238,13 @@ function SceneEditCanvas({
     setPreviewScene,
   });
   const { clearHover } = stack;
+  // Escape во время поворота/масштаба отменяет жест до шорткатов редактора:
+  // иначе Esc снял бы выделение или закрыл редактор посреди жеста.
+  useTransformEscape(isTransformDrag(drag), () => {
+    stack.cancelClick();
+    setDrag(null);
+    setPreviewScene(null);
+  });
   // Полигон, линия и кривая: точки, превью и клавиатура контура живут в
   // отдельном хуке, чтобы канвас оставался в бюджете строк.
   const contour = useSceneContourTool({
@@ -317,8 +327,13 @@ function SceneEditCanvas({
   const selectedPrimitives = scene.primitives.filter((primitive) =>
     selectedIds.includes(primitive.id),
   );
-  const singleResizable = singleResizablePrimitive(selectedPrimitives);
-  const handlePoints = resizeHandlesFor(singleResizable);
+  // Рамка/ручки — только «Выбор» и не read-only; цель — одиночная фигура вне
+  // группы или полная группа. Для pointerdown берём состояние от исходной
+  // сцены, для рендера — от показанной (во время жеста это превью).
+  const gestureOverlay = transformOverlayFor(scene, selection, {
+    tool,
+    readOnly,
+  });
 
   // Смена инструмента прерывает начатый контур (внутри хука) и снимает
   // hover токена: подсветка не должна переезжать в другой инструмент.
@@ -382,24 +397,27 @@ function SceneEditCanvas({
     }
 
     if (tool === 'select') {
-      // Ручки масштаба проверяются раньше фигур: они поверх карты.
-      if (singleResizable && handlePoints) {
-        for (const corner of ['nw', 'ne', 'se', 'sw'] as ResizeCorner[]) {
-          const handle = handlePoints[corner];
-          if (
-            Math.hypot(point.x - handle.x, point.y - handle.y) <=
-            HANDLE_TOLERANCE
-          ) {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            setDrag({
-              kind: 'resize',
-              preview: scene,
-              primitiveId: singleResizable.id,
-              corner,
-            });
-            setPreviewScene(scene);
-            return;
-          }
+      // Ручки рамки проверяются раньше фигур: они поверх карты, а поворот
+      // приоритетнее углов; тач получает увеличенный допуск нажатия.
+      if (gestureOverlay) {
+        const handle = hitTransformHandle(
+          gestureOverlay.frame,
+          point,
+          handleToleranceFor(event.pointerType),
+        );
+        if (handle) {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setDrag(
+            beginTransformDrag(
+              scene,
+              gestureOverlay.target,
+              gestureOverlay.frame,
+              point,
+              handle,
+            ),
+          );
+          setPreviewScene(scene);
+          return;
         }
       }
 
@@ -512,65 +530,14 @@ function SceneEditCanvas({
       return;
     }
 
-    if (drag.kind === 'token') {
-      // Тянем токен за точку захвата, а не за левый верхний угол: иначе
-      // токен «прыгает» под курсор при первом же движении.
-      const target = clampScenePoint(point, scene.grid);
-      stack.noteMove(target);
-      setPreviewScene(
-        moveToken(drag.preview, drag.tokenId, {
-          x: drag.tokenX + (target.x - drag.start.x),
-          y: drag.tokenY + (target.y - drag.start.y),
-        }),
-      );
-      return;
-    }
-
-    if (drag.kind === 'marquee') {
-      // Рамка идёт от курсора: текущая точка тоже сырая, без снапа.
-      setDrag({ ...drag, current: clampMarqueePoint(point, scene.grid) });
-      return;
-    }
-
-    if (drag.kind === 'knife') {
-      // Линия разреза следует за курсором без снапа, как и рамка.
-      setDrag({ ...drag, current: clampMarqueePoint(point, scene.grid) });
-      return;
-    }
-
-    if (drag.kind === 'move') {
-      const target = clampScenePoint(point, scene.grid);
-      stack.noteMove(target);
-      setPreviewScene(
-        translateSelectionInGrid(
-          drag.preview,
-          drag.selection,
-          target.x - drag.start.x,
-          target.y - drag.start.y,
-        ),
-      );
-      return;
-    }
-
-    if (drag.kind === 'resize') {
-      setPreviewScene(
-        resizePrimitiveInGrid(
-          drag.preview,
-          drag.primitiveId,
-          drag.corner,
-          point,
-        ),
-      );
-      return;
-    }
-
-    const factory = tool === 'ellipse' ? makeEllipse : makeRect;
-    const shape = factory(drag.preview.grid, drag.start, point, role);
-    if (!shape) {
-      setPreviewScene(drag.preview);
-      return;
-    }
-    setPreviewScene(addPrimitive(drag.preview, shape));
+    moveCanvasDrag(event, drag, point, {
+      scene,
+      tool,
+      role,
+      stack,
+      setDrag,
+      setPreviewScene,
+    });
   };
 
   const finishDrag = (
@@ -612,6 +579,15 @@ function SceneEditCanvas({
       setDrag(null);
       return;
     }
+    if (isTransformDrag(drag)) {
+      // Один onChange на жест — только если сцена реально изменилась; отмена
+      // (Escape/pointercancel) не пишет ничего, поэтому undo-шага нет.
+      const next = cancelled ? null : finishTransformDrag(drag, previewScene);
+      setDrag(null);
+      setPreviewScene(null);
+      if (next) onChange(next);
+      return;
+    }
     const next = previewScene;
     const moved = Boolean(
       next && next !== drag.preview && !sameSceneContent(drag.preview, next),
@@ -624,43 +600,19 @@ function SceneEditCanvas({
     else if (!moved) stack.finish(false);
   };
 
-  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (readOnly) return;
-    if (isContourTool(tool)) {
-      // Двойной клик завершает контур; недостающие точки не создают
-      // вырожденную фигуру, а остаются в наборе до следующего клика.
-      contour.finish();
-      return;
-    }
-    if (tool !== 'select') return;
-    const point = pointFromEvent(event);
-    if (!point) return;
-    const primitive = primitiveAtPoint(scene, point, 0.2);
-    if (!primitive) return;
-    onSelect({ kind: 'primitive', ids: [primitive.id] });
-    if (primitive.kind === 'label') {
-      setLabelEditing({
-        id: primitive.id,
-        text: primitive.text,
-        ...clientFromCell({ x: primitive.x, y: primitive.y }),
-      });
-      return;
-    }
-    if (primitive.kind !== 'rect' && primitive.kind !== 'ellipse') return;
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setShapeEditing({
-      id: primitive.id,
-      left: Math.max(
-        8,
-        Math.min(event.clientX - rect.left + 8, rect.width - 250),
-      ),
-      top: Math.max(
-        8,
-        Math.min(event.clientY - rect.top + 8, rect.height - 150),
-      ),
+  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) =>
+    handleCanvasDoubleClick(event, {
+      readOnly,
+      tool,
+      scene,
+      pointFromEvent,
+      clientFromCell,
+      containerElement: containerRef.current,
+      finishContour: contour.finish,
+      onSelect,
+      setLabelEditing,
+      setShapeEditing,
     });
-  };
 
   const previewPolygon = contour.preview;
 
@@ -683,12 +635,27 @@ function SceneEditCanvas({
     [memberColors, readOnly, renderModel, shown],
   );
 
-  const resizeHandlePoints = handlePointList(handlePoints);
+  // Рамка и ручки для отрисовки идут от показанной сцены, чтобы во время
+  // поворота/масштаба/переноса следовать за превью, а не за исходником.
+  const shownOverlay = transformOverlayFor(shown, selection, {
+    tool,
+    readOnly,
+  });
+  const transformOverlay = shownOverlay
+    ? {
+        frame: shownOverlay.frame,
+        ids: shownOverlay.ids,
+        rotateLabel: t('scenes.rotateHandle'),
+        angle: drag && isTransformDrag(drag) ? drag.angle : undefined,
+      }
+    : null;
 
   const openGeometryEditor = useCallback(() => {
-    const primitive = singleResizable;
+    const target = gestureOverlay?.target;
+    const primitive = target?.kind === 'single' ? target.primitive : null;
     if (
       !primitive ||
+      hasTransformMatrix(primitive) ||
       (primitive.kind !== 'rect' && primitive.kind !== 'ellipse')
     ) {
       return;
@@ -705,7 +672,7 @@ function SceneEditCanvas({
       ),
       top: Math.min(Math.max(8, anchor.top), Math.max(8, rect.height - 150)),
     });
-  }, [clientFromCell, singleResizable]);
+  }, [clientFromCell, gestureOverlay]);
 
   const openLabelEditor = useCallback(() => {
     const primitive =
@@ -785,7 +752,7 @@ function SceneEditCanvas({
           scene={renderScene}
           selectedPrimitiveIds={selectedIds}
           selectedTokenIds={selectedTokenIds}
-          resizeHandles={readOnly ? undefined : resizeHandlePoints}
+          transformOverlay={transformOverlay}
           hoveredTokenId={readOnly ? null : stack.hoveredTokenId}
           occlusionMode={occlusionMode}
         />

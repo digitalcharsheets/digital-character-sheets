@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
-import { singleResizablePrimitive } from '@/components/scene/scene-canvas-handles';
 import {
   canvasMetrics,
   clientFromCellPoint,
@@ -31,8 +30,9 @@ vi.mock('@/context/language-context', () => ({
  * Групповое выделение в канвасе: клик по участнику выбирает всю группу,
  * двойной/Ctrl-клик — только элемент, Shift переключает группу (Ctrl+Shift —
  * участника), drag по участнику двигает группу, рамка расширяет попавшее до
- * групп до union/subtract. Ручки масштаба остаются только у одиночной
- * несгруппированной фигуры (не кривой).
+ * групп до union/subtract. Ориентированная рамка с ручками есть у одиночной
+ * фигуры вне группы (включая кривую) и у полной группы; одиночный участник
+ * группы и множественное выделение ручек не получают.
  */
 
 const VIEW: SceneView = { zoom: 1, panX: 0, panY: 0 };
@@ -306,43 +306,57 @@ describe('drag по участнику и ручки масштаба', () => {
     expect(moved[C_ID]).toBe(12);
   });
 
-  it('ручки есть только у одиночной несгруппированной фигуры не-кривой', () => {
+  it('рамка и ручки есть у одиночной фигуры и полной группы; у одиночного участника — нет', () => {
     const base = groupedScene();
-    const [a, b, c] = base.primitives;
     const path = makePath(
       TEST_SCENE_GRID,
       [
-        { x: 2, y: 2 },
-        { x: 5, y: 3 },
+        { x: 16, y: 12 },
+        { x: 18, y: 13 },
       ],
-      {
-        role: 'wall',
-        closed: false,
-      },
+      { role: 'wall', closed: false },
     );
-    expect(singleResizablePrimitive([a])).toBeNull();
-    expect(singleResizablePrimitive([a, b])).toBeNull();
-    expect(singleResizablePrimitive([c])).toBe(c);
-    expect(singleResizablePrimitive([path])).toBeNull();
+    const withPath = addPrimitive(base, path);
 
-    const { onSelect } = renderCanvas(base, {
+    // Полная группа: мировой AABB 2…8 × 2…4, 4 угла и ручка поворота над
+    // верхней стороной; прежней primitive-selection нет — её заменяет рамка.
+    renderCanvas(base, {
       selection: { kind: 'primitive', ids: [A_ID, B_ID] },
     });
-    expect(screen.queryAllByTestId('scene-resize-handle')).toHaveLength(0);
-    onSelect.mockClear();
+    expect(screen.getAllByTestId('scene-transform-frame')).toHaveLength(1);
+    expect(
+      screen.getByTestId('scene-transform-frame').getAttribute('points'),
+    ).toBe('80,80 320,80 320,160 80,160');
+    expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
+    expect(screen.getAllByTestId('scene-rotate-handle')).toHaveLength(1);
+    expect(screen.queryAllByTestId('primitive-selection')).toHaveLength(0);
 
+    // Одиночная фигура вне группы (в т.ч. кривая) получает ориентированную
+    // рамку и ручки.
+    cleanup();
+    renderCanvas(withPath, {
+      selection: { kind: 'primitive', ids: [C_ID] },
+    });
+    expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
+    expect(screen.queryAllByTestId('primitive-selection')).toHaveLength(0);
+
+    cleanup();
+    renderCanvas(withPath, {
+      selection: { kind: 'primitive', ids: [path.id] },
+    });
+    expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
+    expect(screen.getAllByTestId('scene-rotate-handle')).toHaveLength(1);
+
+    // Одиночный участник группы (Ctrl+клик) ручек не получает: остаётся
+    // прежняя пунктирная рамка.
     cleanup();
     renderCanvas(base, {
       selection: { kind: 'primitive', ids: [A_ID] },
     });
-    // Одиночный участник группы (Ctrl+клик) тоже без ручек.
     expect(screen.queryAllByTestId('scene-resize-handle')).toHaveLength(0);
-
-    cleanup();
-    renderCanvas(base, {
-      selection: { kind: 'primitive', ids: [C_ID] },
-    });
-    expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
+    expect(screen.queryAllByTestId('scene-rotate-handle')).toHaveLength(0);
+    expect(screen.queryAllByTestId('scene-transform-frame')).toHaveLength(0);
+    expect(screen.getAllByTestId('primitive-selection')).toHaveLength(1);
   });
 });
 

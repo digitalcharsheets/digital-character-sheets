@@ -420,7 +420,9 @@ test.describe('редактор сцен', () => {
       await expect(
         menu.getByRole('menuitem', { name: 'Backward' }),
       ).toBeVisible();
-      await expect(page.getByTestId('primitive-selection')).toBeVisible();
+      await expect(page.getByTestId('scene-transform-frame')).toBeVisible();
+      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(4);
+      await expect(page.getByTestId('scene-rotate-handle')).toHaveCount(1);
       expect(
         await blockingViolations(page),
         'контекстное меню: axe serious/critical',
@@ -1046,7 +1048,10 @@ test.describe('кривая, нож и группы', () => {
         'aria-pressed',
         'true',
       );
-      await expect(page.getByTestId('primitive-selection')).toHaveCount(2);
+      await expect(page.getByTestId('primitive-selection')).toHaveCount(0);
+      await expect(page.getByTestId('scene-transform-frame')).toHaveCount(1);
+      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(4);
+      await expect(page.getByTestId('scene-rotate-handle')).toHaveCount(1);
       await expect(page.getByTestId('scene-group-selection')).toBeDisabled();
       await expect(page.getByTestId('scene-ungroup-selection')).toBeEnabled();
       await expect(page.getByTestId('scene-group-hint')).toBeVisible();

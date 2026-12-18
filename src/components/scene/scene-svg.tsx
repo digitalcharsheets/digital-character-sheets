@@ -30,7 +30,6 @@ import {
   type LabelPlacement,
   type LabelTransformParts,
   type OcclusionMode,
-  type ScenePoint,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
@@ -40,6 +39,10 @@ import {
 import { cn } from '@/lib/utils';
 
 import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
+import {
+  SceneTransformOverlay,
+  type SceneTransformOverlaySpec,
+} from './scene-transform-overlay';
 
 /**
  * ─── LANDMARK: SCENE SVG ──────────────────────────────────────────────────
@@ -72,8 +75,14 @@ export interface SceneSvgProps {
   selectedPrimitiveIds?: string[];
   /** Выбранные токены: focused + рамка вокруг клетки токена. */
   selectedTokenIds?: string[];
-  /** Углы масштаба выбранной фигуры (в клетках). */
-  resizeHandles?: ScenePoint[];
+  /**
+   * Оверлей трансформации редактора: ориентированная рамка/мировой AABB,
+   * 4 ручки, ручка поворота и индикатор угла. Для его `ids`
+   * `primitive-selection` не рисуется; без оверлея (read-only, не «Выбор»,
+   * множественное/смешанное выделение) остаётся прежняя рамка. Вне
+   * редактора (ТВ, игрок, превью) проп не передаётся.
+   */
+  transformOverlay?: SceneTransformOverlaySpec | null;
   /**
    * `skew` — третье ТВ-представление: та же плоская карта под матрицей 30°,
    * без экструзии стен и стендиков (DIORAMA §5.0, вариант B). Редактор и
@@ -558,7 +567,7 @@ function SceneSvgComponent({
   occlusionMode = DEFAULT_OCCLUSION_MODE,
   selectedPrimitiveIds,
   selectedTokenIds,
-  resizeHandles,
+  transformOverlay,
   view = 'flat',
   cropViewBox,
   className,
@@ -610,6 +619,10 @@ function SceneSvgComponent({
   const shapePrimitives = scene.primitives.filter(
     (primitive) => primitive.kind !== 'label',
   );
+  // Цель оверлея получает ориентированную рамку/ручки вместо прежней
+  // `primitive-selection`; остальные выбранные (мультивыделение, read-only)
+  // сохраняют пунктирный прямоугольник.
+  const overlayIds = new Set(transformOverlay?.ids ?? []);
 
   return (
     <svg
@@ -666,6 +679,7 @@ function SceneSvgComponent({
           </g>
         ))}
         {(selectedPrimitiveIds ?? []).map((selectedId) => {
+          if (overlayIds.has(selectedId)) return null;
           const selected = scene.primitives.find(
             (primitive) => primitive.id === selectedId,
           );
@@ -687,19 +701,13 @@ function SceneSvgComponent({
             />
           );
         })}
-        {(resizeHandles ?? []).map((point, index) => (
-          <rect
-            key={`handle-${index}`}
-            data-testid="scene-resize-handle"
-            x={point.x * CELL - CELL * 0.11}
-            y={point.y * CELL - CELL * 0.11}
-            width={CELL * 0.22}
-            height={CELL * 0.22}
-            fill={SCENE_PALETTE.tokenLabelHalo}
-            stroke={SCENE_PALETTE.markerLabel}
-            strokeWidth={CELL * 0.05}
+        {transformOverlay ? (
+          <SceneTransformOverlay
+            frame={transformOverlay.frame}
+            rotateLabel={transformOverlay.rotateLabel}
+            angle={transformOverlay.angle}
           />
-        ))}
+        ) : null}
         <g data-layer="tokens">
           {regularTokens.map((token) => (
             <TokenGlyph

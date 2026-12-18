@@ -1,60 +1,112 @@
+import type {
+  SceneTool,
+  TransformHandle,
+} from '@/components/scene/scene-editor-types';
 import {
-  primitiveBounds,
+  transformFrame,
+  transformTarget,
   type ResizeCorner,
   type ScenePoint,
-  type ScenePrimitive,
+  type SceneRecord,
+  type SceneSelection,
+  type TransformFrame,
+  type TransformTarget,
 } from '@/lib/scene';
 
 /**
- * Угловые ручки масштаба выбранного объекта. Вынесены из `scene-canvas`,
- * чтобы канвас оставался в бюджете строк: это чистая геометрия без DOM.
+ * ─── LANDMARK: SCENE CANVAS HANDLES ───────────────────────────────────────
+ * Рамка и ручки трансформации: чистая геометрия без DOM. Рамку и pivot
+ * считает ядро (`transformFrame`/`transformTarget`), здесь только попадание
+ * указателя в ручку и сборка состояния оверлея для канваса.
+ *
+ * Ручки есть только в инструменте «Выбор» и только у одиночной фигуры вне
+ * группы либо у полной группы: одиночный участник группы, множественное и
+ * смешанное выделение остаются без ручек (move для них работает как раньше).
  */
 
 /**
- * Ровно одна выбранная фигура rect/ellipse/label; иначе ручек нет. Кривую
- * (`path`), дугу (`arc`) и участника группы не масштабируем ручками: у
- * кривых нет прямоугольной рамки (аффинный transform — в v8), у участника
- * группы ручки меняли бы геометрию только одного участника, а группа
- * должна двигаться целиком.
+ * Допуск попадания в ручку в клетках сцены. Мышь бьёт точно, палец — шире,
+ * поэтому тач получает увеличенную зону: иначе ручка 0.22 клетки на планшете
+ * почти не нажимается.
  */
-export function singleResizablePrimitive(
-  selectedPrimitives: readonly ScenePrimitive[],
-): ScenePrimitive | null {
-  if (selectedPrimitives.length !== 1) return null;
-  const primitive = selectedPrimitives[0];
-  if (
-    primitive.groupId !== undefined ||
-    primitive.kind === 'path' ||
-    primitive.kind === 'arc'
-  ) {
+const HANDLE_TOLERANCE = 0.45;
+const TOUCH_HANDLE_TOLERANCE = 0.6;
+
+/** Углы рамки в порядке обхода по часовой стрелке от `nw`. */
+export const TRANSFORM_CORNERS: readonly ResizeCorner[] = [
+  'nw',
+  'ne',
+  'se',
+  'sw',
+];
+
+/** Допуск по типу указателя: touch/pen — увеличенная зона нажатия. */
+export function handleToleranceFor(pointerType?: string): number {
+  return pointerType === 'touch' || pointerType === 'pen'
+    ? TOUCH_HANDLE_TOLERANCE
+    : HANDLE_TOLERANCE;
+}
+
+function distance(left: ScenePoint, right: ScenePoint): number {
+  return Math.hypot(left.x - right.x, left.y - right.y);
+}
+
+/**
+ * Какая ручка под точкой. Поворот проверяется раньше углов: его круг висит
+ * над верхней стороной рамки и не должен проигрывать ближнему углу.
+ */
+export function hitTransformHandle(
+  frame: TransformFrame,
+  point: ScenePoint,
+  tolerance = HANDLE_TOLERANCE,
+): TransformHandle | null {
+  if (distance(point, frame.rotateHandle) <= tolerance) return 'rotate';
+  for (const corner of TRANSFORM_CORNERS) {
+    if (distance(point, frame.corners[corner]) <= tolerance) return corner;
+  }
+  return null;
+}
+
+/** Углы для рендера: угол и его мировая точка. */
+export function resizeHandleList(
+  frame: TransformFrame,
+): { corner: ResizeCorner; point: ScenePoint }[] {
+  return TRANSFORM_CORNERS.map((corner) => ({
+    corner,
+    point: frame.corners[corner],
+  }));
+}
+
+export interface TransformOverlayState {
+  target: TransformTarget;
+  frame: TransformFrame;
+  /** id примитивов цели: их `primitive-selection` заменяет оверлей. */
+  ids: string[];
+}
+
+/**
+ * Состояние оверлея трансформации для канваса либо `null`, если ручек быть
+ * не должно: инструмент не «Выбор», read-only/run, токен, смешанное или
+ * множественное выделение, одиночный участник группы. Цель и рамка
+ * считаются из переданной сцены, поэтому во время жеста оверлей идёт за
+ * превью, а на старте жеста — от исходной сцены.
+ */
+export function transformOverlayFor(
+  scene: SceneRecord,
+  selection: SceneSelection,
+  options: { tool: SceneTool; readOnly?: boolean; runMode?: boolean },
+): TransformOverlayState | null {
+  if (options.readOnly || options.runMode || options.tool !== 'select') {
     return null;
   }
-  return primitive.kind === 'rect' ||
-    primitive.kind === 'ellipse' ||
-    primitive.kind === 'label'
-    ? primitive
-    : null;
-}
-
-/** Точки ручек в клетках сцены; `null` — у примитива нет рамки масштаба. */
-export function resizeHandlesFor(
-  primitive: ScenePrimitive | null,
-): Record<ResizeCorner, ScenePoint> | null {
-  if (!primitive) return null;
-  const bounds = primitiveBounds(primitive);
+  const target = transformTarget(scene, selection);
+  if (!target) return null;
   return {
-    nw: { x: bounds.x, y: bounds.y },
-    ne: { x: bounds.x + bounds.w, y: bounds.y },
-    se: { x: bounds.x + bounds.w, y: bounds.y + bounds.h },
-    sw: { x: bounds.x, y: bounds.y + bounds.h },
+    target,
+    frame: transformFrame(target),
+    ids:
+      target.kind === 'single'
+        ? [target.primitive.id]
+        : target.primitives.map((primitive) => primitive.id),
   };
-}
-
-/** Ручки в порядке отрисовки; пустой массив — ручек нет. */
-export function handlePointList(
-  handles: Record<ResizeCorner, ScenePoint> | null,
-): ScenePoint[] {
-  return handles
-    ? (Object.keys(handles) as ResizeCorner[]).map((corner) => handles[corner])
-    : [];
 }

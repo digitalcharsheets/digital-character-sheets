@@ -6,6 +6,8 @@ import type {
   ScenePrimitiveRole,
   SceneRecord,
   SceneSelection,
+  TransformFrame,
+  TransformTarget,
 } from '@/lib/scene';
 
 /** Геометрические инструменты: роль поверхности выбирается отдельно. */
@@ -52,6 +54,33 @@ export const SCENE_ZOOM_MAX = 4;
 export type KnifeWindowSize = 1 | 2 | 3;
 
 /**
+ * Ручка трансформации под указателем: ручка поворота или угол масштаба.
+ * `rotate` проверяется первой, чтобы не перекрываться углом рамки.
+ */
+export type TransformHandle = 'rotate' | ResizeCorner;
+
+/**
+ * Жест трансформации (поворот или масштаб). `preview` — сцена на начало
+ * жеста: кандидат всегда считается от оригинала, а `current` хранит
+ * последний принятый результат, чтобы невалидный ход за границей холста
+ * останавливал жест, а не откатывал фигуру к старту. `target`/`frame` тоже
+ * сняты на старте: pivot и локальные оси не должны «плыть» во время жеста.
+ */
+interface TransformDragBase {
+  preview: SceneRecord;
+  target: TransformTarget;
+  frame: TransformFrame;
+  start: ScenePoint;
+  current: SceneRecord | null;
+  /** Дельта угла для индикатора (только у поворота). */
+  angle?: number;
+}
+
+export type TransformDrag =
+  | (TransformDragBase & { kind: 'rotate' })
+  | (TransformDragBase & { kind: 'resize'; corner: ResizeCorner });
+
+/**
  * Жест указателя в редакторе: `preview` — локальная копия сцены на время
  * жеста, `onChange` вызывается один раз по завершении. Run-режим живёт в
  * отдельном канвасе и этот тип не использует.
@@ -83,12 +112,7 @@ export type SceneDragState =
       start: ScenePoint;
       current: ScenePoint;
     }
-  | {
-      kind: 'resize';
-      preview: SceneRecord;
-      primitiveId: string;
-      corner: ResizeCorner;
-    }
+  | TransformDrag
   | {
       kind: 'pan';
       startClientX: number;
