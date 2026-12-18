@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b)
+- **Status:** accepted, amended 2026-12-17 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -243,6 +243,76 @@ either source, or the display contract leaks back into the table.
     fills still temporarily flattens them (D13) until an exact replacement.
 
 
+
+16. **Scene v8: affine `matrix`, world geometry and editor transforms, CSG/knife in world
+    (amendment, D74c/D75).** A shape or `label` may carry an optional `matrix`
+    `[a, b, c, d, e, f]` (SVG `matrix`, local geometry → world cells). The
+    authored local geometry and `kind` do not change; an absent matrix is
+    identity and an explicit identity is normalized away; stored values are
+    rounded to `1e-6`. Strict validation: 6 finite numbers, `|det| ≥ 1e-6`,
+    singular values `0.01–100`, `|e|,|f| ≤ 10000`, `det < 0` allowed; tokens,
+    portals and the scene never carry a matrix, groups stay flat `groupId` with
+    no group object, and `lenientGeometry` does not relax the matrix. The world
+    layer (`transform.ts`: closed-form 2×2 SVD, `R(θ)·S(sx,sy)·K(α)`
+    decomposition; `world-geometry.ts`: `toWorldContours`/`toWorldSegments`/
+    `toWorldRegion`, world bounds/move/hit, matrix translate/clamp) is the one
+    source for rendering, bounds, hit-test, knife and CSG. `arc`/`A` segments
+    map by SVD to exact ellipses (parametric angles, `sweep`/`largeArc`,
+    reversal under `det < 0`); `C` control points map affinely; a reflected
+    closed `arc` keeps its chord connected through the shared contour
+    transform; mixed sweep directions keep their signed traversal. World
+    bounds: the world AABB of a shape (for a `label`, only its anchor) must
+    stay in `[0, cols] × [0, rows]` with tolerance `1e-4`, enforced by strict
+    PATCH and by `data:upgrade` for v8 scenes; the local 0.5 grid and v7 exact
+    rules are unchanged. Why a matrix rather than `rotation`/`scale`/`skew`
+    fields, baked coordinates, a separate `groups` entity or an SVG
+    `transform` on the element: only a full affine matrix covers rotate,
+    non-uniform scale, skew and reflection without losing `kind`, exact arcs or
+    the author's local geometry, and drawing from world geometry keeps stroke
+    width, dash, wall height and hit-test in one coordinate system. Editor:
+    oriented frame + four corner handles + rotate handle for a single shape or
+    a full group (a single member, multiple or mixed selection keeps move
+    only); rotate around the world-AABB centre with Shift 15°; single-shape
+    resize in local axes (`M' = M ∘ S_local`; identity rect/ellipse/label keep
+    the old path); group resize in world axes around the opposite corner
+    (`M_i' = D ∘ M_i`; Shift uniform, otherwise a rotated participant may get
+    shear); the Properties **Transform** section (angle/scale/skew; absolute
+    for a single shape, relative neutral for a group) and a context-menu reset
+    for a single shape; one gesture/Apply = one undo, Escape/`pointercancel`
+    cancel without writing, invalid or out-of-canvas candidates change
+    nothing; skew stays numeric (no skew handles), reflection comes only from
+    the API/matrix, and the phone editor stays read-only. CSG and knife take
+    world regions/contours and write a world primitive with no matrix; strict
+    mapping keeps `A` in canonical form (`rx ≥ ry`, rotation `[0,180)`), `C`
+    and D74b's reason codes; `knife-world` converts a matrix operand to a world
+    identity `path`, Split/Window preserve arcs/cubics and exact endpoints, and
+    Window on a matrix fill (including `C`) uses exact `booleanCurved` while
+    identity cubic fills still flatten and identity straight fills still use
+    `polygon-clipping`; a geometric failure cancels the whole operation
+    (`failure: 'geometry'`) without partial edits and world results are
+    strict-validated. Versions: scene **8**, API **1.13.0** (`SceneMatrix`,
+    `matrix?` on every shape and label, `v: 8`), portable **5.6** and
+    `data:upgrade` target **8**; v7→v8 adds no fields, v8 is a no-op that
+    validates the matrix and world bounds, v9+ is refused; lazy reads (v7 via
+    `upgradeSceneV7`, v6→v8, v5→v6→v8), strict PATCH v8 only (explicit `v: 7`
+    is `400`), portable import 5.0–5.6 (5.5→v8 without matrix, 5.4/v6 and
+    5.0–5.3/v5 chained, an active matrix never snapped or clamped, invalid
+    matrix/off-grid local geometry/world bounds → `scene_restore_failed`).
+    Verified by the affine geometry, render, diorama and CSG/knife suites, the
+    independent affine oracle and corpus, editor transform tests, data-upgrade,
+    portable and OpenAPI suites and the `scene-transform` visual spec; the
+    affine corpus/measurements are in the SCENE_TRANSFORM tracker journal. Risks
+    and known limits: no skew handles, no nested/token groups or vertex editing,
+    heuristic marquee/hit for rotated labels, the rotate handle can clip near
+    the top edge, the overlay sits under tokens/labels, identity
+    `rect`/`ellipse`/`label` resize ignores Shift-uniform, CSG off-canvas
+    operands fail at the mapping (`degenerate`), the strict arc-touch gate is
+    `1e-9`, an arc whose full world ellipse leaves the canvas cancels the knife
+    (`failure: 'geometry'`), the Window edge-contact fallback is by area, and
+    `ops/edit.ts` (1 176) / `knife-curves` (797) / `knife-fills` (796) are at
+    their ceilings. `polygon-clipping` remains only for the knife.
+
+
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
@@ -271,3 +341,19 @@ either source, or the display contract leaks back into the table.
   the screen receives an allowlist payload where hidden tokens and vitals are
   already filtered/derived; recomputing from the record would duplicate the
   server-side policy in the browser.
+- **Bake transformed coordinates into local fields, or keep
+  `rotation`/`scale`/`skew` as separate fields.** Rejected (D74c): baking
+  loses the author's local grid and accumulates error on every gesture;
+  separate fields make the order of application and reflection ambiguous and
+  still need SVD for arcs; a `path`/`polygon` conversion loses `kind` and
+  exact curves.
+- **Render a transformed shape with an SVG `transform` on the element.**
+  Rejected: `stroke-width`, dash and text would scale with the shape, while
+  hit-test, bounds and CSG would live in another geometry; the diorama could
+  not extrude a skewed projection. Drawing from world geometry keeps all of
+  them in one coordinate system.
+- **A separate `groups` entity with a group matrix, or CSG inheriting the base
+  matrix.** Rejected: flat `groupId` already covers the full-group transform
+  and keeps nesting out of v8; an inherited result matrix would need `M⁻¹`
+  and make arcs/cubics under skew inexpressible, so CSG/knife write world
+  identity primitives.

@@ -187,24 +187,25 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-Unit counts are current as of 2026-12-14. The checkout is a 9p mount, where
-temp-file-heavy suites can be several times slower than on ext4: the plugin run
-took 4.5 min on a busy 9p checkout while other test jobs were running, so treat
-wall-clock as an upper bound and `--list` as the source of the current visual
-case count.
+Unit counts are current as of the SCENE_TRANSFORM stage 4 run (2026-12-18); the
+final release figures are in the SCENE_TRANSFORM tracker journal (§11). The
+checkout is a 9p mount, where temp-file-heavy suites can be several times
+slower than on ext4: the plugin run took 4.5 min on a busy 9p checkout while
+other test jobs were running, so treat wall-clock as an upper bound and
+`--list` as the source of the current visual case count.
 
 | Command | Scope | Time |
 | --- | --- | --- |
-| `npm run test:games` | 100 files / 603 plugin tests (601 passed + 2 skipped) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
-| `npm run test:integration` | 3 files / 6 mail tests | ~15 s |
-| `npm run test:host` | 320 files / 2479 host tests (including the fixture test) | ~3 min |
-| `npm test` | 423 files / 3088 unit + integration tests (3086 passed + 2 skipped) | 4–7 min |
+| `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
+| `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
+| `npm run test:host` | 615 files (host unit + the fixture test; 194 scene-kernel files among them) | ~3 min |
+| `npm test` | 722 files / 6 217 unit + integration tests (6 215 passed + 2 skipped) | 4–7 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
-| `npm run test:visual:games -- --skip-build` | plugin screens (195 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (194 PNG baselines) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, 403 PNG baselines (`--list` prints the scenario count) | ~15–20 min |
+| `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
+| `npm run test:visual:host -- --skip-build` | host screens (the PNG count grows with the spec map; the current figure is in the SCENE_TRANSFORM journal) | ≈9–10 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (the current count is in the SCENE_TRANSFORM journal; `--list` prints the scenario count) | ~15–20 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -493,11 +494,12 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
 
 The current data baseline (profile 9; sheets 4/11/9/5; scene 8; party 4; export
 5.6) replaces the old runtime chains: profiles and sheets from 0.48 and
-tables/scenes from 0.48 through 0.54 (scene 4 → 5 keeps the parent and adds no
-portals; scene 5 → 6 adds no fields; scene 6 → 7 converts `path` anchors into
-C-contours; scene 7 → 8 writes `v: 8` without a matrix; party 3 → 4 adds a
-canvas by the bbox of placed scenes; v8 and v4 are no-ops at their target) are
-converted by `npm run
+tables/scenes from 0.48 through 0.54 plus v6/v7 scenes (scene 4 → 5 keeps the
+parent and adds no portals; scene 5 → 6 adds no fields; scene 6 → 7 converts
+`path` anchors into C-contours; scene 7 → 8 validates v7 strictly and writes
+`v: 8` without a matrix; scene 8 is a no-op that validates the matrix rules and
+world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scenes;
+v8 and v4 are no-ops at their target) are converted by `npm run
 data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
 them on read.

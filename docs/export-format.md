@@ -18,10 +18,10 @@ sheet, scene and party versions and none of the removed fields; a table carries
 `scenes`, `activeSceneIndex`, the chapters (`chapters`), the locations with
 their scene placements and `cols`/`rows` canvas (`locations`, 5.3), scene
 `portals` (5.2), `settings` carries the four visibility flags, and a backup
-carries `archivedCharacters`. Version 5.5 files (scenes v7), 5.4 files (scenes
-v6), 5.3 files (location canvas), 5.2 files (layout without the canvas fields),
-5.1 files (layout without portals) and 5.0 files without the layout fields
-remain importable.
+carries `archivedCharacters`. Version 5.6 files (scenes v8, optional `matrix`),
+5.5 files (scenes v7), 5.4 files (scenes v6), 5.3 files (location canvas), 5.2
+files (layout without the canvas fields), 5.1 files (layout without portals)
+and 5.0 files without the layout fields remain importable.
 
 ```json
 {
@@ -180,7 +180,7 @@ translates it through `io.importError*`. There is no converter for old exports
 | A **5.x** envelope with a minor newer than the current format (`5.7+`) or any other major | `unsupported_version` | Rejected with a "re-export" message: the file was written by a newer build. |
 | A table whose `chapters`/`locations` break the layout contract (duplicate `ref`, unknown `chapterRef`, `sceneIndex` out of bounds or duplicated, a scene both in a chapter and in a location, bad grid/background/position, invalid or missing 5.3 canvas, a scene outside the canvas, a legacy bbox above 480, limit exceeded, `activeSceneIndex` out of bounds) | `invalid_table` | Rejected as a whole; the error names the offending field. |
 | A table whose `portals` break the contract (not an array, more than 20, bad `targetSceneIndex` — out of bounds, the scene itself or another location, source outside a location, bad `x`/`y`, empty/too long `label`) | `invalid_table` | Rejected as a whole; the error names the offending portal field. |
-| A table whose scene has an invalid `matrix` (not 6 finite numbers, `|det| < 1e-6`, σ outside 0.01–100, `|e|,|f| > 10000`, or a `matrix` on a token/portal/scene) or off-grid local geometry under an active matrix | — (warning `scene_restore_failed`) | The scene is not restored with silently snapped geometry: the strict scene PATCH rejects it and the import reports a warning; the rest of the table is imported. |
+| A table whose scene has an invalid `matrix` (not 6 finite numbers, `|det| < 1e-6`, σ outside 0.01–100, `|e|,|f| > 10000`, or a `matrix` on a token/portal/scene), off-grid local geometry under an active matrix, or a world image outside the canvas (the world AABB of a shape, or a `label`'s anchor, beyond `[0, cols] × [0, rows]` ± `1e-4`) | — (warning `scene_restore_failed`) | The scene is not restored with silently snapped or clamped geometry: the strict scene PATCH rejects it and the import reports a warning; the rest of the table is imported. |
 | Empty payload or missing/wrong `character`/`characters`/`table` | `missing_character` / `missing_characters` / `missing_table` / `invalid_table` / `empty` | Rejected. |
 
 - **5.0–5.6** natively: character, table and backup, including scenes, chapters,
@@ -196,8 +196,10 @@ translates it through `io.importError*`. There is no converter for old exports
   ellipse whose bounding-box corners are already on 0.5 is preserved. The exact
   v7 geometry of a 5.5 scene — `arc` and `path` contours (L/C/A) — is never
   snapped. For a 5.6 scene, the local geometry of a primitive with an active
-  (non-identity) matrix is never snapped either: a snap would move the figure
-  in the world; invalid or off-grid local geometry is rejected by the strict
+  (non-identity) matrix is never snapped or clamped either: a snap would move
+  the figure in the world. An invalid matrix, off-grid local geometry or a
+  world image outside the canvas (the world AABB of a shape, or a `label`'s
+  anchor, beyond `[0, cols] × [0, rows]` ± `1e-4`) is rejected by the strict
   scene PATCH and reported as `scene_restore_failed` instead of being
   normalized. An explicit identity matrix keeps the old snap. This applies only
   to the import path — the normal scene PATCH stays strict for new off-grid

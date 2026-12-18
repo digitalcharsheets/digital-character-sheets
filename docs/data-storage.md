@@ -1,6 +1,6 @@
 ---
 title: "Data storage"
-description: "On-disk data layout, current schema versions, data baseline, backups and write safety"
+description: "On-disk data layout, current schema versions, the scene v8 / export 5.6 baseline, backups and write safety"
 ---
 
 # Data storage
@@ -1165,8 +1165,14 @@ run on the baseline reports no changes and exits `0`.
   no new fields, `rev + 1`/fresh `updatedAt`/`.bak`; a second run is a no-op.
   A v8 scene is a no-op validated as v8, including the matrix rules (6 finite
   numbers, `|det| >= 1e-6`, σ 0.01–100, `|e|,|f| <= 10000`, rounding 1e-6,
-  identity accepted; world bounds are checked by the scene layer, not the
-  migration); `matrix` on tokens, portals or the scene is an error. The result
+  identity accepted) and the world canvas bounds (the world AABB of a shape —
+  for a `label`, only its anchor — stays in `[0, cols] × [0, rows]` within
+  `1e-4`; the script carries an autonomous copy of the SVD/world-bounds
+  formulas and imports only `node:*`). A v8 no-op does not strip an explicit
+  identity from the file (the strict parser omits it on read);
+  `matrix` on tokens, portals or the scene is an error. A v7 record containing
+  any `matrix` is rejected (v7 had no such field), and a v7→v8 step adds no
+  matrix and therefore does not run the world check. The result
   of every step is validated as a v8 scene before writing (local portal
   invariants included), with a `.bak`. A scene without a folder stays without a
   parent. Portals of every migrated or target scene are checked against the

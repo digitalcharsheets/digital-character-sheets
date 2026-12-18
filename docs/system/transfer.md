@@ -1,6 +1,6 @@
 ---
 title: "Transfer"
-description: "Portable export and import as a system: the 5.5 envelope, layout, location canvas, portals, the parity manifest, tables, Excel and limits"
+description: "Portable export and import as a system: the 5.6 envelope, matrix-aware scene import, layout, location canvas, portals, the parity manifest, tables, Excel and limits"
 ---
 
 # Transfer
@@ -18,18 +18,21 @@ Every JSON export shares one envelope: `metadata` (`appName`, `format`
 `dcs-export`, `version`, `kind`, `exportDate`, counts and the exported section
 config) plus the payload — `character`, `table`, or `characters` /
 `archivedCharacters` / `tables` and an optional `account` for a backup. The
-current version is **5.5**: it writes the baseline sheet, scene (v7: `arc`,
-`path` contours L/C/A, `fillRule`, `groupId`) and party versions and none of the
-removed legacy fields; a table carries `scenes`, `activeSceneIndex`, `chapters`,
-`locations` with scene placements and each location's fixed `cols`×`rows` canvas
-(5.3+, D66), `settings` carries the four visibility flags, a scene may carry
-`portals` (target scene as an index in `scenes`), and a backup carries
-`archivedCharacters`. Import accepts major 5 — 5.5, 5.4, 5.3, 5.2, 5.1 and
+current version is **5.6**: it writes the baseline sheet, scene (v8: `arc`,
+`path` contours L/C/A, `fillRule`, `groupId`, and the optional affine `matrix`
+on shapes and labels) and party versions and none of the removed legacy fields;
+a table carries `scenes`, `activeSceneIndex`, `chapters`, `locations` with scene
+placements and each location's fixed `cols`×`rows` canvas (5.3+, D66),
+`settings` carries the four visibility flags, a scene may carry `portals`
+(target scene as an index in `scenes`), and a backup carries
+`archivedCharacters`. Import accepts major 5 — 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and
 legacy 5.0, whose scene `folder` becomes a chapter (a 5.0–5.2 location without a
-canvas gets the legacy `max(48,bbox)×max(32,bbox)` canvas); 5.5 scenes are kept
-as written, 5.4 (v6) scenes are upgraded to v7 and 5.0–5.3 (v5) scenes go
-v5→v6→v7. It rejects 2.0–4.1, a minor newer than the current format and the old
-application name.
+canvas gets the legacy `max(48,bbox)×max(32,bbox)` canvas); 5.6 scenes are kept
+as written (including the local geometry under an active `matrix`, which is
+never snapped), 5.5 (v7) scenes are upgraded to v8 without a matrix, 5.4 (v6)
+scenes are upgraded to v8 and 5.0–5.3 (v5) scenes go v5→v6→v8. It rejects
+2.0–4.1, a minor newer than the current format (`5.7+`) and the old application
+name.
 
 On the way out, the owner is the exporter: a sheet loses its owner id, legacy
 provenance and the server `rev`; a table loses member ids, other
@@ -44,12 +47,12 @@ assigns fresh revisions.
 | Area | Files | Responsibility |
 | --- | --- | --- |
 | Entry | [`src/lib/transfer/index.ts`](../../src/lib/transfer/index.ts) (36) and the client-safe [`src/lib/transfer/shared.ts`](../../src/lib/transfer/shared.ts) (13) | Two entries: the server entry adds the import service, the manifest and the owner-table export; `shared.ts` is the envelope, portable shapes and the client-side assembly. |
-| Envelope | [`src/lib/export-shared.ts`](../../src/lib/export-shared.ts) (141), [`src/lib/export-request.ts`](../../src/lib/export-request.ts) (30), [`src/lib/export-limits.ts`](../../src/lib/export-limits.ts) (19) | Envelope constants and builders shared by the client and the server, the export request helper and the import size limits. |
-| Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (542), [`src/lib/export-legacy.ts`](../../src/lib/export-legacy.ts) | Client export assembly, file names, the Excel workbook writer and the legacy-field filter applied at every boundary. |
-| Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (498), [`src/lib/transfer/import-layout.ts`](../../src/lib/transfer/import-layout.ts) (493), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (494) | Import orchestration (create characters/tables, warnings), fail-soft restoration of chapters/locations/scenes/placements/portals, and the strict envelope parser with machine `reason` codes. |
-| Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (516), [`src/lib/transfer/portable-parse.ts`](../../src/lib/transfer/portable-parse.ts) (625), [`src/lib/transfer/portable-parse-fields.ts`](../../src/lib/transfer/portable-parse-fields.ts) (402), [`src/lib/transfer/portable-layout-parse.ts`](../../src/lib/transfer/portable-layout-parse.ts) (412), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape (including `PortablePortal`), the owner-only sanitizer and fail-closed layout/portal export; field readers, layout/portal validation and legacy `folder` conversion in the parser; the owner-table export. |
-| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (322) | Parity manifest of 5.5: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationCanvas`, `locationScene`, `scene`, `portal`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
-| UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (110), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (391) | Table export dialog and the import dialog. |
+| Envelope | [`src/lib/export-shared.ts`](../../src/lib/export-shared.ts) (142), [`src/lib/export-request.ts`](../../src/lib/export-request.ts) (30), [`src/lib/export-limits.ts`](../../src/lib/export-limits.ts) (19) | Envelope constants and builders shared by the client and the server (format 5.6), the export request helper and the import size limits. |
+| Envelope assembly | [`src/lib/export-utils.ts`](../../src/lib/export-utils.ts) (542), [`src/lib/export-legacy.ts`](../../src/lib/export-legacy.ts) (39) | Client export assembly, file names, the Excel workbook writer and the legacy-field filter applied at every boundary. |
+| Import | [`src/lib/transfer/import-service.ts`](../../src/lib/transfer/import-service.ts) (498), [`src/lib/transfer/import-layout.ts`](../../src/lib/transfer/import-layout.ts) (500), [`src/lib/transfer/import-geometry.ts`](../../src/lib/transfer/import-geometry.ts) (221), [`src/lib/export-parse.ts`](../../src/lib/export-parse.ts) (495) | Import orchestration (create characters/tables, warnings), fail-soft restoration of chapters/locations/scenes/placements/portals, the matrix-aware geometry normalizer (an active `matrix` is never snapped or clamped; v7 `arc`/`path` and 5.6 local geometry stay exact), and the strict envelope parser with machine `reason` codes. |
+| Portable table | [`src/lib/portable-table.ts`](../../src/lib/portable-table.ts) (516), [`src/lib/transfer/portable-parse.ts`](../../src/lib/transfer/portable-parse.ts) (627), [`src/lib/transfer/portable-parse-fields.ts`](../../src/lib/transfer/portable-parse-fields.ts) (402), [`src/lib/transfer/portable-layout-parse.ts`](../../src/lib/transfer/portable-layout-parse.ts) (412), [`src/lib/transfer/party-export.ts`](../../src/lib/transfer/party-export.ts) (105) | The portable table shape (including `PortablePortal` and the optional `matrix` on scene primitives), the owner-only sanitizer and fail-closed layout/portal export; field readers, layout/portal validation and legacy `folder` conversion in the parser; the owner-table export. |
+| Manifest | [`src/lib/transfer/export-manifest.ts`](../../src/lib/transfer/export-manifest.ts) (322) | Parity manifest of 5.6: entities and fields that must be present (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`, `location`, `locationGrid`, `locationCanvas`, `locationScene`, `scene` — whose `table.scene` entry covers `arc`, `path` L/C/A, `groupId` and the `matrix` carried as written — `portal`, `sceneToken`, `character`) and the explicit exclusions (private ids, invites, display token, credentials, removed legacy fields including `folder`) with reasons and policy references. |
+| UI | [`src/components/transfer/table-export-dialog.tsx`](../../src/components/transfer/table-export-dialog.tsx) (113), [`src/components/import-character-dialog.tsx`](../../src/components/import-character-dialog.tsx) (392) | Table export dialog and the import dialog. |
 | Routes | `src/app/api/export/route.ts`, `src/app/api/import/route.ts`, `src/app/api/auth/pre-consent/route.ts` | Export (sheets, archived sheets, owner tables), import, and the right-of-access backup. |
 
 ## Public entry
@@ -63,18 +66,29 @@ now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
-- One envelope for every JSON export. Exports always write format **5.5**;
-  import accepts major 5 — 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0 — and rejects
-  2.0–4.1, a minor newer than the current format (`5.6+`), the old application
-  name, a foreign envelope or a newer-major file with a machine `reason`. Old
-  exports are re-exported before the baseline; there is no converter.
-- Scene content follows the envelope version: a 5.5 scene is written and read as
-  v7 as-is (`arc`, `path` contours L/C/A, `fillRule`, `groupId`, portals); a 5.4
-  scene is v6 and is upgraded lazily to v7 on import (`path` anchors become one
-  C-contour, `upgradeSceneV6`); a 5.0–5.3 scene is v5 and goes v5→v6→v7. The
-  old shapes (rect/ellipse/polygon/polyline/label/tokens and v5/v6 `path`
-  anchors) are snapped to the 0.5 grid before the upgrade; `arc` and v7 `path`
-  geometry from a 5.5 file is exact and never snapped.
+- One envelope for every JSON export. Exports always write format **5.6**;
+  import accepts major 5 — 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0 — and
+  rejects 2.0–4.1, a minor newer than the current format (`5.7+`), the old
+  application name, a foreign envelope or a newer-major file with a machine
+  `reason`. Old exports are re-exported before the baseline; there is no
+  converter.
+- Scene content follows the envelope version: a 5.6 scene is written and read
+  as v8 with the matrix as written (`arc`, `path` contours L/C/A, `fillRule`,
+  `groupId`, portals and the optional affine `matrix`); a 5.5 scene is v7 and is
+  upgraded to v8 on import without a matrix (`upgradeSceneV7`); a 5.4 scene is
+  v6 and is upgraded to v8 (`path` anchors become one C-contour,
+  `upgradeSceneV6`); a 5.0–5.3 scene is v5 and goes v5→v6→v8. The old shapes
+  (rect/ellipse/polygon/polyline/label/tokens and v5/v6 `path` anchors) are
+  snapped to the 0.5 grid before the upgrade; `arc` and v7 `path` geometry is
+  exact and never snapped, and in a 5.6 scene the local geometry of a primitive
+  with an active (non-identity) matrix is never snapped or clamped either: a
+  snap would move the figure in the world. Invalid matrix rules, off-grid local
+  geometry under an active matrix or a world image outside the canvas make the
+  strict scene PATCH refuse the scene, and the import reports
+  `scene_restore_failed` instead of silently normalizing it. An explicit
+  identity matrix keeps the old snap. 5.5 scenes are read strictly by
+  `import-layout` (no `lenientGeometry`; old 5.5 forms were already snapped by
+  `import-geometry`).
 - A table carries its layout: `chapters` (`ref`, `name`, `order`), `locations`
   (`ref`, `chapterRef`, `name`, `order`, `cols`, `rows`, `grid`, `background`,
   `scenes` with `sceneIndex`/`x`/`y`; every scene fits `cols`×`rows`) and scene parents (`chapterRef`, or membership in
@@ -92,7 +106,7 @@ now lives inside `src/lib/transfer/`.
   drops the portal with a `portal_restore_failed` warning. Legacy 5.0/5.1 files
   have no portals, and an older 0.52 importer accepts a 5.2 file as major 5 but
   ignores the portals.
-- `folder` is legacy 5.0 only: export 5.5 never writes it. Import converts a
+- `folder` is legacy 5.0 only: export 5.6 never writes it. Import converts a
   5.0 scene's `folder` into a chapter (unique trimmed names in first-appearance
   order); a 5.0 table without folders yields empty `chapters`/`locations`; a
   `folder` in a file that already has `chapters`/`locations` is ignored with a
@@ -156,18 +170,31 @@ party types through the client-safe `@/lib/parties/shared` entry.
   `portable-table-layout-export`, `sanitize-filter`) and
   `tests/unit/export-completeness.test.ts`, which enforces the manifest, plus
   `tests/unit/docs-manifest-examples.test.ts` for the documented examples and
-  `tests/unit/transfer-portable-v55.test.ts` for the 5.5 envelope/round-trip. API
-  import is covered by `tests/unit/api/import.test.ts`, `import-layout.test.ts`,
+  `tests/unit/transfer-portable-v56.test.ts` for the 5.6 envelope, matrix
+  round-trip and 5.0–5.6 acceptance/refusal. API import is covered by
+  `tests/unit/api/import.test.ts`, `import-layout.test.ts`,
   `import-layout-failures.test.ts`, `import-legacy-folder.test.ts`,
   `import-archived.test.ts`, `import-portals.test.ts`, `import-legacy.test.ts`,
-  `tests/unit/api/import-scenes-v6.test.ts` (v7 and 5.4 upgrade) and
-  `tests/unit/transfer/import-scenes-legacy.test.ts` (5.0–5.3).
+  `tests/unit/api/import-scenes-v6.test.ts` (5.6 matrix-aware import, 5.5→v8
+  without a matrix, 5.4→v8, off-grid local geometry under an active matrix →
+  `scene_restore_failed`), `tests/unit/export/import-geometry-path.test.ts`
+  (the matrix-aware normalizer) and
+  `tests/unit/transfer/import-scenes-legacy.test.ts` (5.0–5.3). Contract tests
+  next door: `tests/unit/openapi-scene-v8.test.ts`,
+  `openapi-scene-v8-matrix.test.ts` and `data-upgrade-scenes-v8.test.ts`.
 - Visual specs cover the export and import dialogs.
 - The smoke suite checks `/api/export` and `/api/import` guards and the
   OpenAPI document that describes them.
 
 ## Known debt
 
+- `import-layout` reads a 5.5 (v7) scene strictly: old 5.5 forms are already
+  snapped by `import-geometry`, so a hand-edited 5.5 export with off-grid local
+  geometry is not softened; a lenient 5.5 read would be a separate option. A
+  `matrix` on a token/portal/scene, an invalid matrix, off-grid local geometry
+  under an active matrix or world bounds outside the canvas are rejected by the
+  strict scene PATCH and reported as `scene_restore_failed` — the rest of the
+  table is still imported.
 - `export-utils.ts` (542) assembles the client envelope and builds the Excel
   workbook; the worker split is the next step if the file grows.
 - `portable-parse-fields.ts` (402) and `portable-parse.ts` (625) are one parser

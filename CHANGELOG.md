@@ -30,7 +30,10 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 Scene engine: **scene v7** with parametric arcs and cubic paths over a new
 L/A/C curve core, a precise knife and Window over walls and fills, portable
-5.5, API 1.12.0 and `data:upgrade` target 7 (D74a).
+5.5, API 1.12.0 and `data:upgrade` target 7 (D74a), exact Boolean CSG (D74b),
+and **scene v8** with free affine transformations of shapes and groups, world
+geometry and rendering, CSG/knife in world coordinates, portable 5.6, API
+1.13.0 and `data:upgrade` target 8 (D74c).
 
 ### Added (D74a)
 
@@ -101,6 +104,96 @@ L/A/C curve core, a precise knife and Window over walls and fills, portable
   untouched; the preview uses the same exact engine, crops to the result and is
   computed once per change of the scene, selection or base. `path` operands
   with cubic segments no longer use the temporary flattening path.
+
+
+### Added (D74c)
+
+- **Rotate, scale and skew any shape or group.** A shape (`rect`, `ellipse`,
+  `arc`, `path` with L/C/A contours, `polygon`, `polyline` or `label`) and a
+  full group can now be rotated by any angle, scaled non-uniformly and skewed
+  without converting the figure to a polyline or losing its kind. The editor
+  shows an oriented frame with four corner handles and a rotate handle for a
+  single shape, or a world frame for a full group; Shift snaps a rotation to
+  15°; a group scales in world axes (Shift keeps it uniform); single shapes
+  resize along their local axes. The Properties panel gains a **Transform**
+  section (angle, scale X/Y, skew X, Apply, Reset) and the context menu gains
+  **Reset transform** for a single shape; one gesture or Apply is one undo,
+  Escape cancels, and an invalid or out-of-canvas result changes nothing.
+  Tokens, their HP and labels, initiative and portals are never transformed,
+  and the phone editor stays read-only.
+- **Arcs and cubics stay exact under rotation, scaling, skew and reflection.**
+  The transformation is stored as an affine `matrix` on the primitive; the
+  authored local geometry stays in its 0.5 grid (or exact for `arc`/`path`),
+  while arcs map to exact ellipses by SVD and cubics keep their control points.
+  Stroke width, dash and the diorama wall height are not scaled; a `label`
+  rotates and scales, zone labels stay horizontal, and diorama labels remain
+  readable billboards.
+- **Exact CSG and knife on transformed shapes.** Merge/Subtract and Split/Window
+  now work on the visible world geometry of rotated, scaled, skewed and
+  reflected operands. The result is a normal world shape with no matrix, keeps
+  arcs and cubics (canonical `path A` axes, cubics by de Casteljau) and inherits
+  style, `width`, group, label and dash as before; Window on a transformed
+  fill, including a cubic path, is exact. A geometric failure cancels the whole
+  operation with a toast and leaves the scene, the selection and undo
+  untouched.
+- **Scene v8 and the affine `matrix`.** Shapes and labels carry an optional
+  `matrix` (`[a, b, c, d, e, f]`, SVG `matrix` order); an absent or explicit
+  identity is omitted, values are rounded to 1e-6, and strict limits apply
+  (`|det| ≥ 1e-6`, singular values 0.01–100, `|e|,|f| ≤ 10000`, reflection
+  allowed). The world image of every transformed shape must stay inside the
+  scene canvas (a label is checked by its anchor only). Strict PATCH accepts v8
+  only: a v7 body answers `400 invalid_payload`; `matrix` on a token, portal or
+  the scene is rejected.
+- **Migration and portable 5.6.** `data:upgrade` targets scene 8: a v7 scene is
+  validated and written as v8 without a matrix, v6/v5 and older data are
+  chained to v8, and a v8 scene is a no-op that validates its matrix and world
+  bounds; a v9+ scene is refused. Reading stays lazy (v7, v6 and v5 are
+  upgraded on read). Portable format 5.6 writes v8 scenes and carries the
+  matrix as written; import accepts 5.0–5.6, upgrades 5.5 (v7) to v8 without a
+  matrix and 5.4/5.0–5.3 scenes to v8, and never snaps or clamps the local
+  geometry of a primitive with an active matrix. API contract **1.13.0** and
+  OpenAPI expose `SceneMatrix`, `matrix?` on every shape and label and `v: 8`.
+- **Visual and test coverage.** A new `scene-transform` visual scenario
+  (desktop, mobile and tablet: group and single-shape frames, numeric Apply,
+  rotate/reset/resize, TV flat/skew/diorama, read-only viewer, tablet panel)
+  with baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/`;
+  unit suites cover the matrix algebra, world geometry, rendering, editor
+  transforms, CSG and knife, plus an independent affine oracle and corpus.
+
+### Changed (D74c)
+
+- **Rendering follows the matrix.** Flat and skew views draw a transformed
+  shape as a world path (`M`/`L`/`C`/`A`, no SVG transform on the element), so
+  arcs stay arcs and stroke width, dash and wall height do not scale; identity
+  shapes keep their previous elements and old scenes are pixel-identical. The
+  diorama extrudes world wall contours and feeds the transformed faces to the
+  D68/D69 visibility; labels use their world anchor, size and rotation.
+- **Editor transforms.** The Select tool gains the oriented frame, corner and
+  rotate handles and the numeric Transform section; the toolbar, hand presets,
+  knife modes, marquee, context menu, long-press and focus/aura behaviour are
+  unchanged. Groups remain flat: `groupId` does not change and ungrouping keeps
+  the world positions.
+- **Data and contract versions.** `data:upgrade` and preflight expect scene 8;
+  export format is 5.6; OpenAPI `SceneView.v` and PATCH `v` are 8. Docs, ADR
+  0009/0013 and the decisions log describe the affine transform and world
+  layer.
+
+### Fixed (D74c)
+
+- **Reflected closed arcs stay connected.** A closed `arc` under a reflection
+  (or a skew with negative determinant) could produce a world contour where the
+  chord ran opposite to the arc; `toWorldContours` now transforms the contour
+  as a whole, so the chord joins the arc and CSG/knife keep the closed figure.
+- **Transformed operands are cut where they are drawn.** CSG and the knife used
+  to read local fields, so a rotated or scaled figure was hit and cut in the
+  wrong place; they now work on world geometry, and the result is in world
+  coordinates.
+- **Window on transformed cubic fills keeps cubics.** A transformed `path`
+  fill with `C` segments used to be flattened for a Window cut; on a matrix
+  operand the exact curved subtraction is used and cubics/arcs survive.
+- **Moving a transformed shape no longer distorts it.** Translation changes
+  only the matrix's `e`/`f` (rounded, identity omitted when it lands back),
+  leaving the authored local geometry intact.
 
 
 ## [0.55.1-rc.2] - 2026-12-17

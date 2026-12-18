@@ -1,11 +1,11 @@
 ---
-title: "ADR 0013: data baseline, export 5.5 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.5, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline, export 5.6 and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.6, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.5 and offline data:upgrade
+# ADR 0013: data baseline, export 5.6 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5)
+- **Status:** accepted, amended 2026-12-17 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -52,9 +52,9 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 1e sheet | 11 |
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
-   | scene | 7 |
+   | scene | 8 |
    | `party.json` | 4 |
-   | export | 5.5 |
+   | export | 5.6 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
@@ -64,7 +64,8 @@ old fields, personal data and guessing rules alive.
    scene 5 / party 3 / export 5.2, and the location-canvas update (D66) moves
    it to scene 5 / party 4 / export 5.3; the scene-v6 update (D70) moves it to
    scene 6 / party 4 / export 5.4; the scene-v7 update (D74a) moves it to
-   scene 7 / party 4 / export 5.5.
+   scene 7 / party 4 / export 5.5; the scene-v8 update (D74c, see below) moves
+   it to scene 8 / party 4 / export 5.6.
 
 2. **Empty migration chains are the baseline.** A manifest declares
    `migrations: []` for a baseline version; a non-empty chain starts at
@@ -118,13 +119,15 @@ old fields, personal data and guessing rules alive.
    mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
    `*.tmp` and docs/named invites/shares (checked only). Input accepts the 0.48
    versions, the 0.51 versions (scene 3, party 2), the 0.52 versions (scene 4,
-   party 3), the 0.53 versions (scene 5, party 4) and the 0.54 versions (scene 6,
-   party 4) and chains them to the current target (scene 7, party 4); v3 parties
-   get `cols`/`rows` added to every location (`max(48,bbox)×max(32,bbox)`), v4
-   parties are a no-op; v4 scenes get `rev+1` with their parent kept and no
-   portals, v5 scenes move v5→v6→v7, v6 scenes are converted to v7 (each `path`
-   anchors → one C-contour), and v7 scenes are a no-op with their portals checked
-   against the table; tables and scenes are planned together,
+   party 3), the 0.53 versions (scene 5, party 4), the 0.54 versions (scene 6,
+   party 4) and the v7 scenes (scene 7, party 4) and chains them to the current
+   target (scene 8, party 4); v3 parties get `cols`/`rows` added to every
+   location (`max(48,bbox)×max(32,bbox)`), v4 parties are a no-op; v4 scenes get
+   `rev+1` with their parent kept and no portals, v5 scenes move
+   v5→v6→v7→v8, v6 scenes are converted to v7 and then v8 (each `path` anchors →
+   one C-contour), v7 scenes are converted to v8 with no new fields and their
+   portals checked against the table, and v8 scenes are a no-op that validates
+   the matrix rules and the world canvas bounds; tables and scenes are planned together,
    the party is written first with chapters built from the scenes' trimmed
    `folder` names, then the scenes. A retry after a partial write matches
    folders to existing chapters; a missing/ambiguous chapter or an inconsistent
@@ -159,20 +162,26 @@ old fields, personal data and guessing rules alive.
    named invites are not checked. An empty/new data directory passes. There is
    no root marker file; `data:upgrade --dry-run` itself is the read-only check
    and the preflight only detects and reports.
-8. **Export format 5.5 is the only exchange format.** Exports write 5.5 with
-   the current schema versions (scene v7: `arc`, `path` contours L/C/A,
-   `fillRule`, `groupId`), chapters/locations/placements, scene portals
-   (`portals` with `targetSceneIndex`, 5.2), location `cols`/`rows` (5.3) and
-   without legacy fields, legacy provenance or the old application name. Import
-   accepts major 5: 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.5 table keeps
-   `arc`/v7 `path` geometry as written (never snapped); a 5.4 table (scenes v6)
-   is upgraded to v7 (`path` anchors become one C-contour, old shapes snapped
-   to 0.5), and older 5.x scenes are upgraded from v5 on import (v5→v6→v7).
-   5.3 restores the location canvas and validates
-   every placed scene against it, 5.2 restores portals after the scenes are created
+8. **Export format 5.6 is the only exchange format.** Exports write 5.6 with
+   the current schema versions (scene v8: `arc`, `path` contours L/C/A,
+   `fillRule`, `groupId` and the optional affine `matrix` on shapes and labels),
+   chapters/locations/placements, scene portals (`portals` with
+   `targetSceneIndex`, 5.2), location `cols`/`rows` (5.3) and without legacy
+   fields, legacy provenance or the old application name. Import accepts major
+   5: 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.6 table keeps `arc`/
+   `path` geometry, the local geometry under an active `matrix` and the matrix
+   as written (never snapped or clamped); a 5.5 table (scenes v7) is upgraded to
+   v8 without a matrix (`arc`/v7 `path` never snapped); a 5.4 table (scenes v6)
+   is upgraded to v8 (`path` anchors become one C-contour, old shapes snapped to
+   0.5), and older 5.x scenes are upgraded from v5 on import (v5→v6→v8). In a
+   5.6 scene an invalid matrix, off-grid local geometry or world bounds outside
+   the canvas are rejected by the strict scene PATCH and reported as
+   `scene_restore_failed` (the rest of the table is imported; explicit identity
+   keeps the old snap). 5.3 restores the location canvas and validates every
+   placed scene against it, 5.2 restores portals after the scenes are created
    (new `po_`/`sc_` ids; a conflict becomes a `portal_restore_failed` warning
    without losing scenes), 5.1 has no portals; 2.0–4.1 files, a minor newer than
-   the current format and any other major are rejected
+   the current format (`5.7+`) and any other major are rejected
    with a clear "re-export" message and `reason: unsupported_version`, the old
    application name with `legacy_app`, another application with `foreign_app`,
    and a 5.x envelope carrying a non-baseline sheet with `invalid_character`.
@@ -180,15 +189,20 @@ old fields, personal data and guessing rules alive.
    the baseline is applied. A 5.0 table is still accepted: its `folder` values
    become chapters and a 5.0 envelope without hierarchy yields empty
    `chapters`/`locations` and 5.0–5.2 locations without a canvas get the legacy
-   `max(48,bbox)×max(32,bbox)` canvas; an older 0.54 importer accepts a 5.5 file
-   as major 5 but cannot read scene v7 (`arc`/v7 `path`), an older 0.53 importer
-   accepts a 5.4 file as major 5 but ignores scene v6 path/groupId, an older
-   0.52/0.53 importer accepts a 5.3 file as major 5 but ignores the location
-   canvas, an older 0.52 importer accepts a 5.2 file as major 5 but ignores the
-   portals, and an older 0.51 importer accepts a 5.1/5.2 file but ignores the
-   hierarchy with an `unknown_field` warning. The export parity manifest and the
-   Excel workbook follow 5.5 and forbid the removed fields. Right-of-access and
-   pre-consent exports write 5.5.
+   `max(48,bbox)×max(32,bbox)` canvas. A pre-0.56 importer (0.55.1-rc.2 and
+   earlier accept up to 5.4) rejects a 5.6 file as a newer minor
+   (`unsupported_version`); a build that accepts major 5 but predates scene v8
+   cannot restore a v8 record (`matrix` is unknown to it; if its strict PATCH
+   rejects the versioned record the import reports `scene_restore_failed`). An
+   older 0.54 importer accepts a 5.5 file as major 5 but cannot read scene v7
+   (`arc`/v7 `path`), an older 0.53 importer accepts a 5.4 file as major 5 but
+   ignores scene v6 path/groupId, an older 0.52/0.53 importer accepts a 5.3 file
+   as major 5 but ignores the location canvas, an older 0.52 importer accepts a
+   5.2 file as major 5 but ignores the portals, and an older 0.51 importer
+   accepts a 5.1/5.2 file but ignores the hierarchy with an `unknown_field`
+   warning. The export parity manifest and the Excel
+   workbook follow 5.6 and forbid the removed fields. Right-of-access and
+   pre-consent exports write 5.6.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm
@@ -298,6 +312,57 @@ old fields, personal data and guessing rules alive.
   backup; a 0.54 importer cannot restore a 5.5 file's v7 scenes, so
   re-export with the newer build instead of downgrading.
 
+### Update after 0.55: scene v8 (D74c/D75)
+
+- **Schema v8 / portable 5.6 / API 1.13.0.** A shape or label may carry an
+  optional affine `matrix` (`[a, b, c, d, e, f]`, local → world cells; see
+  [ADR 0009](0009-scene-system.md) amendment 16). The strict matrix rules are 6
+  finite numbers, `|det| ≥ 1e-6`, singular values 0.01–100, `|e|,|f| ≤ 10000`,
+  `det < 0` allowed, rounded to 1e-6, with an explicit identity normalized
+  away; tokens, portals and the scene never carry one. The world image of a
+  shape (a label's anchor only) must stay in `[0, cols] × [0, rows]` with a
+  `1e-4` tolerance — checked by strict PATCH and by `data:upgrade` for v8
+  scenes; `lenientGeometry` does not relax the matrix or the world bounds. The
+  local 0.5 grid and the v7 exact `arc`/`path` rules are unchanged. API contract
+  1.13.0 exposes `SceneMatrix`, `matrix?` on every shape and label, and
+  `v: 8` in `SceneView`/`PATCH`; `matrix` on a token, portal or the scene is
+  `400 invalid_payload`. `data:upgrade` and preflight expect scene 8; strict
+  PATCH accepts v8 only (an explicit `v: 7` is `400`).
+- **Upgrade target rises to 8; v8 no-op validates the matrix and world bounds.**
+  `data:upgrade` accepts 0.48–0.54 data plus v6 and v7 scenes and now targets
+  scene 8 / party 4. A v7 scene is validated strictly as v7 (including `arc`,
+  `path`, `groupId`; any `matrix` in a v7 record is an error), then written as
+  v8 with no new fields, `rev+1`, a fresh `updatedAt` and a `.bak`; a v6 scene
+  is converted to v7 and then v8; a v5 scene goes v5→v6→v7→v8; v1–v4 keep
+  their frozen converters and chain to v8. A v8 scene is a no-op validated as
+  v8, including the matrix rules and the world bounds (the script carries its
+  own autonomous copy of the SVD/world-bounds formulas and imports only
+  `node:*`); it does not strip an explicit identity from the file. A v9+ scene
+  is a newer-version error. Portals are checked against the table for every
+  input and target, and the run stays fail-closed and idempotent. Preflight
+  automatically demands scene 8 from the constants.
+- **Export 5.6 / import 5.0–5.6.** Export 5.6 writes scene v8 as is, including
+  the optional `matrix` (the manifest's `table.scene` field entry covers it).
+  Import keeps a 5.6 file's `arc`/`path` geometry and the local geometry of a
+  primitive with an active matrix exact (no snap or clamp), upgrades 5.5 (v7)
+  scenes to v8 without a matrix, upgrades 5.4 (v6) scenes to v8 and chains
+  5.0–5.3 (v5) scenes to v8; old shapes and v5/v6 `path` anchors are snapped to
+  0.5 before the upgrade, while `arc`/v7 `path` and matrix-bearing local
+  geometry never are. An invalid matrix, off-grid local geometry under an
+  active matrix or world bounds outside the canvas are refused by the strict
+  scene PATCH and reported as `scene_restore_failed`; an explicit identity
+  matrix keeps the old snap. `import-layout` reads 5.5 scenes strictly
+  (`upgradeSceneV7` without `lenientGeometry`; old 5.5 forms were already
+  snapped by `import-geometry`). The 5.0–5.6 envelope keeps the
+  layout/canvas/portal rules above.
+- **Rollback.** A pre-0.56 build (0.55.1-rc.2 and earlier) refuses scene v7
+  and v8 files: it only knows up to scene v6; a build that knows v7 but not v8
+  refuses v8 files. Rollback from a v8 data directory therefore needs the
+  pre-upgrade backup; an older importer also cannot restore a 5.6 file's v8
+  scenes (a newer minor is `unsupported_version`, and `matrix` is unknown to
+  it), so re-export with the newer build instead of downgrading.
+
+
 ## Consequences
 
 - A 0.49 binary cannot read a 0.48 data directory directly. The operator
@@ -306,9 +371,11 @@ old fields, personal data and guessing rules alive.
   build; the preflight refuses the start until that is done.
 - Rollback after the upgrade is a binary rollback plus restoring the data
   backup, not an in-place downgrade; the old binary does not understand the
-  new versions. In particular a pre-0.55 binary refuses scene v7 files, a
-  pre-0.53 binary refuses scene v6 files (a 0.52 binary refuses v5 files), so
-  rollback from a v6/v7 data directory also needs the pre-upgrade backup.
+  new versions. In particular a pre-0.56 binary refuses scene v7 and v8 files
+  (the current 0.55.1-rc.2 release knows up to scene v6), a build that knows
+  v7 but not v8 refuses v8 files, a pre-0.53 binary refuses scene v6 files (a
+  0.52 binary refuses v5 files), so rollback from a v6/v7/v8 data directory
+  also needs the pre-upgrade backup.
 - No file is migrated silently on read or at startup: what is on disk is what
   the current version wrote, and an unexpected old file fails loudly.
 - The runtime, tests and docs lose the migration tables, alias resolver,

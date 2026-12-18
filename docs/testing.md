@@ -15,12 +15,12 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (319 files / 2473 tests; + the fixture test) | yes | ~5 min |
-| Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (100 files / 603 tests: 601 passed + 2 skipped) | yes | ~2–4 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (614 files, including 194 scene-kernel files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
+| Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
-| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (3 files / 6 tests) | yes | ~15 s |
+| Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts`, `src/games/<id>/tests/visual/*.visual.spec.ts` (73 specs, 403 PNG baselines) | no | ~15–20 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (host specs, including `scene-transform.spec.ts` and `scene-transform.tablet.spec.ts`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -34,6 +34,15 @@ gate. None of them touch your real `./data` directory.
 see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
+
+The tracked unit set is 722 test files (614 host unit + the fixture test + 4
+integration + 103 plugin). The SCENE_TRANSFORM stage 4 run at HEAD `ff4efa3d`
+reported **720 passed / 722 unit files** (2 skipped), **6 215 tests passed / 2
+skipped**, `deadcode` 3 524 (test-only 178/180), `dedupe` 117/2 245 and the
+4 → 8 scene upgrade covered by the data-upgrade suites; the final release
+figures, including the new transform visual baselines, are recorded in the
+SCENE_TRANSFORM tracker journal (§11). The scene kernel alone is 194 files
+under `tests/unit/scene/`.
 
 Component tests are part of the unit layer, not a separate run: a file opts into
 `jsdom` with the pragma `// @vitest-environment jsdom` and uses
@@ -104,7 +113,7 @@ The full visual run (~19 min with the build) and the full `npm run verify`
 
 ## Test kit
 
-Shared helpers live in `tests/support/` (35 files; the package index re-exports
+Shared helpers live in `tests/support/` (86 files; the package index re-exports
 only the four below, the rest are imported by subpath such as
 `@tests/support/mail-smtp`). The alias `@tests/*` is declared in
 `tsconfig.json` and `vitest.config.ts`:
@@ -434,10 +443,15 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties` |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
-| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts`, `parties-scenes-portals.test.ts` | scene schema v7, ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits, portals (PATCH validation, cross-file fail-closed, cleanup and compensation) |
+| `tests/unit/parties-scenes.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts`, `parties-scenes-portals.test.ts` | scene schema v8 (matrix and world bounds), ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits, portals (PATCH validation, cross-file fail-closed, cleanup and compensation) |
 | `tests/unit/scene/curve-*.test.ts`, `scene-v7-*.test.ts`, `scene-v6-validation.test.ts`, `scene-v5-validation.test.ts`, `scene-path-*.test.ts`, `scene-curve-*.test.ts`, `scene-group.test.ts`, `scene-knife*.test.ts`, `scene-boolean-*curves*.test.ts`, `diorama-path.test.ts`, `diorama-curves.test.ts` | L/A/C core and its corpus (analytic intersections, splits, boolean, half-plane split, loop assembly, fuzz/oracle), strict v7 `arc`/`path` validation and v6/v5 migration, v7 sampling/SVG/hit, group ops, Split/Window for walls and fills, temporary curve booleans and diorama curve paths |
+| `tests/unit/scene/scene-v8-validation.test.ts`, `scene-v8-migration.test.ts`, `scene-transform-matrix.test.ts`, `scene-affine-geometry.test.ts`, `scene-affine-world-bounds.test.ts` | strict v8 `matrix` validation (6 finite numbers, `|det| ≥ 1e-6`, σ 0.01–100, `|e|,|f| ≤ 10000`, rounding to 1e-6, identity omitted, reflection accepted, world canvas bounds ±1e-4, `lenientGeometry` not relaxing matrix/world), `v: 7` PATCH → 400, lazy v7/v6/v5 → v8 migration and `matrix` rejection in old records, SVD/decomposition identities, world geometry (strict arcs, path A/C, bounds/hit/translate) |
+| `tests/unit/scene/scene-affine-render*.test.ts`, `scene-affine-diorama*.test.ts` | transformed flat/skew rendering (world paths, `A`/`C` preserved, unscaled width/dash, rotated/scaled labels, zone labels), diorama world contours/extrusion, label billboards and transformed wall faces for D68/D69 occlusion |
+| `tests/unit/scene/scene-transform-ops*.test.ts`, `scene-transform-panel.test.ts`, `scene-editor-controller-transform.test.ts`, `scene-editor-canvas-transform*.test.ts`, `scene-edit-transform.test.ts` | transform ops (rotate/resize/skew/numeric/reset, full groups, local vs world axes, Shift 15°, matrix limits and world bounds), panel fields/errors/read-only, one undo and save/draft with `matrix`, handles/oriented frame/full-group-only rule, gestures and Escape, context-menu reset, matrix-aware move/duplicate |
+| `tests/unit/scene/scene-affine-csg*.test.ts`, `scene-affine-knife*.test.ts`, `scene-affine-csg-corpus.test.ts`, `scene-affine-knife-corpus.test.ts`, `scene-affine-editor-ops.test.ts`, `scene-affine-csg-perf.test.ts`, `scene-affine-knife-measure.test.ts` | CSG and knife on transformed operands: world regions/operands, result with identity matrix, strict arcs (`path A` canonical `rx ≥ ry`/rotation `[0,180)`), the reflected closed-arc contour fix, Window 1/2/3 with exact `booleanCurved` including `C`, errors/undo/PATCH, the independent affine oracle/corpus and 2–10-operand measurements |
+| `tests/unit/data-upgrade-scenes-v8.test.ts`, `tests/unit/transfer-portable-v56.test.ts`, `tests/unit/api/import-scenes-v6.test.ts`, `tests/unit/openapi-scene-v8.test.ts`, `openapi-scene-v8-matrix.test.ts` | 7→8 upgrade (`rev+1`, `.bak`, no matrix), v8 no-op with matrix and world bounds, v9 refusal; portable 5.6 export/import and 5.0–5.6 compatibility, matrix-aware import, off-grid under an active matrix → `scene_restore_failed`; OpenAPI 1.13.0 `SceneMatrix`, `matrix?`, `v: 8` and Ajv validation |
 | `tests/unit/scene/scene-boolean*.test.ts`, `scene-csg-*.test.ts`, `scene-boolean-feedback.test.ts` | exact Merge/Subtract (D74b): strict `polygon`/`ellipse`/`arc`/`path` results with holes/parts, cubic merge, N operands, canonical loop start (including split closed cubic loops), limits and reason codes; UI reason-toast mapping, preview crop and memoization; analytic corpus with S0 oracle, Paper.js cross-check (`scene-csg-oracle*`: `paper` 0.17.0 is a devDependency used only in `tests/support/csg-oracle.ts`, never shipped; `THIRD-PARTY-NOTICES.md` lists it as development), the §5.5 degeneration matrix (`scene-csg-degenerate`), deterministic fuzz (`scene-csg-fuzz-extended`, seed `0x51cec4a4`, 48 cases + oracle subset) and 2/5/10-shape measurements (`scene-csg-perf`; C1–C4) |
-| `tests/unit/scene/scene-editor-canvas-{curve,knife,groups}.test.ts`, `scene-editor-controller-groups.test.ts`, `scene-context-menu-groups.test.ts` | Curve anchors/close toggle, knife targeting/splitting, group click/double/Ctrl, grouping shortcuts/menu and selection pruning |
+| `tests/unit/scene/scene-editor-canvas-{curve,knife,groups}.test.ts`, `scene-editor-controller-groups.test.ts`, `scene-context-menu-groups.test.ts` | Curve anchors/close toggle, knife targeting/splitting, group click/double/Ctrl, grouping shortcuts/menu and selection pruning (the transform overlay adds reset for a single shape with a matrix) |
 | `tests/unit/parties/location-canvas-custom.test.ts`, `location-canvas-field.test.ts`, `location-dialog-canvas.test.ts` | Custom location canvas 8–150 per side, presets sync, legacy >150 preserved/reducible, invalid/overflow guards (D71) |
 | `tests/unit/parties/location-viewer.test.ts`, `location-card.test.ts` | Location viewer open/close/focus, scene viewer on top, overlay scrim/zoom, card image vs overview button (D71) |
 | `tests/visual/locations-library.spec.ts`, `location-viewer.spec.ts`, `location-viewer.tablet.spec.ts` | Custom canvas creation/edit dialog and screenshot; location viewer desktop/mobile/tablet (zoom, pan, portals, scene-on-top, Esc, overview, fit) |
@@ -446,7 +460,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/visual/scene-library-persist.spec.ts`, `locations-overview.spec.ts` | Reload keeps chapter/overview/viewer; portal drag in overview and portals in viewer |
 | `tests/unit/scene/scene-knife-walls.test.ts`, `scene-knife-window.test.ts`, `scene-knife-ellipse.test.ts` | Wall-aware knife: open arcs/polylines, smooth ellipse halves, Window openings, targeting (D73) |
 | `tests/unit/scene/scene-editor-canvas-knife*.test.ts`, `scene-toolbar*.test.ts`, `scene-editor-canvas-pan.test.ts`, `scene-viewer-pan.test.ts` | Knife modes UI/apply, hand zoom presets, read-only scene-viewer pan; `tests/visual/scene-viewer-pan.spec.ts` |
-| `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1–v4 files are quarantined and not opened through `getPartyScene`, v5 (with and without portals) is upgraded to v7 on read, v6 paths become C contours without rewriting the file, v7 is read as is and a newer schema (v8) is left untouched |
+| `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1–v4 files are quarantined and not opened through `getPartyScene`; v5 (with and without portals) and v6 (`path` anchors → C contours) are upgraded to v8 on read without rewriting the file; v7 is read lazily to v8; a newer schema (v9) is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-draft-storage.test.ts`, `scene-remove-token-initiative.test.ts` | `If-Match` helpers, saved revision reconciliation, sessionStorage draft restore/clear; removing a token clears its initiative row/current turn so the next PATCH stays valid |
@@ -456,6 +470,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
 | `tests/visual/scene-curves.spec.ts`, `scene-curves.tablet.spec.ts`, `scene-csg.spec.ts`, `scene-csg.tablet.spec.ts` | v7 curves (arcs, Window walls, cubic paths) and the exact Boolean scenario: operand selection, Merge/Subtract previews with exact crop, Subtract apply producing one `path` with an arc cut and a round hole whose `d` matches the preview; tablet 340 px panel; phone result in the viewer without Boolean controls (desktop/mobile/tablet baselines) |
+| `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts` fixtures, `tests/visual/transform-helpers.ts`): desktop — a full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles and the group after numeric Apply (`scene-transform-group-tablet-en.png`, `scene-transform-applied-tablet-en.png`); baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop: group, group-applied, single, rotate, reset, TV flat/skew/diorama; mobile: viewer, TV; tablet: group, applied) |
 | `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile |
 | `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views; 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls and three-button view group; tablet 810 and phone stay flat |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
@@ -604,10 +619,11 @@ The unified edit mode and autosave have their own layer:
 ## Visual regression
 
 The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view push) and the scene editor are covered by
-`tests/visual/display.spec.ts`, `scene-editor.spec.ts` and
-`scene-editor.tablet.spec.ts`; the editor specs exercise the context menu,
-touch long-press, polygon/line completion and panel widths in addition to the
-screenshots. The visual setup seeds a dedicated
+`tests/visual/display.spec.ts`, `scene-editor.spec.ts`,
+`scene-editor.tablet.spec.ts`, `scene-transform.spec.ts` and
+`scene-transform.tablet.spec.ts`; the editor specs exercise the context menu,
+touch long-press, polygon/line completion, the Transform section and panel
+widths in addition to the screenshots. The visual setup seeds a dedicated
 `visual-display` account with a party, a vector scene, an active-scene link and
 a display token, so the TV snapshot is the real public payload (the hidden
 token is filtered out) and the editor is opened through `?tab=scenes`. The TV
@@ -675,12 +691,17 @@ The core shell is part of the screenshots, not just of the CSS:
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA: adding the ToC changed anchors, not the article.
-- The suite ships **403 PNG baselines**: 207 host (desktop 109, mobile 71,
-  tablet 27) and 196 plugin (desktop-games 127, mobile-games 61, tablet-games
-  8). Project runs are one per scenario × project, not per PNG; `npm run
-  test:visual -- --list` prints the current list. `npm run test:visual:update`
-  rewrites baselines; update them deliberately after a shell/width/theme change,
-  never to hide a diff.
+- The suite ships PNG baselines under `tests/visual/__screenshots__/` (host)
+  and `src/games/<id>/tests/visual/__screenshots__/` (plugins), grouped by
+  project (`desktop`, `mobile`, `tablet`, `desktop-games`, `mobile-games`,
+  `tablet-games`). They grow with the spec map and are not hand-maintained
+  here: `npm run test:visual -- --list` prints the current cases, and the
+  SCENE_TRANSFORM tracker journal (§11) records the current per-project PNG
+  counts (host and plugin). The new `scene-transform` baselines live in
+  `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/`.
+  Project runs are one per scenario × project, not per PNG.
+  `npm run test:visual:update` rewrites baselines; update them deliberately
+  after a shell/width/theme change, never to hide a diff.
 - `scripts/visual.sh` builds the app (unless `--skip-build`), starts a temporary
   production server with a temporary data directory, and runs Playwright.
 - The script also checks for JS errors, horizontal overflow and mobile
@@ -888,12 +909,13 @@ languages/sections in `src/games/<id>/tests/visual.json`, the host keeps only th
 game-agnostic screens — that test, not this page, is the source of truth for
 what has to exist.
 
-The set is a few hundred PNGs (~16 MB): most screens have a desktop and a mobile
-baseline, and the host `tablet` project owns 25 tablet PNGs (landscape and
-portrait). Plugin baselines live in their own folder inside the plugin. There is deliberately
-no hand-written list of names or counts here — `npm run test:visual -- --list`
-prints the specs and tests, and the HTML report shows current coverage, so the
-numbers cannot drift away from the code.
+The set is a few hundred PNGs (~26 MB): most screens have a desktop and a mobile
+baseline, and the host `tablet` project owns the tablet PNGs (landscape and
+portrait). Plugin baselines live in their own folder inside the plugin. There is
+deliberately no hand-written list of names or counts here — `npm run test:visual
+-- --list` prints the specs and tests, the HTML report shows current coverage,
+and the SCENE_TRANSFORM tracker journal (§11) records the final visual counts,
+so the numbers cannot drift away from the code.
 
 Updating, only when the layout changed on purpose:
 
@@ -987,6 +1009,7 @@ article baseline even when no component code changed:
 | `archive.spec.ts` | `/archive`: archived sheets, restore, delete and trash purge; archive/trash cards reuse the dashboard `CharacterCard` view and `PartyCard`; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, clear archive, clear trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
 | `docs.spec.ts` | Public `/docs`: the root map, one long article (`/docs/architecture`) with sidebar, table of contents, code blocks and its own scroll container, and the `docs-back-to-top` button. The four PNG baselines (`docs-en.png`, `docs-architecture-en.png` in desktop and mobile) are rendered from `docs/*.md`, so a documentation edit can change them — update them in a separate `test(visual)` commit (see *Docs baselines* below) |
+| `scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | The transformed scene: group selection with the world frame/handles/rotate and neutral Transform fields, numeric Apply with reload, a single transformed shape, rotate with Shift 15°/undo/Reset, TV flat/skew/diorama, read-only mobile viewer/TV, and the tablet 340 px panel; the full scenario list and baseline counts are in the SCENE_TRANSFORM tracker journal |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |
 | `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |
 | `maintenance.spec.ts` | Maintenance probe, the maintenance screen and the return to the app |
@@ -1129,9 +1152,10 @@ The dead-code gate is a ratchet. An export with no references outside its own
 file fails the build, and so does a `src/` file nobody imports. Exceptions live
 in `scripts/quality/dead-code-allowlist.json` and must carry a `reason`; an
 entry that is no longer needed is itself an error. `test-only` exports are
-capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs`: a new test
-seam must be a deliberate change (drop a production-dead export or raise the
-cap in the same commit).
+capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs` (currently
+180; 178 in use after SCENE_TRANSFORM stage 4): a new test seam must be a
+deliberate change (drop a production-dead export or raise the cap in the same
+commit).
 
 The dependency and asset gates work the same way. `knip.jsonc` holds the
 dependency exceptions (a plugin loaded by `eslint-config-next`, type packages
