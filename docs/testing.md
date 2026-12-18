@@ -20,7 +20,7 @@ gate. None of them touch your real `./data` directory.
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (host specs, including `scene-transform.spec.ts` and `scene-transform.tablet.spec.ts`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (61 host specs, including `scene-transform.spec.ts` and `scene-transform.tablet.spec.ts`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -38,11 +38,11 @@ and for the subsets (`test:host`, `test:games`, `test:integration`,
 The tracked unit set is 722 test files (614 host unit + the fixture test + 4
 integration + 103 plugin). The SCENE_TRANSFORM stage 4 run at HEAD `ff4efa3d`
 reported **720 passed / 722 unit files** (2 skipped), **6 215 tests passed / 2
-skipped**, `deadcode` 3 524 (test-only 178/180), `dedupe` 117/2 245 and the
-4 → 8 scene upgrade covered by the data-upgrade suites; the final release
-figures, including the new transform visual baselines, are recorded in the
-SCENE_TRANSFORM tracker journal (§11). The scene kernel alone is 194 files
-under `tests/unit/scene/`.
+skipped**, `deadcode` 3 524 (test-only 178/180) and `dedupe` 117/2 245; after
+the transform visual fixtures/support the stage-5 run reported `dedupe`
+118/2 256 (threshold 118/2 259). The final release figures, including the new
+transform visual baselines, are recorded in the SCENE_TRANSFORM tracker
+journal (§11). The scene kernel alone is 194 files under `tests/unit/scene/`.
 
 Component tests are part of the unit layer, not a separate run: a file opts into
 `jsdom` with the pragma `// @vitest-environment jsdom` and uses
@@ -470,7 +470,7 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
 | `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative |
 | `tests/visual/scene-curves.spec.ts`, `scene-curves.tablet.spec.ts`, `scene-csg.spec.ts`, `scene-csg.tablet.spec.ts` | v7 curves (arcs, Window walls, cubic paths) and the exact Boolean scenario: operand selection, Merge/Subtract previews with exact crop, Subtract apply producing one `path` with an arc cut and a round hole whose `d` matches the preview; tablet 340 px panel; phone result in the viewer without Boolean controls (desktop/mobile/tablet baselines) |
-| `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts` fixtures, `tests/visual/transform-helpers.ts`): desktop — a full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles and the group after numeric Apply (`scene-transform-group-tablet-en.png`, `scene-transform-applied-tablet-en.png`); baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop: group, group-applied, single, rotate, reset, TV flat/skew/diorama; mobile: viewer, TV; tablet: group, applied) |
+| `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts`, `tests/visual/transform-helpers.ts`), 9 tests: desktop — full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, resize (group in world axes with Shift, single shape in local axes), TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles, numeric Apply and the applied result on the canvas. 15 new PNG baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop 10: group, group-applied, single, rotate, reset, resize-group, resize-single, tv-flat, tv-skew, tv-diorama; mobile 2: viewer, tv; tablet 3: group, applied, applied-canvas) |
 | `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile |
 | `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views; 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls and three-button view group; tablet 810 and phone stay flat |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
@@ -909,13 +909,22 @@ languages/sections in `src/games/<id>/tests/visual.json`, the host keeps only th
 game-agnostic screens — that test, not this page, is the source of truth for
 what has to exist.
 
-The set is a few hundred PNGs (~26 MB): most screens have a desktop and a mobile
-baseline, and the host `tablet` project owns the tablet PNGs (landscape and
-portrait). Plugin baselines live in their own folder inside the plugin. There is
-deliberately no hand-written list of names or counts here — `npm run test:visual
+At the SCENE_TRANSFORM close the set is **266 host PNGs** (desktop 150, mobile
+78, tablet 38) and **196 plugin PNGs** (desktop-games 127, mobile-games 61,
+tablet-games 8), about 30 MB: most screens have a desktop and a mobile baseline,
+and the host `tablet` project owns the tablet PNGs (landscape and portrait).
+Plugin baselines live in their own folder inside the plugin. `npm run test:visual
 -- --list` prints the specs and tests, the HTML report shows current coverage,
-and the SCENE_TRANSFORM tracker journal (§11) records the final visual counts,
-so the numbers cannot drift away from the code.
+and the SCENE_TRANSFORM tracker journal (§11) records the final visual run and
+counts, so the numbers cannot drift away from the code.
+
+One existing baseline differed in the SCENE_TRANSFORM stage-5 run:
+`tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`.
+After Subtract the result is selected, so the frame now shows the stage-3
+oriented frame, four corner handles, the rotate handle and the Transform
+section; the baseline predates that UI. Re-shoot it deliberately in a separate
+`test(visual)` commit; `scene-csg-preview-desktop-en.png` and the other 14
+existing specs compared clean.
 
 Updating, only when the layout changed on purpose:
 
@@ -963,7 +972,8 @@ and the scroll container). That is four PNGs under
 `docs-en.png` and `docs-architecture-en.png`.
 
 The pages are rendered from `docs/*.md`, so a documentation edit can change the
-article baseline even when no component code changed:
+article baseline (and a map row in `docs/README.md` the docs root baseline) even
+when no component code changed:
 
 - `scripts/visual-changed.mjs` maps a `docs/` diff to the `docs` spec (and
   documentation code under `src/app/docs/`, `src/lib/docs/` to the same spec);
@@ -1009,7 +1019,7 @@ article baseline even when no component code changed:
 | `archive.spec.ts` | `/archive`: archived sheets, restore, delete and trash purge; archive/trash cards reuse the dashboard `CharacterCard` view and `PartyCard`; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, clear archive, clear trash, `?tab=` deep links) and the read-only `/tables?archived=1` view |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |
 | `docs.spec.ts` | Public `/docs`: the root map, one long article (`/docs/architecture`) with sidebar, table of contents, code blocks and its own scroll container, and the `docs-back-to-top` button. The four PNG baselines (`docs-en.png`, `docs-architecture-en.png` in desktop and mobile) are rendered from `docs/*.md`, so a documentation edit can change them — update them in a separate `test(visual)` commit (see *Docs baselines* below) |
-| `scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | The transformed scene: group selection with the world frame/handles/rotate and neutral Transform fields, numeric Apply with reload, a single transformed shape, rotate with Shift 15°/undo/Reset, TV flat/skew/diorama, read-only mobile viewer/TV, and the tablet 340 px panel; the full scenario list and baseline counts are in the SCENE_TRANSFORM tracker journal |
+| `scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | The transformed scene (9 tests, 15 new PNGs): group selection with the world frame/handles/rotate and neutral Transform fields, numeric Apply with reload, a single transformed shape, rotate with Shift 15°/undo/Reset, resize in world vs local axes, TV flat/skew/diorama, read-only mobile viewer/TV, and the tablet 340 px panel with Apply and the applied canvas; details and final counts are in the SCENE_TRANSFORM tracker journal |
 | `email.spec.ts` | Email sign-in, verification and the second-factor screen |
 | `freshness.spec.ts` | Dashboard reload, ETag revalidation and cross-tab updates |
 | `maintenance.spec.ts` | Maintenance probe, the maintenance screen and the return to the app |
