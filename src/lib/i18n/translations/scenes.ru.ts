@@ -28,8 +28,6 @@ export const ruScenes = {
   'scenes.toolbarShapes': 'Формы',
   'scenes.toolbarHistory': 'История',
   'scenes.toolbarZoom': 'Масштаб',
-  'scenes.zoomReset': '100%',
-  'scenes.zoomResetTitle': 'Сбросить масштаб и сдвиг к 100%',
   'scenes.labelSizeS': 'S',
   'scenes.labelSizeM': 'M',
   'scenes.labelSizeL': 'L',

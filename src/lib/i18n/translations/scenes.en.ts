@@ -28,8 +28,6 @@ export const enScenes = {
   'scenes.toolbarShapes': 'Shapes',
   'scenes.toolbarHistory': 'History',
   'scenes.toolbarZoom': 'Zoom',
-  'scenes.zoomReset': '100%',
-  'scenes.zoomResetTitle': 'Reset zoom and pan to 100%',
   'scenes.labelSizeS': 'S',
   'scenes.labelSizeM': 'M',
   'scenes.labelSizeL': 'L',

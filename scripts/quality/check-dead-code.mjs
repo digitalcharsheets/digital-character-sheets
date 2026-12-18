@@ -105,7 +105,7 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * пресеты масштаба). Это осознанные экспорты для unit/e2e-тестов; при
  * подключении к рантайму или удалении — опустить.
  *
- * Потолок `TEST_ONLY_MAX = 120` держит фактическое число после SYSTEMS2:
+ * Потолок `TEST_ONLY_MAX = 178` держит фактическое число после SCENE_WORKFLOW (D80):
  * +4 дал публичный вход почты (`src/lib/mail/index.ts`): он реэкспортирует
  * очередь и токены, поэтому `EnqueueMailInput` и TTL/лимит константы, которые
  * в проде живут внутри своих модулей, стали видны как тест-симы — их читают
@@ -153,7 +153,7 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * `toWorldSegments` (нож/CSG, этап 4); `upgradeSceneV7` уже используется
  * импортом portable. После этапов 3–4 потолок опускается до фактического.
  */
-export const TEST_ONLY_MAX = 180;
+export const TEST_ONLY_MAX = 178;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [
