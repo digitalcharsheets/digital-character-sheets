@@ -142,6 +142,10 @@ export const enScenes = {
   'scenes.saveNow': 'Save',
   'scenes.dirty': 'Unsaved changes',
   'scenes.draftRestored': 'Restored the unsaved draft',
+  'scenes.draftOutdated': 'Dropped the draft: the scene changed on the server',
+  'scenes.draftUnsupported':
+    'Dropped the draft: it was saved by a newer version',
+  'scenes.draftInvalid': 'Dropped the draft: it is incompatible or corrupted',
   'scenes.saveShortcut': 'Ctrl+S',
   'scenes.conflictDesc':
     'Another window saved this scene. Choose which version to keep.',

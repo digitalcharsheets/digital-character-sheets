@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { takeSceneDraft } from '@/components/scene/scene-draft-storage';
+import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
+import {
+  restoreSceneDraft,
+  sceneDraftToastKey,
+} from '@/components/scene/scene-draft-upgrade';
 import {
   SCENE_VIEW_DEFAULT,
   type SceneSelection,
@@ -254,18 +258,17 @@ export function useSceneEditorController({
         applyScene(record);
         resetSceneSave(record);
         // Черновик, отданный sessionStorage при размонтировании редактора
-        // (переход на другую вкладку стола), возвращаем только если он
-        // относится к той же версии сцены, что уже на сервере.
-        const restored = takeSceneDraft(partyId, sceneId);
-        if (
-          restored &&
-          restored.id === record.id &&
-          restored.rev === record.rev
-        ) {
-          applyScene(restored);
-          markDirty(restored);
-          toast({ title: t('scenes.draftRestored') });
+        // (переход на другую вкладку стола), поднимаем до текущей схемы и
+        // применяем, только если он относится к той же ревизии серверной сцены.
+        const draft = restoreSceneDraft(partyId, sceneId, record);
+        if (draft.status === 'restored') {
+          applyScene(draft.scene);
+          markDirty(draft.scene);
+        } else if (draft.status === 'outdated') {
+          clearSceneDraft(partyId, sceneId);
         }
+        const draftToast = sceneDraftToastKey(draft.status);
+        if (draftToast) toast({ title: t(draftToast) });
         setConflictRemote(null);
         applyStacks([], []);
         setSelection(null);
@@ -647,6 +650,7 @@ export function useSceneEditorController({
   const deleteScene = async (id: string) => {
     try {
       await deleteSceneRequest(partyId, id);
+      clearSceneDraft(partyId, id);
       forgetView(id);
       if (viewerId === id) setViewerId(null);
       if (sceneRef.current?.id === id) {

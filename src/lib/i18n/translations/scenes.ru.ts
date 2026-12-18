@@ -142,6 +142,10 @@ export const ruScenes = {
   'scenes.saveNow': 'Сохранить',
   'scenes.dirty': 'Есть несохранённые изменения',
   'scenes.draftRestored': 'Восстановлен несохранённый черновик',
+  'scenes.draftOutdated': 'Черновик сброшен: сцена изменилась на сервере',
+  'scenes.draftUnsupported':
+    'Черновик сброшен: он сохранён более новой версией',
+  'scenes.draftInvalid': 'Черновик сброшен: он несовместим или повреждён',
   'scenes.saveShortcut': 'Ctrl+S',
   'scenes.conflictDesc':
     'Сцена сохранена в другом окне. Выберите, какую версию оставить.',
