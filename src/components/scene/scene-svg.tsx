@@ -3,9 +3,7 @@ import { memo, useId } from 'react';
 import {
   activeSceneMatrix,
   applyMatrix,
-  arcPrimitiveToSvgD,
   computeFlatOcclusion,
-  contoursToSvgD,
   declutterLabels,
   decomposeSceneMatrix,
   DEFAULT_OCCLUSION_MODE,
@@ -14,9 +12,6 @@ import {
   fitLabelCenterY,
   LABEL_EDGE_PAD,
   labelTransformValue,
-  pathPrimitiveToSvgD,
-  pathSurfaceLayers,
-  pathToSvgD,
   primitiveBounds,
   primitiveWorldBounds,
   roundLabelMetric,
@@ -24,20 +19,18 @@ import {
   SCENE_PALETTE,
   SKEW_MATRIX,
   skewViewBox,
-  surfaceStyle,
-  toWorldContours,
+  textureBaseFillUrl,
   type LabelCandidate,
   type LabelPlacement,
   type LabelTransformParts,
   type OcclusionMode,
-  type ScenePrimitive,
   type SceneRenderModel,
   type SceneRenderToken,
-  type SceneShapePrimitive,
-  type SurfaceStyle,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
+import { ShapePrimitive } from './scene-svg-shapes';
+import { SceneTextureDefs } from './scene-texture-defs';
 import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
 import {
   SceneTransformOverlay,
@@ -62,6 +55,29 @@ import {
  */
 
 const CELL = SCENE_CELL_PX;
+const ZONE_LABEL_FONT = CELL * 0.24;
+const TOKEN_LABEL_FONT = CELL * 0.26;
+
+/**
+ * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
+ * карты она уходила за viewBox — там подпись переносится над токеном.
+ */
+function tokenLabelY(
+  centerY: number,
+  radius: number,
+  frameHeight: number,
+  fontSize: number,
+): number {
+  const below = centerY + radius + CELL * 0.3;
+  const descender = fontSize * 0.24 + LABEL_EDGE_PAD;
+  if (below + descender <= frameHeight) return below;
+  const above = centerY - radius - fontSize * 0.24 - CELL * 0.1;
+  if (above - fontSize * 0.8 >= LABEL_EDGE_PAD) return above;
+  return Math.min(
+    Math.max(below, fontSize * 0.8 + LABEL_EDGE_PAD),
+    frameHeight - descender,
+  );
+}
 
 export interface SceneSvgProps {
   scene: SceneRenderModel;
@@ -96,201 +112,6 @@ export interface SceneSvgProps {
    */
   cropViewBox?: string;
   className?: string;
-}
-
-function toPoints(points: { x: number; y: number }[]): string {
-  return points.map((point) => `${point.x * CELL},${point.y * CELL}`).join(' ');
-}
-
-const ZONE_LABEL_FONT = CELL * 0.24;
-const TOKEN_LABEL_FONT = CELL * 0.26;
-
-/**
- * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
- * карты она уходила за viewBox — там подпись переносится над токеном.
- */
-function tokenLabelY(
-  centerY: number,
-  radius: number,
-  frameHeight: number,
-  fontSize: number,
-): number {
-  const below = centerY + radius + CELL * 0.3;
-  const descender = fontSize * 0.24 + LABEL_EDGE_PAD;
-  if (below + descender <= frameHeight) return below;
-  const above = centerY - radius - fontSize * 0.24 - CELL * 0.1;
-  if (above - fontSize * 0.8 >= LABEL_EDGE_PAD) return above;
-  return Math.min(
-    Math.max(below, fontSize * 0.8 + LABEL_EDGE_PAD),
-    frameHeight - descender,
-  );
-}
-
-/** Атрибуты SVG-элемента из общего стиля роли и прозрачности примитива. */
-function paintFor(style: SurfaceStyle, opacity: number) {
-  return {
-    fill: style.fill,
-    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
-    ...(style.strokeWidth === undefined
-      ? {}
-      : { strokeWidth: style.strokeWidth }),
-    ...(style.dashArray === undefined
-      ? {}
-      : { strokeDasharray: style.dashArray }),
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    opacity,
-  };
-}
-
-/**
- * Фигура с матрицей: мировой путь по `toWorldContours`, `d` — в пикселях
- * viewBox. `L`/`C`/`A` остаются собой (дуга под skew — всё ещё `A`), а
- * толщина/пунктир/прозрачность берутся из того же `surfaceStyle`, что у
- * локального рендера: стиль задан в клетках и матрицей не масштабируется.
- * `path` со смешанными контурами делится на слои, как в identity-ветке.
- */
-function WorldShapePrimitive({
-  primitive,
-}: {
-  primitive: SceneShapePrimitive;
-}) {
-  const contours = toWorldContours(primitive);
-  if (primitive.kind === 'path') {
-    const layers = pathSurfaceLayers(primitive);
-    if (layers.whole) {
-      return (
-        <path
-          d={contoursToSvgD(contours, CELL)}
-          fillRule="evenodd"
-          {...paintFor(layers.whole, primitive.opacity)}
-        />
-      );
-    }
-    const closed = contours.filter((contour) => contour.closed);
-    const open = contours.filter((contour) => !contour.closed);
-    return (
-      <>
-        {layers.closed && closed.length > 0 ? (
-          <path
-            d={contoursToSvgD(closed, CELL)}
-            fillRule="evenodd"
-            {...paintFor(layers.closed, primitive.opacity)}
-          />
-        ) : null}
-        {layers.open && open.length > 0 ? (
-          <path
-            d={contoursToSvgD(open, CELL)}
-            {...paintFor(layers.open, primitive.opacity)}
-          />
-        ) : null}
-      </>
-    );
-  }
-  // arc: замкнутая — заливка/обводка по роли, открытая — только обводка
-  // (`surfaceStyle` уже отдаёт `fill: none`); rect/ellipse/polygon(+holes)/
-  // polyline — один evenodd-путь по мировым контурам.
-  return (
-    <path
-      d={contoursToSvgD(contours, CELL)}
-      fillRule="evenodd"
-      {...paintFor(surfaceStyle(primitive), primitive.opacity)}
-    />
-  );
-}
-
-function ShapePrimitive({ primitive }: { primitive: ScenePrimitive }) {
-  if (primitive.kind === 'label') return null;
-  if (activeSceneMatrix(primitive)) {
-    return <WorldShapePrimitive primitive={primitive} />;
-  }
-
-  if (primitive.kind === 'arc') {
-    // Дуга — честная SVG-`A` без ломаной: при скосе аффинный образ эллипса
-    // остаётся эллипсом, поэтому внешняя матрица дугу не портит.
-    return (
-      <path
-        d={arcPrimitiveToSvgD(primitive)}
-        fillRule="evenodd"
-        {...paintFor(surfaceStyle(primitive), primitive.opacity)}
-      />
-    );
-  }
-
-  if (primitive.kind === 'path') {
-    // Замкнутые контуры — заливка/дырки (evenodd), открытые — линии.
-    // Смешанный путь рисуется двумя элементами: одним `<path>` заливка
-    // задела бы открытые подпути мнимой замыкающей хордой.
-    const layers = pathSurfaceLayers(primitive);
-    if (layers.whole) {
-      return (
-        <path
-          d={pathToSvgD(primitive)}
-          fillRule="evenodd"
-          {...paintFor(layers.whole, primitive.opacity)}
-        />
-      );
-    }
-    return (
-      <>
-        {layers.closed ? (
-          <path
-            d={pathPrimitiveToSvgD(primitive, 'closed')}
-            fillRule="evenodd"
-            {...paintFor(layers.closed, primitive.opacity)}
-          />
-        ) : null}
-        {layers.open ? (
-          <path
-            d={pathPrimitiveToSvgD(primitive, 'open')}
-            {...paintFor(layers.open, primitive.opacity)}
-          />
-        ) : null}
-      </>
-    );
-  }
-
-  // Старые фигуры: стиль роли — из общего модуля, чтобы flat и диорама не
-  // расходились в пунктире и цветах (door/hazard пунктирны везде, decor
-  // обводится своим цветом).
-  const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
-
-  if (primitive.kind === 'rect') {
-    return (
-      <rect
-        x={primitive.x * CELL}
-        y={primitive.y * CELL}
-        width={primitive.w * CELL}
-        height={primitive.h * CELL}
-        {...paint}
-      />
-    );
-  }
-
-  if (primitive.kind === 'ellipse') {
-    return (
-      <ellipse
-        cx={primitive.cx * CELL}
-        cy={primitive.cy * CELL}
-        rx={primitive.rx * CELL}
-        ry={primitive.ry * CELL}
-        {...paint}
-      />
-    );
-  }
-
-  const points = toPoints(primitive.points);
-  if (primitive.kind === 'polygon') {
-    if (primitive.holes && primitive.holes.length > 0) {
-      const path = [primitive.points, ...primitive.holes]
-        .map((ring) => `M ${toPoints(ring).replaceAll(' ', ' L ')} Z`)
-        .join(' ');
-      return <path d={path} fillRule="evenodd" {...paint} />;
-    }
-    return <polygon points={points} {...paint} />;
-  }
-
-  return <polyline points={points} {...paint} />;
 }
 
 interface FlatLabelBase {
@@ -581,13 +402,22 @@ function SceneSvgComponent({
   const instanceId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
   const sceneKey = scene.id.replace(/[^a-zA-Z0-9_-]/gu, '');
   const gridId = `scene-grid-${sceneKey}-${instanceId}`;
+  // Префикс паттернов фактуры уникален для экземпляра по той же причине, что
+  // и id сетки: канвас и превью одной сцены не должны делить id в DOM.
+  const texturePrefix = `scene-tex-${sceneKey}-${instanceId}`;
   const isPaper = scene.background === 'paper';
   const baseFill =
-    scene.background === 'none'
+    textureBaseFillUrl(
+      scene.texture,
+      texturePrefix,
+      scene.background,
+      'flat',
+    ) ??
+    (scene.background === 'none'
       ? 'transparent'
       : isPaper
         ? SCENE_PALETTE.paperBase
-        : SCENE_PALETTE.mapBase;
+        : SCENE_PALETTE.mapBase);
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
 
   const occlusion = computeFlatOcclusion(scene.tokens, {
@@ -637,6 +467,7 @@ function SceneSvgComponent({
       aria-label={scene.name}
       data-testid="display-scene"
       data-view={view}
+      data-texture={scene.texture}
       data-occlusion-mode={occlusion.mode}
       data-focused-token-ids={
         occlusion.focusedTokenIds.length > 0
@@ -665,6 +496,12 @@ function SceneSvgComponent({
             strokeWidth={1}
           />
         </pattern>
+        <SceneTextureDefs
+          texture={scene.texture}
+          prefix={texturePrefix}
+          background={scene.background}
+          renderer="flat"
+        />
       </defs>
       <g transform={isSkew ? SKEW_MATRIX : undefined}>
         <rect width={width} height={height} fill={baseFill} />
@@ -675,7 +512,11 @@ function SceneSvgComponent({
             data-primitive-id={primitive.id}
             data-primitive-kind={primitive.kind}
           >
-            <ShapePrimitive primitive={primitive} />
+            <ShapePrimitive
+              primitive={primitive}
+              texture={scene.texture}
+              texturePrefix={texturePrefix}
+            />
           </g>
         ))}
         {(selectedPrimitiveIds ?? []).map((selectedId) => {

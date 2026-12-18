@@ -5,6 +5,7 @@ import { expect } from 'vitest';
 
 import { DioramaSvg } from '@/components/scene/diorama-svg';
 import { SceneSvg } from '@/components/scene/scene-svg';
+import type { SceneTransformOverlaySpec } from '@/components/scene/scene-transform-overlay';
 import {
   booleanCurved,
   curveComponentsArea,
@@ -16,6 +17,7 @@ import {
   toRenderModelFromRecord,
   type CurveContour,
   type DioramaWallObject,
+  type SceneBackground,
   type ScenePathContour,
   type ScenePathPrimitive,
   type ScenePathSegment,
@@ -23,8 +25,20 @@ import {
   type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRenderModel,
+  type SceneTexture,
+  type SceneToken,
 } from '@/lib/scene';
 
+import {
+  arcPrimitive as affineArcPrimitive,
+  ellipsePrimitive as affineEllipsePrimitive,
+  labelPrimitive as affineLabelPrimitive,
+  pathPrimitive as affinePathPrimitive,
+  polygonPrimitive as affinePolygonPrimitive,
+  polylinePrimitive as affinePolylinePrimitive,
+  rectPrimitive as affineRectPrimitive,
+  ROTATE_30,
+} from './scene-affine-fixtures';
 import { makeTestScene, TEST_SCENE_GRID as TEST_GRID } from './scene-fixtures';
 import {
   arcPrimitive,
@@ -284,6 +298,58 @@ export function flatMarkup(
   );
 }
 
+/**
+ * Плоская карта/скос с фактурой и переопределениями сцены (фон, токены,
+ * выделение): общий вход тестов `scene-svg-texture`, чтобы не собирать
+ * `SceneSvg` в каждом сценарии заново.
+ */
+export function texturedFlatMarkup(
+  primitives: ScenePrimitive[],
+  texture: SceneTexture,
+  options: {
+    view?: 'flat' | 'skew';
+    background?: SceneBackground;
+    tokens?: SceneToken[];
+    selectedPrimitiveIds?: string[];
+    transformOverlay?: SceneTransformOverlaySpec | null;
+    name?: string;
+    /** Добавить токенам HP-кольцо: presentation в записи сцены не хранится. */
+    hp?: boolean;
+  } = {},
+): string {
+  const base = toRenderModelFromRecord(
+    makeTestScene({
+      primitives,
+      texture,
+      ...(options.background === undefined
+        ? {}
+        : { background: options.background }),
+      ...(options.tokens === undefined ? {} : { tokens: options.tokens }),
+      ...(options.name === undefined ? {} : { name: options.name }),
+    }),
+  );
+  const scene = options.hp
+    ? {
+        ...base,
+        tokens: base.tokens.map((token) => ({
+          ...token,
+          presentation: {
+            ...token.presentation,
+            hp: { ratio: 0.5, tone: 'mid' as const },
+          },
+        })),
+      }
+    : base;
+  return renderToStaticMarkup(
+    createElement(SceneSvg, {
+      scene,
+      view: options.view ?? 'flat',
+      selectedPrimitiveIds: options.selectedPrimitiveIds,
+      transformOverlay: options.transformOverlay,
+    }),
+  );
+}
+
 /** Диорама: `DioramaSvg` из примитивов. */
 export function dioramaMarkup(primitives: ScenePrimitive[]): string {
   return renderToStaticMarkup(
@@ -330,4 +396,215 @@ export function wallObjectsOf(scene: SceneRenderModel): DioramaWallObject[] {
   return dioramaObjects(scene).filter(
     (object): object is DioramaWallObject => object.kind === 'wall',
   );
+}
+
+/**
+ * ─── LANDMARK: TEXTURE RENDER TEST SHAPES ─────────────────────────────────
+ * Фикстуры и разбор разметки для `scene-svg-texture`/`surface-texture-perf`:
+ * роли поверхностей, закрытые/открытые стены и кривые, matrix-фигуры и
+ * токены. Вынесены в support, чтобы тест фактур оставался в пределах лимита
+ * строк и не дублировал фикстуры соседних рендер-тестов.
+ */
+
+export const TEX_FLOOR_RECT = affineRectPrimitive({
+  id: 'sp_floor',
+  role: 'floor',
+  x: 1,
+  y: 1,
+  w: 4,
+  h: 3,
+});
+export const TEX_WALL_RECT = affineRectPrimitive({
+  id: 'sp_wall_closed',
+  role: 'wall',
+  x: 5,
+  y: 5,
+  w: 4,
+  h: 2,
+});
+export const TEX_WATER_ELLIPSE = affineEllipsePrimitive({
+  id: 'sp_water',
+  role: 'water',
+  opacity: 0.8,
+});
+export const TEX_HAZARD_POLYGON = affinePolygonPrimitive({ id: 'sp_hazard' });
+export const TEX_DECOR_DASHED = affineRectPrimitive({
+  id: 'sp_decor_dash',
+  role: 'decor',
+  dash: true,
+  opacity: 0.9,
+});
+export const TEX_WALL_ELLIPSE = affineEllipsePrimitive({
+  id: 'sp_wall_ellipse',
+  role: 'wall',
+});
+export const TEX_WALL_POLYGON = affinePolygonPrimitive({
+  id: 'sp_wall_polygon',
+  role: 'wall',
+});
+export const TEX_WALL_OPEN = affinePolylinePrimitive({
+  id: 'sp_wall_open',
+  role: 'wall',
+});
+export const TEX_DOOR_LINE = affinePolylinePrimitive({
+  id: 'sp_door',
+  role: 'door',
+});
+export const TEX_HAZARD_LINE = affinePolylinePrimitive({
+  id: 'sp_hazard_line',
+  role: 'hazard',
+});
+export const TEX_FLOOR_LINE = affinePolylinePrimitive({
+  id: 'sp_floor_line',
+  role: 'floor',
+});
+export const TEX_SHAPES: ScenePrimitive[] = [
+  TEX_FLOOR_RECT,
+  TEX_WALL_RECT,
+  TEX_WATER_ELLIPSE,
+  TEX_HAZARD_POLYGON,
+  TEX_DECOR_DASHED,
+  TEX_WALL_OPEN,
+  TEX_DOOR_LINE,
+  TEX_HAZARD_LINE,
+  TEX_FLOOR_LINE,
+];
+export const TEX_ZONE_LABELED = affineRectPrimitive({
+  id: 'sp_zone',
+  role: 'floor',
+  label: 'Hall',
+  x: 1,
+  y: 1,
+  w: 6,
+  h: 3,
+});
+export const TEX_LABEL = affineLabelPrimitive({
+  id: 'sp_label',
+  x: 2,
+  y: 2,
+  text: 'Зона',
+});
+export const TEX_TOKENS: SceneToken[] = [
+  {
+    id: 'tok_a',
+    kind: 'pc',
+    label: 'Aria',
+    x: 4,
+    y: 4,
+    size: 1,
+    visible: true,
+    showHp: true,
+  },
+];
+export const TEX_WALL_PATH = pathPrimitive(
+  'sp_wall_path',
+  [polygonContour([point(2, 2), point(6, 2), point(6, 6), point(2, 6)])],
+  { role: 'wall' },
+);
+export const TEX_WALL_OPEN_PATH = pathPrimitive(
+  'sp_wall_open_path',
+  [lContour([point(2, 2), point(6, 2)], false)],
+  { role: 'wall' },
+);
+/** Смешанная стена: квадрат, дырка и открытая ломаная, с пунктиром. */
+export const TEX_WALL_MIXED = {
+  ...MULTI_WALL,
+  id: 'sp_wall_mixed',
+  dash: true,
+  dashSpacing: 2,
+};
+export const TEX_MATRIX_PRIMITIVES: ScenePrimitive[] = [
+  affineRectPrimitive({ id: 'sp_m_floor', role: 'floor', matrix: ROTATE_30 }),
+  affineRectPrimitive({ id: 'sp_m_wall', role: 'wall', matrix: ROTATE_30 }),
+  affineEllipsePrimitive({
+    id: 'sp_m_water',
+    role: 'water',
+    matrix: ROTATE_30,
+  }),
+  affinePolylinePrimitive({
+    id: 'sp_m_wall_line',
+    role: 'wall',
+    matrix: ROTATE_30,
+  }),
+  affineArcPrimitive({
+    id: 'sp_m_wall_arc',
+    role: 'wall',
+    closed: true,
+    matrix: ROTATE_30,
+  }),
+  affineArcPrimitive({
+    id: 'sp_m_arc_open',
+    role: 'wall',
+    closed: false,
+    matrix: ROTATE_30,
+  }),
+  affinePolygonPrimitive({
+    id: 'sp_m_hazard',
+    role: 'hazard',
+    matrix: ROTATE_30,
+  }),
+];
+/** Накладка трансформации для проверки, что оверлей не текстурируется. */
+export const TEX_OVERLAY: SceneTransformOverlaySpec = {
+  ids: ['sp_zone'],
+  frame: {
+    kind: 'single',
+    corners: {
+      nw: { x: 1, y: 1 },
+      ne: { x: 7, y: 1 },
+      se: { x: 7, y: 4 },
+      sw: { x: 1, y: 4 },
+    },
+    rotateHandle: { x: 4, y: 0.4 },
+    center: { x: 4, y: 2.5 },
+  },
+};
+
+export const TEX_MATRIX_MIXED_WALL = affinePathPrimitive({
+  id: 'sp_m_mixed_wall',
+  role: 'wall',
+  matrix: ROTATE_30,
+  contours: [
+    polygonContour([point(5, 5), point(9, 5), point(9, 8), point(5, 8)]),
+    lContour([point(10, 5), point(13, 7)], false),
+  ],
+});
+
+/** id всех `<pattern>` в разметке (включая сетку). */
+export function svgPatternIds(markup: string): string[] {
+  return [...markup.matchAll(/<pattern id="([^"]+)"/gu)].map((m) => m[1]);
+}
+
+/** Все id из `url(#…)` в порядке появления. */
+export function svgUrlRefs(markup: string): string[] {
+  return [...markup.matchAll(/url\(#([^)]+)\)/gu)].map((m) => m[1]);
+}
+
+/** Открывающие теги `<path …>` внутри блока. */
+export function svgPathTags(block: string): string[] {
+  return block.match(/<path\b[^>]*>/gu) ?? [];
+}
+
+/** Значение `d` первого/единственного пути блока. */
+export function svgPathD(block: string): string | undefined {
+  return / d="([^"]*)"/u.exec(block)?.[1];
+}
+
+/** Поверхности, на которые ссылаются `url(#…-tex-…)` внутри блока. */
+export function texturedSurfaces(block: string): string[] {
+  return [...block.matchAll(/url\(#scene-tex-[^"]+-tex-([a-z-]+)\)/gu)].map(
+    (m) => m[1],
+  );
+}
+
+/** Концы строки разметки от маркера до следующего маркера (или конца). */
+export function markupFrom(
+  markup: string,
+  marker: string,
+  until?: string,
+): string {
+  const start = markup.indexOf(marker);
+  if (start < 0) throw new Error(`маркер ${marker} не найден`);
+  const end = until === undefined ? -1 : markup.indexOf(until, start + 1);
+  return markup.slice(start, end === -1 ? undefined : end);
 }

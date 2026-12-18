@@ -21,6 +21,8 @@ export * from './save-body';
 export * from './render-model';
 export * from './path-geometry';
 export * from './surface-style';
+export * from './surface-paint';
+export * from './surface-texture';
 export * from './occlusion';
 export * from './occlusion-labels';
 export * from './diorama';

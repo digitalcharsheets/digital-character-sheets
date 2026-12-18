@@ -8,13 +8,15 @@ import {
   type DioramaSvgProps,
 } from '@/components/scene/diorama-svg';
 import {
-  toRenderModelFromRecord,
   type ScenePrimitive,
   type SceneRenderModel,
   type SceneToken,
 } from '@/lib/scene';
 
-import { makeTestScene } from '@tests/support/scene-fixtures';
+import {
+  dioramaModel as model,
+  dioramaToken as token,
+} from '@tests/support/diorama-render-scenes';
 
 /**
  * ─── LANDMARK: DIORAMA OCCLUSION RENDER ───────────────────────────────────
@@ -40,28 +42,6 @@ const PAIR_NAMES: Array<Pick<SceneToken, 'id' | 'label' | 'x' | 'y'>> = [
   { id: 'tk_a', label: 'Drowned guard', x: 9, y: 8 },
   { id: 'tk_b', label: 'Drowned sentinel', x: 9.5, y: 8 },
 ];
-
-function token(
-  overrides: Partial<SceneToken> & Pick<SceneToken, 'id' | 'x' | 'y'>,
-): SceneToken {
-  return {
-    kind: 'pc',
-    label: overrides.id,
-    size: 1,
-    visible: true,
-    showHp: true,
-    // Ручные виталии дают HP-кольцо и призраку: без них ghost остаётся без HP.
-    manualVitals: { current: 6, max: 10 },
-    ...overrides,
-  };
-}
-
-function model(
-  tokens: SceneToken[],
-  primitives: ScenePrimitive[] = [],
-): SceneRenderModel {
-  return toRenderModelFromRecord(makeTestScene({ tokens, primitives }));
-}
 
 function render(
   scene: SceneRenderModel,

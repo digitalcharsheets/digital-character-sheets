@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 
 import {
   computeDioramaOcclusion,
@@ -9,30 +9,32 @@ import {
   dioramaHpArcPath,
   dioramaLabelLayout,
   dioramaObjects,
-  dioramaPrimitiveContours,
-  dioramaPrimitivePoints,
   dioramaViewBox,
   isoProject,
   OCCLUSION,
-  pathSurfaceLayers,
   SCENE_PALETTE,
-  surfaceStyle,
+  shadeHex,
+  textureBaseFillUrl,
+  textureFillUrl,
   viewBoxToFrame,
-  type DioramaContour,
+  wallFaceBaseColor,
+  wallFacePatternSurface,
   type DioramaObject,
-  type DioramaPoint,
   type DioramaTokenObject,
-  type DioramaWallFaceKind,
   type DioramaWallObject,
   type OcclusionMode,
-  type SceneArcPrimitive,
-  type ScenePathPrimitive,
-  type ScenePrimitive,
   type SceneRenderModel,
-  type SceneShapePrimitive,
-  type SurfaceStyle,
+  type SceneTexture,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
+
+import {
+  GroundPrimitive,
+  isGroundPrimitive,
+  pointString,
+  round,
+} from './diorama-ground';
+import { SceneTextureDefs } from './scene-texture-defs';
 
 /**
  * ─── LANDMARK: DIORAMA SVG ────────────────────────────────────────────────
@@ -71,108 +73,6 @@ export interface DioramaSvgProps {
   /** tactical — авто-cutaway/призраки; cinematic — только focused-логика. */
   occlusionMode?: OcclusionMode;
   className?: string;
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-function pointString(points: DioramaPoint[]): string {
-  return points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ');
-}
-
-function pathString(points: DioramaPoint[], close: boolean): string {
-  const commands = points.map(
-    (point, index) =>
-      `${index === 0 ? 'M' : 'L'} ${round(point.x)} ${round(point.y)}`,
-  );
-  return `${commands.join(' ')}${close ? ' Z' : ''}`;
-}
-
-/** Атрибуты элемента пола из общего стиля роли и прозрачности примитива. */
-function paintFor(style: SurfaceStyle, opacity: number) {
-  return {
-    fill: style.fill,
-    ...(style.stroke === undefined ? {} : { stroke: style.stroke }),
-    ...(style.strokeWidth === undefined
-      ? {}
-      : { strokeWidth: style.strokeWidth }),
-    ...(style.dashArray === undefined
-      ? {}
-      : { strokeDasharray: style.dashArray }),
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    opacity,
-  };
-}
-
-/** `d` по контурам диорамы: замкнутые закрываются `Z`, открытые — нет. */
-function contourPathD(contours: readonly DioramaContour[]): string {
-  return contours
-    .map((contour) => pathString(contour.points, contour.closed))
-    .join(' ');
-}
-
-/**
- * Кривые v7 на полу диорамы. Открытая `arc` — линия по сэмплам, замкнутая —
- * полигон (хорда получается замыканием); `path`: замкнутые контуры —
- * заливка/дырки evenodd, открытые — линии. Смешанный не-wall/door путь
- * рисуется двумя элементами, чтобы заливка не задела открытые подпути.
- */
-function CurveGroundPrimitive({
-  primitive,
-}: {
-  primitive: SceneArcPrimitive | ScenePathPrimitive;
-}) {
-  const contours = dioramaPrimitiveContours(primitive);
-  let shape: React.ReactNode;
-  if (primitive.kind === 'arc') {
-    const points = pointString(contours[0]?.points ?? []);
-    const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
-    shape = primitive.closed ? (
-      <polygon points={points} {...paint} />
-    ) : (
-      <polyline points={points} {...paint} />
-    );
-  } else {
-    const layers = pathSurfaceLayers(primitive);
-    if (layers.whole) {
-      shape = (
-        <path
-          d={contourPathD(contours)}
-          fillRule="evenodd"
-          {...paintFor(layers.whole, primitive.opacity)}
-        />
-      );
-    } else {
-      shape = (
-        <>
-          {layers.closed ? (
-            <path
-              d={contourPathD(contours.filter((contour) => contour.closed))}
-              fillRule="evenodd"
-              {...paintFor(layers.closed, primitive.opacity)}
-            />
-          ) : null}
-          {layers.open ? (
-            <path
-              d={contourPathD(contours.filter((contour) => !contour.closed))}
-              {...paintFor(layers.open, primitive.opacity)}
-            />
-          ) : null}
-        </>
-      );
-    }
-  }
-  return (
-    <g
-      data-primitive-id={primitive.id}
-      data-primitive-kind={primitive.kind}
-      data-primitive-role={primitive.role}
-    >
-      {shape}
-    </g>
-  );
 }
 
 /** Безопасный фрагмент SVG-id: id сцены и токена приходят из документа. */
@@ -258,80 +158,6 @@ function AuraMask({
   );
 }
 
-/**
- * Затемнение цвета базы/контура. Цвет приходит из presentation и в теории
- * может быть коротким hex (`#fa0`) или не-hex строкой: без нормализации
- * `parseInt` давал NaN и в fill попадал `#fa00NaN`. Для не-hex возвращаем
- * исходную строку — браузер отрисует её как есть, без битого атрибута.
- */
-function shadeHex(hex: string, factor: number): string {
-  const raw = hex.trim().replace(/^#/u, '');
-  const expanded = /^[0-9a-f]{3}$/iu.test(raw)
-    ? raw
-        .split('')
-        .map((char) => char + char)
-        .join('')
-    : raw;
-  if (!/^[0-9a-f]{6}$/iu.test(expanded)) return hex;
-  const rgb = [0, 2, 4].map((offset) =>
-    Math.max(
-      0,
-      Math.min(
-        255,
-        Math.round(parseInt(expanded.slice(offset, offset + 2), 16) * factor),
-      ),
-    ),
-  );
-  return `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function wallFaceFill(kind: DioramaWallFaceKind): string {
-  if (kind === 'top') return SCENE_PALETTE.wallEdge;
-  return shadeHex(SCENE_PALETTE.wallEdge, kind === 'side-x' ? 0.56 : 0.7);
-}
-
-function isGroundPrimitive(
-  primitive: ScenePrimitive,
-): primitive is SceneShapePrimitive {
-  // `label` — верхний слой; любая wall-фигура — экструзия в objects.
-  return primitive.kind !== 'label' && primitive.role !== 'wall';
-}
-
-function GroundPrimitive({ primitive }: { primitive: SceneShapePrimitive }) {
-  if (primitive.kind === 'arc' || primitive.kind === 'path') {
-    return <CurveGroundPrimitive primitive={primitive} />;
-  }
-  // Те же правила ролей, что у плоской карты (`surfaceStyle`): door/hazard
-  // пунктирны, decor обводится своим цветом. Wall сюда не попадает: все
-  // wall-фигуры экструдируются, поэтому их dash не рисуется.
-  const paint = paintFor(surfaceStyle(primitive), primitive.opacity);
-  const points = dioramaPrimitivePoints(primitive);
-
-  let shape: React.ReactNode;
-  if (primitive.kind === 'polyline') {
-    shape = <polyline points={pointString(points)} {...paint} />;
-  } else if (primitive.kind === 'polygon' && primitive.holes?.length) {
-    // Кольца берутся из мировых контуров: у полигона с матрицей дырки тоже
-    // трансформированы, а без матрицы это прежние outer+holes в проекции.
-    const d = dioramaPrimitiveContours(primitive)
-      .map((contour) => pathString(contour.points, true))
-      .join(' ');
-    shape = <path d={d} fillRule="evenodd" {...paint} />;
-  } else {
-    shape = <polygon points={pointString(points)} {...paint} />;
-  }
-
-  return (
-    <g
-      data-primitive-id={primitive.id}
-      data-primitive-kind={primitive.kind}
-      data-primitive-role={primitive.role}
-    >
-      {shape}
-    </g>
-  );
-}
-
 function WallObject({
   wall,
   cutaway,
@@ -339,6 +165,8 @@ function WallObject({
   aura,
   auraFor,
   maskId,
+  texture,
+  texturePrefix,
 }: {
   wall: DioramaWallObject;
   cutaway: 'auto' | null;
@@ -346,6 +174,8 @@ function WallObject({
   aura: boolean;
   auraFor: readonly string[];
   maskId: string | null;
+  texture: SceneTexture;
+  texturePrefix: string;
 }) {
   // `data-cutaway` — только реальный авто-срез; aura-стена может быть и
   // авто-срезанной (если закрывает ещё и не-focused токен), и тогда на ней
@@ -368,7 +198,11 @@ function WallObject({
           key={`${wall.id}-${face.kind}-${index}`}
           data-wall-face={face.kind}
           points={pointString(face.points)}
-          fill={wallFaceFill(face.kind)}
+          fill={
+            texture === 'off'
+              ? wallFaceBaseColor(face.kind)
+              : textureFillUrl(texturePrefix, wallFacePatternSurface(face.kind))
+          }
         />
       ))}
     </g>
@@ -512,11 +346,15 @@ function SceneObject({
   turnTokenId,
   occlusion,
   auraMaskId,
+  texture,
+  texturePrefix,
 }: {
   object: DioramaObject;
   turnTokenId: string | null | undefined;
   occlusion: ReturnType<typeof computeDioramaOcclusion>;
   auraMaskId: string | null;
+  texture: SceneTexture;
+  texturePrefix: string;
 }) {
   if (object.kind === 'wall') {
     const wall = occlusion.walls[object.id];
@@ -528,6 +366,8 @@ function SceneObject({
         aura={wall?.aura ?? false}
         auraFor={wall?.auraFor ?? []}
         maskId={auraMaskId}
+        texture={texture}
+        texturePrefix={texturePrefix}
       />
     );
   }
@@ -607,12 +447,20 @@ function DioramaSvgComponent({
   className,
 }: DioramaSvgProps) {
   const isPaper = scene.background === 'paper';
+  // Префикс паттернов уникален для экземпляра: ТВ, превью и канвас могут
+  // рисовать одну сцену одновременно, а дубли id ломают ссылку url(#…).
+  // `useId` в SSR/CSR содержит служебные символы — оставляем только валидные
+  // для XML id, как у сетки плоской карты.
+  const instanceId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
+  const texture = scene.texture;
+  const texturePrefix = `scene-tex-${svgIdPart(scene.id)}-${instanceId}`;
   const baseFill =
-    scene.background === 'none'
+    textureBaseFillUrl(texture, texturePrefix, scene.background, 'diorama') ??
+    (scene.background === 'none'
       ? 'transparent'
       : isPaper
         ? SCENE_PALETTE.paperBase
-        : SCENE_PALETTE.mapBase;
+        : SCENE_PALETTE.mapBase);
   const gridColor = isPaper ? SCENE_PALETTE.gridOnPaper : SCENE_PALETTE.grid;
   const viewBox = dioramaViewBox(scene);
   // `dioramaObjects` вызывается ровно один раз за рендер: по нему видно факт
@@ -669,6 +517,7 @@ function DioramaSvgComponent({
       aria-label={scene.name}
       data-testid="diorama-svg"
       data-view="diorama"
+      data-texture={texture}
       data-scene-id={scene.id}
       data-occlusion-mode={occlusion.mode}
       data-focused-token-ids={
@@ -686,6 +535,16 @@ function DioramaSvgComponent({
         className,
       )}
     >
+      {texture === 'off' ? null : (
+        <defs>
+          <SceneTextureDefs
+            texture={texture}
+            prefix={texturePrefix}
+            background={scene.background}
+            renderer="diorama"
+          />
+        </defs>
+      )}
       {auraMaskId ? (
         <AuraMask maskId={auraMaskId} viewBox={viewBox} focuses={auraFocuses} />
       ) : null}
@@ -706,7 +565,12 @@ function DioramaSvgComponent({
       </g>
       <g data-layer="floor">
         {scene.primitives.filter(isGroundPrimitive).map((primitive) => (
-          <GroundPrimitive key={primitive.id} primitive={primitive} />
+          <GroundPrimitive
+            key={primitive.id}
+            primitive={primitive}
+            texture={texture}
+            texturePrefix={texturePrefix}
+          />
         ))}
       </g>
       <g data-layer="objects">
@@ -717,6 +581,8 @@ function DioramaSvgComponent({
             turnTokenId={turnTokenId}
             occlusion={occlusion}
             auraMaskId={auraMaskId}
+            texture={texture}
+            texturePrefix={texturePrefix}
           />
         ))}
       </g>
