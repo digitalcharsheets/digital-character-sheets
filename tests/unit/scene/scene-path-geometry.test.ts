@@ -148,38 +148,44 @@ describe('makePath', () => {
 });
 
 describe('pathToPolyline: сэмплы контуров через ядро', () => {
-  it('открытая C-кривая идёт от первой опорной точки до последней', () => {
+  it('открытая C-кривая: LOD-уплотнение идёт от первой опорной точки до последней', () => {
+    // Без явного `samplesPerSegment` работает адаптивное уплотнение ядра с
+    // допуском LOD 0.35 px: у открытой кривой вышло 21 звено (11 + 10), а не
+    // фиксированные 8 на сегмент.
     const samples = pathToPolyline(openPath());
-    // 3 опорные точки = 2 C-сегмента × 8 сэмплов + стартовая точка.
-    expect(samples).toHaveLength(17);
+    expect(samples).toHaveLength(22);
     expect(samples[0]).toEqual(point(1, 1));
-    expect(samples[8]).toEqual(point(5, 1));
-    expect(samples[16]).toEqual(point(9, 5));
+    expect(samples[11]).toEqual(point(5, 1));
+    expect(samples[21]).toEqual(point(9, 5));
     // Середина первого сегмента не лежит на хорде (y=1): это кривая.
-    expect(samples[4].y).toBeLessThan(0.95);
-    expect(samples[4].y).toBeGreaterThan(0.5);
+    expect(samples[5].y).toBeLessThan(0.95);
+    expect(samples[5].y).toBeGreaterThan(0.5);
   });
 
   it('замкнутая C-кривая возвращает кольцо без дубля первой точки', () => {
+    // Замкнутый контур из 4 C: по 16 звеньев на сегмент (LOD-допуск).
     const samples = pathToPolyline(closedPath());
-    expect(samples).toHaveLength(32);
+    expect(samples).toHaveLength(64);
     expect(samples[0]).toEqual(point(1, 1));
-    expect(samples[8]).toEqual(point(5, 1));
-    expect(samples[16]).toEqual(point(5, 5));
-    expect(samples[24]).toEqual(point(1, 5));
+    expect(samples[16]).toEqual(point(5, 1));
+    expect(samples[32]).toEqual(point(5, 5));
+    expect(samples[48]).toEqual(point(1, 5));
     expect(samples[samples.length - 1]).not.toEqual(samples[0]);
   });
 
   it('уважает samplesPerSegment и не ломается на двух точках', () => {
+    // Явное число — прежний равномерный режим (совместимость с миграцией и
+    // вызывающими, которым нужна фиксированная сетка сэмплов).
     expect(PATH_SAMPLES_PER_SEGMENT).toBe(8);
     expect(pathToPolyline(openPath(), 2)).toHaveLength(5);
     expect(pathToPolyline(openPath(), 2)[2]).toEqual(point(5, 1));
     expect(pathToPolyline(closedPath(), 2)).toHaveLength(8);
+    // Прямая кубика плоская: LOD-уплотнению хватает двух концов.
     const straight = pathToPolyline(curveThrough(STRAIGHT, false));
-    expect(straight).toHaveLength(9);
+    expect(straight).toHaveLength(2);
     expect(straight.every((sample) => sample.y === 1)).toBe(true);
     expect(straight[0]).toEqual(point(1, 1));
-    expect(straight[8]).toEqual(point(9, 1));
+    expect(straight[1]).toEqual(point(9, 1));
   });
 
   it('L даёт только концы, A — адаптивные сэмплы по дуге, а не хорду', () => {

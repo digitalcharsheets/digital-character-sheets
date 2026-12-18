@@ -47,7 +47,10 @@ export function closeRing(points: readonly ScenePoint[]): Ring {
  * дырки — внутренними. `null` у polyline, label, `arc` и `path`: кривые нож
  * режет ядром, а точный CSG Boolean этот модуль не вызывает.
  */
-export function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
+export function primitivePolygon(
+  primitive: ScenePrimitive,
+  options: { ellipseSegments?: number } = {},
+): Polygon | null {
   if (primitive.kind === 'rect') {
     return [
       [
@@ -60,9 +63,18 @@ export function primitivePolygon(primitive: ScenePrimitive): Polygon | null {
     ];
   }
   if (primitive.kind === 'ellipse') {
+    // Дефолт — прежние 32 сегмента: от него зависят CSG/нож-результат и
+    // `isClosedPrimitive`. Другой размер просит только таргетинг ножа,
+    // которому нужна адаптивная точность выбора, а не геометрия результата.
+    const segments =
+      options.ellipseSegments !== undefined &&
+      Number.isFinite(options.ellipseSegments) &&
+      options.ellipseSegments >= 3
+        ? Math.floor(options.ellipseSegments)
+        : ELLIPSE_SEGMENTS;
     const ring: Ring = [];
-    for (let index = 0; index < ELLIPSE_SEGMENTS; index += 1) {
-      const angle = (index / ELLIPSE_SEGMENTS) * Math.PI * 2;
+    for (let index = 0; index < segments; index += 1) {
+      const angle = (index / segments) * Math.PI * 2;
       ring.push([
         primitive.cx + Math.cos(angle) * primitive.rx,
         primitive.cy + Math.sin(angle) * primitive.ry,

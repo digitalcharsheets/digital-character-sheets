@@ -181,7 +181,8 @@ describe('диорама: мировые контуры и сэмплы', () => 
     const open = dioramaPrimitiveContours(arc);
     expect(open).toHaveLength(1);
     expect(open[0].closed).toBe(false);
-    expect(open[0].points).toHaveLength(21);
+    // LOD-уплотнение мировой дуги (0.35 px): 23 звена, 24 сэмпла.
+    expect(open[0].points).toHaveLength(24);
     // Отражение: контур начинается в образе локального конца (5;8).
     const startImage = imagePoint(matrix, { x: 5, y: 8 });
     expect(open[0].points[0].x).toBeCloseTo(

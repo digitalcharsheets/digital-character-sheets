@@ -39,6 +39,7 @@ import {
   pointString,
   round,
 } from './diorama-ground';
+import { LabelLines, LabelTitle } from './scene-label-text';
 import { SceneTextureDefs } from './scene-texture-defs';
 import { useSceneFitFrame } from './use-fit-view';
 
@@ -437,12 +438,24 @@ function SceneLabel({
 }: {
   label: ReturnType<typeof dioramaLabelLayout>[number];
 }) {
+  // Полный текст всегда доступен ассистивным технологиям; при переносе или
+  // усечении добавляется SVG-`<title>` с полным текстом для подсказки.
+  const tooltip = (
+    <LabelTitle
+      lines={label.lines}
+      truncated={label.truncated}
+      fullText={label.fullText}
+    />
+  );
   if (label.kind === 'token') {
     return (
       <text
         data-testid="diorama-token-label"
         data-token-label-for={label.tokenId}
         data-label-moved={label.moved ? 'true' : undefined}
+        data-label-truncated={label.truncated ? 'true' : undefined}
+        data-label-unplaced={label.unplaced ? 'true' : undefined}
+        aria-label={label.fullText}
         x={round(label.x)}
         y={round(label.y)}
         fontSize={round(label.fontSize)}
@@ -458,7 +471,14 @@ function SceneLabel({
         // выводим, чтобы не менять разметку обычных токенов.
         opacity={label.opacity}
       >
-        {label.text}
+        {tooltip}
+        <LabelLines
+          lines={label.lines}
+          x={label.x}
+          y={label.y}
+          lineHeight={label.lineHeight}
+          baseline="alphabetic"
+        />
       </text>
     );
   }
@@ -466,6 +486,9 @@ function SceneLabel({
     <text
       data-label-kind={label.kind}
       data-label-moved={label.moved ? 'true' : undefined}
+      data-label-truncated={label.truncated ? 'true' : undefined}
+      data-label-unplaced={label.unplaced ? 'true' : undefined}
+      aria-label={label.fullText}
       x={round(label.x)}
       y={round(label.y)}
       fontSize={round(label.fontSize)}
@@ -480,7 +503,14 @@ function SceneLabel({
       textAnchor="middle"
       dominantBaseline="middle"
     >
-      {label.text}
+      {tooltip}
+      <LabelLines
+        lines={label.lines}
+        x={label.x}
+        y={label.y}
+        lineHeight={label.lineHeight}
+        baseline="middle"
+      />
     </text>
   );
 }

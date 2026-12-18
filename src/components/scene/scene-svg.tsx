@@ -4,7 +4,6 @@ import {
   activeSceneMatrix,
   applyMatrix,
   computeFlatOcclusion,
-  declutterLabels,
   decomposeSceneMatrix,
   DEFAULT_OCCLUSION_MODE,
   fitFrameKey,
@@ -14,7 +13,8 @@ import {
   fitViewBox,
   flatContentBounds,
   LABEL_EDGE_PAD,
-  labelTransformValue,
+  LABEL_LINE_HEIGHT_RATIO,
+  layoutLabels,
   primitiveBounds,
   primitiveWorldBounds,
   roundLabelMetric,
@@ -26,9 +26,8 @@ import {
   textureBaseFillUrl,
   unionFitBounds,
   viewBoxToFrame,
-  type LabelCandidate,
-  type LabelPlacement,
-  type LabelTransformParts,
+  wrapLabelText,
+  type LabelRequest,
   type OcclusionFrame,
   type OcclusionMode,
   type SceneFitMode,
@@ -37,6 +36,12 @@ import {
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
+import {
+  FlatLabel,
+  FlatLabelLeader,
+  type FlatLabelBase,
+  type FlatLabelEntry,
+} from './scene-flat-labels';
 import { ShapePrimitive } from './scene-svg-shapes';
 import { SceneTextureDefs } from './scene-texture-defs';
 import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
@@ -70,22 +75,252 @@ const TOKEN_LABEL_FONT = CELL * 0.26;
 /**
  * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
  * карты она уходила за viewBox — там подпись переносится над токеном.
+ * `lineCount` учитывает перенос: над токеном блок из нескольких строк
+ * поднимается целиком, чтобы не наезжать на кружок; у нижнего края блок
+ * должен поместиться в кадр.
  */
 function tokenLabelY(
   centerY: number,
   radius: number,
   frameHeight: number,
   fontSize: number,
+  lineCount = 1,
 ): number {
+  const lineHeight = fontSize * LABEL_LINE_HEIGHT_RATIO;
+  // Над первой базовой линией — 0.95 кегля, ниже последней — 0.3 кегля.
+  const blockAbove = fontSize * 0.95;
+  const blockBelow = (lineCount - 1) * lineHeight + fontSize * 0.3;
   const below = centerY + radius + CELL * 0.3;
-  const descender = fontSize * 0.24 + LABEL_EDGE_PAD;
-  if (below + descender <= frameHeight) return below;
-  const above = centerY - radius - fontSize * 0.24 - CELL * 0.1;
-  if (above - fontSize * 0.8 >= LABEL_EDGE_PAD) return above;
-  return Math.min(
-    Math.max(below, fontSize * 0.8 + LABEL_EDGE_PAD),
-    frameHeight - descender,
-  );
+  if (below + blockBelow + LABEL_EDGE_PAD <= frameHeight) return below;
+  // Блок над токеном: его нижний край остаётся выше кружка.
+  const above = centerY - radius - blockBelow - CELL * 0.1;
+  if (above - blockAbove >= LABEL_EDGE_PAD) return above;
+  // Кадр слишком тесен для блока целиком: прижимаем, насколько возможно
+  // (раскладка сама сдвинет подпись, если она всё равно не влезет).
+  const minY = LABEL_EDGE_PAD + blockAbove;
+  const maxY = frameHeight - LABEL_EDGE_PAD - blockBelow;
+  if (minY <= maxY) return Math.min(Math.max(below, minY), maxY);
+  return frameHeight / 2;
+}
+
+/**
+ * Все подписи плоской карты: метки, подписи зон и подписи токенов. Сначала
+ * считаются базовые позиции (с прижатием к краям карты), затем общая
+ * раскладка `layoutLabels`: перенос до 2 строк (метки — до 3), усечение
+ * «…» без уменьшения кегля, приоритеты focused → токены → зоны/метки →
+ * стены/двери, вертикальная и 2D-разводка. Кадр — тот же, что у viewBox.
+ */
+function buildFlatLabels({
+  scene,
+  orderedTokens,
+  focusedTokenIds,
+  frame,
+}: {
+  scene: SceneRenderModel;
+  orderedTokens: SceneRenderToken[];
+  focusedTokenIds: readonly string[];
+  /**
+   * Кадр подписей в мировых пикселях. У полной сетки это `0…width/height`
+   * (прежние расчёты байт-в-байт), у авто-кадра — новый viewBox или плоский
+   * кадр контента для скоса: подписи прижимаются и разводятся внутри него, а
+   * не внутри старой сетки, иначе уехали бы за край кадра.
+   */
+  frame: OcclusionFrame;
+}): FlatLabelEntry[] {
+  const { minX, minY, maxX, maxY } = frame;
+  const frameWidth = maxX - minX;
+  const frameHeight = maxY - minY;
+  const maxLabelWidth = Math.max(0, frameWidth - LABEL_EDGE_PAD * 2);
+  const focused = new Set(focusedTokenIds);
+  const bases: FlatLabelBase[] = [];
+  const requests: LabelRequest[] = [];
+  const push = (base: FlatLabelBase, request: LabelRequest) => {
+    bases.push(base);
+    requests.push(request);
+  };
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') {
+      const fontSize = CELL * 0.3 * (primitive.size ?? 1);
+      const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
+      const matrix = activeSceneMatrix(primitive);
+      if (matrix) {
+        // Метка с матрицей: якорь — мировой образ точки, прижатие к краям и
+        // разводка — по мировому AABB отрисованной рамки (как bounds/hit).
+        // Кегль и шаг несут вертикальный масштаб, горизонтальный — в
+        // transform; наклон глифов и отражение не переносятся.
+        const anchor = applyMatrix(matrix, primitive);
+        const bounds = primitiveWorldBounds(primitive);
+        // Прижатие считается в локальных координатах кадра (0…frameWidth),
+        // поэтому мировой AABB и якорь сдвигаются на начало кадра.
+        const placed = fitLabelAnchor(
+          {
+            x: bounds.x - minX / CELL,
+            y: bounds.y - minY / CELL,
+            w: bounds.w,
+            h: bounds.h,
+          },
+          { x: anchor.x - minX / CELL, y: anchor.y - minY / CELL },
+          frameWidth,
+          frameHeight,
+        );
+        const parts = decomposeSceneMatrix(matrix);
+        const scaleY = Math.abs(parts.scaleY);
+        const key = `label-${primitive.id}`;
+        push(
+          {
+            key,
+            kind: 'label',
+            primitiveId: primitive.id,
+            fontWeight: 700,
+            fill: SCENE_PALETTE.markerLabel,
+            opacity: primitive.opacity,
+            transform: {
+              angle: parts.angle,
+              scaleX: parts.scaleX,
+              scaleY,
+            },
+          },
+          {
+            key,
+            text: primitive.text,
+            kind: 'label',
+            priority: 2,
+            x: placed.x * CELL + minX,
+            y: placed.y * CELL + minY,
+            fontSize: roundLabelMetric(fontSize * scaleY),
+            letterSpacing: roundLabelMetric(letterSpacing * scaleY),
+            boxWidth: bounds.w * CELL,
+            boxHeight: bounds.h * CELL,
+            baseline: 'middle',
+          },
+        );
+        continue;
+      }
+      const key = `label-${primitive.id}`;
+      push(
+        {
+          key,
+          kind: 'label',
+          primitiveId: primitive.id,
+          fontWeight: 700,
+          fill: SCENE_PALETTE.markerLabel,
+          opacity: primitive.opacity,
+        },
+        {
+          key,
+          text: primitive.text,
+          kind: 'label',
+          priority: 2,
+          x:
+            minX +
+            fitLabelCenterX(
+              primitive.x * CELL - minX,
+              frameWidth,
+              primitive.text,
+              fontSize,
+              letterSpacing,
+            ),
+          y:
+            minY +
+            fitLabelCenterY(primitive.y * CELL - minY, frameHeight, fontSize),
+          fontSize,
+          letterSpacing,
+          baseline: 'middle',
+        },
+      );
+      continue;
+    }
+    if (!primitive.label) continue;
+    const bounds = primitiveBounds(primitive);
+    const key = `zone-${primitive.id}`;
+    const wallLike = primitive.role === 'wall' || primitive.role === 'door';
+    push(
+      {
+        key,
+        kind: 'zone',
+        primitiveId: primitive.id,
+        fontWeight: 600,
+        fill: SCENE_PALETTE.zoneLabel,
+      },
+      {
+        key,
+        text: primitive.label,
+        kind:
+          primitive.role === 'wall'
+            ? 'wall'
+            : primitive.role === 'door'
+              ? 'door'
+              : 'zone',
+        priority: wallLike ? 3 : 2,
+        x:
+          minX +
+          fitLabelCenterX(
+            (bounds.x + bounds.w / 2) * CELL - minX,
+            frameWidth,
+            primitive.label,
+            ZONE_LABEL_FONT,
+          ),
+        y:
+          minY +
+          fitLabelCenterY(
+            (bounds.y + bounds.h / 2) * CELL - minY,
+            frameHeight,
+            ZONE_LABEL_FONT,
+          ),
+        fontSize: ZONE_LABEL_FONT,
+        baseline: 'middle',
+      },
+    );
+  }
+  for (const token of orderedTokens) {
+    const radius = tokenRadius(token.size);
+    const cx = (token.x + token.size / 2) * CELL;
+    const cy = (token.y + token.size / 2) * CELL;
+    const key = `token-label-${token.id}`;
+    // Число строк нужно для переноса подписи над токеном у нижнего края.
+    const lineCount = wrapLabelText(
+      token.label,
+      TOKEN_LABEL_FONT,
+      0,
+      maxLabelWidth,
+      2,
+    ).lines.length;
+    push(
+      {
+        key,
+        kind: 'token',
+        token,
+        fontWeight: 600,
+        fill: SCENE_PALETTE.tokenLabel,
+        opacity: token.opacity,
+      },
+      {
+        key,
+        text: token.label,
+        kind: 'token',
+        priority: focused.has(token.id) ? 0 : 1,
+        x:
+          minX +
+          fitLabelCenterX(cx - minX, frameWidth, token.label, TOKEN_LABEL_FONT),
+        y:
+          minY +
+          tokenLabelY(
+            cy - minY,
+            radius,
+            frameHeight,
+            TOKEN_LABEL_FONT,
+            lineCount,
+          ),
+        fontSize: TOKEN_LABEL_FONT,
+        baseline: 'alphabetic',
+      },
+    );
+  }
+  const placements = layoutLabels(requests, { mode: 'flat', frame });
+  return bases.map((base, index) => ({
+    ...base,
+    placement: placements[index],
+  }));
 }
 
 export interface SceneSvgProps {
@@ -130,302 +365,6 @@ export interface SceneSvgProps {
   /** Аспект контейнера для вписывания кадра (ТВ — 4/3); без него — по контенту. */
   fitAspect?: number;
   className?: string;
-}
-
-interface FlatLabelBase {
-  candidate: LabelCandidate;
-  kind: 'label' | 'zone' | 'token';
-  primitiveId?: string;
-  token?: SceneRenderToken;
-  fontWeight: number;
-  fill: string;
-  opacity?: number;
-  /**
-   * Поворот/масштаб метки с матрицей. `scaleY` — модуль: отражение глифы не
-   * зеркалит, а skew не переносится; кегль и `letterSpacing` уже умножены на
-   * `scaleY`, горизонтальный масштаб добавляет `labelTransformValue`.
-   */
-  transform?: LabelTransformParts;
-}
-
-interface FlatLabelEntry extends FlatLabelBase {
-  placement: LabelPlacement;
-}
-
-/**
- * Все подписи плоской карты: метки, подписи зон и подписи токенов. Сначала
- * считаются базовые позиции (с прижатием к краям карты), затем общая
- * разводка по вертикали: focused-подписи важнее токенов, токены — зон.
- */
-function buildFlatLabels({
-  scene,
-  orderedTokens,
-  focusedTokenIds,
-  frame,
-}: {
-  scene: SceneRenderModel;
-  orderedTokens: SceneRenderToken[];
-  focusedTokenIds: readonly string[];
-  /**
-   * Кадр подписей в мировых пикселях. У полной сетки это `0…width/height`
-   * (прежние расчёты байт-в-байт), у авто-кадра — новый viewBox или плоский
-   * кадр контента для скоса: подписи прижимаются и разводятся внутри него, а
-   * не внутри старой сетки, иначе уехали бы за край кадра.
-   */
-  frame: OcclusionFrame;
-}): FlatLabelEntry[] {
-  const { minX, minY, maxX, maxY } = frame;
-  const frameWidth = maxX - minX;
-  const frameHeight = maxY - minY;
-  const focused = new Set(focusedTokenIds);
-  const bases: FlatLabelBase[] = [];
-  for (const primitive of scene.primitives) {
-    if (primitive.kind === 'label') {
-      const fontSize = CELL * 0.3 * (primitive.size ?? 1);
-      const letterSpacing = CELL * 0.04 * (primitive.size ?? 1);
-      const matrix = activeSceneMatrix(primitive);
-      if (matrix) {
-        // Метка с матрицей: якорь — мировой образ точки, прижатие к краям и
-        // разводка — по мировому AABB отрисованной рамки (как bounds/hit).
-        // Кегль и шаг несут вертикальный масштаб, горизонтальный — в
-        // transform; наклон глифов и отражение не переносятся.
-        const anchor = applyMatrix(matrix, primitive);
-        const bounds = primitiveWorldBounds(primitive);
-        // Прижатие считается в локальных координатах кадра (0…frameWidth),
-        // поэтому мировой AABB и якорь сдвигаются на начало кадра.
-        const placed = fitLabelAnchor(
-          {
-            x: bounds.x - minX / CELL,
-            y: bounds.y - minY / CELL,
-            w: bounds.w,
-            h: bounds.h,
-          },
-          { x: anchor.x - minX / CELL, y: anchor.y - minY / CELL },
-          frameWidth,
-          frameHeight,
-        );
-        const parts = decomposeSceneMatrix(matrix);
-        const scaleY = Math.abs(parts.scaleY);
-        bases.push({
-          candidate: {
-            key: `label-${primitive.id}`,
-            text: primitive.text,
-            x: placed.x * CELL + minX,
-            y: placed.y * CELL + minY,
-            fontSize: roundLabelMetric(fontSize * scaleY),
-            letterSpacing: roundLabelMetric(letterSpacing * scaleY),
-            boxWidth: bounds.w * CELL,
-            boxHeight: bounds.h * CELL,
-            priority: 2,
-            baseline: 'middle',
-          },
-          kind: 'label',
-          primitiveId: primitive.id,
-          fontWeight: 700,
-          fill: SCENE_PALETTE.markerLabel,
-          opacity: primitive.opacity,
-          transform: {
-            angle: parts.angle,
-            scaleX: parts.scaleX,
-            scaleY,
-          },
-        });
-        continue;
-      }
-      bases.push({
-        candidate: {
-          key: `label-${primitive.id}`,
-          text: primitive.text,
-          x:
-            minX +
-            fitLabelCenterX(
-              primitive.x * CELL - minX,
-              frameWidth,
-              primitive.text,
-              fontSize,
-              letterSpacing,
-            ),
-          y:
-            minY +
-            fitLabelCenterY(primitive.y * CELL - minY, frameHeight, fontSize),
-          fontSize,
-          letterSpacing,
-          priority: 2,
-          baseline: 'middle',
-        },
-        kind: 'label',
-        primitiveId: primitive.id,
-        fontWeight: 700,
-        fill: SCENE_PALETTE.markerLabel,
-        opacity: primitive.opacity,
-      });
-      continue;
-    }
-    if (!primitive.label) continue;
-    const bounds = primitiveBounds(primitive);
-    bases.push({
-      candidate: {
-        key: `zone-${primitive.id}`,
-        text: primitive.label,
-        x:
-          minX +
-          fitLabelCenterX(
-            (bounds.x + bounds.w / 2) * CELL - minX,
-            frameWidth,
-            primitive.label,
-            ZONE_LABEL_FONT,
-          ),
-        y:
-          minY +
-          fitLabelCenterY(
-            (bounds.y + bounds.h / 2) * CELL - minY,
-            frameHeight,
-            ZONE_LABEL_FONT,
-          ),
-        fontSize: ZONE_LABEL_FONT,
-        priority: 2,
-        baseline: 'middle',
-      },
-      kind: 'zone',
-      primitiveId: primitive.id,
-      fontWeight: 600,
-      fill: SCENE_PALETTE.zoneLabel,
-    });
-  }
-  for (const token of orderedTokens) {
-    const radius = tokenRadius(token.size);
-    const cx = (token.x + token.size / 2) * CELL;
-    const cy = (token.y + token.size / 2) * CELL;
-    bases.push({
-      candidate: {
-        key: `token-label-${token.id}`,
-        text: token.label,
-        x:
-          minX +
-          fitLabelCenterX(cx - minX, frameWidth, token.label, TOKEN_LABEL_FONT),
-        y: minY + tokenLabelY(cy - minY, radius, frameHeight, TOKEN_LABEL_FONT),
-        fontSize: TOKEN_LABEL_FONT,
-        priority: focused.has(token.id) ? 0 : 1,
-        baseline: 'alphabetic',
-      },
-      kind: 'token',
-      token,
-      fontWeight: 600,
-      fill: SCENE_PALETTE.tokenLabel,
-      opacity: token.opacity,
-    });
-  }
-  const placements = declutterLabels(
-    bases.map((base) => base.candidate),
-    { minX, minY, maxX, maxY },
-  );
-  return bases.map((base, index) => ({
-    ...base,
-    placement: placements[index],
-  }));
-}
-
-function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
-  const { placement } = entry;
-  if (entry.kind === 'token' && entry.token) {
-    const token = entry.token;
-    return (
-      <text
-        data-testid="token-label"
-        x={placement.x}
-        y={placement.y}
-        fontSize={TOKEN_LABEL_FONT}
-        fontWeight={600}
-        fill={SCENE_PALETTE.tokenLabel}
-        stroke={SCENE_PALETTE.tokenLabelHalo}
-        strokeWidth={CELL * 0.06}
-        paintOrder="stroke"
-        textAnchor="middle"
-        data-token-label-for={token.id}
-        data-label-moved={placement.moved ? 'true' : undefined}
-        opacity={entry.opacity}
-      >
-        {token.label}
-      </text>
-    );
-  }
-  const fontSize = entry.candidate.fontSize;
-  const text = entry.candidate.text;
-  if (entry.kind === 'label') {
-    const transform = entry.transform
-      ? labelTransformValue(entry.transform, placement.x, placement.y)
-      : undefined;
-    return (
-      <g data-primitive-id={entry.primitiveId} data-primitive-kind="label">
-        <text
-          x={placement.x}
-          y={placement.y}
-          fontSize={fontSize}
-          fontWeight={entry.fontWeight}
-          letterSpacing={entry.candidate.letterSpacing}
-          fill={entry.fill}
-          textAnchor="middle"
-          dominantBaseline="middle"
-          opacity={entry.opacity}
-          data-label-kind="label"
-          data-label-moved={placement.moved ? 'true' : undefined}
-          {...(transform === undefined ? {} : { transform })}
-        >
-          {text}
-        </text>
-      </g>
-    );
-  }
-  return (
-    <text
-      x={placement.x}
-      y={placement.y}
-      fontSize={fontSize}
-      fontWeight={entry.fontWeight}
-      fill={entry.fill}
-      textAnchor="middle"
-      dominantBaseline="middle"
-      data-label-kind="zone"
-      data-label-moved={placement.moved ? 'true' : undefined}
-    >
-      {text}
-    </text>
-  );
-}
-
-function FlatLabelLeader({ entry }: { entry: FlatLabelEntry }) {
-  const leader = entry.placement.leader;
-  if (!leader) return null;
-  if (entry.kind === 'token' && entry.token) {
-    return (
-      <line
-        data-testid="token-label-leader"
-        data-token-label-for={entry.token.id}
-        x1={leader.x1}
-        y1={leader.y1}
-        x2={leader.x2}
-        y2={leader.y2}
-        stroke={SCENE_PALETTE.tokenLabel}
-        strokeOpacity={0.7}
-        strokeWidth={CELL * 0.04}
-        strokeLinecap="round"
-      />
-    );
-  }
-  return (
-    <line
-      data-testid="zone-label-leader"
-      data-label-for={entry.primitiveId}
-      x1={leader.x1}
-      y1={leader.y1}
-      x2={leader.x2}
-      y2={leader.y2}
-      stroke={SCENE_PALETTE.zoneLabel}
-      strokeOpacity={0.7}
-      strokeWidth={CELL * 0.04}
-      strokeLinecap="round"
-    />
-  );
 }
 
 /**
@@ -683,13 +622,10 @@ function SceneSvgComponent({
           {flatLabels
             .filter((entry) => entry.placement.leader !== null)
             .map((entry) => (
-              <FlatLabelLeader
-                key={`leader-${entry.candidate.key}`}
-                entry={entry}
-              />
+              <FlatLabelLeader key={`leader-${entry.key}`} entry={entry} />
             ))}
           {flatLabels.map((entry) => (
-            <FlatLabel key={entry.candidate.key} entry={entry} />
+            <FlatLabel key={entry.key} entry={entry} />
           ))}
         </g>
         {(selectedTokenIds ?? []).map((tokenId) => {

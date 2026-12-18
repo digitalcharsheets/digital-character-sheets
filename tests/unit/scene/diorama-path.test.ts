@@ -105,15 +105,16 @@ describe('диорама: геометрия кривых', () => {
 
   it('замкнутая wall-кривая экструдируется как контур, открытая — как ломаная', () => {
     const walls = wallObjects(model());
-    // Замкнутая C-кривая: 48 сэмплов → 48 призм рёбер и 48 кубов вершин.
+    // Замкнутая C-кривая: LOD-уплотнение даёт 58 сэмплов → 58 призм рёбер и
+    // 58 кубов вершин (до LOD было 48 при фиксированной стрелке 0.01 клетки).
     expect(
       walls.filter((wall) => wall.id.startsWith(`${CLOSED_WALL.id}:`)),
-    ).toHaveLength(48);
+    ).toHaveLength(58);
     expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s0`)).toBe(true);
-    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s47`)).toBe(
+    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s57`)).toBe(
       true,
     );
-    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s48`)).toBe(
+    expect(walls.some((wall) => wall.id === `${CLOSED_WALL.id}:s58`)).toBe(
       false,
     );
     // Открытая прямая: 2 сэмпла → 1 ребро и 2 куба.

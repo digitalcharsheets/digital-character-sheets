@@ -14,19 +14,20 @@ import {
   type SceneContentBounds,
   type SceneFitOptions,
 } from './fit-view';
-import type { ScenePrimitive } from './model';
 import {
-  declutterLabels,
-  type LabelCandidate,
-  type OcclusionFrame,
-} from './occlusion-labels';
+  DIORAMA_LABEL_MAX_WIDTH,
+  LABEL_LINE_HEIGHT_RATIO,
+  LABEL_TEXT_PAD,
+  layoutLabels,
+  wrapLabelForKind,
+  type LabelBox,
+  type LabelFrame,
+  type LabelRequest,
+} from './label-layout';
+import type { ScenePrimitive } from './model';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_PALETTE } from './palette';
-import {
-  estimateLabelWidth,
-  type SceneRenderModel,
-  type SceneRenderToken,
-} from './render-model';
+import type { SceneRenderModel, SceneRenderToken } from './render-model';
 import { strokeContentPad } from './surface-style';
 import { applyMatrix, decomposeSceneMatrix } from './transform';
 import { activeSceneMatrix } from './world-geometry';
@@ -67,8 +68,6 @@ const TOKEN_LABEL_FONT = DIORAMA_CELL_PX * 0.42;
 const LABEL_FONT = DIORAMA_CELL_PX * 0.3;
 const ZONE_LABEL_FONT = DIORAMA_CELL_PX * 0.26;
 const LABEL_LETTER_SPACING = DIORAMA_CELL_PX * 0.04;
-/** Запас на обводку/сглаживание вокруг оценённой ширины текста. */
-const LABEL_TEXT_PAD = DIORAMA_CELL_PX * 0.1;
 
 /** Сетка пола в изометрии: все линии от края до края, один path. */
 export function dioramaGridPath(cols: number, rows: number): string {
@@ -209,24 +208,56 @@ function addPoint(bounds: Bounds, point: DioramaPoint): void {
   bounds.maxY = Math.max(bounds.maxY, point.y);
 }
 
+/** Блок подписи после переноса/усечения: ширина строки и высота строк. */
+interface DioramaTextBlock {
+  width: number;
+  height: number;
+}
+
+/**
+ * Рамка подписи для кадра: тот же перенос/лимит строк, что у раскладки, на
+ * базовом кегле (без уменьшения). Если раскладка потом уменьшит кегль, её
+ * блок будет не больше посчитанного — кадр остаётся консервативным.
+ */
+function dioramaLabelBlock(
+  text: string,
+  fontSize: number,
+  letterSpacing: number,
+  kind: 'label' | 'zone' | 'token',
+): DioramaTextBlock {
+  const wrapped = wrapLabelForKind(
+    text,
+    fontSize,
+    letterSpacing,
+    DIORAMA_LABEL_MAX_WIDTH,
+    kind,
+  );
+  return {
+    width: wrapped.width,
+    height: wrapped.lines.length * fontSize * LABEL_LINE_HEIGHT_RATIO,
+  };
+}
+
 function addTextBox(
   bounds: Bounds,
   anchor: DioramaPoint,
-  textWidth: number,
+  block: DioramaTextBlock,
 ): void {
-  // По вертикали остаётся прежний запас LABEL_MARGIN (кегль до 36 px в него
-  // помещается), по горизонтали он расширяется до половины оценённой ширины
-  // текста: длинная подпись у края иначе обрезается viewBox'ом. Именно две
-  // угловые точки: изменять общий bounds на ±margin на каждой подписи нельзя
-  // — поля складывались бы и кадр распухал от числа меток.
-  const halfWidth = Math.max(LABEL_MARGIN, textWidth / 2 + LABEL_TEXT_PAD);
+  // По вертикали остаётся прежний запас LABEL_MARGIN (одна строка до 36 px в
+  // него помещается), по горизонтали он расширяется до половины ширины
+  // строки, а по вертикали — до половины блока строк: длинная подпись у края
+  // иначе обрезается viewBox'ом. Именно две угловые точки: изменять общий
+  // bounds на ±margin на каждой подписи нельзя — поля складывались бы и кадр
+  // распухал от числа меток.
+  const halfWidth = Math.max(LABEL_MARGIN, block.width / 2 + LABEL_TEXT_PAD);
+  const halfHeight = Math.max(LABEL_MARGIN, block.height / 2 + LABEL_TEXT_PAD);
   addPoint(bounds, {
     x: anchor.x - halfWidth,
-    y: anchor.y - LABEL_MARGIN,
+    y: anchor.y - halfHeight,
   });
   addPoint(bounds, {
     x: anchor.x + halfWidth,
-    y: anchor.y + LABEL_MARGIN,
+    y: anchor.y + halfHeight,
   });
 }
 
@@ -270,7 +301,7 @@ function addObjectBounds(bounds: Bounds, object: DioramaObject): void {
   addTextBox(
     bounds,
     { x: label.x, y: label.y },
-    estimateLabelWidth(object.token.label, label.fontSize),
+    dioramaLabelBlock(object.token.label, label.fontSize, 0, 'token'),
   );
 }
 
@@ -306,7 +337,12 @@ function fullDioramaViewBox(scene: SceneRenderModel): string {
     addTextBox(
       bounds,
       { x: label.x, y: label.y },
-      estimateLabelWidth(label.text, label.fontSize, label.letterSpacing ?? 0),
+      dioramaLabelBlock(
+        label.text,
+        label.fontSize,
+        label.letterSpacing ?? 0,
+        label.kind === 'label' ? 'label' : 'zone',
+      ),
     );
   }
   const round = (value: number) => Math.round(value * 100) / 100;
@@ -413,6 +449,8 @@ export interface DioramaLabel {
   /** У подписи токена наследует `token.opacity`; у зон/меток — всегда число. */
   opacity: number | undefined;
   kind: 'label' | 'zone' | 'token';
+  /** Приоритет разводки: 2 — зона/метка, 3 — стена/дверь (у токенов 0/1). */
+  priority: number;
 }
 
 export interface DioramaLabelLeader {
@@ -422,12 +460,24 @@ export interface DioramaLabelLeader {
   y2: number;
 }
 
-/** Подпись после разводки: сдвиг по вертикали и выноска к исходному якорю. */
+/**
+ * Подпись после разводки: сдвиг, выноска к исходному якорю, перенесённые
+ * строки, итоговый кегль (в диораме мог уменьшиться), флаги усечения и
+ * `unplaced` (места в кадре не нашлось — подпись осталась на якоре).
+ */
 export interface DioramaPlacedLabel extends DioramaLabel {
   tokenId?: string;
   moved: boolean;
   from: DioramaPoint;
   leader: DioramaLabelLeader | null;
+  lines: string[];
+  displayText: string;
+  fullText: string;
+  truncated: boolean;
+  unplaced: boolean;
+  lineHeight: number;
+  /** Итоговая рамка подписи в пикселях кадра (для проверок наложений). */
+  box: LabelBox;
 }
 
 /**
@@ -461,6 +511,7 @@ export function dioramaLabels(scene: SceneRenderModel): DioramaLabel[] {
         fill: SCENE_PALETTE.markerLabel,
         opacity: primitive.opacity,
         kind: 'label',
+        priority: 2,
       });
       continue;
     }
@@ -477,6 +528,9 @@ export function dioramaLabels(scene: SceneRenderModel): DioramaLabel[] {
       fill: SCENE_PALETTE.zoneLabel,
       opacity: 1,
       kind: 'zone',
+      // Подписи стен и дверей уступают зонам и меткам: при равном приоритете
+      // порядок сцены сохраняется.
+      priority: primitive.role === 'wall' || primitive.role === 'door' ? 3 : 2,
     });
   }
   return labels;
@@ -553,7 +607,12 @@ export function dioramaContentBounds(
     addTextBox(
       staticBounds,
       { x: label.x, y: label.y },
-      estimateLabelWidth(label.text, label.fontSize, label.letterSpacing ?? 0),
+      dioramaLabelBlock(
+        label.text,
+        label.fontSize,
+        label.letterSpacing ?? 0,
+        label.kind === 'label' ? 'label' : 'zone',
+      ),
     );
   }
   return {
@@ -575,7 +634,7 @@ export function dioramaLabelLayout(
   objects: readonly DioramaObject[],
   options: {
     focusedTokenIds?: readonly string[] | null;
-    frame?: OcclusionFrame | null;
+    frame?: LabelFrame | null;
   } = {},
 ): DioramaPlacedLabel[] {
   const focused = new Set(options.focusedTokenIds ?? []);
@@ -585,7 +644,7 @@ export function dioramaLabelLayout(
     priority: number;
   }> = [];
   for (const label of dioramaLabels(scene)) {
-    sources.push({ base: label, priority: 2 });
+    sources.push({ base: label, priority: label.priority });
   }
   for (const object of objects) {
     if (object.kind !== 'token') continue;
@@ -600,34 +659,56 @@ export function dioramaLabelLayout(
         fill: SCENE_PALETTE.tokenLabel,
         opacity: object.token.opacity,
         kind: 'token',
+        priority: focused.has(object.id) ? 0 : 1,
       },
       tokenId: object.id,
       priority: focused.has(object.id) ? 0 : 1,
     });
   }
-  const candidates: LabelCandidate[] = sources.map((source) => ({
+  const requests: LabelRequest[] = sources.map((source) => ({
     key: source.base.key,
     text: source.base.text,
+    kind:
+      source.base.kind === 'token'
+        ? 'token'
+        : source.base.kind === 'label'
+          ? 'label'
+          : 'zone',
+    priority: source.priority,
     x: source.base.x,
     y: source.base.y,
     fontSize: source.base.fontSize,
     ...(source.base.letterSpacing === undefined
       ? {}
       : { letterSpacing: source.base.letterSpacing }),
-    priority: source.priority,
-    baseline: 'middle',
+    // Подписи стендиков рисуются с базовой линией (как и раньше), зоны и
+    // метки — с `dominantBaseline="middle"`; рамка разводки должна совпадать
+    // с тем, как строка реально стоит относительно якоря.
+    baseline: source.base.kind === 'token' ? 'alphabetic' : 'middle',
   }));
-  const placements = declutterLabels(candidates, options.frame ?? null);
+  const placements = layoutLabels(requests, {
+    mode: 'diorama',
+    frame: options.frame ?? null,
+  });
   return sources.map((source, index) => {
     const placement = placements[index];
     return {
       ...source.base,
+      // Кегль мог уменьшиться в диораме: рендер и выноска используют итоговый.
+      fontSize: placement.fontSize,
       x: placement.x,
       y: placement.y,
       ...(source.tokenId === undefined ? {} : { tokenId: source.tokenId }),
       moved: placement.moved,
       from: placement.from,
       leader: placement.leader,
+      lines: [...placement.lines],
+      displayText: placement.displayText,
+      fullText: placement.fullText,
+      truncated: placement.truncated,
+      unplaced: placement.unplaced,
+      lineHeight: placement.lineHeight,
+      box: placement.box,
     };
   });
 }

@@ -2,6 +2,12 @@ import { dioramaCurveContours, dioramaWorldContours } from './diorama-curves';
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
 import { SCENE_CELL_PX } from './palette';
 import type { SceneRenderModel } from './render-model';
+import {
+  countWallEllipses,
+  DIORAMA_LOD,
+  ellipseStepsForProfile,
+  wallEllipseStepCap,
+} from './scene-lod';
 import { wallDashArray, wallWidthCells } from './surface-style';
 
 /**
@@ -16,12 +22,13 @@ import { wallDashArray, wallWidthCells } from './surface-style';
  * стеной той же толщины и высоты. `dash: true` даёт пунктир по видимым
  * кромкам граней (`DioramaWallDash`), шаг — тот же, что у плоской стены;
  * без `dash` объекты стен и их разметка прежние. Старые фигуры без матрицы
- * сохраняют прежние обходы (`ELLIPSE_STEPS = 48`, точки
- * `polygon`/`polyline`): identity-сцена обязана остаться пиксельно прежней.
+ * сохраняют прежние обходы (точки `polygon`/`polyline`), но число сегментов
+ * эллипса теперь адаптивное: `ellipseStepsForProfile` считает его от
+ * экранного радиуса и допуска силуэта 0.35 px (`scene-lod.ts`). Пол и стена
+ * делят одну оценку, у стены свой потолок (каждый шаг — призма и куб) и
+ * общий потолок на сцену (`wallEllipseStepCap`).
  */
 export const DIORAMA_CELL_PX = SCENE_CELL_PX;
-/** Сегментов эллипса: одна аппроксимация для пола и объёмной стены. */
-const ELLIPSE_STEPS = 48;
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = 0.5;
 /** Высота стен в v1 — одна клетка (D15). */
@@ -74,7 +81,10 @@ function ellipseContour(
  * Кривые v7 идут по сэмплам ядра: изометрия линейна, но экструзия строит
  * призмы по рёбрам контура, а не по контрольным точкам.
  */
-function localShapeContour(primitive: SceneShapePrimitive): ScenePoint[] {
+function localShapeContour(
+  primitive: SceneShapePrimitive,
+  ellipseMaxSteps?: number,
+): ScenePoint[] {
   switch (primitive.kind) {
     case 'rect':
       return [
@@ -89,7 +99,13 @@ function localShapeContour(primitive: SceneShapePrimitive): ScenePoint[] {
         primitive.cy,
         primitive.rx,
         primitive.ry,
-        ELLIPSE_STEPS,
+        ellipseStepsForProfile(primitive.rx, primitive.ry, {
+          profile: DIORAMA_LOD,
+          wall: primitive.role === 'wall',
+          ...(ellipseMaxSteps === undefined
+            ? {}
+            : { maxSteps: ellipseMaxSteps }),
+        }),
       );
     case 'polygon':
     case 'polyline':
@@ -271,7 +287,10 @@ function wallSegmentPrefix(
  * «Вычесть» оставлял бы внутреннюю границу без стены. При матрице контуры
  * мировые: призма строится по образу ребра, толщина остаётся прежней.
  */
-function wallContours(primitive: SceneShapePrimitive): WallContour[] {
+function wallContours(
+  primitive: SceneShapePrimitive,
+  options: { ellipseMaxSteps?: number } = {},
+): WallContour[] {
   const world = dioramaWorldContours(primitive);
   if (world) {
     return world.map((contour, index) => ({
@@ -303,7 +322,11 @@ function wallContours(primitive: SceneShapePrimitive): WallContour[] {
     ];
   }
   return [
-    { points: localShapeContour(primitive), closed: true, segmentPrefix: 's' },
+    {
+      points: localShapeContour(primitive, options.ellipseMaxSteps),
+      closed: true,
+      segmentPrefix: 's',
+    },
   ];
 }
 
@@ -319,6 +342,11 @@ function wallContours(primitive: SceneShapePrimitive): WallContour[] {
 function wallBoxes(scene: SceneRenderModel): WallBox[] {
   const boxes: WallBox[] = [];
   const cubes = new Map<string, WallCube>();
+  // Общий потолок шагов стен-эллипсов на сцену: от числа таких фигур, а не от
+  // порядка вызовов, поэтому `dioramaObjects` и bounds считают одинаково.
+  const ellipseMaxSteps = wallEllipseStepCap(
+    countWallEllipses(scene.primitives),
+  );
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
     const width = wallWidthCells(primitive);
@@ -326,7 +354,7 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
     // `dashSpacing` действует только вместе с `dash`; иначе стена сплошная.
     const dash = primitive.dash === true;
     const dashSpacing = dash ? primitive.dashSpacing : undefined;
-    for (const contour of wallContours(primitive)) {
+    for (const contour of wallContours(primitive, { ellipseMaxSteps })) {
       const { points, closed, segmentPrefix } = contour;
       for (const point of points) {
         addWallCube(cubes, point.x, point.y, width, opacity, dash, dashSpacing);

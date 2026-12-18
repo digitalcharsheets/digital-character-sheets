@@ -25,40 +25,42 @@ import {
  */
 
 describe('диорама: arc', () => {
-  it('открытая дуга — 21 сэмпл по углу, замкнутая — кольцо', () => {
+  it('открытая дуга — 24 сэмпла по углу (LOD 0.35 px), замкнутая — кольцо', () => {
     const open = dioramaPrimitiveContours(ARC_OPEN_WALL);
     expect(open).toHaveLength(1);
     expect(open[0].closed).toBe(false);
-    expect(open[0].points).toHaveLength(21);
+    // Было 21 при фиксированной стрелке 0.01 клетки; LOD-допуск 0.35 px с
+    // поправкой на изометрию даёт 23 звена (24 сэмпла) — силуэт ≤ 0.35 px.
+    expect(open[0].points).toHaveLength(24);
     expect(open[0].points[0].x).toBeCloseTo(isoProject(11, 8).x, 9);
-    expect(open[0].points[20].x).toBeCloseTo(isoProject(5, 8).x, 9);
+    expect(open[0].points[23].x).toBeCloseTo(isoProject(5, 8).x, 9);
     const closed = dioramaPrimitiveContours(ARC_CLOSED_FLOOR);
     expect(closed[0].closed).toBe(true);
-    expect(closed[0].points).toHaveLength(21);
+    expect(closed[0].points).toHaveLength(24);
   });
 
-  it('arc-стена: открытая — 20 рёбер, замкнутая — 21 ребро с хордой', () => {
+  it('arc-стена: открытая — 23 ребра, замкнутая — 24 ребра с хордой', () => {
     const open = wallObjectsOf(modelFor([ARC_OPEN_WALL]));
     const openEdges = open.filter((wall) =>
       wall.id.startsWith(`${ARC_OPEN_WALL.id}:`),
     );
-    // 21 сэмпл открытой дуги → 20 рёбер (хорды нет) + 21 куб.
-    expect(openEdges).toHaveLength(20);
+    // 24 сэмпла открытой дуги → 23 ребра (хорды нет) + 24 куба.
+    expect(openEdges).toHaveLength(23);
     expect(
-      openEdges.some((wall) => wall.id === `${ARC_OPEN_WALL.id}:s19`),
+      openEdges.some((wall) => wall.id === `${ARC_OPEN_WALL.id}:s22`),
     ).toBe(true);
     expect(
-      openEdges.some((wall) => wall.id === `${ARC_OPEN_WALL.id}:s20`),
+      openEdges.some((wall) => wall.id === `${ARC_OPEN_WALL.id}:s23`),
     ).toBe(false);
 
     const closed = wallObjectsOf(modelFor([ARC_CLOSED_WALL]));
     const closedEdges = closed.filter((wall) =>
       wall.id.startsWith(`${ARC_CLOSED_WALL.id}:`),
     );
-    // Замкнутая дуга: 21 ребро, последнее — хорда из конца дуги в начало.
-    expect(closedEdges).toHaveLength(21);
+    // Замкнутая дуга: 24 ребра, последнее — хорда из конца дуги в начало.
+    expect(closedEdges).toHaveLength(24);
     expect(
-      closedEdges.some((wall) => wall.id === `${ARC_CLOSED_WALL.id}:s20`),
+      closedEdges.some((wall) => wall.id === `${ARC_CLOSED_WALL.id}:s23`),
     ).toBe(true);
   });
 
@@ -118,7 +120,8 @@ describe('диорама: path с несколькими контурами и A
     // Сэмплы дуги (2;2)→(8;2) радиусом 3 лежат на окружности центра (5;2).
     const [contour] = dioramaPrimitiveContours(ARC_IN_PATH);
     expect(contour.closed).toBe(true);
-    expect(contour.points).toHaveLength(21);
+    // LOD-уплотнение дуги: 24 сэмпла (23 звена) вместо прежних 21.
+    expect(contour.points).toHaveLength(24);
     for (const sample of contour.points) {
       // Обратная изометрия: x=(wx−wy)·cos30·40, y=(wx+wy)·0.5·40.
       const sum = sample.y / (0.5 * 40);

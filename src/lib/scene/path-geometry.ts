@@ -1,6 +1,7 @@
 import { distanceToSegment } from './geometry';
 import type { ScenePathPrimitive, ScenePoint } from './model';
 import {
+  flattenContour,
   pathPrimitiveToSvgD,
   pointInRegion,
   segmentPointAt,
@@ -10,6 +11,7 @@ import {
   type CurveContour,
   type CurveSegment,
 } from './ops/curve';
+import { hitFlattenToleranceCells } from './scene-lod';
 
 /**
  * ─── LANDMARK: PATH GEOMETRY ──────────────────────────────────────────────
@@ -17,10 +19,12 @@ import {
  * hit-test строятся из одних и тех же мировых сегментов ядра (`toCurveContours`),
  * поэтому картинка, попадание курсора и булевы операции не расходятся.
  *
- * - сэмплы: `L` — концы, `C` — `samplesPerSegment` равных шагов по параметру
- *   (та же форма, что у Catmull-Rom-кривой «Кривой»), `A` — адаптивно по
- *   углу с контролем стрелки и не меньше `samplesPerSegment` шагов; замкнутое
- *   кольцо возвращается без дубля первой точки;
+ * - сэмплы по умолчанию — LOD-уплотнение ядра (`flattenContour`) с допуском
+ *   `hitFlattenToleranceCells()` (0.35 px): `L` — концы, `A`/`C` — адаптивно
+ *   по стрелке/плоскостности, поэтому прямая кубика не платит восемью
+ *   шагами; замкнутое кольцо возвращается без дубля первой точки; явный
+ *   `samplesPerSegment` включает прежний равномерный режим (`C` — ровно N
+ *   шагов, `A` — не меньше N, как у кривой «Кривой»);
  * - `pathToSvgD` — `M/L/C/A` + `Z` из `ops/curve/svg.ts`;
  * - `pathContainsPoint` — заливка evenodd по замкнутым контурам (ядро,
  *   `pointInRegion`) плюс допуск у контура; у открытых линий к допуску
@@ -153,11 +157,21 @@ interface SampledContour {
   closed: boolean;
 }
 
+/**
+ * Сэмплы контуров: без `samplesPerSegment` — адаптивное LOD-уплотнение ядра
+ * (допуск в клетках из `hitFlattenToleranceCells`), с явным числом — прежний
+ * равномерный обход (совместимость с `pathToPolyline(path, 8)` и миграцией).
+ */
 function samplePath(
   primitive: ScenePathPrimitive,
-  samplesPerSegment: number,
+  samplesPerSegment?: number,
 ): SampledContour[] {
-  const steps = normalizeSampleCount(samplesPerSegment);
+  const explicitSteps =
+    samplesPerSegment === undefined
+      ? undefined
+      : normalizeSampleCount(samplesPerSegment);
+  const lodTolerance =
+    explicitSteps === undefined ? hitFlattenToleranceCells() : 0;
   const contours = toCurveContours(primitive);
   const result: SampledContour[] = [];
   for (let index = 0; index < contours.length; index += 1) {
@@ -172,7 +186,10 @@ function samplePath(
       continue;
     }
     result.push({
-      points: sampleContour(contour, steps),
+      points:
+        explicitSteps === undefined
+          ? flattenContour(contour, lodTolerance)
+          : sampleContour(contour, explicitSteps),
       closed: contour.closed,
     });
   }
@@ -183,10 +200,12 @@ function samplePath(
  * Сэмплы контуров v7-`path`: по массиву на контур; замкнутое кольцо — без
  * дубля первой точки, открытый контур — `[start … end]`. Контур без
  * сегментов даёт одну стартовую точку, пустой `path` — пустой массив.
+ * Без `samplesPerSegment` — LOD-уплотнение (0.35 px), с явным числом —
+ * прежний равномерный обход (`C` — ровно N шагов).
  */
 export function pathToContours(
   primitive: ScenePathPrimitive,
-  samplesPerSegment: number = PATH_SAMPLES_PER_SEGMENT,
+  samplesPerSegment?: number,
 ): ScenePoint[][] {
   return samplePath(primitive, samplesPerSegment).map(
     (contour) => contour.points,
@@ -200,7 +219,7 @@ export function pathToContours(
  */
 export function pathToPolyline(
   primitive: ScenePathPrimitive,
-  samplesPerSegment: number = PATH_SAMPLES_PER_SEGMENT,
+  samplesPerSegment?: number,
 ): ScenePoint[] {
   return pathToContours(primitive, samplesPerSegment).flat();
 }
@@ -227,7 +246,9 @@ export function pathContainsPoint(
   point: ScenePoint,
   tolerance = 0.25,
 ): boolean {
-  const contours = samplePath(primitive, PATH_SAMPLES_PER_SEGMENT);
+  // Хит-тест — по тем же LOD-сэмплам с допуском 0.35 px: стрелка много
+  // меньше допуска выбора (0.25 клетки = 10 px), а обход кривых короче.
+  const contours = samplePath(primitive);
   if (contours.every((contour) => contour.points.length < 2)) return false;
   const region = toCurveRegion(primitive);
   if (region && pointInRegion(point, region)) return true;

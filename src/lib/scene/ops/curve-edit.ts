@@ -8,6 +8,7 @@ import type {
   ScenePoint,
 } from '../model';
 import { PATH_DEFAULT_WIDTH } from '../path-geometry';
+import { hitFlattenToleranceCells } from '../scene-lod';
 import {
   curveBoundsOfSegments,
   flattenContour,
@@ -42,8 +43,12 @@ export interface PlaneBounds {
 }
 
 const DEG_TO_RAD = Math.PI / 180;
-/** Допуск уплотнения для hit-test: 1e-3 клетки заметно меньше допуска выбора. */
-const HIT_FLATTEN_TOLERANCE = 1e-3;
+/**
+ * Допуск уплотнения для hit-test — LOD-допуск 0.35 px (0.00875 клетки): он
+ * на два порядка меньше допуска выбора (0.25 клетки = 10 px), но не гоняет
+ * ядро по тысячам звеньев на длинных кривых.
+ */
+const HIT_FLATTEN_TOLERANCE = hitFlattenToleranceCells();
 /** Запас для контрольных точек `C`: как в валидации, 2·max(cols, rows). */
 const C_CONTROL_MARGIN_FACTOR = 2;
 

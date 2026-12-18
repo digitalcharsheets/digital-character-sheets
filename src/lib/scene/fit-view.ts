@@ -1,6 +1,6 @@
+import { LABEL_EDGE_PAD } from './label-layout';
 import type { ScenePrimitive, SceneShapePrimitive } from './model';
 import { OCCLUSION } from './occlusion';
-import { LABEL_EDGE_PAD } from './occlusion-labels';
 import { primitiveBounds } from './ops/edit';
 import { SCENE_CELL_PX } from './palette';
 import {

@@ -6,6 +6,7 @@ import type {
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
+import { knifeTargetEllipseSteps } from '../scene-lod';
 import { parseSceneValue } from '../validation';
 import { activeSceneMatrix, toWorldContours } from '../world-geometry';
 import {
@@ -268,7 +269,15 @@ export function closedPrimitiveIdsCrossedBySegment(
       continue;
     }
     if (!isClosedPrimitive(source)) continue;
-    const polygon = primitivePolygon(source);
+    // Только выбор цели: эллипс проверяется адаптивным N-угольником
+    // (0.5 px, ≤32 сегментов), тогда как разрез и CSG остаются на точной
+    // геометрии/прежнем 32-угольнике.
+    const polygon = primitivePolygon(
+      source,
+      source.kind === 'ellipse'
+        ? { ellipseSegments: knifeTargetEllipseSteps(source.rx, source.ry) }
+        : undefined,
+    );
     if (!polygon) continue;
     const outer = outerPoints(polygon);
     if (outer.length < 3) continue;

@@ -41,3 +41,6 @@ export * from './ops/boolean';
 export * from './ops/csg';
 export * from './ops/selection';
 export * from './validation';
+export * from './curve-sampling';
+export * from './scene-lod';
+export * from './label-layout';

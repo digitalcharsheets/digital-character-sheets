@@ -4,6 +4,7 @@ import {
   toCurveContours,
   type CurveContour,
 } from './ops/curve';
+import { dioramaCurveToleranceCells } from './scene-lod';
 import { activeSceneMatrix, toWorldContours } from './world-geometry';
 
 /**
@@ -12,8 +13,9 @@ import { activeSceneMatrix, toWorldContours } from './world-geometry';
  * Изометрия линейна, а экструзия стен строит призмы по рёбрам контура,
  * поэтому кривую надо уплотнить в ломаную: `L` — напрямую, `C` — адаптивно
  * по плоскостности, `A` — по углу с контролем стрелки (`flattenContour`
- * ядра). Допуск здесь грубее, чем у hit-test/булевых операций: стрелка
- * 0.01 клетки незаметна на стене высотой в клетку и не плодит тысячи призм.
+ * ядра). Допуск — из LOD-профиля диорамы: стрелка силуэта 0.35 px с
+ * поправкой на растяжение изометрии; в клетках это `dioramaCurveToleranceCells`.
+ * Прежний фиксированный 0.01 клетки давал до 0.49 px на длинной оси кадра.
  *
  * При матрице контур берётся из мирового слоя (`toWorldContours`) и
  * уплотняется уже в мировых координатах: стрелка не растёт вместе с
@@ -26,8 +28,8 @@ import { activeSceneMatrix, toWorldContours } from './world-geometry';
  * контуры, проекцию и экструзию делает `diorama-world.ts`.
  */
 
-/** Стрелка хорды при уплотнении кривых диорамы, клетки. */
-export const DIORAMA_CURVE_TOLERANCE = 0.01;
+/** Стрелка хорды при уплотнении кривых диорамы, клетки (экранный допуск / изометрия). */
+export const DIORAMA_CURVE_TOLERANCE = dioramaCurveToleranceCells();
 
 export interface DioramaWorldContour {
   points: ScenePoint[];

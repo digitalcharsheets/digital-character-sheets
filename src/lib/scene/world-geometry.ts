@@ -31,6 +31,7 @@ import {
   type PlaneBounds,
 } from './ops/curve-edit';
 import { PATH_DEFAULT_WIDTH } from './path-geometry';
+import { hitFlattenToleranceCells } from './scene-lod';
 import {
   applyMatrix,
   decomposeSceneMatrix,
@@ -65,8 +66,8 @@ import {
  */
 
 const FULL_TURN_DEGREES = 360;
-/** Шаг уплотнения для hit-test: заметно меньше допуска выбора. */
-const HIT_FLATTEN_TOLERANCE = 1e-3;
+/** Шаг уплотнения для hit-test — LOD-допуск 0.35 px (см. `scene-lod.ts`). */
+const HIT_FLATTEN_TOLERANCE = hitFlattenToleranceCells();
 
 function toDegrees(radians: number): number {
   return (radians * 180) / Math.PI;

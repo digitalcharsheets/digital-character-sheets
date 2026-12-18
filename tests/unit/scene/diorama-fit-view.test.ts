@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DIORAMA_LABEL_MAX_WIDTH,
   dioramaContentBounds,
   dioramaLabels,
   dioramaObjects,
   dioramaViewBox,
-  estimateLabelWidth,
   fitViewBox,
   toRenderModelFromRecord,
   unionFitBounds,
+  wrapLabelForKind,
   type ScenePrimitive,
   type SceneRenderModel,
 } from '@/lib/scene';
@@ -142,7 +143,7 @@ describe('dioramaContentBounds: статика и динамика раздел�
     });
   });
 
-  it('длинная подпись зоны расширяет статику по estimateLabelWidth', () => {
+  it('длинная подпись зоны входит в статику по реальному переносу строк', () => {
     const floor: ScenePrimitive = {
       id: 'sp_floor',
       kind: 'rect',
@@ -160,10 +161,18 @@ describe('dioramaContentBounds: статика и динамика раздел�
     const longBounds = dioramaContentBounds(long).static!;
     // Якорь зоны — центр AABB фигуры (4; 3.5) клеток в изометрии.
     const centerX = (4 - 3.5) * 40 * Math.cos(Math.PI / 6);
-    const halfWidth = Math.max(
-      40 * 0.9,
-      estimateLabelWidth(longText, 40 * 0.26) / 2 + 40 * 0.1,
+    // Кадр считается по блоку после переноса (2 строки, ширина ≤ 9 клеток),
+    // а не по однолинейной оценке: 80-символьное имя не растягивает viewBox.
+    const block = wrapLabelForKind(
+      longText,
+      40 * 0.26,
+      0,
+      DIORAMA_LABEL_MAX_WIDTH,
+      'zone',
     );
+    expect(block.lines.length).toBe(2);
+    expect(block.truncated).toBe(false);
+    const halfWidth = Math.max(40 * 0.9, block.width / 2 + 40 * 0.1);
     expect(longBounds.minX).toBeCloseTo(centerX - halfWidth, 2);
     expect(longBounds.maxX).toBeCloseTo(centerX + halfWidth, 2);
     expect(longBounds.minX).toBeLessThan(shortBounds.minX - 50);
