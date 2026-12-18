@@ -6,6 +6,7 @@ import { parseSceneValue } from '@/lib/scene';
 
 import {
   BASELINE_SCENE_ID,
+  makeSceneV7,
   makeSceneV8,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -22,16 +23,16 @@ import {
   setupSceneMigrationHarness,
 } from '@tests/support/data-upgrade-harness';
 import {
+  expectSceneMigratedHeader,
   expectSceneRefused,
   scenePortal,
   sceneWithV8Primitives,
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v8 — целевая: no-op с валидацией v7-геометрии и `matrix` по §5.8
- * (6 конечных чисел, |det| >= 1e-6, σ 0.01…100, |e|,|f| <= 10000, округление
- * 1e-6, identity принимается, det < 0 допустим). Мировые границы — этап 2,
- * здесь не проверяются. `matrix` на сцене/токенах/порталах — ошибка.
+ * Сцена v8 — целевая: no-op с валидацией `matrix` (§5.8), мировых границ
+ * холста (AABB фигуры, у метки — якорь, допуск 1e-4) и v7-геометрии;
+ * v7→v8 мировыми границами не затронут — у v7 матрицы нет.
  */
 
 const harness = setupSceneMigrationHarness();
@@ -62,15 +63,17 @@ function matrixScene(
   return { ...sceneWithV8Primitives(primitives), ...overrides };
 }
 
+// Все матрицы подобраны так, что мировой образ лежит в холсте 24×16:
+// rect 1..5 × 1..5, исключение — метка в (0, 0) с σ1 = 100 (якорь в холсте).
 const ALL_KINDS_WITH_MATRIX: Array<Record<string, unknown>> = [
-  rectWith([0, 1, -1, 0, 12.5, -1.5], { id: 'sp_0000000011' }),
+  rectWith([0, 1, -1, 0, 15, 1], { id: 'sp_0000000011' }),
   rectWith([1, 0, 0, 1, 0, 0], { id: 'sp_0000000012' }),
-  rectWith([6e-17, 1, -1, 6e-17, 12.5, -1.5], { id: 'sp_0000000013' }),
+  rectWith([6e-17, 1, -1, 6e-17, 15, 1], { id: 'sp_0000000013' }),
   rectWith([0.01, 0, 0, 1, 0, 0], { id: 'sp_0000000014' }),
-  rectWith([100, 0, 0, 1, 0, 0], { id: 'sp_0000000015' }),
-  rectWith([-1, 0, 0, 1, 0, 0], { id: 'sp_0000000016' }),
+  rectWith([2, 0, 0, 0.5, 0, 2], { id: 'sp_0000000015' }),
+  rectWith([0, 1, 1, 0, 0, 0], { id: 'sp_0000000016' }),
   rectWith([1.0000004, 0, 0, 1, 0, 0], { id: 'sp_0000000017' }),
-  rectWith([1, 0, 0, 1, 10000, -10000], { id: 'sp_0000000018' }),
+  rectWith([1, 0, 0, 1, 2, 2], { id: 'sp_0000000018' }),
   {
     id: 'sp_0000000019',
     kind: 'ellipse',
@@ -145,16 +148,22 @@ const ALL_KINDS_WITH_MATRIX: Array<Record<string, unknown>> = [
     text: 'Метка',
     matrix: [0, 1, -1, 0, 8, 8],
   },
+  {
+    id: 'sp_0000000025',
+    kind: 'label',
+    opacity: 1,
+    x: 0,
+    y: 0,
+    text: 'Предел',
+    matrix: [100, 0, 0, 1, 0, 0],
+  },
 ];
 
-describe('сцена v8 — целевая: no-op с валидацией matrix', () => {
+describe('сцена v8 — целевая: no-op с валидацией matrix и мировых границ', () => {
   it('matrix на всех видах фигур и label: dry-run и apply — no-op, файлы не меняются', () => {
     seedLocatedSceneParty(seedParty);
     const sourceFile = seedScene(
-      makeSceneV8({
-        id: PARTY_SCENE_ID,
-        primitives: ALL_KINDS_WITH_MATRIX,
-      }),
+      makeSceneV8({ id: PARTY_SCENE_ID, primitives: ALL_KINDS_WITH_MATRIX }),
       PARTY_SCENE_ID,
     );
     const targetFile = seedScene(
@@ -179,35 +188,34 @@ describe('сцена v8 — целевая: no-op с валидацией matrix
     expectNoopApply(args('--apply'), workspace.root, before);
     expect(fs.existsSync(`${sourceFile}.bak`)).toBe(false);
     expect(fs.existsSync(`${targetFile}.bak`)).toBe(false);
-    // v8 no-op не нормализует запись: identity-матрица остаётся в файле как есть.
+    // v8 no-op не нормализует запись: identity-матрица остаётся как есть.
     expect(readJsonFile(sourceFile)).toEqual(sourceBefore);
     expect(readJsonFile(targetFile)).toEqual(targetBefore);
 
-    // Strict-парсер v8 принимает сцену, сохраняет не-identity матрицы и
-    // опускает identity (включая округлённую из 1.0000004 и 6e-17).
+    // Strict-парсер v8 хранит не-identity матрицы и опускает identity.
     const parsed = parseSceneValue(sourceBefore, null, false);
     expect(parsed.v).toBe(8);
     const byId = new Map(parsed.primitives.map((item) => [item.id, item]));
     expect(byId.get('sp_0000000011')).toMatchObject({
-      matrix: [0, 1, -1, 0, 12.5, -1.5],
+      matrix: [0, 1, -1, 0, 15, 1],
     });
-    expect(byId.get('sp_0000000013')?.matrix).toEqual([
-      0, 1, -1, 0, 12.5, -1.5,
-    ]);
+    expect(byId.get('sp_0000000013')?.matrix).toEqual([0, 1, -1, 0, 15, 1]);
     expect(byId.get('sp_0000000012')?.matrix).toBeUndefined();
     expect(byId.get('sp_0000000017')?.matrix).toBeUndefined();
     expect(byId.get('sp_0000000024')).toMatchObject({
       matrix: [0, 1, -1, 0, 8, 8],
     });
+    expect(byId.get('sp_0000000025')?.matrix).toEqual([100, 0, 0, 1, 0, 0]);
   });
 
   it.each([
     ['минимальный масштаб σ2 = 0.01', [0.01, 0, 0, 1, 0, 0]],
-    ['максимальный масштаб σ1 = 100', [100, 0, 0, 1, 0, 0]],
-    ['отражение det < 0', [-1, 0, 0, 1, 0, 0]],
-    ['предельный перенос ±10000', [1, 0, 0, 1, 10000, -10000]],
+    ['отражение по X в холсте', [-1, 0, 0, 1, 10, 0]],
+    ['отражение относительно y = x', [0, 1, 1, 0, 0, 0]],
+    ['неравномерный масштаб', [2, 0, 0, 0.5, 0, 2]],
     ['почти identity (округление 1e-6)', [1.0000004, 0, 0, 1, 0, 0]],
-    ['поворот с шумом 6e-17', [6e-17, 1, -1, 6e-17, 12.5, -1.5]],
+    ['поворот с шумом 6e-17', [6e-17, 1, -1, 6e-17, 15, 1]],
+    ['перенос в холсте', [1, 0, 0, 1, 2, 2]],
   ] as Array<[string, number[]]>)(
     'валидная граничная matrix (%s) — v8 no-op без ошибок',
     (_label, matrix) => {
@@ -242,6 +250,91 @@ describe('сцена v8 — целевая: no-op с валидацией matrix
     'битая matrix (%s) — ошибка «сцена v8 невалидна», без записи и .bak',
     (_label, matrix, expected) => {
       expectSceneRefused(harness, matrixScene([rectWith(matrix)]), expected);
+    },
+  );
+
+  it.each([
+    ['rect выходит справа', rectWith([1, 0, 0, 1, 21, 0])],
+    [
+      'ellipse выходит за холст',
+      {
+        id: 'sp_0000000026',
+        kind: 'ellipse',
+        role: 'water',
+        opacity: 1,
+        cx: 10,
+        cy: 8,
+        rx: 2,
+        ry: 1,
+        matrix: [1, 0, 0, 1, 15, 0],
+      },
+    ],
+    [
+      'arc выходит за холст',
+      {
+        id: 'sp_0000000027',
+        kind: 'arc',
+        role: 'wall',
+        opacity: 1,
+        cx: 12,
+        cy: 8,
+        rx: 4,
+        ry: 3,
+        start: 20,
+        end: 200,
+        closed: false,
+        width: 0.5,
+        matrix: [1, 0, 0, 1, 15, 0],
+      },
+    ],
+    [
+      'path выходит за холст',
+      {
+        id: 'sp_0000000028',
+        kind: 'path',
+        role: 'decor',
+        opacity: 1,
+        fillRule: 'evenodd',
+        width: 0.4,
+        matrix: [1, 0, 0, 1, 22, 0],
+        contours: [
+          {
+            closed: false,
+            start: { x: 1, y: 1 },
+            segments: [{ type: 'L', x: 3, y: 2 }],
+          },
+        ],
+      },
+    ],
+    ['отражение выводит за левый край', rectWith([-1, 0, 0, 1, 3, 0])],
+    [
+      'skew выводит за правый край',
+      rectWith([1, 0, 2, 1, 0, 0], { x: 1, y: 8 }),
+    ],
+    [
+      'label-якорь вне холста',
+      {
+        id: 'sp_0000000029',
+        kind: 'label',
+        opacity: 1,
+        x: 23,
+        y: 8,
+        text: 'Метка',
+        matrix: [1, 0, 0, 1, 2, 0],
+      },
+    ],
+    [
+      '|e| = 10000: предел алгебры, мир — нет',
+      rectWith([1, 0, 0, 1, 10000, 0]),
+    ],
+  ] as Array<[string, Record<string, unknown>]>)(
+    'v8 no-op: мировой образ вне холста (%s) — отказ, без записи и .bak',
+    (_label, primitive) => {
+      expectSceneRefused(
+        harness,
+        matrixScene([primitive]),
+        'мировой образ выходит за холст',
+      );
     },
   );
 
@@ -283,5 +376,25 @@ describe('сцена v8 — целевая: no-op с валидацией matrix
     expectNoopApply(args('--apply'), workspace.root, before);
     expect(readJsonFile(file)).toEqual(original);
     expect(fs.existsSync(`${file}.bak`)).toBe(false);
+  });
+
+  it('v7 → v8 без matrix: мировые границы не применяются, миграция идёт', () => {
+    const file = seedScene(
+      makeSceneV7({
+        id: BASELINE_SCENE_ID,
+        locationId: undefined,
+        portals: undefined,
+        primitives: [rectWith(undefined, { x: 20, y: 4, w: 4, h: 3 })],
+      }),
+      BASELINE_SCENE_ID,
+    );
+    const original = readJsonFile<Record<string, any>>(file);
+    const applied = runUpgradeJson(args('--apply'));
+    expect(applied.status).toBe(0);
+    expect(applied.json.errors).toEqual([]);
+    const stored = readJsonFile<Record<string, any>>(file);
+    expectSceneMigratedHeader(stored, original);
+    expect(stored.primitives[0].matrix).toBeUndefined();
+    expect(stored.primitives[0].x).toBe(20);
   });
 });

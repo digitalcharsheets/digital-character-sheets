@@ -23,16 +23,19 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
  * Схема v8: `matrix` на фигурах и метках, строгий разбор и PATCH. Проверяются
- * алгебраические пределы матрицы и локальные правила v7; **мировые границы**
- * (AABB образа в холсте с допуском 1e-4) на этом этапе не проверяются — они
- * появятся вместе с мировой геометрией. Поэтому, например, `|e| = 10000`
- * принимается: это предел переноса, а не проверка выхода за холст. Ленивое
- * чтение v7/v6/v5 и lenient-режим — в соседнем `scene-v8-migration.test.ts`.
+ * алгебраические пределы матрицы, локальные правила v7 и мировые границы
+ * холста: мировой AABB фигуры (у метки — якорь) обязан лежать в
+ * `[0, cols] × [0, rows]` с допуском 1e-4. Матрицы, выводящие мир за холст,
+ * сознательно заменены на «внутри холста»; предельные `|e| = 10000` и
+ * `σ1 = 100` проверяются отдельно — алгебра проходит, отказ даёт мир. Ленивое
+ * чтение v7/v6/v5 и lenient-режим — в `scene-v8-migration.test.ts`.
  */
 
 const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
 // Поворот rect 6×3 вокруг центра (7, 5.5) на 90° — пример из контракта.
 const ROTATE_90: SceneMatrix = [0, 1, -1, 0, 12.5, -1.5];
+// Поворот на 90° вокруг (7, 8): в холст 24×16 помещаются все семь видов.
+const ROTATE_90_ALL_KINDS: SceneMatrix = [0, 1, -1, 0, 15, 1];
 
 /** Все семь видов-носителей `matrix` с заданным значением поля. */
 /** Все семь видов-носителей `matrix` с заданным значением поля. */
@@ -100,7 +103,7 @@ function rectWith(matrix: unknown) {
 describe('strict v8: matrix на фигурах и метках', () => {
   it('сохраняет валидную матрицу у всех семи видов и перечитывает её', () => {
     const parsed = parseSceneValue(
-      withPrimitives(...allKindsWith(ROTATE_90)),
+      withPrimitives(...allKindsWith(ROTATE_90_ALL_KINDS)),
       null,
       true,
     );
@@ -115,7 +118,7 @@ describe('strict v8: matrix на фигурах и метках', () => {
       'label',
     ]);
     for (const primitive of parsed.primitives) {
-      expect(primitive.matrix, primitive.id).toEqual(ROTATE_90);
+      expect(primitive.matrix, primitive.id).toEqual(ROTATE_90_ALL_KINDS);
     }
     // Записанное значение проходит тот же строгий разбор без изменений.
     const reread = parseSceneValue(
@@ -255,15 +258,14 @@ describe('strict v8: matrix на фигурах и метках', () => {
     ).toThrow('primitive.matrix is singular');
   });
 
-  it('принимает границы и отражение det < 0; округлённые границы — тоже', () => {
+  it('принимает алгебраические границы и отражение, если мир внутри холста', () => {
     const accepted: SceneMatrix[] = [
-      [100, 0, 0, 1, 0, 0], // σ1 = 100
-      [0.01, 0, 0, 1, 0, 0], // σ2 = 0.01
-      [1, 0, 0, 1, 10000, -10000], // |e|,|f| = 10000 (мировые границы — этап 2)
-      [-2, 0, 0, 3, 0, 0], // отражение по X
-      [0, 1, 1, 0, 0, 0], // отражение относительно y = x
-      [100.0000004, 0, 0, 1, 0, 0], // округляется до σ1 = 100
-      [0.0099999996, 0, 0, 1, 0, 0], // округляется до σ2 = 0.01
+      [0.01, 0, 0, 1, 0, 0], // σ2 = 0.01: rect 4..10 × 4..7 → 0.04..0.1 × 4..7
+      [0.5000004, 0, 0, 1, 0, 0], // округляется до σ2 = 0.5; x 2..5
+      [-1, 0, 0, 1, 10, 0], // отражение по X: x 4..10 → 0..6
+      [0, 1, 1, 0, 0, 0], // отражение относительно y = x: x 4..7, y 4..10
+      [0, 1, -1, 0, 15, 1], // поворот на 90° вокруг (7, 8)
+      [2, 0, 0, 0.5, 0, 2], // неравномерный масштаб: x 8..20, y 4..5.5
     ];
     for (const matrix of accepted) {
       const parsed = parseSceneValue(
@@ -275,6 +277,32 @@ describe('strict v8: matrix на фигурах и метках', () => {
         roundSceneMatrix(matrix),
       );
     }
+  });
+
+  it('предельные σ1 = 100 и |e| = 10000 проходят алгебру, но мир решает холст', () => {
+    // σ1 = 100 у метки в (0, 0): якорь остаётся в холсте, масштаб допустим.
+    const hugeScale = parseSceneValue(
+      withPrimitives(testLabel({ x: 0, y: 0, matrix: [100, 0, 0, 1, 0, 0] })),
+      null,
+      true,
+    );
+    expect(hugeScale.primitives[0].matrix).toEqual([100, 0, 0, 1, 0, 0]);
+    // Те же предельные значения у rect выводят образ за холст: это уже
+    // мировая ошибка, а не отказ алгебраического лимита.
+    expect(() =>
+      parseSceneValue(
+        withPrimitives(rectWith([100, 0, 0, 1, 0, 0])),
+        null,
+        true,
+      ),
+    ).toThrow('primitive is outside the scene canvas');
+    expect(() =>
+      parseSceneValue(
+        withPrimitives(rectWith([1, 0, 0, 1, 10000, -10000])),
+        null,
+        true,
+      ),
+    ).toThrow('primitive is outside the scene canvas');
   });
 
   it('отклоняет matrix на токене, портале и самой сцене — в записи и PATCH', () => {
@@ -322,20 +350,20 @@ describe('PATCH v8: matrix и версия', () => {
       {
         v: 8,
         primitives: [
-          ...allKindsWith(ROTATE_90),
+          ...allKindsWith(ROTATE_90_ALL_KINDS),
           testLabel({ id: 'sp_0000000008', matrix: IDENTITY }),
         ],
       },
       grid,
     );
     expect(patch.primitives?.map((primitive) => primitive.matrix)).toEqual([
-      ROTATE_90,
-      ROTATE_90,
-      ROTATE_90,
-      ROTATE_90,
-      ROTATE_90,
-      ROTATE_90,
-      ROTATE_90,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
+      ROTATE_90_ALL_KINDS,
       undefined,
     ]);
     expect(patch.primitives?.[7]).not.toHaveProperty('matrix');

@@ -22,7 +22,7 @@
  *                            кривой сохраняется, остальные примитивы как есть;
  *                            v7 → 8: strict-проверка v7 без `matrix`, `v: 8`,
  *                            `matrix` не добавляется; v8 — no-op с валидацией
- *                            v8, включая `matrix`)
+ *                            v8, включая `matrix` и мировые границы холста)
  *    party.json     1/2/3 → 4 (v1: удалить initiative и очистить
  *                            не-производные invite/display по re-деривации;
  *                            главы строятся из папок сцен, `locations: []`;
@@ -73,7 +73,8 @@ const PROFILE_TARGET_VERSION = 9;
  * `path`-контурами L/C/A и `fillRule: 'evenodd'`; v8 — цель: аффинная
  * `matrix?` на фигурах и метках. Шаг 6→7 конвертирует только `path`; шаг
  * 5→6 новых полей не добавляет и лишь поднимает версию; шаг 7→8 добавляет
- * только версию (`matrix` не появляется).
+ * только версию (`matrix` не появляется). У v8 с `matrix` проверяется ещё и
+ * мировой AABB образа в холсте (у метки — якорь), допуск 1e-4.
  */
 const SCENE_V3_VERSION = 3;
 const SCENE_V4_VERSION = 4;
@@ -471,7 +472,7 @@ function usage() {
     fillRule evenodd, width открытой кривой сохраняется, остальные примитивы
     без изменений; v7 → 8: strict-проверка v7 (arc, path-контуры, groupId;
     matrix запрещена), rev+1, updatedAt, matrix не добавляется; v8 — no-op
-    (arc, path-контуры, groupId и matrix проверяются);
+    (arc, path-контуры, groupId, matrix и мировые границы холста проверяются);
   • столы 1/2/3 → 4: v1 — удаление initiative и очистка не-производных
     invite/display; v1/v2 — главы из папок сцен (порядок сцен — sceneOrder,
     затем createdAt/id), locations: []; v3 — локации получают холст
@@ -975,8 +976,9 @@ function migratePrimitiveV1(value) {
 // Правила §5.8: ровно 6 конечных чисел; после округления до 1e-6 (`-0` → 0)
 // |det| >= 1e-6, сингулярные числа 0.01 <= σ2 <= σ1 <= 100, |e|,|f| <= 10000;
 // det < 0 (отражение) допустим; identity принимается и при нормализации
-// опускается. Мировые границы фигур проверяет геометрия мира (этап 2), не
-// миграция: она не пересчитывает матрицы и не двигает геометрию.
+// опускается. Мировые границы холста проверяются ниже (`validateSceneWorldBounds`):
+// миграция не пересчитывает матрицы и не двигает геометрию, только отказывает
+// v8-сцене, чей мировой образ выходит за холст.
 
 const SCENE_MATRIX_LENGTH = 6;
 const SCENE_MATRIX_ROUND = 1e6;
@@ -1027,6 +1029,358 @@ function validateSceneMatrix(raw, where) {
     Math.abs(f) > SCENE_MATRIX_TRANSLATE_MAX
   ) {
     return `${where}: matrix переносит за предел |e|,|f| <= 10000`;
+  }
+  return null;
+}
+
+// ── мировые границы v8 ───────────────────────────────────────────────────────
+//
+// Автономная копия формул `world-geometry.ts`/`transform.ts`: скрипт не
+// импортирует `src/`, поэтому SVD, образ дуг и AABB повторены здесь. Как и
+// strict-парсер, проверяем только примитивы с не-identity `matrix`: мировой
+// AABB фигур (у метки — точка якоря) обязан лежать в холсте с допуском 1e-4;
+// без `matrix` и у v7 остаются прежние локальные правила. `matrix` уже
+// проверена `validateSceneMatrix` (структура, det, σ, перенос).
+
+const SCENE_WORLD_TOLERANCE = 1e-4;
+const SCENE_WORLD_FULL_TURN = Math.PI * 2;
+
+function worldApply(matrix, point) {
+  const [a, b, c, d, e, f] = matrix;
+  return { x: a * point.x + c * point.y + e, y: b * point.x + d * point.y + f };
+}
+
+function worldExtendBox(box, x, y) {
+  if (!box) return { minX: x, minY: y, maxX: x, maxY: y };
+  return {
+    minX: Math.min(box.minX, x),
+    minY: Math.min(box.minY, y),
+    maxX: Math.max(box.maxX, x),
+    maxY: Math.max(box.maxY, y),
+  };
+}
+
+function worldUnionBoxes(left, right) {
+  if (!left) return right;
+  if (!right) return left;
+  return {
+    minX: Math.min(left.minX, right.minX),
+    minY: Math.min(left.minY, right.minY),
+    maxX: Math.max(left.maxX, right.maxX),
+    maxY: Math.max(left.maxY, right.maxY),
+  };
+}
+
+function worldModAngle(angle) {
+  const wrapped = angle % SCENE_WORLD_FULL_TURN;
+  return wrapped < 0 ? wrapped + SCENE_WORLD_FULL_TURN : wrapped;
+}
+
+/** SVD 2×2: `M = U·Σ·Vᵀ`, `U` — поворот, `det V = sign(det M)`. Углы — радианы. */
+function worldLinearSvd(m00, m01, m10, m11) {
+  const p = m00 * m00 + m10 * m10;
+  const q = m01 * m01 + m11 * m11;
+  const r = m00 * m01 + m10 * m11;
+  const det = m00 * m11 - m01 * m10;
+  const disc = Math.sqrt(Math.max(0, (p - q) * (p - q) + 4 * r * r));
+  const lambda1 = (p + q + disc) / 2;
+  const sigma1 = Math.sqrt(Math.max(0, lambda1));
+  if (!(sigma1 > 0) || !Number.isFinite(sigma1)) {
+    return { sigma1: 0, sigma2: 0, phi: 0, beta: 0, reflected: false };
+  }
+  const sigma2 = Math.abs(det) / sigma1;
+  let v1x;
+  let v1y;
+  if (Math.abs(r) <= 1e-12 * (p + q)) {
+    if (p >= q) {
+      v1x = 1;
+      v1y = 0;
+    } else {
+      v1x = 0;
+      v1y = 1;
+    }
+  } else if (p >= q) {
+    const x = lambda1 - q;
+    const norm = Math.hypot(x, r);
+    v1x = x / norm;
+    v1y = r / norm;
+  } else {
+    const y = lambda1 - p;
+    const norm = Math.hypot(r, y);
+    v1x = r / norm;
+    v1y = y / norm;
+  }
+  const u1x = (m00 * v1x + m01 * v1y) / sigma1;
+  const u1y = (m10 * v1x + m11 * v1y) / sigma1;
+  return {
+    sigma1,
+    sigma2,
+    phi: Math.atan2(u1y, u1x),
+    beta: Math.atan2(v1y, v1x),
+    reflected: det < 0,
+  };
+}
+
+function worldArcPointAt(arc, angle) {
+  const cosR = Math.cos(arc.rotation);
+  const sinR = Math.sin(arc.rotation);
+  const localX = arc.rx * Math.cos(angle);
+  const localY = arc.ry * Math.sin(angle);
+  return {
+    x: arc.cx + localX * cosR - localY * sinR,
+    y: arc.cy + localX * sinR + localY * cosR,
+  };
+}
+
+function worldArcContainsAngle(arc, angle) {
+  const sweep = arc.end - arc.start;
+  const magnitude = Math.abs(sweep);
+  if (!(magnitude > SCENE_V7_SWEEP_EPS)) return false;
+  let delta =
+    sweep > 0
+      ? worldModAngle(angle - arc.start)
+      : worldModAngle(arc.start - angle);
+  if (delta > SCENE_WORLD_FULL_TURN - 1e-9) delta -= SCENE_WORLD_FULL_TURN;
+  return delta >= -1e-9 && delta <= magnitude + 1e-9;
+}
+
+/** Точный AABB дуги: концы и экстремумы осей внутри sweep (как `segmentBounds`). */
+function worldArcBounds(arc) {
+  const start = worldArcPointAt(arc, arc.start);
+  const end = worldArcPointAt(arc, arc.end);
+  let box = {
+    minX: Math.min(start.x, end.x),
+    minY: Math.min(start.y, end.y),
+    maxX: Math.max(start.x, end.x),
+    maxY: Math.max(start.y, end.y),
+  };
+  const cosR = Math.cos(arc.rotation);
+  const sinR = Math.sin(arc.rotation);
+  const xAxis = Math.atan2(arc.ry * sinR, -arc.rx * cosR);
+  const yAxis = Math.atan2(-arc.ry * cosR, -arc.rx * sinR);
+  for (const theta of [xAxis, xAxis + Math.PI, yAxis, yAxis + Math.PI]) {
+    if (!worldArcContainsAngle(arc, theta)) continue;
+    const p = worldArcPointAt(arc, theta);
+    if (
+      Math.hypot(p.x - start.x, p.y - start.y) <= SCENE_V7_POINT_EPS ||
+      Math.hypot(p.x - end.x, p.y - end.y) <= SCENE_V7_POINT_EPS
+    ) {
+      continue;
+    }
+    box = worldExtendBox(box, p.x, p.y);
+  }
+  return box;
+}
+
+/** Точный AABB кубики по корням производной (как `segmentBounds` ядра). */
+function worldCubicBounds(cubic) {
+  let box = worldExtendBox(null, cubic.p0.x, cubic.p0.y);
+  box = worldExtendBox(box, cubic.p3.x, cubic.p3.y);
+  for (const axis of ['x', 'y']) {
+    const p0 = cubic.p0[axis];
+    const p1 = cubic.c1[axis];
+    const p2 = cubic.c2[axis];
+    const p3 = cubic.p3[axis];
+    const a = -p0 + 3 * p1 - 3 * p2 + p3;
+    const b = 2 * (p0 - 2 * p1 + p2);
+    const c = p1 - p0;
+    const roots = [];
+    if (Math.abs(a) <= 1e-12) {
+      if (Math.abs(b) > 1e-12) roots.push(-c / b);
+    } else {
+      const disc = b * b - 4 * a * c;
+      if (disc >= 0) {
+        const root = Math.sqrt(disc);
+        roots.push((-b - root) / (2 * a), (-b + root) / (2 * a));
+      }
+    }
+    for (const t of roots) {
+      if (t <= 0 || t >= 1) continue;
+      const v = 1 - t;
+      const x =
+        v * v * v * cubic.p0.x +
+        3 * v * v * t * cubic.c1.x +
+        3 * v * t * t * cubic.c2.x +
+        t * t * t * cubic.p3.x;
+      const y =
+        v * v * v * cubic.p0.y +
+        3 * v * v * t * cubic.c1.y +
+        3 * v * t * t * cubic.c2.y +
+        t * t * t * cubic.p3.y;
+      box = worldExtendBox(box, x, y);
+    }
+  }
+  return box;
+}
+
+/** Образ локальной дуги: SVD эллипса, `ψ(t)`, нормализация к `start < end`. */
+function worldArcFromLocal(arc, matrix, detSign) {
+  const [a, b, c, d] = matrix;
+  const cosR = Math.cos(arc.rotation);
+  const sinR = Math.sin(arc.rotation);
+  const svd = worldLinearSvd(
+    (a * cosR + c * sinR) * arc.rx,
+    (-a * sinR + c * cosR) * arc.ry,
+    (b * cosR + d * sinR) * arc.rx,
+    (-b * sinR + d * cosR) * arc.ry,
+  );
+  const center = worldApply(matrix, { x: arc.cx, y: arc.cy });
+  const psi = (angle) => (detSign > 0 ? angle - svd.beta : svd.beta - angle);
+  const psiStart = psi(arc.start);
+  const psiEnd = psi(arc.end);
+  const sweep = Math.abs(psiEnd - psiStart);
+  const span =
+    sweep > 0 ? Math.min(sweep, SCENE_WORLD_FULL_TURN) : SCENE_WORLD_FULL_TURN;
+  const start = worldModAngle(psiEnd >= psiStart ? psiStart : psiEnd);
+  return {
+    cx: center.x,
+    cy: center.y,
+    rx: svd.sigma1,
+    ry: svd.sigma2,
+    rotation: svd.phi,
+    start,
+    end: start + span,
+  };
+}
+
+function worldEllipseBounds(raw, matrix) {
+  const [a, b, c, d] = matrix;
+  // B = A·diag(rx, ry): полуоси образа и поворот — из SVD.
+  const svd = worldLinearSvd(a * raw.rx, c * raw.ry, b * raw.rx, d * raw.ry);
+  const center = worldApply(matrix, { x: raw.cx, y: raw.cy });
+  const cosR = Math.cos(svd.phi);
+  const sinR = Math.sin(svd.phi);
+  const halfW = Math.hypot(svd.sigma1 * cosR, svd.sigma2 * sinR);
+  const halfH = Math.hypot(svd.sigma1 * sinR, svd.sigma2 * cosR);
+  return {
+    minX: center.x - halfW,
+    minY: center.y - halfH,
+    maxX: center.x + halfW,
+    maxY: center.y + halfH,
+  };
+}
+
+/** Видимый AABB `path` в мире: L, точные C и образы A-сегментов. */
+function worldPathBounds(raw, matrix) {
+  const detSign = matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0 ? -1 : 1;
+  let box = null;
+  for (const contour of raw.contours) {
+    let current = contour.start;
+    let worldStart = worldApply(matrix, current);
+    box = worldExtendBox(box, worldStart.x, worldStart.y);
+    for (const segment of contour.segments) {
+      const end = { x: segment.x, y: segment.y };
+      if (segment.type === 'L') {
+        const worldEnd = worldApply(matrix, end);
+        box = worldExtendBox(box, worldEnd.x, worldEnd.y);
+        current = end;
+        continue;
+      }
+      if (segment.type === 'C') {
+        box = worldUnionBoxes(
+          box,
+          worldCubicBounds({
+            p0: worldApply(matrix, current),
+            c1: worldApply(matrix, { x: segment.c1x, y: segment.c1y }),
+            c2: worldApply(matrix, { x: segment.c2x, y: segment.c2y }),
+            p3: worldApply(matrix, end),
+          }),
+        );
+        current = end;
+        continue;
+      }
+      // A: локальный эллипс через F.6.5/F.6.6, затем SVD-образ.
+      const ellipse = svgArcEllipse(current, segment);
+      if (!ellipse) {
+        if (
+          Math.hypot(end.x - current.x, end.y - current.y) > SCENE_V7_POINT_EPS
+        ) {
+          const worldEnd = worldApply(matrix, end);
+          box = worldExtendBox(box, worldEnd.x, worldEnd.y);
+        }
+        current = end;
+        continue;
+      }
+      const localArc = {
+        cx: ellipse.cx,
+        cy: ellipse.cy,
+        rx: ellipse.rx,
+        ry: ellipse.ry,
+        rotation: Math.atan2(ellipse.sinPhi, ellipse.cosPhi),
+        start: ellipse.startAngle,
+        end: ellipse.endAngle,
+      };
+      box = worldUnionBoxes(
+        box,
+        worldArcBounds(worldArcFromLocal(localArc, matrix, detSign)),
+      );
+      current = worldArcPointAt(localArc, localArc.end);
+    }
+  }
+  return box;
+}
+
+function worldPrimitiveBounds(raw, matrix) {
+  if (raw.kind === 'label') {
+    const anchor = worldApply(matrix, { x: raw.x, y: raw.y });
+    return { minX: anchor.x, minY: anchor.y, maxX: anchor.x, maxY: anchor.y };
+  }
+  if (raw.kind === 'rect') {
+    let box = null;
+    for (const [x, y] of [
+      [raw.x, raw.y],
+      [raw.x + raw.w, raw.y],
+      [raw.x + raw.w, raw.y + raw.h],
+      [raw.x, raw.y + raw.h],
+    ]) {
+      const world = worldApply(matrix, { x, y });
+      box = worldExtendBox(box, world.x, world.y);
+    }
+    return box;
+  }
+  if (raw.kind === 'ellipse') return worldEllipseBounds(raw, matrix);
+  if (raw.kind === 'arc') {
+    const detSign = matrix[0] * matrix[3] - matrix[1] * matrix[2] < 0 ? -1 : 1;
+    const localArc = {
+      cx: raw.cx,
+      cy: raw.cy,
+      rx: raw.rx,
+      ry: raw.ry,
+      rotation: 0,
+      start: (raw.start * Math.PI) / 180,
+      end: (raw.end * Math.PI) / 180,
+    };
+    return worldArcBounds(worldArcFromLocal(localArc, matrix, detSign));
+  }
+  if (raw.kind === 'path') return worldPathBounds(raw, matrix);
+  // polygon / polyline: точки и дырки.
+  let box = null;
+  for (const point of raw.points) {
+    const world = worldApply(matrix, point);
+    box = worldExtendBox(box, world.x, world.y);
+  }
+  for (const ring of raw.holes ?? []) {
+    for (const point of ring) {
+      const world = worldApply(matrix, point);
+      box = worldExtendBox(box, world.x, world.y);
+    }
+  }
+  return box;
+}
+
+function validateSceneWorldBounds(raw, grid, where) {
+  if (raw.matrix === undefined) return null;
+  const matrix = raw.matrix.map(roundSceneMatrixValue);
+  if (isIdentitySceneMatrix(matrix)) return null;
+  const bounds = worldPrimitiveBounds(raw, matrix);
+  if (!bounds) return null;
+  if (
+    bounds.minX < -SCENE_WORLD_TOLERANCE ||
+    bounds.minY < -SCENE_WORLD_TOLERANCE ||
+    bounds.maxX > grid.cols + SCENE_WORLD_TOLERANCE ||
+    bounds.maxY > grid.rows + SCENE_WORLD_TOLERANCE
+  ) {
+    return `${where}: мировой образ выходит за холст`;
   }
   return null;
 }
@@ -1343,6 +1697,19 @@ function validateSceneV3(value, options = {}) {
     }
     if (totalPoints > SCENE_LIMITS.totalPointsPerScene) {
       return 'суммарное число точек сцены больше лимита';
+    }
+    // Мировые границы — только у v8 с `matrix`: локальные проверки выше уже
+    // прошли, а identity-матрица (и v7/v6 без поля) сюда не попадает.
+    if (allowV8) {
+      for (const [index, raw] of value.primitives.entries()) {
+        if (!isRecord(raw) || raw.matrix === undefined) continue;
+        const worldProblem = validateSceneWorldBounds(
+          raw,
+          grid,
+          `primitive #${index + 1}`,
+        );
+        if (worldProblem) return worldProblem;
+      }
     }
 
     if (!Array.isArray(value.tokens)) return 'tokens не массив';
@@ -1728,6 +2095,7 @@ function svgArcEllipse(start, segment) {
   const uy = (y1p - cyp) / ry;
   const vx = (-x1p - cxp) / rx;
   const vy = (-y1p - cyp) / ry;
+  const theta1 = Math.atan2(uy, ux);
   let delta = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
   if (!segment.sweep && delta > 0) delta -= Math.PI * 2;
   else if (segment.sweep && delta < 0) delta += Math.PI * 2;
@@ -1739,6 +2107,10 @@ function svgArcEllipse(start, segment) {
     ry,
     cosPhi,
     sinPhi,
+    // Параметрические углы дуги нужны мировому образу (`A` под `matrix`):
+    // startAngle — начало обхода, endAngle — конец; знак delta — sweep.
+    startAngle: theta1,
+    endAngle: theta1 + delta,
   };
 }
 

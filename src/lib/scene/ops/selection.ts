@@ -1,4 +1,10 @@
-import type { SceneGrid, ScenePoint, SceneRecord, SceneToken } from '../model';
+import type {
+  SceneGrid,
+  ScenePoint,
+  ScenePrimitive,
+  SceneRecord,
+  SceneToken,
+} from '../model';
 import {
   movePrimitivesInGrid,
   primitiveBounds,
@@ -61,26 +67,50 @@ function intersects(left: SelectionRect, right: SelectionRect): boolean {
   );
 }
 
-/** Габариты выделения в клетках; `null` — пусто. */
-export function selectionBounds(
+/** Объединить рамки участников выделения в общий AABB; пусто — `null`. */
+function unionSelectionRects(rects: SelectionRect[]): SelectionRect | null {
+  if (rects.length === 0) return null;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const rect of rects) {
+    left = Math.min(left, rect.x);
+    top = Math.min(top, rect.y);
+    right = Math.max(right, rect.x + rect.w);
+    bottom = Math.max(bottom, rect.y + rect.h);
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** Рамки выбранных примитивов (через `boundsOf`) и токенов. */
+function selectionRects(
   scene: SceneRecord,
   selection: SceneSelection,
-): SelectionRect | null {
+  boundsOf: (primitive: ScenePrimitive) => SelectionRect,
+): SelectionRect[] {
   const rects: SelectionRect[] = [];
   const primitiveIds = new Set(primitiveIdsOf(selection));
   const tokenIds = new Set(tokenIdsOf(selection));
   for (const primitive of scene.primitives) {
-    if (primitiveIds.has(primitive.id)) rects.push(primitiveBounds(primitive));
+    if (primitiveIds.has(primitive.id)) rects.push(boundsOf(primitive));
   }
   for (const token of scene.tokens) {
     if (tokenIds.has(token.id)) rects.push(tokenRect(token));
   }
-  if (rects.length === 0) return null;
-  const x = Math.min(...rects.map((rect) => rect.x));
-  const y = Math.min(...rects.map((rect) => rect.y));
-  const right = Math.max(...rects.map((rect) => rect.x + rect.w));
-  const bottom = Math.max(...rects.map((rect) => rect.y + rect.h));
-  return { x, y, w: right - x, h: bottom - y };
+  return rects;
+}
+
+/**
+ * Габариты выделения в клетках; `null` — пусто. Для примитивов с `matrix`
+ * `primitiveBounds` отдаёт мировой AABB, поэтому и группа, и множественное
+ * выделение получают объединение мировых рамок участников.
+ */
+export function selectionBounds(
+  scene: SceneRecord,
+  selection: SceneSelection,
+): SelectionRect | null {
+  return unionSelectionRects(selectionRects(scene, selection, primitiveBounds));
 }
 
 /** Рамка (в клетках) → смешанное выделение всех пересечённых объектов. */
@@ -210,29 +240,17 @@ export function toggleTokenInSelection(
 
 /**
  * Габариты для сдвига: у меток ограничиваем только точку, как и в
- * `movePrimitivesInGrid`; текст метки может выходить за карту.
+ * `movePrimitivesInGrid`; текст метки может выходить за карту. Для матричных
+ * фигур это мировые move bounds (`primitiveMoveBounds`), поэтому сдвиг
+ * `(e, f)` ограничен холстом в мировых координатах.
  */
 function movementBounds(
   scene: SceneRecord,
   selection: SceneSelection,
 ): SelectionRect | null {
-  const rects: SelectionRect[] = [];
-  const primitiveIds = new Set(primitiveIdsOf(selection));
-  const tokenIds = new Set(tokenIdsOf(selection));
-  for (const primitive of scene.primitives) {
-    if (primitiveIds.has(primitive.id)) {
-      rects.push(primitiveMoveBounds(primitive));
-    }
-  }
-  for (const token of scene.tokens) {
-    if (tokenIds.has(token.id)) rects.push(tokenRect(token));
-  }
-  if (rects.length === 0) return null;
-  const x = Math.min(...rects.map((rect) => rect.x));
-  const y = Math.min(...rects.map((rect) => rect.y));
-  const right = Math.max(...rects.map((rect) => rect.x + rect.w));
-  const bottom = Math.max(...rects.map((rect) => rect.y + rect.h));
-  return { x, y, w: right - x, h: bottom - y };
+  return unionSelectionRects(
+    selectionRects(scene, selection, primitiveMoveBounds),
+  );
 }
 
 /**

@@ -1,11 +1,11 @@
 /**
  * ─── LANDMARK: SCENE PARSE ────────────────────────────────────────────────
  * Строгий разбор и нормализация сцены и PATCH: схема v8, лимиты, матрица
- * фигур (`matrix?`), локальная геометрия v7. Запись и PATCH принимают только
- * v8: ленивое чтение старых версий (v7/v6/v5) живёт в `upgrade.ts`, чтобы
- * этот модуль не зависел от апгрейда и не образовывал цикл с его реэкспортом.
- * Вынесено из `scenes.ts`, чтобы сервис и валидатор читались и правились
- * раздельно.
+ * фигур (`matrix?`), локальная геометрия v7 и мировые границы холста. Запись
+ * и PATCH принимают только v8: ленивое чтение старых версий (v7/v6/v5)
+ * живёт в `upgrade.ts`, чтобы этот модуль не зависел от апгрейда и не
+ * образовывал цикл с его реэкспортом. Вынесено из `scenes.ts`, чтобы сервис и
+ * валидатор читались и правились раздельно.
  */
 import {
   isChapterId,
@@ -25,6 +25,7 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneGridUnit,
+  type SceneLabelPrimitive,
   type ScenePatch,
   type ScenePrimitive,
   type ScenePrimitiveRole,
@@ -34,6 +35,8 @@ import {
   type SceneTokenKind,
   type SceneTokenSize,
 } from '../model';
+import { SCENE_MATRIX_LIMITS } from '../transform';
+import { primitiveWorldCanvasBounds } from '../world-geometry';
 import { normalizeArcGeometry, normalizeCurvePathGeometry } from './curves';
 import {
   invalid,
@@ -267,6 +270,30 @@ function normalizeGroupId(value: unknown): string | undefined {
   return value;
 }
 
+/**
+ * Мировые границы холста: при наличии `matrix` мировой AABB фигуры (у метки —
+ * только точка якоря, текст может выступать за край) обязан лежать в
+ * `[0, cols] × [0, rows]` с допуском 1e-4. Локальные правила v7 остаются
+ * своими проверками; identity поля не имеет и сюда не попадает, поэтому
+ * старые сцены не меняются. `lenientGeometry` эту проверку не ослабляет.
+ */
+function assertWorldCanvasBounds(
+  primitive: ScenePrimitive,
+  grid: SceneGrid,
+): void {
+  if (primitive.matrix === undefined) return;
+  const bounds = primitiveWorldCanvasBounds(primitive);
+  const tolerance = SCENE_MATRIX_LIMITS.worldTolerance;
+  if (
+    bounds.x < -tolerance ||
+    bounds.y < -tolerance ||
+    bounds.x + bounds.w > grid.cols + tolerance ||
+    bounds.y + bounds.h > grid.rows + tolerance
+  ) {
+    invalid('primitive is outside the scene canvas');
+  }
+}
+
 function normalizePrimitive(
   value: unknown,
   grid: SceneGrid,
@@ -301,7 +328,7 @@ function normalizePrimitive(
       }
       size = value.size;
     }
-    return {
+    const label: SceneLabelPrimitive = {
       id: value.id,
       kind: 'label',
       x: value.x as number,
@@ -316,6 +343,8 @@ function normalizePrimitive(
       ...(groupId === undefined ? {} : { groupId }),
       ...(matrix === undefined ? {} : { matrix }),
     };
+    assertWorldCanvasBounds(label, grid);
+    return label;
   }
 
   if (typeof value.role !== 'string' || !SHAPE_ROLES.has(value.role)) {
@@ -356,6 +385,7 @@ function normalizePrimitive(
       label: 'primitive.label',
     });
   }
+  assertWorldCanvasBounds(primitive, grid);
   return primitive;
 }
 

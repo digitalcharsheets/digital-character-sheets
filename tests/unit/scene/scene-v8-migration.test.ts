@@ -31,8 +31,9 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
  * Ленивое чтение старых записей в v8 (`upgrade.ts` + `normalizeSceneRecord`):
  * v7 → v8 без `matrix`, v6/v5 → v8, `matrix` в старом входе запрещена,
  * `lenientGeometry` действует только по опции и матрицу не ослабляет.
- * Строгий разбор и матрица — в `scene-v8-validation.test.ts`; мировые
- * границы на этом этапе не проверяются (этап мировой геометрии).
+ * Строгий разбор, матрица и мировые границы — в
+ * `scene-v8-validation.test.ts` и `scene-affine-world-bounds.test.ts`;
+ * `lenientGeometry` ослабляет только шаг 0.5, но не мировой AABB.
  */
 
 const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
@@ -276,7 +277,9 @@ describe('strict v8 и lenientGeometry', () => {
       w: 2,
       h: 2,
     };
-    const validMatrix = [0, 1, -1, 0, 2, 2];
+    // Поворот на 90° вокруг (7, 8): образ off-grid rect (1.3, 1, 2, 2)
+    // лежит в холсте 24×16, поэтому отказ идёт именно по локальной сетке.
+    const validMatrix = [0, 1, -1, 0, 15, 1];
     // Strict: локальный rect вне сетки отклоняется даже с валидной матрицей.
     expect(() =>
       parseSceneValue(
@@ -317,5 +320,15 @@ describe('strict v8 и lenientGeometry', () => {
         primitives: [{ ...offGrid, matrix: [200, 0, 0, 1, 0, 0] }],
       }),
     ).toBeNull();
+    // Мировая граница холста не ослабляется lenient-режимом: локальный
+    // off-grid rect читается, но матрица, выводящая образ за холст, — нет.
+    expect(() =>
+      parseSceneValue(
+        withPrimitives({ ...offGrid, matrix: [1, 0, 0, 1, 25, 0] }),
+        null,
+        true,
+        { lenientGeometry: true },
+      ),
+    ).toThrow('primitive is outside the scene canvas');
   });
 });

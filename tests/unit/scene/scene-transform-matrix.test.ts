@@ -4,8 +4,10 @@ import {
   applyMatrix,
   invertMatrix,
   isIdentityMatrix,
+  linearSvd,
   matrixDet,
   matrixSingularValues,
+  matrixSvd,
   multiplyMatrices,
   roundSceneMatrix,
   SCENE_MATRIX_LIMITS,
@@ -15,8 +17,9 @@ import {
 /**
  * Математика аффинной матрицы v8 (`transform.ts`): округление до 1e-6 и
  * `-0`, identity после округления, определитель, сингулярные числа 2×2,
- * образ точки, композиция `left ∘ right` и инверсия. Мировые границы и
- * разбор матрицы из JSON — в `scene-v8-validation.test.ts`.
+ * образ точки, композиция `left ∘ right`, инверсия и SVD/углы/отражение.
+ * Декомпозиция `R·S·K` ↔ сборка — в `scene-affine-geometry.test.ts`; мировые
+ * границы и разбор матрицы из JSON — в `scene-v8-validation.test.ts`.
  */
 
 const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
@@ -281,5 +284,85 @@ describe('invertMatrix', () => {
     const tiny = invertMatrix([1, 0, 0, 1e-6, 0, 0]);
     expect(tiny).not.toBeNull();
     expect(tiny![3]).toBe(1e6);
+  });
+});
+
+const TWO_DEGREES = Math.PI / 180;
+
+/** Собрать `U·Σ·Vᵀ` из SVD линейной части (V — с учётом знака отражения). */
+function reconstructed(matrix: SceneMatrix): SceneMatrix {
+  const svd = matrixSvd(matrix);
+  const phi = svd.rotation * TWO_DEGREES;
+  const beta = svd.beta * TWO_DEGREES;
+  const sign = svd.reflected ? -1 : 1;
+  const u = [Math.cos(phi), -Math.sin(phi), Math.sin(phi), Math.cos(phi)];
+  const v = [
+    Math.cos(beta),
+    -sign * Math.sin(beta),
+    Math.sin(beta),
+    sign * Math.cos(beta),
+  ];
+  const us = [
+    u[0] * svd.sigma1,
+    u[1] * svd.sigma2,
+    u[2] * svd.sigma1,
+    u[3] * svd.sigma2,
+  ];
+  return [
+    us[0] * v[0] + us[1] * v[1],
+    us[2] * v[0] + us[3] * v[1],
+    us[0] * v[2] + us[1] * v[3],
+    us[2] * v[2] + us[3] * v[3],
+    matrix[4],
+    matrix[5],
+  ];
+}
+
+describe('matrixSvd / linearSvd', () => {
+  it('реконструирует M = U·Σ·Vᵀ для поворотов, масштабов, skew и отражений', () => {
+    const matrices: SceneMatrix[] = [
+      rotation(30),
+      rotation(90),
+      rotation(180),
+      [2, 0, 0, 3, 0, 0],
+      [1, 0, 1, 1, 0, 0],
+      REFLECT_X,
+      [0, 1, 1, 0, 0, 0],
+      [1.5, 0.25, -0.5, 1.25, 3, 4],
+      [-2, 0.5, 0.75, 1.5, 1, 2],
+    ];
+    for (const matrix of matrices) {
+      const rebuilt = reconstructed(matrix);
+      for (const index of [0, 1, 2, 3]) {
+        expect(rebuilt[index], `${index} ${matrix}`).toBeCloseTo(
+          matrix[index],
+          9,
+        );
+      }
+      const svd = matrixSvd(matrix);
+      expect(svd.sigma1).toBeGreaterThanOrEqual(svd.sigma2);
+      expect(svd.sigma2).toBeGreaterThan(0);
+      expect(svd.reflected).toBe(matrixDet(matrix) < 0);
+    }
+  });
+
+  it('устойчив к 90°/180°, отражению и вырождению', () => {
+    expect(
+      linearSvd(ROTATE_90[0], ROTATE_90[2], ROTATE_90[1], ROTATE_90[3]),
+    ).toMatchObject({ rotation: 90, beta: 0 });
+    expect(matrixSvd([-1, 0, 0, -1, 0, 0])).toMatchObject({
+      rotation: 180,
+      beta: 0,
+    });
+    expect(matrixSvd(REFLECT_X)).toMatchObject({
+      reflected: true,
+      rotation: 180,
+      beta: 0,
+      sigma1: 1,
+    });
+    expect(matrixSvd([0, 1, 1, 0, 0, 0]).rotation).toBe(90);
+    expect(matrixSvd([1, 2, 2, 4, 0, 0]).sigma2).toBe(0);
+    expect(matrixSvd([0, 0, 0, 0, 0, 0]).sigma1).toBe(0);
+    expect(matrixSvd([NaN, 0, 0, 1, 0, 0]).sigma1).toBe(0);
   });
 });

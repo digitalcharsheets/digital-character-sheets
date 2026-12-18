@@ -18,6 +18,15 @@ import type {
 } from '../model';
 import { flatTokenOrder } from '../occlusion';
 import {
+  activeSceneMatrix,
+  clampMatrixPrimitiveToGrid,
+  labelLocalBounds,
+  primitiveWorldBounds,
+  primitiveWorldContainsPoint,
+  primitiveWorldMoveBounds,
+  translateMatrixPrimitive,
+} from '../world-geometry';
+import {
   curvePrimitiveBounds,
   curvePrimitiveContainsPoint,
   curvePrimitiveMoveBounds,
@@ -31,10 +40,15 @@ import { labelStyle, type LabelStyleOptions } from './label-style';
 
 /**
  * ─── LANDMARK: SCENE EDITING ──────────────────────────────────────────────
- * Чистые операции редактора сцены (схема v7): привязка к половине клетки,
+ * Чистые операции редактора сцены (схема v8): привязка к половине клетки,
  * создание фигур из протяжки, клэмп при уменьшении сетки, неизменяемые
  * мутации, попадание курсора. Модуль без React и DOM, поэтому его проверяет
  * unit-тест, а компонент лишь вызывает функции.
+ *
+ * Примитив с активной `matrix` живёт в мире: габариты, move bounds и
+ * попадание считает `world-geometry.ts`, сдвиг меняет `e`/`f` матрицы, а
+ * локальная геометрия остаётся авторской. Без матрицы работает прежний
+ * локальный путь — identity-сцены ведут себя как в v7.
  *
  * Правила совпадают с сервером: координаты с шагом 0.5 внутри сетки, токен
  * `size: 3` занимает 3×3 клетки, прозрачность 0.05…1, лимиты из
@@ -190,18 +204,6 @@ export function makeToken(
   };
 }
 
-function labelBounds(primitive: SceneLabelPrimitive): PlaneBounds {
-  const scale = primitive.size ?? 1;
-  const width = Math.max(1.2, [...primitive.text].length * 0.22 + 0.4) * scale;
-  const height = 0.6 * scale;
-  return {
-    x: primitive.x - width / 2,
-    y: primitive.y - height / 2,
-    w: width,
-    h: height,
-  };
-}
-
 function pointsBounds(points: ScenePoint[]): PlaneBounds {
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
@@ -216,7 +218,8 @@ function pointsBounds(points: ScenePoint[]): PlaneBounds {
 }
 
 export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
-  if (primitive.kind === 'label') return labelBounds(primitive);
+  if (activeSceneMatrix(primitive)) return primitiveWorldBounds(primitive);
+  if (primitive.kind === 'label') return labelLocalBounds(primitive);
   if (primitive.kind === 'rect') {
     return {
       x: primitive.x,
@@ -247,6 +250,7 @@ export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
  * дуги, который валидация требует держать в сетке (см. `curve-edit.ts`).
  */
 export function primitiveMoveBounds(primitive: ScenePrimitive): PlaneBounds {
+  if (activeSceneMatrix(primitive)) return primitiveWorldMoveBounds(primitive);
   if (primitive.kind === 'label') {
     return { x: primitive.x, y: primitive.y, w: 0, h: 0 };
   }
@@ -265,8 +269,11 @@ export function primitiveContainsPoint(
   point: ScenePoint,
   tolerance = 0.25,
 ): boolean {
+  if (activeSceneMatrix(primitive)) {
+    return primitiveWorldContainsPoint(primitive, point, tolerance);
+  }
   if (primitive.kind === 'label') {
-    const bounds = labelBounds(primitive);
+    const bounds = labelLocalBounds(primitive);
     return (
       point.x >= bounds.x - tolerance &&
       point.x <= bounds.x + bounds.w + tolerance &&
@@ -341,6 +348,10 @@ export function translatePrimitive(
   dx: number,
   dy: number,
 ): ScenePrimitive {
+  // Мировой сдвиг матричной фигуры — это перенос `e`/`f`, локальная
+  // геометрия и сетка 0.5 для неё не меняются.
+  const matrix = activeSceneMatrix(primitive);
+  if (matrix) return translateMatrixPrimitive(primitive, matrix, dx, dy);
   if (primitive.kind === 'label') {
     return { ...primitive, x: primitive.x + dx, y: primitive.y + dy };
   }
@@ -379,6 +390,11 @@ export function clampSceneToGrid(scene: SceneRecord): SceneRecord {
   return {
     ...scene,
     primitives: scene.primitives.map((primitive) => {
+      // Матричную фигуру не снапим и не режем локально: сдвигаем её мир
+      // (e/f матрицы) по мировым move bounds, иначе образ ушёл бы за холст.
+      if (activeSceneMatrix(primitive)) {
+        return clampMatrixPrimitiveToGrid(primitive, grid);
+      }
       if (primitive.kind === 'label') {
         return { ...primitive, ...clampPoint(primitive) };
       }
@@ -1111,8 +1127,12 @@ export function resizePrimitiveInGrid(
   // Группу масштабируют целиком (пока не реализовано), а кривая/дуга/полигон
   // тянутся вершинами; ручки масштаба есть только у одиночных rect/ellipse/label.
   if (!primitive || primitive.groupId !== undefined) return scene;
+  // Ручки масштаба тянут локальную геометрию; для матрицы это этап 3
+  // (`M' = M ∘ S_local`), поэтому сейчас трансформированная фигура не
+  // меняется, как и прочие неподдерживаемые виды.
+  if (activeSceneMatrix(primitive)) return scene;
   if (primitive.kind === 'label') {
-    const bounds = labelBounds(primitive);
+    const bounds = labelLocalBounds(primitive);
     const startDistance = Math.hypot(bounds.w / 2, bounds.h / 2);
     const distance = Math.hypot(point.x - primitive.x, point.y - primitive.y);
     const nextSize = ((primitive.size ?? 1) * distance) / startDistance;
