@@ -18,6 +18,7 @@ describe('тело сохранения сцены', () => {
     const body = sceneSaveBody(scene);
     expect(body).toMatchObject({
       name: scene.name,
+      texture: 'off',
       visibleToPlayers: true,
       initiative: {
         enabled: true,
@@ -54,6 +55,13 @@ describe('тело сохранения сцены', () => {
 
   it('не выдумывает инициативу, если её нет', () => {
     expect(sceneSaveBody(makeTestScene())).not.toHaveProperty('initiative');
+  });
+
+  it('включает фактуру, чтобы Save из редактора её не откатывал', () => {
+    for (const texture of ['off', 'soft', 'strong'] as const) {
+      const scene = makeTestScene({ texture });
+      expect(sceneSaveBody(scene).texture).toBe(texture);
+    }
   });
 
   it('включает порталы, чтобы редактор их сохранял', () => {

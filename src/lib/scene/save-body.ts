@@ -7,6 +7,8 @@ export interface SceneSaveBody {
   name: string;
   grid: SceneRecord['grid'];
   background: SceneRecord['background'];
+  /** Фактура поверхностей: без неё Save из редактора откатывал Select. */
+  texture: SceneRecord['texture'];
   primitives: SceneRecord['primitives'];
   tokens: SceneRecord['tokens'];
   /**
@@ -29,6 +31,7 @@ export function sceneSaveBody(scene: SceneRecord): SceneSaveBody {
     name: scene.name,
     grid: scene.grid,
     background: scene.background,
+    texture: scene.texture,
     primitives: scene.primitives,
     // Страховка для старых черновиков: memberId допустим только у PC,
     // иначе сервер отклоняет весь PATCH. Инспектор уже не пишет его NPC/врагам.
