@@ -51,10 +51,15 @@ and `instrumentation-node` at the root of `tests/unit/`, plus
 files, 31 under `tests/unit/parties/`) and the full unit set is 768 files (660
 host + the fixture test + 4 integration + 103 plugin); the dictionaries are
 2 110 keys per locale (EN `4a576808…`, RU `a2ac0b18…`, 561 `scenes.*`), pinned
-by `i18n-split-equivalence`. SCENE_TAILS's final `npm run verify` and full
-visual run are in the SCENE_TAILS tracker journal (§11); its pre-visual checks
-reported `deadcode` 3 627 (export-only 634, test-only 178/178, at the cap),
-`dedupe` 116/2 162 and `knip --include unlisted` exit 0.
+by `i18n-split-equivalence`. The SCENE_TAILS final `npm run verify` at HEAD
+`bfc3eb58` (`verify-20261218T182254.log`) reported **766 passed / 768 unit files**
+(2 skipped), **6664 tests passed / 2 skipped**, `deadcode` 3 627
+(export-only 634, test-only 178/178, at the cap), `dedupe` 116/2 162, eol
+2398, eslint 0 errors/186 warnings, `knip --include unlisted` exit 0,
+build `bfc3eb5-mxtbiv1p` and smoke 100/100. Its full visual run was **745 тестов → 741 passed / 4 skipped / 0 failed (8.4m)**
+(exit 0), re-shooting **1 existing PNG** (`locations-overview-door-links-dialog-desktop-en.png`)
+with no new files (288 host + 196 plugin); evidence is in the SCENE_TAILS
+tracker journal (§11).
 The SCENE_TV final `npm run verify` at HEAD `790cfd09`
 (`verify-20261218T165757.log`) reported **761 passed / 763 unit
 files** (2 skipped), **6647 tests passed / 2 skipped**, `deadcode` 3 627
