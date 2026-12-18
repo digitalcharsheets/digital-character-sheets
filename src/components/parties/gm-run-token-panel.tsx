@@ -7,6 +7,10 @@ import { UserPlus } from 'lucide-react';
 import { TokenVitalsFields } from '@/components/scene/properties/token-vitals';
 import { SceneTurnsPanel } from '@/components/scene/properties/turns-panel';
 import type { SceneSelection } from '@/components/scene/scene-editor-types';
+import {
+  runTokenHp,
+  useSceneMemberVitals,
+} from '@/components/scene/scene-member-vitals';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,11 +72,15 @@ export function GmRunTokenPanel({
   onAddPlayer: () => void;
 }) {
   const { t } = useTranslation();
+  const memberVitals = useSceneMemberVitals();
   const selectedIds = tokenIdsOf(selection);
   const selectedToken =
     selectedIds.length === 1
       ? (scene.tokens.find((token) => token.id === selectedIds[0]) ?? null)
       : null;
+  const selectedHp = selectedToken
+    ? runTokenHp(selectedToken, memberVitals)
+    : null;
   const turnTokenId = scene.initiative?.turnTokenId ?? null;
   const currentTurn = (tokenId: string) =>
     Boolean(scene.initiative?.enabled) && turnTokenId === tokenId;
@@ -123,6 +131,7 @@ export function GmRunTokenPanel({
           >
             {scene.tokens.map((token) => {
               const selected = selectedIds.includes(token.id);
+              const hp = runTokenHp(token, memberVitals);
               return (
                 <li key={token.id}>
                   <button
@@ -152,9 +161,7 @@ export function GmRunTokenPanel({
                       </span>
                       <span className="text-muted-foreground block truncate text-[10px]">
                         {t(KIND_LABEL[token.kind])}
-                        {token.manualVitals
-                          ? ` · ${token.manualVitals.current}/${token.manualVitals.max}`
-                          : ''}
+                        {hp ? ` · ${hp.current}/${hp.max}` : ''}
                       </span>
                     </span>
                     {currentTurn(token.id) ? (
@@ -298,9 +305,20 @@ export function GmRunTokenPanel({
             </div>
 
             {selectedToken.characterId ? (
-              <p className="text-muted-foreground text-xs">
-                {t('scenes.linkedVitalsHint')}
-              </p>
+              <div className="space-y-1">
+                <p className="text-muted-foreground text-xs">
+                  {t('scenes.linkedVitalsHint')}
+                </p>
+                {selectedHp ? (
+                  <p
+                    data-testid="gm-run-linked-hp"
+                    className="text-xs font-medium tabular-nums"
+                  >
+                    {t('scenes.vitalsLabel')}: {selectedHp.current}/
+                    {selectedHp.max}
+                  </p>
+                ) : null}
+              </div>
             ) : (
               <TokenVitalsFields
                 scene={scene}

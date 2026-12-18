@@ -19,6 +19,7 @@ import type {
   SceneSelection,
   SceneView,
 } from '@/components/scene/scene-editor-types';
+import { useSceneMemberVitals } from '@/components/scene/scene-member-vitals';
 import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { sameSceneContent } from '@/components/scene/scene-token-drag';
@@ -107,6 +108,7 @@ export function SceneRunCanvas({
   onPortalActivate,
 }: SceneRunCanvasProps) {
   const { t } = useTranslation();
+  const memberVitals = useSceneMemberVitals();
   const containerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<RunDrag | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
@@ -246,8 +248,8 @@ export function SceneRunCanvas({
 
   const rendered = previewScene ?? scene;
   const renderScene = useMemo(
-    () => toRenderModelFromRecord(rendered, memberColors),
-    [rendered, memberColors],
+    () => toRenderModelFromRecord(rendered, memberColors, memberVitals),
+    [rendered, memberColors, memberVitals],
   );
   const selectedTokenIds = readOnly ? [] : tokenIdsOf(selection);
 

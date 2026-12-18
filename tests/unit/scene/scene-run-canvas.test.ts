@@ -12,8 +12,14 @@ import type {
   SceneSelection,
   SceneView,
 } from '@/components/scene/scene-editor-types';
+import { SceneMemberVitalsProvider } from '@/components/scene/scene-member-vitals';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
-import type { SceneRecord, SceneToken } from '@/lib/scene';
+import type {
+  SceneMemberVitals,
+  SceneRecord,
+  SceneRenderModel,
+  SceneToken,
+} from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
 
@@ -29,10 +35,12 @@ vi.mock('@/components/scene/scene-svg', async () => {
   const { createElement: h } = await import('react');
   return {
     SceneSvg: ({
+      scene,
       selectedTokenIds,
       hoveredTokenId,
       occlusionMode,
     }: {
+      scene: SceneRenderModel;
       selectedTokenIds?: string[];
       hoveredTokenId?: string | null;
       occlusionMode?: string;
@@ -42,6 +50,14 @@ vi.mock('@/components/scene/scene-svg', async () => {
         'data-hovered': hoveredTokenId ?? '',
         'data-mode': occlusionMode ?? '',
         'data-selected': (selectedTokenIds ?? []).join(','),
+        'data-hp': scene.tokens
+          .map((token) => {
+            const hp = token.presentation.hp;
+            return hp
+              ? `${token.id}:${hp.tone}:${hp.ratio.toFixed(2)}`
+              : `${token.id}:-`;
+          })
+          .join(','),
       }),
   };
 });
@@ -142,14 +158,26 @@ function Harness({
   occlusionMode,
   readOnly = false,
   onChange = () => undefined,
+  memberVitals,
 }: {
   scene: SceneRecord;
   occlusionMode?: 'tactical' | 'cinematic';
   readOnly?: boolean;
   onChange?: (scene: SceneRecord) => void;
+  memberVitals?: SceneMemberVitals;
 }) {
   const [selection, setSelection] = useState<SceneSelection>(null);
   const [view, setView] = useState<SceneView>(VIEW);
+  const canvas = createElement(SceneRunCanvas, {
+    scene,
+    selection,
+    view,
+    readOnly,
+    occlusionMode,
+    onChange,
+    onSelect: setSelection,
+    onViewChange: setView,
+  });
   return createElement(
     'div',
     null,
@@ -162,16 +190,9 @@ function Harness({
           ? selection.id
           : 'group',
     ),
-    createElement(SceneRunCanvas, {
-      scene,
-      selection,
-      view,
-      readOnly,
-      occlusionMode,
-      onChange,
-      onSelect: setSelection,
-      onViewChange: setView,
-    }),
+    memberVitals
+      ? createElement(SceneMemberVitalsProvider, { memberVitals }, canvas)
+      : canvas,
   );
 }
 
@@ -321,5 +342,57 @@ describe('SceneRunCanvas: клик по стопке', () => {
     expect(selected()).toBe('none');
     clickCell(STACK_POINT.x, STACK_POINT.y, { shiftKey: true });
     expect(selected()).toBe('tk_front');
+  });
+});
+
+describe('SceneRunCanvas: живые HP листа', () => {
+  const linked = (overrides: Partial<SceneToken> = {}): SceneToken => ({
+    ...token('tk_live', 4, 4),
+    kind: 'pc',
+    label: 'Mira Voss',
+    characterId: 'ch_1',
+    showHp: true,
+    manualVitals: { current: 5, max: 10 },
+    ...overrides,
+  });
+  const manual = (): SceneToken => ({
+    ...token('tk_manual', 6, 4),
+    showHp: true,
+    manualVitals: { current: 1, max: 10 },
+  });
+
+  it('связанный токен с showHp получает HP листа из контекста', () => {
+    render(
+      createElement(Harness, {
+        scene: makeScene([linked()]),
+        memberVitals: { ch_1: { current: 38, max: 45 } },
+      }),
+    );
+    expect(svg().getAttribute('data-hp')).toBe('tk_live:high:0.84');
+  });
+
+  it('showHp:false и отсутствие провайдера оставляют токен без кольца', () => {
+    render(
+      createElement(Harness, {
+        scene: makeScene([linked({ id: 'tk_off', showHp: false })]),
+        memberVitals: { ch_1: { current: 38, max: 45 } },
+      }),
+    );
+    expect(svg().getAttribute('data-hp')).toBe('tk_off:-');
+    cleanup();
+    render(createElement(Harness, { scene: makeScene([linked()]) }));
+    expect(svg().getAttribute('data-hp')).toBe('tk_live:-');
+  });
+
+  it('лист недоступен — fallback на ручные виталии; несвязанный не изменился', () => {
+    render(
+      createElement(Harness, {
+        scene: makeScene([linked({ id: 'tk_fallback' }), manual()]),
+        memberVitals: {},
+      }),
+    );
+    expect(svg().getAttribute('data-hp')).toBe(
+      'tk_fallback:mid:0.50,tk_manual:low:0.10',
+    );
   });
 });

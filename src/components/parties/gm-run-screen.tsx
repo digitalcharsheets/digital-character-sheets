@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -9,6 +9,11 @@ import { AlertTriangle, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { PageLoader } from '@/components/loader';
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import type { SceneListData } from '@/components/scene/scene-client';
+import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
+import {
+  runTokenHp,
+  sceneMemberVitalsFromRoster,
+} from '@/components/scene/scene-member-vitals';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import type { PartyDetailResponse } from '@/components/tables/data/use-table-data';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
@@ -207,6 +212,12 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   // переключения сцен. Планшет и десктоп — полный экран ведения.
   const readOnly = isSmallScreen;
   const run = useGmRun({ partyId, readOnly });
+  // Живые HP связанных листов для карты, списка и панели: ростер уже
+  // загружен контроллером, отдельных запросов на рендер нет.
+  const memberVitals = useMemo(
+    () => sceneMemberVitalsFromRoster(run.roster),
+    [run.roster],
+  );
   const tv = useTvViewOverride(partyId, !readOnly);
   // Режим перекрытий — настройка устройства мастера, а не стола: ТВ читает
   // свой localStorage и остаётся на собственном выборе.
@@ -306,7 +317,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
     return null;
   })();
 
-  return (
+  const content = (
     <div
       data-testid="gm-run"
       data-layout={
@@ -486,43 +497,48 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                     </p>
                   ) : (
                     <ul className="mt-2 space-y-1.5">
-                      {scene.tokens.map((token) => (
-                        <li
-                          key={token.id}
-                          className="flex min-w-0 items-center gap-2 text-xs"
-                        >
-                          <span
-                            aria-hidden
-                            className="h-4 w-4 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor: tokenDotColor(
-                                token,
-                                run.memberColors,
-                              ),
-                            }}
-                          />
-                          <span className="min-w-0 flex-1 truncate">
-                            {token.label}
-                          </span>
-                          <span className="text-muted-foreground shrink-0 text-[11px]">
-                            {t(KIND_LABEL[token.kind])}
-                          </span>
-                          {!token.visible ? (
-                            <Badge
-                              variant="secondary"
-                              className="shrink-0 px-1.5 py-0 text-[10px]"
-                            >
-                              {t('scenes.hiddenToken')}
-                            </Badge>
-                          ) : null}
-                          {token.manualVitals ? (
-                            <span className="shrink-0 text-[11px] tabular-nums">
-                              {token.manualVitals.current}/
-                              {token.manualVitals.max}
+                      {scene.tokens.map((token) => {
+                        const hp = runTokenHp(token, memberVitals);
+                        return (
+                          <li
+                            key={token.id}
+                            className="flex min-w-0 items-center gap-2 text-xs"
+                          >
+                            <span
+                              aria-hidden
+                              className="h-4 w-4 shrink-0 rounded-full"
+                              style={{
+                                backgroundColor: tokenDotColor(
+                                  token,
+                                  run.memberColors,
+                                ),
+                              }}
+                            />
+                            <span className="min-w-0 flex-1 truncate">
+                              {token.label}
                             </span>
-                          ) : null}
-                        </li>
-                      ))}
+                            <span className="text-muted-foreground shrink-0 text-[11px]">
+                              {t(KIND_LABEL[token.kind])}
+                            </span>
+                            {!token.visible ? (
+                              <Badge
+                                variant="secondary"
+                                className="shrink-0 px-1.5 py-0 text-[10px]"
+                              >
+                                {t('scenes.hiddenToken')}
+                              </Badge>
+                            ) : null}
+                            {hp ? (
+                              <span
+                                data-testid="gm-run-readonly-hp"
+                                className="shrink-0 text-[11px] tabular-nums"
+                              >
+                                {hp.current}/{hp.max}
+                              </span>
+                            ) : null}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </section>
@@ -563,5 +579,16 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         onCancel={run.cancelConflict}
       />
     </div>
+  );
+
+  // Карта, строка списка и панель токена берут HP связанных листов из
+  // контекста; без провайдера они ведут себя как раньше (ручные виталии).
+  return (
+    <SceneMemberColorsProvider
+      memberColors={run.memberColors}
+      memberVitals={memberVitals}
+    >
+      {content}
+    </SceneMemberColorsProvider>
   );
 }

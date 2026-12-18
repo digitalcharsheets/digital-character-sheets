@@ -4,6 +4,7 @@ import {
   hpRatio,
   hpTone,
   tokenInitials,
+  type HpValue,
   type VitalLike,
 } from '@/lib/vitals';
 
@@ -47,6 +48,14 @@ export interface SceneTokenPresentation {
 export type SceneRenderPresentation = Readonly<
   Record<string, SceneTokenPresentation | undefined>
 >;
+
+/**
+ * HP связанных листов для GM-адаптеров: `characterId` → здоровье листа.
+ * Источник — витрина ростера, а не запись сцены: значение живое и в сцену не
+ * снапшотится. Без этой карты адаптер записи ведёт себя как раньше (редактор
+ * и прочие вызовы без ростера HP связанного токена не угадывают).
+ */
+export type SceneMemberVitals = Readonly<Record<string, HpValue | undefined>>;
 
 /** Минимальная форма документа, которую умеет превращать `toRenderModel`. */
 export interface SceneDocumentInput {
@@ -242,17 +251,41 @@ export function estimateLabelWidth(
 }
 
 /**
+ * HP из витрины листа: `healthVitalId` помечает здоровье редакции (`hp`,
+ * `wounds`), дальше действуют общие правила `hpFromVitals`. Витрина ростера,
+ * в отличие от display-payload, не несёт `isHealth`, поэтому пометка нужна
+ * здесь, а не в плагине.
+ */
+export function hpFromSummaryVitals(
+  vitals: readonly VitalLike[] | undefined,
+  healthVitalId?: string,
+): HpValue | null {
+  if (!vitals || vitals.length === 0) return null;
+  const marked =
+    healthVitalId === undefined
+      ? vitals
+      : vitals.map((vital) =>
+          vital.id === healthVitalId ? { ...vital, isHealth: true } : vital,
+        );
+  return hpFromVitals(marked);
+}
+
+/**
  * Presentation записи сцены для редактора, GM-превью и GM-RUN: цвет PC — из
  * карты участников или детерминированный цвет личности, NPC/враг — по виду.
- * HP-кольцо считается только для «несвязанного» токена с `showHp` и
- * `manualVitals` — теми же данными, что сервер кладёт в display-payload,
- * поэтому редактор и ТВ показывают одинаковую долю. Токен, связанный с листом
- * (`characterId`), HP из записи не получает: виталии листа приходят только с
- * ТВ/игрока через allowlist-адаптер, дублировать их здесь нечем.
+ * HP-кольцо: у «несвязанного» токена — `manualVitals` при `showHp` (те же
+ * данные, что сервер кладёт в display-payload, поэтому редактор и ТВ
+ * показывают одинаковую долю); у связанного с листом (`characterId`) — живой
+ * HP листа из `memberVitals` (GM-контекст), а если лист/значение недоступны —
+ * `manualVitals`, как у несвязанного. Без `memberVitals` (редактор и прочие
+ * вызовы без ростера) поведение прежнее: запись не угадывает HP связанного
+ * токена по ручным виталиям. ТВ/игрок идут через `toRenderModelFromDisplayScene`
+ * и этот адаптер не используют.
  */
 export function toRenderModelFromRecord(
   scene: SceneRecord,
   memberColors?: Readonly<Record<string, string>>,
+  memberVitals?: SceneMemberVitals,
 ): SceneRenderModel {
   const presentation: Record<string, SceneTokenPresentation> = {};
   for (const token of scene.tokens) {
@@ -263,23 +296,22 @@ export function toRenderModelFromRecord(
         : token.kind === 'enemy'
           ? SCENE_PALETTE.enemy
           : SCENE_PALETTE.npc;
-    // Как в display-payload: ручные виталии идут в HP только без листа и
-    // только при открытом showHp; иначе здоровье не раскрывается.
-    const manualHp =
-      token.showHp && !token.characterId && token.manualVitals
-        ? token.manualVitals
-        : null;
+    // Как в display-payload: здоровье раскрывается только при showHp. Без
+    // контекста ростера связанный токен HP из записи не получает: ручные
+    // виталии не должны подменять лист. С контекстом — живой HP листа, а при
+    // недоступном значении fallback на ручные, чтобы мастер не потерял HP.
+    let hp: HpValue | null = null;
+    if (token.showHp) {
+      if (!token.characterId) {
+        hp = token.manualVitals ?? null;
+      } else if (memberVitals) {
+        hp = memberVitals[token.characterId] ?? token.manualVitals ?? null;
+      }
+    }
     presentation[token.id] = {
       color: presentationColor,
       initials: tokenInitials(token.label),
-      ...(manualHp
-        ? {
-            hp: {
-              ratio: hpRatio(manualHp),
-              tone: hpTone(manualHp),
-            },
-          }
-        : {}),
+      ...(hp ? { hp: { ratio: hpRatio(hp), tone: hpTone(hp) } } : {}),
     };
   }
   return toRenderModel(scene, presentation);

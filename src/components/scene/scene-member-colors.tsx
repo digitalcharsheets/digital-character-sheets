@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+
+import type { SceneMemberVitals } from '@/lib/scene';
+
+import {
+  sceneMemberVitalsFromRoster,
+  SceneMemberVitalsProvider,
+} from './scene-member-vitals';
+import type { SceneRosterEntry } from './scene-roster';
 
 /**
  * ─── LANDMARK: SCENE MEMBER COLORS ────────────────────────────────────────
@@ -9,6 +17,8 @@ import { createContext, useContext, type ReactNode } from 'react';
  * карту цветов через SceneLibrary → LocationOverview → LocationMap →
  * LocationSceneRow → SceneCard → ScenePreview значило бы добавить её в
  * полдюжины пропсов, поэтому она живёт в контексте вокруг библиотеки/обзора.
+ * Там же провайдер отдаёт живые HP связанных листов (`SceneMemberVitals`):
+ * оба значения выводятся из одного ростера, который у мастера уже загружен.
  *
  * Без провайдера (`undefined`) превью не падает и берёт детерминированный
  * цвет личности, как раньше; player-путь контекст не читает вовсе — его
@@ -22,14 +32,41 @@ const SceneMemberColorsContext = createContext<SceneMemberColors | undefined>(
 
 export function SceneMemberColorsProvider({
   memberColors,
+  roster,
+  memberVitals,
   children,
 }: {
   memberColors?: SceneMemberColors;
-  children: ReactNode;
+  /**
+   * Ростер стола: из него выводятся и цвета PC, и живые HP связанных листов.
+   * Удобнее `memberColors` там, где ростер уже загружен (редактор, ведение).
+   */
+  roster?: readonly SceneRosterEntry[];
+  /** Готовые HP листов, если вызывающий уже посчитал их из ростера. */
+  memberVitals?: SceneMemberVitals;
+  children?: ReactNode;
 }) {
+  const colors = useMemo(
+    () =>
+      memberColors ??
+      (roster
+        ? Object.fromEntries(
+            roster.map((entry) => [entry.memberId, entry.memberColor]),
+          )
+        : undefined),
+    [memberColors, roster],
+  );
+  const vitals = useMemo(
+    () =>
+      memberVitals ??
+      (roster ? sceneMemberVitalsFromRoster(roster) : undefined),
+    [memberVitals, roster],
+  );
   return (
-    <SceneMemberColorsContext.Provider value={memberColors}>
-      {children}
+    <SceneMemberColorsContext.Provider value={colors}>
+      <SceneMemberVitalsProvider memberVitals={vitals}>
+        {children}
+      </SceneMemberVitalsProvider>
     </SceneMemberColorsContext.Provider>
   );
 }
