@@ -30,9 +30,11 @@ import type { SceneLibraryController } from './use-scene-library';
  *
  * Уже применённые PATCH-и не откатываются: если очередная сцена не
  * сохранилась, обзор показывает ошибку, а повторное нажатие пересчитывает
- * план на свежих данных и доделывает оставшиеся пары (созданные пары видны
- * как `already-linked`). Порталы в локальную карту обзора кладутся сразу,
- * чтобы стрелки не ждали перезагрузки.
+ * план на свежих данных и доделывает оставшиеся пары. Целые пары видны как
+ * `already-linked`, а пара с сохранённым прямым порталом — как доделывание
+ * обратной стороны: существующий портал не перезаписывается, добавляется
+ * только обратный. Порталы в локальную карту обзора кладутся сразу, чтобы
+ * стрелки не ждали перезагрузки.
  */
 export function DoorLinksControl({
   partyId,
@@ -135,6 +137,8 @@ export function DoorLinksControl({
     // а не к снимку из начала серии.
     const current = new Map(basePortalsRef.current);
     let applied = 0;
+    let completed = 0;
+    let created = 0;
     try {
       for (const link of plan.links) {
         const appendPortal = async (
@@ -147,15 +151,30 @@ export function DoorLinksControl({
             ...item,
           }));
           current.set(sceneId, savedPortals);
+          created += 1;
           onPortalsSaved(sceneId, savedPortals);
         };
-        await appendPortal(link.sourceSceneId, link.portal);
+        // В доделывании прямой портал уже сохранён: его не перезаписываем,
+        // добавляем только обратный.
+        if (link.mode !== 'complete') {
+          await appendPortal(link.sourceSceneId, link.portal);
+        }
         await appendPortal(link.targetSceneId, link.reversePortal);
         applied += 1;
+        if (link.mode === 'complete') completed += 1;
       }
       setOpen(false);
       setPlan(null);
-      toast({ title: t('scenes.doorLinksDone', { count: applied }) });
+      toast({
+        title: t('scenes.doorLinksDone', { count: applied }),
+        ...(completed > 0
+          ? {
+              description: t('scenes.doorLinksDoneComplete', {
+                count: completed,
+              }),
+            }
+          : {}),
+      });
     } catch (error) {
       setOpen(false);
       setPlan(null);
@@ -169,8 +188,8 @@ export function DoorLinksControl({
         variant: 'destructive',
         title: t('scenes.doorLinksFailed'),
         description:
-          applied > 0
-            ? t('scenes.doorLinksPartial', { count: applied })
+          created > 0
+            ? t('scenes.doorLinksPartial', { count: created })
             : undefined,
       });
     } finally {

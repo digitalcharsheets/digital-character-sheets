@@ -28,21 +28,29 @@ import { newPortalId } from '@/lib/storage/shared';
  * - пара дверей подходит, если их координаты вдоль стороны отличаются не
  *   больше чем на клетку; берётся одна лучшая пара на пару сцен (ближайшая,
  *   при равенстве — меньшая координата вдоль стороны);
- * - если между сценами уже есть любой портал в любую сторону, пара
- *   пропускается: ручные и ранее созданные переходы не перезаписываются,
- *   не дублируются и не удаляются; портал в несоседнюю сцену паре не мешает;
+ * - пара с ровно одним прямым авто-порталом (`A → B` без подписи),
+ *   совпадающим с запланированной точкой двери A, и без обратного не
+ *   считается `already-linked`: она доделывается — добавляется только
+ *   обратный портал (`complete`), существующий не перезаписывается, не
+ *   дублируется и не удаляется; это закрывает односторонний портал после
+ *   частичного сбоя;
+ * - ручной (подписанный) или несовпадающий портал (другое ребро, цель или
+ *   якорь), а также обратный портал или несколько порталов между сценами —
+ *   по-прежнему `already-linked`: такие переходы не трогаем; портал в
+ *   несоседнюю сцену паре не мешает;
  * - лимит `portalsPerScene`: запас считается с учётом уже запланированных
- *   в этом же прогоне пар; без запаса хотя бы на один портал пара
- *   пропускается;
- * - повторный запуск на тех же данных не создаёт ничего: созданные пары
- *   видны как `already-linked`.
+ *   в этом же прогоне пар; новой паре нужен слот в обеих сценах, а
+ *   доделыванию — только в целевой, куда добавляется обратный портал;
+ * - повторный запуск на тех же данных не создаёт ничего: целые пары видны
+ *   как `already-linked`, а недоделанная после повтора становится целой.
  *
  * Пропуски в отчёт попадают только для соседних пар (несоседние пары и
  * сцены без дверей не являются кандидатами и в отчёт не идут). Причины:
- * `already-linked` — между сценами уже есть портал; `limit` — у одной из
- * сцен нет запаса до `portalsPerScene`; `no-door` — на общей стороне нет
- * дверей хотя бы с одной стороны; `no-match` — двери есть, но ни одна пара
- * не укладывается в допуск вдоль стороны.
+ * `already-linked` — между сценами уже есть портал (в том числе ручной,
+ * несовпадающий или обратный); `limit` — у сцены, куда нужен новый портал,
+ * нет запаса до `portalsPerScene`; `no-door` — на общей стороне нет дверей
+ * хотя бы с одной стороны; `no-match` — двери есть, но ни одна пара не
+ * укладывается в допуск вдоль стороны.
  */
 
 /** Допуск «дверь на границе» и «двери напротив друг друга» — одна клетка. */
@@ -79,10 +87,22 @@ export interface DoorLinkSkip {
   reason: DoorLinkSkipReason;
 }
 
-/** Пара взаимных порталов: `portal` в исходной сцене, `reversePortal` — в целевой. */
+/**
+ * `pair` — создать взаимную пару целиком; `complete` — прямой авто-портал
+ * уже сохранён в исходной сцене и совпадает с запланированной дверью, нужно
+ * добавить только обратный портал.
+ */
+type DoorLinkMode = 'pair' | 'complete';
+
+/**
+ * Пара взаимных порталов: `portal` в исходной сцене, `reversePortal` — в
+ * целевой. В режиме `complete` `portal` — существующий прямой портал (его не
+ * перезаписываем), а добавляется только `reversePortal`.
+ */
 export interface DoorLink {
   sourceSceneId: string;
   targetSceneId: string;
+  mode: DoorLinkMode;
   portal: ScenePortal;
   reversePortal: ScenePortal;
 }
@@ -302,6 +322,68 @@ function compareAdjacencies(a: Adjacency, b: Adjacency): number {
   );
 }
 
+/** Порталы сцены, ведущие в указанную сцену. */
+function portalsTo(
+  portalsByScene: ReadonlyMap<string, readonly ScenePortal[]>,
+  sceneId: string,
+  targetId: string,
+): ScenePortal[] {
+  return (portalsByScene.get(sceneId) ?? []).filter(
+    (portal) => portal.targetSceneId === targetId,
+  );
+}
+
+/**
+ * Прямой портал уже сохранён на запланированной точке двери: тот же якорь,
+ * та же цель и нет подписи. Авто-связь создаёт порталы без `label`, поэтому
+ * подписанный ручной портал (даже в точке двери) и портал в другой точке,
+ * на другое ребро или в другую сцену не совпадают и остаются `already-linked`.
+ */
+function matchesForwardPortal(
+  portal: ScenePortal,
+  targetSceneId: string,
+  point: ScenePoint,
+): boolean {
+  return (
+    portal.label === undefined &&
+    portal.targetSceneId === targetSceneId &&
+    Math.abs(portal.x - point.x) <= EPSILON &&
+    Math.abs(portal.y - point.y) <= EPSILON
+  );
+}
+
+/**
+ * Точки порталов по лучшей паре дверей на общей стороне; `no-door`/`no-match`
+ * — причины, по которым пару нельзя ни создать, ни доделать.
+ */
+function doorLinkPoints(
+  adjacency: Adjacency,
+):
+  | { sourcePoint: ScenePoint; targetPoint: ScenePoint }
+  | 'no-door'
+  | 'no-match' {
+  const { source, target } = adjacency;
+  const sourceDoors = commonSideDoors(
+    source,
+    adjacency.sourceSide,
+    adjacency.spanStart,
+    adjacency.spanEnd,
+  );
+  const targetDoors = commonSideDoors(
+    target,
+    adjacency.targetSide,
+    adjacency.spanStart,
+    adjacency.spanEnd,
+  );
+  if (sourceDoors.length === 0 || targetDoors.length === 0) return 'no-door';
+  const pair = bestDoorPair(sourceDoors, targetDoors);
+  if (!pair) return 'no-match';
+  return {
+    sourcePoint: clampScenePoint(pair.source.point, source.grid),
+    targetPoint: clampScenePoint(pair.target.point, target.grid),
+  };
+}
+
 function collectAdjacencies(scenes: readonly DoorLinkScene[]): Adjacency[] {
   const pairs: Adjacency[] = [];
   for (let i = 0; i < scenes.length; i += 1) {
@@ -342,14 +424,6 @@ export function planAdjacentDoorLinks(
     return id;
   };
 
-  const isLinked = (sourceId: string, targetId: string): boolean =>
-    (portalsByScene.get(sourceId) ?? []).some(
-      (portal) => portal.targetSceneId === targetId,
-    ) ||
-    (portalsByScene.get(targetId) ?? []).some(
-      (portal) => portal.targetSceneId === sourceId,
-    );
-
   for (const adjacency of collectAdjacencies(scenes)) {
     const { source, target } = adjacency;
     const skip = (reason: DoorLinkSkipReason): void => {
@@ -360,57 +434,81 @@ export function planAdjacentDoorLinks(
       });
     };
 
-    // Порядок проверок задаёт причину в отчёте: уже связанная пара не должна
-    // выглядеть как «нет места» или «нет дверей».
-    if (isLinked(source.id, target.id)) {
+    const forward = portalsTo(portalsByScene, source.id, target.id);
+    const reverse = portalsTo(portalsByScene, target.id, source.id);
+    const between = forward.length + reverse.length;
+
+    // Обратный, ручной/несовпадающий или не единственный портал — не трогаем:
+    // в отчёте такая пара по-прежнему `already-linked`.
+    if (between >= 2 || reverse.length > 0) {
       skip('already-linked');
       continue;
     }
+
+    if (between === 1) {
+      // Ровно один прямой портал: доделываем обратную сторону, только если он
+      // стоит на запланированной точке двери (тот же якорь и та же цель).
+      const existing = forward[0];
+      const points = doorLinkPoints(adjacency);
+      if (
+        typeof points === 'string' ||
+        !matchesForwardPortal(existing, target.id, points.sourcePoint)
+      ) {
+        skip('already-linked');
+        continue;
+      }
+      // Доделывание добавляет портал только в целевую сцену, поэтому запас
+      // нужен лишь ей; исходная сцена уже хранит существующий портал.
+      const targetCount = portalCount.get(target.id) ?? 0;
+      if (targetCount >= limit) {
+        skip('limit');
+        continue;
+      }
+      links.push({
+        sourceSceneId: source.id,
+        targetSceneId: target.id,
+        mode: 'complete',
+        portal: { ...existing },
+        reversePortal: {
+          id: allocatePortalId(),
+          targetSceneId: source.id,
+          x: points.targetPoint.x,
+          y: points.targetPoint.y,
+        },
+      });
+      portalCount.set(target.id, targetCount + 1);
+      continue;
+    }
+
+    // Новая взаимная пара: причина в отчёте — сначала нехватка места (как и
+    // раньше), затем отсутствие дверей или их несовпадение.
     const sourceCount = portalCount.get(source.id) ?? 0;
     const targetCount = portalCount.get(target.id) ?? 0;
     if (sourceCount >= limit || targetCount >= limit) {
       skip('limit');
       continue;
     }
-
-    const sourceDoors = commonSideDoors(
-      source,
-      adjacency.sourceSide,
-      adjacency.spanStart,
-      adjacency.spanEnd,
-    );
-    const targetDoors = commonSideDoors(
-      target,
-      adjacency.targetSide,
-      adjacency.spanStart,
-      adjacency.spanEnd,
-    );
-    if (sourceDoors.length === 0 || targetDoors.length === 0) {
-      skip('no-door');
-      continue;
-    }
-    const pair = bestDoorPair(sourceDoors, targetDoors);
-    if (!pair) {
-      skip('no-match');
+    const points = doorLinkPoints(adjacency);
+    if (typeof points === 'string') {
+      skip(points);
       continue;
     }
 
-    const sourcePoint = clampScenePoint(pair.source.point, source.grid);
-    const targetPoint = clampScenePoint(pair.target.point, target.grid);
     links.push({
       sourceSceneId: source.id,
       targetSceneId: target.id,
+      mode: 'pair',
       portal: {
         id: allocatePortalId(),
         targetSceneId: target.id,
-        x: sourcePoint.x,
-        y: sourcePoint.y,
+        x: points.sourcePoint.x,
+        y: points.sourcePoint.y,
       },
       reversePortal: {
         id: allocatePortalId(),
         targetSceneId: source.id,
-        x: targetPoint.x,
-        y: targetPoint.y,
+        x: points.targetPoint.x,
+        y: points.targetPoint.y,
       },
     });
     portalCount.set(source.id, sourceCount + 1);

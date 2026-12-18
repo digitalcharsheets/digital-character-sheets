@@ -11,6 +11,7 @@ import {
   makePolyline,
   makeRect,
   type SceneGrid,
+  type ScenePortal,
   type ScenePrimitive,
   type SceneShapePrimitive,
 } from '@/lib/scene';
@@ -32,8 +33,15 @@ function scene(
   id: string,
   x: number,
   primitives: readonly ScenePrimitive[],
+  portals?: ScenePortal[],
 ): DoorLinkScene {
-  return { id, grid: GRID, placement: { x, y: 0 }, primitives };
+  return {
+    id,
+    grid: GRID,
+    placement: { x, y: 0 },
+    primitives,
+    ...(portals === undefined ? {} : { portals }),
+  };
 }
 
 function required<T>(value: T | null, what: string): T {
@@ -58,19 +66,28 @@ function linkPoints(
   ]);
 }
 
+/** Эллипс-дверь у правого края и линия-дверь у левого: центры (7,3) и (0,3). */
+function ellipseAndLine(): {
+  ellipse: SceneShapePrimitive;
+  line: SceneShapePrimitive;
+} {
+  const ellipse = required(
+    makeEllipse(GRID, { x: 6, y: 2 }, { x: 8, y: 4 }, 'door'),
+    'ellipse',
+  );
+  const line = makePolyline(
+    [
+      { x: 0, y: 2 },
+      { x: 0, y: 4 },
+    ],
+    'door',
+  );
+  return { ellipse, line };
+}
+
 describe('planAdjacentDoorLinks: формы дверей', () => {
   it('ellipse и polyline: портал в центре габарита, дуга/линия у края', () => {
-    const ellipse = required(
-      makeEllipse(GRID, { x: 6, y: 2 }, { x: 8, y: 4 }, 'door'),
-      'ellipse',
-    );
-    const line = makePolyline(
-      [
-        { x: 0, y: 2 },
-        { x: 0, y: 4 },
-      ],
-      'door',
-    );
+    const { ellipse, line } = ellipseAndLine();
     expect(linkPoints([ellipse], [line])).toEqual([[7, 3, 0, 3]]);
   });
 
@@ -175,6 +192,38 @@ describe('planAdjacentDoorLinks: формы дверей', () => {
     expect(plan.links).toEqual([]);
     expect(plan.skipped).toEqual([
       { sourceSceneId: A, targetSceneId: B, reason: 'no-door' },
+    ]);
+  });
+
+  it('доделывание обратной стороны: якорь прямого портала — центр габарита двери', () => {
+    const { ellipse, line } = ellipseAndLine();
+    const existing: ScenePortal = {
+      id: 'po_FWDAAAAA02',
+      targetSceneId: B,
+      x: 7,
+      y: 3,
+    };
+    const plan = planAdjacentDoorLinks([
+      scene(A, 0, [ellipse], [existing]),
+      scene(B, 8, [line]),
+    ]);
+    expect(plan.skipped).toEqual([]);
+    expect(plan.links).toHaveLength(1);
+    expect(plan.links[0].mode).toBe('complete');
+    expect(plan.links[0].portal).toEqual(existing);
+    expect(plan.links[0].reversePortal).toMatchObject({
+      targetSceneId: A,
+      x: 0,
+      y: 3,
+    });
+    // Сдвиг якоря даже на 0.5 — уже не совпадение с центром габарита.
+    const shifted = planAdjacentDoorLinks([
+      scene(A, 0, [ellipse], [{ ...existing, x: 7.5 }]),
+      scene(B, 8, [line]),
+    ]);
+    expect(shifted.links).toEqual([]);
+    expect(shifted.skipped).toEqual([
+      { sourceSceneId: A, targetSceneId: B, reason: 'already-linked' },
     ]);
   });
 });

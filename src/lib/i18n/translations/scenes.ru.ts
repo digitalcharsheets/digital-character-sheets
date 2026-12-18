@@ -677,12 +677,13 @@ export const ruScenes = {
   'scenes.doorLinksButton': 'Связать двери',
   'scenes.doorLinksTitle': 'Связать двери соседних сцен',
   'scenes.doorLinksDesc':
-    'Для каждой пары соседних сцен с дверями на общей стороне создаётся одна взаимная пара переходов в точках дверей. Пары, где переходы уже есть, пропускаются; существующие переходы не меняются и не удаляются.',
+    'Для каждой пары соседних сцен с дверями на общей стороне создаётся одна взаимная пара переходов в точках дверей. Если у пары уже есть подходящий переход в одну сторону, добавляется только недостающая обратная сторона. Пары с ручными или несовпадающими переходами пропускаются; существующие переходы не меняются и не удаляются.',
   'scenes.doorLinksPairsTitle': 'Будет создано переходов: {count}',
   'scenes.doorLinksSkippedTitle': 'Пропущено: {count}',
   'scenes.doorLinksConfirm': 'Создать переходы ({count})',
   'scenes.doorLinksApplying': 'Связываем…',
   'scenes.doorLinksDone': 'Создано переходов: {count}',
+  'scenes.doorLinksDoneComplete': 'Доделано обратных сторон: {count}',
   'scenes.doorLinksNothing': 'Нечего связывать',
   'scenes.doorLinksNothingDesc':
     'У соседних сцен нет подходящих дверей или они уже связаны.',
@@ -691,6 +692,7 @@ export const ruScenes = {
   'scenes.doorLinksFailed': 'Не удалось создать все переходы',
   'scenes.doorLinksPartial':
     'Создано: {count}. Уже созданные переходы остались; запустите действие ещё раз, чтобы завершить.',
+  'scenes.doorLinkComplete': 'доделать обратную сторону',
   'scenes.doorLinkSkipAlreadyLinked': 'уже есть переход',
   'scenes.doorLinkSkipNoDoor': 'нет дверей на общей стороне',
   'scenes.doorLinkSkipNoMatch': 'двери на общей стороне не совпадают',

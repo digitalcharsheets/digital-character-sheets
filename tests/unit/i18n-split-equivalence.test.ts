@@ -23,16 +23,16 @@ function dictionaryHash(dictionary: Record<string, string>): string {
 
 describe('i18n: словари соответствуют зафиксированному контракту', () => {
   it('EN: тот же набор ключей и значений', () => {
-    expect(Object.keys(enTranslations)).toHaveLength(2108);
+    expect(Object.keys(enTranslations)).toHaveLength(2110);
     expect(dictionaryHash(enTranslations)).toBe(
-      'f88a0f708f52710a3875e7e55ee811c84b2367f4dbe1d41ce72e801eed7ec027',
+      '4a576808bf67062e24a4dbc801ddde8cf99d4aefca2f76caa88e4ee1d5ed9286',
     );
   });
 
   it('RU: тот же набор ключей и значений', () => {
-    expect(Object.keys(ruTranslations)).toHaveLength(2108);
+    expect(Object.keys(ruTranslations)).toHaveLength(2110);
     expect(dictionaryHash(ruTranslations)).toBe(
-      'ea4829e8df2992f915fecfbf05df4ef863f9ee322e46c350d9e5dc27ef8646f8',
+      'a2ac0b18855eacfa0aae2808c12e3e4a7f9bbca86cd51a3134af2935f3d7a770',
     );
   });
 });

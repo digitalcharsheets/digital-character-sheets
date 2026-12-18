@@ -3,91 +3,35 @@ import { describe, expect, it } from 'vitest';
 import {
   planAdjacentDoorLinks,
   type DoorLinkPlan,
-  type DoorLinkScene,
   type DoorLinkSkipReason,
 } from '@/lib/parties/layout-door-links';
+import { SCENE_LIMITS, type ScenePortal } from '@/lib/scene';
+
 import {
-  SCENE_LIMITS,
-  type SceneGrid,
-  type ScenePoint,
-  type ScenePortal,
-  type ScenePrimitive,
-  type SceneShapePrimitive,
-} from '@/lib/scene';
+  DOOR_LINK_A as A,
+  DOOR_LINK_B as B,
+  DOOR_LINK_C as C,
+  DOOR_LINK_D as D,
+  doorLinkFillPortals as fillPortals,
+  DOOR_LINK_LEFT_DOOR as LEFT_DOOR,
+  doorLinkSignature as linkSignature,
+  doorLinkPolyline as polylineDoor,
+  DOOR_LINK_PORTAL_ID as PORTAL_ID,
+  doorLinkRect as rectDoor,
+  DOOR_LINK_RIGHT_DOOR as RIGHT_DOOR,
+  doorLinkScene as scene,
+  doorLinkTouchingPair as touchingPair,
+  DOOR_LINK_Z as Z,
+} from '@tests/support/door-links-fixtures';
 
 /**
  * Авто-связь соседних дверей: соседство (касание/зазор 1/зазор >1), двери
  * любой формы у общей стороны, сопоставление ближайших дверей с допуском и
- * тай-брейком, пропуск уже связанных пар и пар без дверей, лимит 20 с учётом
- * запланированного, идемпотентность и детерминированный порядок.
+ * тай-брейком, пропуск ручных/уже связанных пар и пар без дверей, лимит 20 с
+ * учётом запланированного, идемпотентность и детерминированный порядок.
+ * Доделывание обратной стороны после частичного сбоя — в
+ * `layout-door-links-complete.test.ts`.
  */
-
-const A = 'sc_AAAAAAAAAA';
-const B = 'sc_BBBBBBBBBB';
-const C = 'sc_CCCCCCCCCC';
-const D = 'sc_DDDDDDDDDD';
-const Z = 'sc_ZZZZZZZZZZ';
-const GRID: SceneGrid = { cols: 8, rows: 6, unit: 'ft', size: 5 };
-const PORTAL_ID = /^po_[0-9A-HJKMNP-TV-Z]{10}$/;
-
-function scene(
-  id: string,
-  x: number,
-  y: number,
-  primitives: readonly ScenePrimitive[] = [],
-  extra: { grid?: SceneGrid; portals?: ScenePortal[] } = {},
-): DoorLinkScene {
-  return {
-    id,
-    grid: extra.grid ?? GRID,
-    placement: { x, y },
-    primitives,
-    ...(extra.portals === undefined ? {} : { portals: extra.portals }),
-  };
-}
-
-function rectDoor(
-  id: string,
-  x: number,
-  y: number,
-  w = 1,
-  h = 2,
-): SceneShapePrimitive {
-  return { id, kind: 'rect', role: 'door', opacity: 1, x, y, w, h };
-}
-
-function polylineDoor(id: string, points: ScenePoint[]): SceneShapePrimitive {
-  return { id, kind: 'polyline', role: 'door', opacity: 1, points };
-}
-
-const RIGHT_DOOR = rectDoor('sp_AAAAAAAAA1', 7, 2);
-const LEFT_DOOR = rectDoor('sp_AAAAAAAAA2', 0, 2);
-
-/** Горизонтальная пара: A слева, B справа вплотную, двери напротив друг друга. */
-function touchingPair(): DoorLinkScene[] {
-  return [scene(A, 0, 0, [RIGHT_DOOR]), scene(B, 8, 0, [LEFT_DOOR])];
-}
-
-/** N порталов сцены в дальнюю сцену Z: занимает лимит, не связывая A-B. */
-function fillPortals(count: number): ScenePortal[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `po_${String(index).padStart(10, '0')}`,
-    targetSceneId: Z,
-    x: 1,
-    y: 1,
-  }));
-}
-
-function linkSignature(plan: DoorLinkPlan) {
-  return plan.links.map((link) => [
-    link.sourceSceneId,
-    link.targetSceneId,
-    link.portal.x,
-    link.portal.y,
-    link.reversePortal.x,
-    link.reversePortal.y,
-  ]);
-}
 
 function expectSkipped(
   plan: DoorLinkPlan,
@@ -253,7 +197,7 @@ describe('planAdjacentDoorLinks: отбор и сопоставление две
 });
 
 describe('planAdjacentDoorLinks: порталы, лимит и идемпотентность', () => {
-  it('портал в любую сторону — пара уже связана и не трогается', () => {
+  it('ручной/несовпадающий портал в любую сторону — already-linked и не трогается', () => {
     const manual: ScenePortal = {
       id: 'po_AAAAAAAAAA',
       targetSceneId: B,

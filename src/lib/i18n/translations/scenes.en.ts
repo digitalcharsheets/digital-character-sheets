@@ -680,12 +680,13 @@ export const enScenes = {
   'scenes.doorLinksButton': 'Link doors',
   'scenes.doorLinksTitle': 'Link doors between adjacent scenes',
   'scenes.doorLinksDesc':
-    'For each pair of adjacent scenes with doors on the shared side, one mutual pair of transitions is created at the door points. Pairs that already have transitions are skipped; existing transitions are never changed or removed.',
+    'For each pair of adjacent scenes with doors on the shared side, one mutual pair of transitions is created at the door points. If a pair already has a matching transition in one direction, only the missing reverse side is added. Pairs with manual or non-matching transitions are skipped; existing transitions are never changed or removed.',
   'scenes.doorLinksPairsTitle': 'Transitions to create: {count}',
   'scenes.doorLinksSkippedTitle': 'Skipped: {count}',
   'scenes.doorLinksConfirm': 'Create transitions ({count})',
   'scenes.doorLinksApplying': 'Linking…',
   'scenes.doorLinksDone': 'Transitions created: {count}',
+  'scenes.doorLinksDoneComplete': 'Reverse sides finished: {count}',
   'scenes.doorLinksNothing': 'Nothing to link',
   'scenes.doorLinksNothingDesc':
     'Adjacent scenes either have no matching doors or are already linked.',
@@ -694,6 +695,7 @@ export const enScenes = {
   'scenes.doorLinksFailed': 'Could not create all transitions',
   'scenes.doorLinksPartial':
     'Created: {count}. The transitions already created stay in place; run the action again to finish.',
+  'scenes.doorLinkComplete': 'finish the reverse side',
   'scenes.doorLinkSkipAlreadyLinked': 'already has transitions',
   'scenes.doorLinkSkipNoDoor': 'no doors on the shared side',
   'scenes.doorLinkSkipNoMatch': 'doors on the shared side do not line up',

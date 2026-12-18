@@ -22,9 +22,11 @@ import { SCENE_LIMITS } from '@/lib/scene';
 /**
  * ─── LANDMARK: DOOR LINKS DIALOG ──────────────────────────────────────────
  * Подтверждение авто-связи дверей: мастер видит пары «откуда → куда», которые
- * получат взаимные переходы, и пропущенные соседние пары с причиной. Пока
- * применяется план, кнопки и закрытие заблокированы: каждый PATCH сцены
- * атомарен, и прерывать серию на середине хуже, чем дождаться ответа.
+ * получат взаимные переходы, и пропущенные соседние пары с причиной. Пары с
+ * уже сохранённым прямым порталом помечены как доделывание обратной стороны:
+ * для них будет добавлен только недостающий портал. Пока применяется план,
+ * кнопки и закрытие заблокированы: каждый PATCH сцены атомарен, и прерывать
+ * серию на середине хуже, чем дождаться ответа.
  */
 export function DoorLinksDialog({
   open,
@@ -65,12 +67,24 @@ export function DoorLinksDialog({
       data-testid="door-link-pair"
       data-source-scene-id={link.sourceSceneId}
       data-target-scene-id={link.targetSceneId}
+      data-mode={link.mode}
       className="border-border rounded-md border px-2.5 py-1.5 text-sm"
     >
       {t('scenes.portalRoute', {
         from: nameOf(link.sourceSceneId),
         to: nameOf(link.targetSceneId),
       })}
+      {link.mode === 'complete' ? (
+        <>
+          {' '}
+          <span
+            data-testid="door-link-complete"
+            className="text-muted-foreground text-xs"
+          >
+            {t('scenes.doorLinkComplete')}
+          </span>
+        </>
+      ) : null}
     </li>
   );
   const skipRow = (skip: DoorLinkSkip) => (

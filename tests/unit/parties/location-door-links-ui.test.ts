@@ -1,188 +1,34 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { ScenePortal, SceneRecord } from '@/lib/scene';
 
 import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { DoorLinksControl } from '@/components/parties/door-links-control';
-import {
-  makeRect,
-  type SceneGrid,
-  type ScenePortal,
-  type ScenePrimitive,
-  type SceneRecord,
-  type SceneShapePrimitive,
-  type SceneSummaryView,
-} from '@/lib/scene';
-
-import { location as makeLocation } from '@tests/support/layout-fixtures';
-import { makeTestScene } from '@tests/support/scene-fixtures';
+  EAST,
+  expectNothingToLink,
+  MANUAL,
+  MIDDLE,
+  mount,
+  PORTAL_ID,
+  resetDoorLinksUi,
+  seedWorld,
+  doorLinksUiState as state,
+  SUMMARIES,
+  WEST,
+} from '@tests/support/door-links-ui-harness';
 
 /**
  * UI-поток авто-связи дверей: свежие GM-записи → подтверждение с парами и
  * пропусками → последовательные PATCH через `saveScenePortals` → тост и
  * стрелки. Отдельно: «нечего связывать», ошибка с уже применёнными парами и
  * идемпотентный повтор, блокировка кнопок во время применения.
+ * Доделывание обратной стороны после частичного сбоя — в
+ * `location-door-links-complete-ui.test.ts`.
  */
 
-const state = vi.hoisted(() => ({
-  records: new Map<string, SceneRecord | null>(),
-  fetchSceneRecord: vi.fn(),
-  toast: vi.fn(),
-}));
-
-vi.mock('@/components/scene/scene-client', () => ({
-  fetchSceneRecord: (partyId: string, sceneId: string) =>
-    state.fetchSceneRecord(partyId, sceneId),
-}));
-vi.mock('@/hooks/use-toast', () => ({
-  useToast: () => ({ toast: state.toast, dismiss: vi.fn() }),
-}));
-vi.mock('@/context/language-context', () => ({
-  useTranslation: () => ({ language: 'en', t: (key: string) => key }),
-}));
-
-const PARTY = 'p_AAAAAAAAAA';
-const WEST = 'sc_AAAAAAAAAA';
-const MIDDLE = 'sc_BBBBBBBBBB';
-const EAST = 'sc_CCCCCCCCCC';
-const T = '2026-12-18T00:00:00.000Z';
-const GRID: SceneGrid = { cols: 8, rows: 6, unit: 'ft', size: 5 };
-const PORTAL_ID = /^po_[0-9A-HJKMNP-TV-Z]{10}$/;
-function door(x: number): SceneShapePrimitive {
-  const rect = makeRect(GRID, { x, y: 2 }, { x: x + 1, y: 4 }, 'door');
-  if (!rect) throw new Error('дверь не создана');
-  return rect;
-}
-const RIGHT_DOOR = door(7);
-const LEFT_DOOR = door(0);
-const MANUAL: ScenePortal = {
-  id: 'po_AAAAAAAAAA',
-  targetSceneId: EAST,
-  x: 7.5,
-  y: 3,
-  label: 'Old passage',
-};
-
-function record(
-  id: string,
-  name: string,
-  primitives: ScenePrimitive[],
-  portals?: ScenePortal[],
-): SceneRecord {
-  return makeTestScene({
-    id,
-    name,
-    grid: GRID,
-    primitives,
-    ...(portals === undefined ? {} : { portals }),
-  });
-}
-
-const SUMMARY_BASE = {
-  background: 'stone-dark' as const,
-  texture: 'off' as const,
-  rev: 1,
-  createdAt: T,
-  updatedAt: T,
-  primitiveCount: 1,
-  tokenCount: 0,
-  visibleTokenCount: 0,
-  active: false,
-  visibleToPlayers: false,
-};
-
-function summary(id: string, name: string): SceneSummaryView {
-  return { ...SUMMARY_BASE, id, name, grid: GRID };
-}
-
-const LOCATION = makeLocation({
-  id: 'loc_AAAAAAAAAA',
-  name: 'Flooded crypt',
-  cols: 48,
-  rows: 32,
-  scenes: [
-    { sceneId: WEST, x: 0, y: 0 },
-    { sceneId: MIDDLE, x: 8, y: 0 },
-    { sceneId: EAST, x: 16, y: 0 },
-  ],
-});
-const SUMMARIES = [
-  summary(WEST, 'West room'),
-  summary(MIDDLE, 'Middle hall'),
-  summary(EAST, 'East room'),
-];
-
-function makeLibrary(failAt?: number) {
-  let calls = 0;
-  const saveScenePortals = vi.fn(
-    async (sceneId: string, portals: ScenePortal[]) => {
-      calls += 1;
-      if (calls === failAt) throw new Error('boom');
-      const current = state.records.get(sceneId);
-      if (!current) throw new Error(`нет записи ${sceneId}`);
-      const saved: SceneRecord = {
-        ...current,
-        portals: portals.map((portal) => ({ ...portal })),
-      };
-      state.records.set(sceneId, saved);
-      return saved;
-    },
-  );
-  const reportError = vi.fn(() => ({
-    key: 'scenes.layoutErrorGeneric' as const,
-  }));
-  return { saveScenePortals, reportError };
-}
-
-function mount(options: { failAt?: number; scenes?: SceneSummaryView[] } = {}) {
-  const library = makeLibrary(options.failAt);
-  const onPortalsSaved = vi.fn();
-  const onError = vi.fn();
-  const onClearError = vi.fn();
-  render(
-    createElement(DoorLinksControl, {
-      partyId: PARTY,
-      location: LOCATION,
-      scenes: options.scenes ?? SUMMARIES,
-      library,
-      onPortalsSaved,
-      onError,
-      onClearError,
-    }),
-  );
-  return { library, onPortalsSaved, onError, onClearError };
-}
-
-function seedWorld(portals: {
-  west?: ScenePortal[];
-  middle?: ScenePortal[];
-  east?: ScenePortal[];
-}) {
-  state.records = new Map<string, SceneRecord | null>([
-    [WEST, record(WEST, 'West room', [RIGHT_DOOR], portals.west)],
-    [
-      MIDDLE,
-      record(MIDDLE, 'Middle hall', [LEFT_DOOR, RIGHT_DOOR], portals.middle),
-    ],
-    [EAST, record(EAST, 'East room', [LEFT_DOOR], portals.east)],
-  ]);
-  state.fetchSceneRecord.mockImplementation(
-    async (_partyId: string, sceneId: string) =>
-      state.records.get(sceneId) ?? null,
-  );
-}
-
 beforeEach(() => {
-  state.fetchSceneRecord.mockReset();
-  state.toast.mockReset();
-  seedWorld({ middle: [MANUAL] });
+  resetDoorLinksUi();
 });
 
 afterEach(() => {
@@ -266,24 +112,13 @@ describe('DoorLinksControl: подтверждение и применение',
   });
 
   it('нечего связывать: тост и никаких PATCH, диалог не открывается', async () => {
-    seedWorld({
+    await expectNothingToLink({
       west: [{ id: 'po_0000000001', targetSceneId: MIDDLE, x: 7.5, y: 3 }],
       middle: [
         MANUAL,
         { id: 'po_0000000002', targetSceneId: WEST, x: 0.5, y: 3 },
       ],
     });
-    const { library, onError } = mount();
-    fireEvent.click(screen.getByTestId('location-link-doors'));
-    await waitFor(() =>
-      expect(state.toast).toHaveBeenCalledWith({
-        title: 'scenes.doorLinksNothing',
-        description: 'scenes.doorLinksNothingDesc',
-      }),
-    );
-    expect(screen.queryByTestId('door-links-dialog')).toBeNull();
-    expect(library.saveScenePortals).not.toHaveBeenCalled();
-    expect(onError).not.toHaveBeenCalled();
   });
 
   it('ошибка PATCH: показывает ошибку, уже созданное остаётся, повтор доводит', async () => {
