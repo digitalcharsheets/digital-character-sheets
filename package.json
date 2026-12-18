@@ -165,6 +165,7 @@
     "jscpd": "^4.3.0",
     "jsdom": "^27.4.0",
     "knip": "^6.53.0",
+    "paper": "^0.17.0",
     "postcss": "^8",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",

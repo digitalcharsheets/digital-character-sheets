@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 936.
+Всего пакетов: 937.
 
 ## Сводка
 
@@ -27,7 +27,7 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 2 |
 | ISC | 30 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 800 |
+| MIT | 801 |
 | MIT-0 | 4 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -769,6 +769,7 @@ Digital Character Sheets распространяется по лицензии 
 | p-locate | 5.0.0 | MIT | development |
 | package-manager-detector | 1.10.0 | MIT | development |
 | pako | 1.0.11 | (MIT AND Zlib) | development |
+| paper | 0.17.0 | MIT | development |
 | parent-module | 1.0.1 | MIT | development |
 | parse-entities | 4.0.2 | MIT | production |
 | parse-standard-args | 0.3.0 | MIT | development |
