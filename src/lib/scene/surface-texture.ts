@@ -233,14 +233,14 @@ function diagonalHatch(size: number, step: number): string[] {
 
 function basePattern(
   background: SceneBackground,
-  level: TextureLevel,
+  weight: TextureLevel,
 ): TexturePatternSpec {
   const paper = background === 'paper';
   const fill = paper ? SCENE_PALETTE.paperBase : SCENE_PALETTE.mapBase;
   const light = paper ? tint(fill, 0.5) : tint(fill, 0.2);
   const dark = paper ? shadeHex(fill, 0.74) : shadeHex(fill, 0.55);
   const size = cells(1);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const shapes: TextureShape[] = [
     rect(0, 0, size, size, fill),
     circle(6, 8, 0.9, light, strong ? 0.4 : 0.24),
@@ -265,14 +265,14 @@ function basePattern(
   return { surface: 'base', width: size, height: size, shapes };
 }
 
-function floorPattern(level: TextureLevel): TexturePatternSpec {
+function floorPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.floor;
   const seam = shadeHex(fill, 0.62);
   const bevel = tint(fill, 0.24);
   const speckLight = tint(fill, 0.28);
   const speckDark = shadeHex(fill, 0.58);
   const size = cells(2);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const seamWidth = strong ? 2.2 : 1.4;
   const seamOpacity = strong ? 0.6 : 0.42;
   const bevelOffset = round(seamWidth + 0.8);
@@ -312,14 +312,14 @@ function floorPattern(level: TextureLevel): TexturePatternSpec {
   return { surface: 'floor', width: size, height: size, shapes };
 }
 
-function waterPattern(level: TextureLevel): TexturePatternSpec {
+function waterPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.water;
   const light = tint(fill, 0.45);
   const glint = tint(fill, 0.68);
   const dark = shadeHex(fill, 0.62);
   const width = cells(3.5);
   const height = cells(1.8);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   // Волна с периодом 35 px: `T` отражает управляющую точку, поэтому на стыке
   // тайлов (0 и 140) наклон совпадает и рисунок не рвётся.
   const wave = (y: number, amp: number): string =>
@@ -356,16 +356,16 @@ function waterPattern(level: TextureLevel): TexturePatternSpec {
   return { surface: 'water', width, height, shapes };
 }
 
-function hazardPattern(level: TextureLevel): TexturePatternSpec {
+function hazardPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.hazard;
   const stripe = mixHex(
     fill,
     SCENE_PALETTE.hazardEdge,
-    level === 'strong' ? 0.9 : 0.6,
+    weight === 'strong' ? 0.9 : 0.6,
   );
   const edge = shadeHex(fill, 0.55);
   const size = cells(0.8);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const hatch = diagonalHatch(size, size / 2);
   const shapes: TextureShape[] = [
     rect(0, 0, size, size, fill),
@@ -379,7 +379,7 @@ function hazardPattern(level: TextureLevel): TexturePatternSpec {
   return { surface: 'hazard', width: size, height: size, shapes };
 }
 
-function decorPattern(level: TextureLevel): TexturePatternSpec {
+function decorPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.decor;
   const seam = shadeHex(fill, 0.58);
   const bevel = tint(fill, 0.24);
@@ -390,7 +390,7 @@ function decorPattern(level: TextureLevel): TexturePatternSpec {
   const width = cells(1);
   const height = cells(1.1);
   const plank = height / 2;
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const seamWidth = strong ? 2 : 1.4;
   const seamOpacity = strong ? 0.56 : 0.4;
   const shapes: TextureShape[] = [
@@ -444,12 +444,12 @@ function decorPattern(level: TextureLevel): TexturePatternSpec {
 }
 
 /** Закрытая стена плоской карты: полупрозрачный каменный штрих по фону стены. */
-function wallHatchPattern(level: TextureLevel): TexturePatternSpec {
+function wallHatchPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.wall;
   const light = tint(fill, 0.26);
   const dark = shadeHex(fill, 0.58);
   const size = cells(0.8);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const shapes: TextureShape[] = [
     rect(0, 0, size, size, fill),
     ...diagonalHatch(size, size / 2).map((d) =>
@@ -467,14 +467,14 @@ function wallHatchPattern(level: TextureLevel): TexturePatternSpec {
 }
 
 /** Верх стены диорамы: плиты с фаской и зерном, в Strong — трещина. */
-function wallTopPattern(level: TextureLevel): TexturePatternSpec {
+function wallTopPattern(weight: TextureLevel): TexturePatternSpec {
   const fill = SCENE_PALETTE.wallEdge;
   const seam = shadeHex(fill, 0.64);
   const bevel = tint(fill, 0.26);
   const speckLight = tint(fill, 0.34);
   const speckDark = shadeHex(fill, 0.6);
   const size = cells(1);
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const seamWidth = strong ? 2 : 1.5;
   const bevelOffset = round(seamWidth + 0.8);
   const shapes: TextureShape[] = [
@@ -520,7 +520,7 @@ function wallTopPattern(level: TextureLevel): TexturePatternSpec {
 /** Бок стены диорамы: кладка вразбежку, скос грани задаёт `patternTransform`. */
 function wallSidePattern(
   kind: 'side-x' | 'side-y',
-  level: TextureLevel,
+  weight: TextureLevel,
 ): TexturePatternSpec {
   const fill = wallFaceBaseColor(kind);
   const mortar = shadeHex(fill, 0.58);
@@ -529,7 +529,7 @@ function wallSidePattern(
   const width = cells(0.8);
   const height = cells(0.4);
   const row = height / 2;
-  const strong = level === 'strong';
+  const strong = weight === 'strong';
   const mortarWidth = strong ? 2.2 : 1.6;
   const bevelY = round(mortarWidth / 2 + 0.8);
   const shapes: TextureShape[] = [
@@ -590,10 +590,10 @@ function wallSidePattern(
 /** Грани стен диорамы: верх — изометрическая плита, бока — кладка со скосом. */
 function wallFacePattern(
   kind: WallFaceKind,
-  level: TextureLevel,
+  weight: TextureLevel,
 ): TexturePatternSpec {
-  if (kind === 'top') return wallTopPattern(level);
-  return wallSidePattern(kind, level);
+  if (kind === 'top') return wallTopPattern(weight);
+  return wallSidePattern(kind, weight);
 }
 
 function textureLevel(texture: SceneTexture): TextureLevel | null {
@@ -647,24 +647,24 @@ export function texturePatterns(
   _prefix: string,
   options: TexturePatternOptions,
 ): TexturePatternSpec[] {
-  const level = textureLevel(texture);
-  if (level === null) return [];
+  const weight = textureLevel(texture);
+  if (weight === null) return [];
   const specs: TexturePatternSpec[] = [];
   if (options.background !== 'none') {
-    specs.push(basePattern(options.background, level));
+    specs.push(basePattern(options.background, weight));
   }
   specs.push(
-    floorPattern(level),
-    waterPattern(level),
-    hazardPattern(level),
-    decorPattern(level),
+    floorPattern(weight),
+    waterPattern(weight),
+    hazardPattern(weight),
+    decorPattern(weight),
   );
   if (options.renderer === 'flat') {
-    specs.push(wallHatchPattern(level));
+    specs.push(wallHatchPattern(weight));
     return specs;
   }
   for (const kind of WALL_FACE_KINDS) {
-    const spec = wallFacePattern(kind, level);
+    const spec = wallFacePattern(kind, weight);
     if (spec.surface !== wallFacePatternSurface(kind)) {
       throw new Error(`фактура грани ${kind} не совпала с поверхностью`);
     }
