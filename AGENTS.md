@@ -100,6 +100,11 @@ format → lint (+ границы и реестр плагинов) → typechec
 - При изменениях UI: `npm run test:visual:fast` (@fast), при изменении вёрстки —
   полный `npm run test:visual`; `npm run test:visual:changed` — только
   затронутые диффом сценарии.
+- `npm run test:visual:ai` (VLM-разбор скриншотов) пока выключен по решению
+  владельца: по умолчанию не запускать, только по явной просьбе. Скрипт, тесты
+  и npm-команда оставлены для ручного включения; DOM-проверки
+  (`expectNoBrokenImages` и горизонтальный overflow) продолжают работать.
+  Правила и флаги — `docs/testing.md` («AI review of screenshots»).
 - При изменениях плагинов: `npm run plugins:check`, `plugins:boundaries`,
   `plugins:conformance` (он же входит в unit-набор).
 - Эталоны (PNG) обновляются только осознанно, отдельным коммитом

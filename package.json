@@ -96,6 +96,7 @@
     "test:visual:prune": "node scripts/visual-prune.mjs",
     "test:visual:update": "bash scripts/visual.sh --update-snapshots",
     "test:visual:report": "playwright show-report",
+    "test:visual:ai": "node scripts/visual-ai-review.mjs",
     "test:visual:fast": "bash scripts/visual.sh --grep @fast",
     "test:visual:host": "bash scripts/visual.sh --project=desktop --project=mobile --project=tablet",
     "test:visual:games": "bash scripts/visual.sh --project=desktop-games --project=mobile-games --project=tablet-games",

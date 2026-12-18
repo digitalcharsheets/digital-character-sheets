@@ -123,6 +123,7 @@ npm run test:visual:changed # only specs affected by the current diff
 npm run test:visual:prune   # list obsolete PNG baselines
 npm run test:visual:update  # rewrite baselines
 npm run test:visual:report  # open the HTML report
+npm run test:visual:ai      # disabled by default; manual VLM review (see "AI review of screenshots")
 npm run test:dev            # dev-proxy hydration + health/version smoke
 npm run test:lan            # LAN e2e: login, cookies and tables over http://<lan-ip>:<port> (fresh build)
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
@@ -1122,6 +1123,51 @@ Baselines are sensitive to the OS and fonts: capture and compare them in one
 environment (Linux, ideally the official Playwright Docker image matching
 `npx playwright --version`). A diff "out of nowhere" usually means a different
 OS or missing fonts.
+
+### AI review of screenshots
+
+**Status: disabled by default.** The VLM workflow is not part of the normal
+visual loop; run it only on an explicit request. The script, tests and npm
+command are kept for manual use. The deterministic checks below stay active.
+
+When run manually, `scripts/visual-ai-review.mjs` sends screenshots to an
+OpenAI-compatible vision model and writes a compact text report. It supplements
+the pixel comparison; it does not replace it. Use it to triage failed
+comparisons and to sweep existing screens for anomalies, then open the PNG with
+its finding instead of every image in the run.
+
+- Configuration (environment; CLI flags win): `DCS_VLM_API_URL` /
+  `OPENWEBUI_API_URL`, `DCS_VLM_MODEL` / `OPENWEBUI_MODEL`, optional
+  `DCS_VLM_API_KEY` / `OPENWEBUI_API_KEY` (or `--api-key-env NAME`) and
+  `DCS_VLM_PROVIDER` / `LLM_PROVIDER`. The key is sent only in the
+  `Authorization` header and is never logged or written to the report. The
+  current test stand uses `OPENWEBUI_API_URL=http://<vlm-host>:1234/v1`,
+  `OPENWEBUI_MODEL=qwen/qwen3-vl-8b`, `LLM_PROVIDER=openwebui`; the 3090 stand
+  adds its key to `OPENWEBUI_API_KEY`.
+- `npm run test:visual:ai` reads `test-results/visual` in `triage` mode: it
+  pairs `<name>-actual.png` with `<name>-expected.png` and, when present,
+  `<name>-diff.png`. A failed test that left only an actual screenshot is
+  reviewed in `sweep` mode. `--mode sweep --dir <path>` reviews every PNG in a
+  directory without a baseline (the committed baselines are valid input; this
+  never rewrites them). `--dry-run` writes `request-preview.json` without
+  calling the model.
+- Output: `test-results/ai-review/report.md` (compact, for the agent/human) and
+  `report.json` (full findings). `--limit`, `--grep`, `--min-severity`,
+  `--concurrency` and `--timeout-ms` control the run. A cached result is reused
+  while the image stat, model, prompt version and resize limit do not change;
+  `--no-cache` disables it.
+- A model verdict is a candidate, not a gate. Verify `regression`/`uncertain`
+  findings against the actual PNG, the DOM or the test, and never update a
+  baseline on the strength of the report alone. `--fail-on-flag` opts into a
+  non-zero exit for flagged results; by default only per-case request/parse
+  errors fail the run (`--allow-errors` keeps the partial report and exits 0).
+- Deterministic checks stay in the specs: `expectNoBrokenImages` and
+  `expectNoHorizontalOverflow` run without a model and fail on a broken image or
+  a page that overflows horizontally; `basic-pages.spec.ts` runs the broken-image
+  check on every core page in en and ru.
+- The model host receives the image itself. Point `--mode sweep` at fixture or
+  test screenshots, or at a host you trust with the data; do not send real user
+  screens off-site without permission.
 
 ### Connect baselines
 
