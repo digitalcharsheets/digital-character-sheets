@@ -11,6 +11,7 @@ import {
   withPartyContext,
   type PartyRouteContext,
 } from './http';
+import type { ExpectedRev } from './if-match';
 import { MAX_PARTY_BODY_BYTES } from './limits';
 
 /**
@@ -75,7 +76,7 @@ export interface DocItemOptions<P> {
     context: PartyRouteContext,
     id: string,
     body: Record<string, unknown>,
-    rev: number | 'any',
+    rev: ExpectedRev,
   ) => Promise<unknown>;
   remove: (context: PartyRouteContext, id: string) => Promise<void>;
 }

@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import { readJsonObject } from '@/lib/security/payload';
-import { parseIfMatch } from '@/lib/storage/shared';
 
 import {
   handleCreatedItem,
+  parseRequiredIfMatch,
   withPartyContext,
   type PartyRouteContext,
 } from './http';
+import { collapseExpectedRev, type ExpectedRev } from './if-match';
 import { MAX_PARTY_BODY_BYTES } from './limits';
 import { PartySceneError } from './scenes';
 
@@ -141,33 +142,16 @@ export async function handleSceneRead<
   });
 }
 
-type SceneIfMatchResult =
-  { ok: true; rev: number | 'any' } | { ok: false; response: NextResponse };
-
 /**
- * `If-Match` сцены: `"7"` — конкретная версия, `*` — любая текущая.
- * Отсутствие заголовка — `428`, битый формат — `400`, как у листов.
+ * `If-Match` сцены: `"7"` — конкретная версия, `"1", "2"` — список (текущая
+ * ревизия должна входить в него), `*` — любая текущая. Отсутствие заголовка
+ * — `428`, битый формат — `400`, как у листов.
  */
-function parseSceneIfMatch(request: Request): SceneIfMatchResult {
-  const header = request.headers.get('if-match');
-  if (header === null) {
-    return {
-      ok: false,
-      response: jsonError(
-        428,
-        'If-Match is required for updating a scene.',
-        'if_match_required',
-      ),
-    };
-  }
-  const parsed = parseIfMatch(header);
-  if (!parsed) {
-    return {
-      ok: false,
-      response: jsonError(400, 'Invalid If-Match header.', 'invalid_if_match'),
-    };
-  }
-  return { ok: true, rev: 'any' in parsed ? 'any' : parsed.revs[0] };
+function parseSceneIfMatch(request: Request) {
+  return parseRequiredIfMatch(
+    request,
+    'If-Match is required for updating a scene.',
+  );
 }
 
 export async function handleSceneUpdate<
@@ -179,7 +163,7 @@ export async function handleSceneUpdate<
     context: PartyRouteContext,
     sceneId: string,
     body: Record<string, unknown>,
-    rev: number | 'any',
+    rev: ExpectedRev,
   ) => Promise<unknown>,
 ): Promise<Response> {
   return withPartyContext(request, params, async (context) => {
@@ -302,6 +286,10 @@ export async function handleLayoutMutation<P extends { id: string }>(
   return withPartyContext(request, params, async (context) => {
     const ifMatch = parseSceneIfMatch(request);
     if (!ifMatch.ok) return ifMatch.response;
+    // Список `If-Match` для layout сводится к текущему `scenesRev` (как у
+    // грантов): совпал какой-то тег — передаём его, иначе первый, и лок
+    // ответит `rev_mismatch`.
+    const rev = collapseExpectedRev(ifMatch.rev, context.party.scenesRev);
     let body: Record<string, unknown> = {};
     if (options.readBody !== false) {
       const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
@@ -314,10 +302,9 @@ export async function handleLayoutMutation<P extends { id: string }>(
       const resolved = await params;
       const result = await options.run(context, {
         body,
-        rev: ifMatch.rev,
+        rev,
         params: resolved,
-        expected:
-          ifMatch.rev === 'any' ? {} : { expectedScenesRev: ifMatch.rev },
+        expected: rev === 'any' ? {} : { expectedScenesRev: rev },
       });
       return NextResponse.json(
         { success: true, ...result },

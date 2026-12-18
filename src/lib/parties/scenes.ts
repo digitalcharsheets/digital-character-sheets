@@ -72,13 +72,14 @@ import { requireGm } from './access';
  * новой версии не перезаписывается и не считается битым.
  */
 
+import { revMatches, type ExpectedRev } from './if-match';
 import {
   validateSceneLayout,
   validateScenePortals,
   type PartyLocationRecord,
 } from './layout';
 import { autoFitSceneResize } from './layout-resize-fit';
-import { getPartyLayout } from './layout-service';
+import { getPartyLayout, getPartyLayoutSnapshot } from './layout-service';
 import {
   commitLayoutChange,
   layoutConflict,
@@ -110,13 +111,13 @@ export async function listPartyScenes(
   party: PartyRecordV1,
   actorUid: string,
 ): Promise<PartySceneList> {
-  // Раскладка читается сервисом: он же проверяет целостность ссылок и
-  // отвечает fail closed на битую пару «сцена ↔ локация».
-  const layout = await getPartyLayout(party, actorUid);
-  const fresh = await readPartyRecord(party.id);
-  if (!fresh) {
-    throw new PartySceneError(404, 'not_found', 'Party not found.');
-  }
+  // Раскладка и свежая запись стола — из одного чтения party: сервис проверяет
+  // целостность ссылок и отдаёт запись, из которой берутся `activeSceneId` и
+  // `scenesRev` (второй readPartyRecord разъехался бы с деревом при гонке).
+  const { party: fresh, layout } = await getPartyLayoutSnapshot(
+    party,
+    actorUid,
+  );
   const activeSceneId = fresh.activeSceneId ?? null;
   return {
     scenes: layout.scenes.map((record) => ({
@@ -354,13 +355,16 @@ export async function createPartyScene(
   });
 }
 
-/** Правка сцены: `expectedRev` — `rev` из `If-Match`, `any` — без сверки. */
+/**
+ * Правка сцены: `expectedRev` — `rev` или список тегов из `If-Match`
+ * (запись проходит, если текущая ревизия входит в список); `any` — без сверки.
+ */
 export async function updatePartyScene(
   party: PartyRecordV1,
   actorUid: string,
   sceneId: string,
   input: unknown,
-  expectedRev: number | 'any',
+  expectedRev: ExpectedRev,
   options: { nowMs?: number } = {},
 ): Promise<SceneRecord> {
   assertGm(party, actorUid);
@@ -383,7 +387,7 @@ export async function updatePartyScene(
     if (!existing) {
       throw new PartySceneError(404, 'not_found', 'Scene not found.');
     }
-    if (expectedRev !== 'any' && existing.rev !== expectedRev) {
+    if (!revMatches(expectedRev, existing.rev)) {
       throw new PartySceneError(
         409,
         'rev_mismatch',

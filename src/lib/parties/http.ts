@@ -8,6 +8,7 @@ import { isPartyId, parseIfMatch } from '@/lib/storage/shared';
 import { getPartyForMember } from './access';
 import { PartyDocsError } from './docs';
 import type { ReplaceGrantsOutcome } from './grants';
+import { collapseExpectedRev, type ExpectedRev } from './if-match';
 import { MAX_PARTY_BODY_BYTES } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { PartyStoreError } from './store';
@@ -115,23 +116,24 @@ export function docsErrorResponse(error: PartyDocsError): NextResponse {
   );
 }
 
-export type DocIfMatchResult =
-  { ok: true; rev: number | 'any' } | { ok: false; response: NextResponse };
+export type RequiredIfMatchResult =
+  { ok: true; rev: ExpectedRev } | { ok: false; response: NextResponse };
 
 /**
- * `If-Match` для документа: `"7"` — конкретная версия, `*` — любая текущая.
- * Отсутствие заголовка — `428`, битый формат — `400`, как у листов.
+ * Разобрать обязательный `If-Match`: `"7"` — конкретная версия, `"1", "2"` —
+ * список (запись пройдёт, если текущая ревизия входит в него), `*` — любая
+ * текущая. Отсутствие заголовка — `428`, битый формат — `400`; текст `428`
+ * зависит от ресурса и передаётся вызывающим.
  */
-export function parseDocIfMatch(request: Request): DocIfMatchResult {
+export function parseRequiredIfMatch(
+  request: Request,
+  missingMessage: string,
+): RequiredIfMatchResult {
   const header = request.headers.get('if-match');
   if (header === null) {
     return {
       ok: false,
-      response: jsonError(
-        428,
-        'If-Match is required for updating a document.',
-        'if_match_required',
-      ),
+      response: jsonError(428, missingMessage, 'if_match_required'),
     };
   }
   const parsed = parseIfMatch(header);
@@ -141,7 +143,17 @@ export function parseDocIfMatch(request: Request): DocIfMatchResult {
       response: jsonError(400, 'Invalid If-Match header.', 'invalid_if_match'),
     };
   }
-  return { ok: true, rev: 'any' in parsed ? 'any' : parsed.revs[0] };
+  return { ok: true, rev: 'any' in parsed ? 'any' : parsed.revs };
+}
+
+export type DocIfMatchResult = RequiredIfMatchResult;
+
+/** `If-Match` для документа: одна версия, список версий или `*`. */
+export function parseDocIfMatch(request: Request): DocIfMatchResult {
+  return parseRequiredIfMatch(
+    request,
+    'If-Match is required for updating a document.',
+  );
 }
 
 export type GrantsIfMatchResult =
@@ -149,39 +161,22 @@ export type GrantsIfMatchResult =
 
 /**
  * `If-Match` для полной замены грантов (`/grants` и `/npcs`): без заголовка
- * `428`, битый формат `400`, `*` — любая текущая версия. Одна реализация,
- * чтобы два соседних endpoint'а не расходились в кодах ошибок.
+ * `428`, битый формат `400`, `*` — любая текущая версия; список сводится к
+ * текущему `grantsRev`, если он в списке. Одна реализация, чтобы два соседних
+ * endpoint'а не расходились в кодах ошибок и семантике списка.
  */
 export function parseGrantsIfMatch(
   request: Request,
   party: PartyRecordV1,
 ): GrantsIfMatchResult {
-  const header = request.headers.get('if-match');
-  if (header === null) {
-    return {
-      ok: false,
-      response: jsonError(
-        428,
-        'If-Match is required for replacing grants.',
-        'if_match_required',
-      ),
-    };
-  }
-  const parsed = parseIfMatch(header);
-  if (!parsed) {
-    return {
-      ok: false,
-      response: jsonError(400, 'Invalid If-Match header.', 'invalid_if_match'),
-    };
-  }
+  const parsed = parseRequiredIfMatch(
+    request,
+    'If-Match is required for replacing grants.',
+  );
+  if (!parsed.ok) return parsed;
   return {
     ok: true,
-    rev:
-      'any' in parsed
-        ? 'any'
-        : parsed.revs.includes(party.grantsRev)
-          ? party.grantsRev
-          : parsed.revs[0],
+    rev: collapseExpectedRev(parsed.rev, party.grantsRev),
   };
 }
 

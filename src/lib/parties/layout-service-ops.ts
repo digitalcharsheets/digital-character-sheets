@@ -717,17 +717,26 @@ export async function placeScene(
 
 // ─── ЧТЕНИЕ РАСКЛАДКИ ──────────────────────────────────────────────────────
 
+/** Свежая запись стола вместе с согласованной раскладкой из одного чтения. */
+export interface PartyLayoutSnapshot {
+  party: PartyRecordV1;
+  layout: PartyLayoutView;
+}
+
 /**
  * Согласованная раскладка для ГМ-UI и API: главы и локации в ручном порядке,
  * сцены в `sceneOrder`, все сцены целиком. Любая проблема валидатора —
  * `409 broken_reference` с кодом и ссылками: клиент не должен получить
  * частично собранную локацию или пропущенную сцену. Чтение разрешено и для
  * архивного стола, но только мастеру.
+ *
+ * Возвращает и прочитанную запись стола: список сцен берёт из неё
+ * `activeSceneId`/`scenesRev`, не читая `party.json` повторно.
  */
-export async function getPartyLayout(
+export async function getPartyLayoutSnapshot(
   party: PartyRecordV1,
   actorUid: string,
-): Promise<PartyLayoutView> {
+): Promise<PartyLayoutSnapshot> {
   assertGm(party, actorUid);
   const current = await readPartyRecord(party.id);
   if (!current) throw notFound('Party not found.');
@@ -736,8 +745,19 @@ export async function getPartyLayout(
   const problem = checkLayout(current.chapters, current.locations, scenes);
   if (problem) throw brokenReference(problem);
   return {
-    chapters: sortChapters(current.chapters),
-    locations: sortLocations(current.locations),
-    scenes: sortBySceneOrder(scenes, current.sceneOrder),
+    party: current,
+    layout: {
+      chapters: sortChapters(current.chapters),
+      locations: sortLocations(current.locations),
+      scenes: sortBySceneOrder(scenes, current.sceneOrder),
+    },
   };
+}
+
+/** Публичное чтение раскладки без записи стола. */
+export async function getPartyLayout(
+  party: PartyRecordV1,
+  actorUid: string,
+): Promise<PartyLayoutView> {
+  return (await getPartyLayoutSnapshot(party, actorUid)).layout;
 }

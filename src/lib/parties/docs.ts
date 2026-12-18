@@ -20,6 +20,7 @@ import {
 } from '@/lib/storage/shared';
 
 import { requireGm } from './access';
+import { revMatches, type ExpectedRev } from './if-match';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { assertPartyDirFits } from './store';
@@ -78,7 +79,6 @@ export class PartyDocsError extends Error {
 }
 
 const DOC_TAGS = PARTY_DOC_TAGS;
-
 interface StoredNoteDoc {
   id: string;
   title: string;
@@ -598,7 +598,7 @@ export async function updateNote(
   actorUid: string,
   docId: string,
   input: unknown,
-  expectedRev: number | 'any',
+  expectedRev: ExpectedRev,
   options: DocWriteOptions = {},
 ): Promise<PartyNoteView> {
   assertGm(party, actorUid);
@@ -615,7 +615,7 @@ export async function updateNote(
         throw new PartyDocsError(404, 'not_found', 'Document not found.');
       }
       const current = docs[index];
-      if (expectedRev !== 'any' && current.rev !== expectedRev) {
+      if (!revMatches(expectedRev, current.rev)) {
         throw new PartyDocsError(
           409,
           'rev_mismatch',
@@ -781,7 +781,7 @@ export async function updateShared(
   actorUid: string,
   docId: string,
   input: unknown,
-  expectedRev: number | 'any',
+  expectedRev: ExpectedRev,
   options: DocWriteOptions = {},
 ): Promise<PartyNoteView> {
   assertGm(party, actorUid);
@@ -798,7 +798,7 @@ export async function updateShared(
         throw new PartyDocsError(404, 'not_found', 'Document not found.');
       }
       const current = docs[index];
-      if (expectedRev !== 'any' && current.rev !== expectedRev) {
+      if (!revMatches(expectedRev, current.rev)) {
         throw new PartyDocsError(
           409,
           'rev_mismatch',
@@ -1010,7 +1010,7 @@ export async function updateSession(
   actorUid: string,
   sessionId: string,
   input: unknown,
-  expectedRev: number | 'any',
+  expectedRev: ExpectedRev,
   options: DocWriteOptions = {},
 ): Promise<PartySessionView> {
   assertGm(party, actorUid);
@@ -1027,7 +1027,7 @@ export async function updateSession(
         throw new PartyDocsError(404, 'not_found', 'Session not found.');
       }
       const current = docs[index];
-      if (expectedRev !== 'any' && current.rev !== expectedRev) {
+      if (!revMatches(expectedRev, current.rev)) {
         throw new PartyDocsError(
           409,
           'rev_mismatch',
