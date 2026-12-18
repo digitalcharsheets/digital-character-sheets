@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addPrimitive,
   makeRect,
+  type SceneMatrix,
   type SceneRecord,
   type SceneSelection,
 } from '@/lib/scene';
@@ -23,13 +24,21 @@ const A_ID = 'sp_AAAAAAAAAA';
 const B_ID = 'sp_BBBBBBBBBB';
 const GROUP_ID = 'grp_AAAAAAAAAA';
 
-function rect(id: string, groupId?: string): SceneRecord['primitives'][number] {
+function rect(
+  id: string,
+  groupId?: string,
+  matrix?: SceneMatrix,
+): SceneRecord['primitives'][number] {
   const shape = {
     ...makeRect(TEST_SCENE_GRID, { x: 2, y: 2 }, { x: 4, y: 4 }, 'floor')!,
     id,
+    ...(matrix ? { matrix } : {}),
   };
   return groupId === undefined ? shape : { ...shape, groupId };
 }
+
+/** Поворот прямоугольника 2×2 (2..4) на 90° вокруг центра (3, 3). */
+const ROTATED: SceneMatrix = [0, 1, -1, 0, 6, 0];
 
 function sceneWith(primitives: SceneRecord['primitives']): SceneRecord {
   return primitives.reduce(
@@ -111,5 +120,63 @@ describe('SceneContextMenu: группировка', () => {
     });
     expect(screen.queryByTestId('scene-context-menu-group')).toBeNull();
     expect(screen.queryByTestId('scene-context-menu-ungroup')).toBeNull();
+  });
+});
+
+describe('SceneContextMenu: «Сбросить трансформацию»', () => {
+  it('одиночная фигура с matrix: пункт есть, клик снимает matrix одним onChange', () => {
+    const scene = sceneWith([rect(A_ID, undefined, ROTATED)]);
+    const onChange = vi.fn();
+    const props = renderSceneMenu({
+      scene,
+      selection: selectionOf(A_ID),
+      handlers: { onChange },
+    });
+    const reset = screen.getByTestId('scene-context-menu-reset-transform');
+    expect(reset).toBeEnabled();
+    expect(reset).toHaveTextContent('Reset transform');
+    fireEvent.click(reset);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const next = onChange.mock.calls[0][0] as SceneRecord;
+    expect(next.primitives[0].matrix).toBeUndefined();
+    expect(next.primitives[0]).toMatchObject({ x: 2, y: 2, w: 2, h: 2 });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('без matrix, у группы и у одиночного участника группы пункта нет', () => {
+    // Одиночная identity-фигура.
+    renderSceneMenu({
+      scene: sceneWith([rect(A_ID)]),
+      selection: selectionOf(A_ID),
+    });
+    expect(
+      screen.queryByTestId('scene-context-menu-reset-transform'),
+    ).toBeNull();
+    cleanup();
+
+    // Полная группа: оба участника с матрицами, но сброса у группы нет.
+    renderSceneMenu({
+      scene: sceneWith([
+        rect(A_ID, GROUP_ID, ROTATED),
+        rect(B_ID, GROUP_ID, ROTATED),
+      ]),
+      selection: selectionOf(A_ID, B_ID),
+    });
+    expect(
+      screen.queryByTestId('scene-context-menu-reset-transform'),
+    ).toBeNull();
+    cleanup();
+
+    // Одиночный участник группы (Ctrl+клик): пункта нет.
+    renderSceneMenu({
+      scene: sceneWith([
+        rect(A_ID, GROUP_ID, ROTATED),
+        rect(B_ID, GROUP_ID, ROTATED),
+      ]),
+      selection: selectionOf(A_ID),
+    });
+    expect(
+      screen.queryByTestId('scene-context-menu-reset-transform'),
+    ).toBeNull();
   });
 });

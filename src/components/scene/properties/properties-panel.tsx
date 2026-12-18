@@ -70,6 +70,7 @@ import {
   shapePointCount,
 } from './fields';
 import { SceneTokenPropertiesPanel } from './token-panel';
+import { SceneTransformPanel } from './transform-panel';
 
 /**
  * ─── LANDMARK: SCENE PROPERTIES PANEL ────────────────────────────────────
@@ -206,6 +207,13 @@ export function ScenePropertiesPanel({
               ? t('scenes.selectedPrimitive')
               : t('scenes.noSelection')}
       </h3>
+
+      <SceneTransformPanel
+        scene={scene}
+        selection={selection}
+        readOnly={readOnly}
+        onSceneChange={onSceneChange}
+      />
 
       {selectedToken ? (
         <SceneTokenPropertiesPanel

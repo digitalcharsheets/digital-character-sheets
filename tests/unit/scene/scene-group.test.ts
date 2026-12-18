@@ -13,12 +13,16 @@ import {
   makeToken,
   mergePrimitives,
   parseSceneValue,
+  primitiveWorldBounds,
   pruneSingletonGroups,
   removePrimitive,
   resolvePrimitiveGroupSelection,
+  rotateTarget,
   subtractPrimitives,
+  transformTarget,
   ungroupPrimitives,
   type SceneRecord,
+  type SceneSelection,
 } from '@/lib/scene';
 
 import {
@@ -332,5 +336,65 @@ describe('булевы операции и группы', () => {
         (primitive) => primitive.groupId === undefined,
       ),
     ).toBe(true);
+  });
+});
+
+describe('группа после трансформации', () => {
+  const byId = (record: SceneRecord, id: string) =>
+    record.primitives.find((primitive) => primitive.id === id)!;
+
+  it('поворот: groupId сохранён; разгруппировка оставляет матрицы и мир; копия переносит матрицы', () => {
+    const first = {
+      ...makeRect(GRID, { x: 10, y: 7 }, { x: 12, y: 9 }, 'floor')!,
+      id: 'sp_GGGGGGGGGG',
+    };
+    const second = {
+      ...makeRect(GRID, { x: 12, y: 7 }, { x: 14, y: 9 }, 'floor')!,
+      id: 'sp_HHHHHHHHHH',
+    };
+    const grouped = groupPrimitives(
+      addPrimitive(addPrimitive(scene(), first), second),
+      [first.id, second.id],
+    )!;
+    const groupId = groupOf(grouped, first.id)!;
+    const selection: SceneSelection = {
+      kind: 'primitive',
+      ids: [first.id, second.id],
+    };
+    const target = transformTarget(grouped, selection);
+    expect(target?.kind).toBe('group');
+    const rotated = rotateTarget(grouped, target!, 90);
+    // P = (12, 8): D = [0, 1, -1, 0, 20, -4]; M_i' = D ∘ M_i.
+    for (const id of [first.id, second.id]) {
+      expect(groupOf(rotated, id)).toBe(groupId);
+      expect(byId(rotated, id).matrix).toEqual([0, 1, -1, 0, 20, -4]);
+    }
+
+    const before = primitiveWorldBounds(byId(rotated, first.id));
+    const ungrouped = ungroupPrimitives(rotated, [first.id, second.id]);
+    for (const id of [first.id, second.id]) {
+      expect(groupOf(ungrouped, id)).toBeUndefined();
+      expect(byId(ungrouped, id).matrix).toEqual(byId(rotated, id).matrix);
+    }
+    expect(primitiveWorldBounds(byId(ungrouped, first.id))).toEqual(before);
+
+    // Копия группы: новый groupId, матрицы сдвинуты в мире (e/f + 0.5).
+    const { scene: copied, ids } = duplicatePrimitives(rotated, [
+      first.id,
+      second.id,
+    ]);
+    const copyGroup = groupOf(copied, ids[0])!;
+    expect(copyGroup).not.toBe(groupId);
+    expect(groupOf(copied, ids[1])).toBe(copyGroup);
+    for (const [sourceId, copyId] of [
+      [first.id, ids[0]],
+      [second.id, ids[1]],
+    ] as const) {
+      const sourceMatrix = byId(rotated, sourceId).matrix!;
+      const copyMatrix = byId(copied, copyId).matrix!;
+      expect(copyMatrix.slice(0, 4)).toEqual(sourceMatrix.slice(0, 4));
+      expect(copyMatrix[4]).toBeCloseTo(sourceMatrix[4] + 0.5, 6);
+      expect(copyMatrix[5]).toBeCloseTo(sourceMatrix[5] + 0.5, 6);
+    }
   });
 });

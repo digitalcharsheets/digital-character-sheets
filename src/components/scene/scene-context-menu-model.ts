@@ -7,6 +7,7 @@ import {
   ListOrdered,
   Maximize2,
   Pencil,
+  RotateCcw,
   Ruler,
   Settings2,
   Trash2,
@@ -23,9 +24,11 @@ import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
 import type { TranslationKey, TranslationVars } from '@/lib/i18n';
 import {
   addInitiativeEntry,
+  primitiveHasMatrix,
   primitiveIdsOf,
   removeInitiativeEntry,
   reorderToken,
+  resetPrimitiveTransform,
   setInitiativeTurn,
   updateShapeDash,
   updateShapeOpacity,
@@ -265,6 +268,26 @@ export function buildSceneMenuEntries({
           label: t('scenes.ungroup'),
           icon: Ungroup,
           onSelect: handlers.onUngroup,
+        });
+      }
+      // Сброс — только у одиночной фигуры без группы и с действующей
+      // матрицей: у группы участники могут быть повёрнуты по-разному, и
+      // общий сброс потерял бы их трансформации. Меню не открывается в
+      // read-only/run, поэтому отдельного флага не нужно.
+      if (
+        singlePrimitive &&
+        tokenIds.length === 0 &&
+        singlePrimitive.groupId === undefined &&
+        primitiveHasMatrix(singlePrimitive)
+      ) {
+        const resetId = singlePrimitive.id;
+        items.push({
+          kind: 'action',
+          id: 'reset-transform',
+          label: t('scenes.resetTransform'),
+          icon: RotateCcw,
+          onSelect: () =>
+            handlers.onChange(resetPrimitiveTransform(scene, resetId)),
         });
       }
       if (primitiveIds.length > 0 && handlers.onMoveLayer) {

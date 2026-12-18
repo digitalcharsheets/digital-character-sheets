@@ -233,6 +233,22 @@ export const enScenes = {
   'scenes.selectedToken': 'Selected token',
   'scenes.selectedPrimitive': 'Selected shape',
   'scenes.noSelection': 'Select a token or a shape to edit it.',
+  'scenes.transform': 'Transform',
+  'scenes.transformHint':
+    'Angle, scale and skew apply to the selected shape; Reset returns its local geometry.',
+  'scenes.transformGroupHint':
+    'Group transform is relative: fields start neutral and apply around the centre of the group.',
+  'scenes.rotate': 'Angle (°)',
+  'scenes.rotateHandle': 'Rotate handle',
+  'scenes.scaleX': 'Scale X (%)',
+  'scenes.scaleY': 'Scale Y (%)',
+  'scenes.skewX': 'Skew X (°)',
+  'scenes.applyTransform': 'Apply',
+  'scenes.resetTransform': 'Reset transform',
+  'scenes.transformInvalid':
+    'Enter valid angles and positive scale percentages.',
+  'scenes.transformOutOfBounds':
+    'The result would leave the canvas or exceed the transform limits. Nothing was changed.',
   'scenes.tokenLabel': 'Label',
   'scenes.tokenKind': 'Kind',
   'scenes.kindPc': 'Player',

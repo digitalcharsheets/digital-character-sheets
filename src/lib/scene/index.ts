@@ -29,6 +29,7 @@ export * from './transform';
 export * from './world-geometry';
 export * from './ops/curve';
 export * from './ops/edit';
+export * from './ops/transform';
 export * from './ops/path';
 export * from './ops/duplicate';
 export * from './ops/group';

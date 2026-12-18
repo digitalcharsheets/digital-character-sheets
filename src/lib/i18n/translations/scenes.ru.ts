@@ -235,6 +235,22 @@ export const ruScenes = {
   'scenes.selectedToken': 'Выбранный токен',
   'scenes.selectedPrimitive': 'Выбранная фигура',
   'scenes.noSelection': 'Выберите токен или фигуру, чтобы отредактировать.',
+  'scenes.transform': 'Трансформация',
+  'scenes.transformHint':
+    'Угол, масштаб и наклон применяются к выбранной фигуре; «Сбросить» возвращает её локальную форму.',
+  'scenes.transformGroupHint':
+    'Трансформация группы относительная: поля стартуют с нейтрали и применяются вокруг центра группы.',
+  'scenes.rotate': 'Угол (°)',
+  'scenes.rotateHandle': 'Ручка поворота',
+  'scenes.scaleX': 'Масштаб X (%)',
+  'scenes.scaleY': 'Масштаб Y (%)',
+  'scenes.skewX': 'Наклон X (°)',
+  'scenes.applyTransform': 'Применить',
+  'scenes.resetTransform': 'Сбросить трансформацию',
+  'scenes.transformInvalid':
+    'Введите корректные углы и положительные проценты масштаба.',
+  'scenes.transformOutOfBounds':
+    'Результат выходит за холст или превышает пределы трансформации. Ничего не изменено.',
   'scenes.tokenLabel': 'Подпись',
   'scenes.tokenKind': 'Вид',
   'scenes.kindPc': 'Игрок',

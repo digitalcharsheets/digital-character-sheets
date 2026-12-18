@@ -415,6 +415,16 @@ function identityBounds(primitive: ScenePrimitive): PlaneBounds {
 }
 
 /**
+ * Локальный визуальный AABB примитива в его собственных координатах: rect —
+ * `x,y,w,h`; ellipse — по полуосям; polygon/polyline — по вершинам; arc/path —
+ * как `curvePrimitiveBounds`; label — рамка текста. Это рамка ручек и
+ * локальных осей resize: матрица переводит её углы в мир, а не наоборот.
+ */
+export function primitiveLocalBounds(primitive: ScenePrimitive): PlaneBounds {
+  return identityBounds(primitive);
+}
+
+/**
  * Визуальный мировой AABB примитива: фигуры — точно по мировым сегментам
  * (дуги — по крайним точкам, кубики — по корням производной, как в ядре),
  * метка — по отрисованной рамке текста с поворотом и масштабом. Без матрицы
