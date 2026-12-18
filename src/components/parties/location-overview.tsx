@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 
 import { AddSceneDialog } from './add-scene-dialog';
 import { ConfirmDialog } from './confirm-dialog';
+import { DoorLinksControl } from './door-links-control';
 import type { LayoutNotice } from './layout-client';
 import { LayoutErrorAlert } from './layout-dialog-parts';
 import { backgroundLabel, gridCellLabel } from './layout-labels';
@@ -376,6 +377,15 @@ export function LocationOverview({
                 <Pencil className="h-4 w-4" aria-hidden />
                 {t('scenes.editLocation')}
               </Button>
+              <DoorLinksControl
+                partyId={partyId}
+                location={location}
+                scenes={locationScenes}
+                library={library}
+                onPortalsSaved={setScenePortals}
+                onError={setNotice}
+                onClearError={() => setNotice(null)}
+              />
             </>
           ) : null}
           <Button

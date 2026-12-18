@@ -144,6 +144,7 @@ function renderOverview(
   overrides: {
     saveScenePortals?: SavePortals;
     reportError?: (error: unknown, context?: unknown) => { key: string };
+    readOnly?: boolean;
   } = {},
 ) {
   const saveScenePortals =
@@ -177,7 +178,7 @@ function renderOverview(
         ],
       }),
       chapter: makeChapter(),
-      readOnly: false,
+      readOnly: overrides.readOnly ?? false,
       library,
       onBack: vi.fn(),
       onOpenEditor: vi.fn(),
@@ -311,5 +312,13 @@ describe('перенос портала в обзоре', () => {
       { ...PORTAL, x: 5.5, y: 6.5 },
     ]);
     expect(map().getAttribute('data-portals')).toBe('sc_hall:po_1@5.5,6.5');
+  });
+
+  it('кнопка «Связать двери» есть у мастера и скрыта в режиме только чтения', () => {
+    const first = renderOverview();
+    expect(screen.getByTestId('location-link-doors')).toBeEnabled();
+    first.unmount();
+    renderOverview({ readOnly: true });
+    expect(screen.queryByTestId('location-link-doors')).toBeNull();
   });
 });
