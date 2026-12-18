@@ -5,7 +5,8 @@ import {
   CURVES_PATCH,
   CURVES_SCENE_NAME,
 } from '../support/visual-scene-curves';
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import { seedScratchParty } from './editor-helpers';
+import { openSceneEditorFromGallery } from './scene-visual-open';
 
 /**
  * ─── LANDMARK: CURVES VISUAL HELPERS ──────────────────────────────────────
@@ -49,10 +50,7 @@ export async function openCurvesEditor(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  await page.getByTestId('scene-gallery-edit').first().click();
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await openSceneEditorFromGallery(page, partyId);
 }
 
 /** Общие проверки отрисовки v7: дуги — честные `A`, пути — evenodd/слои. */

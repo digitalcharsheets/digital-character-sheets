@@ -7,7 +7,8 @@ import {
   CSG_PATCH,
   CSG_SCENE_NAME,
 } from '../support/visual-scene-csg';
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import { seedScratchParty } from './editor-helpers';
+import { openSceneEditorFromGallery } from './scene-visual-open';
 
 /**
  * ─── LANDMARK: CSG VISUAL HELPERS ─────────────────────────────────────────
@@ -72,10 +73,7 @@ export async function openBooleanEditor(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  await page.getByTestId('scene-gallery-edit').first().click();
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await openSceneEditorFromGallery(page, partyId);
 }
 
 /**
