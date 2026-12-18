@@ -4,7 +4,7 @@ import {
   makeSceneV5,
   makeSceneV6,
   makeSceneV7,
-  makeSceneV8,
+  makeSceneV9,
   PARTY_SCENE_ID,
   SECOND_SCENE_ID,
 } from '@tests/support/data-upgrade-fixtures';
@@ -21,7 +21,8 @@ import {
 /**
  * Порталы сцены-цели в столе: цель должна существовать среди сцен стола и
  * лежать в той же локации, что и источник; локация источника — в party.json.
- * Проверяется для входа v5/v6/v7 и целевой v8; ошибка — без записи и без `.bak`.
+ * Проверяется для входа v5/v6/v7/v8 и целевой v9; ошибка — без записи и без
+ * `.bak`.
  */
 
 const harness = setupSceneMigrationHarness();
@@ -29,7 +30,7 @@ const { seedParty, seedScene, chapterForDungeon } = harness;
 
 const LOCATION_ID = LOCATED_SCENE_LOCATION_ID;
 
-describe('сцены v5/v6/v7/v8: кросс-файловая проверка порталов', () => {
+describe('сцены v5/v6/v7/v8/v9: кросс-файловая проверка порталов', () => {
   it('цель не существует среди сцен стола — ошибка', () => {
     seedLocatedSceneParty(seedParty);
     seedScene(
@@ -202,17 +203,17 @@ describe('сцены v5/v6/v7/v8: кросс-файловая проверка �
     expectSceneApplyRejected(harness, 'локация сцены с порталами не найдена');
   });
 
-  it('v8-цель: цель не существует — ошибка «сцена v8 невалидна»', () => {
+  it('v9-цель: цель не существует — ошибка «сцена v9 невалидна»', () => {
     seedLocatedSceneParty(seedParty);
     seedScene(
-      makeSceneV8({
+      makeSceneV9({
         id: PARTY_SCENE_ID,
         portals: [scenePortal({ targetSceneId: 'sc_0000000009' })],
       }),
       PARTY_SCENE_ID,
     );
     seedScene(
-      makeSceneV8({
+      makeSceneV9({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,
@@ -221,18 +222,18 @@ describe('сцены v5/v6/v7/v8: кросс-файловая проверка �
     );
     expectSceneApplyRejected(
       harness,
-      'сцена v8 невалидна: portals[0]: цель sc_0000000009 не найдена',
+      'сцена v9 невалидна: portals[0]: цель sc_0000000009 не найдена',
     );
   });
 
-  it('v8-цель: цель в другой локации — ошибка', () => {
+  it('v9-цель: цель в другой локации — ошибка', () => {
     seedLocatedSceneParty(seedParty);
     seedScene(
-      makeSceneV8({ id: PARTY_SCENE_ID, portals: [scenePortal()] }),
+      makeSceneV9({ id: PARTY_SCENE_ID, portals: [scenePortal()] }),
       PARTY_SCENE_ID,
     );
     seedScene(
-      makeSceneV8({
+      makeSceneV9({
         id: SECOND_SCENE_ID,
         locationId: 'loc_0000000002',
         portals: undefined,
@@ -241,7 +242,7 @@ describe('сцены v5/v6/v7/v8: кросс-файловая проверка �
     );
     expectSceneApplyRejected(
       harness,
-      'сцена v8 невалидна: portals[0]: цель sc_0000000002 не в той же локации',
+      'сцена v9 невалидна: portals[0]: цель sc_0000000002 не в той же локации',
     );
   });
 });

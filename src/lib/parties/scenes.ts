@@ -5,10 +5,12 @@ import {
   asPayload,
   DEFAULT_BACKGROUND,
   DEFAULT_GRID,
+  DEFAULT_TEXTURE,
   isRecord,
   normalizeBackground,
   normalizeGrid,
   normalizeSceneRecord,
+  normalizeTexture,
   parseScenePatch,
   parseSceneValue,
   PartySceneError,
@@ -122,6 +124,7 @@ export async function listPartyScenes(
       name: record.name,
       grid: record.grid,
       background: record.background,
+      texture: record.texture,
       rev: record.rev,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
@@ -164,6 +167,7 @@ export async function listPlayerVisibleScenes(
       name: record.name,
       grid: { ...record.grid },
       background: record.background,
+      texture: record.texture,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       primitiveCount: record.primitives.length,
@@ -264,7 +268,7 @@ export async function createPartyScene(
 
   const nowMs = options.nowMs ?? Date.now();
   const now = new Date(nowMs).toISOString();
-  const { name, grid, background } = asPayload(() => ({
+  const { name, grid, background, texture } = asPayload(() => ({
     name: text(input.name, {
       required: true,
       max: SCENE_LIMITS.nameChars,
@@ -278,6 +282,12 @@ export async function createPartyScene(
       input.background === undefined
         ? DEFAULT_BACKGROUND
         : normalizeBackground(input.background),
+    // Фактура — выбор мастера при создании: без поля новая сцена остаётся
+    // без фактур (`off`), как и мигрированные старые.
+    texture:
+      input.texture === undefined
+        ? DEFAULT_TEXTURE
+        : normalizeTexture(input.texture),
   }));
 
   return withSceneLock(party, actorUid, async (current) => {
@@ -299,6 +309,7 @@ export async function createPartyScene(
       name,
       grid,
       background,
+      texture,
       primitives: [],
       tokens: [],
       visibleToPlayers: false,
@@ -394,6 +405,7 @@ export async function updatePartyScene(
       ...(patch.background === undefined
         ? {}
         : { background: patch.background }),
+      ...(patch.texture === undefined ? {} : { texture: patch.texture }),
       ...(patch.primitives === undefined
         ? {}
         : { primitives: patch.primitives }),

@@ -3,6 +3,7 @@ import type {
   SceneBackground,
   SceneGrid,
   ScenePrimitive,
+  SceneTexture,
   SceneTokenKind,
   SceneTokenSize,
 } from '@/lib/scene';
@@ -295,6 +296,8 @@ export interface DisplaySceneView {
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
+  /** Фактура поверхностей; `off` — вид без фактур. */
+  texture: SceneTexture;
   primitives: ScenePrimitive[];
   /** Только видимые токены: фильтр выполнен на сервере. */
   tokens: DisplayTokenView[];

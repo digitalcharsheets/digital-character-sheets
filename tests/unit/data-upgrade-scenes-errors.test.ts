@@ -13,6 +13,7 @@ import {
   makeSceneV6,
   makeSceneV7,
   makeSceneV8,
+  makeSceneV9,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -30,8 +31,8 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцены: ошибки версий (ниже/выше/без версии; v9+ — новее цели 8), `folder` в
- * v4/v6/v7/v8, порталы в v4 и невалидные порталы v5/v6/v7 (форма, координаты,
+ * Сцены: ошибки версий (ниже/выше/без версии; v10+ — новее цели 9), `folder` в
+ * v4/v6/v7/v8/v9, порталы в v4 и невалидные порталы v5/v6/v7 (форма, координаты,
  * подпись, цель, локация, кросс-файловая целостность), невалидные родители,
  * родитель в v3, битая структура v2/v3/v6/v7, нечитаемый JSON — ошибка без
  * записи и без частичных изменений. Локальные инварианты порталов v5 — в
@@ -54,15 +55,15 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v9/v10 — ошибка «новее поддерживаемой 8», файл не перезаписывается', () => {
-    for (const version of [9, 10]) {
+  it('v10/v11 — ошибка «новее поддерживаемой 9», файл не перезаписывается', () => {
+    for (const version of [10, 11]) {
       const file = seedScene(
-        { ...makeSceneV8(), v: version },
+        { ...makeSceneV9(), v: version },
         BASELINE_SCENE_ID,
       );
       const applied = expectSceneApplyRejected(
         harness,
-        'новее поддерживаемой 8',
+        'новее поддерживаемой 9',
         `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       );
       expect(readJsonFile(file).v).toBe(version);
@@ -96,6 +97,14 @@ describe('версии и структура сцены', () => {
         folder: 'Подземелье',
       },
       8,
+    ],
+    [
+      'v9',
+      {
+        ...makeSceneV9({ locationId: undefined, portals: undefined }),
+        folder: 'Подземелье',
+      },
+      9,
     ],
   ] as Array<[string, Record<string, unknown>, number]>)(
     '%s с лишним folder — ошибка fail-closed',
@@ -135,7 +144,7 @@ describe('версии и структура сцены', () => {
     ['v7: rect', 'v7', [rectWithMatrix()]],
     ['v7: label', 'v7', [labelWithMatrix()]],
   ] as Array<[string, string, Array<Record<string, unknown>>]>)(
-    'matrix в %s — ошибка версии (v8-поле не проходит старый валидатор)',
+    'matrix в %s — ошибка версии (поле v8 не проходит старый валидатор)',
     (_label, version, primitives) => {
       const make = {
         v3: makeSceneV3,

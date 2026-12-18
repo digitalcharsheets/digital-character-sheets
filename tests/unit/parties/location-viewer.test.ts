@@ -85,6 +85,7 @@ const sceneSummary: SceneSummaryView = {
   name: 'Hall of the drowned',
   grid: { cols: 16, rows: 10, unit: 'ft', size: 5 },
   background: 'stone-dark',
+  texture: 'off',
   rev: 1,
   createdAt: '2026-12-11T00:00:00.000Z',
   updatedAt: '2026-12-11T00:00:00.000Z',

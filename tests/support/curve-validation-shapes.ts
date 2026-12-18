@@ -138,9 +138,14 @@ export function v6Path(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Сырая v6-запись сцены: те же поля, что у v7, но `v: 6`. */
+/**
+ * Сырая v6-запись сцены: те же поля, что у v7, но `v: 6`. Поля `texture` в v6
+ * не было, поэтому базовую фикстуру v9 очищаем от него; тест, проверяющий
+ * отказ v6 с `texture`, передаёт его в `overrides`.
+ */
 export function rawV6(primitives: unknown[] = [], overrides: object = {}) {
-  return { ...makeTestScene(), v: 6, primitives, ...overrides };
+  const { texture: _texture, ...base } = makeTestScene();
+  return { ...base, v: 6, primitives, ...overrides };
 }
 
 /** Метка по умолчанию: координаты на сетке 0.5, id не пересекается с фигурами. */

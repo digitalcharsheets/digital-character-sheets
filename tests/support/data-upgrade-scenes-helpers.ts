@@ -11,7 +11,9 @@ import {
   makeSceneV6,
   makeSceneV7,
   makeSceneV8,
+  makeSceneV9,
   PARTY_ID,
+  PARTY_SCENE_ID,
   readJsonFile,
   runUpgradeJson,
   SECOND_SCENE_ID,
@@ -20,7 +22,9 @@ import {
   type UpgradeJsonRun,
 } from './data-upgrade-fixtures';
 import {
+  expectNoopApply,
   expectRejectedApply,
+  expectSceneNoops,
   type UpgradeTestHarness,
 } from './data-upgrade-harness';
 
@@ -55,12 +59,23 @@ export function sceneWithV7Primitives(
   };
 }
 
-/** Сцена v8-формы (целевая, с `matrix`) без портала и локации. */
+/** Сцена v8-формы (вход шага 8→9, с `matrix`) без портала и локации. */
 export function sceneWithV8Primitives(
   primitives: Array<Record<string, unknown>>,
 ): Record<string, unknown> {
   return {
     ...makeSceneV8({ locationId: undefined, portals: undefined }),
+    primitives,
+  };
+}
+
+/** Сцена v9-формы (целевая, с `matrix` и `texture`) без портала и локации. */
+export function sceneWithV9Primitives(
+  primitives: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...makeSceneV9({ locationId: undefined, portals: undefined, ...overrides }),
     primitives,
   };
 }
@@ -107,12 +122,16 @@ export function expectSceneRefused(
   return applied;
 }
 
-/** Шапка мигрированной сцены: `v: 8`, `rev+1`, свежий `updatedAt`, прежний `createdAt`. */
+/**
+ * Шапка мигрированной сцены: `v: 9`, `texture: 'off'` (старые данные фактуры
+ * не знали), `rev+1`, свежий `updatedAt`, прежний `createdAt`.
+ */
 export function expectSceneMigratedHeader(
   stored: Record<string, any>,
   original: Record<string, any>,
 ): void {
-  expect(stored.v).toBe(8);
+  expect(stored.v).toBe(9);
+  expect(stored.texture).toBe('off');
   expect(stored.rev).toBe(original.rev + 1);
   expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
     Date.parse(original.updatedAt as string),
@@ -127,7 +146,7 @@ export function expectSceneMigratedHeader(
 export function expectLocatedScenesDryRun(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
   expected: ReadonlyArray<{ sceneId: string; fromVersion: number }>,
-  toVersion = 8,
+  toVersion = 9,
 ): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
   const before = snapshotTree(harness.workspace.root);
   const dry = runUpgradeJson(harness.args('--dry-run'));
@@ -164,4 +183,176 @@ export function expectLocatedScenesApplied(
     scenesMigrated: scenes,
   });
   return applied;
+}
+
+/** rect-примитив с `matrix` для data-upgrade-тестов v8/v9 (id `sp_0000000011`). */
+export function sceneRectWith(
+  matrix: unknown,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'sp_0000000011',
+    kind: 'rect',
+    role: 'floor',
+    opacity: 1,
+    x: 1,
+    y: 1,
+    w: 4,
+    h: 4,
+    matrix,
+    ...overrides,
+  };
+}
+
+/** Сцена v8-формы с примитивами и без родителя/порталов (для отказов 8→9). */
+export function sceneWithV8Matrix(
+  primitives: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { ...sceneWithV8Primitives(primitives), ...overrides };
+}
+
+// Все матрицы подобраны так, что мировой образ лежит в холсте 24×16:
+// rect 1..5 × 1..5, исключение — метка в (0, 0) с σ1 = 100 (якорь в холсте).
+export const ALL_KINDS_WITH_MATRIX: Array<Record<string, unknown>> = [
+  sceneRectWith([0, 1, -1, 0, 15, 1], { id: 'sp_0000000011' }),
+  sceneRectWith([1, 0, 0, 1, 0, 0], { id: 'sp_0000000012' }),
+  sceneRectWith([6e-17, 1, -1, 6e-17, 15, 1], { id: 'sp_0000000013' }),
+  sceneRectWith([0.01, 0, 0, 1, 0, 0], { id: 'sp_0000000014' }),
+  sceneRectWith([2, 0, 0, 0.5, 0, 2], { id: 'sp_0000000015' }),
+  sceneRectWith([0, 1, 1, 0, 0, 0], { id: 'sp_0000000016' }),
+  sceneRectWith([1.0000004, 0, 0, 1, 0, 0], { id: 'sp_0000000017' }),
+  sceneRectWith([1, 0, 0, 1, 2, 2], { id: 'sp_0000000018' }),
+  {
+    id: 'sp_0000000019',
+    kind: 'ellipse',
+    role: 'water',
+    opacity: 0.75,
+    cx: 10,
+    cy: 8,
+    rx: 2,
+    ry: 1,
+    matrix: [1.5, 0, 0, 0.75, 2, -1],
+  },
+  {
+    id: 'sp_0000000020',
+    kind: 'arc',
+    role: 'wall',
+    opacity: 1,
+    cx: 12,
+    cy: 8,
+    rx: 4,
+    ry: 3,
+    start: 20,
+    end: 200,
+    closed: false,
+    width: 0.5,
+    matrix: [-1, 0, 0, 1, 20, 0],
+  },
+  {
+    id: 'sp_0000000021',
+    kind: 'path',
+    role: 'decor',
+    opacity: 1,
+    fillRule: 'evenodd',
+    width: 0.4,
+    matrix: [1, 0.5, 0, 1, 0, 0],
+    contours: [
+      {
+        closed: false,
+        start: { x: 1, y: 1 },
+        segments: [{ type: 'L', x: 3, y: 2 }],
+      },
+    ],
+  },
+  {
+    id: 'sp_0000000022',
+    kind: 'polygon',
+    role: 'hazard',
+    opacity: 1,
+    points: [
+      { x: 2, y: 2 },
+      { x: 6, y: 2 },
+      { x: 4, y: 5 },
+    ],
+    matrix: [1, 0, 0, 1, 3, 2],
+  },
+  {
+    id: 'sp_0000000023',
+    kind: 'polyline',
+    role: 'wall',
+    opacity: 1,
+    points: [
+      { x: 1, y: 6 },
+      { x: 6, y: 6 },
+    ],
+    matrix: [2, 0, 0, 1, 1, 1],
+  },
+  {
+    id: 'sp_0000000024',
+    kind: 'label',
+    opacity: 1,
+    x: 4,
+    y: 4,
+    text: 'Метка',
+    matrix: [0, 1, -1, 0, 8, 8],
+  },
+  {
+    id: 'sp_0000000025',
+    kind: 'label',
+    opacity: 1,
+    x: 0,
+    y: 0,
+    text: 'Предел',
+    matrix: [100, 0, 0, 1, 0, 0],
+  },
+];
+
+/**
+ * Dry-run миграции пары сцен: exit 2, без ошибок, ровно два изменения и
+ * неизменённый снимок. Возвращает отчёт и снимок `before` для сверки.
+ */
+export function expectPairScenesDryRun(
+  harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
+): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
+  const before = snapshotTree(harness.workspace.root);
+  const dry = runUpgradeJson(harness.args('--dry-run'));
+  expect(dry.status).toBe(2);
+  expect(dry.json.errors).toEqual([]);
+  expect(dry.json.changes).toHaveLength(2);
+  return { dry, before };
+}
+
+/**
+ * Apply миграции одной сцены: exit 0 без ошибок, сцена стала v9 с
+ * `texture: 'off'`, `rev+1` и свежим `updatedAt`. Возвращает исходник и
+ * сохранённую запись для проверок геометрии и `.bak`.
+ */
+export function applySceneUpgrade(
+  harness: Pick<UpgradeTestHarness, 'args'>,
+  file: string,
+): { original: Record<string, any>; stored: Record<string, any> } {
+  const original = readJsonFile<Record<string, any>>(file);
+  const applied = runUpgradeJson(harness.args('--apply'));
+  expect(applied.status).toBe(0);
+  expect(applied.json.errors).toEqual([]);
+  const stored = readJsonFile<Record<string, any>>(file);
+  expectSceneMigratedHeader(stored, original);
+  return { original, stored };
+}
+
+/**
+ * Повторный запуск после apply: no-op без записи и новых `.bak`, а dry-run не
+ * находит изменений и перечисляет сцены среди noop-записей.
+ */
+export function expectIdempotentScenesApply(
+  harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
+  sceneIds: readonly string[] = [PARTY_SCENE_ID, SECOND_SCENE_ID],
+): void {
+  const afterApply = snapshotTree(harness.workspace.root);
+  expectNoopApply(harness.args('--apply'), harness.workspace.root, afterApply);
+  const again = runUpgradeJson(harness.args('--dry-run'));
+  expect(again.status).toBe(0);
+  expect(again.json.changes).toEqual([]);
+  expectSceneNoops(again.json.noops, sceneIds);
 }

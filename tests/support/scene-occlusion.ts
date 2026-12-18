@@ -247,11 +247,12 @@ export const OCCLUSION_PATCH: ScenePatch = {
 
 /** Полная запись сцены для unit-проверок `parseSceneValue` и проекции. */
 export const OCCLUSION_RECORD: SceneRecord = {
-  v: 8,
+  v: 9,
   id: OCCLUSION_SCENE_ID,
   name: OCCLUSION_SCENE_NAME,
   grid: OCCLUSION_GRID,
   background: OCCLUSION_BACKGROUND,
+  texture: 'off',
   primitives: OCCLUSION_PRIMITIVES,
   tokens: OCCLUSION_TOKENS,
   visibleToPlayers: true,

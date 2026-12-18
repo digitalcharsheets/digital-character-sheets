@@ -47,6 +47,8 @@ describe('scene: модель рендера', () => {
 
     expect(model.id).toBe(scene.id);
     expect(model.grid).toEqual(scene.grid);
+    // Фактура сцены доезжает до рендера; `off` — прежний вид без паттернов.
+    expect(model.texture).toBe('off');
     expect(model.tokens).toEqual([
       {
         id: 'sp_AAAAAAAAAA',
@@ -78,6 +80,7 @@ describe('scene: модель рендера', () => {
         name: 'Сцена',
         grid: { cols: 4, rows: 4, unit: 'm', size: 1 },
         background: 'none',
+        texture: 'off',
         primitives: [],
         rev: 3,
         tokens: [
@@ -119,6 +122,29 @@ describe('scene: адаптеры presentation', () => {
     }
   });
 
+  it('переносит texture записи и allowlist-вида без подмены на off', () => {
+    for (const texture of ['off', 'soft', 'strong'] as const) {
+      expect(toRenderModelFromRecord(makeTestScene({ texture })).texture).toBe(
+        texture,
+      );
+      expect(toRenderModel(makeTestScene({ texture }), {}).texture).toBe(
+        texture,
+      );
+    }
+    expect(
+      toRenderModelFromDisplayScene({
+        id: 'sc_BBBBBBBBBB',
+        name: 'Сцена',
+        grid: { cols: 4, rows: 4, unit: 'm', size: 1 },
+        background: 'stone-dark',
+        texture: 'strong',
+        primitives: [],
+        rev: 2,
+        tokens: [],
+      }).texture,
+    ).toBe('strong');
+  });
+
   it('редактор: PC без карты цветов получает детерминированный цвет личности', () => {
     const scene = makeTestScene({ tokens: [token({ label: 'Анна' })] });
     const first = toRenderModelFromRecord(scene);
@@ -135,6 +161,7 @@ describe('scene: адаптеры presentation', () => {
       name: 'Сцена',
       grid: { cols: 4, rows: 4, unit: 'm' as const, size: 1 },
       background: 'stone-dark' as const,
+      texture: 'soft' as const,
       primitives: [],
       rev: 2,
       tokens: [
@@ -152,6 +179,7 @@ describe('scene: адаптеры presentation', () => {
       ],
     };
     const model = toRenderModelFromDisplayScene(view);
+    expect(model.texture).toBe('soft');
     const prepared = model.tokens[0].presentation;
     expect(prepared.color).toBe('#fa0');
     expect(prepared.initials).toBe('АМ');
@@ -167,6 +195,7 @@ describe('scene: адаптеры presentation', () => {
       name: 'Сцена',
       grid: { cols: 4, rows: 4, unit: 'm', size: 1 },
       background: 'stone-dark',
+      texture: 'off',
       primitives: [],
       rev: 2,
       tokens: [

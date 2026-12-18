@@ -27,6 +27,7 @@ import {
 import {
   expectSceneRefused,
   sceneWithV8Primitives,
+  sceneWithV9Primitives,
 } from '@tests/support/data-upgrade-scenes-helpers';
 import { measureDenseAffineScene } from '@tests/support/scene-affine-dense';
 import {
@@ -46,12 +47,12 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Мировые границы холста (этап 2): strict-разбор и PATCH v8 отклоняют
+ * Мировые границы холста (этап 2): strict-разбор v9 и PATCH отклоняют
  * примитив с `matrix`, чей мировой AABB (у метки — точка якоря) выходит за
  * `[0, cols] × [0, rows]` с допуском 1e-4, ошибкой `invalid_payload`;
- * `lenientGeometry` эту проверку не ослабляет. `data:upgrade` v8 проверяет тот
- * же AABB автономной копией формул (включая допуск и arc actual vs full
- * ellipse). Identity и v7 (без `matrix`) не затронуты.
+ * `lenientGeometry` эту проверку не ослабляет. `data:upgrade` проверяет тот же
+ * AABB автономной копией формул (включая допуск и arc actual vs full ellipse)
+ * на v8→v9 и v9 no-op. Identity и v7 (без `matrix`) не затронуты.
  */
 
 function rectAt(
@@ -72,7 +73,7 @@ function rectAt(
   };
 }
 
-describe('strict v8/PATCH: мировые границы холста', () => {
+describe('strict v9/PATCH: мировые границы холста', () => {
   it('принимает внутри холста все виды под поворотом/skew/отражением', () => {
     for (const matrix of [ROTATE_30, SKEW_X, REFLECT_X]) {
       const primitives = allAffineKinds(matrix);
@@ -252,7 +253,7 @@ describe('strict v8/PATCH: мировые границы холста', () => {
   });
 });
 
-// ─── data:upgrade v8: автономная копия мировых границ ──────────────────────
+// ─── data:upgrade: автономная копия мировых границ ─────────────────────────
 
 const harness = setupSceneMigrationHarness();
 const { workspace, args, seedScene } = harness;
@@ -263,17 +264,14 @@ function sceneWith(
   return { ...sceneWithV8Primitives([primitive]), primitives: [primitive] };
 }
 
-describe('data:upgrade v8: мировые границы', () => {
-  it('допуск 1e-4 и arc/path actual-vs-full: внутри — no-op', () => {
+describe('data:upgrade: мировые границы', () => {
+  it('v9 no-op: допуск 1e-4 и arc/path actual-vs-full внутри — без изменений', () => {
     const primitives = [
       rectAt([1, 0, 0, 1, 0.00005, 0], { x: 20, y: 4, w: 4, h: 3 }),
       arcActualInsideFullOutside(),
       pathArcActualInsideFullOutside(),
     ] as unknown as Array<Record<string, unknown>>;
-    seedScene(
-      { ...sceneWithV8Primitives(primitives), v: 8 },
-      BASELINE_SCENE_ID,
-    );
+    seedScene(sceneWithV9Primitives(primitives), BASELINE_SCENE_ID);
     const before = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, before, {
       scenes: { scanned: 1, changed: 0, unchanged: 1 },
@@ -292,7 +290,7 @@ describe('data:upgrade v8: мировые границы', () => {
       labelPrimitive({ x: 23, y: 8, matrix: [1, 0, 0, 1, 2, 0] }),
     ],
   ] as Array<[string, Record<string, unknown>]>)(
-    'v8 no-op: %s — отказ «мировой образ выходит за холст», без записи и .bak',
+    'v8→v9: %s — отказ «мировой образ выходит за холст», без записи и .bak',
     (_name, primitive) => {
       const scene = sceneWith(primitive);
       const file = seedScene(scene, BASELINE_SCENE_ID);

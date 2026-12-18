@@ -1645,8 +1645,10 @@ export const CUBIC_CORPUS_GROUPS: readonly CubicCaseGroup[] = [
 
 /** Сырая v6-сцена с замкнутым puth-ом (anchors) и rect; для `upgradeSceneV6`. */
 export function v6CatmullRomScene(): SceneRecord {
+  // В v6 фактуры не было: `texture` из фикстуры v9 в старый вход не тащим.
+  const { texture: _texture, ...base } = makeTestScene();
   const raw = {
-    ...makeTestScene(),
+    ...base,
     v: 6,
     primitives: [
       {

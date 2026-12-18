@@ -829,11 +829,12 @@ export function buildBridgeOverCanyon({
   };
 
   return {
-    v: 8,
+    v: 9,
     id,
     name: BRIDGE_SCENE_NAME,
     grid: BRIDGE_GRID,
     background: 'stone-dark',
+    texture: 'off',
     visibleToPlayers: true,
     chapterId,
     primitives,
@@ -1109,11 +1110,12 @@ export function buildCampByTheRiver({
   ];
 
   return {
-    v: 8,
+    v: 9,
     id,
     name: CAMP_SCENE_NAME,
     grid: CAMP_GRID,
     background: 'paper',
+    texture: 'off',
     visibleToPlayers,
     ...(chapterId === undefined ? {} : { chapterId }),
     primitives,
@@ -1508,11 +1510,12 @@ export function buildHallOfTheDrowned({
   };
 
   return {
-    v: 8,
+    v: 9,
     id,
     name: HALL_SCENE_NAME,
     grid: HALL_GRID,
     background: 'stone-dark',
+    texture: 'off',
     visibleToPlayers: false,
     locationId,
     primitives,
@@ -1782,11 +1785,12 @@ export function buildCollapsedCorridor({
   ];
 
   return {
-    v: 8,
+    v: 9,
     id,
     name: CORRIDOR_SCENE_NAME,
     grid: CORRIDOR_GRID,
     background: 'stone-dark',
+    texture: 'off',
     visibleToPlayers: false,
     locationId,
     primitives,
@@ -2098,11 +2102,12 @@ export function buildEastChamber({
     : [];
 
   return {
-    v: 8,
+    v: 9,
     id,
     name: EAST_SCENE_NAME,
     grid: EAST_GRID,
     background: 'stone-dark',
+    texture: 'off',
     visibleToPlayers: false,
     locationId,
     primitives,

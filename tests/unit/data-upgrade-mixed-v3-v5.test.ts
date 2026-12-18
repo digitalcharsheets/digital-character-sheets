@@ -23,8 +23,8 @@ import { scenePortal } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
  * Смешанный вход 0.52+: стол ещё v3 (без холста), сцены уже v4/v5/v6. Один
- * запуск поднимает стол 3→4 (холст по bbox) и сцены до 8: v4 → 8, v5 → 8,
- * v6 → 8 (path → C-контур); локации, порталы и родитель сохраняются, повтор —
+ * запуск поднимает стол 3→4 (холст по bbox) и сцены до 9: v4 → 9, v5 → 9,
+ * v6 → 9 (path → C-контур); локации, порталы и родитель сохраняются, повтор —
  * no-op.
  */
 
@@ -84,7 +84,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
     expect(dry.json.changes[1]).toMatchObject({
       kind: 'scene',
       fromVersion: 5,
-      toVersion: 8,
+      toVersion: 9,
     });
 
     const applied = runUpgradeJson(args('--apply'));
@@ -100,7 +100,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
       scenes: [{ sceneId: SECOND_SCENE_ID, x: 0, y: 0 }],
     });
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(8);
+    expect(scene.v).toBe(9);
     expect(scene.rev).toBe(sceneBefore.rev + 1);
     expect(scene.locationId).toBe(LOCATION_ID);
     expect(scene.chapterId).toBeUndefined();
@@ -118,8 +118,8 @@ describe('party v3 + сцена v5: смешанный вход', () => {
   });
 });
 
-describe('party v3 + сцены v4/v5/v6: все версии сходятся в v8', () => {
-  it('холст по bbox, v4/v5/v6 → 8, порталы и path-конверсия сохраняются', () => {
+describe('party v3 + сцены v4/v5/v6: все версии сходятся в v9', () => {
+  it('холст по bbox, v4/v5/v6 → 9, порталы и path-конверсия сохраняются', () => {
     seedLegacyLocationParty({ seedParty }, [
       PARTY_SCENE_ID,
       SECOND_SCENE_ID,
@@ -178,9 +178,9 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     expect(
       changes.slice(1).map((change) => [change.fromVersion, change.toVersion]),
     ).toEqual([
-      [5, 8],
-      [4, 8],
-      [6, 8],
+      [5, 9],
+      [4, 9],
+      [6, 9],
     ]);
     const pathChange = changes.find((change) =>
       change.path.endsWith(`${BASELINE_SCENE_ID}.json`),
@@ -208,7 +208,7 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     });
 
     const source = readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID));
-    expect(source.v).toBe(8);
+    expect(source.v).toBe(9);
     expect(source.locationId).toBe(LOCATION_ID);
     expect(source.portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
@@ -217,14 +217,14 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     const second = readJsonFile<Record<string, any>>(
       sceneFile(SECOND_SCENE_ID),
     );
-    expect(second.v).toBe(8);
+    expect(second.v).toBe(9);
     expect(second.locationId).toBe(LOCATION_ID);
     expect(second.portals).toBeUndefined();
 
     const third = readJsonFile<Record<string, any>>(
       sceneFile(BASELINE_SCENE_ID),
     );
-    expect(third.v).toBe(8);
+    expect(third.v).toBe(9);
     expect(third.locationId).toBe(LOCATION_ID);
     expect(third.primitives[0]).toMatchObject({
       kind: 'path',

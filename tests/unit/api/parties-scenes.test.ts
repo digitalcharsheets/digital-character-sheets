@@ -58,7 +58,7 @@ async function createScene(name = 'Мост через каньон'): Promise<s
   expect(response.status).toBe(201);
   const body = await response.json();
   expect(body.success).toBe(true);
-  expect(body.scene.v).toBe(8);
+  expect(body.scene).toMatchObject({ v: 9, texture: 'off' });
   return body.scene.id as string;
 }
 
@@ -103,6 +103,7 @@ describe('/api/parties/[id]/scenes', () => {
       id: sceneId,
       name: 'Мост через каньон',
       active: true,
+      texture: 'off',
       primitiveCount: 0,
       tokenCount: 0,
     });
@@ -125,6 +126,8 @@ describe('/api/parties/[id]/scenes', () => {
       { name: 'x'.repeat(81) },
       { name: 'Сцена', grid: { cols: 99, rows: 16, unit: 'ft', size: 5 } },
       { name: 'Сцена', background: 'neon' },
+      { name: 'Сцена', texture: 'neon' },
+      { name: 'Сцена', texture: 'OFF' },
     ]) {
       const response = await scenesPost(
         json(payload, { cookie: gmCookie }),
@@ -150,7 +153,7 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
     expect(read.status).toBe(200);
     const readBody = await read.json();
     expect(readBody.scene.id).toBe(sceneId);
-    expect(readBody.scene.v).toBe(8);
+    expect(readBody.scene).toMatchObject({ v: 9, texture: 'off' });
 
     const playerRead = await sceneGet(
       req(partyUrl(party.id, `/scenes/${sceneId}`), 'GET', {
@@ -184,6 +187,7 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
         'PATCH',
         {
           name: 'Мост (вечер)',
+          texture: 'soft',
           primitives: [
             {
               id: 'sp_0123456789',
@@ -204,8 +208,24 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
     );
     expect(first.status).toBe(200);
     const patched = (await first.json()).scene;
-    expect(patched).toMatchObject({ v: 8, rev: 2, name: 'Мост (вечер)' });
+    expect(patched).toMatchObject({
+      v: 9,
+      rev: 2,
+      name: 'Мост (вечер)',
+      texture: 'soft',
+    });
     expect(patched.primitives).toHaveLength(1);
+
+    // Сводка списка обновляется вместе с сохранённой сценой.
+    const afterPatch = await scenesGet(
+      req(partyUrl(party.id, '/scenes'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    expect((await afterPatch.json()).scenes[0]).toMatchObject({
+      id: sceneId,
+      rev: 2,
+      texture: 'soft',
+    });
 
     const stale = await scenePatch(
       jsonRequest(
@@ -223,36 +243,57 @@ describe('/api/parties/[id]/scenes/[sceneId]', () => {
     });
   });
 
-  it('принимает в PATCH только v8: тело с v7 — 400 и сцена не меняется', async () => {
+  it('принимает в PATCH только v9: тела с v8 и v7 — 400, сцена не меняется', async () => {
     const sceneId = await createScene();
     const url = partyUrl(party.id, `/scenes/${sceneId}`);
 
-    const v7 = await scenePatch(
-      jsonRequest(
-        url,
-        'PATCH',
-        { v: 7, name: 'Из v7' },
-        { cookie: gmCookie, 'if-match': '"1"' },
-      ),
-      sceneParams(party.id, sceneId),
-    );
-    expect(v7.status).toBe(400);
-    expect(await v7.json()).toMatchObject({ reason: 'invalid_payload' });
+    for (const body of [
+      { v: 7, name: 'Из v7' },
+      { v: 8, name: 'Из v8' },
+      { v: 8, texture: 'soft' },
+      { texture: 'neon' },
+    ]) {
+      const rejected = await scenePatch(
+        jsonRequest(url, 'PATCH', body, {
+          cookie: gmCookie,
+          'if-match': '"1"',
+        }),
+        sceneParams(party.id, sceneId),
+      );
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toMatchObject({
+        reason: 'invalid_payload',
+      });
+    }
 
-    const v8 = await scenePatch(
+    const unchanged = await sceneGet(
+      req(partyUrl(party.id, `/scenes/${sceneId}`), 'GET', {
+        cookie: gmCookie,
+      }),
+      sceneParams(party.id, sceneId),
+    );
+    expect((await unchanged.json()).scene).toMatchObject({
+      v: 9,
+      name: 'Мост через каньон',
+      rev: 1,
+      texture: 'off',
+    });
+
+    const accepted = await scenePatch(
       jsonRequest(
         url,
         'PATCH',
-        { v: 8, name: 'Из v8' },
+        { v: 9, name: 'Из v9', texture: 'strong' },
         { cookie: gmCookie, 'if-match': '"1"' },
       ),
       sceneParams(party.id, sceneId),
     );
-    expect(v8.status).toBe(200);
-    expect((await v8.json()).scene).toMatchObject({
-      v: 8,
-      name: 'Из v8',
+    expect(accepted.status).toBe(200);
+    expect((await accepted.json()).scene).toMatchObject({
+      v: 9,
+      name: 'Из v9',
       rev: 2,
+      texture: 'strong',
     });
   });
 

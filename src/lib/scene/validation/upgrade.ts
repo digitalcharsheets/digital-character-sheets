@@ -1,11 +1,14 @@
 /**
  * ─── LANDMARK: SCENE UPGRADE ──────────────────────────────────────────────
- * Ленивое чтение старых записей: v7 → v8 (поля v7 без изменений, `matrix`
- * не появляется), v6 → v8 (v6-путь через Catmull-Rom → C-контур), v5 → v6 →
- * v8. Строгий разбор живёт в `parse.ts`; здесь только цепочки апгрейда и
- * `normalizeSceneRecord` — так основной валидатор не переваливает бюджет
- * строк, а апгрейд не импортирует модуль, который его реэкспортирует.
+ * Ленивое чтение старых записей: v8 → v9 (поля v8 валидируются по v8-правилам
+ * и получают `texture: 'off'`), v7 → v9 цепочкой v7→v8→v9 (поля v7 без
+ * изменений, `matrix` не появляется), v6 → v9 (v6-путь через Catmull-Rom →
+ * C-контур), v5 → v6 → v9. Строгий разбор живёт в `parse.ts`; здесь только
+ * цепочки апгрейда и `normalizeSceneRecord` — так основной валидатор не
+ * переваливает бюджет строк, а апгрейд не импортирует модуль, который его
+ * реэкспортирует.
  */
+import { MIGRATED_TEXTURE } from '../defaults';
 import { SCENE_LIMITS } from '../limits';
 import {
   SCENE_SCHEMA_VERSION,
@@ -28,6 +31,23 @@ function hasMatrixField(value: Record<string, unknown>): boolean {
     const list = value[field];
     if (!Array.isArray(list)) continue;
     if (list.some((item) => isRecord(item) && item.matrix !== undefined)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * В v8 и раньше поля `texture` не было. Запись с ним не поднимаем (`null`),
+ * а не теряем выбор фактуры молча: старый вход обязан быть без `texture`,
+ * иначе ленивое чтение и `data:upgrade` разошлись бы.
+ */
+function hasTextureField(value: Record<string, unknown>): boolean {
+  if (value.texture !== undefined) return true;
+  for (const field of ['primitives', 'tokens', 'portals'] as const) {
+    const list = value[field];
+    if (!Array.isArray(list)) continue;
+    if (list.some((item) => isRecord(item) && item.texture !== undefined)) {
       return true;
     }
   }
@@ -91,12 +111,12 @@ function convertV6Path(primitive: Record<string, unknown>): unknown | null {
 }
 
 /**
- * Мягко поднять сцену v6 до v8: v6-путь конвертируется в контур C-сегментов,
+ * Мягко поднять сцену v6 до v9: v6-путь конвертируется в контур C-сегментов,
  * остальные примитивы и поля сцены (порталы, токены, инициатива, группа,
- * родитель, `rev`, даты) сохраняются; запись разбирается с той же
- * терпимостью к legacy-геометрии 0.5, что и чтение с диска. Не-v6, v7-форма
- * пути в v6-записи, `arc`, `matrix` и битое содержимое дают `null` (без
- * исключений).
+ * родитель, `rev`, даты) сохраняются, `texture` получает `MIGRATED_TEXTURE`;
+ * запись разбирается с той же терпимостью к legacy-геометрии 0.5, что и
+ * чтение с диска. Не-v6, v7-форма пути в v6-записи, `arc`, `matrix`,
+ * `texture` и битое содержимое дают `null` (без исключений).
  */
 export function upgradeSceneV6(
   value: unknown,
@@ -104,7 +124,7 @@ export function upgradeSceneV6(
 ): SceneRecord | null {
   if (!isRecord(value) || value.v !== 6) return null;
   if (!Array.isArray(value.primitives)) return null;
-  if (hasMatrixField(value)) return null;
+  if (hasMatrixField(value) || hasTextureField(value)) return null;
   const primitives: unknown[] = [];
   for (const raw of value.primitives) {
     if (isRecord(raw) && raw.kind === 'path') {
@@ -116,25 +136,20 @@ export function upgradeSceneV6(
     if (isRecord(raw) && raw.kind === 'arc') return null;
     primitives.push(raw);
   }
-  try {
-    return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION, primitives },
-      memberIds,
-      false,
-      { lenientGeometry: true },
-    );
-  } catch (error) {
-    if (error instanceof ScenePayloadError) return null;
-    throw error;
-  }
+  // Шаг v6→v8 проверяет геометрию с той же терпимостью, что и чтение с диска;
+  // дальше запись поднимается до v9 общим шагом v8→v9.
+  return upgradeSceneV8({ ...value, v: 8, primitives }, memberIds, {
+    lenientGeometry: true,
+  });
 }
 
 /**
- * Мягко поднять сцену v7 до v8: поля v7 (`arc`, `path` L/C/A, `groupId`,
- * порталы, токены, инициатива, `rev`, даты) валидируются и переносятся без
- * изменений, `matrix` остаётся отсутствующей. Любой `matrix` во входе
- * (примитивы, метки, токены, порталы, сама запись) даёт `null`: v7-запись
- * матрицы не содержала, и тихая потеря трансформации недопустима.
+ * Мягко поднять сцену v7 до v9 цепочкой v7→v8→v9: поля v7 (`arc`, `path`
+ * L/C/A, `groupId`, порталы, токены, инициатива, `rev`, даты) валидируются и
+ * переносятся без изменений, `matrix` остаётся отсутствующей, `texture`
+ * получает `MIGRATED_TEXTURE`. Любой `matrix` или `texture` во входе
+ * (примитивы, метки, токены, порталы, сама запись) даёт `null`: v7-запись их
+ * не содержала, и тихая потеря трансформации или выбора фактуры недопустима.
  * `lenientGeometry` действует только по явной опции: чтение с диска
  * (`normalizeSceneRecord`) передаёт `true`, строгий импорт — нет.
  */
@@ -144,10 +159,29 @@ export function upgradeSceneV7(
   options: SceneParseOptions = {},
 ): SceneRecord | null {
   if (!isRecord(value) || value.v !== 7) return null;
-  if (hasMatrixField(value)) return null;
+  if (hasMatrixField(value) || hasTextureField(value)) return null;
+  return upgradeSceneV8({ ...value, v: 8 }, memberIds, options);
+}
+
+/**
+ * Мягко поднять сцену v8 до v9: поля v8 (matrix/мир, локальная геометрия v7,
+ * порталы, токены, инициатива, группа, родитель, `rev`, даты) валидируются по
+ * v8-правилам и переносятся без изменений, `texture` получает
+ * `MIGRATED_TEXTURE`. Любой `texture` во входе (сама запись, примитивы,
+ * токены, порталы) даёт `null`: v8-запись фактуры не содержала, и тихая
+ * потеря/подмена выбора недопустима. `lenientGeometry` действует только по
+ * явной опции и, как в v8, не ослабляет матрицу и мировые границы холста.
+ */
+export function upgradeSceneV8(
+  value: unknown,
+  memberIds: ReadonlySet<string> = new Set(),
+  options: SceneParseOptions = {},
+): SceneRecord | null {
+  if (!isRecord(value) || value.v !== 8) return null;
+  if (hasTextureField(value)) return null;
   try {
     return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION },
+      { ...value, v: SCENE_SCHEMA_VERSION, texture: MIGRATED_TEXTURE },
       memberIds,
       false,
       options,
@@ -159,7 +193,7 @@ export function upgradeSceneV7(
 }
 
 /**
- * Мягко поднять сцену v5 до v8 цепочкой v5→v6→v8: поля v5 валидны в v6,
+ * Мягко поднять сцену v5 до v9 цепочкой v5→v6→v8→v9: поля v5 валидны в v6,
  * поэтому запись получает версию v6 и ту же конвертацию, что и ленивое
  * чтение v6 (включая v6-путь в синтетической записи). Не-v5 → `null`.
  */
@@ -172,17 +206,20 @@ export function upgradeSceneV5(
 }
 
 /**
- * Сцена с диска или `null`; битый файл не роняет список. v7 читается строго
- * по структуре, но мягко по legacy-геометрии 0.5 (`upgradeSceneV7`), v6
- * поднимается `upgradeSceneV6`, v5 — цепочкой v5→v6→v8. v1–v4 и более новые
- * версии дают `null`: старые мигрирует data:upgrade, новые эта сборка не
- * читает.
+ * Сцена с диска или `null`; битый файл не роняет список. v8 поднимается
+ * `upgradeSceneV8` (строго по v8-полям, мягко по legacy-геометрии 0.5),
+ * v7 — `upgradeSceneV7`, v6 — `upgradeSceneV6`, v5 — цепочкой v5→v6→v8→v9,
+ * strict v9 разбирается напрямую. v1–v4 и более новые версии дают `null`:
+ * старые мигрирует data:upgrade, новые эта сборка не читает.
  */
 export function normalizeSceneRecord(
   value: unknown,
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
   if (isRecord(value)) {
+    if (value.v === 8) {
+      return upgradeSceneV8(value, memberIds, { lenientGeometry: true });
+    }
     if (value.v === 7) {
       return upgradeSceneV7(value, memberIds, { lenientGeometry: true });
     }

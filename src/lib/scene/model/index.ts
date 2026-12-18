@@ -1,5 +1,5 @@
 /**
- * Модель векторной сцены (схема v8) — без fs и Next: её читают и серверный
+ * Модель векторной сцены (схема v9) — без fs и Next: её читают и серверный
  * слой, и клиентские компоненты экрана/редактора. Отдельный файл нужен,
  * чтобы `types.ts` (публичные типы API) мог ссылаться на сцену, не втягивая
  * `scenes.ts` с файловыми операциями в клиентский бандл.
@@ -17,6 +17,11 @@
  * двигает/вращает/масштабирует/наклоняет образ, не переписывая `kind` и
  * координаты. Токены, порталы и запись сцены матрицы не имеют: они не
  * трансформируются вместе с геометрией.
+ *
+ * В v9 у сцены появилось поле `texture` — художественная фактура
+ * поверхностей (`off` — прежний вид без фактур). Это свойство сцены, а не
+ * локации или отдельной фигуры: выбор хранится в записи и доезжает до
+ * рендера через `SceneRenderModel`.
  */
 
 /** Единицы «клетки»: подпись сетки, не геометрия. */
@@ -24,6 +29,13 @@ export type SceneGridUnit = 'ft' | 'm';
 
 /** Фон сцены: тема меняет слои вокруг карты, но не сами примитивы. */
 export type SceneBackground = 'stone-dark' | 'paper' | 'none';
+
+/**
+ * Фактура поверхностей сцены: `off` — текущий вид без фактур, `soft` —
+ * сдержанный паттерн, `strong` — выраженный. Значение — свойство сцены,
+ * а не отдельной фигуры; рендер сам решает, какие роли и грани текстурировать.
+ */
+export type SceneTexture = 'off' | 'soft' | 'strong';
 
 export interface SceneGrid {
   cols: number;
@@ -282,14 +294,16 @@ export interface ScenePortal {
 }
 
 /** Текущая схема сцены; другие версии рантайм не принимает. */
-export const SCENE_SCHEMA_VERSION = 8;
+export const SCENE_SCHEMA_VERSION = 9;
 
 export interface SceneRecord {
-  v: 8;
+  v: 9;
   id: string;
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
+  /** Фактура поверхностей; `off` — вид без фактур. */
+  texture: SceneTexture;
   primitives: ScenePrimitive[];
   tokens: SceneToken[];
   /**
@@ -319,6 +333,7 @@ export interface SceneSummaryView {
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
+  texture: SceneTexture;
   rev: number;
   createdAt: string;
   updatedAt: string;
@@ -346,6 +361,7 @@ export interface PlayerSceneSummaryView {
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
+  texture: SceneTexture;
   createdAt: string;
   updatedAt: string;
   primitiveCount: number;
@@ -379,6 +395,7 @@ export interface ScenePatch {
   name?: string;
   grid?: SceneGrid;
   background?: SceneBackground;
+  texture?: SceneTexture;
   primitives?: ScenePrimitive[];
   tokens?: SceneToken[];
   /** Заменяет список переходов целиком; пустой массив очищает порталы. */

@@ -43,11 +43,12 @@ describe('сцена: создание и модель', () => {
 
     expect(scene.id).toMatch(/^sc_[0-9A-HJKMNP-TV-Z]{10}$/);
     expect(scene).toMatchObject({
-      v: 8,
+      v: 9,
       visibleToPlayers: false,
       name: 'Мост через каньон',
       rev: 1,
       background: 'stone-dark',
+      texture: 'off',
       grid: { cols: 24, rows: 16, unit: 'm', size: 1 },
       primitives: [],
       tokens: [],

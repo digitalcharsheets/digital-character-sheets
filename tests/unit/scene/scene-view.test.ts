@@ -12,11 +12,12 @@ import { SCENE_SCHEMA_VERSION, type SceneRecord } from '@/lib/scene';
  */
 
 const scene = {
-  v: 8,
+  v: 9,
   id: 'sc_TESTSCENE01',
   name: 'Bridge',
   grid: { cols: 24, rows: 16, unit: 'ft', cellSize: 5 },
   background: 'stone-dark',
+  texture: 'off',
   primitives: [
     {
       id: 'sp_AAAAAAAAAA',
@@ -77,6 +78,7 @@ describe('toDisplaySceneView', () => {
       name: 'Bridge',
       grid: { cols: 24, rows: 16 },
       background: 'stone-dark',
+      texture: 'off',
       rev: 3,
     });
     expect(view.primitives).toHaveLength(1);
@@ -105,6 +107,12 @@ describe('toDisplaySceneView', () => {
     expect(view.portals).toBeUndefined();
     expect(view.locationId).toBeUndefined();
   });
+
+  it('переносит выбранную фактуру сцены в вид без подмены на off', () => {
+    for (const texture of ['off', 'soft', 'strong'] as const) {
+      expect(toDisplaySceneView({ ...scene, texture }).texture).toBe(texture);
+    }
+  });
 });
 
 describe('toPlayerSceneRecord', () => {
@@ -114,6 +122,7 @@ describe('toPlayerSceneRecord', () => {
       name: 'Bridge',
       grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
       background: 'stone-dark',
+      texture: 'off',
       primitives: [],
       rev: 4,
       tokens: [
@@ -148,6 +157,8 @@ describe('toPlayerSceneRecord', () => {
     });
 
     expect(record.v).toBe(SCENE_SCHEMA_VERSION);
+    expect(record.v).toBe(9);
+    expect(record.texture).toBe('off');
     expect(record.visibleToPlayers).toBe(true);
     expect(record.tokens[0]).toEqual({
       id: 'tk_PLAYER0001',
@@ -167,5 +178,27 @@ describe('toPlayerSceneRecord', () => {
       expect(record.tokens[0]).not.toHaveProperty(field);
     }
     expect(record.tokens[0]).not.toHaveProperty('visibleToPlayers');
+  });
+
+  it('переносит texture allowlist-вида в запись игрока', () => {
+    for (const texture of ['off', 'soft', 'strong'] as const) {
+      const record = toPlayerSceneRecord(
+        {
+          id: 'sc_PLAYER0001',
+          name: 'Bridge',
+          grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
+          background: 'stone-dark',
+          texture,
+          primitives: [],
+          rev: 4,
+          tokens: [],
+        },
+        {
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        },
+      );
+      expect(record.texture).toBe(texture);
+    }
   });
 });

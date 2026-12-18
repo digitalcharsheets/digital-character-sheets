@@ -915,14 +915,31 @@ export function makeSceneV7(
 }
 
 /**
- * Сцена v8 (цель): та же геометрия, что у v7, плюс опциональная `matrix` на
- * фигурах/метках (по умолчанию поля нет — identity). Для сцены с матрицей
- * передайте `primitives` с `matrix`.
+ * Сцена v8 (вход шага 8→9): та же геометрия, что у v7, плюс опциональная
+ * `matrix` на фигурах/метках (по умолчанию поля нет — identity). `texture` в
+ * v8 не существует: для проверки отказа передайте его через `overrides`.
  */
 export function makeSceneV8(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return { ...makeSceneV7(overrides), v: 8 };
+}
+
+/**
+ * Сцена v9 (цель): геометрия и `matrix` как у v8, плюс обязательная
+ * `texture` (`off` по умолчанию). `overrides` применяются последними, поэтому
+ * можно задать `texture: 'soft'`, битое значение или другую версию для
+ * отказных кейсов.
+ */
+export function makeSceneV9(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...makeSceneV8(overrides),
+    v: 9,
+    texture: 'off',
+    ...overrides,
+  };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────

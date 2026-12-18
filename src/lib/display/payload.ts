@@ -153,6 +153,7 @@ export async function buildPublicSceneView(
     name: scene.name,
     grid: { ...scene.grid },
     background: scene.background,
+    texture: scene.texture,
     primitives: scene.primitives.map((primitive) => ({ ...primitive })),
     tokens,
     rev: scene.rev,

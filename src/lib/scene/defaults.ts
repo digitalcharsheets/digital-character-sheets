@@ -1,4 +1,4 @@
-import type { SceneBackground, SceneGrid } from './model';
+import type { SceneBackground, SceneGrid, SceneTexture } from './model';
 
 /** Дефолты новой сцены: общие для сервиса, миграции и UI. */
 export const DEFAULT_GRID: SceneGrid = {
@@ -9,6 +9,19 @@ export const DEFAULT_GRID: SceneGrid = {
 };
 
 export const DEFAULT_BACKGROUND: SceneBackground = 'stone-dark';
+
+/**
+ * Фактура новой сцены: автор включает её вручную, поэтому по умолчанию
+ * старый вид без паттернов.
+ */
+export const DEFAULT_TEXTURE: SceneTexture = 'off';
+
+/**
+ * Фактура, которую получают сцены при миграции v8→v9 и старые portable:
+ * прежние данные фактуры не знали, и подставлять `soft`/`strong` значило бы
+ * менять их вид без согласия автора.
+ */
+export const MIGRATED_TEXTURE: SceneTexture = 'off';
 
 /** Размер сцены в клетках: `unit`/`size` наследуются от локации или дефолта. */
 export type SceneGridPreset = Pick<SceneGrid, 'cols' | 'rows'>;

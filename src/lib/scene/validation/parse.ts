@@ -1,11 +1,11 @@
 /**
  * ─── LANDMARK: SCENE PARSE ────────────────────────────────────────────────
- * Строгий разбор и нормализация сцены и PATCH: схема v8, лимиты, матрица
- * фигур (`matrix?`), локальная геометрия v7 и мировые границы холста. Запись
- * и PATCH принимают только v8: ленивое чтение старых версий (v7/v6/v5)
- * живёт в `upgrade.ts`, чтобы этот модуль не зависел от апгрейда и не
- * образовывал цикл с его реэкспортом. Вынесено из `scenes.ts`, чтобы сервис и
- * валидатор читались и правились раздельно.
+ * Строгий разбор и нормализация сцены и PATCH: схема v9, лимиты, матрица
+ * фигур (`matrix?`), локальная геометрия v7, фактура сцены (`texture`) и
+ * мировые границы холста. Запись и PATCH принимают только v9: ленивое чтение
+ * старых версий (v8/v7/v6/v5) живёт в `upgrade.ts`, чтобы этот модуль не
+ * зависел от апгрейда и не образовывал цикл с его реэкспортом. Вынесено из
+ * `scenes.ts`, чтобы сервис и валидатор читались и правились раздельно.
  */
 import {
   isChapterId,
@@ -59,6 +59,7 @@ import {
   type GeometryContext,
   type SceneParseOptions,
 } from './snap';
+import { normalizeTexture } from './texture';
 import {
   assertUniqueLinkedPcTokens,
   normalizeInitiative,
@@ -479,8 +480,8 @@ function normalizeToken(
 }
 
 /**
- * Строгий разбор одной сцены. Принимает только текущую схему v8: v7/v6/v5 и
- * прочие версии — ошибка версии (старые читает лениво `normalizeSceneRecord`
+ * Строгий разбор одной сцены. Принимает только текущую схему v9: v8/v7/v6/v5
+ * и прочие версии — ошибка версии (старые читает лениво `normalizeSceneRecord`
  * из `upgrade.ts`). Всё, что не прошло проверку, бросает `ScenePayloadError`:
  * для файла это «не сцена» (карантин), для тела запроса — `400 invalid_payload`.
  * `options.legacy` пропускает неизменённые значения текущей записи,
@@ -506,6 +507,9 @@ export function parseSceneValue(
   });
   const grid = normalizeGrid(value.grid);
   const background = normalizeBackground(value.background);
+  // Фактура обязательна в v9: запись без неё неоднозначна, а подстановка
+  // `off` при чтении скрыла бы потерю поля при сохранении.
+  const texture = normalizeTexture(value.texture);
 
   if (!Array.isArray(value.primitives)) {
     invalid('scene.primitives must be an array');
@@ -573,7 +577,7 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v8');
+    invalid('folder is not supported in scene v9');
   }
   // Матрица — свойство геометрии примитива, а не сцены: токены, порталы и
   // сама сцена не трансформируются, поэтому поле здесь явная ошибка, а не
@@ -597,6 +601,7 @@ export function parseSceneValue(
     name,
     grid,
     background,
+    texture,
     primitives,
     tokens,
     visibleToPlayers: value.visibleToPlayers === true,
@@ -616,8 +621,8 @@ export function parseScenePatch(
   options: SceneParseOptions = {},
 ): ScenePatch {
   const ctx = geometryContext({ legacy: options.legacy });
-  // PATCH работает в схеме v8: тело без `v` — норма, но явная другая версия
-  // (в том числе v7) не должна молча притворяться текущей.
+  // PATCH работает в схеме v9: тело без `v` — норма, но явная другая версия
+  // (в том числе v8) не должна молча притворяться текущей.
   if (input.v !== undefined && input.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
   }
@@ -637,6 +642,9 @@ export function parseScenePatch(
   if (input.grid !== undefined) patch.grid = normalizeGrid(input.grid);
   if (input.background !== undefined) {
     patch.background = normalizeBackground(input.background);
+  }
+  if (input.texture !== undefined) {
+    patch.texture = normalizeTexture(input.texture);
   }
   if (input.primitives !== undefined) {
     patch.primitives = parsePrimitives(

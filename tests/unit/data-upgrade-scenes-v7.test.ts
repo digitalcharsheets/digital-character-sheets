@@ -16,13 +16,14 @@ import {
 } from '@tests/support/data-upgrade-fixtures';
 import {
   applyAndGetSceneChange,
-  expectNoopApply,
-  expectSceneNoops,
   seedLocatedSceneParty,
   seedLocatedV7Pair,
   setupSceneMigrationHarness,
 } from '@tests/support/data-upgrade-harness';
 import {
+  applySceneUpgrade,
+  expectIdempotentScenesApply,
+  expectPairScenesDryRun,
   expectSceneMigratedHeader,
   expectSceneRefused,
   scenePortal,
@@ -30,31 +31,27 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v7 → v8: вход v7 (`arc`, `path` с контурами L/C/A и `fillRule`,
- * группа, портал) валидируется строго без `matrix`, затем поднимается к v8
- * без новых полей: `v: 8`, `rev+1`, свежий `updatedAt`, `.bak`; `matrix` не
+ * Сцена v7 → v9: вход v7 (`arc`, `path` с контурами L/C/A и `fillRule`,
+ * группа, портал) валидируется строго без `matrix`, затем поднимается к v9
+ * без новых полей геометрии: `v: 9`, `texture: 'off'`, `rev+1`, свежий
+ * `updatedAt`, `.bak`; `matrix` не
  * появляется. Порталы (включая цикл A↔B) проходят кросс-файловую проверку.
  */
 
 const harness = setupSceneMigrationHarness();
 const { workspace, args, seedParty, seedScene } = harness;
 
-describe('сцена v7 → v8: шаг 7→8', () => {
-  it('arc, v7-path, группа, портал: dry-run 7→8, apply — rev+1, .bak, matrix не добавляется', () => {
+describe('сцена v7 → v9: шаг 7→8→9', () => {
+  it('arc, v7-path, группа, портал: dry-run 7→9, apply — rev+1, .bak, matrix не добавляется', () => {
     const { sourceFile, targetFile } = seedLocatedV7Pair(harness);
     const sourceBefore = readJsonFile<Record<string, any>>(sourceFile);
     const targetBefore = readJsonFile<Record<string, any>>(targetFile);
-    const before = snapshotTree(workspace.root);
-
-    const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(2);
-    expect(dry.json.errors).toEqual([]);
-    expect(dry.json.changes).toHaveLength(2);
+    const { dry, before } = expectPairScenesDryRun(harness);
     for (const change of dry.json.changes as Array<Record<string, any>>) {
       expect(change).toMatchObject({
         kind: 'scene',
         fromVersion: 7,
-        toVersion: 8,
+        toVersion: 9,
       });
     }
     expect(snapshotTree(workspace.root)).toEqual(before);
@@ -72,7 +69,7 @@ describe('сцена v7 → v8: шаг 7→8', () => {
     const target = readJsonFile<Record<string, any>>(targetFile);
     expectSceneMigratedHeader(source, sourceBefore);
     expectSceneMigratedHeader(target, targetBefore);
-    // Шаг 7→8 не меняет контент: примитивы, группа и порталы байт-в-байт те же.
+    // Шаги 7→8→9 не меняют контент: примитивы, группа и порталы байт-в-байт те же.
     expect(source.primitives).toEqual(sourceBefore.primitives);
     expect(target.primitives).toEqual(targetBefore.primitives);
     expect(source.portals).toEqual(sourceBefore.portals);
@@ -83,9 +80,9 @@ describe('сцена v7 → v8: шаг 7→8', () => {
     expect(readJsonFile(`${sourceFile}.bak`)).toEqual(sourceBefore);
     expect(readJsonFile(`${targetFile}.bak`)).toEqual(targetBefore);
 
-    // Результат проходит strict-парсер v8 и сохраняет arc/path/группу/портал.
+    // Результат проходит strict-парсер v9 и сохраняет arc/path/группу/портал.
     const parsed = parseSceneValue(source, null, false);
-    expect(parsed.v).toBe(8);
+    expect(parsed.v).toBe(9);
     expect(parsed.portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
     ]);
@@ -121,16 +118,11 @@ describe('сцена v7 → v8: шаг 7→8', () => {
       ).toEqual(['C', 'L', 'A', 'L', 'L']);
     }
 
-    // Повторный запуск: обе сцены уже v8 — no-op без записи и без нового .bak.
-    const afterApply = snapshotTree(workspace.root);
-    expectNoopApply(args('--apply'), workspace.root, afterApply);
-    const again = runUpgradeJson(args('--dry-run'));
-    expect(again.status).toBe(0);
-    expect(again.json.changes).toEqual([]);
-    expectSceneNoops(again.json.noops, [PARTY_SCENE_ID, SECOND_SCENE_ID]);
+    // Повторный запуск: обе сцены уже v9 — no-op без записи и без нового .bak.
+    expectIdempotentScenesApply(harness);
   });
 
-  it('v7 без портала (глава): 7→8, locationId/portals/chapterId/matrix не появляются', () => {
+  it('v7 без портала (глава): 7→9, locationId/portals/chapterId/matrix не появляются', () => {
     const file = seedScene(
       makeSceneV7({
         id: BASELINE_SCENE_ID,
@@ -147,7 +139,7 @@ describe('сцена v7 → v8: шаг 7→8', () => {
     );
     expect(change).toMatchObject({
       fromVersion: 7,
-      toVersion: 8,
+      toVersion: 9,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -169,14 +161,13 @@ describe('сцена v7 → v8: шаг 7→8', () => {
     expect(stored.tokens).toEqual(original.tokens);
     expect(stored.initiative).toEqual(original.initiative);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
-    expect(parseSceneValue(stored, null, false).v).toBe(8);
+    expect(parseSceneValue(stored, null, false).v).toBe(9);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
 
-    const afterApply = snapshotTree(workspace.root);
-    expectNoopApply(args('--apply'), workspace.root, afterApply);
+    expectIdempotentScenesApply(harness, [BASELINE_SCENE_ID]);
   });
 
-  it('закрытая arc и path с width/closed-контуром — валидная v7, мигрирует в v8', () => {
+  it('закрытая arc и path с width/closed-контуром — валидная v7, мигрирует в v9', () => {
     const file = seedScene(
       makeSceneV7({
         id: BASELINE_SCENE_ID,
@@ -218,20 +209,13 @@ describe('сцена v7 → v8: шаг 7→8', () => {
       }),
       BASELINE_SCENE_ID,
     );
-    const original = readJsonFile<Record<string, any>>(file);
-
-    const applied = runUpgradeJson(args('--apply'));
-    expect(applied.status).toBe(0);
-    expect(applied.json.errors).toEqual([]);
-    const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(8);
-    expect(stored.rev).toBe(original.rev + 1);
+    const { original, stored } = applySceneUpgrade(harness, file);
     expect(stored.primitives).toEqual(original.primitives);
-    expect(parseSceneValue(stored, null, false).v).toBe(8);
+    expect(parseSceneValue(stored, null, false).v).toBe(9);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
   });
 
-  it('цикл порталов A↔B: обе сцены 7→8, порталы и локация сохраняются', () => {
+  it('цикл порталов A↔B: обе сцены 7→9, порталы и локация сохраняются', () => {
     seedLocatedSceneParty(seedParty);
     const first = seedScene(
       makeSceneV7({
@@ -252,8 +236,8 @@ describe('сцена v7 → v8: шаг 7→8', () => {
     expect(applied.status).toBe(0);
     expect(applied.json.errors).toEqual([]);
     expect(applied.json.counts.scenesMigrated).toBe(2);
-    expect(readJsonFile(first).v).toBe(8);
-    expect(readJsonFile(second).v).toBe(8);
+    expect(readJsonFile(first).v).toBe(9);
+    expect(readJsonFile(second).v).toBe(9);
     expect(readJsonFile(first).portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
     ]);

@@ -17,6 +17,7 @@ export function sceneSummaryFromRecord(
     name: saved.name,
     grid: saved.grid,
     background: saved.background,
+    texture: saved.texture,
     rev: saved.rev,
     updatedAt: saved.updatedAt,
     primitiveCount: saved.primitives.length,

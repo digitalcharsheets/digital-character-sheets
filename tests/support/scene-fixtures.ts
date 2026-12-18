@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import {
+  DEFAULT_TEXTURE,
   SCENE_SCHEMA_VERSION,
   type SceneGrid,
   type ScenePoint,
@@ -29,6 +30,9 @@ export function makeTestScene(
     name: 'Тест',
     grid: TEST_SCENE_GRID,
     background: 'stone-dark',
+    // Фактура по умолчанию — `off`; тест, которому нужен `soft`/`strong`,
+    // передаёт её в overrides.
+    texture: DEFAULT_TEXTURE,
     primitives: [],
     tokens: [],
     visibleToPlayers: false,

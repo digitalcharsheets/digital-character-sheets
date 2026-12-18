@@ -66,6 +66,32 @@ describe('GET /api/display/<token>: кэш и отказ', () => {
     const changed = await requestDisplay(token, { 'if-none-match': etag! });
     expect(changed.status).toBe(200);
     expect(changed.headers.get('etag')).not.toBe(etag);
+    expect((await changed.json()).display.scene.name).toBe('Мост (вечер)');
+
+    // Смена одной только фактуры меняет payload и ETag: ТВ получает её
+    // следующим опросом, а прежний кэш больше не валиден.
+    const afterName = (await readPartyRecord(current.party.id))!;
+    await updatePartyScene(
+      afterName,
+      current.gm.uid,
+      scene.id,
+      { texture: 'soft' },
+      'any',
+    );
+    const beforeTexture = changed.headers.get('etag')!;
+    const retagged = await requestDisplay(token, {
+      'if-none-match': beforeTexture,
+    });
+    expect(retagged.status).toBe(200);
+    const retaggedEtag = retagged.headers.get('etag')!;
+    expect(retaggedEtag).not.toBe(beforeTexture);
+    expect(retaggedEtag).not.toBe(etag);
+    expect((await retagged.json()).display.scene.texture).toBe('soft');
+
+    const cachedAgain = await requestDisplay(token, {
+      'if-none-match': retaggedEtag,
+    });
+    expect(cachedAgain.status).toBe(304);
   });
 
   it('отозванная, архивная и неизвестная ссылка дают один 404', async () => {

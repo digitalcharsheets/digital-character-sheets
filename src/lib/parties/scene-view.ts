@@ -38,6 +38,7 @@ export function toDisplaySceneView(scene: SceneRecord): DisplaySceneView {
     name: scene.name,
     grid: { ...scene.grid },
     background: scene.background,
+    texture: scene.texture,
     primitives: scene.primitives.map((primitive) => ({ ...primitive })),
     tokens,
     rev: scene.rev,
@@ -64,6 +65,7 @@ export function toPlayerSceneRecord(
     name: view.name,
     grid: { ...view.grid },
     background: view.background,
+    texture: view.texture,
     primitives: view.primitives.map((primitive) => ({ ...primitive })),
     tokens: view.tokens.map((token): SceneToken => ({
       id: token.id,

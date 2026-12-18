@@ -12,6 +12,7 @@ import type {
   SceneGrid,
   ScenePrimitive,
   SceneRecord,
+  SceneTexture,
   SceneTokenKind,
   SceneTokenSize,
 } from './model';
@@ -53,6 +54,8 @@ export interface SceneDocumentInput {
   readonly name: string;
   readonly grid: SceneGrid;
   readonly background: SceneBackground;
+  /** Фактура поверхностей: рендер получает её из записи или allowlist-вида. */
+  readonly texture: SceneTexture;
   readonly primitives: readonly ScenePrimitive[];
   readonly rev: number;
   readonly tokens: ReadonlyArray<{
@@ -89,6 +92,7 @@ export interface SceneRenderModel {
   readonly name: string;
   readonly grid: SceneGrid;
   readonly background: SceneBackground;
+  readonly texture: SceneTexture;
   readonly primitives: readonly ScenePrimitive[];
   readonly rev: number;
   readonly tokens: readonly SceneRenderToken[];
@@ -128,6 +132,7 @@ export function toRenderModel(
     name: doc.name,
     grid: { ...doc.grid },
     background: doc.background,
+    texture: doc.texture,
     primitives: doc.primitives.map((primitive) => ({ ...primitive })),
     rev: doc.rev,
     tokens,

@@ -8,7 +8,7 @@ import {
   makeLocation,
   makePartyV3,
   makeSceneV4,
-  makeSceneV8,
+  makeSceneV9,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -26,8 +26,8 @@ import {
  * Стол v3 → v4: локации получают обязательный холст `cols`/`rows` по bbox
  * размещённых сцен (`max(48,bbox)` × `max(32,bbox)`, пустая — 48×32),
  * `rev+1`, `updatedAt`, `.bak`; bbox > 480, пропавшая сцена или невалидная
- * сетка — fail-closed. Сцены v4/v8 при этом не ломаются: v4 мигрирует 4→8,
- * v8 остаётся no-op.
+ * сетка — fail-closed. Сцены v4/v9 при этом не ломаются: v4 мигрирует 4→9,
+ * v9 остаётся no-op.
  */
 
 const { workspace, args, partyFile, seedParty, seedScene } =
@@ -52,7 +52,7 @@ function sceneAt(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
-    ...makeSceneV8({
+    ...makeSceneV9({
       id,
       locationId: 'loc_0000000001',
       portals: undefined,
@@ -193,7 +193,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
     expectNoopApply(args('--apply'), workspace.root, afterApply);
   });
 
-  it('v3 с локацией и сценой v4: стол получает холст, сцена мигрирует 4→8', () => {
+  it('v3 с локацией и сценой v4: стол получает холст, сцена мигрирует 4→9', () => {
     const ch = chapter();
     seedParty(
       makePartyV3({
@@ -231,7 +231,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
     const scene = readJsonFile<Record<string, any>>(
       `${partyFile().replace(/party\.json$/, '')}scenes/${SECOND_SCENE_ID}.json`,
     );
-    expect(scene.v).toBe(8);
+    expect(scene.v).toBe(9);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.locationId).toBe('loc_0000000001');
   });

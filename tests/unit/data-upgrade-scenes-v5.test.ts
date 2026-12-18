@@ -31,10 +31,11 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v5 → v8: цепочка 5→6→7→8. `path`/`groupId`/`matrix` в v5 не
- * существуют, поэтому меняются только `v: 8`, `rev+1` и свежий `updatedAt`;
+ * Сцена v5 → v9: цепочка 5→6→7→8→9. `path`/`groupId`/`matrix` в v5 не
+ * существуют, поэтому меняются только `v: 9`, `texture: 'off'`, `rev+1` и
+ * свежий `updatedAt`;
  * родитель, порталы, примитивы, токены и инициатива сохраняются, `.bak` —
- * исходная v5. Целевая v8 — no-op (в `data-upgrade-scenes-v8.test.ts`).
+ * исходная v5. Целевая v9 — no-op (в `data-upgrade-scenes-v9.test.ts`).
  */
 
 const harness = setupSceneMigrationHarness();
@@ -42,7 +43,7 @@ const { workspace, args, seedParty, seedScene } = harness;
 
 const LOCATION_ID = LOCATED_SCENE_LOCATION_ID;
 
-describe('сцена v5 → v8', () => {
+describe('сцена v5 → v9', () => {
   it('поднимает версию, rev+1 и updatedAt; поля, инициатива и .bak сохраняются', () => {
     const file = seedScene(makeSceneV5(), BASELINE_SCENE_ID);
     const original = readJsonFile<Record<string, any>>(file);
@@ -56,7 +57,7 @@ describe('сцена v5 → v8', () => {
       kind: 'scene',
       path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       fromVersion: 5,
-      toVersion: 8,
+      toVersion: 9,
     });
     expect(dry.json.changes[0].details).toMatchObject({
       fromVersion: 5,
@@ -94,20 +95,23 @@ describe('сцена v5 → v8', () => {
     expect(stored.chapterId).toBeUndefined();
     expect(stored.locationId).toBeUndefined();
     expect(stored.portals).toBeUndefined();
-    // Шаги 5→8 новых полей не добавляют: набор ключей тот же, path/groupId/matrix нет.
-    expect(Object.keys(stored).sort()).toEqual(Object.keys(original).sort());
+    // Шаги 5→9 не добавляют path/groupId/matrix; новое поле только texture.
+    expect(stored.texture).toBe('off');
+    expect(Object.keys(stored).sort()).toEqual(
+      [...Object.keys(original), 'texture'].sort(),
+    );
     expect(JSON.stringify(stored)).not.toContain('groupId');
     expect(JSON.stringify(stored)).not.toContain('"path"');
 
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(8);
+    expect(parsed.v).toBe(9);
     expect(parsed.primitives).toHaveLength(original.primitives.length);
     expect(parsed.tokens).toHaveLength(original.tokens.length);
     expect(parsed.initiative).toEqual(original.initiative);
 
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
 
-    // Повторный запуск: сцена уже v8 — no-op, файл не переписывается.
+    // Повторный запуск: сцена уже v9 — no-op, файл не переписывается.
     const afterFirst = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, afterFirst, {
       parties: { scanned: 1, changed: 0, unchanged: 1 },
@@ -117,7 +121,7 @@ describe('сцена v5 → v8', () => {
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
   });
 
-  it('сцена v5 с порталами в локации: v8, порталы и локация сохраняются', () => {
+  it('сцена v5 с порталами в локации: v9, порталы и локация сохраняются', () => {
     seedLocatedSceneParty(seedParty);
     const first = seedScene(
       makeSceneV5({
@@ -139,11 +143,11 @@ describe('сцена v5 → v8', () => {
     expectLocatedScenesApplied(harness, 2);
     const firstStored = readJsonFile<Record<string, any>>(first);
     const secondStored = readJsonFile<Record<string, any>>(second);
-    expect(firstStored.v).toBe(8);
+    expect(firstStored.v).toBe(9);
     expect(firstStored.locationId).toBe(LOCATION_ID);
     expect(firstStored.chapterId).toBeUndefined();
     expect(firstStored.portals).toEqual([scenePortal()]);
-    expect(secondStored.v).toBe(8);
+    expect(secondStored.v).toBe(9);
     expect(secondStored.locationId).toBe(LOCATION_ID);
     expect(secondStored.portals).toBeUndefined();
     expect(parseSceneValue(firstStored, null, false).portals).toEqual([

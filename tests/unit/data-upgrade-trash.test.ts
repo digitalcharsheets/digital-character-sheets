@@ -115,18 +115,18 @@ describe('.trash/parties: теневые столы', () => {
     const sceneV2 = readJsonFile<Record<string, any>>(
       path.join(shadowParty, 'scenes', `${SECOND_SCENE_ID}.json`),
     );
-    expect(sceneV1.v).toBe(8);
+    expect(sceneV1.v).toBe(9);
     expect(sceneV1.rev).toBe(4);
     expect(sceneV1.primitives[0].kind).toBe('polygon');
     expect(sceneV1.folder).toBeUndefined();
     expect(sceneV1.chapterId).toBeUndefined();
-    expect(normalizeSceneRecord(sceneV1)?.v).toBe(8);
-    expect(sceneV2.v).toBe(8);
+    expect(normalizeSceneRecord(sceneV1)?.v).toBe(9);
+    expect(sceneV2.v).toBe(9);
     expect(sceneV2.rev).toBe(4);
     expect(sceneV2.initiative).toBeTruthy();
     expect(sceneV2.folder).toBeUndefined();
     expect(sceneV2.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Подземелье'));
-    expect(normalizeSceneRecord(sceneV2)?.v).toBe(8);
+    expect(normalizeSceneRecord(sceneV2)?.v).toBe(9);
     expect(
       fs.existsSync(
         path.join(shadowParty, 'scenes', `${PARTY_SCENE_ID}.json.bak`),

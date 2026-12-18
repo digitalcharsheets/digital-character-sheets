@@ -227,6 +227,7 @@ describe('render-model и groupId', () => {
       name: 'Тест',
       grid: GRID,
       background: 'stone-dark',
+      texture: 'off',
       primitives: [FLOOR_CLOSED, WALL_OPEN],
       tokens: [],
       rev: 1,

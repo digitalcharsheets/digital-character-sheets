@@ -11,18 +11,21 @@
  *                            plaintext recovery-фраза → scrypt)
  *    листы          3/10/8/4 → 4/11/9/5 (legacy-поля, DH1 rankChoices,
  *                            .bak, rev+1, маркер migration в history)
- *    сцены          1/2/3/4/5/6/7 → 8 (v1 — замороженный migratePrimitiveV1;
+ *    сцены          1/2/3/4/5/6/7/8 → 9 (v1 — замороженный migratePrimitiveV1;
  *                            v3 `folder` → глава `chapterId`, `folder`
- *                            удаляется; v4 → 8: `rev+1`, `updatedAt`, порталы
- *                            не добавляются; v5 → 8: `rev+1`, `updatedAt`,
+ *                            удаляется; v4 → 9: `rev+1`, `updatedAt`, порталы
+ *                            не добавляются; v5 → 9: `rev+1`, `updatedAt`,
  *                            порталы и родитель сохраняются, `path`/`groupId`
- *                            не добавляются; v6 → 8: `path` (`points`/`closed`/
+ *                            не добавляются; v6 → 9: `path` (`points`/`closed`/
  *                            `width`) → один контур C-сегментов (Catmull-Rom
  *                            1/6), `fillRule: 'evenodd'`, `width` открытой
  *                            кривой сохраняется, остальные примитивы как есть;
- *                            v7 → 8: strict-проверка v7 без `matrix`, `v: 8`,
- *                            `matrix` не добавляется; v8 — no-op с валидацией
- *                            v8, включая `matrix` и мировые границы холста)
+ *                            v7 → 9: strict-проверка v7 без `matrix`, `matrix`
+ *                            не добавляется; v8 → 9: strict-проверка v8
+ *                            (matrix/мир), добавляется `texture: 'off'`;
+ *                            v9 — no-op с валидацией v9: `texture`
+ *                            off|soft|strong, `matrix` и мировые границы
+ *                            холста)
  *    party.json     1/2/3 → 4 (v1: удалить initiative и очистить
  *                            не-производные invite/display по re-деривации;
  *                            главы строятся из папок сцен, `locations: []`;
@@ -35,8 +38,9 @@
  *  детерминированные id (`ch_` + SHA-256(partyId + "\\0" + folder)), а
  *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v4
  *  и добирает сцены по именам глав, не создавая дублей. Более новые версии
- *  (сцена > 8, стол > 4) не трогаются. Сцены v5/v6/v7/v8 с порталами проверяются
- *  кросс-файлово: цель существует, не сама сцена и лежит в той же локации.
+ *  (сцена > 9, стол > 4) не трогаются. Сцены v5/v6/v7/v8/v9 с порталами
+ *  проверяются кросс-файлово: цель существует, не сама сцена и лежит в той же
+ *  локации.
  *
  *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
  *  умолчанию работает как dry-run; запись — только с `--apply`, и перед
@@ -70,11 +74,15 @@ const PROFILE_TARGET_VERSION = 9;
  * Сцена v3 — вход 0.51; v4 — вход 0.52 (главы/локации вместо `folder`);
  * v5 — вход с порталами (`portals?`, только у сцены в локации); v6 — вход с
  * `path` (`points`/`closed`/`width`) и `groupId`; v7 — вход с `arc` и
- * `path`-контурами L/C/A и `fillRule: 'evenodd'`; v8 — цель: аффинная
- * `matrix?` на фигурах и метках. Шаг 6→7 конвертирует только `path`; шаг
- * 5→6 новых полей не добавляет и лишь поднимает версию; шаг 7→8 добавляет
- * только версию (`matrix` не появляется). У v8 с `matrix` проверяется ещё и
- * мировой AABB образа в холсте (у метки — якорь), допуск 1e-4.
+ * `path`-контурами L/C/A и `fillRule: 'evenodd'`; v8 — аффинная `matrix?` на
+ * фигурах и метках; v9 — цель: фактура сцены `texture` (`off`/`soft`/
+ * `strong`), геометрия и `matrix` как в v8. Шаг 6→7 конвертирует только
+ * `path`; шаг 5→6 новых полей не добавляет и лишь поднимает версию; шаг 7→8
+ * добавляет только версию (`matrix` не появляется); шаг 8→9 добавляет
+ * `texture: 'off'` (старые данные фактуры не знали). У v8/v9 с `matrix`
+ * проверяется ещё и мировой AABB образа в холсте (у метки — якорь), допуск
+ * 1e-4. У v9 `texture` обязательна и проверяется по enum; у v8 поля
+ * `texture` нет — запись с ним отвергается, а не теряет выбор молча.
  */
 const SCENE_V3_VERSION = 3;
 const SCENE_V4_VERSION = 4;
@@ -82,7 +90,11 @@ const SCENE_V5_VERSION = 5;
 const SCENE_V6_VERSION = 6;
 const SCENE_V7_VERSION = 7;
 const SCENE_V8_VERSION = 8;
-const SCENE_TARGET_VERSION = SCENE_V8_VERSION;
+const SCENE_V9_VERSION = 9;
+const SCENE_TARGET_VERSION = SCENE_V9_VERSION;
+/** Фактура, которую получают сцены при миграции: старые данные её не знали. */
+const SCENE_MIGRATED_TEXTURE = 'off';
+const SCENE_TEXTURES = new Set(['off', 'soft', 'strong']);
 
 /** Вход стола: v1 — 0.48, v2 — 0.51, v3 — 0.52; v4 — цель с холстом локаций. */
 const PARTY_INPUT_VERSIONS = [1, 2, 3];
@@ -436,7 +448,7 @@ class CliError extends Error {}
 class UpgradeError extends Error {}
 
 function usage() {
-  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48–0.54 → baseline: сцены v8, столы v4)
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48–0.54 → baseline: сцены v9, столы v4)
 
 Использование:
   node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
@@ -464,15 +476,18 @@ function usage() {
     passwordHash и scrypt-фразы не трогаются; updatedAt;
   • листы 3/10/8/4 → 4/11/9/5: удаление legacy-полей, DH1 advancedPath/
     alternatePath → rankChoices, rev+1, .bak, маркер migration в history;
-  • сцены 1/2/3/4/5/6/7 → 8: v1 — замороженный migratePrimitiveV1; v3 folder →
-    глава chapterId (folder удаляется); v4 → 8: rev+1, updatedAt, родитель
-    сохраняется, порталы не появляются; v5 → 8: rev+1, updatedAt, родитель и
-    порталы сохраняются, path/groupId не добавляются; v6 → 8: path
+  • сцены 1/2/3/4/5/6/7/8 → 9: v1 — замороженный migratePrimitiveV1; v3 folder →
+    глава chapterId (folder удаляется); v4 → 9: rev+1, updatedAt, родитель
+    сохраняется, порталы не появляются; v5 → 9: rev+1, updatedAt, родитель и
+    порталы сохраняются, path/groupId не добавляются; v6 → 9: path
     (points/closed/width) → один контур C-сегментов (Catmull-Rom 1/6),
     fillRule evenodd, width открытой кривой сохраняется, остальные примитивы
-    без изменений; v7 → 8: strict-проверка v7 (arc, path-контуры, groupId;
-    matrix запрещена), rev+1, updatedAt, matrix не добавляется; v8 — no-op
-    (arc, path-контуры, groupId, matrix и мировые границы холста проверяются);
+    без изменений; v7 → 9: strict-проверка v7 (arc, path-контуры, groupId;
+    matrix и texture запрещены), rev+1, updatedAt, matrix не добавляется;
+    v8 → 9: strict-проверка v8 (arc, path-контуры, groupId, matrix и мировые
+    границы холста; texture запрещена), rev+1, updatedAt, texture: 'off',
+    matrix сохраняется как есть; v9 — no-op (texture off|soft|strong, arc,
+    path-контуры, groupId, matrix и мировые границы холста проверяются);
   • столы 1/2/3 → 4: v1 — удаление initiative и очистка не-производных
     invite/display; v1/v2 — главы из папок сцен (порядок сцен — sceneOrder,
     затем createdAt/id), locations: []; v3 — локации получают холст
@@ -481,8 +496,9 @@ function usage() {
   • .trash-тени — те же правила; meta.json не трогается;
   • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
   • порядок записи: party.json раньше сцен; повторный запуск идемпотентен и
-    после сбоя добирает сцены по именам уже созданных глав; сцены v5/v6/v7/v8
-    с порталами проверяются кросс-файлово (цель существует и в той же локации).
+    после сбоя добирает сцены по именам уже созданных глав; сцены
+    v5/v6/v7/v8/v9 с порталами проверяются кросс-файлово (цель существует и в
+    той же локации).
 
 Не трогаются (строки отчёта): *.bak, history/ (кроме маркера), .quarantine/,
 mail/, sessions.json, email-tokens.json, tokens.json, security/, index/,
@@ -843,7 +859,7 @@ function hashRecoveryPhrase(phrase) {
   ].join('$');
 }
 
-// ── замороженный конвертер сцены v1, проверки v3/v4/v5/v6/v7/v8 ─────────────
+// ── замороженный конвертер сцены v1, проверки v3/v4/v5/v6/v7/v8/v9 ──────────
 //
 // Взято из 0.48 (src/lib/scene/validation/index.ts) и заморожено: после
 // baseline рантайм читает только v3, а v1 умеет переводить только скрипт.
@@ -1386,20 +1402,51 @@ function validateSceneWorldBounds(raw, grid, where) {
 }
 
 /**
+ * `texture` у примитивов/токенов/порталов: в v9 поле живёт только у сцены, а
+ * в v3–v8 его не было вовсе (тихая потеря выбора фактуры недопустима).
+ */
+function textureInChildren(value) {
+  for (const field of ['primitives', 'tokens', 'portals']) {
+    const list = value[field];
+    if (!Array.isArray(list)) continue;
+    if (list.some((item) => isRecord(item) && item.texture !== undefined)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Любое `texture` в записи (сама сцена или её дочерние массивы). */
+function sceneHasTextureField(value) {
+  return value.texture !== undefined || textureInChildren(value);
+}
+
+/**
  * Проверить, что объект проходит замороженную проверку сцены v3.
  * `options.allowV6` включает поля schema v6 (`path` с `points`/`closed`,
  * `groupId`); `options.allowV7` — schema v7 (`arc`, `path` с `contours`,
- * `groupId`); `options.allowV8` — целевую schema v8 (`matrix` на фигурах и
- * метках). Для v3–v6 и v7 поля новее их версии остаются ошибкой.
+ * `groupId`); `options.allowV8` — schema v8 (`matrix` на фигурах и метках);
+ * `options.allowV9` — целевую schema v9 (`texture` у сцены; у примитивов,
+ * токенов и порталов поле по-прежнему запрещено). Для v3–v6 и v7 поля новее
+ * их версии остаются ошибкой.
  */
 function validateSceneV3(value, options = {}) {
   const allowV6 = options.allowV6 === true;
   const allowV7 = options.allowV7 === true;
   const allowV8 = options.allowV8 === true;
+  const allowV9 = options.allowV9 === true;
   const allowGroups = allowV6 || allowV7;
   try {
     if (!isRecord(value)) return 'сцена не объект';
     if (value.v !== SCENE_V3_VERSION) return 'v != 3';
+    if (value.texture !== undefined && !allowV9) {
+      return 'texture не поддерживается';
+    }
+    if (textureInChildren(value)) {
+      return allowV9
+        ? 'texture допустима только у сцены'
+        : 'texture не поддерживается';
+    }
     if (!isSceneId(value.id)) return 'id сцены невалиден';
     if (typeof value.name !== 'string' || value.name.trim() === '') {
       return 'name обязателен';
@@ -1889,6 +1936,7 @@ function validateSceneV4(value) {
   try {
     const parentProblem = validateSceneParentFields(value, SCENE_V4_VERSION);
     if (parentProblem) return parentProblem;
+    if (sceneHasTextureField(value)) return 'texture не поддерживается';
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
@@ -1900,7 +1948,7 @@ function validateSceneV4(value) {
 }
 
 /**
- * Порталы сцены v5/v6/v7/v8 (локальные инварианты): массив до 20, id `po_…`
+ * Порталы сцены v5/v6/v7/v8/v9 (локальные инварианты): массив до 20, id `po_…`
  * уникальны, цель `sc_…` не сама сцена, точка с шагом 0.5 в пределах сетки,
  * подпись 1…80 после trim; порталы допустимы только у сцены с `locationId`.
  * Существование цели и совпадение локации проверяет `scanPartyDir` — сцена
@@ -1972,6 +2020,7 @@ function validateSceneV5(value) {
   try {
     const parentProblem = validateSceneParentFields(value, SCENE_V5_VERSION);
     if (parentProblem) return parentProblem;
+    if (sceneHasTextureField(value)) return 'texture не поддерживается';
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
@@ -1994,6 +2043,7 @@ function validateSceneV6(value) {
   try {
     const parentProblem = validateSceneParentFields(value, SCENE_V6_VERSION);
     if (parentProblem) return parentProblem;
+    if (sceneHasTextureField(value)) return 'texture не поддерживается';
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
@@ -2349,6 +2399,7 @@ function validateSceneV7(value) {
   try {
     const parentProblem = validateSceneParentFields(value, SCENE_V7_VERSION);
     if (parentProblem) return parentProblem;
+    if (sceneHasTextureField(value)) return 'texture не поддерживается';
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
@@ -2361,11 +2412,16 @@ function validateSceneV7(value) {
   }
 }
 
-/** Сцена v8 (цель): strict-проверка v7-геометрии, `matrix` на фигурах/метках и порталов. */
+/**
+ * Сцена v8 (вход шага 8→9): strict-проверка v7-геометрии, `matrix` на
+ * фигурах/метках и порталов. Поля `texture` у v8 не было: запись с ним
+ * отвергается (включая дочерние массивы), чтобы шаг 8→9 не терял выбор.
+ */
 function validateSceneV8(value) {
   try {
     const parentProblem = validateSceneParentFields(value, SCENE_V8_VERSION);
     if (parentProblem) return parentProblem;
+    if (sceneHasTextureField(value)) return 'texture не поддерживается в v8';
     const v3Copy = { ...value, v: SCENE_V3_VERSION };
     delete v3Copy.chapterId;
     delete v3Copy.locationId;
@@ -2378,6 +2434,40 @@ function validateSceneV8(value) {
     return validateMigrationPortals(value, { allowV8: true });
   } catch (error) {
     return `внутренняя ошибка проверки сцены v8 (${error?.name ?? 'Error'})`;
+  }
+}
+
+/**
+ * Сцена v9 (цель): strict-проверка v8-геометрии и мира (`matrix`/границы
+ * холста — по правилам v8), порталов и обязательной `texture` (`off`/`soft`/
+ * `strong`). `texture` у примитивов/токенов/порталов запрещена.
+ */
+function validateSceneV9(value) {
+  try {
+    const parentProblem = validateSceneParentFields(value, SCENE_V9_VERSION);
+    if (parentProblem) return parentProblem;
+    if (
+      typeof value.texture !== 'string' ||
+      !SCENE_TEXTURES.has(value.texture)
+    ) {
+      return 'texture должен быть off | soft | strong';
+    }
+    if (textureInChildren(value)) {
+      return 'texture допустима только у сцены';
+    }
+    const v3Copy = { ...value, v: SCENE_V3_VERSION };
+    delete v3Copy.chapterId;
+    delete v3Copy.locationId;
+    delete v3Copy.portals;
+    const baseProblem = validateSceneV3(v3Copy, {
+      allowV7: true,
+      allowV8: true,
+      allowV9: true,
+    });
+    if (baseProblem) return baseProblem;
+    return validateMigrationPortals(value, { allowV8: true });
+  } catch (error) {
+    return `внутренняя ошибка проверки сцены v9 (${error?.name ?? 'Error'})`;
   }
 }
 
@@ -2453,14 +2543,23 @@ function upgradeSceneV6ToV7(value) {
 /**
  * Чистая форма v7 → v8: меняется только версия, поля (включая `matrix`)
  * не добавляются и не переписываются. Вход обязан пройти `validateSceneV7`
- * (v7 без `matrix`); результат проверяет `validateSceneV8`.
+ * (v7 без `matrix`/`texture`); результат проверяет `validateSceneV8`.
  */
 function upgradeSceneV7ToV8(value) {
   return { ...value, v: SCENE_V8_VERSION };
 }
 
 /**
- * Кросс-файловая проверка порталов сцены-цели (v5/v6/v7/v8) в столе: локация
+ * Чистая форма v8 → v9: добавляется только `texture: 'off'`; геометрия,
+ * `matrix`, порталы, токены и родитель сохраняются. Вход обязан пройти
+ * `validateSceneV8` (без `texture`); результат проверяет `validateSceneV9`.
+ */
+function upgradeSceneV8ToV9(value) {
+  return { ...value, v: SCENE_V9_VERSION, texture: SCENE_MIGRATED_TEXTURE };
+}
+
+/**
+ * Кросс-файловая проверка порталов сцены-цели (v5/v6/v7/v8/v9) в столе: локация
  * источника существует в `party.json`, цель есть среди сцен стола и лежит в
  * той же локации, не совпадает с источником. Возвращает первое нарушение или
  * `null`.
@@ -2470,7 +2569,8 @@ function validateTargetPortalsInParty(value, sceneLocations, partyLocations) {
     (value.v !== SCENE_V5_VERSION &&
       value.v !== SCENE_V6_VERSION &&
       value.v !== SCENE_V7_VERSION &&
-      value.v !== SCENE_V8_VERSION) ||
+      value.v !== SCENE_V8_VERSION &&
+      value.v !== SCENE_V9_VERSION) ||
     !Array.isArray(value.portals) ||
     value.portals.length === 0
   ) {
@@ -3495,11 +3595,13 @@ function scenePreplanError(message) {
 }
 
 /**
- * Проверить вход сцены и собрать будущую v8-запись без `chapterId`: глава
- * назначается отдельно, после планирования глав по всем сценам стола. v7
- * поднимается шагом 7→8 без новых полей; v6 конвертирует `path` в C-контур и
- * идёт цепочкой 6→7→8; v5/v4/v1–v3 — той же цепочкой (там `path` нет, поэтому
- * меняются только версия, `rev` и `updatedAt`).
+ * Проверить вход сцены и собрать будущую v9-запись без `chapterId`: глава
+ * назначается отдельно, после планирования глав по всем сценам стола.
+ * v8 поднимается шагом 8→9 (добавляется `texture: 'off'`), v7 — цепочкой
+ * 7→8→9 без новых полей, v6 конвертирует `path` в C-контур и идёт цепочкой
+ * 6→7→8→9; v5/v4/v1–v3 — той же цепочкой (там `path` нет, поэтому меняются
+ * только версия, `texture`, `rev` и `updatedAt`). `rev+1` и `updatedAt`
+ * ставятся один раз, шаг 8→9 в цепочке их не трогает.
  */
 function preplanScene(value, nowIso) {
   const version = value.v;
@@ -3513,13 +3615,33 @@ function preplanScene(value, nowIso) {
   }
   if (version < 1) {
     return scenePreplanError(
-      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3/v4/v5/v6/v7 как вход и v8)`,
+      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3/v4/v5/v6/v7/v8 как вход и v9)`,
     );
   }
   if (version === SCENE_TARGET_VERSION) {
+    const problem = validateSceneV9(value);
+    if (problem) return scenePreplanError(`сцена v9 невалидна: ${problem}`);
+    return { kind: 'noop', version };
+  }
+  if (version === SCENE_V8_VERSION) {
     const problem = validateSceneV8(value);
     if (problem) return scenePreplanError(`сцена v8 невалидна: ${problem}`);
-    return { kind: 'noop', version };
+    const revFrom = value.rev;
+    const revTo = revFrom + 1;
+    return {
+      kind: 'change',
+      fromVersion: version,
+      revFrom,
+      revTo,
+      primitivesConverted: 0,
+      pathsConverted: 0,
+      segmentsConverted: 0,
+      base: {
+        ...upgradeSceneV8ToV9(value),
+        rev: revTo,
+        updatedAt: nowIso,
+      },
+    };
   }
   if (version === SCENE_V7_VERSION) {
     const problem = validateSceneV7(value);
@@ -3535,7 +3657,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: 0,
       segmentsConverted: 0,
       base: {
-        ...upgradeSceneV7ToV8(value),
+        ...upgradeSceneV8ToV9(upgradeSceneV7ToV8(value)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3556,7 +3678,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
       base: {
-        ...upgradeSceneV7ToV8(upgraded.data),
+        ...upgradeSceneV8ToV9(upgradeSceneV7ToV8(upgraded.data)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3581,7 +3703,7 @@ function preplanScene(value, nowIso) {
       primitivesConverted: 0,
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
-      base: upgradeSceneV7ToV8(upgraded.data),
+      base: upgradeSceneV8ToV9(upgradeSceneV7ToV8(upgraded.data)),
     };
   }
   if (version === SCENE_V4_VERSION) {
@@ -3603,7 +3725,7 @@ function preplanScene(value, nowIso) {
       primitivesConverted: 0,
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
-      base: upgradeSceneV7ToV8(upgraded.data),
+      base: upgradeSceneV8ToV9(upgradeSceneV7ToV8(upgraded.data)),
     };
   }
   if (version !== 1 && version !== 2 && version !== 3) {
@@ -3690,7 +3812,7 @@ function preplanScene(value, nowIso) {
     primitivesConverted,
     pathsConverted: upgraded.pathsConverted,
     segmentsConverted: upgraded.segmentsConverted,
-    base: upgradeSceneV7ToV8(upgraded.data),
+    base: upgradeSceneV8ToV9(upgradeSceneV7ToV8(upgraded.data)),
   };
 }
 
@@ -3829,18 +3951,18 @@ function planChaptersFromExisting(existingChapters, folders) {
   return { chapters: [], byFolder, created: 0, matched };
 }
 
-/** Собрать финальную v8-запись сцены с главой (если папка была) и отчёт. */
+/** Собрать финальную v9-запись сцены с главой (если папка была) и отчёт. */
 function addSceneChange(context, item, preplan, chapterId) {
   const data =
     chapterId === undefined
       ? { ...preplan.base }
       : { ...preplan.base, chapterId };
-  const problem = validateSceneV8(data);
+  const problem = validateSceneV9(data);
   if (problem) {
     addError(
       context,
       item.relPath,
-      `сцена не проходит проверку v8: ${problem}`,
+      `сцена не проходит проверку v9: ${problem}`,
     );
     return;
   }
@@ -3856,6 +3978,7 @@ function addSceneChange(context, item, preplan, chapterId) {
       primitivesConverted: preplan.primitivesConverted,
       pathsConverted: preplan.pathsConverted ?? 0,
       segmentsConverted: preplan.segmentsConverted ?? 0,
+      texture: data.texture,
       folderConverted: preplan.folder !== undefined,
       ...(chapterId === undefined ? {} : { chapterId }),
       revFrom: preplan.revFrom,
@@ -4180,7 +4303,7 @@ async function loadPartyScenes(context, scenesDir) {
 /**
  * Холст v4 для локаций v3: bbox размещённых сцен, но не меньше 48×32;
  * пустая локация — 48×32. Сцена в расстановке обязана существовать среди сцен
- * стола и быть v4–v8 с валидной сеткой, иначе bbox не посчитать — fail-closed.
+ * стола и быть v4–v9 с валидной сеткой, иначе bbox не посчитать — fail-closed.
  * Bbox больше 480 — тоже ошибка, а не кламп: позиции сцен миграция не двигает.
  */
 function planLegacyLocationCanvases(partyRaw, sceneItems) {
@@ -4210,7 +4333,8 @@ function planLegacyLocationCanvases(partyRaw, sceneItems) {
         scene.v !== SCENE_V5_VERSION &&
         scene.v !== SCENE_V6_VERSION &&
         scene.v !== SCENE_V7_VERSION &&
-        scene.v !== SCENE_V8_VERSION
+        scene.v !== SCENE_V8_VERSION &&
+        scene.v !== SCENE_V9_VERSION
       ) {
         return {
           error: `${pwhere}: сцена ${placement.sceneId} версии v${scene.v} не может стоять в локации — холст не построить (fail-closed)`,
@@ -4415,7 +4539,7 @@ async function scanPartyDir(context, partyDir) {
     }
   }
 
-  // Сцена v4/v5/v6/v7/v8 при столе v1/v2 — след ручной правки или обрыва в
+  // Сцена v4/v5/v6/v7/v8/v9 при столе v1/v2 — след ручной правки или обрыва в
   // обратном порядке: глав/локаций в таком столе ещё нет, поэтому продолжать
   // нельзя. v3 с такими сценами — нормальный вход 0.52; v4 — целевой стол.
   if (
@@ -4427,13 +4551,14 @@ async function scanPartyDir(context, partyDir) {
         item.value.v === SCENE_V5_VERSION ||
         item.value.v === SCENE_V6_VERSION ||
         item.value.v === SCENE_V7_VERSION ||
-        item.value.v === SCENE_V8_VERSION,
+        item.value.v === SCENE_V8_VERSION ||
+        item.value.v === SCENE_V9_VERSION,
     )
   ) {
     addError(
       context,
       partyRel,
-      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5/v6/v7/v8 — сначала должен быть записан party.json v4`,
+      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5/v6/v7/v8/v9 — сначала должен быть записан party.json v4`,
     );
     return;
   }
@@ -4441,7 +4566,7 @@ async function scanPartyDir(context, partyDir) {
   // Локации у стола v3/v4 и сцены старых версий (v1–v3): миграция умеет только
   // главы и не встраивает сцены в `location.scenes`, поэтому продолжать
   // нельзя — иначе `locationId`/`chapterId` разойдутся с расстановкой. Сцены
-  // v4–v8 уже знают родителя и локации, их шаги 4→8 расстановку не меняют.
+  // v4–v9 уже знают родителя и локации, их шаги 4→9 расстановку не меняют.
   if (
     partyInfo.kind === 'valid' &&
     partyInfo.version >= PARTY_V3_VERSION &&
@@ -4466,10 +4591,10 @@ async function scanPartyDir(context, partyDir) {
     preplanScene(item.value, context.nowIso),
   );
 
-  // Порталы сцены-цели v5/v6/v7/v8: цель должна существовать среди сцен стола и
-  // лежать в той же локации. Сцена сама этого не знает, а миграция не должна
-  // оставлять «валидные по форме» переходы в никуда. Проверяется и для входа
-  // v5–v7, и для целевых v8.
+  // Порталы сцены-цели v5/v6/v7/v8/v9: цель должна существовать среди сцен
+  // стола и лежать в той же локации. Сцена сама этого не знает, а миграция не
+  // должна оставлять «валидные по форме» переходы в никуда. Проверяется и для
+  // входных v5–v8, и для целевых v9.
   if (partyInfo.kind === 'valid' && partyInfo.version >= PARTY_V3_VERSION) {
     const sceneLocations = new Map();
     for (const item of sceneItems) {
@@ -4479,7 +4604,8 @@ async function scanPartyDir(context, partyDir) {
           value.v === SCENE_V5_VERSION ||
           value.v === SCENE_V6_VERSION ||
           value.v === SCENE_V7_VERSION ||
-          value.v === SCENE_V8_VERSION) &&
+          value.v === SCENE_V8_VERSION ||
+          value.v === SCENE_V9_VERSION) &&
         isSceneId(value.id)
       ) {
         sceneLocations.set(

@@ -50,6 +50,7 @@ interface DisplayBody {
       id: string;
       name: string;
       grid: { cols: number; rows: number; unit: string; size: number };
+      texture: string;
       tokens: Array<{
         id: string;
         kind: string;
@@ -123,6 +124,7 @@ describe('GET /api/display/<token>: allowlist', () => {
     expect(sceneBody).toMatchObject({
       id: scene.id,
       name: 'Мост через каньон',
+      texture: 'off',
       rev: 2,
     });
     expect(sceneBody.grid).toMatchObject({
@@ -172,6 +174,39 @@ describe('GET /api/display/<token>: allowlist', () => {
     expect(serialized).not.toContain(stored.display!.hash);
     expect(serialized).not.toContain('gmNotes');
     expect(serialized).not.toContain('sheet');
+  });
+
+  it('отдаёт texture сцены и не расширяет allowlist скрытыми токенами', async () => {
+    const current = setup!;
+    const scene = await createDisplayScene(current.party, current.gm.uid);
+    await updatePartyScene(
+      current.party,
+      current.gm.uid,
+      scene.id,
+      { texture: 'strong' },
+      scene.rev,
+    );
+    const token = await issueDisplayToken(current.party.id, gmCookie);
+
+    const response = await readDisplay(token);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as DisplayBody;
+    expect(body.display.scene).toMatchObject({
+      id: scene.id,
+      texture: 'strong',
+      rev: scene.rev + 1,
+    });
+    // Новая фактура не расширяет allowlist: скрытый токен по-прежнему вырезан
+    // сервером, а служебных полей записи в payload нет.
+    expect(body.display.scene!.tokens.map((item) => item.id)).not.toContain(
+      'tk_CCCCCCCCCC',
+    );
+    expect(body.display.scene).not.toHaveProperty('v');
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain('tk_CCCCCCCCCC');
+    expect(serialized).not.toContain('Скрытая тварь');
+    expect(serialized).not.toContain('gmNotes');
+    expect(serialized).not.toContain('ownerUid');
   });
 
   it('показывает пустой экран, если активная сцена не выбрана', async () => {

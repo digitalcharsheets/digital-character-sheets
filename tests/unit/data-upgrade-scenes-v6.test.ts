@@ -30,11 +30,12 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v6 → v8: `path` (`points`/`closed`/`width`) становится одним контуром
+ * Сцена v6 → v9: `path` (`points`/`closed`/`width`) становится одним контуром
  * C-сегментов по Catmull-Rom 1/6 (как `path-geometry.ts`), `fillRule` —
  * `evenodd`, `width` открытой кривой сохраняется; остальные примитивы и поля
  * сцены не меняются. `rev+1`, свежий `updatedAt`, `.bak`; порталы и группа
- * сохраняются; повторный запуск — no-op v8 (шаг 6→7→8 не добавляет полей).
+ * сохраняются; повторный запуск — no-op v9 (шаги 6→7→8→9 не добавляют полей,
+ * кроме `texture: 'off'`).
  */
 
 const harness = setupSceneMigrationHarness();
@@ -71,7 +72,7 @@ function sceneWith(
   return { ...makeSceneV6(), primitives, ...overrides };
 }
 
-describe('сцена v6 → v8: path → C-контур', () => {
+describe('сцена v6 → v9: path → C-контур', () => {
   it('открытый path: один контур C, Catmull-Rom 1/6, fillRule и width; .bak и идемпотентность', () => {
     const primitive = pathPrimitive();
     const file = seedScene(sceneWith([primitive]), BASELINE_SCENE_ID);
@@ -144,9 +145,9 @@ describe('сцена v6 → v8: path → C-контур', () => {
     expect(segments[1].c2y).toBeCloseTo(1.1666666666666667, 12);
     expect(JSON.stringify(converted)).not.toContain('points');
 
-    // Результат проходит strict-парсер v8 и сохраняет форму.
+    // Результат проходит strict-парсер v9 и сохраняет форму.
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(8);
+    expect(parsed.v).toBe(9);
     const parsedPath = parsed.primitives[0];
     expect(parsedPath.kind).toBe('path');
     if (parsedPath.kind === 'path') {
@@ -158,7 +159,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
 
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
 
-    // Повторный запуск: уже v8 — no-op без записи и без нового .bak.
+    // Повторный запуск: уже v9 — no-op без записи и без нового .bak.
     const afterApply = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, afterApply, {
       scenes: { scanned: 1, changed: 0, unchanged: 1 },
@@ -172,7 +173,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
         expect.objectContaining({
           kind: 'scene',
           path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 8,
+          version: 9,
         }),
       ]),
     );
@@ -195,7 +196,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
     const applied = runUpgradeJson(args('--apply'));
     expect(applied.status).toBe(0);
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(8);
+    expect(stored.v).toBe(9);
     const [converted] = stored.primitives as Array<Record<string, any>>;
     expect(converted.fillRule).toBe('evenodd');
     expect(converted.width).toBeUndefined();
@@ -257,7 +258,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
     const applied = runUpgradeJson(args('--apply'));
     expect(applied.status).toBe(0);
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(8);
+    expect(stored.v).toBe(9);
     const [shortPath, longPath] = stored.primitives as Array<
       Record<string, any>
     >;
@@ -280,7 +281,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
     expect(longSegments[63]).toMatchObject({ x: many[0].x, y: many[0].y });
   });
 
-  it('v6 с path, группой и порталом в локации: v8, порталы/родитель/initiative сохранены', () => {
+  it('v6 с path, группой и порталом в локации: v9, порталы/родитель/initiative сохранены', () => {
     seedLocatedSceneParty(seedParty);
     const source = seedScene(
       sceneWith([pathPrimitive()], {
@@ -310,7 +311,7 @@ describe('сцена v6 → v8: path → C-контур', () => {
     expectLocatedScenesApplied(harness, 2);
 
     const sourceStored = readJsonFile<Record<string, any>>(source);
-    expect(sourceStored.v).toBe(8);
+    expect(sourceStored.v).toBe(9);
     expect(sourceStored.locationId).toBe(LOCATION_ID);
     expect(sourceStored.chapterId).toBeUndefined();
     expect(sourceStored.portals).toEqual([scenePortal()]);
@@ -322,11 +323,11 @@ describe('сцена v6 → v8: path → C-контур', () => {
       width: 0.4,
     });
     const parsed = parseSceneValue(sourceStored, null, false);
-    expect(parsed.v).toBe(8);
+    expect(parsed.v).toBe(9);
     expect(parsed.portals).toEqual([scenePortal()]);
 
     const targetStored = readJsonFile<Record<string, any>>(target);
-    expect(targetStored.v).toBe(8);
+    expect(targetStored.v).toBe(9);
     expect(targetStored.locationId).toBe(LOCATION_ID);
     expect(targetStored.portals).toBeUndefined();
 

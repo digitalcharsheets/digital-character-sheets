@@ -102,6 +102,7 @@ beforeEach(async () => {
       primitives: PRIMITIVES,
       tokens: TOKENS,
       visibleToPlayers: true,
+      texture: 'soft',
     },
     1,
   );
@@ -150,6 +151,7 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
           name: 'Мост',
           grid: { cols: 24, rows: 16, unit: 'm', size: 1 },
           background: 'stone-dark',
+          texture: 'soft',
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
           primitiveCount: 1,
@@ -195,6 +197,7 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
     expect(body.scene).toMatchObject({
       id: openSceneId,
       name: 'Мост',
+      texture: 'soft',
     });
     expect(body.scene.v).toBeUndefined();
     expect(body.scene.tokens).toHaveLength(1);
@@ -212,6 +215,39 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
     expect(serialized).not.toContain('tk_BBBBBBBBBB');
     expect(serialized).not.toContain(gm.uid);
     expect(serialized).not.toContain('ownerUid');
+  });
+
+  it('смена texture видна игроку в витрине и открытой сцене, скрытая сцена — нет', async () => {
+    const open = await getPartyScene(party, gm.uid, openSceneId);
+    await updatePartyScene(
+      party,
+      gm.uid,
+      openSceneId,
+      { texture: 'strong' },
+      open.rev,
+    );
+
+    const listResponse = await readVisibleList(playerCookie);
+    const listBody = await listResponse.json();
+    expect(listBody.scenes).toHaveLength(1);
+    expect(listBody.scenes[0]).toMatchObject({
+      id: openSceneId,
+      texture: 'strong',
+    });
+    expect(JSON.stringify(listBody)).not.toContain(hiddenSceneId);
+
+    const sceneResponse = await readVisibleScene(playerCookie, openSceneId);
+    expect((await sceneResponse.json()).scene).toMatchObject({
+      id: openSceneId,
+      texture: 'strong',
+    });
+
+    // Скрытая сцена сохраняет собственную фактуру и игроку не отдаётся.
+    const hidden = await getPartyScene(party, gm.uid, hiddenSceneId);
+    expect(hidden.texture).toBe('off');
+    expect((await readVisibleScene(playerCookie, hiddenSceneId)).status).toBe(
+      404,
+    );
   });
 
   it('неоткрытая и несуществующая сцена — одинаковый 404', async () => {

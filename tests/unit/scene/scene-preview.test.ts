@@ -82,6 +82,7 @@ const PLAYER_VIEW = {
   name: 'Bridge',
   grid: TEST_SCENE_GRID,
   background: 'stone-dark',
+  texture: 'off',
   primitives: [],
   rev: 3,
   tokens: [

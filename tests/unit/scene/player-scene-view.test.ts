@@ -26,6 +26,7 @@ const { listData, viewerView } = vi.hoisted(() => ({
     name: 'Bridge',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
     background: 'stone-dark',
+    texture: 'off',
     primitives: [],
     rev: 3,
     tokens: [
@@ -128,6 +129,11 @@ vi.mock('@/components/scene/scene-viewer', async () => {
             : 'none',
         ),
         h('span', { 'data-testid': 'viewer-token-keys' }, extra),
+        h(
+          'span',
+          { 'data-testid': 'viewer-texture' },
+          renderModel?.texture ?? '',
+        ),
       );
     },
   };
@@ -161,6 +167,8 @@ describe('PlayerSceneView: просмотрщик игрока', () => {
     expect(screen.getByTestId('viewer-token-keys').textContent).toBe(
       'id,kind,label,memberId,showHp,size,visible,x,y',
     );
+    // Фактура из allowlist-вида доезжает до render-модели без подмены.
+    expect(screen.getByTestId('viewer-texture').textContent).toBe('off');
     // По умолчанию игрок получает тактический режим устройства.
     expect(
       screen.getByTestId('viewer-mock').getAttribute('data-occlusion-mode'),

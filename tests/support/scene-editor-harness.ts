@@ -121,6 +121,7 @@ function summaryOf(scene: SceneRecord): SceneSummaryView {
     name: scene.name,
     grid: scene.grid,
     background: scene.background,
+    texture: scene.texture,
     rev: scene.rev,
     createdAt: scene.createdAt,
     updatedAt: scene.updatedAt,

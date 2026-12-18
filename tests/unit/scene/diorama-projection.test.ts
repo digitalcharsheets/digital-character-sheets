@@ -21,6 +21,7 @@ function model(overrides: Partial<SceneRenderModel> = {}): SceneRenderModel {
     name: 'Тест',
     grid: TEST_SCENE_GRID,
     background: 'stone-dark',
+    texture: 'off',
     primitives: [],
     tokens: [],
     rev: 1,

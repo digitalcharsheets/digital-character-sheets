@@ -122,6 +122,7 @@ describe('маркер скрытого токена в плоском ренд�
       name: 'TV',
       grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },
       background: 'stone-dark',
+      texture: 'off',
       primitives: [],
       rev: 1,
       tokens: [
