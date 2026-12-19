@@ -146,6 +146,7 @@ describe('conformance: добавление и удаление игры', () =>
     // Реестр — статический граф импортов: без generate папка не появится,
     // без prestart сервер молча упадёт на устаревшем реестре.
     expect(pkg.scripts.predev).toContain('plugins:generate');
+    expect(pkg.scripts.predev).toContain('data:upgrade -- --auto');
     expect(pkg.scripts.prebuild).toContain('plugins:generate');
     expect(pkg.scripts.prestart).toContain('plugins:check');
   });

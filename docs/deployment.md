@@ -195,13 +195,19 @@ The deploy stops if the backup fails. `dcs-backup.sh` and
 one `.bak` copy, `parties/`, `.trash/`, `.quarantine/` and the secret files are
 included; copy the archive off the host and treat it as personal data, not as
 an ordinary file copy. A daily cron entry and the restore procedure are in
-[data-storage.md](data-storage.md#backup-and-restore). `scripts/dcs-prod.sh
-deploy` does **not** convert data versions: do not run it before the 0.48 →
-0.49 conversion, because the restarted new server would refuse to start on an
-old data directory.
+[data-storage.md](data-storage.md#backup-and-restore). A baseline change is
+converted by the launch wrapper, not by the application runtime:
+`scripts/start.mjs` (the systemd `ExecStart`) runs `data:upgrade --auto` before
+`next start`, so `scripts/dcs-prod.sh deploy` converts old data after the
+service stops and before the new server takes `.instance.lock`. The conversion
+takes its own full tar backup outside the data directory; `--backup` remains
+an extra operator backup. If automatic conversion is disabled
+(`DCS_AUTO_UPGRADE=0`) or fails, the server refuses to start and prints the
+manual command. Keep a writable backup directory for the service user
+(`DCS_BACKUP_DIR` or `--backup-dir`).
 
 For the 0.48 → 0.49 upgrade, take an operator backup with the server stopped,
-in addition to the backup that `data:upgrade --apply` creates itself — in the
+in addition to the backup that `data:upgrade --apply`/`--auto` creates itself — in the
 archive `node ops/dcs-backup.mjs` (see `RUNNING.md`), in a checkout:
 
 ```bash
@@ -227,29 +233,32 @@ that runs from an archive:
    the current version, for example `/opt/dcs/releases/dcs-X.Y.Z/`.
 3. Stop the service.
 4. If the release changes the data baseline (for example 0.51 → 0.52, or 0.48
-   directly to 0.52), convert
-   the data directory **before** starting the new build. Run the script from
-   the new archive, where it ships as `ops/data-upgrade.mjs` (the same file is
-   `scripts/data-upgrade.mjs` in the repository, from the repository):
+   directly to 0.52), no separate conversion command is needed: the new
+   archive's `start.js` (and the launcher) runs
+   `ops/data-upgrade.mjs --auto` before loading the server, taking its own full
+   tar backup outside the data directory first. For a review before the switch
+   you may still run the offline script read-only:
    ```bash
    node ops/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
-   node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply
    ```
    From a checkout the equivalent is
-   `npm run data:upgrade -- --data-dir /var/lib/dcs --dry-run` and `--apply`
-   (from the repository). `--apply` needs `tar` and writes its own full tar
-   backup outside the data directory (the parent directory by default, or
-   `--backup-dir`); the script needs the invite key if the data has
-   invite/display records (`--invite-key`, `DCS_INVITE_KEY` or the read-only
-   `.session-secret`), and exits `0`/`2`/`1`; see [Upgrades](#upgrades).
+   `npm run data:upgrade -- --data-dir /var/lib/dcs --dry-run`; the explicit
+   `--apply` form remains for manual recovery. The automatic mode needs `tar`,
+   the invite key if the data has invite/display records (`--invite-key`,
+   `DCS_INVITE_KEY` or the read-only `.session-secret`), and a backup directory
+   writable by the service user (`DCS_BACKUP_DIR` or `--backup-dir`); it exits
+   `0` on success/no-op and `1` on refusal, and `DCS_AUTO_UPGRADE=0` disables
+   it. See [Upgrades](#upgrades).
 5. Switch `/opt/dcs/current` (or the systemd `WorkingDirectory`) to the new
    directory. Keep `DCS_DATA_DIR` and `dcs.config.json` outside the archive;
    they do not change.
-6. Start `node start.js` from the new directory. Check `/api/version` (new
-   version/commit/buildId) and `/api/health`; the startup preflight refuses to
-   start and prints the old files and the upgrade command if step 4 was
-   missed or incomplete. In the archive use `node ops/data-upgrade.mjs` for
-   conversion (`npm run data:upgrade` is the checkout form).
+6. Start `node start.js` from the new directory (or start the service through
+   the launcher). Check `/api/version` (new version/commit/buildId) and
+   `/api/health`; automatic conversion runs before the server, and the startup
+   preflight still refuses to start and prints the old files and the upgrade
+   command if automatic mode is disabled, failed or skipped. In the archive
+   use `node ops/data-upgrade.mjs` for manual work (`npm run data:upgrade` is
+   the checkout form).
 7. Keep the previous directory for rollback. After the baseline upgrade an
    older binary cannot read the new data; roll back with the previous binary
    **and** the data backup, not by downgrading the binary alone.
@@ -270,6 +279,8 @@ of silently falling back to a default. Start from
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DCS_DATA_DIR` | `./data` | Directory with users, sheets and the login index. Must be writable. |
+| `DCS_AUTO_UPGRADE` | enabled | `0` disables the launch-time `data:upgrade --auto` call (`predev`, `start.mjs`, archive `start.js`, launcher); the preflight then refuses old data and prints the manual commands. The offline `--dry-run`/`--apply` flags are unaffected. |
+| `DCS_BACKUP_DIR` | parent of `DCS_DATA_DIR` | Directory for the full tar backup that `data:upgrade --apply`/`--auto` writes before converting. Must be outside the data directory and writable by the process (for a systemd service, by its `User=`); the launcher's own backup menu uses the same variable. |
 | `DCS_GIT_COMMIT` | local `.git` (HEAD) | Commit SHA shown by `/api/version` and the UI version line, and the source of `deploymentId` for production builds (see below). `GIT_COMMIT` / `VERCEL_GIT_COMMIT_SHA` are accepted too. Without env the local checkout is read, so a plain `next start` from a clone already reports its commit; in an image without `.git` set this explicitly at build time. |
 | `DCS_GIT_BRANCH` | `.git` HEAD branch | Branch shown in the version tooltip (`GIT_BRANCH` / `VERCEL_GIT_COMMIT_REF` are accepted). Only the tooltip displays it. |
 | `DCS_BUILD_DATE` | unset | Build date shown in the version tooltip (`null` when unset). |
@@ -775,8 +786,12 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 The runtime reads only the current data baseline versions: profile 9, sheets
 4/11/9/5, scene 11 and party 4, with export format 5.9
 ([ADR 0013](adr/0013-data-baseline.md)). Older
-files are not migrated on read or at startup: the startup preflight refuses to
-start and points to the offline upgrade. A newer version of a file is also
+files are not migrated on read or at startup. The launch points — `predev`,
+`scripts/start.mjs`, the archive `start.js` and the launcher — run the same
+offline script with `--auto` before the server process starts, so a normal
+dev/prod/archive start converts old data (with a full tar backup first) and the
+in-process preflight remains the guard for direct starts, disabled automatic
+mode and failed conversions. A newer version of a file is also
 refused and left untouched for a newer build. The full details of what the
 script converts, what it backs up and what it skips are in
 [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
@@ -838,9 +853,12 @@ backup; see
 
 ### Upgrading 0.48 → 0.49
 
-The data upgrade is a separate step **before** the new server starts. The 0.49
-`scripts/dcs-prod.sh deploy` (from the repository) / archive start does not
-convert data, and the new build will refuse to start on a 0.48 directory.
+The data upgrade runs **before** the new server starts, automatically from the
+launch wrapper. `scripts/dcs-prod.sh deploy` (systemd `start.mjs`) and the
+archive `start.js`/launcher invoke `data:upgrade --auto`, so the new build no
+longer refuses a 0.48 directory merely because the manual command was missed.
+The manual steps below remain useful for a reviewed conversion, for recovery
+and when `DCS_AUTO_UPGRADE=0` is set.
 
 1. Stop the old server (`systemctl stop dcs-prod`, or stop the archive
    process).
@@ -879,14 +897,17 @@ convert data, and the new build will refuse to start on a 0.48 directory.
    key). A live server lock makes `--apply` refuse; stop the server first.
 5. Deploy/start the 0.49 build (`bash scripts/dcs-prod.sh deploy` from the
    repository, or the archive switch/start) and check `/api/version`,
-   `/api/health` and the logs. `dcs-prod.sh deploy` does not convert data;
-   `--backup` still takes its own backup, but it is not a substitute for step 3.
+   `/api/health` and the logs. The start wrapper runs `data:upgrade --auto`
+   before the server; `--backup` still takes its own backup, but it is not a
+   substitute for the operator backup. If automatic mode is disabled, start
+   the offline conversion manually before starting the server.
 6. The startup preflight runs after the instance lock and before any
-   maintenance: if any profile, sheet, scene or party is below the baseline,
-   the server exits with the list of files and both `data:upgrade` commands. In
-   the archive use `node ops/data-upgrade.mjs --dry-run` / `--apply` for those
-   steps (`npm run data:upgrade` is the checkout form). The preflight never
-   migrates or quarantines old data itself.
+   maintenance: if any profile, sheet, scene or party is below the baseline
+   (automatic mode was disabled, failed or was skipped), the server exits with
+   the list of files and both `data:upgrade` commands. In the archive use
+   `node ops/data-upgrade.mjs --dry-run` / `--apply` for those manual steps
+   (`npm run data:upgrade` is the checkout form). The preflight never migrates
+   or quarantines old data itself.
 
 ### Upgrading 0.51/0.52 and later baselines (LOCATIONS, v6–v11)
 
@@ -982,13 +1003,15 @@ and start the previous binary. A binary downgrade alone is not enough.
 
 ### Archive installations
 
-The archive ships the script as `ops/data-upgrade.mjs`; run
-`node ops/data-upgrade.mjs --dry-run` and `--apply` from the archive. The
-`npm run data:upgrade` form and `scripts/data-upgrade.mjs` are the repository
-checkout (from the repository). See
+The archive ships the script as `ops/data-upgrade.mjs`; `start.js` and the
+launcher invoke it with `--auto` before starting the server, and the manual
+`node ops/data-upgrade.mjs --dry-run` / `--apply` forms remain for review and
+recovery. The `npm run data:upgrade` form and `scripts/data-upgrade.mjs` are
+the repository checkout (from the repository). See
 [Updating an archive installation](#updating-an-archive-installation-no-git).
 `--data-dir` or `DCS_DATA_DIR` selects the data directory when it lives
-elsewhere; `--apply` needs `tar` on `PATH`.
+elsewhere; `--apply` needs `tar` on `PATH`, and `DCS_AUTO_UPGRADE=0` disables
+the automatic mode.
 
 ### Startup maintenance
 

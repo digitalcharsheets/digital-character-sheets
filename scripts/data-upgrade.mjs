@@ -51,10 +51,14 @@
  *
  *  Скрипт автономный: только `node:*`, без зависимостей проекта. По
  *  умолчанию работает как dry-run; запись — только с `--apply`, и перед
- *  ней обязателен полный tar-бэкап data-dir вне data-dir.
+ *  ней обязателен полный tar-бэкап data-dir вне data-dir. Режим `--auto`
+ *  вызывают точки запуска (predev, start.mjs, start.js архива): он сам
+ *  применяет изменения, когда они есть, и молчит на актуальных данных.
+ *  `DCS_AUTO_UPGRADE=0` отключает этот режим.
  *
  *  Коды возврата:
- *    0 — успех / изменений нет;
+ *    0 — успех / изменений нет; `--auto` применил изменения или пропустил
+ *        актуальные данные/отсутствующий data-dir;
  *    2 — dry-run нашёл изменения (запись не выполнялась);
  *    1 — ошибка или отказ (живой .instance.lock, старые/неизвестные
  *        версии, сбой бэкапа/записи, неклассифицируемые invite/display
@@ -473,18 +477,24 @@ function usage() {
 
 По умолчанию — DRY-RUN: только чтение, проверка и отчёт. Запись выполняется
 только с --apply; перед ней создаётся полный tar-бэкап data-dir вне data-dir.
+Режим --auto вызывают точки запуска: он применяет изменения, если они есть,
+и ничего не пишет на актуальных данных. DCS_AUTO_UPGRADE=0 отключает его.
 
 Флаги:
   --dry-run            только проверить и показать отчёт (по умолчанию)
   --apply              выполнить преобразования (бэкап → атомарная запись)
+  --auto               проверить и при необходимости применить --apply
+                       (точки запуска; DCS_AUTO_UPGRADE=0 отключает)
   --data-dir DIR       каталог данных (по умолчанию DCS_DATA_DIR или ./data)
   --invite-key VALUE   ключ invite/display: base64 32 байта (иначе
                        DCS_INVITE_KEY, DCS_SESSION_SECRET или <data-dir>/.session-secret)
-  --backup-dir DIR     каталог для tar-бэкапа (по умолчанию рядом с data-dir)
+  --backup-dir DIR     каталог для tar-бэкапа (по умолчанию DCS_BACKUP_DIR
+                       или каталог рядом с data-dir)
   --json               машинный отчёт в JSON (stdout)
   -h, --help           эта справка
 
-Переменные окружения: DCS_DATA_DIR, DCS_INVITE_KEY, DCS_SESSION_SECRET.
+Переменные окружения: DCS_DATA_DIR, DCS_INVITE_KEY, DCS_SESSION_SECRET,
+DCS_BACKUP_DIR, DCS_AUTO_UPGRADE=0.
 
 Что делается:
   • профиль 8 → 9: email → username (если логина нет), удаление email/
@@ -532,9 +542,11 @@ consents.jsonl, settings/, .state/, .initial-admin.txt, .session-secret,
   1 — ошибка/отказ (живой .instance.lock, старые/неизвестные версии, сбой
       бэкапа/записи, invite/display без ключа, ошибки чтения).
 
-Порядок: остановите сервер на data-dir → node ops/data-upgrade.mjs --dry-run (в
-архиве) или npm run data:upgrade -- --dry-run (в репозитории) → проверьте отчёт →
---apply → перезапустите сервер.
+Порядок: точки запуска сами вызывают --auto (predev, start.mjs, start.js
+архива). Вручную: остановите сервер на data-dir → node ops/data-upgrade.mjs
+--dry-run (в архиве) или npm run data:upgrade -- --dry-run (в репозитории) →
+проверьте отчёт → --apply → перезапустите сервер. DCS_AUTO_UPGRADE=0
+отключает автоматический режим.
 `;
 }
 
@@ -557,6 +569,7 @@ function parseArgs(argv) {
   };
   let dryRun = false;
   let apply = false;
+  let auto = false;
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -566,6 +579,8 @@ function parseArgs(argv) {
       dryRun = true;
     } else if (arg === '--apply') {
       apply = true;
+    } else if (arg === '--auto') {
+      auto = true;
     } else if (arg === '--json') {
       options.json = true;
     } else if (arg === '--data-dir' || arg.startsWith('--data-dir=')) {
@@ -597,7 +612,10 @@ function parseArgs(argv) {
   if (apply && dryRun) {
     throw new CliError('Флаги --apply и --dry-run взаимоисключающие.');
   }
-  options.mode = apply ? 'apply' : 'dry-run';
+  if (auto && (apply || dryRun)) {
+    throw new CliError('Флаг --auto нельзя сочетать с --apply или --dry-run.');
+  }
+  options.mode = auto ? 'auto' : apply ? 'apply' : 'dry-run';
   return options;
 }
 
@@ -605,6 +623,19 @@ function defaultDataDir() {
   const fromEnv = process.env.DCS_DATA_DIR;
   if (fromEnv && fromEnv.trim() !== '') return path.resolve(fromEnv.trim());
   return path.join(process.cwd(), 'data');
+}
+
+function envBackupDir() {
+  const fromEnv = process.env.DCS_BACKUP_DIR;
+  return fromEnv && fromEnv.trim() !== '' ? fromEnv.trim() : null;
+}
+
+function autoUpgradeDisabled() {
+  const raw = process.env.DCS_AUTO_UPGRADE;
+  return (
+    typeof raw === 'string' &&
+    ['0', 'false', 'off', 'no'].includes(raw.trim().toLowerCase())
+  );
 }
 
 // ── базовые проверки значений ───────────────────────────────────────────────
@@ -3519,6 +3550,7 @@ function convertParty(raw, context) {
 function createContext(options) {
   return {
     mode: options.mode,
+    auto: options.mode === 'auto',
     dataDir: options.dataDir,
     nowIso: new Date().toISOString(),
     keys: null,
@@ -5510,6 +5542,7 @@ function buildReport(context, mode) {
   const report = {
     tool: 'data:upgrade',
     mode,
+    auto: context.auto === true,
     ok: context.errors.length === 0,
     dataDir: context.dataDir,
     inviteKey: { source: context.keys.source },
@@ -5605,9 +5638,14 @@ function describeChange(change) {
 function renderHuman(context, mode) {
   const report = buildReport(context, mode);
   const lines = [];
-  lines.push(
-    `data:upgrade — ${mode === 'apply' ? 'APPLY (запись)' : 'DRY-RUN (запись не выполняется)'}`,
-  );
+  const title = context.auto
+    ? mode === 'apply'
+      ? 'AUTO (запись выполнена)'
+      : 'AUTO (запись не выполнялась)'
+    : mode === 'apply'
+      ? 'APPLY (запись)'
+      : 'DRY-RUN (запись не выполняется)';
+  lines.push(`data:upgrade — ${title}`);
   lines.push(`data-dir: ${context.dataDir}`);
   lines.push(
     `ключ invite/display: ${
@@ -5697,10 +5735,31 @@ function renderHuman(context, mode) {
     for (const error of context.errors) {
       lines.push(`  ✗ ${error.path ? `${error.path}: ` : ''}${error.message}`);
     }
+  } else if (context.auto && mode === 'dry-run' && context.changes.length > 0) {
+    lines.push('');
+    lines.push(
+      'Автоматическое обновление не выполнено: есть ошибки; данные не изменялись.',
+    );
   } else if (mode === 'dry-run' && context.changes.length > 0) {
     lines.push('');
     lines.push(
       'Dry-run: ничего не записано. Проверьте отчёт и запустите с --apply (создастся полный tar-бэкап).',
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/** Короткий ответ `--auto` на актуальных данных: полный отчёт шумит в логах старта. */
+function renderAutoSummary(context) {
+  const counts = context.counts;
+  const lines = [
+    `data:upgrade: данные в ${context.dataDir} уже на целевой версии; изменений нет ` +
+      `(профили ${counts.profiles.scanned}, листы ${counts.characters.scanned}, ` +
+      `сцены ${counts.scenes.scanned}, столы ${counts.parties.scanned}).`,
+  ];
+  for (const warning of context.warnings) {
+    lines.push(
+      `  ! ${warning.path ? `${warning.path}: ` : ''}${warning.message}`,
     );
   }
   return `${lines.join('\n')}\n`;
@@ -5762,6 +5821,28 @@ function outputFatal(mode, dataDir, message, json) {
   }
 }
 
+function outputAutoSkip(dataDir, reason, message, json) {
+  if (json) {
+    process.stdout.write(
+      `${JSON.stringify(
+        {
+          tool: 'data:upgrade',
+          mode: 'auto',
+          ok: true,
+          dataDir,
+          skipped: true,
+          reason,
+          message,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  } else {
+    process.stdout.write(`data:upgrade: ${message}\n`);
+  }
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -5779,11 +5860,32 @@ async function main() {
   options.dataDir = options.dataDir
     ? path.resolve(options.dataDir)
     : defaultDataDir();
+  if (!options.backupDir) options.backupDir = envBackupDir();
+
+  if (options.mode === 'auto' && autoUpgradeDisabled()) {
+    outputAutoSkip(
+      options.dataDir,
+      'auto-disabled',
+      'автоматическое обновление отключено (DCS_AUTO_UPGRADE=0)',
+      options.json,
+    );
+    return 0;
+  }
 
   let dataStat;
   try {
     dataStat = await fs.stat(options.dataDir);
-  } catch {
+  } catch (error) {
+    // Первый запуск свежего чекаута/архива: приложение само создаст каталог.
+    if (options.mode === 'auto' && error?.code === 'ENOENT') {
+      outputAutoSkip(
+        options.dataDir,
+        'data-dir-missing',
+        `каталог данных ${options.dataDir} ещё не создан — пропуск`,
+        options.json,
+      );
+      return 0;
+    }
     outputFatal(
       options.mode,
       options.dataDir,
@@ -5818,7 +5920,7 @@ async function main() {
     addWarning(
       context,
       INSTANCE_LOCK_FILE,
-      `data-dir занят живым процессом (PID ${context.lock.pid}); dry-run продолжает только чтение`,
+      `data-dir занят живым процессом (PID ${context.lock.pid}); чтение продолжается, запись запрещена`,
     );
   }
 
@@ -5840,7 +5942,25 @@ async function main() {
   await scanAll(context);
 
   const hasErrors = context.errors.length > 0;
-  if (options.mode === 'apply' && !hasErrors && context.changes.length > 0) {
+  const auto = options.mode === 'auto';
+  if (auto && context.lock.state === 'live' && context.changes.length > 0) {
+    outputFatal(
+      options.mode,
+      options.dataDir,
+      `data-dir занят живым процессом (PID ${context.lock.pid}, .instance.lock); --auto отменён, лок не изменён`,
+      options.json,
+    );
+    return 1;
+  }
+
+  // Автоматический режим применяет только полностью чистый план: ошибки и
+  // живой лок оставляют данные нетронутыми, как и ручной --apply.
+  const effectiveMode =
+    options.mode === 'apply' ||
+    (auto && !hasErrors && context.changes.length > 0)
+      ? 'apply'
+      : 'dry-run';
+  if (effectiveMode === 'apply' && !hasErrors && context.changes.length > 0) {
     try {
       context.backup = await createBackup(context, {
         backupDir: options.backupDir,
@@ -5853,15 +5973,23 @@ async function main() {
     }
   }
 
-  const report = buildReport(context, options.mode);
+  const report = buildReport(context, effectiveMode);
+  // В отчёте mode — запрошенный режим (`--auto` тоже виден как auto), а
+  // применённые изменения и статусы считаются по effectiveMode.
+  report.mode = options.mode;
   if (options.json) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  } else if (auto && !hasErrors && context.changes.length === 0) {
+    process.stdout.write(renderAutoSummary(context));
   } else {
-    process.stdout.write(renderHuman(context, options.mode));
+    process.stdout.write(renderHuman(context, effectiveMode));
   }
 
   if (context.errors.length > 0) return 1;
   if (options.mode === 'dry-run' && context.changes.length > 0) return 2;
+  if (auto && context.changes.length > 0 && context.counts.applied === 0) {
+    return 1;
+  }
   return 0;
 }
 

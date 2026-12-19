@@ -34,6 +34,11 @@ Environment=HOSTNAME=0.0.0.0
 Environment=DCS_LAN=1
 Environment=DCS_EDGE=local
 Environment=DCS_DATA_DIR=/var/lib/dcs
+# Автоматический `data-upgrade --auto` перед стартом делает полный tar-бэкап
+# вне DCS_DATA_DIR. Каталог бэкапа должен быть доступен на запись User=dcs:
+# создайте его и раскомментируйте DCS_BACKUP_DIR (по умолчанию это родитель
+# DCS_DATA_DIR, обычно недоступный для записи сервису).
+# Environment=DCS_BACKUP_DIR=/var/backups/dcs
 Environment=DCS_CONFIG_PATH=/opt/dcs/current/dcs.config.private.example.json
 Environment=DCS_MEMORY_WARN_BYTES=536870912
 Environment=NODE_OPTIONS=--max-old-space-size=640

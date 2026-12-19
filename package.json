@@ -28,7 +28,7 @@
   },
   "packageManager": "npm@11.19.0",
   "scripts": {
-    "predev": "npm run plugins:generate && npm run icons:build && npm run docs:generate && npm run vendor:xlsx",
+    "predev": "npm run plugins:generate && npm run icons:build && npm run docs:generate && npm run vendor:xlsx && npm run data:upgrade -- --auto",
     "dev": "next dev --turbopack",
     "prebuild": "npm run plugins:generate && npm run icons:build && npm run docs:check && npm run vendor:xlsx",
     "build": "next build",

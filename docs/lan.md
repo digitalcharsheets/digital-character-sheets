@@ -442,10 +442,15 @@ sessions, mail queue, `consents.jsonl` when used, and the secrets
 ## Data baseline and upgrades
 
 The runtime reads only the current data baseline versions (profile 9; sheets
-4/11/9/5; scene 5; party 3). A data directory written by 0.48, 0.51 or 0.52
-(scene 4) is not migrated on startup: the preflight refuses to start and lists
-the old files. Convert it offline before the first start, with the server
-stopped:
+4/11/9/5; scene 11; party 4). A data directory written by an older build is
+never migrated on read or at startup by the Next.js runtime, but the archive's
+`start.js` and the launcher invoke the offline script with `--auto` before the
+server process starts, so a normal start converts old data (taking a full tar
+backup first) without a separate command. The in-process preflight remains the
+guard for a direct `server.js` start, `DCS_AUTO_UPGRADE=0` and failed automatic
+runs: it refuses to start and lists the old files.
+
+Manual conversion and review remain available:
 
 ```bash
 # in the archive: dry-run first, then apply
@@ -459,13 +464,16 @@ npm run data:upgrade -- --data-dir /var/lib/dcs --apply
 
 The archive ships the same script as `ops/data-upgrade.mjs`; the `npm run
 data:upgrade` form and `scripts/data-upgrade.mjs` are the repository checkout.
-Both forms accept `--data-dir` or `DCS_DATA_DIR`,
-`--invite-key`, `--backup-dir` and `--json`; the archive's `RUNNING.md` lists
-the flags. `--dry-run` writes nothing and exits `2` when changes are found;
-`--apply` takes a full tar backup outside the data directory (the `tar`
-executable must be available) and exits `0` on success. A live instance lock
-makes `--apply` refuse: stop the server first. If the data contains invite or
-display records, the script needs the invite key (`--invite-key`,
+Both forms accept `--auto`, `--data-dir` or `DCS_DATA_DIR`,
+`--invite-key`, `--backup-dir` (or `DCS_BACKUP_DIR`) and `--json`; the
+archive's `RUNNING.md` lists the flags. `--dry-run` writes nothing and exits
+`2` when changes are found; `--auto` applies changes when present and exits
+`0`, while `DCS_AUTO_UPGRADE=0` disables it; `--apply` takes a full tar backup
+outside the data directory (the `tar` executable must be available) and exits
+`0` on success. A live instance lock makes `--apply`/`--auto` refuse:
+stop the server first. Automatic conversion uses a backup directory writable
+by the service user (`DCS_BACKUP_DIR` or `--backup-dir`). If the data contains
+invite or display records, the script needs the invite key (`--invite-key`,
 `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or the read-only
 `<data-dir>/.session-secret`); a changed key clears old invite/display records
 with a warning, so the owner reissues them. Full behaviour is in
@@ -473,9 +481,10 @@ with a warning, so the owner reissues them. Full behaviour is in
 `adr/0013-data-baseline.md` in the repository documentation.
 
 A fresh data directory needs no conversion: the preflight passes on an empty or
-new tree. If the server refuses to start after an upgrade, read the preflight
-message: it lists each affected file, its version and the expected version;
-run `--dry-run`, fix the cause, then `--apply`. The preflight never migrates or
+new tree and `--auto` is a no-op. If the server refuses to start after an
+upgrade, read the preflight message: it lists each affected file, its version
+and the expected version; run `--dry-run`, fix the cause, then `--apply` (or
+clear `DCS_AUTO_UPGRADE=0` and start again). The preflight never migrates or
 quarantines old data itself.
 
 ## Updating and rolling back
@@ -503,10 +512,15 @@ archive, same as the public archive installation.
    `/opt/dcs/releases/dcs-X.Y.Z/`. The data directory and `dcs.config.json`
    stay outside; the new archive does not touch them.
 4. **Stop** the server.
-5. **Convert the data** only when the release changes the data baseline (for
-   example 0.52 → scene v6 (through v5) or 0.51 → 0.52): run `node ops/data-upgrade.mjs --dry-run` then
-   `--apply` from the new archive before starting it (see the previous
-   section). A normal release that keeps the baseline needs no conversion.
+5. **Convert the data** only when the release changes the data baseline:
+   the new archive's `start.js` (and the launcher) does this automatically with
+   `data-upgrade --auto` before the first start and takes its own full tar
+   backup first, so no separate command is required. For a review, run
+   `node ops/data-upgrade.mjs --dry-run` from the new archive before starting
+   it; `--apply` remains the manual fallback (see the previous section). A
+   normal release that keeps the baseline needs no conversion. Keep a backup
+   directory writable by the service user (`DCS_BACKUP_DIR` or `--backup-dir`);
+   `DCS_AUTO_UPGRADE=0` opts out.
 6. **Start** the new version (switch `WorkingDirectory`/symlink or start
    `node start.js` from the new folder) and check `/api/version` and
    `/api/health`; sign in and open a sheet and a table.
@@ -634,7 +648,7 @@ the repository.
 | `/api/health` answers `503` `degraded` | Data directory missing or not writable for the service user; check `DCS_DATA_DIR` and permissions; the app does not create a writable directory itself. |
 | A page or request answers `503` | Data directory unavailable or maintenance mode; check `/api/health` and the server log. |
 | Server exits with `Data directory is already in use` | Another process holds `.instance.lock` on the same data directory; stop it. A stale lock from a crashed process is cleared on the next start. |
-| Server refuses to start after copying an old data directory | Baseline preflight found old files; stop the server, run `node ops/data-upgrade.mjs --dry-run` (archive) or `npm run data:upgrade -- --dry-run` (checkout), then `--apply`. |
+| Server refuses to start after copying an old data directory | Baseline preflight found old files and automatic conversion was disabled, failed or skipped (for example a direct `server.js` start); stop the server, run `node ops/data-upgrade.mjs --dry-run` (archive) or `npm run data:upgrade -- --dry-run` (checkout), then `--apply`, or start through `start.js`/the launcher with `DCS_AUTO_UPGRADE` unset. |
 | `--apply` exits `1` with an invite-key error | The data has invite/display records and the script has no key; pass `--invite-key`, set `DCS_INVITE_KEY`/`DCS_SESSION_SECRET`, or keep the existing `<data-dir>/.session-secret`. Do not use a different key: old records are cleared with a warning. |
 | Port already in use (`EADDRINUSE`) | Another process or a second copy of the server uses `PORT`; stop it or choose another `PORT`, then update the firewall rule and URLs. |
 | An invite or display link points to `localhost` | The link was created from a `localhost` tab; open the table at `http://<ip>:<port>` and reissue the link. |
@@ -769,8 +783,10 @@ old one. Data and config stay outside the application folder (unless you chose
    same `start.*` wrapper. The runtime is inside the new folder; nothing
    system-wide is installed or replaced.
 5. **Check** `/api/version` and `/api/health`, sign in and open a sheet and a
-   table. If the release changed the data baseline, convert the data offline
-   with the new kit's `ops/data-upgrade.mjs` before the first start (see
+   table. If the release changed the data baseline, the new kit's launcher /
+   `start.js` converts it automatically before the first start with the new
+   kit's `ops/data-upgrade.mjs --auto`; the manual `--dry-run`/`--apply` forms
+   remain for review (see
    [Data baseline and upgrades](#data-baseline-and-upgrades)).
 6. **Roll back** by stopping the server and starting the previous kit folder.
    If the baseline was converted, restore the backup taken in step 1 first.

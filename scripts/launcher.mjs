@@ -200,6 +200,28 @@ export function resolveAppLayout({ launcherDir, exists = existsSync } = {}) {
   );
 }
 
+/**
+ * Найти офлайн-конвертер рядом с приложением: в архиве он `ops/`, в
+ * чекауте — `scripts/`. Старый архив без `ops/` не блокируем: тогда
+ * обновление делает сам `start.js`/`start.mjs` или оператор вручную.
+ */
+export function findUpgradeScript(appDir, kind, exists = existsSync) {
+  const relative =
+    kind === 'repo'
+      ? path.join('scripts', 'data-upgrade.mjs')
+      : path.join('ops', 'data-upgrade.mjs');
+  const file = path.join(appDir, relative);
+  return exists(file) ? file : null;
+}
+
+function autoUpgradeDisabled(env) {
+  const raw = env?.DCS_AUTO_UPGRADE;
+  return (
+    typeof raw === 'string' &&
+    ['0', 'false', 'off', 'no'].includes(raw.trim().toLowerCase())
+  );
+}
+
 // ── каталог данных ──────────────────────────────────────────────────────────
 
 /**
@@ -1059,6 +1081,9 @@ export function buildHelpText() {
 Лаунчер поднимает сервер из папки рядом с собой (start.js или server.js),
 сам выбирает порт и каталог данных, включает LAN-режим и открывает браузер
 на LAN-адресе (не на localhost); с --open-connect — сразу страницу /connect.
+Перед стартом сервера он вызывает офлайн-скрипт data-upgrade --auto: старые
+данные преобразуются с полным tar-бэкапом вне data-dir, актуальные не
+меняются. DCS_AUTO_UPGRADE=0 отключает этот шаг.
 Нужен Node.js >= ${MIN_NODE_VERSION}; в L1-комплекте используется runtime/node.
 
 Флаги:
@@ -2264,6 +2289,44 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
       return { outcome: 'error', message: error.message, exitCode: 1 };
     }
     throw error;
+  }
+
+  // В интерфейсе лаунчера обновление идёт до старта сервера: так оператор
+  // видит прогресс и бэкап, а ожидание /api/health не включает конвертацию.
+  // Дочернему процессу ставим DCS_AUTO_UPGRADE=0, чтобы не сканировать data
+  // второй раз; systemd/прямой запуск start.js по-прежнему делает это сам.
+  const upgradeScript = findUpgradeScript(ctx.appDir, ctx.layout.kind);
+  if (upgradeScript && !autoUpgradeDisabled(envInfo.env)) {
+    const upgrade = spawnSync(process.execPath, [upgradeScript, '--auto'], {
+      cwd: ctx.appDir,
+      env: envInfo.env,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+    if (upgrade.error) {
+      return {
+        outcome: 'error',
+        message: `не удалось запустить data-upgrade --auto (${errorCode(upgrade.error)}); сервер не запущен.`,
+        exitCode: 1,
+      };
+    }
+    if (upgrade.signal) {
+      return {
+        outcome: 'error',
+        message: `data-upgrade --auto прерван сигналом ${upgrade.signal}; сервер не запущен.`,
+        exitCode: 1,
+      };
+    }
+    if (upgrade.status !== 0) {
+      return {
+        outcome: 'error',
+        message:
+          `data-upgrade --auto завершился с кодом ${upgrade.status}; сервер не запущен. ` +
+          'Исправьте данные или выполните ops/data-upgrade.mjs --dry-run (см. RUNNING.md).',
+        exitCode: upgrade.status ?? 1,
+      };
+    }
+    envInfo.env = { ...envInfo.env, DCS_AUTO_UPGRADE: '0' };
   }
 
   try {

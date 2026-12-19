@@ -218,6 +218,8 @@ export function runUpgrade(
   delete env.DCS_INVITE_KEY;
   delete env.DCS_SESSION_SECRET;
   delete env.DCS_HISTORY_MAX_BYTES;
+  delete env.DCS_BACKUP_DIR;
+  delete env.DCS_AUTO_UPGRADE;
   for (const [key, value] of Object.entries(options.env ?? {})) {
     if (value === undefined) delete env[key];
     else env[key] = value;

@@ -87,8 +87,8 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   HP, initiative and visibility stay per token, token groups have no transform
   handles, and the TV/player screen never sees the group — it looks the same as
   before. Scenes with token groups or per-shape thickness require the current
-  format (scene v11, export 5.9, API 1.16.0); existing maps are upgraded with
-  the offline `data:upgrade`.
+  format (scene v11, export 5.9, API 1.16.0); existing maps are upgraded at
+  launch by the offline `data:upgrade` (manual `--dry-run`/`--apply` remain).
   Dense maps render lighter with adaptive level-of-detail sampling, and long
   labels wrap, shrink in the diorama and truncate with the full text in the
   tooltip and accessible name. See

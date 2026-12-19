@@ -122,6 +122,16 @@ describe('scripts/start.mjs: preload и аргументы next start', () => {
     expect(source).toContain("'start'");
     expect(source).toContain('...nextArgs');
   });
+
+  it('запускает data-upgrade --auto до next start и уважает DCS_AUTO_UPGRADE=0', () => {
+    const upgrade = source.indexOf("'data-upgrade.mjs'");
+    const nextSpawn = source.indexOf('const child = spawn(');
+    expect(upgrade).toBeGreaterThan(-1);
+    expect(upgrade).toBeLessThan(nextSpawn);
+    expect(source).toContain("'--auto'");
+    expect(source).toContain('DCS_AUTO_UPGRADE');
+    expect(source).toContain('data-upgrade --auto завершился с кодом');
+  });
 });
 
 describe('scripts/release.mjs: LAN-шим и start.js архива', () => {
@@ -147,6 +157,16 @@ describe('scripts/release.mjs: LAN-шим и start.js архива', () => {
     expect(source.match(/\bseverity: '/g)?.length ?? 0).toBeGreaterThanOrEqual(
       4,
     );
+  });
+
+  it('генерируемый start.js вызывает ops/data-upgrade.mjs --auto до server', () => {
+    const upgrade = source.indexOf("'ops', 'data-upgrade.mjs'");
+    const serverRequire = source.indexOf("require('./server.js')");
+    expect(upgrade).toBeGreaterThan(-1);
+    expect(upgrade).toBeLessThan(serverRequire);
+    expect(source).toContain("'--auto'");
+    expect(source).toContain("event: 'start.data_upgrade'");
+    expect(source).toContain('DCS_AUTO_UPGRADE');
   });
 
   it('shim не входит в forbidden-список', () => {

@@ -26,6 +26,23 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [Unreleased]
+
+### Added
+
+- **Automatic data conversion at launch.** `data:upgrade --auto` scans once,
+  applies old data through the existing backup-then-write path and is a quiet
+  no-op on current data; errors, newer/unknown files and a live instance lock
+  refuse without writing. The launch points call it before the server owns the
+  data directory: `predev` (`npm run dev`), `scripts/start.mjs` (production
+  checkout/systemd and `npm start`), the generated archive `start.js` and the
+  launcher before spawning (the launcher then sets `DCS_AUTO_UPGRADE=0` for
+  the server child). `DCS_AUTO_UPGRADE=0` opts out, `DCS_BACKUP_DIR` selects
+  the backup directory, and `--dry-run`/`--apply` remain for manual work. The
+  Next.js runtime still never migrates data on read or at startup; the startup
+  preflight remains the guard for direct starts and disabled/failed automatic
+  runs. Documentation and ADR 0013/D86 updated.
+
 ## [0.56.1-rc.1] - 2026-12-19
 
 ### Added

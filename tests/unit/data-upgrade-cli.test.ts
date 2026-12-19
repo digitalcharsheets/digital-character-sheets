@@ -68,6 +68,7 @@ describe('CLI: справка и аргументы', () => {
     for (const flag of [
       '--dry-run',
       '--apply',
+      '--auto',
       '--data-dir',
       '--invite-key',
       '--backup-dir',

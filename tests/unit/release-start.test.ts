@@ -67,6 +67,12 @@ function makeRuntimeDir(script: string): string {
     path.join(dir, 'server.js'),
     "console.log('SERVER_LOADED');\n",
   );
+  const opsDir = path.join(dir, 'ops');
+  fs.mkdirSync(opsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(opsDir, 'data-upgrade.mjs'),
+    "process.stdout.write('UPGRADE_RAN\\n');\nprocess.exit(Number(process.env.UPGRADE_EXIT || 0));\n",
+  );
   const nextLib = path.join(
     dir,
     'node_modules',
@@ -88,15 +94,24 @@ function makeRuntimeDir(script: string): string {
   return dir;
 }
 
-function runStart(version: string) {
+function runStart(
+  version: string,
+  extraEnv: Record<string, string | undefined> = {},
+) {
   const dir = makeRuntimeDir(renderStartScript());
+  const env: NodeJS.ProcessEnv = { ...process.env, FAKE_NODE_VERSION: version };
+  delete env.DCS_AUTO_UPGRADE;
+  for (const [key, value] of Object.entries(extraEnv)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
   return spawnSync(
     process.execPath,
     ['--require', path.join(dir, 'preload.cjs'), 'start.js'],
     {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, FAKE_NODE_VERSION: version },
+      env,
     },
   );
 }
@@ -201,5 +216,36 @@ describe('start.js архива: preflight Node >= 22.12', () => {
     expect(source).toContain('JSON.stringify(releaseCommit)');
     expect(source).toContain("'__DCS_BUILD_DATE__'");
     expect(source).toContain('JSON.stringify(buildDate)');
+  });
+});
+
+describe('start.js архива: автоматический data-upgrade', () => {
+  it('запускает ops/data-upgrade.mjs --auto до загрузки server', () => {
+    const result = runStart('22.12.0');
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('UPGRADE_RAN');
+    expect(result.stdout).toContain('SERVER_LOADED');
+    expect(result.stdout.indexOf('UPGRADE_RAN')).toBeLessThan(
+      result.stdout.indexOf('SERVER_LOADED'),
+    );
+  });
+
+  it('ошибка конвертера останавливает старт до server', () => {
+    const result = runStart('22.12.0', { UPGRADE_EXIT: '1' });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('UPGRADE_RAN');
+    expect(result.stdout).not.toContain('SERVER_LOADED');
+    expect(result.stderr).toContain('"event":"start.data_upgrade"');
+    expect(result.stderr).toContain('data-upgrade --auto завершился с ошибкой');
+  });
+
+  it('DCS_AUTO_UPGRADE=0 пропускает конвертер, сервер стартует', () => {
+    const result = runStart('22.12.0', { DCS_AUTO_UPGRADE: '0' });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).not.toContain('UPGRADE_RAN');
+    expect(result.stdout).toContain('SERVER_LOADED');
   });
 });

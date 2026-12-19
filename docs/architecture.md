@@ -415,7 +415,7 @@ writing (see [storage.md](storage.md)).
 
 1. **Data baseline preflight** — before any read that could normalize or
    quarantine data, the working and `.trash` trees are checked against the
-   baseline versions: profile 9; sheets 4/11/9/5 by `systemId`; scene 5; party 3.
+   baseline versions: profile 9; sheets 4/11/9/5 by `systemId`; scene 11; party 4.
    A file below the minimum, above/unknown to it, unreadable, or a sheet without
    a known `systemId` stops the start, prints the files and the
    `npm run data:upgrade -- --dry-run` command, releases the instance lock and
@@ -449,7 +449,12 @@ writing (see [storage.md](storage.md)).
 Preflight errors are not best-effort: they stop the process before maintenance
 can touch the data. The offline counterpart is `npm run data:upgrade`: dry-run
 by default; `--apply` takes a full tar backup outside the data directory and
-refuses to run while `.instance.lock` is live. A data directory that becomes
+refuses to run while `.instance.lock` is live. The launch points — `predev` for
+the development server, `scripts/start.mjs` for a checkout production start,
+the generated archive `start.js`, and the launcher before it spawns a server —
+invoke the same script with `--auto` before the Next.js process starts, so the
+runtime still never migrates on read or at startup; `DCS_AUTO_UPGRADE=0`
+disables the automatic mode. A data directory that becomes
 unwritable after the preflight still starts; its maintenance failures are
 logged and reported, while preflight failures always stop the process.
 

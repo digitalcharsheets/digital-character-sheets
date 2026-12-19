@@ -5,7 +5,7 @@ description: "ADR: the data baseline versions, export 5.9, location canvas, the 
 
 # ADR 0013: data baseline, export 5.9 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11)
+- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11; D86: launch-time automatic invocation of the same offline upgrade)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -108,16 +108,28 @@ old fields, personal data and guessing rules alive.
 6. **Old data is converted offline by `data:upgrade`.** A standalone Node ESM
    script (`npm run data:upgrade -- [flags]`, `scripts/data-upgrade.mjs`, only
    `node:*` imports) converts a 0.48 data directory. Flags: `--dry-run`
-   (default, mutually exclusive with `--apply`), `--apply`, `--data-dir DIR`
-   (default `DCS_DATA_DIR` or `./data`), `--invite-key VALUE`, `--backup-dir
-   DIR` and `--json` (machine report); `--help` lists them. Dry-run prints the
-   plan and writes nothing; `--apply` takes a full tar backup of the data
-   directory **outside** it first (parent directory by default, `--backup-dir`
-   otherwise; directory `0700`, archive `<data-dir-name>.upgrade-backup-<UTC>.tar.gz`
+   (default, mutually exclusive with `--apply`), `--apply`, `--auto` (the
+   launch-time mode below), `--data-dir DIR` (default `DCS_DATA_DIR` or
+   `./data`), `--invite-key VALUE`, `--backup-dir DIR` (default
+   `DCS_BACKUP_DIR` or the parent of the data directory) and `--json` (machine
+   report); `--help` lists them. Dry-run prints the plan and writes nothing;
+   `--apply` takes a full tar backup of the data directory **outside** it first
+   (parent directory by default, `--backup-dir`/`DCS_BACKUP_DIR` otherwise;
+   directory `0700`, archive `<data-dir-name>.upgrade-backup-<UTC>.tar.gz`
    mode `0600`, `.partial` while written, `tar -tzf` integrity and non-empty
-   check; any failure stops before writing). A **live** `.instance.lock` makes
+   check; any failure stops before writing). `--auto` scans once: current data
+   is a quiet no-op with exit 0, old data follows exactly the `--apply` path
+   (full backup first), and errors, a live `.instance.lock` or newer/unknown
+   data refuse without writing. It is invoked by the launch points, not by the
+   Next.js runtime: `predev` for the development server, `scripts/start.mjs`
+   before `next start`, the generated archive `start.js` before `server.js`,
+   and the launcher before spawning a server so progress stays visible and the
+   readiness timeout does not include conversion. `DCS_AUTO_UPGRADE=0` disables
+   the mode (the command-line flags `--dry-run`/`--apply` still work); a missing
+   data directory is a no-op for `--auto`. A **live** `.instance.lock` makes
    `--apply` refuse and is left untouched; dry-run warns and continues read-only;
-   a dead or broken lock does not block. It walks profiles, sheets in
+   a dead or broken lock does not block. The runtime still never migrates data
+   on read or at startup. It walks profiles, sheets in
    active/archive/trash and `.trash` shadows, tables (record, documents,
    scenes, invites) and `shares.json`; it skips `.bak`, history, quarantine,
    mail, tokens, sessions, secrets, indexes, settings, state, `*.meta.json`,
@@ -178,6 +190,10 @@ old fields, personal data and guessing rules alive.
    one, or an unreadable JSON file is a violation: the start is refused with a
    message that lists the affected files, kinds, versions and expected versions
    and prints both commands (`npm run data:upgrade -- --dry-run` and `--apply`).
+   Launch points call the same offline script with `--auto` before the server
+   process starts, so a normal dev/prod/archive start converts old data before
+   this in-process check; the preflight remains the guard for direct server
+   starts, `DCS_AUTO_UPGRADE=0` and any failed or skipped automatic run.
    The instance lock is released before the failure is reported and
    `src/instrumentation.ts` exits with status 1, so old scenes/parties never
    reach the quarantine. `.bak`, history, quarantine, mail, `shares.json`,
@@ -782,10 +798,11 @@ old fields, personal data and guessing rules alive.
 
 ## Consequences
 
-- A 0.49 binary cannot read a 0.48 data directory directly. The operator
-  stops the old server, backs up the data directory, runs
-  `npm run data:upgrade -- --dry-run`, then `--apply`, and starts the new
-  build; the preflight refuses the start until that is done.
+- A 0.49 binary cannot read a 0.48 data directory directly. The launch wrapper
+  of the new build runs `data:upgrade --auto` before the server starts (with a
+  full tar backup first); the operator can still stop the old server, back up
+  the data directory, run `--dry-run`, then `--apply` manually, and start the
+  build. The preflight refuses the start until the conversion is done.
 - Rollback after the upgrade is a binary rollback plus restoring the data
   backup, not an in-place downgrade; the old binary does not understand the
   new versions. In particular a pre-0.56 binary refuses scene v7, v8 and v9

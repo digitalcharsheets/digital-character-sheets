@@ -1144,6 +1144,9 @@ v11; 0.48 data goes through the old chain first.
 ### `data:upgrade` command and flags
 
 ```bash
+# launch points use --auto: apply only when the data is old, back up first
+node ops/data-upgrade.mjs --auto
+
 # archive installation (the script ships as ops/data-upgrade.mjs)
 node ops/data-upgrade.mjs --dry-run
 node ops/data-upgrade.mjs --apply
@@ -1159,27 +1162,32 @@ npm run data:upgrade -- --apply
 The script is `scripts/data-upgrade.mjs`, a standalone Node ESM file that
 imports only `node:*` (no project dependencies, no build step); the archive
 ships the same file as `ops/data-upgrade.mjs` and its `RUNNING.md` covers the
-archive steps. `--apply` needs `tar` on `PATH` in both forms.
+archive steps. `--apply` needs `tar` on `PATH` in both forms. The launch points
+(`predev`, `scripts/start.mjs`, the archive `start.js` and the launcher) call
+`--auto` before the server starts; `DCS_AUTO_UPGRADE=0` disables that mode.
+The runtime still never converts on read or at startup.
 
 | Flag | Meaning |
 | --- | --- |
-| `--dry-run` | Default; report only. Mutually exclusive with `--apply`. |
+| `--dry-run` | Default; report only. Mutually exclusive with `--apply` and `--auto`. |
 | `--apply` | Back up the data directory, then write the converted files. |
+| `--auto` | Launch-point mode: scan once; current data is a quiet no-op (exit 0), old data follows `--apply`; errors, newer/unknown files and a live lock refuse without writing. `DCS_AUTO_UPGRADE=0` disables it. |
 | `--data-dir DIR` | Data directory to convert; defaults to `DCS_DATA_DIR` or `./data`. |
 | `--invite-key VALUE` | Base64 32-byte invite key for re-deriving invite/display records; otherwise `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` (read-only). |
-| `--backup-dir DIR` | Where to write the tar backup; defaults to the parent directory of the data directory. Must be outside the data directory. |
+| `--backup-dir DIR` | Where to write the tar backup; defaults to `DCS_BACKUP_DIR` or the parent directory of the data directory. Must be outside the data directory. |
 | `--json` | Print the machine-readable report to stdout instead of the human report. |
 | `-h`, `--help` | Print usage. |
 
-Environment: `DCS_DATA_DIR`, `DCS_INVITE_KEY`, `DCS_SESSION_SECRET`.
+Environment: `DCS_DATA_DIR`, `DCS_INVITE_KEY`, `DCS_SESSION_SECRET`,
+`DCS_BACKUP_DIR`, `DCS_AUTO_UPGRADE=0`.
 
 Exit codes:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Success, or the data directory is already on the baseline (no changes). |
+| `0` | Success, or the data directory is already on the baseline (no changes); `--auto` also exits 0 after applying changes or skipping a missing/disabled data directory. |
 | `2` | Dry-run found changes (nothing was written). |
-| `1` | Error or refusal: live `.instance.lock` on `--apply`, unsupported or unknown versions, a sheet without `systemId`, backup or write failure, invite/display records that need a key, or unreadable files. |
+| `1` | Error or refusal: live `.instance.lock` on `--apply`/`--auto` with changes, unsupported or unknown versions, a sheet without `systemId`, backup or write failure, invite/display records that need a key, or unreadable files. |
 
 ### What it reads and skips
 
@@ -1354,6 +1362,12 @@ copy of the file just before the conversion.
 
 ### Order of operations
 
+The launch points call `data-upgrade --auto` before the server starts
+(`predev`, `scripts/start.mjs`, the archive `start.js` and the launcher), so a
+normal start is: stop the old server → operator backup → start the new build;
+`--auto` performs steps 3–4 below itself. The explicit order remains for a
+reviewed conversion, recovery and `DCS_AUTO_UPGRADE=0`.
+
 1. Stop the server that uses the data directory.
 2. Back up the data directory with operator tooling as well
    ([deployment.md](deployment.md#upgrades)) — `node ops/dcs-backup.mjs` in the
@@ -1394,7 +1408,10 @@ fail-closed:
 
 The preflight and the script are separate on purpose: the preflight only detects
 and reports, and the script is the one component that knows how to convert.
-Use `npm run data:upgrade -- --dry-run` as a read-only check at any time.
+The launch points run that offline script with `--auto` before the server
+process starts; the preflight stays the in-process guard for direct starts and
+for `DCS_AUTO_UPGRADE=0`. Use `npm run data:upgrade -- --dry-run` as a read-only
+check at any time.
 
 ## Related
 

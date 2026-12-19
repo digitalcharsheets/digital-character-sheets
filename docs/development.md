@@ -29,15 +29,18 @@ hand, run `npm run plugins:generate`.
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
 on the current baseline versions (profile 9; sheets 4/11/9/5; scene 11; party 4).
-A data directory with older files does not start — the server prints the files
-and the `npm run data:upgrade -- --dry-run` command; convert the data offline
-first. On a clean or baseline data directory the startup fills missing profile
-fields, rebuilds the login index and, if there is no active administrator,
-creates the bootstrap admin — watch the server console or
-`data/.initial-admin.txt` (see [admin.md](admin.md)). Upgrading an existing
-0.48 or 0.51 data directory: stop the server, back it up, run
-`npm run data:upgrade -- --dry-run`, then `npm run data:upgrade -- --apply`, then
-start 0.52.0 (see [deployment.md](deployment.md)).
+A data directory with older files is converted before the server starts:
+`predev` runs `npm run data:upgrade -- --auto` (the same automatic call exists in
+`scripts/start.mjs`, the archive `start.js` and the launcher). The in-process
+preflight remains the guard if automatic conversion is disabled
+(`DCS_AUTO_UPGRADE=0`), failed or skipped: the server prints the files and the
+`npm run data:upgrade -- --dry-run` command instead of starting. On a clean or
+baseline data directory the startup fills missing profile fields, rebuilds the
+login index and, if there is no active administrator, creates the bootstrap
+admin — watch the server console or `data/.initial-admin.txt` (see
+[admin.md](admin.md)). For a reviewed conversion, stop the server, back it up,
+run `npm run data:upgrade -- --dry-run`, then `--apply`, and start the build
+(see [deployment.md](deployment.md)).
 
 To keep development data out of the repository, point the app at another
 directory:
@@ -80,10 +83,10 @@ npm run build
 npm start
 ```
 
-`npm start` runs `prestart` (`plugins:check`) and then the server startup with
-the data-baseline preflight; before starting 0.52.0 on data from 0.48 or 0.51, run
-`data:upgrade` with the server stopped. Deployment details, reverse proxy and
-environment variables: [deployment.md](deployment.md).
+`npm start` runs `prestart` (`plugins:check`), then `scripts/start.mjs` runs
+`data:upgrade --auto` and only then starts the server with the data-baseline
+preflight. Deployment details, reverse proxy and environment variables:
+[deployment.md](deployment.md).
 
 ## Scripts
 
@@ -105,7 +108,7 @@ environment variables: [deployment.md](deployment.md).
 | `npm run systems:check` | System boundaries (imports, cycles) and file-size budgets; rules in `scripts/systems/`, allowlist with `max`/`reason`/`removeBy` (also a step of `npm run verify`). |
 | `npm run deps:check` | `knip`: unused/undeclared dependencies and binaries; exceptions with reasons live in `knip.jsonc` (also a step of `npm run verify`). |
 | `npm run assets:check` | Assets in `public/` without a reference and CSS classes without a consumer; allowlist with reasons in `scripts/quality/asset-allowlist.json` (also a step of `npm run verify`). |
-| `npm run data:upgrade -- [flags]` | Offline data conversion 0.48 → baseline: dry-run by default (read-only report, exit 2 when changes exist), writes only with `--apply` after a full tar backup outside the data dir; refuses `--apply` with a live `.instance.lock`; flags `--data-dir`/`DCS_DATA_DIR`, `--invite-key`, `--backup-dir`, `--json`, `--help`; exit codes 0 (success/no-op), 2 (dry-run found changes), 1 (error/refusal). |
+| `npm run data:upgrade -- [flags]` | Offline data conversion 0.48 → baseline: dry-run by default (read-only report, exit 2 when changes exist), writes only with `--apply` after a full tar backup outside the data dir; `--auto` is the launch-point mode (apply only when needed, no-op on current data, disabled by `DCS_AUTO_UPGRADE=0`); refuses `--apply`/`--auto` with a live `.instance.lock`; flags `--data-dir`/`DCS_DATA_DIR`, `--invite-key`, `--backup-dir`/`DCS_BACKUP_DIR`, `--json`, `--help`; exit codes 0 (success/no-op), 2 (dry-run found changes), 1 (error/refusal). |
 | `npm run licenses:check` | Dependency licences and `THIRD-PARTY-NOTICES.md` against the lockfile (also a step of `npm run verify`); `npm run licenses:write` regenerates the notices after a dependency change. |
 | `npm run plugins:generate` | Regenerate `src/games/*.generated.ts` from the manifests (also `postinstall`, `predev`, `prebuild`, `pretest`). |
 | `npm run plugins:check` | Compare the generated files on disk with the manifests (drift check after manual edits). |
@@ -687,7 +690,7 @@ Versions are independent:
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
-| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 11, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 11, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path and the launch points invoke it with `--auto`; the runtime never migrates on read or at startup. |
 | Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.9** (scene v11 with the required `texture` `off \| soft \| strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every shape, primitive and token `groupId` and affine `matrix`; additive to 5.8 v10 token groups, 5.7 v9 texture, 5.6 v8 matrix, 5.5 v7, 5.4 v6, 5.3 canvas, 5.2 portals and 5.1 layout). Import accepts 5.0–5.9; a 5.7/5.8/5.9 scene without `texture`, a 5.9 scene with an invalid `width`, a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file and a token `groupId` in a 5.0–5.7 file are `invalid_table`; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
 | API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.16.0** (scene v11 with `width` 0.1–2 on every shape, including `rect`/`ellipse`/`polygon`/closed `arc`, `v: 11`; 1.15.0 added scene v10 flat token groups and `SceneToken.groupId`, 1.14.0 scene v9 `texture`, 1.13.0 scene v8 `matrix`, 1.12.0 v7 `arc`/`path`, 1.11.0 v6 `path`/`groupId`, 1.10.0 the location canvas). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
 
@@ -730,9 +733,10 @@ and bad `texture` rejected; scene 10 → 11 is the identity step — `v: 11`,
 validates `texture`, the matrix rules, world bounds, portals, homogeneous flat
 groups and `width` 0.1–2; party 3 → 4
 adds a canvas by the bbox of placed scenes; v11 and v4 are no-ops at their
-target) are converted by `npm run data:upgrade` while the server is stopped,
-and the startup preflight refuses to start on older files instead of migrating
-them on read. SCENE_WORKFLOW (D77–D80), SCENE_TV (D81), SCENE_TAILS (D82) and
+target) are converted by `npm run data:upgrade` (the launch points call the
+same script with `--auto` before the server starts), and the startup preflight
+refuses to start on older files instead of migrating them on read.
+SCENE_WORKFLOW (D77–D80), SCENE_TV (D81), SCENE_TAILS (D82) and
 the no-bump part of SCENE_ADVANCED (D83) did not move these versions, D84 moved
 the baseline to scene 10 / export 5.8 / API 1.15.0 / target 10, and D85 moves
 it to **scene 11 / export 5.9 / API 1.16.0 / target 11** (one `data:upgrade`

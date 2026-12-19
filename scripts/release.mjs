@@ -355,6 +355,30 @@ if (!nodeOk) {
 }
 // Standalone server.js не вешает SIGTERM сам. Перехватываем startServer,
 // чтобы закрыть listener, дать текущим ответам дописаться и выйти.
+const { spawnSync } = require('child_process');
+const path = require('path');
+const autoRaw = String(process.env.DCS_AUTO_UPGRADE || '').trim().toLowerCase();
+if (!['0', 'false', 'off', 'no'].includes(autoRaw)) {
+  const upgrade = spawnSync(
+    process.execPath,
+    [path.join(__dirname, 'ops', 'data-upgrade.mjs'), '--auto'],
+    { stdio: 'inherit', env: process.env },
+  );
+  if (upgrade.error || upgrade.status !== 0) {
+    console.error(JSON.stringify({
+      ts: new Date().toISOString(),
+      severity: 'error',
+      event: 'start.data_upgrade',
+      status: upgrade.status,
+      signal: upgrade.signal || null,
+    }));
+    console.error(
+      'Digital Character Sheets: data-upgrade --auto завершился с ошибкой; сервер не запущен. ' +
+        'Проверьте data-dir и запустите ops/data-upgrade.mjs --dry-run (см. RUNNING.md).',
+    );
+    process.exit(1);
+  }
+}
 const http = require('http');
 const startServerModule = require('next/dist/server/lib/start-server');
 const originalStartServer = startServerModule.startServer;

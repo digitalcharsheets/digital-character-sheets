@@ -24,6 +24,11 @@ Environment=NODE_OPTIONS=--max-old-space-size=640
 Environment=DCS_MEMORY_WARN_BYTES=536870912
 # Adjust or remove: data and instance config usually live outside the checkout.
 # Environment=DCS_DATA_DIR=/var/lib/dcs
+# The launch-time `data:upgrade --auto` takes a full tar backup outside
+# DCS_DATA_DIR before converting; the backup directory must be writable by
+# User=dcs. Set DCS_BACKUP_DIR (the default is the parent of DCS_DATA_DIR,
+# often not writable by the service user).
+# Environment=DCS_BACKUP_DIR=/var/backups/dcs
 EnvironmentFile=-/opt/dcs/current/.env.local
 ExecStart=/usr/bin/node scripts/start.mjs
 Restart=always

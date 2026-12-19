@@ -164,6 +164,11 @@ export interface Launcher {
     launcherDir: string;
     exists?: (file: string) => boolean;
   }): { appDir: string; entry: string; kind: string };
+  findUpgradeScript(
+    appDir: string,
+    kind: string,
+    exists?: (file: string) => boolean,
+  ): string | null;
   classifyHealth(
     status: number,
     body: unknown,
@@ -269,6 +274,7 @@ const STRIP_ENV = [
   'DCS_COOKIE_SECURE',
   'DCS_COOKIE_INSECURE',
   'DCS_QUIET_ADMIN_CREDS',
+  'DCS_AUTO_UPGRADE',
   'DCS_BACKUP_DIR',
   'DCS_BACKUP_KEEP',
   'PORT',
@@ -277,6 +283,8 @@ const STRIP_ENV = [
   'FAKE_ENV_OUT',
   'FAKE_STOP_OUT',
   'FAKE_PASSWORD',
+  'UPGRADE_MARKER',
+  'UPGRADE_EXIT',
 ];
 
 /** Окружение процесса без унаследованных DCS_* и PORT, с явными overrides. */
@@ -309,6 +317,7 @@ export function fakeStartSource(): string {
     '  PORT: process.env.PORT, DCS_DATA_DIR: process.env.DCS_DATA_DIR,',
     '  DCS_CONFIG_PATH: process.env.DCS_CONFIG_PATH,',
     '  DCS_QUIET_ADMIN_CREDS: process.env.DCS_QUIET_ADMIN_CREDS,',
+    '  DCS_AUTO_UPGRADE: process.env.DCS_AUTO_UPGRADE,',
     '  cwd: process.cwd(),',
     '}, null, 2));',
     "const creds = path.join(dataDir, '.initial-admin.txt');",

@@ -60,6 +60,22 @@ describe('launcher: раскладка приложения', () => {
       }),
     ).toThrow(/не найден start\.js или server\.js/);
   });
+
+  it('находит конвертер: ops/ в архиве, scripts/ в чекауте; старый архив — null', () => {
+    expect(
+      launcher.findUpgradeScript('/app', 'archive', (file) => {
+        return file === path.join('/app', 'ops', 'data-upgrade.mjs');
+      }),
+    ).toBe(path.join('/app', 'ops', 'data-upgrade.mjs'));
+    expect(
+      launcher.findUpgradeScript('/repo', 'repo', (file) => {
+        return file === path.join('/repo', 'scripts', 'data-upgrade.mjs');
+      }),
+    ).toBe(path.join('/repo', 'scripts', 'data-upgrade.mjs'));
+    expect(
+      launcher.findUpgradeScript('/old', 'archive', () => false),
+    ).toBeNull();
+  });
 });
 
 describe('launcher: health и поиск запущенного экземпляра', () => {
