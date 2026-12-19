@@ -214,14 +214,19 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the D85 close (2026-12-19). D85's gates before
-the full run: `tsc` 0, eslint 0 errors, `systems:check` 0, `knip --include
-unlisted` exit 0, `test:layout` 731, `dedupe` 117/2 135, `deadcode` **3 926**
-exports (used 2 993, dead 4, export-only 704, test-only 225/225), `eol` 2 552
-tracked files at the docs close (2 555 after the 3 new PNGs); the profile batches passed 42 files / 452
-tests (core), 32 / 335 (data-upgrade) and 14/177, 36/311, 12/98 (UI). The full
-`verify`, visual run and PNG counts are in the SCENE_ADVANCED tracker journal
-§11. The D84 final gates were: `npm run
+File counts are current as of the D85 close (2026-12-19). Final gates: `npm
+run verify` exit 0 (`verify-20261219T061157.log`, build `1768972-mxu0uraf`,
+smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303 tests passed / 2
+skipped; eslint 0 errors / 217 warnings); full visual 761 tests → 757 passed /
+4 skipped (8.9m); `deadcode` **3 926** exports (used 2 993, dead 4, export-only
+704, test-only 225/225); `dedupe` 117/2 135; `test:layout` 731; `eol` 2 552
+tracked files (PNG are not counted); host PNG 312 / total 508 (3 new + 4
+re-shot); `systems:check` 0; `knip --include unlisted` exit 0. The profile
+batches passed 42 files / 452 tests (core), 32 / 335 (data-upgrade) and 14/177,
+36/311, 12/98 (UI). The first verify run had one timing flake in
+`tests/unit/auth/totp.test.ts` (the replay code was recomputed across the
+30-second TOTP boundary); the replay test now reuses the first login code
+(`17689726`) and the second verify is green. The D84 final gates were: `npm run
 verify` exit 0 (`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke
 100/100; unit 830 passed / 2 skipped of 832, 7 210 tests passed / 2 skipped;
 eslint 0 errors / 217 warnings); full visual 760 tests → 756 passed / 4 skipped
@@ -243,8 +248,7 @@ the 800-line default (`ops/stroke-width.ts` 55, `fields.tsx` 286,
 `scene-draft-upgrade.ts` 200) while `ops/edit.ts` shrank to 1 145/1 176,
 `knife-curves.ts` is 800/800 and `scene-canvas.tsx` 843/911;
 `scripts/data-upgrade.mjs` is 5 877 lines and `portable-parse.ts` 740/800.
-`npm run eol:check` passes on **2 552** tracked files at the docs close (2 555
-once the 3 new PNG baselines are committed),
+`npm run eol:check` passes on **2 552** tracked files (PNG are not counted),
 `dedupe:check` is 117/2 135 and `test:layout` passes **731** files.
 Dictionaries are unchanged at **2 217** keys per locale (EN
 `4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
@@ -252,8 +256,10 @@ Dictionaries are unchanged at **2 217** keys per locale (EN
 `scenes.*` 585, `scenes-g5` 83). The visual suite has 82 host specs:
 `scene-stroke-width.spec.ts` (desktop 1) adds 3 new host baselines and
 re-shoots 2 frames (`scene-vertex-polygon{,-menu}-desktop-en.png`); the suite
-lists 761 tests in 113 files and expects 312 host / 508 total PNGs. Exact
-final counts are in the journal §11.
+lists 761 tests in 113 files; final gates: verify exit 0
+(`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
+837/839, 7 303 tests; eslint 0/217), full visual 761 → 757 passed / 4 skipped
+(8.9m), 3 new + 4 re-shot host PNGs → 312 host / 508 total.
 SCENE_ADVANCED (D84) added **19 host unit files** — 10 core ones (seven under
 `tests/unit/scene/`: `scene-v10-token-groups`, `scene-token-groups`, `-move`,
 `-transfer`, `-templates`, `-display`, `scene-v10-migration`;
@@ -355,8 +361,8 @@ bound and `--list` as the source of the current visual case count.
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (expected 312 PNG baselines at the D85 close: desktop 184, mobile 80, tablet 48; 309 at D84: 181/80/48; 304 at D83: 177/80/47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 45 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (expected 508 = 312 host + 196 plugin at the D85 close; 505 at D84; 500 = 304 + 196 at D83; 484 = 288 + 196 at SCENE_TAILS; 45 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
+| `npm run test:visual:host -- --skip-build` | host screens (312 PNG baselines at the D85 close: desktop 184, mobile 80, tablet 48; 309 at D84: 181/80/48; 304 at D83: 177/80/47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 45 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (508 = 312 host + 196 plugin at the D85 close; 505 at D84; 500 = 304 + 196 at D83; 484 = 288 + 196 at SCENE_TAILS; 45 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -450,8 +456,9 @@ no test-only exports (`updatePolylineWidth` is wired by the inspector and
 re-exported from the public entry), so at the D85 close the gate stays green at
 **3 926** exports (used 2 993, dead 4, export-only 704, test-only
 **225/225**); `dedupe` is 117/2 135, `test:layout` 731 and `eol` 2 552 tracked
-files at the docs close (2 555 after the 3 new PNGs; the final counts are in
-the journal §11).
+files (PNG are not counted); final gates: `verify` exit 0
+(`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
+837/839, 7 303 tests; eslint 0/217) and full visual 761 → 757/4 (8.9m).
 
 Two neighbouring gates cover what the TypeScript program cannot see:
 

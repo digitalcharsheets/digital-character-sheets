@@ -672,13 +672,18 @@ output unchanged.
   the shared `scene-scratch-helpers.ts` and a temporary `Stroke widths` scratch
   table; the new host baselines are
   `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`
-  (3), and 2 existing frames are re-shot: `scene-vertex-polygon-desktop-en.png`
-  and `scene-vertex-polygon-menu-desktop-en.png` (a polygon wall with
-  `role: hazard` now shows the thickness field). TV/player/GM-RUN and the other
-  fixtures are unchanged; the suite lists 761 tests in 113 files and expects
-  312 host (desktop 184, mobile 80, tablet 48) + 196 plugin = 508 PNGs. The
-  exact full visual run, PNG counts and `verify` are in the SCENE_ADVANCED
-  tracker journal §11.
+  (3), and 4 existing frames are re-shot: `scene-vertex-polygon-desktop-en.png`,
+  `scene-vertex-polygon-menu-desktop-en.png` (a polygon wall with `role: hazard`
+  now shows the thickness field), `scene-csg-result-desktop-en.png` (the CSG
+  result also has `role: hazard`, so the field appears there too) and
+  `docs-en.png` (D85 docs map). TV/player/GM-RUN and the other fixtures are
+  unchanged; the suite lists 761 tests in 113 files and 312 host (desktop 184,
+  mobile 80, tablet 48) + 196 plugin = 508 PNGs. Full visual: 761 → 757 passed
+  / 4 skipped (8.9m). Final gates: `verify` exit 0
+  (`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
+  837 passed / 2 skipped of 839, 7 303 tests passed / 2 skipped; eslint 0
+  errors / 217 warnings); deadcode 3 926 (test-only 225/225); dedupe 117/2 135;
+  eol 2 552; host PNG 312 / 508 total.
 - **Budgets and tests.** `ops/stroke-width.ts` (55), `fields.tsx` (286),
   `properties-panel.tsx` (781), `model/index.ts` (427),
   `validation/parse.ts` (781), `validation/upgrade.ts` (347),
@@ -696,8 +701,8 @@ output unchanged.
   `tests/unit/scene/`) and the full unit set **839 files**; the profile
   batches pass 42 files / 452 tests (core), 32 / 335 (data-upgrade) and
   14/177, 36/311, 12/98 (UI). `dedupe:check` is 117/2 135, `test:layout`
-  passes 731 files, `eol:check` covers 2 552 tracked files at the docs close (2 555 once the 3
-  new PNG baselines are committed),
+  passes 731 files, `eol:check` covers 2 552 tracked files (PNG are not
+  counted),
   `knip --include unlisted` exits 0 and `systems:check` is 0; no new test-only
   exports were added, so `deadcode:check` is green at **3 926** exports (used
   2 993, dead 4, export-only 704, test-only **225/225**; `TEST_ONLY_MAX` stays

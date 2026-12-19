@@ -484,9 +484,12 @@ SCENE_TV tracker journal (§11).
   lines outside the app budget. The D85 close passes `test:layout` 731,
   `deadcode` **3 926** exports (used 2 993, dead 4, export-only 704, test-only
   **225/225**; `TEST_ONLY_MAX` stays 225), `dedupe` 117/2 135 (threshold
-  118/2 259), `eol` 2 552 tracked files at the docs close (2 555 after the 3 new PNGs), `knip` exit 0,
-  `systems:check` 0, `tsc` 0 and eslint 0 errors; `verify`, the full visual and
-  PNG counts are in the SCENE_ADVANCED tracker journal §11.
+  118/2 259), `eol` 2 552 tracked files (PNG are not counted), `knip` exit 0,
+  `systems:check` 0, `tsc` 0 and eslint 0 errors; final gates: `verify` exit 0
+  (`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
+  837 passed / 2 skipped of 839, 7 303 tests; eslint 0/217); full visual
+  761 → 757 passed / 4 skipped (8.9m); 3 new + 4 re-shot host PNGs → 312 host
+  / 508 total.
   At the D83 close `deadcode:check` was
   green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
   export-only 704, test-only 225/225): the three dead D83 exports

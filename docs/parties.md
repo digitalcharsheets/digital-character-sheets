@@ -230,8 +230,10 @@ default widths keep the existing TV/player look. `width` survives transforms,
 vertex editing, duplicate, copy/paste, templates and the knife; a Boolean
 result does not inherit it. The visual spec `scene-stroke-width.spec.ts`
 (desktop 1) checks the TV diorama/flat thickness at 1.2 vs 0.24 and the editor
-field/PATCH (3 new baselines; the two `scene-vertex-polygon*` frames are
-re-shot); the exact counts are in the SCENE_ADVANCED tracker journal §11.
+field/PATCH (3 new baselines; 4 existing frames re-shot: the two
+`scene-vertex-polygon*`, `scene-csg-result` and `docs-en`); final gates:
+verify exit 0, visual 761 → 757/4 (8.9m), 312 host / 508 total PNGs — journal
+§11.
 
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and

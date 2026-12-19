@@ -1165,20 +1165,23 @@ either source, or the display contract leaks back into the table.
     177, 36 / 311 and 12 / 98 (UI); `test:layout` is 731; `deadcode` is
     **3 926** exports (used 2 993, dead 4, export-only 704, test-only
     225/225, `TEST_ONLY_MAX` unchanged); `dedupe` 117/2 135; `knip` exit 0;
-    `systems:check` 0; `eol:check` covers 2 552 tracked files at the docs close (2 555 once the 3
-    new PNG baselines are committed). New `tests/visual/scene-stroke-width.spec.ts`
+    `systems:check` 0; `eol:check` covers 2 552 tracked files (PNG are not
+    counted). New `tests/visual/scene-stroke-width.spec.ts`
     (desktop 1) checks TV diorama prism thickness for `rect`/`ellipse`/
     `polygon`/closed `arc` at `width` 1.2 vs 0.24, TV flat `stroke-width` 48 vs
     9.6, and the editor field 1.2 on all four forms, 0.24 on the default and
     an edit 1.2→0.6 with PATCH and save; `scene-scratch-helpers.ts` is shared
-    and `scene-walls-helpers.ts` moved to it. Expected new host baselines (3):
+    and `scene-walls-helpers.ts` moved to it. New host baselines (3):
     `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`;
-    2 existing frames are re-shot (`scene-vertex-polygon-desktop-en.png` and
-    `scene-vertex-polygon-menu-desktop-en.png`, where a polygon wall with
-    `role: hazard` now shows the thickness field). The visual set is 761
-    tests / 113 files (was 760/112); expected host PNGs 312 (desktop 184,
-    mobile 80, tablet 48) + 196 plugin = 508; the exact visual run, PNG counts
-    and `verify` are in the SCENE_ADVANCED tracker journal §11.
+    4 existing frames are re-shot (`scene-vertex-polygon{,-menu}-desktop-en.png`
+    — a polygon wall with `role: hazard` now shows the thickness field;
+    `scene-csg-result-desktop-en.png` — the CSG result is `hazard` too; and
+    `docs-en.png` — D85 docs map). The visual set is 761 tests / 113 files
+    (was 760/112); host PNGs 312 (desktop 184, mobile 80, tablet 48) + 196
+    plugin = 508; full visual 761 → 757 passed / 4 skipped (8.9m). Final gates:
+    `verify` exit 0 (`verify-20261219T061157.log`, build `1768972-mxu0uraf`,
+    smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303 tests; eslint
+    0/217); deadcode 3 926 (test-only 225/225); dedupe 117/2 135; eol 2 552.
     **Known limits.** `width` is visible only where a stroke is drawn: a plain
     closed fill ignores it (the inspector hides the field there, the stored
     value survives a role/dash change), a Boolean/CSG result does not inherit

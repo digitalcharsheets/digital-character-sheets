@@ -53,10 +53,13 @@ dictionaries stay **2 217** keys per locale (no key added or reworded;
 suite lists **761 tests in 113 files** (82 host specs + 31 plugin specs):
 `scene-stroke-width.spec.ts` adds 1 desktop test with 3 new host baselines
 (`scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`),
-and 2 existing frames (`scene-vertex-polygon{,-menu}-desktop-en.png`) are
-re-shot; expected host PNGs 312 (desktop 184, mobile 80, tablet 48) + 196
-plugin = 508. Exact verify/visual/PNG numbers are in the SCENE_ADVANCED tracker
-journal §11.
+and 4 existing frames are re-shot (`scene-vertex-polygon{,-menu}-desktop-en.png`,
+`scene-csg-result-desktop-en.png` — the CSG result has `role: hazard`, so the
+field now appears there too — and `docs-en.png`); host PNGs 312 (desktop 184,
+mobile 80, tablet 48) + 196 plugin = 508. Final gates: `verify` exit 0
+(`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
+837 passed / 2 skipped of 839, 7 303 tests passed / 2 skipped; eslint 0 errors
+/ 217 warnings); full visual **761 tests → 757 passed / 4 skipped** (8.9m).
 
 The unit set was **832 files** at the D84 close: **724 host unit files**
 (282 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the fixture
@@ -167,9 +170,10 @@ SCENE_ADVANCED quality gates (D85): `dedupe:check` is 117 clones /
 2 135 lines (threshold 118/2 259), `knip --include unlisted` exits 0,
 `test:layout` passes **731** files at the D85 close (the parked
 `visual-ai-review.test.ts` remains the only over-400 exception), and
-`npm run eol:check` passes on **2 552** tracked files at the docs close
-(2 555 once the 3 new PNG baselines are committed); `verify` and the full
-visual are in the SCENE_ADVANCED tracker journal §11. `deadcode:check` is green at **3 926** exports (used 2 993,
+`npm run eol:check` passes on **2 552** tracked files (PNG are not counted);
+`verify` exit 0 (`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke
+100/100; unit 837 passed / 2 skipped of 839, 7 303 tests; eslint 0/217); full
+visual 761 → 757 passed / 4 skipped (8.9m). `deadcode:check` is green at **3 926** exports (used 2 993,
 dead 4 — the allowlisted `plugin-api` exports, export-only 704, test-only
 **225/225**; `TEST_ONLY_MAX` stays 225 — D85 added no test-only exports).
 `systems:check` passes (`ops/stroke-width.ts` 55, `fields.tsx` 286,
@@ -1295,14 +1299,14 @@ flat `stroke-width` 48 vs 9.6, then the editor field (1.2 on all four forms,
 0.24 on the default wall, edit 1.2→0.6 → canvas 24 → PATCH/Save persists 0.6).
 The **new host baselines** (3) are
 `tests/visual/__screenshots__/desktop/scene-stroke-width.spec.ts/scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`;
-D85 re-shoots **2** existing baselines — `scene-vertex-polygon-desktop-en.png`
-and `scene-vertex-polygon-menu-desktop-en.png` (a polygon wall with
-`role: hazard` now shows the thickness field). TV/player/GM-RUN and other
-fixtures are unchanged because default widths keep the previous markup. The
-expected tracked set is **312 host PNGs** (desktop 184, mobile 80, tablet 48)
-plus 196 plugin PNGs — **508** in total; the visual suite is 761 tests in 113
-files (82 host + 31 plugin). The exact final run and counts are in the
-SCENE_ADVANCED tracker journal §11.
+D85 re-shoots **4** existing baselines: `scene-vertex-polygon{,-menu}-desktop-en.png`
+(a polygon wall with `role: hazard` now shows the thickness field),
+`scene-csg-result-desktop-en.png` (the CSG result has `role: hazard`, so the
+field appears there too) and `docs-en.png` (D85 docs map). TV/player/GM-RUN and
+other fixtures are unchanged because default widths keep the previous markup.
+The tracked set is **312 host PNGs** (desktop 184, mobile 80, tablet 48) plus
+196 plugin PNGs — **508** in total; the full run is **761 tests → 757 passed /
+4 skipped** (8.9m).
 
 SCENE_ADVANCED (D84) added `scene-token-groups.spec.ts` (desktop 4:
 selected/single/menu/mixed) and `scene-token-groups.tablet.spec.ts` (1 tablet)
@@ -1644,8 +1648,10 @@ into the runtime, so at the D84 close the gate is green at **3 923** exports
 public entry), so at the D85 close the gate is green at **3 926** exports (used
 2 993, dead 4, export-only 704, test-only **225/225**; `TEST_ONLY_MAX` stays
 225); `dedupe:check` is 117/2 135, `test:layout` 731 and `eol:check` 2 552
-tracked files at the docs close (2 555 after the 3 new PNGs); `verify`, the
-full visual and PNG counts are in the SCENE_ADVANCED tracker journal §11. A new test seam must be a deliberate
+tracked files; `verify` exit 0 (`verify-20261219T061157.log`, build
+`1768972-mxu0uraf`, smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303
+tests; eslint 0/217); full visual 761 → 757 passed / 4 skipped (8.9m); host
+PNG 312 / 508 total. A new test seam must be a deliberate
 change (drop a production-dead export or raise the cap in the same commit),
 and lowering the cap as the test sims are wired or removed is tracked debt.
 

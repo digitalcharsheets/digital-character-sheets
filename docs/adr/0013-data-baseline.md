@@ -769,13 +769,16 @@ old fields, personal data and guessing rules alive.
   draft with `width` on new shapes is corrupt). The new visual spec
   `scene-stroke-width.spec.ts` (desktop 1) checks TV diorama prism thickness for
   the four forms at 1.2 vs 0.24, TV flat `stroke-width` 48 vs 9.6, and the
-  editor field/PATCH; expected new host baselines (3) are
+  editor field/PATCH; new host baselines (3) are
   `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`,
-  and 2 existing frames (`scene-vertex-polygon-desktop-en.png`,
-  `scene-vertex-polygon-menu-desktop-en.png`) are re-shot; TV/player/GM-RUN and
-  other baselines are unchanged. Final gates/visual/PNG counts are in the
-  SCENE_ADVANCED tracker journal §11. R-11 is closed and D85 closes
-  `SCENE_ADVANCED` (G7).
+  and 4 existing frames are re-shot: `scene-vertex-polygon{,-menu}-desktop-en.png`
+  (polygon wall `role: hazard`), `scene-csg-result-desktop-en.png` (CSG result
+  `role: hazard`) and `docs-en.png`; TV/player/GM-RUN and other baselines are
+  unchanged. Final gates: `verify` exit 0 (`verify-20261219T061157.log`, build
+  `1768972-mxu0uraf`, smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303
+  tests; eslint 0/217); deadcode 3 926 (test-only 225/225); dedupe 117/2 135;
+  eol 2 552; full visual 761 → 757 passed / 4 skipped (8.9m); host PNG 312 /
+  508 total. R-11 is closed and D85 closes `SCENE_ADVANCED` (G7).
 
 ## Consequences
 
