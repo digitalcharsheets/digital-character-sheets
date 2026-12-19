@@ -72,6 +72,7 @@
     "test:stand": "node scripts/stand-smoke.mjs",
     "test:lan": "node scripts/lan-login.mjs",
     "trash": "node scripts/trash.mjs",
+    "demo": "bash scripts/demo.sh",
     "verify": "bash scripts/predeploy.sh",
     "release": "node scripts/release.mjs",
     "backup": "bash scripts/dcs-backup.sh",
