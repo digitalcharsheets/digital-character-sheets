@@ -19,6 +19,7 @@ import {
   createCharacterTrashMeta,
   isTrashExpired,
   readTrashMeta,
+  recordDestruction,
 } from '@/lib/trash';
 import type { Character } from '@/lib/types';
 
@@ -43,6 +44,10 @@ export interface PurgeOptions {
    * знает про гранты столов, и обратное знание дало бы цикл систем.
    */
   onPurged?: CharacterPurgedHook;
+  /** Причина для акта уничтожения; по умолчанию — запрос пользователя. */
+  reason?: 'user_request' | 'retention_expired';
+  /** Момент уничтожения для акта (тесты и уборка просроченной записи). */
+  now?: number;
 }
 
 async function readTrashedEntry(
@@ -223,7 +228,10 @@ export async function restoreCharacterFromTrash(
     const entry = await readTrashedEntry(userId, characterId, now);
     if (!entry) {
       // Просрочено или уже удалено: чистим остатки, чтобы не копить мусор.
-      await purgeTrashEntryLocked(userId, characterId);
+      await purgeTrashEntryLocked(userId, characterId, {
+        reason: 'retention_expired',
+        now,
+      });
       return null;
     }
 
@@ -269,7 +277,24 @@ async function purgeTrashEntryLocked(
       );
     }
   }
-  if (removed) invalidateCharacterList(userId);
+  if (removed) {
+    invalidateCharacterList(userId);
+    try {
+      await recordDestruction({
+        kind: 'character',
+        uid: userId,
+        objectId: characterId,
+        reason: options.reason ?? 'user_request',
+        now: options.now,
+        performedBy: 'system',
+      });
+    } catch (error) {
+      console.error(
+        `Failed to record destruction act for character ${characterId}:`,
+        error,
+      );
+    }
+  }
   return removed;
 }
 

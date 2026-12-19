@@ -1,10 +1,14 @@
 import fs from 'fs/promises';
+import { randomBytes } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
+import { getInstanceConfig } from '@/lib/config';
 import {
+  appendText,
   clearReadCache,
   getAccountTrashDir,
+  getDataDir,
   getHistoryFile,
   getPartyTrashDir,
   getTrashDir,
@@ -16,6 +20,7 @@ import {
   movePath,
   withDataLock,
   writeJsonAtomic,
+  writeTextAtomic,
 } from '@/lib/storage';
 import { isPartyId } from '@/lib/storage/shared';
 
@@ -312,6 +317,12 @@ async function cleanupCharacterTrash(
         invalidateCachedFile(historyFile);
       }
       report.characters += 1;
+      await recordCleanupDestruction(report, {
+        kind: 'character',
+        uid,
+        objectId: characterId,
+        now,
+      });
     } catch (error) {
       report.errors.push(
         `character ${uid}/${characterId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -337,6 +348,12 @@ async function cleanupAccountTrash(
     try {
       await fs.rm(dir, { recursive: true, force: true });
       report.accounts += 1;
+      await recordCleanupDestruction(report, {
+        kind: 'account',
+        uid: meta.uid,
+        objectId: null,
+        now,
+      });
     } catch (error) {
       report.errors.push(
         `account ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
@@ -365,6 +382,12 @@ async function cleanupPartyTrash(
     try {
       await fs.rm(dir, { recursive: true, force: true });
       report.parties += 1;
+      await recordCleanupDestruction(report, {
+        kind: 'party',
+        uid: meta.ownerUid ?? null,
+        objectId: meta.partyId,
+        now,
+      });
     } catch (error) {
       report.errors.push(
         `party ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
@@ -405,6 +428,331 @@ export async function cleanupExpiredTrash(
 
     await cleanupAccountTrash(now, report);
     await cleanupPartyTrash(now, report);
+    try {
+      await pruneExpiredDestructionRecords(now);
+    } catch (error) {
+      report.errors.push(
+        `destruction records: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      console.error('[dcs] чистка актов уничтожения не удалась:', error);
+    }
     return report;
   });
+}
+
+/* ─── DESTRUCTION ACTS AND JOURNAL ────────────────────────────────────────── */
+
+/**
+ * ─── LANDMARK: DESTRUCTION ACTS / JOURNAL ───────────────────────────────────
+ * Приказ Роскомнадзора № 179 (ч. 7 ст. 21 152-ФЗ) требует подтверждать
+ * уничтожение персональных данных актом и выгрузкой из журнала событий;
+ * акт и выгрузка хранятся три года с момента уничтожения (п. 8 приказа).
+ * Когда корзина действительно удаляет данные — истёк срок, пользователь
+ * очистил корзину или оператор выполнил `trash purge`, — пишем:
+ *   • `<data-dir>/destruction/acts/<actId>.json` — акт (0600);
+ *   • `<data-dir>/destruction/journal.jsonl` — append-only журнал событий
+ *     (одна строка на акт, 0600); он же служит выгрузкой для обработки.
+ *
+ * Акт намеренно минимален: идентификаторы субъекта и объекта (uid, id листа
+ * или стола), категории, причина, способ и дата. Логина, displayName, e-mail
+ * и содержимого листов/столов в нём нет — «лишних ПДн» не пишем. Реквизиты
+ * оператора и название ИСПДн берутся из `dcs.config.json` (`legal.operator`,
+ * `instance.publicName`); если они не заполнены, в акте остаются пустые
+ * значения — это принятый риск владельца, а не подмена. Электронная подпись
+ * не применяется: это внутренняя запись оператора, бумажную копию при
+ * необходимости подписывают вручную. Записи старше трёх лет удаляет
+ * `cleanupExpiredTrash` вместе с суточной уборкой.
+ */
+const DESTRUCTION_DIR_NAME = 'destruction';
+const DESTRUCTION_ACTS_DIR_NAME = 'acts';
+const DESTRUCTION_JOURNAL_NAME = 'journal.jsonl';
+/** п. 8 приказа № 179: акт и выгрузка из журнала хранятся три года. */
+const DESTRUCTION_ACT_RETENTION_DAYS = 3 * 365;
+const DESTRUCTION_ACT_RETENTION_MS =
+  DESTRUCTION_ACT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const DESTRUCTION_METHOD = 'file_delete';
+const DESTRUCTION_METHOD_TEXT =
+  'файловое удаление файлов и каталогов (unlink / rm -rf) в каталоге данных; ' +
+  'резервные копии перезаписываются при ротации (до 30 дней)';
+
+type DestructionTargetKind = 'account' | 'character' | 'party';
+type DestructionReason =
+  'retention_expired' | 'user_request' | 'operator_purge';
+
+interface DestructionOperator {
+  name: string;
+  postalAddress: string;
+  contactEmail: string;
+  registryNumber: string;
+}
+
+interface DestructionSubject {
+  kind: DestructionTargetKind;
+  uid: string | null;
+  objectId: string | null;
+}
+
+interface DestructionAct {
+  version: 1;
+  id: string;
+  destroyedAt: string;
+  retainUntil: string;
+  operator: DestructionOperator;
+  /** Обработка по поручению не ведётся: сервер на оборудовании оператора. */
+  processor: null;
+  informationSystem: string;
+  subject: DestructionSubject;
+  categories: string[];
+  method: string;
+  methodText: string;
+  reason: DestructionReason;
+  reasonText: string;
+  performedBy: 'system' | 'operator';
+  responsible: string | null;
+  signature: null;
+}
+
+interface DestructionJournalEntry {
+  event: 'destruction';
+  actId: string;
+  destroyedAt: string;
+  retainUntil: string;
+  subject: DestructionSubject;
+  categories: string[];
+  informationSystem: string;
+  reason: DestructionReason;
+  reasonText: string;
+}
+
+const DESTRUCTION_CATEGORIES: Readonly<
+  Record<DestructionTargetKind, readonly string[]>
+> = {
+  account: [
+    'учётная запись и вход: логин, отображаемое имя, хэши пароля и фразы восстановления, TOTP-секрет, резервные коды',
+    'листы персонажей, архив, корзина и история изменений',
+    'почтовый контакт (если был указан)',
+  ],
+  character: ['лист персонажа', 'история изменений листа'],
+  party: [
+    'параметры стола, участники и гранты',
+    'заметки мастера и раздатки',
+    'журнал сессий',
+    'векторные сцены',
+    'ссылка на экран стола',
+  ],
+};
+
+const DESTRUCTION_REASON_TEXT: Readonly<Record<DestructionReason, string>> = {
+  retention_expired: 'истёк срок хранения в корзине (14 дней)',
+  user_request: 'пользователь удалил запись из корзины досрочно',
+  operator_purge: 'оператор очистил корзину досрочно (trash purge)',
+};
+
+function destructionDir(): string {
+  return path.join(getDataDir(), DESTRUCTION_DIR_NAME);
+}
+
+function destructionActsDir(): string {
+  return path.join(destructionDir(), DESTRUCTION_ACTS_DIR_NAME);
+}
+
+function destructionJournalFile(): string {
+  return path.join(destructionDir(), DESTRUCTION_JOURNAL_NAME);
+}
+
+function destructionOperatorConfig(): {
+  operator: DestructionOperator;
+  informationSystem: string;
+} {
+  const config = getInstanceConfig();
+  const operator = config.legal.operator;
+  return {
+    operator: {
+      name: operator.name,
+      postalAddress: operator.postalAddress,
+      contactEmail: operator.contactEmail,
+      registryNumber: operator.registryNumber,
+    },
+    informationSystem:
+      config.instance.publicName.trim() || 'Digital Character Sheets',
+  };
+}
+
+function newDestructionActId(now: number): string {
+  const stamp = new Date(now).toISOString().replace(/[-:.]/gu, '');
+  return `act_${stamp}_${randomBytes(4).toString('hex')}`;
+}
+
+function destructionObjectId(
+  kind: DestructionTargetKind,
+  objectId: string | null,
+): string | null {
+  if (kind === 'character')
+    return objectId && isSafeId(objectId) ? objectId : null;
+  if (kind === 'party')
+    return objectId && isPartyId(objectId) ? objectId : null;
+  return null;
+}
+
+function destructionSubject(
+  kind: DestructionTargetKind,
+  uid: string | null,
+  objectId: string | null,
+): DestructionSubject {
+  return {
+    kind,
+    uid: isUid(uid) ? uid : null,
+    objectId: destructionObjectId(kind, objectId),
+  };
+}
+
+/**
+ * Записать акт об уничтожении и строку журнала. Вызывается только после
+ * фактического удаления данных; ошибку пробрасывает, чтобы вызывающий мог
+ * сообщить о ней (данные уже удалены — откатывать нечего).
+ */
+export async function recordDestruction(input: {
+  kind: DestructionTargetKind;
+  uid: string | null;
+  objectId: string | null;
+  reason: DestructionReason;
+  now?: number;
+  performedBy?: 'system' | 'operator';
+}): Promise<void> {
+  const now = input.now ?? Date.now();
+  const { operator, informationSystem } = destructionOperatorConfig();
+  const destroyedAt = new Date(now).toISOString();
+  const retainUntil = new Date(
+    now + DESTRUCTION_ACT_RETENTION_MS,
+  ).toISOString();
+  const act: DestructionAct = {
+    version: 1,
+    id: newDestructionActId(now),
+    destroyedAt,
+    retainUntil,
+    operator,
+    processor: null,
+    informationSystem,
+    subject: destructionSubject(input.kind, input.uid, input.objectId),
+    categories: [...DESTRUCTION_CATEGORIES[input.kind]],
+    method: DESTRUCTION_METHOD,
+    methodText: DESTRUCTION_METHOD_TEXT,
+    reason: input.reason,
+    reasonText: DESTRUCTION_REASON_TEXT[input.reason],
+    performedBy: input.performedBy ?? 'system',
+    responsible: operator.name.trim() ? operator.name : null,
+    signature: null,
+  };
+  const journalEntry: DestructionJournalEntry = {
+    event: 'destruction',
+    actId: act.id,
+    destroyedAt: act.destroyedAt,
+    retainUntil: act.retainUntil,
+    subject: act.subject,
+    categories: act.categories,
+    informationSystem: act.informationSystem,
+    reason: act.reason,
+    reasonText: act.reasonText,
+  };
+  const actsDir = destructionActsDir();
+  await fs.mkdir(actsDir, { recursive: true });
+  await writeJsonAtomic(path.join(actsDir, `${act.id}.json`), act, {
+    mode: 0o600,
+  });
+  await appendText(
+    destructionJournalFile(),
+    `${JSON.stringify(journalEntry)}\n`,
+    { mode: 0o600 },
+  );
+}
+
+async function recordCleanupDestruction(
+  report: TrashCleanupReport,
+  input: {
+    kind: DestructionTargetKind;
+    uid: string | null;
+    objectId: string | null;
+    now: number;
+  },
+): Promise<void> {
+  try {
+    await recordDestruction({
+      ...input,
+      reason: 'retention_expired',
+      performedBy: 'system',
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    report.errors.push(`destruction act: ${message}`);
+    console.error('[dcs] акт уничтожения не записан:', error);
+  }
+}
+
+function destructionRecordExpired(record: unknown, now: number): boolean {
+  if (!record || typeof record !== 'object') return false;
+  const candidate = record as { retainUntil?: unknown; destroyedAt?: unknown };
+  const retainUntil =
+    typeof candidate.retainUntil === 'string'
+      ? Date.parse(candidate.retainUntil)
+      : NaN;
+  if (Number.isFinite(retainUntil)) return retainUntil <= now;
+  const destroyedAt =
+    typeof candidate.destroyedAt === 'string'
+      ? Date.parse(candidate.destroyedAt)
+      : NaN;
+  return (
+    Number.isFinite(destroyedAt) &&
+    destroyedAt + DESTRUCTION_ACT_RETENTION_MS <= now
+  );
+}
+
+/**
+ * Удалить акты и строки журнала старше трёх лет. Битую или нечитаемую запись
+ * оставляем: доказательство важнее чистоты каталога. Журнал переписывается
+ * атомарно, чтобы читатель не увидел половину строки.
+ */
+async function pruneExpiredDestructionRecords(now: number): Promise<void> {
+  const actsDir = destructionActsDir();
+  const entries = await listDirectory(actsDir);
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const file = path.join(actsDir, entry.name);
+    try {
+      const raw = JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
+      if (destructionRecordExpired(raw, now)) await fs.unlink(file);
+    } catch {
+      // Битый/недоступный акт не удаляем.
+    }
+  }
+
+  const journalFile = destructionJournalFile();
+  let text: string;
+  try {
+    text = await fs.readFile(journalFile, 'utf8');
+  } catch {
+    return;
+  }
+  const kept: string[] = [];
+  let dropped = false;
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let expired = false;
+    try {
+      expired = destructionRecordExpired(JSON.parse(line), now);
+    } catch {
+      expired = false;
+    }
+    if (expired) {
+      dropped = true;
+      continue;
+    }
+    kept.push(line);
+  }
+  if (dropped) {
+    await writeTextAtomic(
+      journalFile,
+      kept.length > 0 ? `${kept.join('\n')}\n` : '',
+      { mode: 0o600 },
+    );
+  }
 }

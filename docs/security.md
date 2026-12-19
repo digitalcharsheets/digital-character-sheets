@@ -654,12 +654,20 @@ upgrade.
   `includeHistory` exposes those old values (bounded, sanitized and filtered by
   the link's content permissions) to anyone holding the link; it is off by
   default.
+- Destruction acts and the destruction journal (`<data-dir>/destruction/`) hold
+  the subject/object identifiers, data categories, reason and date of a
+  completed deletion — never logins, display names, e-mail addresses or
+  sheet/table content. They are written after a real trash purge or expiry,
+  kept for three years (Roskomnadzor order No. 179) and follow the same access
+  and backup rules as the rest of the data directory; the daily cleanup removes
+  records after three years. See
+  [deployment.md](deployment.md#retention-the-policy-promises).
 - Backups copy `<data-dir>` as a whole and are stored with the same care as
-  credentials. A backup contains `.session-secret` and `.totp-key` as well as
-  personal data, so keep it encrypted, off the host and out of shared folders;
-  the archive's `ops/dcs-backup.mjs` and the repository's
-  `scripts/dcs-backup.sh` copy the whole directory. See [lan.md](lan.md) for
-  the LAN backup procedure and the warnings.
+  credentials. A backup contains `.session-secret` and `.totp-key`, the
+  destruction acts/journal, and personal data, so keep it encrypted, off the
+  host and out of shared folders; the archive's `ops/dcs-backup.mjs` and the
+  repository's `scripts/dcs-backup.sh` copy the whole directory. See
+  [lan.md](lan.md) for the LAN backup procedure and the warnings.
 - Rotating `.session-secret` (or `DCS_SESSION_SECRET`) invalidates every
   outstanding cookie; see [deployment.md](deployment.md).
 
@@ -668,10 +676,10 @@ upgrade.
 The privacy policy and the terms describe only what the code really processes.
 Their structure lives in [`src/lib/legal/data-map.ts`](../src/lib/legal/data-map.ts):
 data categories (account, mail contact, sheets, tables/scenes/screen, request
-logs, rate-limit window, consent, sessions), recipients (table members, screen
-link holders, the operator) and retention periods (until deletion, 14-day trash,
-60-minute rate window, three-year consent fact, 14-day sessions, mail queue,
-backups). `tests/unit/legal-data-map.test.ts` checks every marker in the RU and
+logs, rate-limit window, consent, sessions, destruction act), recipients (table
+members, screen link holders, the operator) and retention periods (until
+deletion, 14-day trash, 60-minute rate window, three-year consent fact,
+three-year destruction act and journal, 14-day sessions, mail queue, backups). `tests/unit/legal-data-map.test.ts` checks every marker in the RU and
 EN text of both documents, and enforces the version rule: the current
 `PRIVACY_VERSION`/`TERMS_VERSION` must match the map, the full-text hash must
 match the recorded history entry, and two versions cannot share one hash — so a

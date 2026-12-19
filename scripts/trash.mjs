@@ -11,6 +11,8 @@
  *   node scripts/trash.mjs list-parties
  *   node scripts/trash.mjs restore-party <partyId|каталог>
  *   node scripts/trash.mjs purge [--all] [--yes]
+ *   node scripts/trash.mjs acts [--json]
+ *   node scripts/trash.mjs journal
  *
  * `restore-account` возвращает каталог в `users/<uid>`, убирает служебный
  * `meta.json` и удаляет производные индексы логинов/почты/резервов: они
@@ -22,11 +24,50 @@
  * получают доступ обратно без дополнительных действий; архивная метка
  * (`archivedAt`) остаётся как была. `purge` по-прежнему чистит только
  * аккаунты: тени столов приложение удаляет само по сроку.
+ *
+ * `purge` пишет акт об уничтожении и строку журнала в `<data-dir>/destruction/`;
+ * `acts` показывает акты, `journal` выгружает журнал (JSONL) для обработки.
+ * Акт и выгрузка хранятся три года с момента уничтожения (приказ Роскомнадзора
+ * № 179); старые записи удаляет суточная уборка приложения.
  */
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const RETENTION_DAYS = 14;
+/** п. 8 приказа Роскомнадзора № 179: акт и выгрузка из журнала — три года. */
+const ACT_RETENTION_DAYS = 3 * 365;
+const ACT_RETENTION_MS = ACT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DEFAULT_OPERATOR = {
+  name: '',
+  postalAddress: '',
+  contactEmail: 'ruslan@thfree.ru',
+  registryNumber: '',
+};
+const ACT_CATEGORIES = {
+  account: [
+    'учётная запись и вход: логин, отображаемое имя, хэши пароля и фразы восстановления, TOTP-секрет, резервные коды',
+    'листы персонажей, архив, корзина и история изменений',
+    'почтовый контакт (если был указан)',
+  ],
+  character: ['лист персонажа', 'история изменений листа'],
+  party: [
+    'параметры стола, участники и гранты',
+    'заметки мастера и раздатки',
+    'журнал сессий',
+    'векторные сцены',
+    'ссылка на экран стола',
+  ],
+};
+const ACT_REASON_TEXT = {
+  retention_expired: 'истёк срок хранения в корзине (14 дней)',
+  user_request: 'пользователь удалил запись из корзины досрочно',
+  operator_purge: 'оператор очистил корзину досрочно (trash purge)',
+};
+const ACT_METHOD_TEXT =
+  'файловое удаление файлов и каталогов (unlink / rm -rf) в каталоге данных; ' +
+  'резервные копии перезаписываются при ротации (до 30 дней)';
 
 /**
  * Формат id стола продублирован из `src/lib/parties/ids.ts`: скрипт
@@ -145,6 +186,177 @@ function listParties() {
   return items.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Рекурсивное слияние объектов: повторяет порядок конфига приложения. */
+function mergeConfig(base, patch) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return base;
+  const result =
+    base && typeof base === 'object' && !Array.isArray(base) ? { ...base } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    const current = result[key];
+    result[key] =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? mergeConfig(
+            current && typeof current === 'object' && !Array.isArray(current)
+              ? current
+              : {},
+            value,
+          )
+        : value;
+  }
+  return result;
+}
+
+/**
+ * Реквизиты оператора и название ИСПДн для акта. Читаем тот же конфиг, что и
+ * приложение (`DCS_CONFIG_PATH` или `dcs.config.json`, затем `DCS_CONFIG`), но
+ * молча падаем на умолчания: операторский скрипт не должен отказываться
+ * удалять данные из-за нечитаемого конфига.
+ */
+function operatorConfig() {
+  let raw = {};
+  const file =
+    process.env.DCS_CONFIG_PATH?.trim() ||
+    path.join(process.cwd(), 'dcs.config.json');
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    raw = {};
+  }
+  const inline = process.env.DCS_CONFIG?.trim();
+  if (inline) {
+    try {
+      raw = mergeConfig(raw, JSON.parse(inline));
+    } catch {
+      // Некорректный inline-конфиг приложение всё равно не примет на старте.
+    }
+  }
+  const instance =
+    raw && typeof raw.instance === 'object' && raw.instance ? raw.instance : {};
+  const legal =
+    raw && typeof raw.legal === 'object' && raw.legal ? raw.legal : {};
+  const operator =
+    legal.operator && typeof legal.operator === 'object' ? legal.operator : {};
+  const pick = (value, fallback) =>
+    typeof value === 'string' ? value : fallback;
+  return {
+    informationSystem:
+      pick(instance.publicName, 'Digital Character Sheets').trim() ||
+      'Digital Character Sheets',
+    operator: {
+      name: pick(operator.name, DEFAULT_OPERATOR.name),
+      postalAddress: pick(
+        operator.postalAddress,
+        DEFAULT_OPERATOR.postalAddress,
+      ),
+      contactEmail: pick(operator.contactEmail, DEFAULT_OPERATOR.contactEmail),
+      registryNumber: pick(
+        operator.registryNumber,
+        DEFAULT_OPERATOR.registryNumber,
+      ),
+    },
+  };
+}
+
+/** Акт об уничтожении в формате `src/lib/trash.ts` (приказ № 179). */
+function buildAct({ kind, uid, objectId, reason, now, performedBy }) {
+  const config = operatorConfig();
+  const destroyedAt = new Date(now).toISOString();
+  return {
+    version: 1,
+    id: `act_${destroyedAt.replace(/[-:.]/g, '')}_${randomBytes(4).toString('hex')}`,
+    destroyedAt,
+    retainUntil: new Date(now + ACT_RETENTION_MS).toISOString(),
+    operator: config.operator,
+    processor: null,
+    informationSystem: config.informationSystem,
+    subject: {
+      kind,
+      uid: typeof uid === 'string' && UID_RE.test(uid) ? uid : null,
+      objectId: typeof objectId === 'string' && objectId ? objectId : null,
+    },
+    categories: [...ACT_CATEGORIES[kind]],
+    method: 'file_delete',
+    methodText: ACT_METHOD_TEXT,
+    reason,
+    reasonText: ACT_REASON_TEXT[reason],
+    performedBy,
+    responsible: config.operator.name.trim() ? config.operator.name : null,
+    signature: null,
+  };
+}
+
+function writeAct(act) {
+  const root = path.join(dataDir(), 'destruction');
+  fs.mkdirSync(path.join(root, 'acts'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, 'acts', `${act.id}.json`),
+    `${JSON.stringify(act, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  const entry = {
+    event: 'destruction',
+    actId: act.id,
+    destroyedAt: act.destroyedAt,
+    retainUntil: act.retainUntil,
+    subject: act.subject,
+    categories: act.categories,
+    informationSystem: act.informationSystem,
+    reason: act.reason,
+    reasonText: act.reasonText,
+  };
+  fs.appendFileSync(
+    path.join(root, 'journal.jsonl'),
+    `${JSON.stringify(entry)}\n`,
+    { mode: 0o600 },
+  );
+}
+
+function listActs() {
+  const dir = path.join(dataDir(), 'destruction', 'acts');
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const acts = [];
+  for (const name of names.filter((entry) => entry.endsWith('.json')).sort()) {
+    const act = readJson(path.join(dir, name));
+    if (act && typeof act === 'object') acts.push(act);
+  }
+  return acts;
+}
+
+function cmdActs(asJson) {
+  const acts = listActs();
+  if (asJson) {
+    console.log(JSON.stringify(acts, null, 2));
+    return;
+  }
+  if (acts.length === 0) {
+    console.log('Актов об уничтожении нет.');
+    return;
+  }
+  for (const act of acts) {
+    const subject = act.subject ?? {};
+    console.log(
+      `${act.id}  ${act.destroyedAt ?? '?'}  ${subject.kind ?? '?'}` +
+        `  uid=${subject.uid ?? '-'}  object=${subject.objectId ?? '-'}` +
+        `  reason=${act.reason ?? '?'}`,
+    );
+  }
+}
+
+/** Выгрузка журнала уничтожения: JSONL как есть, для автоматизированной обработки. */
+function cmdJournal() {
+  const file = path.join(dataDir(), 'destruction', 'journal.jsonl');
+  try {
+    process.stdout.write(fs.readFileSync(file, 'utf8'));
+  } catch {
+    // Журнала ещё нет — пустая выгрузка.
+  }
+}
+
 function usage() {
   console.log(`Использование:
   node scripts/trash.mjs list
@@ -152,12 +364,17 @@ function usage() {
   node scripts/trash.mjs list-parties
   node scripts/trash.mjs restore-party <partyId|каталог>
   node scripts/trash.mjs purge [--all] [--yes]
+  node scripts/trash.mjs acts [--json]
+  node scripts/trash.mjs journal
 
 DCS_DATA_DIR — каталог данных (по умолчанию ./data).
 Срок хранения теневой копии — ${RETENTION_DAYS} дней; purge без --all удаляет
 только просроченные записи аккаунтов. Тени столов чистятся приложением по
 сроку; restore-party возвращает стол в parties/<partyId>, не перезаписывая
-существующий.`);
+существующий.
+purge пишет акт об уничтожении и строку журнала в <data-dir>/destruction/;
+acts показывает акты, journal выгружает журнал (JSONL). Акт и выгрузка
+хранятся ${ACT_RETENTION_DAYS} дней (три года, приказ Роскомнадзора № 179).`);
 }
 
 function cmdList() {
@@ -317,10 +534,29 @@ function cmdPurge(all, yes) {
     process.exitCode = 2;
     return;
   }
+  let failed = 0;
   for (const item of items) {
     fs.rmSync(item.dir, { recursive: true, force: true });
-    console.log(`Удалено: ${item.name}`);
+    try {
+      const reason = item.expired ? 'retention_expired' : 'operator_purge';
+      const act = buildAct({
+        kind: 'account',
+        uid: item.uid,
+        objectId: item.uid ? null : item.name,
+        reason,
+        now: Date.now(),
+        performedBy: 'operator',
+      });
+      writeAct(act);
+      console.log(`Удалено: ${item.name} (акт ${act.id})`);
+    } catch (error) {
+      failed += 1;
+      console.error(
+        `Удалено: ${item.name}, но акт не записан: ${error?.message ?? error}`,
+      );
+    }
   }
+  if (failed > 0) process.exitCode = 1;
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -339,6 +575,12 @@ switch (command) {
     break;
   case 'purge':
     cmdPurge(args.includes('--all'), args.includes('--yes'));
+    break;
+  case 'acts':
+    cmdActs(args.includes('--json'));
+    break;
+  case 'journal':
+    cmdJournal();
     break;
   case undefined:
   case '-h':

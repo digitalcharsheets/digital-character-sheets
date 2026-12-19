@@ -13,6 +13,7 @@ import { isPartyId } from '@/lib/storage/shared';
 import {
   isTrashExpired,
   parseTrashMeta,
+  recordDestruction,
   TRASH_RETENTION_DAYS,
 } from '@/lib/trash';
 
@@ -249,9 +250,31 @@ export async function purgeTrashedParty(
     );
     for (const candidate of candidates) {
       await fs.rm(candidate.dir, { recursive: true, force: true });
+      await recordPartyDestruction(actorUid, candidate.entry.partyId);
     }
     return candidates.length > 0;
   });
+}
+
+/** Акт об уничтожении тени стола; ошибка не отменяет уже состоявшееся удаление. */
+async function recordPartyDestruction(
+  actorUid: string,
+  partyId: string,
+): Promise<void> {
+  try {
+    await recordDestruction({
+      kind: 'party',
+      uid: actorUid,
+      objectId: partyId,
+      reason: 'user_request',
+      performedBy: 'system',
+    });
+  } catch (error) {
+    console.error(
+      `Failed to record destruction act for party ${partyId}:`,
+      error,
+    );
+  }
 }
 
 /**
@@ -265,6 +288,7 @@ export async function purgeTrashedParties(actorUid: string): Promise<number> {
     for (const candidate of candidates) {
       await fs.rm(candidate.dir, { recursive: true, force: true });
       removed += 1;
+      await recordPartyDestruction(actorUid, candidate.entry.partyId);
     }
     return removed;
   });

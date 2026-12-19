@@ -153,6 +153,16 @@ export const LEGAL_DATA_CATEGORIES: readonly LegalDataCategory[] = [
     termsNote:
       'Сессии — техническая категория политики; условия описывают вход и аккаунт.',
   },
+  {
+    id: 'destructionAct',
+    title: 'Акт об уничтожении',
+    policy: {
+      ru: ['Акт об уничтожении', 'идентификатор аккаунта', 'категории'],
+      en: ['Destruction act', 'account id', 'categories'],
+    },
+    termsNote:
+      'Акт подтверждает уничтожение данных по приказу РКН № 179; условия его не регулируют.',
+  },
 ];
 
 export const LEGAL_RECIPIENTS: readonly LegalRecipient[] = [
@@ -233,17 +243,29 @@ export const LEGAL_RETENTION: readonly LegalRetention[] = [
     title: 'Резервные копии',
     policy: { ru: ['Резервные копии', '30 дней'], en: ['Backups', '30 days'] },
   },
+  {
+    id: 'act3y',
+    title: 'Акт и журнал уничтожения — три года',
+    policy: {
+      ru: ['акт об уничтожении', 'журнала уничтожения', 'три года'],
+      en: ['destruction act', 'destruction journal', 'three years'],
+    },
+  },
 ];
 
 export const LEGAL_VERSION_RULES: Readonly<
   Record<'privacy' | 'terms', LegalVersionRule>
 > = {
   privacy: {
-    current: '2026-12-12',
+    current: '2026-12-20',
     history: [
       {
         version: '2026-12-12',
         hash: '6f94dd081197b9227a495888fd9e7575883419a76e272f48e7466216d02e1132',
+      },
+      {
+        version: '2026-12-20',
+        hash: '3f2dc7d2c5204f0c7e29d6d7daf591734b4ed90d1dff2161707cecd5ea3b1365',
       },
     ],
   },

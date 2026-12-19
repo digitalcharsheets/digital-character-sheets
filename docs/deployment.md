@@ -346,6 +346,15 @@ loopback bind and overwritten `X-Forwarded-For` as required by
   and once a day from `src/instrumentation-node.ts` (the Node-only part of
   `src/instrumentation.ts`); no external cron is required.
   If you restart rarely, that daily timer is what keeps the promise.
+- **Destruction acts and journal** — three years from the moment of destruction
+  (Roskomnadzor order No. 179). After a real removal from the trash — expiry,
+  a user's «delete forever» or `node scripts/trash.mjs purge` — the app writes
+  `<data-dir>/destruction/acts/<id>.json` and appends one line to
+  `<data-dir>/destruction/journal.jsonl`; the same daily sweep deletes records
+  older than three years. `node scripts/trash.mjs acts` lists the acts and
+  `node scripts/trash.mjs journal` exports the journal as JSONL. Backups copy
+  the whole data directory, so the 30-day backup cap applies to this directory
+  as well.
 - **Web server access logs** — up to 14 days. Set `logrotate` for the nginx
   access log accordingly, e.g. `daily` + `rotate 14` with `compress`; do the same
   for the journald retention you actually rely on (`SystemMaxUse`/`MaxRetentionSec`).
@@ -448,8 +457,8 @@ operator's processing. If the instance replaces the built-in policy with its own
 text, that text must name these categories, the recipients (table members by
 grant, anyone holding the screen link, the operator) and the retention periods,
 and its version must change — a changed text without a new version breaks the
-consent log. `PRIVACY_VERSION` 2026-12-12 / `TERMS_VERSION` 2026-12-12 ship with
-0.43.
+consent log. The current editions are `PRIVACY_VERSION` 2026-12-20 and
+`TERMS_VERSION` 2026-12-12 (`src/lib/legal/*-version.json`).
 
 Runtime switches that an administrator flips on a live site (registration,
 sign-in for staff only, maintenance) live in `<data-dir>/site-settings.json`

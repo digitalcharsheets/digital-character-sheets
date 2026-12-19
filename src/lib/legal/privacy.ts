@@ -228,6 +228,10 @@ ${mailRowEn(ctx)}- **Your sheets.** Character sheets, notes, change history, gue
 - **Proof that you accepted this policy.** Account id, date, policy version.
   Basis: art. 6(1)(7). Retention: while the account exists, then the bare fact
   for three years (see “How long we keep it”).
+- **Destruction act.** Account id, categories of destroyed data, the reason
+  and the date of destruction. Basis: art. 6(1)(7), confirmation of
+  destruction under Roskomnadzor order No. 179. Retention: three years from
+  the date of destruction (see “How long we keep it”).
 - **Sessions.** Session cookie and session records. Basis: art. 6(1)(5).
   Retention: 14 days or until you sign out.
 
@@ -273,7 +277,9 @@ ${mailRetentionEn(ctx)}- IP address and login in the rate-limit window — up to
   protection against attacks);
 - the record that you accepted this policy — while the account exists. After
   you delete the account only the fact remains (account id, date, version) for
-  three years, in case a dispute needs it; then it is deleted.
+  three years, in case a dispute needs it; then it is deleted;
+- the destruction act and the destruction journal export — three years from
+  the date of destruction (Roskomnadzor order No. 179); then they are deleted.
 
 When a retention period ends, the data is deleted from the server.
 
@@ -437,6 +443,10 @@ ${mailRowRu(ctx)}- **Ваши листы.** Листы персонажей, з�
 - **Доказательство того, что вы приняли эту политику.** Идентификатор аккаунта,
   дата и версия политики. Основание: п. 7 ч. 1 ст. 6. Срок: пока существует
   аккаунт, затем три года хранится только сам факт (см. «Сколько храним»).
+- **Акт об уничтожении.** Идентификатор аккаунта, категории уничтоженных данных,
+  причина и дата уничтожения. Основание: п. 7 ч. 1 ст. 6, подтверждение
+  уничтожения по приказу Роскомнадзора № 179. Срок: три года с момента
+  уничтожения (см. «Сколько храним»).
 - **Сессии.** Cookie сессии и записи сессий. Основание: п. 5 ч. 1 ст. 6. Срок:
   14 дней или до выхода.
 
@@ -481,7 +491,9 @@ ${mailRetentionRu(ctx)}
 - IP-адрес в журналах веб-сервера — до 14 дней (диагностика и защита от атак);
 - запись о том, что вы приняли политику, — пока существует аккаунт. После
   удаления аккаунта остаётся только сам факт (идентификатор, дата, версия) на
-  три года — на случай спора; затем он удаляется.
+  три года — на случай спора; затем он удаляется;
+- акт об уничтожении и выгрузка из журнала уничтожения — три года с момента
+  уничтожения (приказ Роскомнадзора № 179); затем удаляются.
 
 Когда срок заканчивается, данные удаляются с сервера.
 
