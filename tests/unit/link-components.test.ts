@@ -110,7 +110,7 @@ const PARTY: PartyView = {
   id: 'party-1',
   name: 'Test Table',
   description: '',
-  systemId: 'dh2',
+  systemId: 'test-system',
   role: 'gm',
   createdAt: '2026-12-19T00:00:00.000Z',
   updatedAt: '2026-12-19T00:00:00.000Z',
