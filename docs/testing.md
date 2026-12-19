@@ -1807,12 +1807,15 @@ workflow, `.github/workflows/portable.yml`.
 ### CI matrix
 
 - **`build`** (`ubuntu-latest`): checkout, Node from `.nvmrc`, `npm ci`,
-  `npm run release -- --kits`, `sha256sum -c dist/SHA256SUMS`, then upload of
-  the `portable-kits` artifact with the three kit archives
+  `npm run release -- --kits`, `sha256sum -c dist/SHA256SUMS`, then
+  `node scripts/l2/build-windows-sfx.mjs` (builds `dcs-<version>-win-x64-sfx.exe`
+  from the win-x64 kit; `7z`/`p7zip-full` is installed if missing), then upload
+  of the `portable-kits` artifact with the three kit archives
   (`dcs-<version>-win-x64.zip`, `dcs-<version>-mac-arm64.zip`,
   `dcs-<version>-linux-x64.tar.gz`), the L0 archives
-  (`dcs-<version>-node.tar.gz`, `dcs-<version>-node.zip`), `SHA256SUMS` and
-  `SHA256SUMS.sig` when the build produced one. The portable workflow does
+  (`dcs-<version>-node.tar.gz`, `dcs-<version>-node.zip`), the Windows SFX
+  (`dcs-<version>-win-x64-sfx.exe`), `SHA256SUMS` and `SHA256SUMS.sig` when the
+  build produced one. The portable workflow does
   not configure the signing secret, so its `SHA256SUMS` is unsigned; the
   signed path is the tag release in `release.yml`. The runtime cache lives in
   `.cache/runtime` and is restored by `actions/cache` keyed on

@@ -29,7 +29,8 @@ builds the app and writes a self-contained archive to `dist/`:
 
 - `dcs-<version>-node.tar.gz`
 - `dcs-<version>-node.zip`
-- `SHA256SUMS` (the two L0 files; all five artifacts with `--kits`)
+- `SHA256SUMS` (the two L0 files; with `--kits` — two L0 + three kits; with
+  `--kits --sfx` — plus the Windows SFX)
 - `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
 
 With `--kits` (`npm run release -- --kits` or `node scripts/release.mjs
@@ -48,14 +49,27 @@ combined file. Intel Macs are the second wave: `dcs-<version>-mac-x64.zip` is
 not built by this release. The runtime is downloaded from nodejs.org into
 `.cache/runtime` (or `RUNTIME_CACHE`) and checked against the pinned SHA-256;
 packaging a kit needs `python3` (or `zip`) and `tar` on the build host, not
-on the user's machine. For a stable tag the release workflow attaches the Node
-archive, the three kits and `SHA256SUMS`/`SHA256SUMS.sig` to the GitHub
-Release; a pre-release tag (`vX.Y.Z-rc.N`) is published as a GitHub
+on the user's machine.
+
+`--sfx` (Windows L2, 0.57.0+; requires `--kits`) additionally builds
+`dcs-<version>-win-x64-sfx.exe` from the win-x64 kit: a 7zSD self-extracting
+installer that copies the app to `%LOCALAPPDATA%\DigitalCharsheets\app` and
+runs the launcher; its data stays in `%LOCALAPPDATA%\DigitalCharsheets\data`.
+The build host needs `7z`/`7za` (`DCS_7ZA` overrides the path). The `.exe` is
+included in `SHA256SUMS`/`SHA256SUMS.sig` and is not Authenticode-signed
+(Windows SmartScreen asks once). The stable release workflow passes `--sfx`
+only for 0.57.0 and later; 0.56.x stable releases keep the seven base assets.
+Pre-release tags still build nothing and publish source archives only.
+
+For a stable tag the release workflow attaches the Node archive, the three
+kits, the Windows SFX (0.57.0+), and `SHA256SUMS`/`SHA256SUMS.sig` to the
+GitHub Release; a pre-release tag (`vX.Y.Z-rc.N`) is published as a GitHub
 pre-release with the source archives only, without building or signing. Without
 `--kits` the output is the Node pair only, as before. Unpacking, starting and
-updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the CI matrix
-that runs each kit on its own OS is in
-[testing.md](testing.md#portable-kits-ci-and-kit-smoke).
+updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the Windows
+single-file SFX is in
+[lan.md](lan.md#windows-single-file-sfx-l2-0570); the CI matrix that runs each
+kit on its own OS is in [testing.md](testing.md#portable-kits-ci-and-kit-smoke).
 
 The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
 `node_modules`, `.next/server`, `.next/static`, `public/`,

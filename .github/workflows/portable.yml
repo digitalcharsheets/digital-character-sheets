@@ -59,6 +59,15 @@ jobs:
         working-directory: dist
         run: sha256sum -c SHA256SUMS
 
+      # L2 Windows SFX собирается из комплекта win-x64 и проверяется на этапе
+      # сборки; реальный запуск .exe — отдельная Windows-проверка.
+      - name: Build L2 Windows SFX
+        run: |
+          if ! command -v 7z >/dev/null && ! command -v 7za >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y p7zip-full
+          fi
+          node scripts/l2/build-windows-sfx.mjs
+
       # .sig появится, только если сборка подписана; в portable-контуре ключа
       # нет, подпись делает release.yml по тегу.
       - name: Upload portable kits
@@ -71,6 +80,7 @@ jobs:
             dist/dcs-*-linux-x64.tar.gz
             dist/dcs-*-node.tar.gz
             dist/dcs-*-node.zip
+            dist/dcs-*-win-x64-sfx.exe
             dist/SHA256SUMS
             dist/SHA256SUMS.sig
           if-no-files-found: error

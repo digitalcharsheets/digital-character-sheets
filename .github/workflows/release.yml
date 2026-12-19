@@ -91,9 +91,18 @@ jobs:
           key="$RUNNER_TEMP/release-signing-key"
           printf '%s' "$DCS_RELEASE_SIGNING_KEY" | tr -d '\r' > "$key"
           chmod 600 "$key"
+          # L2 Windows SFX входит в stable 0.57.0+; для 0.56.x его нет.
+          version="${TAG#v}"
+          sfx_flag=""
+          case "$version" in
+            0.57.*|0.58.*|0.59.*|0.6[0-9].*|0.[7-9][0-9].*|1.*) sfx_flag="--sfx" ;;
+          esac
+          if [ -n "$sfx_flag" ] && ! command -v 7z >/dev/null && ! command -v 7za >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y p7zip-full
+          fi
           DCS_RELEASE_SIGNING_KEY="$key" \
           DCS_RELEASE_SIGNER="$signer" \
-            node scripts/release.mjs --kits
+            node scripts/release.mjs --kits $sfx_flag
 
       - name: Build release notes
         run: |
@@ -128,9 +137,11 @@ jobs:
             dist/dcs-*-linux-x64.tar.gz
             dist/dcs-*-node.tar.gz
             dist/dcs-*-node.zip
-            dist/SHA256SUMS
-            dist/SHA256SUMS.sig
           )
+          if compgen -G 'dist/dcs-*-win-x64-sfx.exe' >/dev/null; then
+            assets+=(dist/dcs-*-win-x64-sfx.exe)
+          fi
+          assets+=(dist/SHA256SUMS dist/SHA256SUMS.sig)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
             gh release edit "$TAG" \

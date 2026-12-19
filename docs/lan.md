@@ -806,6 +806,29 @@ old one. Data and config stay outside the application folder (unless you chose
    If the baseline was converted, restore the backup taken in step 1 first.
    Keep the old folder until the new one has been checked.
 
+### Windows single-file SFX (L2, 0.57.0+)
+
+Windows x64 also has a **single-file** L2 installer:
+`dcs-<version>-win-x64-sfx.exe` (built from the win-x64 kit, see
+[deployment.md](deployment.md#release-archive)). It is an unsigned 7zSD
+installer:
+
+1. Download the `.exe` and verify it against `SHA256SUMS` (and
+   `SHA256SUMS.sig` when shipped), as for any other release file.
+2. Double-click it. Windows SmartScreen asks once (**More info → Run anyway**);
+   the installer copies the app to `%LOCALAPPDATA%\DigitalCharsheets\app` and
+   starts the launcher. No admin rights are needed.
+3. The launcher stores data in `%LOCALAPPDATA%\DigitalCharsheets\data` and
+   opens the browser at the LAN address. The first-administrator password is in
+   `<data-dir>\.initial-admin.txt`; delete it after changing the password.
+
+**Update:** close the running app, download the new `.exe`, verify it and run
+it; the app folder is replaced while `data/` stays. **Remove:** stop the app
+and delete `%LOCALAPPDATA%\DigitalCharsheets\app`; delete
+`%LOCALAPPDATA%\DigitalCharsheets\data` only if you also want to remove the
+data (keep a backup first). The single-file installer is Windows-only; macOS
+and Linux L2 are later, and the L1 kits remain the other platforms' path.
+
 ### Size, permissions and OS prompts
 
 - **Size:** the Node archive (L0) is about 19–21 MiB. A kit adds the pinned

@@ -18,9 +18,11 @@
  *
  * Запуск: `node scripts/release.mjs` (сборка) или
  * `node scripts/release.mjs --skip-build` (готовый `.next`).
- * `--kits` — дополнительно собрать L1-комплекты; `--runtime-cache DIR` —
- * каталог кэша Node.js. Требуется Node.js >= 22.12; для zip — `zip` или
- * Python 3; для комплектов — ещё `tar` и (для zip) `python3`/`zip`.
+ * `--kits` — дополнительно собрать L1-комплекты; `--sfx` — дополнительно
+ * собрать L2 Windows x64 SFX из комплекта win-x64 (`scripts/l2/`, нужен
+ * `7z`/`7za` или `DCS_7ZA`); `--runtime-cache DIR` — каталог кэша Node.js.
+ * Требуется Node.js >= 22.12; для zip — `zip` или Python 3; для комплектов —
+ * ещё `tar` и (для zip) `python3`/`zip`.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -36,6 +38,7 @@ import {
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buildWindowsSfx } from './l2/build-windows-sfx.mjs';
 import {
   ARCHIVE_COPIED_FILES,
   ARCHIVE_GENERATED_DOCS,
@@ -64,6 +67,7 @@ const distDir = join(root, 'dist');
 const stageDir = join(distDir, folder);
 const skipBuild = process.argv.includes('--skip-build');
 const withKits = process.argv.includes('--kits');
+const withSfx = process.argv.includes('--sfx');
 
 function fail(message) {
   console.error(`release: ${message}`);
@@ -93,6 +97,9 @@ function optionValue(flag) {
 }
 
 const runtimeCacheArg = optionValue('--runtime-cache');
+if (withSfx && !withKits) {
+  fail('--sfx требует --kits: SFX собирается из L1-комплекта win-x64');
+}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options });
@@ -533,8 +540,8 @@ if (zip.error?.code === 'ENOENT') {
   выключен — сюда не заходим, L0-артефакты и SHA256SUMS прежние.
 */
 const artifactPaths = [tarPath, zipPath];
+let kitReport;
 if (withKits) {
-  let kitReport;
   try {
     kitReport = await buildKits({
       root,
@@ -555,6 +562,36 @@ if (withKits) {
   for (const archive of kitReport.archives) artifactPaths.push(archive.path);
   console.log(
     `release: L1-комплекты — ${kitReport.archives.map((item) => item.file).join(', ')}`,
+  );
+}
+
+/*
+  L2 Windows x64 SFX: один .exe из комплекта win-x64. Собирается до SHA256SUMS,
+  чтобы попасть в общую контрольную сумму и подпись stable-релиза. Для 0.56.x
+  флаг не передаётся (L2 выходит в 0.57.0).
+*/
+if (withSfx) {
+  const winKit = kitReport?.kits?.find((kit) => kit.target === 'win-x64');
+  if (!winKit) {
+    fail('L2 SFX: в отчёте L1-комплектов нет win-x64');
+  }
+  let sfxReport;
+  try {
+    sfxReport = buildWindowsSfx({
+      root,
+      kitDir: winKit.dir,
+      outPath: join(distDir, `${folder}-win-x64-sfx.exe`),
+      version,
+      log: (message) => console.log(`release: ${message}`),
+    });
+  } catch (error) {
+    fail(
+      `L2 Windows SFX не собран: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  artifactPaths.push(sfxReport.path);
+  console.log(
+    `release: L2 Windows SFX — ${basename(sfxReport.path)} (${(sfxReport.size / 1024 / 1024).toFixed(1)} MiB, SHA-256 ${sfxReport.sha256})`,
   );
 }
 
