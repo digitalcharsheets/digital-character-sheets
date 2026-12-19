@@ -296,7 +296,8 @@ of silently falling back to a default. Start from
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
 | `DCS_CONFIG_PATH` | `./dcs.config.json` | Path to the instance config file (see below). |
 | `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward; not for secrets, the value is visible in the environment. |
-| `DCS_PUBLIC_URL` | unset | Fallback canonical https URL for links in mail when `instance.publicUrl` is empty. Without either value the mail channel is unavailable. |
+| `DCS_PUBLIC_URL` | unset | Fallback canonical https URL for links in mail when `instance.publicUrl` is empty; also the public origin for invite/display/share links in public HTTPS. Without either value the mail channel is unavailable. |
+| `DCS_CONNECT_URL` | unset | Comma/space-separated LAN address(es) overriding the addresses computed from `os.networkInterfaces()` for `/connect` and the LAN/private link origin. Ignored for `/connect` gating; in public HTTPS links use `instance.publicUrl`/`DCS_PUBLIC_URL` or the request host. |
 | `UV_THREADPOOL_SIZE` | `4` (Node default) | libuv pool for async fs and scrypt. `8`–`16` measured better under load (`8` gave 71 rps on login-storm vs 66.8 at the default); set it in the service unit. |
 | `PORT` | `3000` | HTTP port. |
 

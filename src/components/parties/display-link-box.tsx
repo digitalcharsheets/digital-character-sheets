@@ -16,9 +16,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { usePartyPolling } from '@/hooks/use-party-polling';
 import { useToast } from '@/hooks/use-toast';
+import { buildDisplayLink } from '@/lib/links/origin';
 import type { DisplayLinkState } from '@/lib/parties/shared';
 
 /**
@@ -65,6 +67,8 @@ export function DisplayLinkBox({
 }) {
   const { t, language } = useTranslation();
   const { toast } = useToast();
+  const instance = useInstanceConfig();
+  const linkOrigin = instance.links.origin;
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingAction>(null);
 
@@ -134,7 +138,7 @@ export function DisplayLinkBox({
 
   const copy = async () => {
     if (!status?.path) return;
-    const url = `${window.location.origin}${status.path}`;
+    const url = buildDisplayLink(linkOrigin, status.path);
     try {
       await navigator.clipboard.writeText(url);
       toast({ title: t('scenes.screenCopied') });
@@ -164,10 +168,7 @@ export function DisplayLinkBox({
           ? t('scenes.screenBlocked')
           : t('scenes.screenIdleHint');
 
-  const url =
-    status?.path && typeof window !== 'undefined'
-      ? `${window.location.origin}${status.path}`
-      : (status?.path ?? '');
+  const url = status?.path ? buildDisplayLink(linkOrigin, status.path) : '';
   const expiry = status?.expiresAt
     ? new Date(status.expiresAt).toLocaleDateString(
         language === 'ru' ? 'ru-RU' : 'en-US',
@@ -233,7 +234,7 @@ export function DisplayLinkBox({
             </Button>
             <Button type="button" size="icon-sm" variant="ghost" asChild>
               <a
-                href={status!.path}
+                href={url}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t('scenes.screenOpen')}

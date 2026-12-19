@@ -33,7 +33,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
+import { buildShareLink } from '@/lib/links/origin';
 import { sharePath } from '@/lib/routes';
 import {
   DEFAULT_SHARE_PERMISSIONS,
@@ -127,6 +129,7 @@ export function ShareDialog({
   onBeforeCreate,
 }: ShareDialogProps) {
   const { t, language } = useTranslation();
+  const instance = useInstanceConfig();
   const [status, setStatus] = useState<ShareStatusResponse | null>(null);
   const [created, setCreated] = useState<
     (ShareCreatedResponse & { url: string }) | null
@@ -264,10 +267,7 @@ export function ShareDialog({
         permissions: createdPermissions,
         url: '',
       };
-      result.url =
-        typeof window === 'undefined'
-          ? result.path
-          : `${window.location.origin}${result.path}`;
+      result.url = buildShareLink(instance.links.origin, result.path);
       setCreated(result);
       setPermissions({ ...createdPermissions });
       setSavedPermissions({ ...createdPermissions });

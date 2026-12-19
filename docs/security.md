@@ -397,11 +397,14 @@ it.
   receives; there is no host allowlist in this release. Do not publish a public
   DNS A record for the LAN address and do not use random public hostnames; open
   the app by its LAN IP. A host allowlist is a separate decision.
-- **Invite, display and share links use `window.location.origin`.** Invite
-  links (and the invite QR), display links and share links are built in the
-  browser; opening the admin panel by `localhost` produces links phones cannot
-  open. Open the admin panel and tables by the LAN IP, and reissue links after
-  a DHCP address change.
+- **Invite, display and share links use a server-provided origin.** In
+  LAN/private mode the origin is `DCS_CONNECT_URL`, the serving address, or the
+  first LAN address when the admin tab is on `localhost`; in public HTTPS it is
+  `instance.publicUrl`/`DCS_PUBLIC_URL` or the request host. A wrong
+  `DCS_CONNECT_URL`/`publicUrl`, a multi-interface host or a changed DHCP
+  address can still put the wrong host into a link; set `DCS_CONNECT_URL` to
+  pin the address phones should use, open the admin panel by the LAN IP, and
+  reissue links after a DHCP change.
 - **Mail is unavailable with an empty `publicUrl`.** Mail requires an HTTPS
   canonical URL (`instance.publicUrl` or `DCS_PUBLIC_URL`); the private preset
   keeps `mail.enabled=false` and `publicUrl` empty, so email verification,

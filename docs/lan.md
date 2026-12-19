@@ -243,23 +243,30 @@ If the address does change:
 
 ## Connect players
 
-The public page `/connect` shows the LAN address(es) of this server, a QR code
-that points to the LAN address (not to `localhost`), a plain text link next to
-it and three steps for players. Open it from the "Local network access" card
+The LAN/private page `/connect` shows the LAN address(es) of this server, a QR
+code that points to the LAN address (not to `localhost`), a plain text link next
+to it and three steps for players. Open it from the "Local network access" card
 in `/admin` (shown in LAN mode or with the private preset), from the launcher
 (`--open-connect`), or directly at `http://<ip>:<port>/connect`. The page is
-not gated by login: it contains only RFC1918/link-local addresses, no secrets,
-and is marked `noindex`/`no-store`. If the laptop has several interfaces, the
-page lists every private IPv4 address and explains how to pick the right one;
-`169.254.*` is shown last as a fallback. In a non-standard network (NAT, a
-different port seen by phones, or a test stand) the operator can set
-`DCS_CONNECT_URL=http://<visible-host>:<port>` (comma/space-separated for
-several addresses); it overrides the addresses computed from the interfaces.
+available only in LAN mode (`DCS_LAN=1`) or with the private preset; in public
+HTTPS it returns 404, because internal LAN addresses are useless outside and
+would expose the network. It is not gated by login: it contains only
+RFC1918/link-local addresses, no secrets, and is marked `noindex`/`no-store`.
+If the laptop has several interfaces, the page lists every private IPv4 address
+and explains how to pick the right one; `169.254.*` is shown last as a fallback.
+In a non-standard network (NAT, a different port seen by phones, or a test
+stand) the operator can set `DCS_CONNECT_URL=http://<visible-host>:<port>`
+(comma/space-separated for several addresses); it overrides the addresses
+computed from the interfaces and is also used as the link origin (see below).
 
 Players still need no installation on their phones. Invite dialogs draw a QR
-for the invite link; `/connect` is the server-wide address page. Links built by
-invite and display dialogs still use the address of the tab they were created
-in, so open the admin UI by LAN address (see below).
+for the invite link; `/connect` is the server-wide address page. Invite, display
+and share links use a server-provided origin: in LAN/private mode it is
+`DCS_CONNECT_URL`, the address of the serving interface, or — if the admin tab
+is open at `localhost` — the first LAN address from `os.networkInterfaces()`.
+Public HTTPS uses `instance.publicUrl`/`DCS_PUBLIC_URL` or the request host.
+Opening the admin UI by LAN address is still recommended, but a `localhost` tab
+no longer leaks `localhost` into new links.
 
 1. Join the same trusted Wi-Fi as the laptop.
 2. Scan the QR on `/connect` or open `http://<ip>:<port>`.
@@ -588,18 +595,25 @@ trusts. Read this section before opening the instance to players.
 
 ### Invite, display and share links
 
-Invite links, display links and sheet share links are built in the browser
-from `window.location.origin` (see `src/components/parties/invite-dialog.tsx`,
-`src/components/parties/display-link-box.tsx` and the share dialog in the
-repository). This has two consequences in LAN mode:
+Invite links, display links and sheet share links use the server-provided
+origin (`PublicInstanceConfig.links.origin`, computed in
+`src/lib/links/server-origin.ts`), not `window.location.origin`:
 
-- **Open the admin panel and table screens at `http://<ip>:<port>`**, not at
-  `http://localhost:<port>`. A link created from a `localhost` tab contains
-  `http://localhost:...`, which a phone cannot open. The launcher opens the LAN
-  address when it ships; without it, type the LAN address into the browser.
-- **A changed DHCP address breaks old links.** Reissue the invite or display
-  link after the address changes; sheets, tables, grants and memberships are
-  unaffected. The same applies to share links: re-share from the new address.
+- **LAN/private:** `DCS_CONNECT_URL`, the request host when it is not loopback,
+  or the first LAN address from `os.networkInterfaces()`. Opening the admin
+  panel at `http://localhost:<port>` no longer produces `localhost` links; the
+  link points to the LAN address. With several interfaces, set
+  `DCS_CONNECT_URL` to pin the address phones should use.
+- **Public HTTPS:** `instance.publicUrl` / `DCS_PUBLIC_URL` when set, otherwise
+  the request origin (`X-Forwarded-Host`/`Host`). LAN addresses are never
+  substituted in this mode.
+- **Open the admin panel and table screens at `http://<ip>:<port>`** where
+  possible: it gives the same origin and avoids relying on the fallback. The
+  launcher opens the LAN address when it ships.
+- **A changed DHCP address breaks old links** (unless `DCS_CONNECT_URL` pins a
+  stable name/address). Reissue the invite or display link after the address
+  changes; sheets, tables, grants and memberships are unaffected. The same
+  applies to share links: re-share from the new address.
 - The display page is read-only and the invite code is short-lived and
   rate-limited as in public mode; they are still bearer credentials — anyone
   who has the link can open it while it is valid. Treat them like the sheet

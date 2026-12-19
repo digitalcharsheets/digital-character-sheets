@@ -34,6 +34,7 @@ import {
 } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
 import { TERMS_VERSION } from '@/lib/legal/terms';
+import { resolveServerLinkOrigin } from '@/lib/links/server-origin';
 import { isCoreOnlyPath } from '@/lib/navigation/core-paths';
 import { resolveSharedSheetCached } from '@/lib/shared-character';
 import { resolveSiteName } from '@/lib/site-name';
@@ -251,6 +252,28 @@ export default async function RootLayout({
   */
   const instanceConfig = getInstanceConfig();
   const siteSettings = await readSiteSettingsCached();
+  const connectEnabled = isConnectEnabled({
+    env: process.env,
+    privacyEnabled: instanceConfig.legal.privacy.enabled,
+  });
+  /*
+    Origin для ссылок приглашений/экрана/шаринга считается здесь, а не в
+    браузере: мастер может открыть админку по `localhost`, а ссылка обязана
+    вести на адрес, доступный игрокам. Приоритет и LAN-fallback — в
+    `src/lib/links/server-origin.ts`.
+  */
+  const linkOrigin = resolveServerLinkOrigin({
+    headers: {
+      host: requestHeaders.get('host'),
+      forwardedHost: requestHeaders.get('x-forwarded-host'),
+      forwardedProto: requestHeaders.get('x-forwarded-proto'),
+    },
+    env: process.env,
+    publicUrl:
+      instanceConfig.instance.publicUrl.trim() ||
+      (process.env.DCS_PUBLIC_URL ?? '').trim(),
+    connectEnabled,
+  });
   const publicConfig: PublicInstanceConfig = {
     privacy: {
       enabled: instanceConfig.legal.privacy.enabled,
@@ -271,12 +294,8 @@ export default async function RootLayout({
       раскрывали бы сеть. Признак считается здесь, потому что клиент не читает
       env и `dcs.config.json`.
     */
-    connect: {
-      enabled: isConnectEnabled({
-        env: process.env,
-        privacyEnabled: instanceConfig.legal.privacy.enabled,
-      }),
-    },
+    connect: { enabled: connectEnabled },
+    links: { origin: linkOrigin },
   };
 
   return (

@@ -24,6 +24,13 @@ export interface PublicInstanceConfig {
    * HTTPS — `false`; значение считает root layout, клиент env не читает.
    */
   connect: { enabled: boolean };
+  /**
+   * Origin для ссылок приглашений, экрана и шаринга. Сервер считает его из
+   * LAN-адреса/`DCS_CONNECT_URL`/`DCS_PUBLIC_URL`/заголовков запроса, чтобы
+   * в LAN-режиме ссылка не уходила на `localhost`. Пустая строка — запасной
+   * вариант на `window.location.origin` (изолированный рендер/тесты).
+   */
+  links: { origin: string };
 }
 
 const FALLBACK: PublicInstanceConfig = {
@@ -33,6 +40,7 @@ const FALLBACK: PublicInstanceConfig = {
   access: { loginRestrictedToStaff: false },
   ageMinimum: 16,
   connect: { enabled: false },
+  links: { origin: '' },
 };
 
 const InstanceConfigContext = createContext<PublicInstanceConfig>(FALLBACK);

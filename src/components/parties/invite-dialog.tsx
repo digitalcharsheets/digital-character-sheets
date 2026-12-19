@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import { buildInviteLink } from '@/lib/links/origin';
 import {
   formatInviteCode,
   GRANT_PRESETS,
@@ -30,7 +32,6 @@ import {
   type PartyView,
 } from '@/lib/parties/shared';
 import { qrSvgDataUrl } from '@/lib/qr-svg';
-import { joinPath } from '@/lib/routes';
 
 import { InviteConfirmDialog } from './invite-confirm-dialog';
 import { NamedInvitesSection } from './named-invites-section';
@@ -177,14 +178,15 @@ export function InvitePanel({
 }) {
   const { t, tPlural } = useTranslation();
   const { toast } = useToast();
+  const instance = useInstanceConfig();
   const [copied, setCopied] = useState(false);
   const [presetBusy, setPresetBusy] = useState<GrantPresetId | null>(null);
   const [presetFailed, setPresetFailed] = useState(false);
 
   const joinUrl = useMemo(() => {
-    if (!invite || typeof window === 'undefined') return '';
-    return `${window.location.origin}${joinPath(invite.code)}`;
-  }, [invite]);
+    if (!invite) return '';
+    return buildInviteLink(instance.links.origin, invite.code);
+  }, [invite, instance.links.origin]);
 
   const qr = useMemo(() => (joinUrl ? qrSvgDataUrl(joinUrl) : ''), [joinUrl]);
 

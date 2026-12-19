@@ -10,14 +10,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import { buildInviteLink } from '@/lib/links/origin';
 import {
   formatInviteCode,
   type NamedInviteStatus,
   type NamedInviteView,
 } from '@/lib/parties/shared';
-import { joinPath } from '@/lib/routes';
 
 const STATUS_VARIANT: Record<
   NamedInviteStatus,
@@ -48,6 +49,7 @@ const STATUS_LABEL = {
 export function NamedInvitesSection({ partyId }: { partyId: string }) {
   const { t, tUnsafe } = useTranslation();
   const { toast } = useToast();
+  const instance = useInstanceConfig();
   const invites = useTableResource<{
     invites: NamedInviteView[];
     limit: number;
@@ -121,7 +123,7 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
     if (!issued) return;
     try {
       await navigator.clipboard.writeText(
-        `${window.location.origin}${joinPath(issued.code)}`,
+        buildInviteLink(instance.links.origin, issued.code),
       );
       toast({ title: t('tables.inviteCopied') });
     } catch {
