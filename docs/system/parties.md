@@ -379,7 +379,7 @@ SCENE_TV tracker journal (§11).
   `scene-editor-controller-token-groups`, `scene-toolbar-token-groups`,
   `scene-token-groups-gm-run`, `scene-draft-restore`), six support files and
   the desktop/tablet visual specs `scene-token-groups.spec.ts` /
-  `scene-token-groups.tablet.spec.ts` with five expected new baselines; the
+  `scene-token-groups.tablet.spec.ts` with five new baselines; the
   draft tests were split for the 400-line limit and pass 98 tests. See
   [testing.md](../testing.md) and the SCENE_ADVANCED tracker journal §11.
   Nothing in `party.json`, the layout or the room rules changes: a token group
@@ -445,12 +445,16 @@ SCENE_TV tracker journal (§11).
   `selection.ts` 379, `model/index.ts` 418, `validation/parse.ts` 761,
   `upgrade.ts` 283, `openapi/scene.ts` 774) and the UI stage adds the
   token-group client modules and wires the four new ops exports; the D84 core
-  pass reported test-only 229/225 and the final count/`TEST_ONLY_MAX` are in
-  §11. `dedupe:check` is 118/2 199 (threshold 118/2 259), `knip --include
-  unlisted` exits 0, `test:layout` passes 724 files at the UI stage and
-  `eol:check` passed on 2 518 tracked files at the D84 core commit (the UI
-  files were untracked when measured; the final count is in §11). The final
-  release figures are in the SCENE_ADVANCED tracker journal (§11).
+  pass reported test-only 229/225; the UI stage wired the four token-group ops
+  exports, so at the D84 close the gate is green at **3 923** exports (used
+  2 990, dead 4 — allowlisted `plugin-api`, export-only 704, test-only
+  **225/225**; `TEST_ONLY_MAX` stays 225). `dedupe:check` is 117/2 137
+  (threshold 118/2 259), `knip --include unlisted` exits 0, `test:layout`
+  passes 724 files and `eol:check` passes on 2 538 tracked files. Final
+  release figures: `npm run verify` exit 0 (`verify-20261219T040508.log`, build
+  `4e0839e-mxtwbu2b`, smoke 100/100; unit 830 passed / 2 skipped of 832, 7 210
+  tests passed / 2 skipped; eslint 0 errors / 217 warnings); full visual 760 →
+  756 passed / 4 skipped (8.8m); 309 host / 505 total PNGs (5 new + 8 re-shot).
 - The table screen has one data layer now: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
   primitive. The page is 328 lines and its sections live in

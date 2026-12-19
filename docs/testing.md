@@ -15,7 +15,7 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (724 files at the D84 UI stage: 715 core + 9 UI, including 282 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (724 files at the D84 close: 715 core + 9 UI, including 282 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
@@ -35,7 +35,7 @@ see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
 
-The unit set is **832 files** at the D84 UI stage: **724 host unit files**
+The unit set is **832 files** at the D84 close: **724 host unit files**
 (282 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the fixture
 test in `tests/fixtures/example-plugin`, 4 integration files and 103 plugin
 test files. SCENE_ADVANCED D84 adds **19 host unit files** — 10 core ones
@@ -68,9 +68,10 @@ verify` are in the SCENE_ADVANCED tracker journal §11. The dictionaries are
 `tokenGroupHint`, `tokenGroupAria`, `groupMixedHint`), so `scenes.*` = 585
 (579 + 6) and `scenes-g5` = 83; `scenes.runCanvasHint` is reworded. The visual
 suite adds `scene-token-groups.spec.ts` (desktop 4) and
-`scene-token-groups.tablet.spec.ts` (1) with five expected new host baselines
-and re-shoots the GM-RUN frames that show `runCanvasHint`; the exact `--list`
-counts, re-shot list and final PNG set are in §11.
+`scene-token-groups.tablet.spec.ts` (1) — 2 tests, 5 new host baselines — and re-shoots 8 existing frames (GM-RUN
+desktop 3 + tablet 2, occlusion GM-RUN 1, editor multiselect 1, `/docs` map
+1); the full visual run is 760 tests → 756 passed / 4 skipped (8.8m), the
+tracked set is 309 host + 196 plugin = 505 PNGs.
 The unit set was **813 files** at the D83 close: **705 host unit
 files** (266 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the
 fixture test in `tests/fixtures/example-plugin`, 4 integration files and 103
@@ -85,7 +86,9 @@ split), pinned by `i18n-split-equivalence`. The visual suite listed **758
 tests in 110 files** (`--list`: 79 host specs + 31 plugin specs), with 16 new
 host PNG baselines (7 vertex + 9 G5) and 45 re-shot existing frames; the exact
 full verify/visual/eol counts for D83 are in the SCENE_ADVANCED tracker journal
-(§11). The unit set was 755 test
+(§11). At the D84 close the suite lists **760 tests in 112 files** (`--list`:
+81 host specs + 31 plugin specs), 756 passed / 4 skipped; D84 adds 2 tests in
+2 files and 5 new + 8 re-shot host PNGs (309 host / 505 total). The unit set was 755 test
 files at the SCENE_WORKFLOW close: 647 host unit
 files (215 of them under `tests/unit/scene/`, 27 under `tests/unit/parties/`),
 the fixture test in `tests/fixtures/example-plugin`, 4 integration files and
@@ -137,18 +140,20 @@ comparison, the SURFACE_TEXTURES close at HEAD `8d15d306` reported 733 passed /
 `deadcode` 3 524 and `dedupe` 118/2 256, with 727 tests → 723 passed / 4
 skipped. The scene kernel alone is 265 files under `tests/unit/scene/` (221 before D83).
 
-SCENE_ADVANCED quality gates (D84): `dedupe:check` is 118 clones /
-2 199 lines (threshold 118/2 259), `knip --include unlisted` exits 0,
-`test:layout` passes **724** files at the UI stage (the draft tests were split
+SCENE_ADVANCED quality gates (D84): `dedupe:check` is 117 clones /
+2 137 lines (threshold 118/2 259), `knip --include unlisted` exits 0,
+`test:layout` passes **724** files at the D84 close (the draft tests were split
 for the 400-line limit; the parked `visual-ai-review.test.ts` remains the
-only over-400 exception), and `npm run eol:check` passed on **2 518** tracked
-files at the D84 core commit (the UI files are untracked at the time of
-writing; the final count is in §11). The core pass left `deadcode` at
-test-only **229/225**: the four new public ops exports (`groupTokens`,
-`ungroupTokens`, `resolveTokenGroupSelection`, `expandSelectionToTokenGroups`)
-are wired by the UI stage and `TEST_ONLY_MAX` is updated with it, so the final
-deadcode count, `TEST_ONLY_MAX` and the full verify/visual/eol figures are in
-the SCENE_ADVANCED tracker journal §11. `systems:check` passes with the new
+only over-400 exception), and `npm run eol:check` passes on **2 538** tracked
+files. The core pass left `deadcode` at test-only 229/225; the UI stage wired
+the four public ops exports (`groupTokens`, `ungroupTokens`,
+`resolveTokenGroupSelection`, `expandSelectionToTokenGroups`) into the runtime,
+so the final gate is green at **3 923** exports (used 2 990, dead 4 — the
+allowlisted `plugin-api` exports, export-only 704, test-only **225/225**;
+`TEST_ONLY_MAX` stays 225). Final gates: `npm run verify` exit 0
+(`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke 100/100; unit
+830 passed / 2 skipped of 832, 7 210 tests passed / 2 skipped; eslint 0 errors
+/ 217 warnings); full visual **760 tests → 756 passed / 4 skipped** (8.8m). `systems:check` passes with the new
 modules under the 800-line default (`ops/token-group.ts` 145,
 `group-membership.ts` 125, `selection.ts` 379, `model/index.ts` 418,
 `validation/parse.ts` 761, `upgrade.ts` 283, `openapi/scene.ts` 774,
@@ -333,7 +338,7 @@ enforces the limit and fails in both directions:
   and the parked `visual-ai-review.test.ts` (542 lines, the VLM screenshot
   review is disabled by owner decision; D83, may only shrink). The D84 draft
   tests were split so no new exception is needed; the check passes **724**
-  files at the UI stage with the 400-line limit enforced everywhere else;
+  files at the D84 close with the 400-line limit enforced everywhere else;
 - a test that imports the modules of exactly one game belongs in
   `src/games/<id>/tests/unit/`, not in the host. A test that imports two
   editions (DH1/DH2 parity, shared labels) stays in `tests/unit` — it checks the
@@ -808,9 +813,10 @@ The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view p
 `scene-templates.spec.ts`/`.tablet.spec.ts` (the last four pairs are D83);
 SCENE_ADVANCED D84 adds `scene-token-groups.spec.ts` (desktop 4) and
 `scene-token-groups.tablet.spec.ts` (1) with `scene-token-groups-helpers.ts`
-and five expected host baselines; the TV/player specs stay unchanged because
-token `groupId` never reaches their payload, while the GM-RUN desktop/tablet
-frames with the reworded `runCanvasHint` are re-shot; the editor specs exercise the context menu,
+and five new host baselines; the TV/player specs stay unchanged because
+token `groupId` never reaches their payload, while 8 existing frames are
+re-shot (GM-RUN desktop/tablet, occlusion GM-RUN, editor multiselect, `/docs`
+map); the editor specs exercise the context menu,
 touch long-press, polygon/line completion, the Transform section, the Surface
 texture Select, resize/knife saving, the door-links dialog, Back/Forward and
 panel widths in addition to the screenshots. In **SCENE_TV** (D81) the TV, the
@@ -1213,7 +1219,7 @@ SCENE_ADVANCED (D83) adds **16 new host baselines**: 7 vertex
 arc; tablet 2 — polygon, path), 2 layers (`scene-layers`: desktop, tablet),
 3 export (`scene-export`: desktop dialog, desktop PNG dialog, tablet) and 4
 templates (`scene-templates`: desktop list, save dialog, duplicate, tablet).
-The tracked set is **304 host PNGs** (desktop 177, mobile 80, tablet 47) plus
+After D83 the tracked set is **304 host PNGs** (desktop 177, mobile 80, tablet 47) plus
 196 plugin PNGs — **500** in total. **45 existing PNGs are re-shot**: the
 editor's fourth inspector tab and new Scene-panel buttons, the adaptive LOD /
 shared label layout in diorama/TV/preview frames with ellipses, arcs, curves
@@ -1229,17 +1235,19 @@ SCENE_ADVANCED (D84) adds `scene-token-groups.spec.ts` (desktop 4:
 selected/single/menu/mixed) and `scene-token-groups.tablet.spec.ts` (1 tablet)
 with `scene-token-groups-helpers.ts` (224) and a temporary “Token groups
 workshop” table (T1+T2 in a group, T3/T4 outside, two rectangles). The
-**expected new host baselines** are
+**new host baselines** (5) are
 `tests/visual/__screenshots__/desktop/scene-token-groups.spec.ts/scene-token-groups-{selected,single,menu,mixed}-desktop-en.png`
 and `tests/visual/__screenshots__/tablet/scene-token-groups.tablet.spec.ts/scene-token-groups-tablet-en.png`.
-Existing GM-RUN desktop/tablet frames that show the reworded
-`scenes.runCanvasHint` are re-shot; editor frames with primitive groups are
-unchanged (the group controls appear only when the selection contains tokens),
-and the TV/player fixtures are unchanged because token `groupId` never enters
-the display/player payload and renderers/occlusion ignore it. The baselines
-are shot in the D84 visual stage; the exact re-shot list, the final tracked
-set, the full visual run and the final PNG counts are in the
-SCENE_ADVANCED tracker journal §11.
+D84 re-shoots **8** existing baselines: five GM-RUN frames (`gm-run` desktop 3,
+`gm-run.tablet` 2), the occlusion GM-RUN frame
+(`scene-occlusion-gm-run-desktop-en.png`), the editor multiselect frame
+(`scene-editor-multiselect-en.png` — mixed-selection hint and disabled group
+actions) and the `/docs` map (`docs-en.png`). Editor frames with primitive
+groups and the TV/player fixtures are unchanged because token `groupId` never
+enters the display/player payload and renderers/occlusion ignore it. The
+final tracked set is **309 host PNGs** (desktop 181, mobile 80, tablet 48)
+plus 196 plugin PNGs — **505** in total; the full visual run is 760 tests →
+756 passed / 4 skipped (8.8m).
 
 The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 `tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
@@ -1555,11 +1563,12 @@ use at the D83 close, raised from 178 for 48 public-API test sims of the D83
 modules — three dead D83 exports were removed in the same change). The D84
 core pass reported 229/225 because four new token-group ops exports
 (`groupTokens`, `ungroupTokens`, `resolveTokenGroupSelection`,
-`expandSelectionToTokenGroups`) await the UI wiring; the UI stage wires them,
-and the final deadcode count and `TEST_ONLY_MAX` are recorded in §11: a new
-test seam must be a deliberate change (drop a production-dead export or raise
-the cap in the same commit), and lowering the cap as the test sims are wired
-or removed is tracked debt.
+`expandSelectionToTokenGroups`) awaited the UI wiring; the UI stage wired them
+into the runtime, so at the D84 close the gate is green at **3 923** exports
+(used 2 990, dead 4 — allowlisted `plugin-api`, export-only 704, test-only
+**225/225**; `TEST_ONLY_MAX` stays 225). A new test seam must be a deliberate
+change (drop a production-dead export or raise the cap in the same commit),
+and lowering the cap as the test sims are wired or removed is tracked debt.
 
 The dependency and asset gates work the same way. `knip.jsonc` holds the
 dependency exceptions (a plugin loaded by `eslint-config-next`, type packages

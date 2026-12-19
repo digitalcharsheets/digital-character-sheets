@@ -538,13 +538,14 @@ identity step).
   `scenes.*` = 585 (579 + 6) and `scenes-g5` = 83. The visual suite adds
   `scene-token-groups.spec.ts` (desktop 4: selected/single/menu/mixed) and
   `scene-token-groups.tablet.spec.ts` (1) with `scene-token-groups-helpers.ts`
-  and a temporary “Token groups workshop” table; the expected new host
-  baselines are `scene-token-groups-{selected,single,menu,mixed}-desktop-en.png`
-  and `scene-token-groups-tablet-en.png`. Existing GM-RUN desktop/tablet frames
-  with the reworded `runCanvasHint` are re-shot; editor frames with primitive
-  groups and the TV/player baselines are unchanged. The exact re-shot list,
-  final PNG set and full verify/visual counts are in the SCENE_ADVANCED tracker
-  journal §11.
+  and a temporary “Token groups workshop” table; the new host baselines are
+  `scene-token-groups-{selected,single,menu,mixed}-desktop-en.png` and
+  `scene-token-groups-tablet-en.png`. 8 existing frames are re-shot: GM-RUN
+  desktop 3 + tablet 2, occlusion GM-RUN, editor multiselect (mixed hint and
+  disabled group actions) and `/docs` map; editor frames with primitive groups
+  and the TV/player baselines are unchanged. The tracked set is **309 host +
+  196 plugin = 505 PNGs**; full visual 760 tests → 756 passed / 4 skipped
+  (8.8m).
 - **Budgets and tests.** `ops/token-group.ts` (145), `ops/group-membership.ts`
   (125), `ops/selection.ts` (379), `model/index.ts` (418),
   `validation/parse.ts` (761), `validation/upgrade.ts` (283),
@@ -564,13 +565,16 @@ identity step).
   `tests/unit/scene/`) and the full unit set **832 files**. The core focused
   batches pass 82 files / 690 tests and data-upgrade 31 files + data-baseline
   321 tests; the seven core scene token-group files pass 58 tests and the four
-  draft suites pass 98. `dedupe:check` is 118/2 199, `test:layout` passes 724
-  files (draft tests split for the 400-line limit), `eol:check` covers 2 518
-  tracked files (UI files were untracked when measured; final in §11), and the
-  core pass left `deadcode` at test-only 229/225 until the four new
-  token-group ops exports are wired and `TEST_ONLY_MAX` is updated; the final
-  verify, deadcode, visual/PNG and eol figures are in the SCENE_ADVANCED
-  tracker journal §11.
+  draft suites pass 98. `dedupe:check` is 117/2 137, `test:layout` passes 724
+  files (draft tests split for the 400-line limit), `eol:check` covers 2 538
+  tracked files, and the UI stage wired the four token-group ops exports
+  (`groupTokens`, `ungroupTokens`, `resolveTokenGroupSelection`,
+  `expandSelectionToTokenGroups`) into the runtime, so `deadcode:check` is
+  green at **3 923** exports (used 2 990, dead 4, export-only 704, test-only
+  **225/225**; `TEST_ONLY_MAX` stays 225). Final verify: exit 0
+  (`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke 100/100; unit
+  830 passed / 2 skipped of 832, 7 210 tests passed / 2 skipped; eslint 0
+  errors / 217 warnings).
 - **Documentation and contracts.** [scene.md](docs/system/scene.md),
   [display.md](docs/system/display.md), [parties.md](docs/system/parties.md),
   [parties.md](docs/parties.md), [transfer.md](docs/system/transfer.md),

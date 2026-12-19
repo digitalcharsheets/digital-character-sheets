@@ -212,9 +212,9 @@ it, so the TV/player screens are unchanged. The UI stage adds the keys
 `tokenGroupAria`, `groupMixedHint` and rewords `scenes.runCanvasHint`
 (dictionaries: 2 217 keys per locale, `scenes.*` 585 + `scenes-g5` 83); the
 visual specs `scene-token-groups.spec.ts` (desktop 4) and
-`scene-token-groups.tablet.spec.ts` (1) add five expected baselines and re-shoot
-the GM-RUN frames with the reworded hint; the exact list and final counts are
-in the SCENE_ADVANCED tracker journal §11.
+`scene-token-groups.tablet.spec.ts` (1) add five new baselines and re-shoot 8 existing frames (GM-RUN desktop/tablet,
+occlusion GM-RUN, editor multiselect, `/docs` map); final gates: verify exit
+0, visual 760 → 756/4 (8.8m), 309 host / 505 total PNGs — journal §11.
 
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and

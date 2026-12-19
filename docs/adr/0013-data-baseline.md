@@ -657,13 +657,17 @@ old fields, personal data and guessing rules alive.
   = 585 = 579 + 6, `scenes-g5` = 83), pinned by `i18n-split-equivalence`. The
   UI stage adds nine host unit files, six support files and two visual specs
   (`scene-token-groups.spec.ts` desktop 4, `.tablet.spec.ts` 1) with five
-  expected new host baselines and GM-RUN frames re-shot for the reworded
-  `runCanvasHint`; the TV/player baselines stay unchanged. Drafts restore
+  new host baselines and 8 existing frames re-shot (GM-RUN desktop 3 + tablet
+  2, occlusion GM-RUN, editor multiselect, `/docs` map); the TV/player
+  baselines stay unchanged. Drafts restore
   v5–v9 to v10 (`upgradeSceneV9` for v9, strict v10, v11+ future) and the
   draft suites were split for the 400-line layout (98 tests). No API error
   text, schema field or export field beyond `token.groupId` is affected; the
-  exact re-shot PNG list and final visual/deadcode/eol counts are in the
-  SCENE_ADVANCED tracker journal §11. G1 (nested groups) stays removed and
+  final gates: verify exit 0 (`verify-20261219T040508.log`, build
+  `4e0839e-mxtwbu2b`, smoke 100/100; unit 830 passed / 2 skipped of 832, 7 210
+  tests); deadcode 3 923 (test-only 225/225); dedupe 117/2 137; eol 2 538;
+  full visual 760 → 756 passed / 4 skipped (8.8m); 309 host + 196 plugin = 505
+  PNGs (5 new + 8 re-shot). G1 (nested groups) stays removed and
   R-11 `width` for rect/ellipse/polygon/closed arc remains v11.
 
 ## Consequences

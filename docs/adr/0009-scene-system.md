@@ -1057,11 +1057,15 @@ either source, or the display contract leaks back into the table.
     portable 5.8 and 5.7→v10 import, OpenAPI 1.15.0 and the display/player
     payload boundary. The UI stage adds nine host unit files and two visual
     specs (`scene-token-groups.spec.ts` desktop 4, `.tablet.spec.ts` 1) with
-    five expected new PNGs and GM-RUN re-shoots for the reworded
-    `runCanvasHint`; the dictionaries are 2 217 keys per locale (`scenes.*`
-    585 = 579 + 6, `scenes-g5` 83; EN `4a8926a1…`, RU `70b357be…`). The exact
-    verify, re-shot PNG list, final visual and eol counts are in the
-    SCENE_ADVANCED tracker journal §11.
+    five new PNGs and 8 re-shot existing frames (GM-RUN desktop 3 + tablet 2,
+    occlusion GM-RUN, editor multiselect, `/docs` map); the dictionaries are
+    2 217 keys per locale (`scenes.*` 585 = 579 + 6, `scenes-g5` 83; EN
+    `4a8926a1…`, RU `70b357be…`). Final gates: verify exit 0
+    (`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke 100/100;
+    unit 830 passed / 2 skipped of 832, 7 210 tests; eslint 0/217); deadcode
+    3 923 (used 2 990, dead 4, export-only 704, test-only 225/225); dedupe
+    117/2 137; eol 2 538; full visual 760 → 756 passed / 4 skipped (8.8m);
+    309 host + 196 plugin = 505 PNGs.
     **Known limits.** Token groups are flat and homogeneous only: no nested
     groups (G1 removed), no mixed primitive+token group, no separate group
     object or group matrix. Token groups have no resize, rotate or skew
@@ -1074,9 +1078,8 @@ either source, or the display contract leaks back into the table.
     Only scene v10 is writable (an explicit `v: 9` in PATCH is `400`); older
     files need the offline upgrade. The display/player payload and allowlist
     are not extended — token `groupId` is deliberately dropped there — and the
-    TV/player visuals are unchanged. The final re-shot list, tracked PNG set
-    and deadcode/visual/eol counts are recorded in the SCENE_ADVANCED tracker
-    journal §11.
+    TV/player visuals are unchanged. Final counts: 5 new + 8 re-shot PNGs, 309 host / 505 total;
+    deadcode 3 923 (test-only 225/225), eol 2 538, visual 760 → 756/4.
 
 ## Consequences
 

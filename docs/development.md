@@ -214,9 +214,13 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the D84 UI stage (2026-12-19); the visual
-baselines are shot by the lead's full visual run and the final
-verify/visual/deadcode counts are in the SCENE_ADVANCED tracker journal (§11).
+File counts are current as of the D84 close (2026-12-19). Final gates: `npm run
+verify` exit 0 (`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke
+100/100; unit 830 passed / 2 skipped of 832, 7 210 tests passed / 2 skipped;
+eslint 0 errors / 217 warnings); full visual 760 tests → 756 passed / 4 skipped
+(8.8m); deadcode 3 923 exports (used 2 990, dead 4, export-only 704, test-only
+225/225); dedupe 117/2 137; eol 2 538; host PNG 309 / total 505 (5 new + 8
+re-shot).
 SCENE_ADVANCED (D84) adds **19 host unit files** — 10 core ones (seven under
 `tests/unit/scene/`: `scene-v10-token-groups`, `scene-token-groups`, `-move`,
 `-transfer`, `-templates`, `-display`, `scene-v10-migration`;
@@ -240,17 +244,17 @@ within the 800-line default (`model/index.ts` 418, `validation/parse.ts` 761,
 `validation/upgrade.ts` 283, `selection.ts` 379, `scene-toolbar.tsx` 779,
 `properties-panel.tsx` 793, `scene-context-menu-model.ts` 751,
 `scene-draft-upgrade.ts` 193) while `ops/edit.ts` is 1 166/1 176 and
-`scene-canvas.tsx` 843/911. `npm run eol:check` passes on **2 518** tracked
-files at the core commit (the UI files were untracked when measured; the final
-count is in §11), `dedupe:check` is 118/2 199 and `test:layout` passes **724**
+`scene-canvas.tsx` 843/911. `npm run eol:check` passes on **2 538** tracked
+files, `dedupe:check` is 117/2 137 and `test:layout` passes **724**
 files. Dictionaries are **2 217** keys per locale (EN
 `4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
 `70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`;
 `scenes.*` 585 = 579 + 6, `scenes-g5` 83); the visual suite has 81 host specs
 and adds `scene-token-groups.spec.ts` (desktop 4) and
-`scene-token-groups.tablet.spec.ts` (1), five expected new host baselines and
-GM-RUN re-shoots for the reworded `runCanvasHint` — exact `--list`/PNG/visual
-counts are in §11.
+`scene-token-groups.tablet.spec.ts` (1), 5 new host baselines and 8 re-shot
+frames (GM-RUN desktop/tablet, occlusion GM-RUN, editor multiselect, `/docs`
+map) — the suite lists 760 tests in 112 files (756 passed / 4 skipped), 309
+host / 505 total PNGs.
 
 At the D83 close, SCENE_ADVANCED added 44 host unit files, all under
 `tests/unit/scene/` (6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12
@@ -275,7 +279,7 @@ pinned by `i18n-split-equivalence`; D84 brings the dictionaries to 2 217 keys
 (585 `scenes.*` + 83 `scenes-g5`; EN `4a8926a1…`, RU `70b357be…`). The D83 visual suite added 8 specs (13 tests: 9 desktop, 4 tablet), 16
 new PNG baselines (7 vertex + 9 G5) and 45 re-shot existing frames (editor
 four tabs/Scene panel, LOD/labels in diorama/TV/previews, vertex handles
-instead of transform frames); D84 adds token-group editor scenarios (§11). The
+instead of transform frames); D84 adds 2 visual specs (2 tests, 5 PNGs) and re-shoots 8 frames (§11). The
 previous closes were SCENE_TAILS at
 660 host / 768 full files (221 scene-kernel, 31 party; 766 passed / 2 skipped
 unit files, 6 664 tests passed / 2 skipped), SCENE_TV at 655 host files
@@ -318,8 +322,8 @@ bound and `--list` as the source of the current visual case count.
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (304 PNG baselines at SCENE_ADVANCED: desktop 177, mobile 80, tablet 47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 45 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (500 = 304 host + 196 plugin at SCENE_ADVANCED; 484 = 288 + 196 at SCENE_TAILS; 45 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
+| `npm run test:visual:host -- --skip-build` | host screens (309 PNG baselines at SCENE_ADVANCED: desktop 181, mobile 80, tablet 48; 304 at D83: 177/80/47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 45 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (505 = 309 host + 196 plugin at SCENE_ADVANCED; 500 = 304 + 196 at D83; 484 = 288 + 196 at SCENE_TAILS; 45 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -404,10 +408,11 @@ exports and raised `TEST_ONLY_MAX` 178→225 for 48 public-API test sims. At the
 D83 close the gate was green at 3 906 exports (used 2 973, dead 4 — allowlisted
 `plugin-api`, export-only 704, test-only 225/225); lowering the cap as the test
 sims are wired or removed is debt. The D84 core pass reported test-only
-**229/225**: the four new token-group ops exports (`groupTokens`,
-`ungroupTokens`, `resolveTokenGroupSelection`, `expandSelectionToTokenGroups`)
-are wired by the UI stage, and `TEST_ONLY_MAX` is settled there; the final
-deadcode and verify figures are in the SCENE_ADVANCED tracker journal (§11).
+**229/225**; the UI stage wired the four token-group ops exports
+(`groupTokens`, `ungroupTokens`, `resolveTokenGroupSelection`,
+`expandSelectionToTokenGroups`) into the runtime, so at the D84 close the gate
+is green at **3 923** exports (used 2 990, dead 4 — allowlisted `plugin-api`,
+export-only 704, test-only **225/225**); `TEST_ONLY_MAX` stays 225.
 
 Two neighbouring gates cover what the TypeScript program cannot see:
 
