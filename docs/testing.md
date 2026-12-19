@@ -26,7 +26,7 @@ gate. None of them touch your real `./data` directory.
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
-| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64) | no (separate workflow) | — |
+| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64); macOS has one retry job (`smoke-mac-retry`) and an alert | no (separate workflow) | — |
 | Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log) | yes | part of the host unit run |
 
@@ -1417,15 +1417,21 @@ its finding instead of every image in the run.
 
 ### Connect baselines
 
-`tests/visual/connect.spec.ts` captures the public `/connect` page in the
-desktop and mobile projects: light en/ru, dark and warm. `tablet.spec.ts` adds
-the 1024×768 en/ru shots. The page builds the QR and text link from the server's
+`tests/visual/connect.spec.ts` captures the LAN `/connect` page in the desktop
+and mobile projects: light en/ru, dark and warm. `tablet.spec.ts` adds the
+1024×768 en/ru shots. The page builds the QR and text link from the server's
 LAN address; `scripts/visual.sh` starts the visual server with a fixed
 `DCS_CONNECT_URL=http://192.168.1.20:3000`, so the baselines do not depend on
-the container/stand IP or the random port. In a real installation the address is
-computed from `os.networkInterfaces()` or set by the same variable. Update the
-PNGs with `npm run test:visual:update -- --grep connect` in a separate
-`test(visual)` commit.
+the container/stand IP or the random port.
+
+`/connect` is gated: in public HTTPS it returns 404, so the visual run starts a
+second temporary server with `DCS_LAN=1` (`DCS_VISUAL_LAN_BASE_URL`) and a
+separate data directory. `openApp` routes `/connect` to that server;
+`connect.spec.ts` also checks the public 404 on the main server. In a real
+installation the address is computed from `os.networkInterfaces()` or set by
+`DCS_CONNECT_URL`. Update the PNGs with
+`npm run test:visual:update -- --grep connect` in a separate `test(visual)`
+commit.
 
 ### Docs baselines
 
@@ -1474,7 +1480,7 @@ stay current; if a later edit touches the map, re-shoot with `--grep docs`:
 | `themes.spec.ts` | Light / dark / warm themes; game-theme opt-in and the default core palette |
 | `user-menu.spec.ts` | Profile menu (user, admin, RU), display settings, 80% UI scale, 140% text + 150% UI at 390 |
 | `admin.spec.ts` | `/admin/users`: list, create/edit/block/delete dialogs, sheet statuses, access panel; `/admin/manage`: games & editions |
-| `connect.spec.ts` | Public `/connect` in light, dark and warm themes, en/ru: QR, text URL, steps and warning; `DCS_CONNECT_URL` fixes the address so QR/baselines do not depend on the stand IP/port |
+| `connect.spec.ts` | LAN `/connect` in light, dark and warm themes, en/ru: QR, text URL, steps and warning; public HTTPS returns 404; `DCS_CONNECT_URL` fixes the address so QR/baselines do not depend on the stand IP/port |
 | `share.spec.ts` | Guest read-only share link (no edit toggle, no Add, read-only notes/tools), optional history tab, invalid link, owner dialog |
 | `history.spec.ts` | Character history timeline, empty state, and DH1/DH2 label/code checks |
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
@@ -1829,6 +1835,14 @@ workflow, `.github/workflows/portable.yml`.
   `smoke-logs/`; on failure the job uploads the `kit-smoke-<target>` artifact.
   Job timeout is 25 minutes (15 per smoke step) so a hung server cannot block
   the matrix.
+- **`smoke-mac-retry`** (`needs: [build, smoke]`, `runs-on: macos-15`): runs
+  only when the main `smoke` job ended `failure` or `cancelled` and `build`
+  succeeded. It downloads the same `portable-kits` artifact and repeats the
+  macOS arm64 kit smoke once. A successful retry writes a warning and a
+  summary note; a failed retry emits an `::error::` annotation, writes the job
+  summary and uploads `kit-smoke-mac-arm64-retry` logs. The retry exists
+  because `macos-15` runners can sit in the queue for 15+ minutes and be
+  cancelled before the first step (observed on the `v0.55.0` tag run).
 - **Triggers:** `pull_request`, `push` to stable tags (`v*`, excluding
   `v*-*`), nightly `schedule` and `workflow_dispatch`;
   `permissions: contents: read`; concurrency cancels a superseded run on the

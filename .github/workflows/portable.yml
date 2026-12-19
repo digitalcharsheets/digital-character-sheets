@@ -176,3 +176,75 @@ jobs:
           name: kit-smoke-${{ matrix.target }}
           path: smoke-logs/
           if-no-files-found: ignore
+
+  # macos-15-раннеры периодически стоят в очереди 15+ минут и job отменяется
+  # до первого шага (так было на теге v0.55.0). Один повторный job после
+  # failure/cancelled основного smoke даёт второй шанс без переписывания
+  # матрицы; если и он не прошёл — alert в summary/аннотации и логи.
+  smoke-mac-retry:
+    name: smoke (mac-arm64) retry
+    needs: [build, smoke]
+    if: always() && needs.build.result == 'success' && (needs.smoke.result == 'failure' || needs.smoke.result == 'cancelled')
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download portable kits
+        uses: actions/download-artifact@v4
+        with:
+          name: portable-kits
+          path: portable-kits
+
+      - name: Smoke mac-arm64 kit (retry)
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p smoke-logs extracted
+          kit="$(find portable-kits -type f -name 'dcs-*-mac-arm64.zip' -print -quit)"
+          if [ -z "$kit" ]; then
+            echo "::error::в артефакте portable-kits нет mac-arm64 комплекта"
+            exit 1
+          fi
+          unzip -q "$kit" -d extracted
+          app="$PWD/extracted/$(basename "$kit" .zip)"
+          node="$app/runtime/node"
+          if [ ! -x "$node" ]; then
+            echo "::error::runtime/node в комплекте не исполняемый: $node"
+            ls -l "$app/runtime" || true
+            exit 1
+          fi
+          "$node" scripts/kit-smoke.mjs --app-dir "$app" --node "$node" 2>&1 \
+            | tee smoke-logs/kit-smoke-mac-arm64-retry.log
+
+      - name: Report recovered run
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "### macOS smoke recovered on retry"
+            echo ""
+            echo "Основной job \`smoke (mac-arm64)\` завершился failure/cancelled; повторный запуск прошёл."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::macOS smoke прошёл только со второй попытки — проверьте очередь macos-15"
+
+      - name: Alert on failed retry
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::macOS smoke не прошёл и после retry — смотрите артефакт kit-smoke-mac-arm64-retry"
+          {
+            echo "### macOS smoke failed after retry"
+            echo ""
+            echo "Основной job и повторный запуск не прошли. Проверьте раннер macos-15 и логи в артефакте \`kit-smoke-mac-arm64-retry\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-smoke-mac-arm64-retry
+          path: smoke-logs/
+          if-no-files-found: ignore
