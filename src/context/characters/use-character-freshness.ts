@@ -7,7 +7,7 @@ import {
   ifNoneMatchHeaders,
   mergeServerCharacters,
   shouldApplyServerCharacter,
-} from '@/lib/characters/shared';
+} from '@/lib/character-freshness';
 import {
   CHARACTERS_CHANNEL,
   parseCharacterChannelMessage,

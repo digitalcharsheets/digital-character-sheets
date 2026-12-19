@@ -16,13 +16,10 @@ import {
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
+import { requestExportJson } from '@/lib/export-request';
 import type { PartyView } from '@/lib/parties/shared';
-import {
-  buildTableExport,
-  exportFileName,
-  requestExportJson,
-  type PortableTable,
-} from '@/lib/transfer/shared';
+import type { PortableTable } from '@/lib/portable-table';
+import { buildTableExport, exportFileName } from '@/lib/table-export';
 
 /**
  * ─── LANDMARK: TABLE EXPORT DIALOG ──────────────────────────────────────────

@@ -52,7 +52,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
-import { formatHistoryDate } from '@/lib/characters/shared';
+import { formatHistoryDate } from '@/lib/history-labels';
 import { type Character, type Quest, type QuestObjective } from '@/lib/types';
 import { cn } from '@/lib/utils';
 

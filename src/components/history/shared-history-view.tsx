@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import type { GameHistoryConfig } from '@/games/types';
-import type { SharedHistoryPage } from '@/lib/characters/shared';
+import type { SharedHistoryPage } from '@/lib/history-types';
 
 /**
  * Гостевая история: тот же таймлайн, что у владельца, но без очистки,

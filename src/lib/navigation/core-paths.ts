@@ -18,6 +18,13 @@ const CORE_ONLY_PATHS = [
   /^\/about$/,
   /^\/connect(?:\/|$)/,
   /^\/docs(?:\/|$)/,
+  // Вход, восстановление, подтверждение почты и экраны ошибок показывают
+  // только ядро: плагинные словари на них не нужны, а их загрузка утяжеляет
+  // первый кадр публичных страниц (бюджет `@perf`).
+  /^\/login$/,
+  /^\/reset-password$/,
+  /^\/verify-email$/,
+  /^\/error(?:\/|$)/,
 ];
 
 export function isCoreOnlyPath(pathname: string): boolean {

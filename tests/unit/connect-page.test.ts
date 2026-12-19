@@ -88,7 +88,10 @@ describe('/connect: серверная страница', () => {
     expect(isCoreOnlyPath('/connect')).toBe(true);
     expect(isCoreOnlyPath('/connect/')).toBe(true);
     expect(isCoreOnlyPath('/connectx')).toBe(false);
-    expect(isCoreOnlyPath('/login')).toBe(false);
+    expect(isCoreOnlyPath('/login')).toBe(true);
+    expect(isCoreOnlyPath('/reset-password')).toBe(true);
+    expect(isCoreOnlyPath('/verify-email')).toBe(true);
+    expect(isCoreOnlyPath('/error/403')).toBe(true);
     expect(isCoreOnlyPath('/share/abc')).toBe(false);
     expect(isCoreOnlyPath('/about')).toBe(true);
   });

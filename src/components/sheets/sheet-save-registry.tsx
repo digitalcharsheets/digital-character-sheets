@@ -7,7 +7,6 @@ import {
   useId,
   useMemo,
   useRef,
-  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 
@@ -43,15 +42,23 @@ export function SheetSaveRegistryProvider({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const value = useMemo(() => createSaveRegistry(), []);
-  const dirty = useSyncExternalStore(
-    value.subscribe,
-    value.hasDirty,
-    () => false,
-  );
 
+  /*
+    Dirty-флаг сообщаем хосту синхронно из подписки реестра, без
+    `useSyncExternalStore`: иначе первое изменение черновика давало лишний
+    коммит провайдера, а затем ещё и коммит хоста из эффекта. Гостю
+    автосохранения не нужны, но тот же провайдер обслуживает гостевой лист.
+  */
   useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
+    let last = value.hasDirty();
+    onDirtyChange?.(last);
+    return value.subscribe(() => {
+      const next = value.hasDirty();
+      if (next === last) return;
+      last = next;
+      onDirtyChange?.(next);
+    });
+  }, [value, onDirtyChange]);
 
   useEffect(() => {
     const handleFocusOut = () => {

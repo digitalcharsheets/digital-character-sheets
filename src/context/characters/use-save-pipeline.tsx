@@ -4,11 +4,9 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
 import { ToastAction } from '@/components/ui/toast';
-import {
-  emitCharacterSaveResult,
-  ifMatchHeaders,
-  readCharacterRevision,
-} from '@/lib/characters/shared';
+import { ifMatchHeaders } from '@/lib/character-freshness';
+import { readCharacterRevision } from '@/lib/character-revision';
+import { emitCharacterSaveResult } from '@/lib/character-save-events';
 import type { LocalUser } from '@/lib/local-storage';
 import {
   createSaveQueue,

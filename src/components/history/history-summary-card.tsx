@@ -12,10 +12,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
-import {
-  formatHistoryDate,
-  type HistoryStorageInfo,
-} from '@/lib/characters/shared';
+import { formatHistoryDate } from '@/lib/history-labels';
+import type { HistoryStorageInfo } from '@/lib/history-types';
 
 /**
  * Сводка истории: заголовок, счётчики ревизий/сессий, самая старая запись,

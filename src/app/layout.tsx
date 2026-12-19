@@ -312,6 +312,7 @@ export default async function RootLayout({
               <LanguageProvider
                 initialLanguage={language}
                 initialMessages={initialMessages}
+                pluginScope={pluginScope}
               >
                 <CharacterProvider>
                   {/* LANDMARK: UI_SCALE_WRAPPER_INTEGRATION */}

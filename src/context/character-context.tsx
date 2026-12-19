@@ -7,7 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { SheetSaveRegistryProvider } from '@/components/sheets/sheet-save-registry';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
-import { characterDeleteFailure } from '@/lib/characters/shared';
+import { characterDeleteFailure } from '@/lib/character-delete-error';
 import type { CharacterChannelMessage } from '@/lib/freshness-channel';
 import {
   parsePendingCharacter,

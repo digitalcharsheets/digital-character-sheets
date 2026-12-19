@@ -31,6 +31,7 @@ import type { SheetHandle } from '@/games/types';
 import { useCompactSectionScroll } from '@/hooks/use-compact-section-scroll';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useUISettings } from '@/hooks/use-ui-settings';
+import { DEFAULT_EXPORT_CONFIG } from '@/lib/export-shared';
 import { resolveHostTheme } from '@/lib/game-theme';
 import {
   characterPath,
@@ -38,10 +39,6 @@ import {
   historyPath,
   loginPath,
 } from '@/lib/routes';
-import {
-  DEFAULT_EXPORT_CONFIG,
-  exportCharacterToJSON,
-} from '@/lib/transfer/shared';
 
 export default function CharacterPage() {
   const params = useParams<{ id: string }>();
@@ -352,9 +349,16 @@ export default function CharacterPage() {
           {sheetState.reason === 'plugin_missing' ? (
             <UnknownSheetView
               character={character}
-              onExport={() =>
-                exportCharacterToJSON(character, DEFAULT_EXPORT_CONFIG)
-              }
+              onExport={() => {
+                // Экспорт тянет реестр игр и словари; грузим его только по
+                // нажатию, чтобы не раздувать первый кадр листа.
+                void import('@/lib/export-utils').then((module) =>
+                  module.exportCharacterToJSON(
+                    character,
+                    DEFAULT_EXPORT_CONFIG,
+                  ),
+                );
+              }}
             />
           ) : (
             <div inert={isDisabled}>

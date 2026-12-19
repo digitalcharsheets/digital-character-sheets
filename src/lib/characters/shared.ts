@@ -43,8 +43,8 @@ export interface TrashedCharacterSummary extends CharacterSummary {
 export * from '@/lib/history-types';
 export * from '@/lib/history-labels';
 export * from '@/lib/character-conflict';
-export * from '@/lib/character-portable';
 export * from '@/lib/character-version';
+export * from '@/lib/character-portable';
 export * from '@/lib/character-delete-error';
 export * from '@/lib/character-freshness';
 export * from '@/lib/character-revision';
