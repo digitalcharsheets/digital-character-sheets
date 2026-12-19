@@ -55,8 +55,16 @@ export const enScenes = {
     'Click anchor points; Enter, double-click or Done finishes the curve.',
   'scenes.group': 'Group',
   'scenes.ungroup': 'Ungroup',
+  'scenes.selectGroup': 'Select group',
+  'scenes.groupActions': 'Group actions',
   'scenes.groupHint':
     'Clicking a member selects the whole group; double-click or Ctrl-click selects a single element.',
+  'scenes.tokenGroupLabel': 'Group ({count})',
+  'scenes.tokenGroupHint':
+    'Clicking a token selects its group; in a stack, click cycles tokens; Ctrl/Cmd-click or Alt-click selects one token; Shift-click toggles the group.',
+  'scenes.tokenGroupAria': 'Token group: {count} tokens',
+  'scenes.groupMixedHint':
+    'A group cannot mix shapes and tokens. Select only shapes or only tokens; existing groups are kept.',
   'scenes.knifeNothing':
     'The knife did not cross any eligible wall or shape. Select one or draw across it.',
   'scenes.knifeGeometryFailed':
@@ -574,7 +582,7 @@ export const enScenes = {
   'scenes.runEditScene': 'Edit scene',
   'scenes.runMap': 'Run map',
   'scenes.runCanvasHint':
-    'Drag tokens to move them. Space or the middle button pans, the wheel zooms; shapes are locked.',
+    'Drag tokens to move them; a selected group moves together, Ctrl/Cmd-click or Alt-click selects one token. Space or the middle button pans, the wheel zooms; shapes are locked.',
   'scenes.runMobileReadOnly':
     'On a phone the run screen is view-only: manage tokens on a tablet or desktop.',
   'scenes.runEmptyTitle': 'No scenes to run yet',

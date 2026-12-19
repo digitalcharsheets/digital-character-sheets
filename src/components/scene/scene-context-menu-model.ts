@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  BoxSelect,
   Copy,
   Group,
   HeartPulse,
@@ -22,6 +23,7 @@ import {
   type SceneTool,
 } from '@/components/scene/scene-editor-types';
 import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
+import { canSelectTokenGroup } from '@/components/scene/scene-token-group-selection';
 import { vertexMenuState } from '@/components/scene/scene-vertex-edit';
 import {
   buildVertexArcEntries,
@@ -82,6 +84,8 @@ export interface SceneContextMenuHandlers {
   onDeleteSelection?: () => void;
   onGroup?: () => void;
   onUngroup?: () => void;
+  /** «Выбрать группу»: расширить выделение до полной токен-группы. */
+  onSelectGroup?: () => void;
   onMoveLayer?: (direction: 'forward' | 'backward') => void;
   onApplyRole?: (role: ScenePrimitiveRole) => void;
   onOpenPanel?: (
@@ -279,12 +283,12 @@ export function buildSceneMenuEntries({
           onSelect: handlers.onDeleteSelection,
         });
       }
-      // Группировка — только для фигур/меток: токены в группы не входят.
-      // Пункт «Сгруппировать» остаётся видимым у набора фигур и гаснет,
-      // когда это уже полный состав одной группы; «Разгруппировать» — пока
-      // среди выбранных есть участник группы (в т.ч. одиночный выбор).
+      // Группировка работает для фигур/меток и отдельно для токенов; группы
+      // однородны, поэтому у смешанного выбора пункт «Сгруппировать» гаснет
+      // (подсказку показывает тулбар/тост). «Разгруппировать» — пока среди
+      // выбранных есть участник группы (в т.ч. одиночный выбор).
       const groupFlags = groupSelectionFlags(scene, selection);
-      if (handlers.onGroup && primitiveIds.length >= 2) {
+      if (handlers.onGroup && primitiveIds.length + tokenIds.length >= 2) {
         items.push({
           kind: 'action',
           id: 'group',
@@ -301,6 +305,17 @@ export function buildSceneMenuEntries({
           label: t('scenes.ungroup'),
           icon: Ungroup,
           onSelect: handlers.onUngroup,
+        });
+      }
+      // «Выбрать группу» — для частично выбранной токен-группы (одиночный
+      // токен в стопке, Ctrl+клик, Shift): расширяет выделение до состава.
+      if (handlers.onSelectGroup && canSelectTokenGroup(scene, selection)) {
+        items.push({
+          kind: 'action',
+          id: 'select-group',
+          label: t('scenes.selectGroup'),
+          icon: BoxSelect,
+          onSelect: handlers.onSelectGroup,
         });
       }
       // Сброс — только у одиночной фигуры без группы и с действующей

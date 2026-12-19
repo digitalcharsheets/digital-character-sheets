@@ -36,16 +36,20 @@ import {
   type SceneSelection,
   type SceneTool,
 } from '@/components/scene/scene-editor-types';
+import { isMixedSelection } from '@/components/scene/scene-group-selection';
+import { selectedTokenGroup } from '@/components/scene/scene-token-group-selection';
 import { vertexOverlayFor } from '@/components/scene/scene-vertex-edit';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { TranslationKey } from '@/lib/i18n';
-import type {
-  KnifeMode,
-  ScenePrimitiveRole,
-  SceneRecord,
-  SceneTokenKind,
-  SceneTokenSize,
+import {
+  primitiveIdsOf,
+  tokenIdsOf,
+  type KnifeMode,
+  type ScenePrimitiveRole,
+  type SceneRecord,
+  type SceneTokenKind,
+  type SceneTokenSize,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -332,6 +336,18 @@ export function SceneToolbar({
   const vertexHint = vertexOverlay
     ? t(vertexOverlay.kind === 'arc' ? 'scenes.arcHint' : 'scenes.vertexHint')
     : null;
+  // Смешанный выбор (фигуры + токены) не группируется: вторая строка
+  // объясняет отказ, а для выбранной токен-группы показывает её размер.
+  const mixedSelection = isMixedSelection(selection);
+  const tokenGroup =
+    !readOnly && scene ? selectedTokenGroup(scene, selection) : null;
+  const tokenOnly =
+    tokenIdsOf(selection).length > 0 && primitiveIdsOf(selection).length === 0;
+  const groupTitle = mixedSelection
+    ? t('scenes.groupMixedHint')
+    : tokenOnly
+      ? t('scenes.tokenGroupHint')
+      : t('scenes.groupHint');
 
   // Масштаб живёт во второй строке справа: так пять секций не переносятся
   // на третью строку на 1440; в readOnly (без второй строки) он остаётся в первой.
@@ -510,7 +526,7 @@ export function SceneToolbar({
                 size="sm"
                 variant="outline"
                 disabled={!canGroup}
-                title={t('scenes.groupHint')}
+                title={groupTitle}
                 data-testid="scene-group-selection"
                 onClick={onGroupSelection}
               >
@@ -522,14 +538,30 @@ export function SceneToolbar({
                 size="sm"
                 variant="outline"
                 disabled={!canUngroup}
-                title={t('scenes.groupHint')}
+                title={groupTitle}
                 data-testid="scene-ungroup-selection"
                 onClick={onUngroupSelection}
               >
                 <Ungroup className="h-3.5 w-3.5" aria-hidden />
                 {t('scenes.ungroup')}
               </Button>
-              {vertexHint ? (
+              {mixedSelection ? (
+                <span
+                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  data-testid="scene-group-mixed-hint"
+                >
+                  {t('scenes.groupMixedHint')}
+                </span>
+              ) : tokenGroup ? (
+                <span
+                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  data-testid="scene-token-group-hint"
+                >
+                  {t('scenes.tokenGroupLabel', {
+                    count: tokenGroup.members.length,
+                  })}
+                </span>
+              ) : vertexHint ? (
                 <span
                   className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
                   data-testid="scene-vertex-hint"

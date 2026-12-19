@@ -1,12 +1,14 @@
 import {
   clampMarqueePoint,
   expandSelectionToGroups,
+  expandSelectionToTokenGroups,
   marqueeRect,
   marqueeSelection,
   primitiveIdsOf,
   resolvePrimitiveGroupSelection,
   selectionFromIds,
   subtractSelection,
+  tokenGroupMembers,
   tokenIdsOf,
   unionSelection,
   type ScenePoint,
@@ -19,42 +21,81 @@ import {
  * Семантика группового выделения в редакторе: клик по участнику выбирает
  * группу целиком, Ctrl/Cmd+клик и двойной клик — только элемент, Shift+клик
  * переключает группу (Ctrl+Shift — участника), рамка расширяет попавшее до
- * групп до union/subtract. Ядро владеет `groupId` и чистыми операциями; здесь
+ * групп до union/subtract. Для токенов действует то же правило (стопка
+ * перебирает токены, см. `scene-token-stack`); расширение рамки захватывает и
+ * примитивы, и токены. Ядро владеет `groupId` и чистыми операциями; здесь
  * только перевод жестов указателя в `SceneSelection`, общий для канваса,
- * контекстного меню и тулбара.
+ * контекстного меню и тулбара, и флаги группировки.
  */
 
 export interface GroupSelectionFlags {
-  /** Есть ≥2 выбранных примитивов, и это не полный состав одной группы. */
+  /** Есть ≥2 выбранных объектов одного вида, и это не полный состав группы. */
   canGroup: boolean;
-  /** Среди выбранных есть хотя бы один примитив с `groupId`. */
+  /** Среди выбранных есть хотя бы один участник группы. */
   canUngroup: boolean;
 }
 
-/** Доступность «Сгруппировать»/«Разгруппировать» для текущего выделения. */
+/** Смешанное выделение (примитивы + токены): группы разнородны, отказ. */
+export function isMixedSelection(selection: SceneSelection): boolean {
+  return (
+    primitiveIdsOf(selection).length > 0 && tokenIdsOf(selection).length > 0
+  );
+}
+
+/**
+ * Доступность «Сгруппировать»/«Разгруппировать» для текущего выделения.
+ * Группы однородны: смешанный выбор (примитивы + токены) не группируется и
+ * не разгруппировывается — вызывающий код показывает подсказку. Для фигур и
+ * токенов правило одно: ≥2 выбранных и это не полный состав уже одной группы.
+ */
 export function groupSelectionFlags(
   scene: SceneRecord,
   selection: SceneSelection,
 ): GroupSelectionFlags {
-  const ids = new Set(primitiveIdsOf(selection));
-  const selected = scene.primitives.filter((primitive) =>
-    ids.has(primitive.id),
+  if (isMixedSelection(selection)) {
+    return { canGroup: false, canUngroup: false };
+  }
+  const primitiveIds = new Set(primitiveIdsOf(selection));
+  if (primitiveIds.size > 0) {
+    const selected = scene.primitives.filter((primitive) =>
+      primitiveIds.has(primitive.id),
+    );
+    const canUngroup = selected.some(
+      (primitive) => primitive.groupId !== undefined,
+    );
+    let canGroup = selected.length >= 2;
+    if (canGroup) {
+      const firstGroup = selected[0].groupId;
+      const allSameGroup =
+        firstGroup !== undefined &&
+        selected.every((primitive) => primitive.groupId === firstGroup);
+      if (allSameGroup) {
+        const members = scene.primitives.filter(
+          (primitive) => primitive.groupId === firstGroup,
+        ).length;
+        // Полный состав уже одной группы: повторная группировка — no-op.
+        if (members === selected.length) canGroup = false;
+      }
+    }
+    return { canGroup, canUngroup };
+  }
+  const tokenIds = new Set(tokenIdsOf(selection));
+  const selectedTokens = scene.tokens.filter((token) => tokenIds.has(token.id));
+  const canUngroup = selectedTokens.some(
+    (token) => token.groupId !== undefined,
   );
-  const canUngroup = selected.some(
-    (primitive) => primitive.groupId !== undefined,
-  );
-  let canGroup = selected.length >= 2;
+  let canGroup = selectedTokens.length >= 2;
   if (canGroup) {
-    const firstGroup = selected[0].groupId;
+    const firstGroup = selectedTokens[0].groupId;
     const allSameGroup =
       firstGroup !== undefined &&
-      selected.every((primitive) => primitive.groupId === firstGroup);
-    if (allSameGroup) {
-      const members = scene.primitives.filter(
-        (primitive) => primitive.groupId === firstGroup,
-      ).length;
-      // Полный состав уже одной группы: повторная группировка — no-op.
-      if (members === selected.length) canGroup = false;
+      selectedTokens.every((token) => token.groupId === firstGroup);
+    // Полный состав уже одной токен-группы: повторная группировка — no-op.
+    if (
+      allSameGroup &&
+      tokenGroupMembers(scene, firstGroup).length === selectedTokens.length
+    ) {
+      canGroup = false;
     }
   }
   return { canGroup, canUngroup };
@@ -129,7 +170,8 @@ export interface GroupMarqueeModifiers {
 /**
  * Итог рамки с учётом групп: попавший участник расширяет выделение до всей
  * группы до union/subtract, поэтому Shift добавляет и Alt вычитает группы
- * целиком. Поведение без модификаторов прежнее — рамка заменяет выделение.
+ * целиком. Токены расширяются до своих групп так же, как примитивы.
+ * Поведение без модификаторов прежнее — рамка заменяет выделение.
  */
 export function resolveGroupedMarqueeSelection(
   scene: SceneRecord,
@@ -145,7 +187,10 @@ export function resolveGroupedMarqueeSelection(
       scene.grid,
     ),
   );
-  const expanded = expandSelectionToGroups(scene, picked);
+  const expanded = expandSelectionToTokenGroups(
+    scene,
+    expandSelectionToGroups(scene, picked),
+  );
   if (modifiers?.shiftKey) return unionSelection(current, expanded);
   if (modifiers?.altKey) return subtractSelection(current, expanded);
   return expanded;

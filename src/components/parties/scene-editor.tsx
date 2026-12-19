@@ -570,6 +570,8 @@ export function SceneEditor({
                   onDuplicate={duplicateSelection}
                   onApplyRole={applySelectionRole}
                   onMoveLayer={moveSelectionLayer}
+                  onGroupSelection={groupSelection}
+                  onUngroupSelection={ungroupSelection}
                   onSelectionChange={setSelection}
                   onCopySelection={copySelection}
                   onPasteSelection={() => void pasteClipboard()}

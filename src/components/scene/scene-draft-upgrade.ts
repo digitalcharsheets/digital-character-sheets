@@ -9,6 +9,7 @@ import {
   upgradeSceneV6,
   upgradeSceneV7,
   upgradeSceneV8,
+  upgradeSceneV9,
   type SceneRecord,
 } from '@/lib/scene';
 
@@ -21,6 +22,9 @@ import { takeSceneDraft, type DraftStorage } from './scene-draft-storage';
  * ревизией и что показать пользователю. Хранилище отдаёт сырой JSON, цепочка
  * upgrade живёт в `@/lib/scene`; здесь — только диспетчер и правило «не
  * подмешивать чужое».
+ *
+ * Текущая схема — v10 (группы токенов): черновик v9 поднимается тождественно
+ * (`upgradeSceneV9`), v5–v8 — цепочкой upgrade, v10 разбирается strict.
  *
  * Почему не поднимаем версии ниже v5 и не читаем из будущего: слишком старые
  * записи мигрирует `data:upgrade`, а более новые эта сборка не умеет
@@ -76,26 +80,28 @@ function parseDraftVersion(
   }
   const members = draftMemberIds(value);
   const upgraded =
-    version === 8
-      ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
-      : version === 7
-        ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
-        : version === 6
-          ? upgradeSceneV6(value, members)
-          : upgradeSceneV5(value, members);
+    version === 9
+      ? upgradeSceneV9(value, members, DRAFT_PARSE_OPTIONS)
+      : version === 8
+        ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
+        : version === 7
+          ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
+          : version === 6
+            ? upgradeSceneV6(value, members)
+            : upgradeSceneV5(value, members);
   if (!upgraded) return null;
-  // Финальный разбор v9: шаг upgrade уже проверил старую форму, но
+  // Финальный разбор v10: шаг upgrade уже проверил старую форму, но
   // применимость черновика проверяем теми же правилами, что и запись с диска.
   return parseSceneValue(upgraded, null, false, DRAFT_PARSE_OPTIONS);
 }
 
 /**
  * Классифицировать сырой черновик по версии и поднять его до текущей схемы.
- * Нет/нечисловая/дробная `v` и не-объект — `corrupt`; `v > 9` — `future`;
- * `v < 5` — `unsupported`; `5…8` — цепочка `upgradeSceneV5..V8`; `9` —
- * разбор текущей схемы. Ошибка любого шага или валидации — `corrupt`;
- * исключений наружу нет, иначе одна запись в sessionStorage роняла бы
- * загрузку сцены.
+ * Нет/нечисловая/дробная `v` и не-объект — `corrupt`; `v > SCENE_SCHEMA_VERSION`
+ * — `future`; `v < 5` — `unsupported`; `5…8` — цепочка `upgradeSceneV5..V8`;
+ * `9` — `upgradeSceneV9` (тождественно v9→v10); `10` — разбор текущей схемы.
+ * Ошибка любого шага или валидации — `corrupt`; исключений наружу нет, иначе
+ * одна запись в sessionStorage роняла бы загрузку сцены.
  */
 function upgradeSceneDraft(value: unknown): SceneDraftUpgradeResult {
   try {

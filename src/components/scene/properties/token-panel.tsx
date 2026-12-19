@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
+import type { SelectedTokenGroup } from '@/components/scene/scene-token-group-selection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,8 +40,10 @@ import { TokenVitalsFields } from './token-vitals';
 /**
  * ─── LANDMARK: SCENE TOKEN PROPERTIES ────────────────────────────────────
  * Свойства выбранного токена: подпись, вид, размер, прозрачность, привязка к
- * листу и ручные виталии. Вынесено из панели свойств, чтобы вкладка не
- * возвращалась к монолиту.
+ * листу и ручные виталии; у участника токен-группы — состав группы и
+ * действия «Выбрать группу»/«Разгруппировать». HP/инициатива/видимость
+ * остаются per-token: группа меняет только выделение и перенос. Вынесено из
+ * панели свойств, чтобы вкладка не возвращалась к монолиту.
  */
 export function SceneTokenPropertiesPanel({
   scene,
@@ -50,6 +53,9 @@ export function SceneTokenPropertiesPanel({
   roster,
   onDeleteSelection,
   onSceneChange,
+  group = null,
+  onSelectGroup,
+  onUngroup,
 }: {
   scene: SceneRecord;
   partyId: string;
@@ -58,6 +64,12 @@ export function SceneTokenPropertiesPanel({
   roster: SceneRosterEntry[];
   onDeleteSelection: () => void;
   onSceneChange: (scene: SceneRecord) => void;
+  /** Токен-группа выбранного токена; `null` — токен вне группы. */
+  group?: SelectedTokenGroup | null;
+  /** «Выбрать группу»: расширить выделение до полного состава. */
+  onSelectGroup?: () => void;
+  /** «Разгруппировать»: снять группу со всех участников. */
+  onUngroup?: () => void;
 }) {
   const { t } = useTranslation();
   const selectedToken = token;
@@ -96,6 +108,57 @@ export function SceneTokenPropertiesPanel({
 
   return (
     <div className="mt-2 space-y-2">
+      {group ? (
+        <div
+          data-testid="token-group-info"
+          role="group"
+          aria-label={t('scenes.tokenGroupAria', {
+            count: group.members.length,
+          })}
+          className="border-border bg-muted/30 space-y-1.5 rounded-md border p-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Label>
+              {t('scenes.tokenGroupLabel', { count: group.members.length })}
+            </Label>
+            <span className="text-muted-foreground text-[11px]">
+              {t('scenes.groupActions')}
+            </span>
+          </div>
+          <p
+            data-testid="token-group-members"
+            className="text-muted-foreground text-xs"
+          >
+            {group.members.map((member) => member.label).join(', ')}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {onSelectGroup && !group.complete ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                data-testid="token-group-select"
+                onClick={onSelectGroup}
+              >
+                {t('scenes.selectGroup')}
+              </Button>
+            ) : null}
+            {onUngroup ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                data-testid="token-group-ungroup"
+                onClick={onUngroup}
+              >
+                {t('scenes.ungroup')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       <div className="space-y-1">
         <Label htmlFor="token-label">{t('scenes.tokenLabel')}</Label>
         <Input

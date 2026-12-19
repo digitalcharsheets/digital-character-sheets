@@ -226,4 +226,33 @@ describe('GmRunScreen: живые HP в телефонном списке ток
     // Скрытый токен при этом остаётся в списке с маркером Hidden.
     expect(readonlyRow('Shaman').textContent).toContain('t:scenes.hiddenToken');
   });
+
+  it('группа токенов в телефонном списке показывает «Группа (N)» без редактирования', () => {
+    const original = controller.scene;
+    controller.scene = {
+      ...SCENE,
+      tokens: SCENE.tokens.map((token, index) =>
+        index === 0 || index === 2
+          ? { ...token, groupId: 'grp_AAAAAAAAAA' }
+          : token,
+      ),
+    };
+    try {
+      render(createElement(GmRunScreen, { tableId: 'p_AAAAAAAAAA' }));
+      const mira = readonlyRow('Mira Voss');
+      expect(
+        mira.querySelector('[data-testid="gm-run-readonly-group"]')
+          ?.textContent,
+      ).toBe('t:scenes.tokenGroupLabel');
+      // Кнопок группировки в телефонном readOnly-списке нет.
+      expect(mira.querySelector('button')).toBeNull();
+      expect(
+        readonlyRow('Shaman').querySelector(
+          '[data-testid="gm-run-readonly-group"]',
+        ),
+      ).toBeNull();
+    } finally {
+      controller.scene = original;
+    }
+  });
 });

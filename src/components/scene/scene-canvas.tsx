@@ -62,6 +62,7 @@ import { ScenePortalMarkers } from '@/components/scene/scene-portal-markers';
 import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { sameSceneContent } from '@/components/scene/scene-token-drag';
+import { expandSelectionToSelectedTokenGroups } from '@/components/scene/scene-token-group-selection';
 import { useTokenStackGesture } from '@/components/scene/scene-token-stack';
 import { SceneVertexOverlay } from '@/components/scene/scene-vertex-overlay';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
@@ -809,6 +810,9 @@ function SceneEditCanvas({
           onDeleteSelection={onDeleteSelection}
           onGroup={onGroupSelection}
           onUngroup={onUngroupSelection}
+          onSelectGroup={() =>
+            onSelect(expandSelectionToSelectedTokenGroups(scene, selection))
+          }
           onMoveLayer={onMoveSelectionLayer}
           onApplyRole={onApplySelectionRole}
           onOpenPanel={onOpenPanel}

@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SceneSelection } from '@/components/scene/scene-editor-types';
-import {
-  SceneToolbar,
-  type SceneToolbarProps,
-} from '@/components/scene/scene-toolbar';
+import { SceneToolbar } from '@/components/scene/scene-toolbar';
 import type { SceneTokenKind, SceneTokenSize } from '@/lib/scene';
 
 import {
@@ -16,6 +13,7 @@ import {
   polygonPrimitive,
   rectPrimitive,
 } from '@tests/support/scene-affine-fixtures';
+import { renderToolbar as setup } from '@tests/support/scene-toolbar-props';
 import { A, sceneWith } from '@tests/support/transform-ops';
 
 vi.mock('@/context/language-context', () => ({
@@ -33,52 +31,6 @@ const SELECTED_TOKEN: SceneSelection = {
   kind: 'token',
   id: 'tk_AAAAAAAAAA',
 };
-
-function setup(overrides: Partial<SceneToolbarProps> = {}) {
-  const props: SceneToolbarProps = {
-    tool: 'select',
-    role: 'floor',
-    selection: null,
-    canSelectAll: true,
-    canInvertSelection: true,
-    onToolChange: vi.fn(),
-    onRoleChange: vi.fn(),
-    onSelectAll: vi.fn(),
-    onInvertSelection: vi.fn(),
-    onClearSelection: vi.fn(),
-    onDeleteSelection: vi.fn(),
-    canGroup: false,
-    canUngroup: false,
-    onGroupSelection: vi.fn(),
-    onUngroupSelection: vi.fn(),
-    canUndo: true,
-    canRedo: false,
-    onUndo: vi.fn(),
-    onRedo: vi.fn(),
-    zoom: 1,
-    onZoomIn: vi.fn(),
-    onZoomOut: vi.fn(),
-    onZoomFit: vi.fn(),
-    onZoomTo: vi.fn(),
-    knifeMode: 'split',
-    onKnifeModeChange: vi.fn(),
-    knifeWindowSize: 1,
-    onKnifeWindowSizeChange: vi.fn(),
-    labelSize: 1,
-    onLabelSizeChange: vi.fn(),
-    labelOpacity: 1,
-    onLabelOpacityChange: vi.fn(),
-    tokenKind: 'enemy',
-    onTokenKindChange: vi.fn(),
-    tokenSize: 1,
-    onTokenSizeChange: vi.fn(),
-    curveClosed: true,
-    onCurveClosedChange: vi.fn(),
-    ...overrides,
-  };
-  const rendered = render(createElement(SceneToolbar, props));
-  return { props, ...rendered };
-}
 
 function iconClass(testId: string): string {
   return (

@@ -442,7 +442,9 @@ export function useSceneEditorController({
     (next: SceneRecord) => {
       if (readOnly) return;
       const current = sceneRef.current;
-      if (!current) return;
+      // No-op (например, сдвиг у края или повторная группировка) не должен
+      // помечать сцену грязной и добавлять пустой шаг undo.
+      if (!current || next === current) return;
       markDirty(next);
       applyScene(next);
       applyStacks([...undoRef.current.slice(-99), current], []);

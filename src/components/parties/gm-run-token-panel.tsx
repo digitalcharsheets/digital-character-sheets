@@ -11,6 +11,7 @@ import {
   runTokenHp,
   useSceneMemberVitals,
 } from '@/components/scene/scene-member-vitals';
+import { selectedTokenGroup } from '@/components/scene/scene-token-group-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -81,6 +82,9 @@ export function GmRunTokenPanel({
   const selectedHp = selectedToken
     ? runTokenHp(selectedToken, memberVitals)
     : null;
+  // Группа только подсказывается: в ведении нет группировки/разгруппировки,
+  // но выбранная группа и одиночный участник показывают свой состав.
+  const tokenGroup = selectedTokenGroup(scene, selection);
   const turnTokenId = scene.initiative?.turnTokenId ?? null;
   const currentTurn = (tokenId: string) =>
     Boolean(scene.initiative?.enabled) && turnTokenId === tokenId;
@@ -201,6 +205,17 @@ export function GmRunTokenPanel({
                 </Badge>
               ) : null}
             </div>
+
+            {tokenGroup ? (
+              <p
+                data-testid="gm-run-token-group-hint"
+                className="text-muted-foreground text-xs"
+              >
+                {t('scenes.tokenGroupLabel', {
+                  count: tokenGroup.members.length,
+                })}
+              </p>
+            ) : null}
 
             <div className="space-y-1">
               <Label>{t('scenes.runPosition')}</Label>
@@ -344,14 +359,26 @@ export function GmRunTokenPanel({
             ) : null}
           </div>
         ) : (
-          <p
-            className="text-muted-foreground text-xs"
-            data-testid="gm-run-token-editor-hint"
-          >
-            {selectedIds.length > 1
-              ? t('scenes.multiSelection', { count: selectedIds.length })
-              : t('scenes.runSelectTokenHint')}
-          </p>
+          <div className="space-y-1">
+            {tokenGroup ? (
+              <p
+                data-testid="gm-run-token-group-hint"
+                className="text-xs font-medium"
+              >
+                {t('scenes.tokenGroupLabel', {
+                  count: tokenGroup.members.length,
+                })}
+              </p>
+            ) : null}
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="gm-run-token-editor-hint"
+            >
+              {selectedIds.length > 1
+                ? t('scenes.multiSelection', { count: selectedIds.length })
+                : t('scenes.runSelectTokenHint')}
+            </p>
+          </div>
         )}
       </section>
 

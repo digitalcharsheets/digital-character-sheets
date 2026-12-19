@@ -31,7 +31,11 @@ import {
   tablePath,
   tablesPath,
 } from '@/lib/routes';
-import type { SceneRecord, SceneTokenKind } from '@/lib/scene';
+import {
+  tokenGroupMembers,
+  type SceneRecord,
+  type SceneTokenKind,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { GmRunAddPcDialog } from './gm-run-add-pc-dialog';
@@ -520,6 +524,18 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                             <span className="text-muted-foreground shrink-0 text-[11px]">
                               {t(KIND_LABEL[token.kind])}
                             </span>
+                            {token.groupId ? (
+                              <Badge
+                                variant="secondary"
+                                className="shrink-0 px-1.5 py-0 text-[10px]"
+                                data-testid="gm-run-readonly-group"
+                              >
+                                {t('scenes.tokenGroupLabel', {
+                                  count: tokenGroupMembers(scene, token.groupId)
+                                    .length,
+                                })}
+                              </Badge>
+                            ) : null}
                             {!token.visible ? (
                               <Badge
                                 variant="secondary"

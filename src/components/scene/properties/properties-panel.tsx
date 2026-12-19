@@ -2,14 +2,22 @@
 
 import { useState } from 'react';
 
-import { Copy, Trash2 } from 'lucide-react';
+import { Copy, Group, Trash2, Ungroup } from 'lucide-react';
 
 import {
   SCENE_ROLES,
   type SceneSelection,
 } from '@/components/scene/scene-editor-types';
-import { selectedGroupId } from '@/components/scene/scene-group-selection';
+import {
+  groupSelectionFlags,
+  isMixedSelection,
+  selectedGroupId,
+} from '@/components/scene/scene-group-selection';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
+import {
+  expandSelectionToSelectedTokenGroups,
+  selectedTokenGroup,
+} from '@/components/scene/scene-token-group-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -90,6 +98,9 @@ export function ScenePropertiesPanel({
   onDuplicate,
   onApplyRole,
   onMoveLayer,
+  onGroupSelection,
+  onUngroupSelection,
+  onSelectionChange,
 }: {
   scene: SceneRecord;
   partyId: string;
@@ -103,6 +114,11 @@ export function ScenePropertiesPanel({
   onDuplicate: () => void;
   onApplyRole: (role: ScenePrimitiveRole) => void;
   onMoveLayer: (direction: 'forward' | 'backward') => void;
+  /** Группировка/разгруппировка выбранного (токены и фигуры). */
+  onGroupSelection?: () => void;
+  onUngroupSelection?: () => void;
+  /** Смена выделения (например, «Выбрать группу»). */
+  onSelectionChange?: (selection: SceneSelection) => void;
 }) {
   const { t } = useTranslation();
   const selectedToken =
@@ -122,6 +138,14 @@ export function ScenePropertiesPanel({
   const multipleSelected = selectionCount(selection) > 1;
   // Полный состав одной группы: подсказываем, как выбрать отдельный элемент.
   const groupId = selectedGroupId(scene, selection);
+  const tokenGroup = selectedTokenGroup(scene, selection);
+  const groupFlags = groupSelectionFlags(scene, selection);
+  const mixedSelection = isMixedSelection(selection);
+  const canSelectGroup = tokenGroup !== null && !tokenGroup.complete;
+  const selectTokenGroup = () => {
+    if (!onSelectionChange) return;
+    onSelectionChange(expandSelectionToSelectedTokenGroups(scene, selection));
+  };
 
   // База вычитания: выбор живёт в state и привязан к ключу сцены и набора
   // выбранных фигур. Смена выделения или сцены меняет ключ, поэтому база
@@ -224,6 +248,9 @@ export function ScenePropertiesPanel({
           roster={roster}
           onDeleteSelection={onDeleteSelection}
           onSceneChange={onSceneChange}
+          group={tokenGroup}
+          onSelectGroup={onSelectionChange ? selectTokenGroup : undefined}
+          onUngroup={onUngroupSelection}
         />
       ) : null}
 
@@ -261,6 +288,77 @@ export function ScenePropertiesPanel({
             >
               {t('scenes.groupHint')}
             </p>
+          ) : null}
+
+          {tokenGroup !== null ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="scene-token-group-hint"
+            >
+              {t('scenes.tokenGroupLabel', {
+                count: tokenGroup.members.length,
+              })}
+            </p>
+          ) : null}
+
+          {mixedSelection ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="scene-group-mixed-hint"
+            >
+              {t('scenes.groupMixedHint')}
+            </p>
+          ) : null}
+
+          {tokenIdsOf(selection).length > 0 &&
+          (onGroupSelection ||
+            onUngroupSelection ||
+            (canSelectGroup && onSelectionChange)) ? (
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label={t('scenes.groupActions')}
+              data-testid="scene-group-actions"
+            >
+              {onGroupSelection ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly || !groupFlags.canGroup}
+                  data-testid="scene-group-apply"
+                  onClick={onGroupSelection}
+                >
+                  <Group className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.group')}
+                </Button>
+              ) : null}
+              {onUngroupSelection ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly || !groupFlags.canUngroup}
+                  data-testid="scene-ungroup-apply"
+                  onClick={onUngroupSelection}
+                >
+                  <Ungroup className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.ungroup')}
+                </Button>
+              ) : null}
+              {canSelectGroup && onSelectionChange ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={readOnly}
+                  data-testid="scene-select-group"
+                  onClick={selectTokenGroup}
+                >
+                  {t('scenes.selectGroup')}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           {selectedPrimitives.length > 0 ? (

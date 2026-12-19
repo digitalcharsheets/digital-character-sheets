@@ -7,6 +7,11 @@ import {
   type TokenPressDrag,
 } from '@/components/scene/scene-token-drag';
 import {
+  sameSelection,
+  toggleTokenGroupInSelection,
+  tokenClickSelection,
+} from '@/components/scene/scene-token-group-selection';
+import {
   tokenAtPoint,
   tokenIdsOf,
   tokensAtPoint,
@@ -46,15 +51,28 @@ export interface TokenPressPlan {
   press: SceneToken;
   /** Токен, который станет выбранным после чистого клика; null — цикла нет. */
   click: SceneToken | null;
+  /**
+   * Выделение на pointerdown: вся токен-группа (обычный клик по одиночному
+   * токену), одиночный токен (Ctrl/Cmd, Alt, перебор стопки) или сохранённое
+   * множественное выделение, которое жест не сужает.
+   */
+  pressSelection: SceneSelection;
+  /** Выделение после чистого клика; null — `pressSelection` уже финальное. */
+  clickSelection: SceneSelection | null;
+  /** Shift-клик: переключить выделение и не начинать drag. */
+  toggle: boolean;
 }
 
 /**
  * План жеста по токену:
- * - обычный клик: если выбранный токен есть в стопке — следующий по кругу,
- *   иначе верхний; повторный клик по той же точке перебирает стопку;
- * - Alt+клик: всегда следующий (при выборе вне стопки — за верхним);
- * - Shift и Ctrl/Meta: без перебора, выбор ведёт себя как раньше;
- * - групповая выборка (рамка/Shift): клик не рушит группу, drag тянет её.
+ * - стопка ≥2: обычный клик перебирает токены по кругу (как раньше), Alt —
+ *   всегда следующий, Ctrl/Cmd — одиночный токен без перебора; Shift
+ *   переключает группу токена (Ctrl+Shift — только токен);
+ * - одиночный токен под курсором: обычный клик выбирает его токен-группу,
+ *   Ctrl/Cmd (и Alt) — только этот токен, Shift переключает группу;
+ * - уже собранное множественное выделение (рамка/Shift), в которое входит
+ *   нажатый токен, обычный клик не рушит — drag тянет его целиком;
+ * - Shift-жест не перебирает стопку: `pressSelection` считает toggle заранее.
  */
 export function planTokenPress(
   scene: SceneRecord,
@@ -65,35 +83,104 @@ export function planTokenPress(
   const candidates = tokensAtPoint(scene, point);
   if (candidates.length === 0) return null;
 
-  if (modifiers.shiftKey) {
-    return { candidates, press: candidates[0], click: null };
-  }
-
-  const selected = new Set(tokenIdsOf(selection));
+  const singleModifier = modifiers.ctrlKey || modifiers.metaKey;
+  const selectedIds = tokenIdsOf(selection);
+  const selected = new Set(selectedIds);
   const currentIndex = candidates.findIndex((token) => selected.has(token.id));
+  const keepMulti = selectedIds.length > 1;
 
-  if (modifiers.altKey) {
-    const nextIndex =
-      candidates.length > 1
-        ? (currentIndex >= 0 ? currentIndex + 1 : 1) % candidates.length
-        : 0;
-    const next = candidates[nextIndex];
-    return { candidates, press: next, click: next };
+  if (modifiers.shiftKey) {
+    const press = candidates[0];
+    return {
+      candidates,
+      press,
+      click: null,
+      pressSelection: toggleTokenGroupInSelection(
+        scene,
+        selection,
+        press.id,
+        singleModifier,
+      ),
+      clickSelection: null,
+      toggle: true,
+    };
   }
 
-  const singleToken = selection === null || selection.kind === 'token';
-  if (!singleToken || modifiers.ctrlKey || modifiers.metaKey) {
-    return { candidates, press: candidates[0], click: null };
+  const stack = candidates.length > 1;
+
+  // Alt — перебор стопки и одиночный токен; Ctrl/Cmd — одиночный без
+  // перебора. В обоих случаях выделение сужается до одного токена, даже
+  // если до этого была выбрана группа или набор: «одиночный (Ctrl/Alt) —
+  // только он».
+  if (modifiers.altKey) {
+    const nextIndex = stack
+      ? (currentIndex >= 0 ? currentIndex + 1 : 1) % candidates.length
+      : 0;
+    const next = candidates[nextIndex];
+    const single: SceneSelection = { kind: 'token', id: next.id };
+    return {
+      candidates,
+      press: next,
+      click: next,
+      pressSelection: single,
+      clickSelection: single,
+      toggle: false,
+    };
+  }
+
+  if (singleModifier) {
+    const press = candidates[0];
+    return {
+      candidates,
+      press,
+      click: null,
+      pressSelection: { kind: 'token', id: press.id },
+      clickSelection: null,
+      toggle: false,
+    };
   }
 
   // Уже выбранный токен остаётся тем, что тянется: иначе drag по стопке
-  // утаскивал бы верхний токен вместо выбранного под ним.
+  // утаскивал бы верхний токен вместо выбранного под ним или рушил группу.
   const press = currentIndex >= 0 ? candidates[currentIndex] : candidates[0];
-  const clickIndex =
-    candidates.length > 1
-      ? (currentIndex >= 0 ? currentIndex + 1 : 0) % candidates.length
-      : 0;
-  return { candidates, press, click: candidates[clickIndex] };
+  if (keepMulti && selected.has(press.id)) {
+    return {
+      candidates,
+      press,
+      click: null,
+      pressSelection: selection,
+      clickSelection: null,
+      toggle: false,
+    };
+  }
+
+  if (stack) {
+    // Стопка: обычный клик перебирает токены и выбирает одиночный. Группу в
+    // стопке берут рамкой, Shift+кликом или пунктом меню «Выбрать группу».
+    const clickIndex =
+      currentIndex >= 0 ? (currentIndex + 1) % candidates.length : 0;
+    const click = candidates[clickIndex];
+    return {
+      candidates,
+      press,
+      click,
+      pressSelection: { kind: 'token', id: press.id },
+      clickSelection: { kind: 'token', id: click.id },
+      toggle: false,
+    };
+  }
+
+  // Одиночный токен под курсором: обычный клик выбирает его токен-группу
+  // (или только его, если группы нет), drag тянет всю группу.
+  const groupSelection = tokenClickSelection(scene, press.id);
+  return {
+    candidates,
+    press,
+    click: press,
+    pressSelection: groupSelection,
+    clickSelection: groupSelection,
+    toggle: false,
+  };
 }
 
 export interface TokenHoverState {
@@ -170,7 +257,7 @@ export function useTokenStackGesture({
   setPreviewScene,
 }: TokenStackGestureOptions): TokenStackGesture {
   const { hoveredTokenId, hoverAt: updateHover, clearHover } = useTokenHover();
-  const pendingClickRef = useRef<string | null>(null);
+  const pendingClickRef = useRef<SceneSelection>(null);
   const pressStartRef = useRef<ScenePoint | null>(null);
 
   const beginGesture = useCallback(() => {
@@ -188,7 +275,7 @@ export function useTokenStackGesture({
     ): boolean => {
       const plan = planTokenPress(scene, point, selection, event);
       if (!plan) return false;
-      pendingClickRef.current = plan.click?.id ?? null;
+      pendingClickRef.current = plan.clickSelection;
       pressStartRef.current = snapped;
       pressToken({
         event,
@@ -196,6 +283,8 @@ export function useTokenStackGesture({
         selection,
         token: plan.press,
         snapped,
+        pressSelection: plan.pressSelection,
+        toggle: plan.toggle,
         onSelect,
         setDrag,
         setPreviewScene,
@@ -224,8 +313,9 @@ export function useTokenStackGesture({
       pendingClickRef.current = null;
       pressStartRef.current = null;
       if (moved || !pending) return;
-      if (selection?.kind === 'token' && selection.id === pending) return;
-      onSelect({ kind: 'token', id: pending });
+      // Групповой выбор уже применён на pointerdown: не повторяем onSelect.
+      if (sameSelection(selection, pending)) return;
+      onSelect(pending);
     },
     [onSelect, selection],
   );

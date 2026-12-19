@@ -6,11 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import {
-  canvasMetrics,
-  clientFromCellPoint,
-} from '@/components/scene/scene-canvas-math';
-import type { SceneView } from '@/components/scene/scene-editor-types';
-import {
   addPrimitive,
   addToken,
   makePath,
@@ -20,6 +15,13 @@ import {
 } from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
+import {
+  CANVAS_VIEW,
+  cleanupCanvasDom,
+  clientPoint,
+  installCanvasDom,
+  pointer,
+} from '@tests/support/scene-token-groups-canvas';
 
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({ language: 'en', t: (key: string) => key }),
@@ -35,18 +37,7 @@ vi.mock('@/context/language-context', () => ({
  * группы и множественное выделение ручек не получают.
  */
 
-const VIEW: SceneView = { zoom: 1, panX: 0, panY: 0 };
-const CANVAS_RECT = {
-  left: 0,
-  top: 0,
-  right: 800,
-  bottom: 600,
-  width: 800,
-  height: 600,
-  x: 0,
-  y: 0,
-  toJSON: () => ({}),
-} as DOMRect;
+const VIEW = CANVAS_VIEW;
 
 const GROUP_ID = 'grp_AAAAAAAAAA';
 const A_ID = 'sp_AAAAAAAAAA';
@@ -83,59 +74,13 @@ function groupedScene(withGroup = true): SceneRecord {
   );
 }
 
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: HTMLElement) {
-      return this.getAttribute('data-testid') === 'scene-canvas'
-        ? CANVAS_RECT
-        : ({ ...CANVAS_RECT, width: 0, height: 0 } as DOMRect);
-    },
-  );
-  Element.prototype.setPointerCapture = vi.fn(() => undefined);
-  Element.prototype.releasePointerCapture = vi.fn(() => undefined);
+  installCanvasDom();
 });
 
 afterEach(() => {
-  cleanup();
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  cleanupCanvasDom();
 });
-
-function clientPoint(cellX: number, cellY: number) {
-  const canvas = screen.getByTestId('scene-canvas');
-  const metrics = canvasMetrics(canvas, TEST_SCENE_GRID)!;
-  return clientFromCellPoint({ x: cellX, y: cellY }, metrics, VIEW);
-}
-
-function pointer(
-  type: 'down' | 'move' | 'up',
-  cellX: number,
-  cellY: number,
-  extra: Record<string, unknown> = {},
-) {
-  const canvas = screen.getByTestId('scene-canvas');
-  const point = clientPoint(cellX, cellY);
-  fireEvent[`pointer${type[0].toUpperCase()}${type.slice(1)}` as 'pointerDown'](
-    canvas,
-    {
-      button: 0,
-      buttons: type === 'up' ? 0 : 1,
-      pointerId: 1,
-      pointerType: 'mouse',
-      clientX: point.left,
-      clientY: point.top,
-      ...extra,
-    },
-  );
-}
 
 function renderCanvas(
   scene: SceneRecord,

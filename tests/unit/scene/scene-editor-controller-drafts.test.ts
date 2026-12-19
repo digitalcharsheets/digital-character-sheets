@@ -3,7 +3,6 @@ import { act, cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveSceneDraft } from '@/components/scene/scene-draft-storage';
-import { SCENE_SCHEMA_VERSION } from '@/lib/scene';
 
 import {
   GROUP_ID,
@@ -11,6 +10,15 @@ import {
   testPath,
   v6Path,
 } from '@tests/support/curve-validation-shapes';
+import {
+  draftV,
+  expectDroppedDraft as expectDroppedDraftWithToast,
+  groupedDraftTokens,
+  MATRIX_RECT,
+  PLAIN_RECT,
+  saveFromEditor,
+  storeDraft,
+} from '@tests/support/scene-draft-editor';
 import {
   deferred,
   getServer,
@@ -52,83 +60,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-const DRAFT_KEY = `dcs:scene-draft:${PARTY}:${SCENE_A_ID}`;
-
-/** Сырой черновик нужной версии на базе серверной сцены A (rev 1). */
-function draftV(version: number, overrides: Record<string, unknown> = {}) {
-  const { v: _v, texture: _texture, ...base } = getServer().scenes[SCENE_A_ID];
-  return {
-    ...base,
-    v: version,
-    ...(version === SCENE_SCHEMA_VERSION ? { texture: 'off' } : {}),
-    ...overrides,
-  };
-}
-
-function storeDraft(draft: unknown): void {
-  window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-}
-
-function storeRaw(raw: string): void {
-  window.sessionStorage.setItem(DRAFT_KEY, raw);
-}
-
-const PLAIN_RECT = {
-  id: 'sp_0000000001',
-  kind: 'rect',
-  role: 'floor',
-  opacity: 1,
-  x: 1,
-  y: 1,
-  w: 4,
-  h: 4,
-};
-
-const MATRIX_RECT = {
-  ...PLAIN_RECT,
-  x: 4,
-  y: 4,
-  w: 6,
-  h: 3,
-  matrix: [1, 0, 0, 1, 0.5, 0.5],
-};
-
-async function saveFromEditor(
-  result: Awaited<ReturnType<typeof renderController>>['result'],
-) {
-  act(() => {
-    result.current.setEditorOpen(true);
-  });
-  await act(async () => {
-    await result.current.backToGallery();
-  });
-}
-
-/**
- * Непригодный черновик: серверная сцена не меняется, `dirty=false`, запись
- * сброшена, PATCH не уходит, тост — по исходу. Строка-аргумент — это сырой
- * битый JSON, всё остальное кладётся как черновик.
- */
-async function expectDroppedDraft(
+/** Непригодный черновик: сцена цела, `dirty=false`, запись сброшена, PATCH нет. */
+const expectDroppedDraft = (
   draft: unknown,
   toastKey: string,
-  expected: Record<string, unknown> = { id: SCENE_A_ID, name: 'A', rev: 1 },
-) {
-  if (typeof draft === 'string') storeRaw(draft);
-  else storeDraft(draft);
-  const { patchCalls } = mockApi();
-  const { result } = await renderController();
-
-  expect(result.current.scene).toMatchObject(expected);
-  expect(result.current.saveController.dirty).toBe(false);
-  expect(storedDraft(SCENE_A_ID)).toBeNull();
-  expect(toastMock).toHaveBeenCalledWith(
-    expect.objectContaining({ title: toastKey }),
-  );
-  expect(patchCalls).toHaveLength(0);
-}
-
+  expected?: Record<string, unknown>,
+) => expectDroppedDraftWithToast(draft, toastKey, toastMock, expected);
 describe('черновик сцены', () => {
   it('восстановленный черновик считается грязным и сохраняется по «Готово»', async () => {
     const draft = { ...getServer().scenes[SCENE_A_ID], name: 'Draft name' };
@@ -208,12 +145,12 @@ describe('черновик сцены', () => {
     expect(result.current.saveController.dirty).toBe(true);
   });
 
-  it('черновик v5 поднимается до v9: правки на месте, «Готово» шлёт v9', async () => {
+  it('черновик v5 поднимается до v10: правки на месте, «Готово» шлёт v10', async () => {
     storeDraft(draftV(5, { name: 'Draft v5', primitives: [PLAIN_RECT] }));
     const { patchCalls } = mockApi();
     const { result } = await renderController();
     expect(result.current.scene).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       name: 'Draft v5',
     });
@@ -235,7 +172,7 @@ describe('черновик сцены', () => {
     expect(getServer().scenes[SCENE_A_ID].rev).toBe(2);
   });
 
-  it('черновик v6 поднимается до v9: path конвертируется в контуры', async () => {
+  it('черновик v6 поднимается до v10: path конвертируется в контуры', async () => {
     storeDraft(
       draftV(6, {
         name: 'Draft v6',
@@ -246,7 +183,7 @@ describe('черновик сцены', () => {
     const { result } = await renderController();
 
     const scene = result.current.scene;
-    expect(scene).toMatchObject({ v: 9, texture: 'off', name: 'Draft v6' });
+    expect(scene).toMatchObject({ v: 10, texture: 'off', name: 'Draft v6' });
     expect(result.current.saveController.dirty).toBe(true);
     expect(toastMock).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'scenes.draftRestored' }),
@@ -268,7 +205,7 @@ describe('черновик сцены', () => {
     ).toMatchObject({ kind: 'path', fillRule: 'evenodd' });
   });
 
-  it('черновик v7 поднимается до v9: arc/path/группа и правки целы', async () => {
+  it('черновик v7 поднимается до v10: arc/path/группа и правки целы', async () => {
     storeDraft(
       draftV(7, {
         name: 'Draft v7',
@@ -281,7 +218,7 @@ describe('черновик сцены', () => {
     const { patchCalls } = mockApi();
     const { result } = await renderController();
     expect(result.current.scene).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       name: 'Draft v7',
     });
@@ -305,12 +242,12 @@ describe('черновик сцены', () => {
     ).toEqual(['arc', 'path']);
   });
 
-  it('черновик v8 поднимается до v9: matrix и правки целы, texture off', async () => {
+  it('черновик v8 поднимается до v10: matrix и правки целы, texture off', async () => {
     storeDraft(draftV(8, { name: 'Draft v8', primitives: [MATRIX_RECT] }));
     const { patchCalls } = mockApi();
     const { result } = await renderController();
     expect(result.current.scene).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       name: 'Draft v8',
     });
@@ -330,9 +267,62 @@ describe('черновик сцены', () => {
     expect(result.current.scene?.rev).toBe(2);
   });
 
+  it('черновик v9 поднимается до v10: правки и texture целы', async () => {
+    storeDraft(
+      draftV(9, {
+        name: 'Draft v9',
+        texture: 'soft',
+        primitives: [PLAIN_RECT],
+      }),
+    );
+    const { patchCalls } = mockApi();
+    const { result } = await renderController();
+    expect(result.current.scene).toMatchObject({
+      v: 10,
+      texture: 'soft',
+      name: 'Draft v9',
+    });
+    expect(result.current.saveController.dirty).toBe(true);
+    expect(toastMock).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'scenes.draftRestored' }),
+    );
+    expect(patchCalls).toHaveLength(0);
+
+    await saveFromEditor(result);
+    expect(patchCalls).toHaveLength(1);
+    expect(patchCalls[0].body.texture).toBe('soft');
+    expect(patchCalls[0].body.primitives).toEqual([PLAIN_RECT]);
+  });
+
+  it('черновик v10 — текущая схема: token.groupId сохраняется и уходит в PATCH', async () => {
+    storeDraft(
+      draftV(10, { name: 'Draft v10', tokens: groupedDraftTokens(GROUP_ID) }),
+    );
+    const { patchCalls } = mockApi();
+    const { result } = await renderController();
+    expect(result.current.scene).toMatchObject({
+      v: 10,
+      name: 'Draft v10',
+    });
+    expect(result.current.scene?.tokens.map((token) => token.groupId)).toEqual([
+      GROUP_ID,
+      GROUP_ID,
+    ]);
+    expect(result.current.saveController.dirty).toBe(true);
+    expect(patchCalls).toHaveLength(0);
+
+    await saveFromEditor(result);
+    expect(patchCalls).toHaveLength(1);
+    expect(
+      (patchCalls[0].body.tokens as Array<Record<string, unknown>>).map(
+        (token) => token.groupId,
+      ),
+    ).toEqual([GROUP_ID, GROUP_ID]);
+  });
+
   it('rev mismatch: черновик сброшен, тост draftOutdated, dirty=false', async () => {
     await expectDroppedDraft(
-      draftV(9, { rev: 2, name: 'Draft stale' }),
+      draftV(10, { rev: 2, name: 'Draft stale' }),
       'scenes.draftOutdated',
     );
     expect(toastMock).not.toHaveBeenCalledWith(
@@ -342,7 +332,7 @@ describe('черновик сцены', () => {
 
   it('id mismatch: чужой черновик не подменяет сцену и сбрасывается', async () => {
     await expectDroppedDraft(
-      draftV(9, { id: SCENE_B_ID, name: 'Draft foreign' }),
+      draftV(10, { id: SCENE_B_ID, name: 'Draft foreign' }),
       'scenes.draftOutdated',
     );
   });
@@ -352,13 +342,13 @@ describe('черновик сцены', () => {
   });
 
   it('черновик без v: тост draftInvalid, сброс, dirty=false', async () => {
-    const { v: _v, ...withoutVersion } = draftV(9, { name: 'No version' });
+    const { v: _v, ...withoutVersion } = draftV(10, { name: 'No version' });
     await expectDroppedDraft(withoutVersion, 'scenes.draftInvalid');
   });
 
-  it('будущая версия v10: тост draftUnsupported, сброс, серверная сцена цела', async () => {
+  it('будущая версия v11: тост draftUnsupported, сброс, серверная сцена цела', async () => {
     await expectDroppedDraft(
-      draftV(10, { name: 'Draft future' }),
+      draftV(11, { name: 'Draft future' }),
       'scenes.draftUnsupported',
     );
   });
@@ -370,9 +360,20 @@ describe('черновик сцены', () => {
     );
   });
 
-  it('невалидный payload v9: тост draftInvalid, черновик не подмешан', async () => {
+  it('невалидный payload v10: тост draftInvalid, черновик не подмешан', async () => {
     await expectDroppedDraft(
-      draftV(9, { name: 'Bad texture', texture: 'neon' }),
+      draftV(10, { name: 'Bad texture', texture: 'neon' }),
+      'scenes.draftInvalid',
+      { name: 'A', texture: 'off', rev: 1 },
+    );
+  });
+
+  it('v9 с token.groupId: тост draftInvalid, черновик не подмешан', async () => {
+    await expectDroppedDraft(
+      draftV(9, {
+        name: 'Old group',
+        tokens: [groupedDraftTokens(GROUP_ID)[0]],
+      }),
       'scenes.draftInvalid',
       { name: 'A', texture: 'off', rev: 1 },
     );

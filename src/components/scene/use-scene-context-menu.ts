@@ -15,6 +15,7 @@ import type {
   SceneTool,
 } from '@/components/scene/scene-editor-types';
 import { primitiveClickSelection } from '@/components/scene/scene-group-selection';
+import { tokenClickSelection } from '@/components/scene/scene-token-group-selection';
 import {
   primitiveAtPoint,
   primitiveIdsOf,
@@ -22,6 +23,7 @@ import {
   selectionCount,
   tokenAtPoint,
   tokenIdsOf,
+  tokensAtPoint,
   type ScenePoint,
   type SceneRecord,
 } from '@/lib/scene';
@@ -120,7 +122,13 @@ export function useSceneContextMenu({
             selection !== null &&
             selectionCount(selection) > 1 &&
             tokenIdsOf(selection).includes(token.id);
-          if (!inGroup) onSelect({ kind: 'token', id: token.id });
+          if (!inGroup) {
+            // Одиночный токен под курсором выбирается группой (как обычный
+            // клик); в стопке — одиночным, чтобы «Выбрать группу» в меню
+            // оставалось доступным.
+            const stack = tokensAtPoint(scene, point).length > 1;
+            onSelect(tokenClickSelection(scene, token.id, stack));
+          }
           target = 'selection';
         } else {
           const primitive = primitiveAtPoint(scene, point, 0.2);

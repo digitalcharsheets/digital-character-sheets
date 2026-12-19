@@ -39,6 +39,8 @@ export function SceneInspector({
   onDuplicate,
   onApplyRole,
   onMoveLayer,
+  onGroupSelection,
+  onUngroupSelection,
   onSelectionChange,
   onCopySelection,
   onPasteSelection,
@@ -70,6 +72,9 @@ export function SceneInspector({
   onDuplicate: () => void;
   onApplyRole: (role: ScenePrimitiveRole) => void;
   onMoveLayer: (direction: 'forward' | 'backward') => void;
+  /** Группировка/разгруппировка токенов и фигур из инспектора. */
+  onGroupSelection?: () => void;
+  onUngroupSelection?: () => void;
   /** Выбор строки в панели слоёв синхронизируется с канвасом. */
   onSelectionChange: (selection: SceneSelection) => void;
   onCopySelection: () => void;
@@ -137,6 +142,9 @@ export function SceneInspector({
           onDuplicate={onDuplicate}
           onApplyRole={onApplyRole}
           onMoveLayer={onMoveLayer}
+          onGroupSelection={onGroupSelection}
+          onUngroupSelection={onUngroupSelection}
+          onSelectionChange={onSelectionChange}
         />
       ) : null}
     </aside>

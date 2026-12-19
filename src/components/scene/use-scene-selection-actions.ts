@@ -7,13 +7,18 @@ import type {
   KnifeWindowSize,
   SceneSelection,
 } from '@/components/scene/scene-editor-types';
-import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
+import {
+  groupSelectionFlags,
+  isMixedSelection,
+} from '@/components/scene/scene-group-selection';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import {
   booleanOperation,
   expandSelectionToGroups,
+  expandSelectionToTokenGroups,
   groupPrimitives,
+  groupTokens,
   invertSceneSelection,
   isKnifeEligible,
   knifePrimitiveIdsCrossedBySegment,
@@ -21,7 +26,9 @@ import {
   selectAllSelection,
   selectionCount,
   splitClosedPrimitivesByLine,
+  tokenIdsOf,
   ungroupPrimitives,
+  ungroupTokens,
   type KnifeMode,
   type ScenePoint,
   type SceneRecord,
@@ -103,35 +110,63 @@ export function useSceneSelectionActions({
   );
 
   /**
-   * Сгруппировать выбранные фигуры/метки. Выделение остаётся на участниках:
-   * после операции расширяем его до групп, потому что перегруппировка может
-   * перенести участников из старых групп в новую.
+   * Сгруппировать выбранные фигуры/метки или токены. Группы однородны:
+   * смешанный выбор отклоняется с подсказкой и не трогает существующие
+   * группы. Выделение остаётся на участниках: после операции расширяем его
+   * до групп, потому что перегруппировка может перенести участников из
+   * старых групп в новую.
    */
   const groupSelection = useCallback(() => {
     if (!scene) return;
-    if (primitiveIdsOf(selection).length < 2) return;
-    const next = groupPrimitives(scene, primitiveIdsOf(selection));
+    if (isMixedSelection(selection)) {
+      toast({ title: t('scenes.groupMixedHint') });
+      return;
+    }
+    const primitiveIds = primitiveIdsOf(selection);
+    if (primitiveIds.length >= 2) {
+      const next = groupPrimitives(scene, primitiveIds);
+      if (!next || next === scene) return;
+      mutate(next);
+      setSelection(expandSelectionToGroups(next, selection));
+      return;
+    }
+    const tokenIds = tokenIdsOf(selection);
+    if (tokenIds.length < 2) return;
+    const next = groupTokens(scene, tokenIds);
     if (!next || next === scene) return;
     mutate(next);
-    setSelection(expandSelectionToGroups(next, selection));
-  }, [mutate, scene, selection, setSelection]);
+    setSelection(expandSelectionToTokenGroups(next, selection));
+  }, [mutate, scene, selection, setSelection, t, toast]);
 
   /**
    * Разгруппировать выбранное. Ядро снимает `groupId` у всех участников
    * затронутых групп, поэтому выделение расширяем до групп ДО операции:
    * иначе выбранный Ctrl+кликом один участник после разгруппировки оставил
-   * бы остальных вне выделения.
+   * бы остальных вне выделения. Смешанный выбор — отказ с подсказкой.
    */
   const ungroupSelection = useCallback(() => {
     if (!scene) return;
-    const ids = primitiveIdsOf(selection);
-    if (ids.length === 0) return;
-    const expanded = expandSelectionToGroups(scene, selection);
-    const next = ungroupPrimitives(scene, ids);
-    if (next === scene) return;
+    if (isMixedSelection(selection)) {
+      toast({ title: t('scenes.groupMixedHint') });
+      return;
+    }
+    const primitiveIds = primitiveIdsOf(selection);
+    if (primitiveIds.length > 0) {
+      const expanded = expandSelectionToGroups(scene, selection);
+      const next = ungroupPrimitives(scene, primitiveIds);
+      if (next === scene) return;
+      mutate(next);
+      setSelection(expanded);
+      return;
+    }
+    const tokenIds = tokenIdsOf(selection);
+    if (tokenIds.length === 0) return;
+    const expanded = expandSelectionToTokenGroups(scene, selection);
+    const next = ungroupTokens(scene, tokenIds);
+    if (!next || next === scene) return;
     mutate(next);
     setSelection(expanded);
-  }, [mutate, scene, selection, setSelection]);
+  }, [mutate, scene, selection, setSelection, t, toast]);
 
   /**
    * Нож по отрезку `a`—`b` (сырые мировые координаты). Режим и ширина проёма

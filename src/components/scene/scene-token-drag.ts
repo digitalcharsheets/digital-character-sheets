@@ -1,7 +1,6 @@
 import type { PointerEvent } from 'react';
 
 import {
-  toggleTokenInSelection,
   tokenIdsOf,
   type ScenePoint,
   type SceneRecord,
@@ -9,11 +8,14 @@ import {
   type SceneToken,
 } from '@/lib/scene';
 
+import { tokenClickSelection } from './scene-token-group-selection';
+
 /**
  * ─── LANDMARK: SCENE TOKEN DRAG ───────────────────────────────────────────
  * Начало жеста по токену, общее для редактора и ведения: одиночный токен
- * тянется за точку захвата, группа из Shift-выбора — целиком. Вынесено из
- * канвасов, чтобы редактор и run-режим не разъехались в том, какой токен
+ * тянется за точку захвата, выбранная токен-группа (или сохранённый
+ * множественный набор) — целиком, с общим клэмпом из ядра. Вынесено из
+ * канвасов, чтобы редактор и run-режим не разъезжались в том, какой токен
  * считается выбранным и что попадает в drag.
  */
 export type TokenPressDrag =
@@ -58,19 +60,27 @@ export function sameSceneContent(
   );
 }
 
+/**
+ * Что тянется при нажатии на токен: одиночный токен (Ctrl/Alt или токен вне
+ * группы) или всё выделение (группа/набор). `selection` — уже решённое
+ * `planTokenPress` выделение на pointerdown; без него сохраняем прежнее
+ * правило «множественный выбор с этим токеном не сужаем».
+ */
 export function tokenPress(
   scene: SceneRecord,
   selection: SceneSelection,
   token: SceneToken,
   snapped: ScenePoint,
+  pressSelection?: SceneSelection,
 ): { selection: SceneSelection; drag: TokenPressDrag } {
   const selectedTokenIds = tokenIdsOf(selection);
-  const inGroup =
-    selectedTokenIds.length > 1 && selectedTokenIds.includes(token.id);
-  const nextSelection: SceneSelection = inGroup
-    ? selection
-    : { kind: 'token', id: token.id };
-  if (inGroup) {
+  const nextSelection =
+    pressSelection ??
+    (selectedTokenIds.length > 1 && selectedTokenIds.includes(token.id)
+      ? selection
+      : tokenClickSelection(scene, token.id));
+  const movesSelection = tokenIdsOf(nextSelection).length > 1;
+  if (movesSelection) {
     return {
       selection: nextSelection,
       drag: {
@@ -95,9 +105,10 @@ export function tokenPress(
 }
 
 /**
- * Нажатие на токен: Shift добавляет/убирает его из выбора, обычный клик
- * выбирает (или сохраняет группу) и начинает перетаскивание. Общий вход для
- * редактора и ведения; `onLongPress` у редактора открывает контекстное меню.
+ * Нажатие на токен: Shift переключает группу (Ctrl+Shift — только токен),
+ * обычный клик выбирает группу/одиночный по решению `planTokenPress` и
+ * начинает перетаскивание. Общий вход для редактора и ведения; `onLongPress`
+ * у редактора открывает контекстное меню.
  */
 export function pressToken({
   event,
@@ -105,6 +116,8 @@ export function pressToken({
   selection,
   token,
   snapped,
+  pressSelection,
+  toggle,
   onSelect,
   setDrag,
   setPreviewScene,
@@ -115,16 +128,20 @@ export function pressToken({
   selection: SceneSelection;
   token: SceneToken;
   snapped: ScenePoint;
+  /** Выделение, выбранное планом жеста (группа/одиночный/сохранённое). */
+  pressSelection: SceneSelection;
+  /** Shift-клик: только переключить выделение, drag не начинается. */
+  toggle: boolean;
   onSelect: (selection: SceneSelection) => void;
   setDrag: (drag: TokenPressDrag) => void;
   setPreviewScene: (scene: SceneRecord) => void;
   onLongPress?: () => void;
 }): void {
-  if (event.shiftKey) {
-    onSelect(toggleTokenInSelection(selection, token.id));
+  if (toggle) {
+    onSelect(pressSelection);
     return;
   }
-  const press = tokenPress(scene, selection, token, snapped);
+  const press = tokenPress(scene, selection, token, snapped, pressSelection);
   onSelect(press.selection);
   event.currentTarget.setPointerCapture(event.pointerId);
   setDrag(press.drag);
