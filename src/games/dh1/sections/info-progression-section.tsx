@@ -1439,6 +1439,8 @@ export const ProgressionSection = ({
                         </span>
                       )}
                       {creationReview && !readOnly && (
+                        /* h-6: кнопка «Сменить путь» в плотной строке развилки;
+                           ядровый размер 36/28 px её раздувает и ломает строку. */
                         <Button
                           size="sm"
                           variant="ghost"
@@ -1456,6 +1458,8 @@ export const ProgressionSection = ({
                   pendingFork &&
                   openForkId !== pendingFork.nodeId && (
                     <div className="mt-1">
+                      {/* h-7: компактная кнопка выбора развилки; `xs` меняет
+                          отступы, а `sm` 36 px ломает плотный блок. */}
                       <Button
                         size="sm"
                         variant="outline"

@@ -78,6 +78,8 @@ export function Dh1HeaderActions({
   return (
     <>
       <div className="ml-2 flex shrink-0 items-center gap-2 border-l pl-2 md:gap-3 md:pl-4">
+        {/* h-7: кнопка «Правила» в плотной шапке — `sm` 36 px переносит шапку
+            на планшете, а `xs` меняет паддинги и шрифт. */}
         <Button
           variant="outline"
           size="sm"

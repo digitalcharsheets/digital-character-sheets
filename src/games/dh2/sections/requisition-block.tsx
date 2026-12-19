@@ -2,13 +2,7 @@
 
 import * as React from 'react';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
-
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -26,6 +20,7 @@ import {
 } from '../acquisition-time';
 import { DH2E_AVAILABILITY, DH2E_CRAFTSMANSHIP } from '../dh2e-rules';
 import { requisitionTarget } from '../influence';
+import { PanelTrigger } from '../kit';
 import type { DH2Character } from '../types';
 
 /**
@@ -65,19 +60,14 @@ export function RequisitionBlock({ character }: { character: DH2Character }) {
       onOpenChange={setOpen}
       className="bg-background/50 rounded-lg border"
     >
-      <CollapsibleTrigger className="hover:bg-accent/40 flex w-full items-center justify-between gap-2 rounded-lg p-3 text-left transition-colors">
-        <div className="min-w-0">
-          <h4 className="text-lg font-semibold">{t('dh2.requisition')}</h4>
-          <p className="text-muted-foreground text-xs">
-            {t('dh2.requisitionHint')}
-          </p>
-        </div>
-        {open ? (
-          <ChevronDown className="h-5 w-5 shrink-0" />
-        ) : (
-          <ChevronRight className="h-5 w-5 shrink-0" />
-        )}
-      </CollapsibleTrigger>
+      <PanelTrigger
+        open={open}
+        title={t('dh2.requisition')}
+        subtitle={t('dh2.requisitionHint')}
+        titleClassName="text-lg"
+        chevronClassName="h-5 w-5"
+        className="rounded-lg"
+      />
 
       <CollapsibleContent className="space-y-3 px-3 pb-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -2,25 +2,12 @@
 
 import * as React from 'react';
 
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronRight,
-  Lock,
-  Minus,
-  Plus,
-  ScrollText,
-  Trash2,
-} from 'lucide-react';
+import { BookOpen, Lock, Minus, Plus, ScrollText, Trash2 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import {
   Dialog,
   DialogContent,
@@ -92,7 +79,7 @@ import {
 import { dh2ExperienceRows, removeDh2ExperienceEntry } from '../experience';
 import { isCreationFieldLocked } from '../field-policy';
 import { genderLabel, genderOptions, toGenderCode } from '../gender';
-import { SectionTrigger } from '../kit';
+import { PanelTrigger, SectionTrigger } from '../kit';
 import {
   buyPsyRating,
   canBuyPsyRating,
@@ -946,23 +933,18 @@ export const InfoSection = ({
                   onOpenChange={setIsAptitudesOpen}
                   className="mt-4 rounded-md border"
                 >
-                  <CollapsibleTrigger className="hover:bg-accent/40 flex w-full items-center justify-between gap-2 rounded-md p-3 text-left transition-colors">
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-semibold">
-                        {t('dh2.aptitudes')}
-                      </h4>
-                      {!isAptitudesOpen && (
-                        <p className="text-muted-foreground text-xs break-words">
-                          {aptitudeLabels(draft.aptitudes.profile, t) || '—'}
-                        </p>
-                      )}
-                    </div>
-                    {isAptitudesOpen ? (
-                      <ChevronDown className="h-4 w-4 shrink-0" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 shrink-0" />
-                    )}
-                  </CollapsibleTrigger>
+                  <PanelTrigger
+                    open={isAptitudesOpen}
+                    title={t('dh2.aptitudes')}
+                    subtitle={
+                      isAptitudesOpen
+                        ? undefined
+                        : aptitudeLabels(draft.aptitudes.profile, t) || '—'
+                    }
+                    titleClassName="text-sm"
+                    chevronClassName="h-4 w-4"
+                    className="rounded-md"
+                  />
                   <CollapsibleContent className="space-y-2 border-t p-3 text-sm">
                     <div className="flex flex-wrap gap-1.5">
                       {draft.aptitudes.profile.map((id) => (

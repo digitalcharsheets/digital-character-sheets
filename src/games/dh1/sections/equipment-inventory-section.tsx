@@ -19,11 +19,7 @@ import {
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -63,7 +59,7 @@ import {
   readStatus,
   readWeight,
 } from '../inventory';
-import { IconTrigger } from '../kit';
+import { IconTrigger, PhoneSectionToggle } from '../kit';
 import {
   ArmorPiece,
   BodyPart,
@@ -897,26 +893,11 @@ export function EquipmentInventorySection({
                   onOpenChange={setIsArmorExpanded}
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <CollapsibleTrigger asChild disabled={!isPhoneView}>
-                      <div
-                        className={cn(
-                          'flex items-center gap-2',
-                          isPhoneView && 'cursor-pointer',
-                        )}
-                      >
-                        <h4 className="text-lg font-semibold">
-                          {t('dh1.armor')}
-                        </h4>
-                        {isPhoneView && (
-                          <ChevronDown
-                            className={cn(
-                              'h-4 w-4 transition-transform',
-                              isArmorExpanded && 'rotate-180',
-                            )}
-                          />
-                        )}
-                      </div>
-                    </CollapsibleTrigger>
+                    <PhoneSectionToggle
+                      open={isArmorExpanded}
+                      label={t('dh1.armor')}
+                      disabled={!isPhoneView}
+                    />
                   </div>
                   <CollapsibleContent
                     forceMount={!isPhoneView ? true : undefined}
@@ -1172,8 +1153,7 @@ export function EquipmentInventorySection({
                                           variant={
                                             weapon.notes ? 'secondary' : 'ghost'
                                           }
-                                          size="icon-sm"
-                                          className="max-md:h-10 max-md:w-10"
+                                          size="icon-sm-touch"
                                         >
                                           <InfoIcon className="h-4 w-4" />
                                         </Button>
@@ -1201,8 +1181,7 @@ export function EquipmentInventorySection({
                                   {editMode && (
                                     <Button
                                       variant="ghost"
-                                      size="icon-sm"
-                                      className="max-md:h-10 max-md:w-10"
+                                      size="icon-sm-touch"
                                       onClick={() =>
                                         removeMeleeWeapon(weapon.id)
                                       }
@@ -1477,8 +1456,7 @@ export function EquipmentInventorySection({
                                                   ? 'secondary'
                                                   : 'ghost'
                                               }
-                                              size="icon-sm"
-                                              className="max-md:h-10 max-md:w-10"
+                                              size="icon-sm-touch"
                                             >
                                               <InfoIcon className="h-4 w-4" />
                                             </Button>
@@ -1507,8 +1485,7 @@ export function EquipmentInventorySection({
                                       {editMode && (
                                         <Button
                                           variant="ghost"
-                                          size="icon-sm"
-                                          className="max-md:h-10 max-md:w-10"
+                                          size="icon-sm-touch"
                                           onClick={() =>
                                             removeMeleeWeapon(weapon.id)
                                           }
@@ -1794,8 +1771,7 @@ export function EquipmentInventorySection({
                                           variant={
                                             weapon.notes ? 'secondary' : 'ghost'
                                           }
-                                          size="icon-sm"
-                                          className="max-md:h-10 max-md:w-10"
+                                          size="icon-sm-touch"
                                         >
                                           <InfoIcon className="h-4 w-4" />
                                         </Button>
@@ -1823,8 +1799,7 @@ export function EquipmentInventorySection({
                                   {editMode && (
                                     <Button
                                       variant="ghost"
-                                      size="icon-sm"
-                                      className="max-md:h-10 max-md:w-10"
+                                      size="icon-sm-touch"
                                       onClick={() =>
                                         removeRangedWeapon(weapon.id)
                                       }
@@ -2191,8 +2166,7 @@ export function EquipmentInventorySection({
                                                   ? 'secondary'
                                                   : 'ghost'
                                               }
-                                              size="icon-sm"
-                                              className="max-md:h-10 max-md:w-10"
+                                              size="icon-sm-touch"
                                             >
                                               <InfoIcon className="h-4 w-4" />
                                             </Button>
@@ -2221,8 +2195,7 @@ export function EquipmentInventorySection({
                                       {editMode && (
                                         <Button
                                           variant="ghost"
-                                          size="icon-sm"
-                                          className="max-md:h-10 max-md:w-10"
+                                          size="icon-sm-touch"
                                           onClick={() =>
                                             removeRangedWeapon(weapon.id)
                                           }

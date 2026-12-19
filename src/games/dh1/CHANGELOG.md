@@ -20,6 +20,12 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   kit instead of one-off `h-5`/`h-4` classes; the phone delete control keeps
   its `icon-xs-touch` size. No data, schema or behaviour changes.
 
+- The inventory armor block on phones uses the kit `PhoneSectionToggle`, and
+  phone row actions take the core `icon-sm-touch`/`icon-xs-touch` sizes instead
+  of `max-md:h-10` overrides (the same 40 px target, no visual change). The
+  fork buttons in progression and the header house-rules control stay at
+  24/28 px with a documented reason. No data, schema or behaviour changes.
+
 ## [1.37.0] - 2026-12-17
 
 ### Changed
