@@ -26,6 +26,22 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
+## [0.56.1-rc.1] - 2026-12-19
+
+### Added
+
+- **Reproducible Dark Heresy 2e demo for the README.** `npm run demo` records
+  the DH2 flow — table, scene, character sheet, join, GM run and live table TV
+  — against a temporary data directory and assembles a silent 1920×1080 promo
+  plus the `docs/media` hero GIF and poster; raw clips and the local MP4 stay
+  in the ignored `.temp/demo`. The promo starts UI clips at page-ready marks,
+  plays interactions at 0.55×, holds key results and ends the scene section
+  with the full SceneViewer preview. The GIF is a diorama cause→effect loop
+  (TV 9/9 → sheet Wounds 9→2 → TV 2/9) whose final beat switches the TV from
+  flat to diorama. The README embeds the GIF and links the poster; the
+  developer workflow is in `docs/development.md`. No app, data, API or plugin
+  changes are included in this pre-release.
+
 ## [0.56.0-rc.1] - 2026-12-19
 
 Scene engine: **scene v7** with parametric arcs and cubic paths over a new
