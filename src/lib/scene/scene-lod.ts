@@ -1,6 +1,5 @@
 import {
   ARC_SAMPLE_CAP,
-  arcStepsForSweep,
   CUBIC_SAMPLE_CAP,
   DIORAMA_ISO_MAX_SCALE,
   ELLIPSE_SAMPLE_CAP,
@@ -137,20 +136,6 @@ export function ellipseStepsForProfile(
     tolerancePx: profile.tolerancePx,
     projectionScale: profile.projectionScale,
     cap: effectiveCap,
-  });
-}
-
-/** Шаги дуги в профиле (угол `sweep` в радианах). */
-export function arcStepsForProfile(
-  rx: number,
-  ry: number,
-  sweepRadians: number,
-  profile: LodProfile = DIORAMA_LOD,
-): number {
-  return arcStepsForSweep(rx, ry, sweepRadians, {
-    tolerancePx: profile.tolerancePx,
-    projectionScale: profile.projectionScale,
-    cap: profile.arc,
   });
 }
 

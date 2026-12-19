@@ -228,17 +228,27 @@ function LayerRowView({
         'group focus-visible:ring-ring flex min-h-7 items-center gap-1 rounded-md px-1 py-0.5 text-xs outline-none focus-visible:ring-2',
         selected && 'bg-primary/10',
         active && !selected && 'bg-accent/40',
-        dimmed && 'opacity-70',
+        dimmed && 'italic',
       )}
       onClick={(event) => rowApi.onRowClick(event, row)}
       onFocus={(event) => rowApi.onRowFocus(row, event.nativeEvent)}
     >
       <span className="min-w-0 flex-1 truncate">
-        <span className={cn('font-medium', selected && 'text-primary')}>
+        <span
+          data-layer-label=""
+          className={cn('font-medium', selected && 'font-semibold')}
+        >
           {content.primary}
         </span>
         {content.secondary ? (
-          <span className="text-muted-foreground"> · {content.secondary}</span>
+          <span
+            className={
+              selected ? 'text-foreground/80' : 'text-muted-foreground'
+            }
+          >
+            {' '}
+            · {content.secondary}
+          </span>
         ) : null}
       </span>
       {showMoves ? (

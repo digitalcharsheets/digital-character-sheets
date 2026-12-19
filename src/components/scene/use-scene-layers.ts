@@ -265,6 +265,9 @@ export function useSceneLayers({
       const clickedRow = target?.closest<HTMLElement>(ROW_SELECTOR);
       if (clickedRow && clickedRow.dataset.layerKey !== row.key) return;
       setActiveKey(row.key);
+      // Клик по строке делает её активной для клавиатуры: без фокуса
+      // Home/End/стрелки после мыши уходили в body и не работали.
+      focusRowElement(row.key);
       if (event.shiftKey) {
         event.preventDefault();
         applyRangeSelect(row.key, event.ctrlKey || event.metaKey);
@@ -277,7 +280,7 @@ export function useSceneLayers({
         applyPlainSelect(row);
       }
     },
-    [applyPlainSelect, applyRangeSelect, applyToggleSelect],
+    [applyPlainSelect, applyRangeSelect, applyToggleSelect, focusRowElement],
   );
 
   const moveRow = useCallback(
@@ -530,5 +533,3 @@ export interface SceneLayersRowApi {
   moveRow: (row: LayerFocusRow, direction: LayerMoveDirection) => void;
   canMoveRow: (row: LayerFocusRow, direction: LayerMoveDirection) => boolean;
 }
-
-export type SceneLayersController = ReturnType<typeof useSceneLayers>;

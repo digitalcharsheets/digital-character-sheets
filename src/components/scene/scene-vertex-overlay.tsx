@@ -146,7 +146,7 @@ export function SceneVertexOverlay({
       role="group"
       aria-label={ariaLabel}
       data-testid="scene-vertex-overlay"
-      data-primitive-kind={handles.kind}
+      data-vertex-kind={handles.kind}
       className="pointer-events-none absolute inset-0 z-10"
     >
       {guides.length > 0 ? (

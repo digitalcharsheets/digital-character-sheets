@@ -762,6 +762,7 @@ test.describe('редактор сцен', () => {
 
         for (const [tab, id] of [
           ['Properties', 'properties'],
+          ['Layers', 'layers'],
           ['Scene', 'scene'],
           ['Turns', 'initiative'],
         ] as const) {
@@ -792,14 +793,18 @@ test.describe('редактор сцен', () => {
       // Стрелки переключают вкладки и переносят фокус; DOM-фокус на панели.
       await page.setViewportSize({ width: 1440, height: 900 });
       const propertiesTab = panel.getByRole('tab', { name: 'Properties' });
+      const layersTab = panel.getByRole('tab', { name: 'Layers' });
+      const sceneTab = panel.getByRole('tab', { name: 'Scene' });
       await propertiesTab.click();
       await propertiesTab.focus();
       await page.keyboard.press('ArrowRight');
-      await expect(panel.getByRole('tab', { name: 'Scene' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      await expect(panel.getByRole('tab', { name: 'Scene' })).toBeFocused();
+      await expect(layersTab).toHaveAttribute('aria-selected', 'true');
+      await expect(layersTab).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await expect(sceneTab).toHaveAttribute('aria-selected', 'true');
+      await expect(sceneTab).toBeFocused();
+      await page.keyboard.press('ArrowLeft');
+      await expect(layersTab).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('ArrowLeft');
       await expect(propertiesTab).toHaveAttribute('aria-selected', 'true');
       await expect(propertiesTab).toBeFocused();

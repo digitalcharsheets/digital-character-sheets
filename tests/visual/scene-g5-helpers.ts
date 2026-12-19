@@ -192,7 +192,7 @@ export async function clickLayerRow(
   modifiers: Array<'Control' | 'Shift' | 'Meta'> = [],
 ): Promise<void> {
   await layerRow(page, key)
-    .locator('span.font-medium')
+    .locator('[data-layer-label]')
     .first()
     .click({ modifiers });
 }

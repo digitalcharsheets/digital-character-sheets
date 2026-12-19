@@ -152,8 +152,21 @@ const DEFAULT_ROOT = path.resolve(HERE, '../..');
  * `multiplyMatrices`/`invertMatrix`/`composeSceneMatrix` (редактор, этап 3) и
  * `toWorldSegments` (нож/CSG, этап 4); `upgradeSceneV7` уже используется
  * импортом portable. После этапов 3–4 потолок опускается до фактического.
+ *
+ * 225 — SCENE_ADVANCED D83 (G3+G4+G5, без бампа): +48 тест-симов публичного
+ * API новых модулей — LOD/подписи (`curve-sampling` 6, `label-layout` 2,
+ * `scene-lod` 2: `arcStepsForSweep` стал test-only после удаления мёртвого
+ * `arcStepsForProfile`), vertex
+ * (`vertex-edit` 1, `vertex-arc` 3, `scene-vertex-edit` 5), G5-core
+ * (`user-templates` 8, `export-plan` 5, `clipboard` 4, `duplicate-scene` 2,
+ * `templates` 2, `scene-export` 1), слои/шаблоны/буфер UI (`scene-layer-model`
+ * 3, `scene-template-picker` 2, `use-scene-clipboard` 2). Это осознанные
+ * публичные точки входа для unit/e2e-тестов и будущего v11; мёртвых
+ * прод-экспортов нет (3 удалены: `SceneSceneActions`, `SceneLayersController`,
+ * `arcStepsForProfile`). Потолок опускается по мере подключения к рантайму
+ * или удаления тест-симов; долг — в `_BACKLOG.md`.
  */
-export const TEST_ONLY_MAX = 178;
+export const TEST_ONLY_MAX = 225;
 
 /** Файлы, которые Next или генератор вызывает сам, а не по импорту. */
 const ENTRY_PATTERNS = [

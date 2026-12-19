@@ -138,10 +138,16 @@ test.describe('панель слоёв сцены (G5.1)', () => {
         1,
       );
       await expect(page.getByTestId('scene-transform-overlay')).toHaveCount(0);
+      await expect(layerRow(page, pcTokenKey)).toBeFocused();
 
       // Клавиатура: Home/End/стрелки водят выбор, + и − двигают токен.
+      // Home ведёт к верхней строке — метке Altar (не к блоку группы).
       await page.keyboard.press('Home');
-      await expect(layerGroup(page)).toHaveAttribute('aria-selected', 'true');
+      await expect(layerRow(page, labelKey)).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(layerRow(page, labelKey)).toBeFocused();
       await page.keyboard.press('End');
       await expect(layerRow(page, pcTokenKey)).toHaveAttribute(
         'aria-selected',

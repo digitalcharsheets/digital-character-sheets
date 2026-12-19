@@ -131,7 +131,7 @@ export async function expectVertexHandles(
 ): Promise<void> {
   const overlay = page.getByTestId('scene-vertex-overlay');
   await expect(overlay).toBeVisible();
-  await expect(overlay).toHaveAttribute('data-primitive-kind', kind);
+  await expect(overlay).toHaveAttribute('data-vertex-kind', kind);
   await expect(overlay).toHaveAttribute('aria-label', 'Shape handles');
   await expect(page.getByTestId('scene-vertex-handle')).toHaveCount(ids.length);
   for (const id of ids) {

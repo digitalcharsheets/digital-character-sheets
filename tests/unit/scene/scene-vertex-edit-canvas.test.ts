@@ -74,7 +74,7 @@ describe('оверлей ручек: разметка, подписи и отс�
     expect(overlay.getAttribute('aria-label')).toBe(
       'scenes.vertexHandlesLabel',
     );
-    expect(overlay.getAttribute('data-primitive-kind')).toBe('polygon');
+    expect(overlay.getAttribute('data-vertex-kind')).toBe('polygon');
     expect(screen.queryByTestId('scene-vertex-guides')).toBeNull();
 
     const handles = handleButtons();

@@ -491,5 +491,3 @@ export function useSceneSceneActions({
 
   return { createScene, duplicateScene };
 }
-
-export type SceneSceneActions = ReturnType<typeof useSceneSceneActions>;

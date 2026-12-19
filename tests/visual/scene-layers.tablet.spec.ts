@@ -73,20 +73,24 @@ test.describe('панель слоёв сцены (планшет)', () => {
       maxDiffPixelRatio: 0.02,
     });
 
-    // Токен из панели выделяется на канвасе; Esc снимает выделение, второй —
-    // закрывает выезжающую панель (не редактор).
+    // Токен из панели выделяется на канвасе. На планшете Esc сначала
+    // закрывает выезжающую панель (верхний слой), выделение переживает это;
+    // следующий Esc (панель уже закрыта) снимает выделение, редактор остаётся.
     await clickLayerRow(page, `tk:${G5_IDS.pcToken}`);
     await expect(page.locator('[data-testid="token-selection"]')).toHaveCount(
       1,
     );
     await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('[data-testid="token-selection"]')).toHaveCount(
-      0,
+      1,
     );
     await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(panel).toBeHidden();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('[data-testid="token-selection"]')).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
 
     // Клик по полу на канвасе подсвечивает строку в панели после повторного
