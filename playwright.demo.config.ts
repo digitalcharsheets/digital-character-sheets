@@ -28,6 +28,8 @@ export default defineConfig({
     locale: 'en-US',
     timezoneId: 'UTC',
     colorScheme: 'light',
+    actionTimeout: 20_000,
+    navigationTimeout: 45_000,
     trace: 'off',
     screenshot: 'off',
     video: 'off',

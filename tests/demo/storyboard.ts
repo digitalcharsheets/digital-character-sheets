@@ -12,7 +12,7 @@ export const CLIP_TITLES = {
   '04-join': 'Join the table with an invite code',
   '05-roster': 'The party is at the table',
   '06-run': 'Run the game: live HP on the GM screen',
-  '07-tv': 'The table TV updates as the party plays',
+  '07-live': 'The table TV follows the live character sheet',
 } as const;
 
 export type ClipId = keyof typeof CLIP_TITLES;
