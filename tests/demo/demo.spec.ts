@@ -644,14 +644,14 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
       'aria-pressed',
       'true',
     );
-    await player.page
-      .getByTestId('characteristics-compact')
-      .waitFor({
-        state: 'visible',
-        timeout: 10_000,
-      })
-      .catch(() => undefined);
-    await woundsCurrentInput(player.page).fill(String(targetWounds));
+    const woundsInput = woundsCurrentInput(player.page);
+    await woundsInput.evaluate((element) => {
+      element.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    player.mark('wounds-visible');
+    await pause(player.page, 600);
+
+    await woundsInput.fill(String(targetWounds));
     await pause(player.page, 500);
 
     const toggle = player.page.getByTestId('edit-mode-toggle');
