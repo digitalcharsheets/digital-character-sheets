@@ -93,10 +93,12 @@ test.describe('ширина стен всех форм (v11)', () => {
       await expect(flat).toHaveAttribute('data-view', 'flat');
       for (const pair of STROKE_WIDTH_EXPECTED.pairs) {
         const thickPath = flat
-          .locator(`[data-primitive-id="${pair.thickId}"] path`)
+          .locator(`[data-primitive-id="${pair.thickId}"]`)
+          .locator('rect, ellipse, polygon, path, polyline')
           .first();
         const thinPath = flat
-          .locator(`[data-primitive-id="${pair.thinId}"] path`)
+          .locator(`[data-primitive-id="${pair.thinId}"]`)
+          .locator('rect, ellipse, polygon, path, polyline')
           .first();
         await expect(thickPath, `${pair.kind}: обводка 1.2`).toHaveAttribute(
           'stroke-width',
@@ -177,7 +179,10 @@ test.describe('ширина стен всех форм (v11)', () => {
       await field.fill('0.6');
       await expect(field).toHaveValue('0.6');
       await expect(
-        canvasSvg.locator(`[data-primitive-id="${ID.rectThick}"] path`).first(),
+        canvasSvg
+          .locator(`[data-primitive-id="${ID.rectThick}"]`)
+          .locator('rect, ellipse, polygon, path, polyline')
+          .first(),
       ).toHaveAttribute('stroke-width', '24');
       await saveSceneEditor(page);
       const saved = await readSceneRecord(
