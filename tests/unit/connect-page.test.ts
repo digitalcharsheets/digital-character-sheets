@@ -26,6 +26,7 @@ interface ConnectViewProps {
 interface HeaderState {
   headers: Headers;
   cookies: Map<string, string>;
+  privacyEnabled: boolean;
 }
 
 interface OsState {
@@ -38,6 +39,7 @@ interface OsState {
 const state = vi.hoisted<HeaderState>(() => ({
   headers: new Headers(),
   cookies: new Map<string, string>(),
+  privacyEnabled: true,
 }));
 const osState = vi.hoisted<OsState>(() => ({ interfaces: {} }));
 
@@ -60,6 +62,18 @@ vi.mock('@/lib/site-name', () => ({
   resolveSiteName: async () => 'Test Table',
 }));
 
+vi.mock('@/lib/config', () => ({
+  getInstanceConfig: () => ({
+    legal: { privacy: { enabled: state.privacyEnabled } },
+  }),
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+
 const LAN = {
   eth0: [{ address: '192.168.1.10', family: 'IPv4', internal: false }],
   wlan0: [{ address: '169.254.5.6', family: 'IPv4', internal: false }],
@@ -73,9 +87,11 @@ async function renderPage(): Promise<ConnectViewProps> {
 beforeEach(() => {
   state.headers = new Headers();
   state.cookies.clear();
+  state.privacyEnabled = true;
   osState.interfaces = {};
   vi.stubEnv('DCS_CONNECT_URL', '');
   vi.stubEnv('PORT', '');
+  vi.stubEnv('DCS_LAN', '1');
 });
 
 afterEach(() => {
@@ -133,6 +149,29 @@ describe('/connect: серверная страница', () => {
     expect(props.urls).toEqual([
       { url: 'http://192.168.1.20:3000', kind: 'override' },
     ]);
+  });
+
+  it('в публичном HTTPS страница закрыта (404)', async () => {
+    vi.stubEnv('DCS_LAN', '');
+    state.privacyEnabled = true;
+    state.headers = new Headers({ host: 'dcsheets.space' });
+    osState.interfaces = LAN;
+
+    await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('приватный пресет открывает страницу без DCS_LAN', async () => {
+    vi.stubEnv('DCS_LAN', '');
+    state.privacyEnabled = false;
+    state.headers = new Headers({ host: 'localhost:3000' });
+    osState.interfaces = LAN;
+
+    const props = await renderPage();
+
+    expect(props.urls[0]).toEqual({
+      url: 'http://192.168.1.10:3000',
+      kind: 'lan',
+    });
   });
 
   it('без LAN-адресов отдаёт пустой список и loopback-подсказку', async () => {

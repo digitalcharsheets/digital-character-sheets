@@ -1,16 +1,49 @@
 import { expect, test } from '@playwright/test';
 
-import { openApp, prepare, screenshotPage } from './helpers';
+import {
+  connectBaseUrl,
+  openApp,
+  prepare,
+  screenshotPage,
+  servedUrl,
+} from './helpers';
 
 /**
  * ─── LANDMARK: CONNECT PAGE (/connect) ─────────────────────────────────────
- * Публичная страница подключения: QR на LAN-адрес, текстовая ссылка, шаги и
- * предупреждение. `DCS_CONNECT_URL` задаёт visual.sh (192.168.1.20:3000),
- * иначе QR и ссылка зависели бы от IP/порта стенда и эталоны плавали.
+ * Страница подключения в LAN/private: QR на LAN-адрес, текстовая ссылка, шаги
+ * и предупреждение. `DCS_CONNECT_URL` задаёт visual.sh
+ * (192.168.1.20:3000), иначе QR и ссылка зависели бы от IP/порта стенда и
+ * эталоны плавали.
+ *
+ * В публичном HTTPS страница закрыта (404); снимки снимаются с отдельного
+ * LAN-сервера визуального прогона (`DCS_VISUAL_LAN_BASE_URL`).
  */
 const CONNECT_URL = 'http://192.168.1.20:3000';
 
-test.describe('подключение /connect', () => {
+test.describe('подключение /connect в публичном HTTPS', () => {
+  test('страница закрыта (404) и не рендерит connect-page', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { authenticated: false });
+
+    const response = await page.goto(servedUrl('/connect'), {
+      waitUntil: 'domcontentloaded',
+    });
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByTestId('connect-page')).toHaveCount(0);
+  });
+});
+
+test.describe('подключение /connect (LAN)', () => {
+  test.beforeEach(() => {
+    test.skip(
+      !connectBaseUrl(),
+      'нет LAN-сервера (DCS_VISUAL_LAN_BASE_URL): режим --base-url против публичного инстанса',
+    );
+  });
+
   test('connect — en', async ({ page, context }) => {
     await prepare(context, { authenticated: false });
     await openApp(page, '/connect');

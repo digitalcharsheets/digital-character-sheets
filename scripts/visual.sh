@@ -165,6 +165,10 @@ TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dcs-visual.XXXXXX")"
 DATA_DIR="$TMP_DIR/data"
 SERVER_LOG="$TMP_DIR/server.log"
 STATE_FILE="$TMP_DIR/visual-state.json"
+LAN_BASE_URL="${DCS_VISUAL_LAN_BASE_URL:-}"
+LAN_SERVER_PID=""
+LAN_DATA_DIR=""
+LAN_SERVER_LOG=""
 # Визуальные сценарии снимают публичные /privacy и /terms, а по умолчанию
 # условия выключены и /terms отдаёт 404 — axe-гейт снимал бы страницу ошибки
 # вместо соглашения. Включаем их только для временного сервера прогона, не
@@ -172,13 +176,26 @@ STATE_FILE="$TMP_DIR/visual-state.json"
 VISUAL_CONFIG='{"legal":{"terms":{"enabled":true}}}'
 SERVER_PID=""
 
+kill_lan_server() {
+  if [ -n "${LAN_SERVER_PID:-}" ] && kill -0 "$LAN_SERVER_PID" 2>/dev/null; then
+    kill "$LAN_SERVER_PID" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      kill -0 "$LAN_SERVER_PID" 2>/dev/null || break
+      sleep 0.3
+    done
+    kill -9 "$LAN_SERVER_PID" 2>/dev/null || true
+  fi
+}
+
 cleanup() {
   local code=$?
   kill_server
+  kill_lan_server
 
   if [ "$KEEP" -eq 1 ]; then
     warn "Временные файлы сохранены: $TMP_DIR"
     [ -f "$SERVER_LOG" ] && warn "Лог сервера: $SERVER_LOG"
+    [ -f "$LAN_SERVER_LOG" ] && warn "Лог LAN-сервера: $LAN_SERVER_LOG"
   else
     rm -rf "$TMP_DIR"
   fi
@@ -245,6 +262,38 @@ fi
 
 export DCS_VISUAL_BASE_URL="$BASE_URL"
 export DCS_VISUAL_STATE="$STATE_FILE"
+
+# Второй сервер — только для `/connect`: в публичном HTTPS страница закрыта
+# (404), а в LAN-режиме (`DCS_LAN=1`) доступна. Отдельный data-dir нужен,
+# потому что один процесс на каталог; админские эталоны публичного сервера
+# остаются без LAN-карточки.
+if [ -n "$BASE_URL" ] && [ -n "$LAN_BASE_URL" ]; then
+  LAN_BASE_URL="${LAN_BASE_URL%/}"
+elif [ -z "$BASE_URL" ]; then
+  LAN_DATA_DIR="$TMP_DIR/lan-data"
+  LAN_SERVER_LOG="$TMP_DIR/lan-server.log"
+  mkdir -p "$LAN_DATA_DIR"
+  LAN_PORT="$(free_port)"
+  LAN_BASE_URL="http://127.0.0.1:$LAN_PORT"
+  step "2b/3 LAN-сервер для /connect (DCS_LAN=1) на $LAN_BASE_URL"
+  DCS_LAN=1 \
+  DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
+  DCS_DATA_DIR="$LAN_DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
+    NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
+    DCS_GIT_COMMIT=0000000 DCS_GIT_BRANCH=visual DCS_BUILD_DATE= \
+    GIT_COMMIT= VERCEL_GIT_COMMIT_SHA= \
+    ./node_modules/.bin/next start -H 127.0.0.1 -p "$LAN_PORT" >"$LAN_SERVER_LOG" 2>&1 &
+  LAN_SERVER_PID=$!
+  if ! wait_for_http "$LAN_BASE_URL/connect" 60; then
+    warn "LAN-сервер не поднялся, лог:"
+    tail -n 40 "$LAN_SERVER_LOG" >&2 || true
+    die "не удалось запустить LAN-сервер для /connect"
+  fi
+  ok "LAN-сервер готов (pid $LAN_SERVER_PID), данные: $LAN_DATA_DIR"
+fi
+if [ -n "$LAN_BASE_URL" ]; then
+  export DCS_VISUAL_LAN_BASE_URL="${LAN_BASE_URL%/}"
+fi
 
 # Каталог данных временного сервера: global-setup сеет в него детерминированные
 # аккаунты для снимков /admin (фиксированные даты/роли/блокировки). В режиме

@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
+import { notFound } from 'next/navigation';
 
 import { ConnectView } from '@/components/connect/connect-view';
+import { getInstanceConfig } from '@/lib/config';
+import { isConnectEnabled } from '@/lib/connect/access';
 import { resolveConnectUrls } from '@/lib/connect/connect-urls';
 import { loadTranslations } from '@/lib/i18n/load';
 import { LANGUAGE_COOKIE, resolveLanguage } from '@/lib/language';
@@ -9,10 +12,14 @@ import { resolveSiteName } from '@/lib/site-name';
 
 /**
  * ─── LANDMARK: CONNECT PAGE (/connect) ──────────────────────────────────────
- * Публичная страница для игроков: QR на LAN-адрес, текстовая ссылка, три шага
- * и предупреждение о доверенной сети. Без авторизации и секретов: адрес и так
- * виден всем в локальной сети, а на странице только RFC1918/link-local
+ * Страница для игроков в LAN/private: QR на LAN-адрес, текстовая ссылка, три
+ * шага и предупреждение о доверенной сети. Без авторизации и секретов: адрес
+ * и так виден всем в локальной сети, а на странице только RFC1918/link-local
  * (публичные IP и loopback в список не попадают).
+ *
+ * В публичном HTTPS страница закрыта (`notFound()`): внутренние LAN-адреса
+ * бесполезны снаружи и раскрывали бы сеть. Признак тот же, что у карточки в
+ * `/admin`, — `isConnectEnabled` (`DCS_LAN=1` или приватный пресет).
  *
  * `force-dynamic`: список интерфейсов, порт и схема берутся на запросе, а не
  * запекаются на сборке. HTML не кэшируется (`Cache-Control: no-store` — общее
@@ -52,6 +59,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ConnectPage() {
+  const instanceConfig = getInstanceConfig();
+  if (
+    !isConnectEnabled({
+      env: process.env,
+      privacyEnabled: instanceConfig.legal.privacy.enabled,
+    })
+  ) {
+    notFound();
+  }
+
   const [requestHeaders, siteName] = await Promise.all([
     headers(),
     resolveSiteName(),

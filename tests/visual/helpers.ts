@@ -54,14 +54,35 @@ export function getRunParty(): { id: string; token: string } | null {
   return readRunParty(test.info().project.name);
 }
 
+/** Базовый URL публичного временного сервера (без LAN-режима). */
+function visualBaseUrl(): string {
+  const configured = test.info().project.use.baseURL;
+  return typeof configured === 'string' && configured
+    ? configured
+    : process.env.DCS_VISUAL_BASE_URL || 'http://127.0.0.1:3000';
+}
+
 /** Абсолютный адрес временного сервера: `context.addCookies` ждёт URL. */
 export function servedUrl(path = '/'): string {
-  const configured = test.info().project.use.baseURL;
-  const base =
-    typeof configured === 'string' && configured
-      ? configured
-      : process.env.DCS_VISUAL_BASE_URL || 'http://127.0.0.1:3000';
-  return new URL(path, base).toString();
+  return new URL(path, visualBaseUrl()).toString();
+}
+
+/**
+ * `/connect` доступен только в LAN/private, поэтому в визуальном прогоне это
+ * отдельный сервер с `DCS_LAN=1` (`DCS_VISUAL_LAN_BASE_URL`). Без него
+ * (режим `--base-url` против публичного инстанса) сценарии `/connect`
+ * пропускаются, а публичная страница проверяется на 404.
+ */
+function isConnectPath(path: string): boolean {
+  return (
+    path === '/connect' ||
+    path.startsWith('/connect?') ||
+    path.startsWith('/connect#')
+  );
+}
+
+export function connectBaseUrl(): string | null {
+  return process.env.DCS_VISUAL_LAN_BASE_URL?.trim() || null;
 }
 
 export const MOTION_CSS = `
@@ -234,9 +255,18 @@ export async function prepare(
     переключения. Ставим после входа: вход переносит в cookie язык профиля, а
     у снимка язык задан сценарием — сценарий обязан победить.
   */
-  await context.addCookies([
+  const languageCookies = [
     { name: LANGUAGE_COOKIE, value: language, url: servedUrl() },
-  ]);
+  ];
+  const lanBase = connectBaseUrl();
+  if (lanBase) {
+    languageCookies.push({
+      name: LANGUAGE_COOKIE,
+      value: language,
+      url: new URL('/', lanBase).toString(),
+    });
+  }
+  await context.addCookies(languageCookies);
 
   await context.addInitScript(
     ({ user, theme, language, viewKey, compact, gameTheme, gameThemeKey }) => {
@@ -292,7 +322,11 @@ export async function dismissWelcome(page: Page): Promise<void> {
 }
 
 export async function openApp(page: Page, path = '/'): Promise<void> {
-  await page.goto(path, { waitUntil: 'domcontentloaded' });
+  const target =
+    isConnectPath(path) && connectBaseUrl()
+      ? new URL(path, connectBaseUrl()!).toString()
+      : path;
+  await page.goto(target, { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('networkidle');
   await page.addStyleTag({ content: MOTION_CSS });
 
