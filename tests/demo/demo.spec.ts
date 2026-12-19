@@ -597,6 +597,12 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
     theme: 'dark',
     cursor: false,
   });
+  const tvFlat = await openRoleContext(browser, {
+    clipId: '07-live',
+    role: 'tv-flat',
+    theme: 'dark',
+    cursor: true,
+  });
   const player = await openRoleContext(browser, {
     clipId: '07-live',
     role: 'p1',
@@ -615,6 +621,25 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
     await expect(tv.page.getByTestId('display-party-card')).toHaveCount(3);
     await pause(tv.page, 1000);
     tv.mark('tv-ready');
+
+    await openApp(tvFlat.page, `/display/${displayToken}`);
+    await showCaption(tvFlat.page, {
+      role: 'TABLE TV',
+      text: 'The table TV is live',
+    });
+    await expect(tvFlat.page.getByTestId('display-screen')).toBeVisible();
+    await expect(tvFlat.page.getByTestId('display-party-card')).toHaveCount(3);
+    await tvFlat.page.getByTestId('display-view-flat').click();
+    await expect(tvFlat.page.getByTestId('display-view-flat')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(tvFlat.page.getByTestId('display-screen')).toHaveAttribute(
+      'data-map-view',
+      'flat',
+    );
+    await pause(tvFlat.page, 1000);
+    tvFlat.mark('tv-flat-ready');
 
     await openApp(player.page, `/character/${p1CharacterId}`);
     await showCaption(player.page, {
@@ -674,13 +699,47 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
       timeout: 20_000,
     });
     tv.mark('tv-updated');
+
+    const p1CardFlat = tvFlat.page
+      .getByTestId('display-party-card')
+      .filter({ hasText: 'Mira Voss' });
+    await expect(p1CardFlat).toContainText(`${targetWounds}/${maxWounds}`, {
+      timeout: 20_000,
+    });
+    tvFlat.mark('tv-flat-updated');
+
     await showCaption(tv.page, {
       role: 'TABLE TV',
       text: 'The TV follows the sheet',
     });
+    await showCaption(tvFlat.page, {
+      role: 'TABLE TV',
+      text: 'The TV follows the sheet',
+    });
     await pause(tv.page, 5000);
+
+    await showCaption(tvFlat.page, {
+      role: 'TABLE TV',
+      text: 'Switch the TV view: flat → diorama',
+    });
+    tvFlat.mark('tv-flat-switch');
+    await pause(tvFlat.page, 700);
+    await tvFlat.page.getByTestId('display-view-diorama').click();
+    await expect(
+      tvFlat.page.getByTestId('display-view-diorama'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(tvFlat.page.getByTestId('display-screen')).toHaveAttribute(
+      'data-map-view',
+      'diorama',
+    );
+    tvFlat.mark('tv-flat-diorama');
+    await pause(tvFlat.page, 1000);
   } finally {
-    const results = await Promise.allSettled([tv.finish(), player.finish()]);
+    const results = await Promise.allSettled([
+      tv.finish(),
+      tvFlat.finish(),
+      player.finish(),
+    ]);
     for (const result of results) {
       if (result.status === 'fulfilled') {
         saveClipVideo('07-live', CLIP_TITLES['07-live'], result.value);

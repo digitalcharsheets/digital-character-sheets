@@ -174,8 +174,9 @@ final assembly). `DCS_DEMO_ARTIFACTS` overrides the artifact/output directory
 the local MP4 are never committed. The title and closing cards are recorded in
 the same scenario; the closing card carries the unofficial-demo disclaimer.
 
-The README GIF is a short cause→effect loop: TV at 9/9 → player sheet Wounds
-9→2 → TV at 2/9. The local promo keeps the full scenario and both title cards.
+The README GIF is a short cause→effect loop in the diorama view: TV at 9/9 →
+player sheet Wounds 9→2 → TV at 2/9. Its final beat switches the TV view from
+flat to diorama. The local promo keeps the diorama and both title cards.
 
 ### Remote gates
 

@@ -15,7 +15,7 @@ import type { LocalUser } from '@/lib/local-storage';
  * ручной подготовки.
  */
 
-export type DemoRole = 'gm' | 'p1' | 'p2' | 'p3' | 'tv' | 'card';
+export type DemoRole = 'gm' | 'p1' | 'p2' | 'p3' | 'tv' | 'tv-flat' | 'card';
 
 export interface DemoAccount {
   username: string;

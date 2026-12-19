@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T15:17:13.121Z",
+  "generatedAt": "2026-12-19T15:43:41.688Z",
   "version": "0.56.0-rc.1",
-  "recordedFromCommit": "b82d479aa02f797d29e069390fca5835ddcecf02",
+  "recordedFromCommit": "9c6bea0b38e9860f244486fa2f5f4273271f4072",
   "locale": "en-US",
   "scenario": "Dark Heresy 2e",
   "timeline": [
@@ -9,17 +9,17 @@
       "label": "intro",
       "clip": "00-intro",
       "role": "card",
-      "startSeconds": 0.875,
-      "endSeconds": 3.38,
+      "startSeconds": 0.852,
+      "endSeconds": 3.34,
       "speed": 1,
-      "holdSeconds": 1
+      "holdSeconds": 1.5
     },
     {
       "label": "table-wizard",
       "clip": "01-table",
       "role": "gm",
       "startSeconds": 1,
-      "endSeconds": 4.003,
+      "endSeconds": 3.986,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -27,8 +27,8 @@
       "label": "table-created",
       "clip": "01-table",
       "role": "gm",
-      "startSeconds": 6.12,
-      "endSeconds": 8.38,
+      "startSeconds": 6.189,
+      "endSeconds": 8.46,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -37,7 +37,7 @@
       "clip": "02-scene",
       "role": "gm",
       "startSeconds": 0.8,
-      "endSeconds": 8.9,
+      "endSeconds": 8.66,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -46,7 +46,7 @@
       "clip": "03-sheet",
       "role": "p1",
       "startSeconds": 1,
-      "endSeconds": 8.248,
+      "endSeconds": 12.779,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -54,8 +54,8 @@
       "label": "character-sheet",
       "clip": "03-sheet",
       "role": "p1",
-      "startSeconds": 8.5,
-      "endSeconds": 11.3,
+      "startSeconds": 13.019,
+      "endSeconds": 16.46,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -64,7 +64,7 @@
       "clip": "04-join",
       "role": "p1",
       "startSeconds": 0.6,
-      "endSeconds": 4.74,
+      "endSeconds": 5.66,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -73,7 +73,7 @@
       "clip": "05-roster",
       "role": "gm",
       "startSeconds": 0.5,
-      "endSeconds": 4.34,
+      "endSeconds": 5.9,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -82,7 +82,7 @@
       "clip": "06-run",
       "role": "gm",
       "startSeconds": 0.7,
-      "endSeconds": 7.02,
+      "endSeconds": 10.66,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -90,8 +90,8 @@
       "label": "tv-before",
       "clip": "07-live",
       "role": "tv",
-      "startSeconds": 2.775,
-      "endSeconds": 8.575,
+      "startSeconds": 19.023,
+      "endSeconds": 24.823,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -99,8 +99,8 @@
       "label": "sheet-wounds",
       "clip": "07-live",
       "role": "p1",
-      "startSeconds": 3.773,
-      "endSeconds": 6.79,
+      "startSeconds": 21.091,
+      "endSeconds": 24.025,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -108,8 +108,8 @@
       "label": "tv-after",
       "clip": "07-live",
       "role": "tv",
-      "startSeconds": 8.575,
-      "endSeconds": 14.475,
+      "startSeconds": 24.823,
+      "endSeconds": 30.723,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -120,13 +120,13 @@
       "startSeconds": 0,
       "endSeconds": 3.06,
       "speed": 1,
-      "holdSeconds": 1
+      "holdSeconds": 1.5
     }
   ],
   "video": {
     "path": ".temp/demo/out/demo.mp4",
     "committed": false,
-    "durationSeconds": 60.21,
+    "durationSeconds": 72.14,
     "width": 1920,
     "height": 1080,
     "fps": 30,
@@ -135,18 +135,18 @@
   },
   "gif": {
     "path": "docs/media/demo-hero.gif",
-    "durationSeconds": 8.59,
+    "durationSeconds": 10.87,
     "width": 960,
     "fps": 15,
     "colors": 128,
-    "bytes": 1335227,
+    "bytes": 1692133,
     "timeline": [
       {
         "label": "tv-before",
         "clip": "07-live",
         "role": "tv",
-        "startSeconds": 4.175,
-        "endSeconds": 6.675,
+        "startSeconds": 20.423,
+        "endSeconds": 22.923,
         "speed": 1,
         "holdSeconds": 0
       },
@@ -154,8 +154,8 @@
         "label": "sheet-wounds",
         "clip": "07-live",
         "role": "p1",
-        "startSeconds": 3.773,
-        "endSeconds": 6.79,
+        "startSeconds": 21.091,
+        "endSeconds": 24.025,
         "speed": 1,
         "holdSeconds": 0
       },
@@ -163,8 +163,17 @@
         "label": "tv-after",
         "clip": "07-live",
         "role": "tv",
-        "startSeconds": 8.575,
-        "endSeconds": 11.575,
+        "startSeconds": 24.823,
+        "endSeconds": 27.823,
+        "speed": 1,
+        "holdSeconds": 0
+      },
+      {
+        "label": "view-switch",
+        "clip": "07-live",
+        "role": "tv-flat",
+        "startSeconds": 30.99,
+        "endSeconds": 33.332,
         "speed": 1,
         "holdSeconds": 0
       }
@@ -172,7 +181,7 @@
   },
   "poster": {
     "path": "docs/media/demo-poster.png",
-    "atSeconds": 10.08,
-    "bytes": 602082
+    "atSeconds": 26.32,
+    "bytes": 576581
   }
 }

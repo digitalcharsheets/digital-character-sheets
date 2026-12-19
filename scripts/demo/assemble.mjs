@@ -124,7 +124,7 @@ const timeline = [
     role: 'card',
     start: { mark: 'card', offset: -0.1 },
     end: { fromEnd: -0.1 },
-    holdSeconds: 1.0,
+    holdSeconds: 1.5,
   },
   {
     label: 'table-wizard',
@@ -160,7 +160,7 @@ const timeline = [
     label: 'character-sheet',
     clip: '03-sheet',
     role: 'p1',
-    start: { seconds: 8.5 },
+    start: { mark: 'character-created', offset: 0.41 },
     end: { fromEnd: -0.1 },
   },
   {
@@ -211,7 +211,7 @@ const timeline = [
     role: 'card',
     start: { mark: 'card', offset: -0.1 },
     end: { fromEnd: -0.1 },
-    holdSeconds: 1.0,
+    holdSeconds: 1.5,
   },
 ];
 
@@ -241,6 +241,13 @@ const gifTimeline = [
     role: 'tv',
     start: { mark: 'tv-updated', offset: -0.2 },
     end: { mark: 'tv-updated', offset: 2.8 },
+  },
+  {
+    label: 'view-switch',
+    clip: '07-live',
+    role: 'tv-flat',
+    start: { mark: 'tv-flat-switch', offset: -0.3 },
+    end: { mark: 'tv-flat-diorama', offset: 1.2 },
   },
 ];
 
