@@ -270,8 +270,10 @@ touch targets; a phone still only gets the gallery and the read-only viewer.
 The editor header carries the back button (`ChevronLeft` + «Back to scenes»,
 like the location overview; the old raw `←` is gone), the save state,
 undo/redo, Save and Done, and the
-right panel has three tabs:
-**Properties** (the selected shape or token), **Scene** (name, grid, background,
+right panel has four tabs:
+**Properties** (the selected shape or token), **Layers** (flat top-to-bottom
+list with order/move, eye/lock and group blocks, D83), **Scene** (name, grid,
+background,
 surface texture, player visibility and transitions; the active scene is marked
 «Live»/«В эфире»; the display link lives in the Scenes library, and the shared
 grid/background of a scene in a location is read-only and owned by the
