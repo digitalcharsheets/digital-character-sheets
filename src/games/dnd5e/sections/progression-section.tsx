@@ -8,10 +8,9 @@ import {
   Accordion,
   AccordionContent,
   AccordionItem,
-  AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,6 +26,7 @@ import { cn } from '@/lib/utils';
 
 import { DND_CLASS_NAMES } from '../classes';
 import { calculateLevelFromExp } from '../experience';
+import { AccordionSectionHeader, MicroTitle } from '../kit';
 import {
   activeMulticlassLevel,
   addMulticlassEntry,
@@ -268,20 +268,14 @@ export function DndProgressionSection({
           id={`${idp}progression-section`}
           className="flex h-full shrink-0 flex-col overflow-hidden border-2"
         >
-          <CardHeader className="bg-muted/5 flex flex-row items-center justify-between px-4 pt-2 pb-2">
-            <AccordionTrigger className="flex flex-1 items-center justify-between py-0 hover:no-underline">
-              <Label className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-                {t('common.progression')}
-              </Label>
-            </AccordionTrigger>
-          </CardHeader>
+          <AccordionSectionHeader title={t('common.progression')} />
           <AccordionContent>
             <CardContent className="space-y-4 p-4">
               <div className="grid grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('common.class')}
-                  </Label>
+                  </MicroTitle>
                   {editMode ? (
                     <Select
                       value={data.characterClass}
@@ -302,17 +296,17 @@ export function DndProgressionSection({
                   )}
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('dnd.classLevel')}
-                  </Label>
+                  </MicroTitle>
                   <span className="truncate text-base font-bold">
                     {mainClassLevel}
                   </span>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('dnd.totalLevel')}
-                  </Label>
+                  </MicroTitle>
                   <span className="truncate text-base font-bold">
                     {data.level}
                   </span>
@@ -452,9 +446,9 @@ export function DndProgressionSection({
 
               <div className="space-y-4 border-t pt-2">
                 <div className="flex flex-col gap-1">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('dnd.experiencePoints')}
-                  </Label>
+                  </MicroTitle>
                   {editMode ? (
                     <Input
                       value={data.experiencePoints}
@@ -468,9 +462,9 @@ export function DndProgressionSection({
                   )}
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('dnd.expToCount')}
-                  </Label>
+                  </MicroTitle>
                   <div className="flex gap-2">
                     {editMode && (
                       <Input

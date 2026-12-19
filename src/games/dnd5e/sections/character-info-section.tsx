@@ -8,9 +8,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -25,6 +24,8 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
+
+import { AccordionSectionHeader, MicroTitle } from '../kit';
 
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
   Aarakocra: 'dnd.raceAarakocra',
@@ -177,9 +178,7 @@ const DetailField = ({
   onChange: (val: string) => void;
 }) => (
   <div className="flex flex-col gap-1">
-    <Label className="text-muted-foreground text-10px font-bold uppercase">
-      {label}
-    </Label>
+    <MicroTitle className="tracking-normal">{label}</MicroTitle>
     {editing ? (
       <Input
         value={value}
@@ -211,9 +210,7 @@ const DetailSelectField = ({
   t: (key: string) => string;
 }) => (
   <div className="flex flex-col gap-1">
-    <Label className="text-muted-foreground text-10px font-bold uppercase">
-      {label}
-    </Label>
+    <MicroTitle className="tracking-normal">{label}</MicroTitle>
     {editing ? (
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="h-7 text-xs">
@@ -349,13 +346,7 @@ export function DndCharacterInfoSection({
           id={`${idp}character-info-card`}
           className="flex h-full flex-col overflow-hidden border-2"
         >
-          <CardHeader className="bg-muted/5 flex flex-row items-center justify-between px-4 pt-2 pb-2">
-            <AccordionTrigger className="flex flex-1 items-center justify-between py-0 hover:no-underline">
-              <Label className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-                {t('dnd.characterInfo')}
-              </Label>
-            </AccordionTrigger>
-          </CardHeader>
+          <AccordionSectionHeader title={t('dnd.characterInfo')} />
           <AccordionContent>
             <CardContent className="grid grid-cols-2 gap-4 p-4 md:grid-cols-3">
               <DetailField

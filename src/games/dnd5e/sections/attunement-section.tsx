@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,7 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { MicroButton } from '../kit';
+import { MicroButton, MicroTitle } from '../kit';
 import type { AttunementItem } from '../types';
 
 interface AttunementSectionProps {
@@ -146,9 +146,7 @@ export function DndAttunementSection({
   return (
     <Card id={`${idp}attunement-card`}>
       <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-        <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-          {t('dnd.attunement')}
-        </CardTitle>
+        <MicroTitle>{t('dnd.attunement')}</MicroTitle>
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
         {attunementItems.map((it) => (

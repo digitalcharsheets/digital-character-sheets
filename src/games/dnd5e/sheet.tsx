@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   useCharacterContext,
@@ -18,7 +18,7 @@ import type { SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier, deriveDnd5e } from './derive';
-import { MicroButton } from './kit';
+import { MicroButton, MicroTitle } from './kit';
 import {
   syncMulticlassDisabled,
   type ProgressionData,
@@ -707,9 +707,9 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
           {isPhoneView && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-                <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
+                <MicroTitle>
                   {t('dnd.otherProficienciesAndLanguages')}
-                </CardTitle>
+                </MicroTitle>
               </CardHeader>
               <CardContent className="space-y-2 p-4 pt-0">
                 {otherProficienciesAndLanguages.map((it, i) => (

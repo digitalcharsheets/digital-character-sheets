@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Info, Minus, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,7 +34,7 @@ import { cn } from '@/lib/utils';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
-import { MicroButton } from '../kit';
+import { MicroButton, MicroTitle } from '../kit';
 import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
@@ -851,15 +851,13 @@ export function DndCombatSection({
     >
       <Card id={`${idp}combat-stats-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.combatStats')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.combatStats')}</MicroTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-4 p-4 pt-0 text-center">
           <div className="bg-background rounded-lg border p-2">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.armorClass')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               <Input
                 type="number"
@@ -882,9 +880,9 @@ export function DndCombatSection({
             </div>
           </div>
           <div className="bg-background rounded-lg border p-2">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.initiative')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               <Input
                 type="number"
@@ -909,9 +907,9 @@ export function DndCombatSection({
             )}
           </div>
           <div className="bg-background rounded-lg border p-2">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.speed')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               typeof combatStats.speed === 'string' ? (
                 <Input
@@ -946,9 +944,7 @@ export function DndCombatSection({
       <Card id={`${idp}hit-points-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
           <div className="flex items-center gap-2">
-            <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-              {t('dnd.hitPoints')}
-            </CardTitle>
+            <MicroTitle>{t('dnd.hitPoints')}</MicroTitle>
             {!hideNotes && (
               <Popover>
                 <PopoverTrigger asChild>
@@ -1135,9 +1131,9 @@ export function DndCombatSection({
 
       <Card id={`${idp}death-saves-exhaustion-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.deathSavesAndExhaustion')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.deathSavesAndExhaustion')}</MicroTitle>
+          {/* h-6: компактная кнопка «Сброс» в шапке карточки; ядровый `sm`
+              (36 px) переносит заголовок на узкой ширине. */}
           {!readOnly && (
             <Button
               variant="ghost"
@@ -1330,9 +1326,9 @@ export function DndCombatSection({
         className={hideHitDice ? 'hidden' : undefined}
       >
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.hitDice')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.hitDice')}</MicroTitle>
+          {/* h-6: компактная кнопка «Долгий отдых» в шапке карточки костей
+              хитов; ядровый `sm` (36 px) ломает строку заголовка. */}
           {!readOnly && (
             <Button
               variant="ghost"
@@ -1433,9 +1429,7 @@ export function DndCombatSection({
         className={hideAttacks ? 'hidden' : undefined}
       >
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.attacksAndSpellcasting')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.attacksAndSpellcasting')}</MicroTitle>
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
           {spellcastingEntries.map((entry) => (
@@ -1635,6 +1629,8 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="col-span-1 flex justify-end">
+                {/* icon-md + touch: 32 px на десктопе и 40 px на телефоне;
+                    ядрового `icon-md-touch` нет — осознанный allowance. */}
                 {editMode && !readOnly && (
                   <Button
                     variant="ghost"
@@ -1887,6 +1883,8 @@ export function DndCombatSection({
                   )}
                 </div>
                 <div className="col-span-1 flex justify-end">
+                  {/* icon-md + touch: 32 px на десктопе и 40 px на телефоне;
+                      ядрового `icon-md-touch` нет — осознанный allowance. */}
                   {editMode && !readOnly && (
                     <Button
                       variant="ghost"
@@ -1957,9 +1955,7 @@ export function DndCombatSection({
 
       <Card id={`${idp}combat-resources-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.combatResources')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.combatResources')}</MicroTitle>
         </CardHeader>
         <CardContent className="space-y-2 p-4 pt-0">
           {combatResources.length === 0 && !editMode && (
@@ -2092,8 +2088,8 @@ export function DndCombatSection({
                 {editMode && !readOnly && (
                   <Button
                     variant="ghost"
-                    size="icon-xs"
-                    className="text-destructive-soft-foreground max-md:h-10 max-md:w-10"
+                    size="icon-xs-touch"
+                    className="text-destructive-soft-foreground"
                     onClick={() => removeResource(res.id)}
                   >
                     <Trash2 className="h-3 w-3" />

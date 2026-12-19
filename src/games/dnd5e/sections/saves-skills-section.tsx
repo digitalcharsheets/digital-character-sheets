@@ -4,14 +4,14 @@ import * as React from 'react';
 
 import { RefreshCw } from 'lucide-react';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
-import { TinyIcon } from '../kit';
+import { MicroTitle, TinyIcon } from '../kit';
 import type { DnDSavingThrow, DnDSkill } from '../types';
 
 // Внутренние имена навыков — английские, для UI нужны ключ словаря и
@@ -188,9 +188,7 @@ export function DndSavesSkillsSection({
       {/* PROFICIENCY BONUS BOX */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.proficiencyBonus')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.proficiencyBonus')}</MicroTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0">
           <div className="py-2 text-center text-2xl font-black">
@@ -201,9 +199,7 @@ export function DndSavesSkillsSection({
 
       <Card id={`${idp}saving-throws-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.savingThrows')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.savingThrows')}</MicroTitle>
         </CardHeader>
         <CardContent className="space-y-1 p-4 pt-0">
           {calculatedSavingThrows.map((st, i) => {
@@ -272,9 +268,7 @@ export function DndSavesSkillsSection({
 
       <Card id={`${idp}skills-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('common.skills')}
-          </CardTitle>
+          <MicroTitle>{t('common.skills')}</MicroTitle>
         </CardHeader>
 
         <CardContent className="space-y-1 p-4 pt-0">

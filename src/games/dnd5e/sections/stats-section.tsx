@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
 import { clampInt } from '../form-values';
-import { MicroButton } from '../kit';
+import { MicroButton, MicroTitle } from '../kit';
 
 type DnDStats = {
   strength: number;
@@ -231,9 +231,7 @@ export function DndStatsSection({
       {!isPhoneView && (
         <Card id={`${idp}stats-card`}>
           <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-            <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-              {t('common.characteristics')}
-            </CardTitle>
+            <MicroTitle>{t('common.characteristics')}</MicroTitle>
           </CardHeader>
           <CardContent className="space-y-3 p-4 pt-0">
             {[
@@ -268,9 +266,9 @@ export function DndStatsSection({
             <div className="mt-3 border-t pt-3">
               <div className="border-primary/20 bg-primary/5 flex items-center justify-between rounded-lg border p-3">
                 <div className="flex flex-col">
-                  <Label className="text-muted-foreground text-10px font-bold uppercase">
+                  <MicroTitle className="tracking-normal">
                     {t('dnd.passivePerception')}
-                  </Label>
+                  </MicroTitle>
                   <span className="text-muted-foreground text-10px">
                     10 + {t('dnd.wisdomMod')}{' '}
                     {passivePerception > 10 + wisdomMod
@@ -290,9 +288,7 @@ export function DndStatsSection({
       {!isPhoneView && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-            <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-              {t('dnd.otherProficienciesAndLanguages')}
-            </CardTitle>
+            <MicroTitle>{t('dnd.otherProficienciesAndLanguages')}</MicroTitle>
           </CardHeader>
           <CardContent className="space-y-2 p-4 pt-0">
             {otherProficienciesAndLanguages.map((it, i) => (

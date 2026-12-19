@@ -91,6 +91,8 @@ export function DndHeaderActions({
           {t('common.inspiration')}
         </span>
         <div className="flex items-center gap-1">
+          {/* md:h-6: −/+ вдохновения в шапке; `icon-md` (32 px) на md+ её
+              раздувает, а ядрового `icon-md-touch` нет — allowance. */}
           <Button
             size="icon-md"
             variant="ghost"
@@ -113,6 +115,8 @@ export function DndHeaderActions({
             <Plus className="h-3 w-3" />
           </Button>
         </div>
+        {/* h-7: кнопка «Правила» в плотной шапке; `sm` (36 px) переносит
+            шапку на планшете, а `xs` меняет паддинги и шрифт. */}
         {!isPhoneView && (
           <Button
             variant="outline"

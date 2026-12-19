@@ -5,9 +5,8 @@ import * as React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
@@ -15,7 +14,7 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
-import { MicroButton } from '../kit';
+import { MicroButton, MicroTitle } from '../kit';
 import type { DnDAlly } from '../types';
 
 export interface NarrativeData {
@@ -152,9 +151,7 @@ const NarrativeListCard = ({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-        <CardTitle className="text-muted-foreground text-10px font-bold uppercase">
-          {t(titleKey)}
-        </CardTitle>
+        <MicroTitle className="tracking-normal">{t(titleKey)}</MicroTitle>
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
         {visibleItems.map((it, i) => (
@@ -349,15 +346,13 @@ export function DndNarrativeSection({
 
       <Card id={`${idp}narrative-treasure-card`}>
         <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-          <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-            {t('dnd.treasureAndAllies')}
-          </CardTitle>
+          <MicroTitle>{t('dnd.treasureAndAllies')}</MicroTitle>
         </CardHeader>
         <CardContent className="space-y-3 p-4 pt-0">
           <div className="flex flex-col gap-1">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.treasure')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               <Textarea
                 value={narrativeData.treasure ?? ''}
@@ -377,9 +372,9 @@ export function DndNarrativeSection({
             )}
           </div>
           <div className="flex flex-col gap-1">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.symbol')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               <Input
                 value={narrativeData.symbol ?? ''}
@@ -399,9 +394,9 @@ export function DndNarrativeSection({
             )}
           </div>
           <div className="flex flex-col gap-1">
-            <Label className="text-muted-foreground text-10px font-bold uppercase">
+            <MicroTitle className="tracking-normal">
               {t('dnd.allies')}
-            </Label>
+            </MicroTitle>
             {editMode ? (
               <div className="space-y-2">
                 {visibleAllies.map((ally, index) => (

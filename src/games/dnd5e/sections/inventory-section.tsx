@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,7 +24,7 @@ import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
-import { MicroButton } from '../kit';
+import { MicroButton, MicroTitle } from '../kit';
 import type { InventoryItem } from '../types';
 
 type Currency = {
@@ -201,9 +201,7 @@ export function DndInventorySection({
   return (
     <Card id={`${idp}inventory-box`}>
       <CardHeader className="px-4 pt-2 pb-2">
-        <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-          {t('common.inventory')}
-        </CardTitle>
+        <MicroTitle>{t('common.inventory')}</MicroTitle>
       </CardHeader>
       <CardContent className="space-y-6 p-4 pt-0">
         <div className="bg-muted/30 rounded-lg border p-3">

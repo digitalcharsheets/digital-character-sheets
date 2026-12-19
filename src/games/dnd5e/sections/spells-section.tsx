@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Info, Minus, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
@@ -23,7 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { MicroButton, SectionHeader } from '../kit';
+import { MicroButton, MicroTitle, SectionHeader } from '../kit';
 import type { Spell } from '../types';
 
 const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
@@ -253,14 +253,12 @@ export function DndSpellsSection({
       >
         <CardHeader className="bg-muted/10 flex flex-col border-b px-4 pt-2 pb-2">
           <div className="mb-1 flex w-full flex-row items-center justify-between">
-            <CardTitle className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-              {title}
-            </CardTitle>
+            <MicroTitle>{title}</MicroTitle>
             {level > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-muted-foreground text-10px font-bold uppercase">
+                <MicroTitle className="tracking-normal">
                   {t('dnd.slots')}
-                </span>
+                </MicroTitle>
                 <div className="flex items-center gap-1">
                   {!readOnly && (
                     <MicroButton

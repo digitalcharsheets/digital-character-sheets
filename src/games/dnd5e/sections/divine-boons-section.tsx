@@ -21,8 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   useCharacterContext,
   useSectionDraft,
@@ -30,6 +29,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { AccordionSectionHeader } from '../kit';
 import { DivineBoonsDialog } from './divine-boons-dialog';
 
 interface DivineBoonsSectionProps {
@@ -126,12 +126,7 @@ export function DndDivineBoonsSection({
       >
         <AccordionItem value="expanded" className="border-0">
           <Card className="flex h-full flex-col overflow-hidden border-2">
-            <CardHeader className="bg-muted/5 flex flex-row items-center justify-between px-4 pt-2 pb-2">
-              <AccordionTrigger className="flex flex-1 items-center justify-between py-0 hover:no-underline">
-                <Label className="text-muted-foreground text-10px font-bold tracking-tight uppercase">
-                  {t('dnd.divineBoons')}
-                </Label>
-              </AccordionTrigger>
+            <AccordionSectionHeader title={t('dnd.divineBoons')}>
               {!readOnly && (
                 <Button
                   data-testid="add-boon-button"
@@ -146,7 +141,7 @@ export function DndDivineBoonsSection({
                   {t('common.add')}
                 </Button>
               )}
-            </CardHeader>
+            </AccordionSectionHeader>
             <AccordionContent>
               <CardContent className="p-4 pt-0">
                 {divineBoons.length === 0 ? (
