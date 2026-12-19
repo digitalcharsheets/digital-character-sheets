@@ -127,7 +127,7 @@ const timeline = [
     clip: '00-intro',
     role: 'card',
     still: path.join(ARTIFACTS, 'cards', 'intro.png'),
-    durationSeconds: 4.0,
+    durationSeconds: 3.2,
   },
   {
     label: 'table-wizard',
@@ -146,7 +146,7 @@ const timeline = [
     role: 'gm',
     start: { mark: 'table-open', offset: 0.1 },
     end: { fromEnd: -0.1 },
-    holdSeconds: 1.0,
+    holdSeconds: 0.6,
   },
   {
     label: 'scene-create',
@@ -158,10 +158,19 @@ const timeline = [
     speed: INTERACTION_SPEED,
   },
   {
+    label: 'location-assembly',
+    clip: '02-scene',
+    role: 'gm',
+    // Три сцены на общем холсте и переходы между ними.
+    start: { mark: 'location-assembly' },
+    end: { mark: 'location-assembly', offset: 3.0 },
+    holdSeconds: 0.5,
+  },
+  {
     label: 'scene-preview',
     clip: '02-scene',
     role: 'gm',
-    // Готовая сцена в обзоре локации: стены, вода, враги и NPC.
+    // Готовая сцена крупно: стены, вода, враги и NPC.
     start: { mark: 'scene-preview' },
     end: { mark: 'scene-preview', offset: 3.0 },
     holdSeconds: 0.5,
@@ -171,16 +180,16 @@ const timeline = [
     clip: '03-sheet',
     role: 'p1',
     start: { mark: 'form-ready' },
-    end: { mark: 'character-created', offset: 0.17 },
+    end: { mark: 'character-created', offset: -0.2 },
     speed: INTERACTION_SPEED,
   },
   {
     label: 'character-sheet',
     clip: '03-sheet',
     role: 'p1',
-    start: { mark: 'character-created', offset: 0.41 },
+    start: { mark: 'character-created' },
     end: { fromEnd: -0.1 },
-    holdSeconds: 0.8,
+    holdSeconds: 0.3,
   },
   {
     label: 'join',
@@ -205,15 +214,40 @@ const timeline = [
     clip: '06-run',
     role: 'gm',
     start: { mark: 'run-ready' },
-    end: { fromEnd: -0.1 },
+    end: { mark: 'transition-gm', offset: -0.6 },
     speed: INTERACTION_SPEED,
     holdSeconds: 1.0,
+  },
+  {
+    label: 'transition-gm',
+    clip: '06-run',
+    role: 'gm',
+    start: { mark: 'transition-gm', offset: -0.2 },
+    end: { mark: 'transition-corridor', offset: 0.2 },
+    speed: 0.9,
+    holdSeconds: 0.4,
+  },
+  {
+    label: 'transition-tv',
+    clip: '06-run',
+    role: 'tv',
+    start: { mark: 'transition-corridor', offset: -0.2 },
+    end: { mark: 'transition-corridor', offset: 2.0 },
+    holdSeconds: 0.4,
+  },
+  {
+    label: 'transition-back',
+    clip: '06-run',
+    role: 'gm',
+    start: { mark: 'transition-back', offset: -0.2 },
+    end: { mark: 'transition-hall', offset: 0.2 },
+    speed: 0.9,
   },
   {
     label: 'tv-before',
     clip: '07-live',
     role: 'tv',
-    start: { mark: 'tv-updated', offset: -3.8 },
+    start: { mark: 'tv-updated', offset: -3.2 },
     end: { mark: 'tv-updated', offset: -0.2 },
   },
   {
@@ -230,7 +264,7 @@ const timeline = [
     clip: '07-live',
     role: 'tv',
     start: { mark: 'tv-updated', offset: -0.2 },
-    end: { mark: 'tv-updated', offset: 3.5 },
+    end: { mark: 'tv-updated', offset: 3.0 },
     holdSeconds: 0.5,
   },
   {
@@ -238,7 +272,7 @@ const timeline = [
     clip: '99-outro',
     role: 'card',
     still: path.join(ARTIFACTS, 'cards', 'outro.png'),
-    durationSeconds: 4.5,
+    durationSeconds: 3.6,
   },
 ];
 

@@ -9,12 +9,13 @@ import {
   pause,
   saveClipVideo,
   showCaption,
+  type RoleClip,
 } from './actors';
 import { introCardHtml, outroCardHtml } from './cards';
 import { joinPlayerWithSheet, selfMemberId } from './party-data';
 import {
+  applyDemoLocationPreview,
   applyDemoSceneContent,
-  applyDemoScenePreview,
   ensureActiveScene,
   issueDisplayToken,
 } from './scene-data';
@@ -228,6 +229,24 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
 
     await page.getByTestId('scene-editor-done').click();
     await expect(page.getByTestId('location-overview')).toBeVisible();
+
+    const createExtraScene = async (
+      name: string,
+      preset: '16x12' | '24x16',
+    ): Promise<void> => {
+      await page.getByTestId('location-new-scene').click();
+      const dialog = page.getByTestId('scene-create-dialog');
+      await expect(dialog).toBeVisible();
+      await page.getByTestId(`scene-grid-preset-${preset}`).click();
+      await page.locator('#new-scene-name').fill(name);
+      await page.getByTestId('scene-create-submit').click();
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      await page.getByTestId('scene-editor-done').click();
+      await expect(page.getByTestId('location-overview')).toBeVisible();
+    };
+    await createExtraScene('Collapsed corridor', '16x12');
+    await createExtraScene('East chamber', '24x16');
+
     await showCaption(page, {
       role: 'GM',
       text: 'Put the scene on the table TV',
@@ -262,15 +281,19 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
     const scene = list.scenes.find(
       (item) => item.name === 'Hall of the Drowned',
     );
+    const corridor = list.scenes.find(
+      (item) => item.name === 'Collapsed corridor',
+    );
+    const east = list.scenes.find((item) => item.name === 'East chamber');
     const location = list.locations?.find(
       (item) => item.name === 'The Flooded Crypt',
     );
     const chapter = list.chapters?.find(
       (item) => item.name === 'The Silent Spire',
     );
-    if (!scene || !location || !chapter) {
+    if (!scene || !corridor || !east || !location || !chapter) {
       throw new Error(
-        '02-scene: созданная глава, локация или сцена не найдена',
+        '02-scene: созданная глава, локация или сцены не найдены',
       );
     }
 
@@ -303,16 +326,35 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
       draft.chapterId = chapter.id;
       draft.locationId = location.id;
       draft.sceneId = scene.id;
+      draft.corridorSceneId = corridor.id;
+      draft.eastSceneId = east.id;
     });
 
-    await applyDemoScenePreview({
+    await applyDemoLocationPreview({
       baseURL: state.baseURL,
       tableId,
-      sceneId: scene.id,
       locationId: location.id,
+      hallSceneId: scene.id,
+      corridorSceneId: corridor.id,
+      eastSceneId: east.id,
       api: page.request,
     });
-    // Показываем готовую сцену крупно: обзор локации → карта локации → сцена.
+    // Сначала показываем собранную локацию: три сцены и переходы.
+    await page.reload();
+    await expect(page.getByTestId('location-overview')).toBeVisible();
+    await expect(page.getByTestId('location-scene-row')).toHaveCount(3);
+    await expect(page.getByTestId('location-map-tile')).toHaveCount(3);
+    await expect(page.getByTestId('location-portal-link')).toHaveCount(6, {
+      timeout: 15_000,
+    });
+    await showCaption(page, {
+      role: 'GM',
+      text: 'Assemble the location: three scenes, six transitions',
+    });
+    clip.mark('location-assembly');
+    await pause(page, 3000);
+
+    // Затем открываем готовую сцену крупно: обзор локации → карта → сцена.
     await openApp(page, `/tables/${tableId}?tab=scenes`);
     const locationCard = page
       .getByTestId('location-card')
@@ -420,7 +462,20 @@ test('03-sheet — player creates a Dark Heresy 2e character', async ({
       draft.characters.p1 = characterId;
     });
 
-    await openApp(page, `/character/${characterId}`);
+    // Шторка с Creation hints открывается сама после создания; не сбрасываем
+    // её перезагрузкой, а показываем действие и закрываем осознанно.
+    await expect(
+      page.getByRole('heading', { name: 'Creation hints' }),
+    ).toBeVisible();
+    clip.mark('notes-open');
+    await showCaption(page, {
+      role: 'PLAYER',
+      text: 'Creation hints open in Character Notes',
+    });
+    await pause(page, 3000);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    clip.mark('sheet-ready');
     await showCaption(page, { role: 'PLAYER', text: 'Mira Voss is ready' });
     await pause(page, 1700);
   } finally {
@@ -548,12 +603,20 @@ test('05-roster — the GM sees three players at the table', async ({
   }
 });
 
-test('06-run — GM runs the scene and drops a monster HP', async ({
+test('06-run — GM runs the scene, drops HP and triggers a transition', async ({
   browser,
 }) => {
   const state = readDemoState();
   const tableId = required(state.tableId, '06-run: нет tableId');
   const sceneId = required(state.sceneId, '06-run: нет sceneId');
+  const corridorSceneId = required(
+    state.corridorSceneId,
+    '06-run: нет сцены коридора',
+  );
+  const eastSceneId = required(
+    state.eastSceneId,
+    '06-run: нет восточной сцены',
+  );
   const locationId = required(state.locationId, '06-run: нет locationId');
   const p1MemberId = required(state.p1MemberId, '06-run: нет p1MemberId');
   const p1CharacterId = required(state.characters.p1, '06-run: нет листа P1');
@@ -566,6 +629,7 @@ test('06-run — GM runs the scene and drops a monster HP', async ({
     cursor: true,
   });
   const { page } = clip;
+  let tvClip: RoleClip | undefined;
 
   try {
     const api = clip.context.request;
@@ -576,6 +640,8 @@ test('06-run — GM runs the scene and drops a monster HP', async ({
       locationId,
       memberId: p1MemberId,
       characterId: p1CharacterId,
+      corridorSceneId,
+      eastSceneId,
       api,
     });
     await ensureActiveScene({
@@ -592,6 +658,25 @@ test('06-run — GM runs the scene and drops a monster HP', async ({
     updateDemoState((draft) => {
       draft.displayToken = displayToken;
     });
+
+    const tvSession = await openRoleContext(browser, {
+      clipId: '06-run',
+      role: 'tv',
+      theme: 'dark',
+      cursor: false,
+    });
+    tvClip = tvSession;
+    const tv = tvSession.page;
+    await openApp(tv, `/display/${displayToken}`);
+    await showCaption(tv, {
+      role: 'TABLE TV',
+      text: 'The table TV follows the GM',
+    });
+    await expect(tv.getByTestId('display-screen')).toBeVisible();
+    await expect(tv.getByTestId('display-screen')).toContainText(
+      'Hall of the Drowned',
+    );
+    tvSession.mark('tv-ready');
 
     await openApp(page, `/tables/${tableId}/run`);
     await showCaption(page, {
@@ -631,9 +716,68 @@ test('06-run — GM runs the scene and drops a monster HP', async ({
       text: 'HP drops — the table TV follows',
     });
     await pause(page, 1400);
+
+    await expect(page.getByTestId('scene-portal-marker')).toHaveCount(2);
+    await showCaption(page, {
+      role: 'GM',
+      text: 'Trigger a transition to the corridor',
+    });
+    clip.mark('transition-gm');
+    await pause(page, 800);
+    await page
+      .locator('[data-testid="scene-portal-marker"]')
+      .filter({ hasText: 'To the corridor' })
+      .first()
+      .click();
+    await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      'Collapsed corridor',
+    );
+    await expect(tv.getByTestId('display-screen')).toContainText(
+      'Collapsed corridor',
+      { timeout: 20_000 },
+    );
+    await showCaption(tv, {
+      role: 'TABLE TV',
+      text: 'The TV follows: Collapsed corridor',
+    });
+    clip.mark('transition-corridor');
+    tvSession.mark('transition-corridor');
+    await pause(tv, 1200);
+
+    await showCaption(page, { role: 'GM', text: 'Return to the hall' });
+    clip.mark('transition-back');
+    tvSession.mark('transition-back');
+    await pause(page, 500);
+    await page
+      .locator('[data-testid="scene-portal-marker"]')
+      .filter({ hasText: 'Back to the hall' })
+      .first()
+      .click();
+    await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      'Hall of the Drowned',
+    );
+    await expect(tv.getByTestId('display-screen')).toContainText(
+      'Hall of the Drowned',
+      { timeout: 20_000 },
+    );
+    await showCaption(tv, { role: 'TABLE TV', text: 'Back to the hall' });
+    clip.mark('transition-hall');
+    tvSession.mark('transition-hall');
+    await pause(page, 1000);
   } finally {
-    const video = await clip.finish();
-    saveClipVideo('06-run', CLIP_TITLES['06-run'], video);
+    const results = await Promise.allSettled([
+      clip.finish(),
+      ...(tvClip ? [tvClip.finish()] : []),
+    ]);
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        saveClipVideo('06-run', CLIP_TITLES['06-run'], result.value);
+      }
+    }
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed && failed.status === 'rejected') {
+      throw failed.reason;
+    }
   }
 });
 

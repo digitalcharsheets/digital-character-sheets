@@ -63,6 +63,8 @@ export interface DemoState {
   chapterId?: string;
   locationId?: string;
   sceneId?: string;
+  corridorSceneId?: string;
+  eastSceneId?: string;
   displayToken?: string;
   p1MemberId?: string;
   clips?: Record<string, DemoClip>;

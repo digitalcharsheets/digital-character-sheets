@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-19T16:21:11.468Z",
-  "version": "0.56.0-rc.1",
-  "recordedFromCommit": "147294043a2aac6c5d13437b46bd4d320b1a02e5",
+  "generatedAt": "2026-12-19T17:34:21.988Z",
+  "version": "0.56.1-rc.1",
+  "recordedFromCommit": "6d333a1cdcd1af1bfd070ef157e1a55b5d1c13ae",
   "locale": "en-US",
   "scenario": "Dark Heresy 2e",
   "timeline": [
@@ -10,7 +10,7 @@
       "clip": "00-intro",
       "role": "card",
       "startSeconds": 0,
-      "endSeconds": 4,
+      "endSeconds": 3.2,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -18,8 +18,8 @@
       "label": "table-wizard",
       "clip": "01-table",
       "role": "gm",
-      "startSeconds": 2.489,
-      "endSeconds": 4.455,
+      "startSeconds": 1.922,
+      "endSeconds": 3.962,
       "speed": 0.55,
       "holdSeconds": 0
     },
@@ -27,26 +27,35 @@
       "label": "table-created",
       "clip": "01-table",
       "role": "gm",
-      "startSeconds": 6.707,
-      "endSeconds": 9.02,
+      "startSeconds": 6.157,
+      "endSeconds": 8.1,
       "speed": 1,
-      "holdSeconds": 1
+      "holdSeconds": 0.6
     },
     {
       "label": "scene-create",
       "clip": "02-scene",
       "role": "gm",
-      "startSeconds": 1.793,
-      "endSeconds": 6.255,
+      "startSeconds": 1.988,
+      "endSeconds": 6.416,
       "speed": 0.55,
       "holdSeconds": 0
+    },
+    {
+      "label": "location-assembly",
+      "clip": "02-scene",
+      "role": "gm",
+      "startSeconds": 10.845,
+      "endSeconds": 13.845,
+      "speed": 1,
+      "holdSeconds": 0.5
     },
     {
       "label": "scene-preview",
       "clip": "02-scene",
       "role": "gm",
-      "startSeconds": 9.733,
-      "endSeconds": 12.733,
+      "startSeconds": 15.396,
+      "endSeconds": 18.396,
       "speed": 1,
       "holdSeconds": 0.5
     },
@@ -54,8 +63,8 @@
       "label": "character-form",
       "clip": "03-sheet",
       "role": "p1",
-      "startSeconds": 1.795,
-      "endSeconds": 8.569,
+      "startSeconds": 1.881,
+      "endSeconds": 8.071,
       "speed": 0.55,
       "holdSeconds": 0
     },
@@ -63,17 +72,17 @@
       "label": "character-sheet",
       "clip": "03-sheet",
       "role": "p1",
-      "startSeconds": 8.809,
-      "endSeconds": 11.62,
+      "startSeconds": 8.271,
+      "endSeconds": 13.98,
       "speed": 1,
-      "holdSeconds": 0.8
+      "holdSeconds": 0.3
     },
     {
       "label": "join",
       "clip": "04-join",
       "role": "p1",
-      "startSeconds": 1.599,
-      "endSeconds": 5.3,
+      "startSeconds": 1.556,
+      "endSeconds": 5.18,
       "speed": 0.55,
       "holdSeconds": 0.8
     },
@@ -81,8 +90,8 @@
       "label": "roster",
       "clip": "05-roster",
       "role": "gm",
-      "startSeconds": 1.516,
-      "endSeconds": 4.22,
+      "startSeconds": 2.041,
+      "endSeconds": 4.98,
       "speed": 0.55,
       "holdSeconds": 0.8
     },
@@ -90,17 +99,44 @@
       "label": "run",
       "clip": "06-run",
       "role": "gm",
-      "startSeconds": 1.663,
-      "endSeconds": 7.22,
+      "startSeconds": 4.09,
+      "endSeconds": 8.06,
       "speed": 0.55,
       "holdSeconds": 1
+    },
+    {
+      "label": "transition-gm",
+      "clip": "06-run",
+      "role": "gm",
+      "startSeconds": 8.46,
+      "endSeconds": 11.417,
+      "speed": 0.9,
+      "holdSeconds": 0.4
+    },
+    {
+      "label": "transition-tv",
+      "clip": "06-run",
+      "role": "tv",
+      "startSeconds": 10.871,
+      "endSeconds": 13.071,
+      "speed": 1,
+      "holdSeconds": 0.4
+    },
+    {
+      "label": "transition-back",
+      "clip": "06-run",
+      "role": "gm",
+      "startSeconds": 12.221,
+      "endSeconds": 14.185,
+      "speed": 0.9,
+      "holdSeconds": 0
     },
     {
       "label": "tv-before",
       "clip": "07-live",
       "role": "tv",
-      "startSeconds": 7.877,
-      "endSeconds": 11.477,
+      "startSeconds": 7.88,
+      "endSeconds": 10.88,
       "speed": 1,
       "holdSeconds": 0
     },
@@ -108,8 +144,8 @@
       "label": "sheet-wounds",
       "clip": "07-live",
       "role": "p1",
-      "startSeconds": 7.131,
-      "endSeconds": 10.164,
+      "startSeconds": 7.446,
+      "endSeconds": 10.524,
       "speed": 0.55,
       "holdSeconds": 0.8
     },
@@ -117,8 +153,8 @@
       "label": "tv-after",
       "clip": "07-live",
       "role": "tv",
-      "startSeconds": 11.477,
-      "endSeconds": 15.177,
+      "startSeconds": 10.88,
+      "endSeconds": 14.08,
       "speed": 1,
       "holdSeconds": 0.5
     },
@@ -127,7 +163,7 @@
       "clip": "99-outro",
       "role": "card",
       "startSeconds": 0,
-      "endSeconds": 4.5,
+      "endSeconds": 3.6,
       "speed": 1,
       "holdSeconds": 0
     }
@@ -135,7 +171,7 @@
   "video": {
     "path": ".temp/demo/out/demo.mp4",
     "committed": false,
-    "durationSeconds": 81.67,
+    "durationSeconds": 88.94,
     "width": 1920,
     "height": 1080,
     "fps": 30,
@@ -144,18 +180,18 @@
   },
   "gif": {
     "path": "docs/media/demo-hero.gif",
-    "durationSeconds": 13.47,
+    "durationSeconds": 13.59,
     "width": 960,
     "fps": 15,
     "colors": 128,
-    "bytes": 1801621,
+    "bytes": 1919932,
     "timeline": [
       {
         "label": "tv-before",
         "clip": "07-live",
         "role": "tv",
-        "startSeconds": 7.077,
-        "endSeconds": 9.577,
+        "startSeconds": 6.48,
+        "endSeconds": 8.98,
         "speed": 1,
         "holdSeconds": 0
       },
@@ -163,8 +199,8 @@
         "label": "sheet-wounds",
         "clip": "07-live",
         "role": "p1",
-        "startSeconds": 7.131,
-        "endSeconds": 10.164,
+        "startSeconds": 7.446,
+        "endSeconds": 10.524,
         "speed": 0.75,
         "holdSeconds": 0.4
       },
@@ -172,8 +208,8 @@
         "label": "tv-after",
         "clip": "07-live",
         "role": "tv",
-        "startSeconds": 11.477,
-        "endSeconds": 14.477,
+        "startSeconds": 10.88,
+        "endSeconds": 13.88,
         "speed": 1,
         "holdSeconds": 0
       },
@@ -181,8 +217,8 @@
         "label": "view-switch",
         "clip": "07-live",
         "role": "tv-flat",
-        "startSeconds": 16.408,
-        "endSeconds": 18.664,
+        "startSeconds": 15.807,
+        "endSeconds": 18.128,
         "speed": 0.75,
         "holdSeconds": 0.4
       }
@@ -190,7 +226,7 @@
   },
   "poster": {
     "path": "docs/media/demo-poster.png",
-    "atSeconds": 12.98,
-    "bytes": 594835
+    "atSeconds": 12.38,
+    "bytes": 593090
   }
 }
