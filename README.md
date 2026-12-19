@@ -62,7 +62,20 @@ the active scene, party vitals and visible enemies.
   screen, scene editor and read-only location viewer share one **Live /
   «В эфире»** status for the scene on the display, the TV corner follows one
   control standard, and the scene editor's back button uses the same
-  `ChevronLeft` icon as the location overview. See
+  `ChevronLeft` icon as the location overview. The editor now has vertex
+  handles for polygons, lines, Bézier paths and arcs (drag, add, delete,
+  `largeArc`/`sweep` flags, keyboard nudge, one undo per gesture, correct
+  under rotated/scaled objects), a **Layers** tab with group blocks, tokens and
+  move-to-front/back controls, copy/paste of selected objects between scenes
+  and tables (sheet links are stripped when the table differs), scene
+  duplication without portals, and **Export scene**: the current flat, skew or
+  diorama view as standalone SVG or PNG (1×/2×, scene or transparent
+  background, hidden GM tokens never included). New scenes can start from five
+  built-in templates (Empty, Room, Corridor, Arena, Camp/tavern) or from your
+  own templates saved in this browser on this device (up to 20 per table).
+  Dense maps render lighter with adaptive level-of-detail sampling, and long
+  labels wrap, shrink in the diorama and truncate with the full text in the
+  tooltip and accessible name. See
   [docs/parties.md](docs/parties.md) and
   [docs/system/display.md](docs/system/display.md).
 - **Play on your own Wi-Fi:** run the app on a laptop at the table and let

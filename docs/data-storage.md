@@ -704,6 +704,20 @@ the display layer filters hidden tokens and `showHp: false` on the server
 before the payload leaves, so an editor response and a player response come
 from different allowlists.
 
+**Client-only scene data (D83).** Some scene-editor state never reaches the
+data directory or the API: unsaved drafts live in `sessionStorage`
+(`dcs:scene-draft:<partyId>:<sceneId>`), each scene's camera in `localStorage`
+(`dcs:scene-view:<partyId>:<sceneId>`), and user templates in `localStorage`
+under `dcs:scene-templates:<partyId>` (envelope `{ v: 1, templates: [...] }`,
+at most 20 per table, each validated against strict v9). Templates are a
+snapshot of the scene content (grid, background, texture, shapes, tokens; no
+portals, initiative or sheet links) and are only visible in that browser on
+that device: they are not backed up, exported or transferred, and clearing
+site data removes them. Copy/paste keeps a JSON clipboard
+(`dcs-scene-clipboard`, v1) in the system clipboard and an in-memory
+fallback; it carries no ids, table links, portals or initiative. None of
+these keys is read by the server, preflight or `data:upgrade`.
+
 The display link is a bearer credential derived from the instance secret:
 `party.json` keeps only `display.hash` = SHA-256 of the token, plus
 `createdAt`. The token itself is `HMAC-SHA256(secret, 'display:token:' +

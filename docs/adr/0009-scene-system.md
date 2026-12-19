@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/18 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82)
+- **Status:** accepted, amended 2026-12-17/19 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82; adaptive LOD and shared label layout R-14, vertex editing, layers, current-view SVG/PNG export, built-in and device-local templates, scene duplication and cross-table copy/paste D83)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -752,6 +752,218 @@ either source, or the display contract leaks back into the table.
     warnings but does not add an Edge runtime path (there is still no Edge
     route that needs Node-only startup).
 
+24. **SCENE_ADVANCED: adaptive LOD, shared label layout (R-14), vertex
+    editing, layers, export, templates, duplicate and clipboard (amendment,
+    D83).** This amendment implements the selected no-bump track: G3 (LOD +
+    R-14 labels), G4 (full vertex editing) and the full G5 (layers; current
+    view SVG/PNG export; built-in and user templates; duplication without
+    portals; cross-table copy/paste with link stripping). Scene schema stays
+    v9, API 1.14.0, portable 5.7 and `data:upgrade` target 9; the display and
+    player allowlists, their `ETag` and the scene summaries do not gain a
+    field. R-16 was already closed for viewing surfaces by D81; R-14 is closed
+    here; R-11 `width` for rect/ellipse/polygon/closed arc remains a later
+    `v11` bump and G2 token groups are a future scene v10 bump, while G1
+    (nested groups) and G6 (conditions/auras/token shapes/backgrounds/roles)
+    are removed from the track.
+    **Adaptive LOD.** `curve-sampling.ts` (216) and `scene-lod.ts` (166)
+    choose the sample count of ellipses, arcs and cubics so the chord sagitta
+    stays within **0.35 px** of the silhouette; the profiles are `FLAT` and
+    `HIT` (scale 1), `DIORAMA` (scale √1.5 for the isometric stretch) and
+    `KNIFE_TARGET` (0.5 px, 8–32 steps, only for targeting old ellipses). Caps
+    are 8–128 (ellipse), 8–96 (wall ellipse), 2–512 (arc), 1–256 (cubic);
+    ellipse steps are rounded up to multiples of 4 so the cardinal points and
+    AABB extrema stay exact. A scene-wide budget of 4096 wall-ellipse steps
+    (`wallEllipseStepCap`) caps extrusion — 40 steps per wall at 100 walls, 13
+    at 300 — and hit flattening uses 0.00875 cells. The profile is a pure
+    function of geometry and fixed px/cell (no DPR, time or randomness), so
+    snapshots stay deterministic; `arc`/`path`/CSG data and strict validation
+    do not change. Against baseline `e1592014` on the same stress fixture:
+    arena 356 nodes / 57 657 B / 11.6 ms (base 58 102 B / 12.2 ms), stress 240
+    shapes 73 625 → 36 373 nodes (−50.6%), walls 18 394 → 9 096 (−50.5%),
+    markup 8 596 174 → 4 246 797 B (−50.6%), render 1309.8 → 816.5 ms in a
+    noisy run (−37.7%; 595.9 ms quiet, −54.5%); flat did not change and the
+    silhouette deviation is ≤0.35 px (before: a 7.5-step ellipse 0.780 px,
+    arcs 0.41–0.45 px). The 48/32/8 fixed sampling survives only where it is a
+    fallback (`primitivePolygon`'s 32-gon default for the legacy
+    polygon-clipping knife path), not in diorama rendering, hit-testing or
+    knife targeting.
+    **Shared label layout (R-14 closed).** `label-layout.ts` (790) is a pure
+    layout shared by flat and diorama: wrap by words and hyphens to 2 lines
+    (tokens, zones, walls, doors; 3 for labels), shrink the diorama font by
+    0.85 steps to the floor `max(9 px, 0.6 × fontSize)` inside a 9-cell
+    (360 px) width limit, never shrink flat text, then truncate with «…» and
+    keep the full text in `aria-label`, SVG `<title>` (only when wrapped or
+    truncated) and the inspector. Priorities are focused → tokens →
+    zones/labels → walls/doors; placement tries vertical shifts first (as
+    before), then horizontal shifts (up to 8 steps each way) and four diagonal rings
+    (up to 8), with leaders within the frame; vertical shifts keep the
+    previous `OCCLUSION.labelSearchSteps` cap. Labels are never hidden: a placement that does not fit stays at its
+    anchor without a leader and is counted as `unplaced`; wrapped/truncated/
+    moved/unplaced states are exposed as `data-label-*` attributes. A label
+    with a matrix keeps its drawn box and is not wrapped or shrunk; zone
+    labels stay horizontal. Flat rendering moved to `scene-flat-labels.tsx`
+    (182) and `scene-label-text.tsx` (59), so `scene-svg.tsx` shrank 727 → 663;
+    `occlusion-labels.ts` is now a wrapper (198) over the shared layout and
+    `diorama-svg.tsx` is 743; `fit-view.ts` reuses `LABEL_EDGE_PAD`.
+    **Vertex editing.** `ops/vertex-edit.ts` (736), `vertex-arc.ts` (300),
+    `vertex-path.ts` (538) and `vertex-path-add.ts` (403) expose a pure API
+    (`describeVertexHandles`, `hitTestVertexHandle`, `hitTestVertexTarget`,
+    `moveVertexHandle`, `nudgeVertexHandle`, `addVertexAt`,
+    `deleteVertexHandle`, `setPathArcFlags`) for polygon/polyline, v7 `path`
+    (L/C/A) and `arc`; rect/ellipse/label keep resize/inline editors. Handles
+    are computed in world coordinates under the v8 `matrix` and the pointer is
+    mapped back through the inverse matrix, so rotation/scale/skew do not
+    flatten handles and never rewrite local geometry. Polygon/polyline
+    vertices snap to 0.5 and clamp to the grid (a legacy off-grid neighbour
+    stays untouched; clamped world-bounds candidates are rejected); `path` and
+    `arc` stay off-grid and clamp to the grid. Add/delete work on an edge with
+    the existing minimums (polygon ≥3, polyline ≥2); `path` adds anchors by L
+    projection, C de Casteljau split or A by angle, and deletes an anchor by
+    joining neighbours with an L (C/A deliberately degrade) or a control pair
+    by turning the segment into L (open ≥1 segment, closed ≥2 segments and ≥2
+    anchors, pure-L closed ≥3 anchors). `arc` edits centre, `rx`/`ry` and the
+    two end angles; angles normalize to `0 ≤ start < 360` and a positive sweep
+    of 0.5…359.5°, the minimum radius is 0.5 and `closed`/`width` are kept. A
+    `path` `A` segment exposes `largeArc`/`sweep` flags (no second full-ellipse
+    editor). The strict parser validates every candidate, the 600-point scene
+    budget and 32-contour/256-segment path limits are enforced, and a rejected
+    or no-op call returns the same `scene` reference so the controller adds no
+    undo step; CSG results (`path`/`arc`) are edited as ordinary geometry
+    (undo is snapshot-based, there is no operation tree). `arc` has no
+    add/delete and a matrix candidate at the canvas edge is a no-op. The UI
+    lives in `scene-vertex-edit.ts` (427), `scene-vertex-overlay.tsx` (207),
+    `scene-vertex-menu.ts` (129) and `use-scene-vertex-edit.ts` (419): vertex
+    handles replace the transform frame for a single vertex kind, while a full
+    group or multiple selection keeps the transform frame; a drag is computed
+    from the record at pointerdown and commits one `onChange`/undo on release,
+    Escape/`pointercancel` discard the preview; hit radius is 12 px desktop /
+    24 touch, double-click edge tolerance 16/28 px, arrows nudge 0.5 (Shift
+    2.5), and menu/keyboard actions cover add, delete and A flags with
+    localized labels and hints.
+    **Layers.** `scene-layer-model.ts` (465), `use-scene-layers.ts` (535)
+    and `scene-layers-panel.tsx` (582) add the fourth inspector tab **Layers**
+    beside properties, scene and initiative. The model is the array order
+    (top row drawn above): a flat `groupId` group of ≥2 members is one
+    collapsible block at its topmost member, and moving it assembles its
+    members as a block while keeping their internal order; tokens form a
+    separate section whose order is data order (their depth on the map remains
+    position/occlusion). Selection is synchronized with the canvas; Ctrl/Cmd
+    toggles one item, Shift selects a range, Space toggles, Enter collapses a
+    group, `+`/`−` and Alt+arrows move, Alt+Shift+arrows move to front/back,
+    buttons cover ±/front/back and copy/paste; roving tabindex, `aria`
+    labels, scroll-into-view and the 300 primitive + 64 token limits are
+    supported. One call is one mutation/undo. There is no hide, lock, rename
+    or effect: layers are z-order and selection only, with no schema change.
+    **Export.** `export-plan.ts` (371), `export-svg.ts` (579) and
+    `components/scene/scene-export.ts` (406) export the **current view**
+    (flat, skew or diorama) from the rendered `SceneSvg`/`DioramaSvg` as a
+    standalone SVG or PNG; the dialog renders the chosen view in a hidden
+    container and serializes that DOM, so background, grid, textures, labels,
+    HP and token stacking match the screen. File names are
+    `{name}-{view}.{ext}` after sanitization (64-char base, Windows reserved
+    names, 80-char title). PNG defaults to 2×, the dialog offers 1×/2× and the
+    plan accepts 0.25–8×, capped at 4096 px per side and 16 Mp
+    (`pngRasterSize` may reduce the scale); the background is the scene
+    colour, `transparent`, or a validated CSS colour. Hidden GM tokens
+    (`visible:false`) and their labels/leaders are removed, HP is drawn only
+    with `showHp`, editor artifacts (selection, transform frame, ghosts,
+    hidden markers, aura mask), transient state (`data-focused`, `data-dimmed`,
+    …) and focus opacity are cleaned; `buildStandaloneSvg` adds `<?xml…?>`,
+    `xmlns`, `width`/`height`/`viewBox`, `role="img"`, `aria-label`,
+    `<title>` and the system font stack (`Inter`/`Manrope` if installed, else
+    sans-serif). Forbidden tags (`script`, `foreignObject`, `iframe`,
+    `object`, `embed`, `image`, `use`, `a`, `style`, form/media tags, …),
+    link/action attributes (`href`, `src`, `xlink:href`, `action`, …), `on*`
+    handlers, external `url()`, `javascript:`/`vbscript:`/`data:` URIs and
+    `expression()` are removed and the result is re-checked (`unsafe-svg`).
+    PNG rasterization is Blob URL → `Image` → `<canvas>` → `toBlob('image/png')`;
+    `SceneExportError` codes drive localized toasts, `AbortSignal` cancels and
+    a `<a download>` saves the file. Everything is client-side: no server
+    round-trip, no new dependency, no external fonts or resources; only the
+    current view is exported (no portals, initiative, other scenes or whole-map
+    composition).
+    **Templates, duplicate and clipboard.** `templates.ts` (767) ships five
+    built-in v9 presets — Empty (24×16, off), Room (24×16, soft), Corridor
+    (24×8, off), Arena (24×24, strong), Camp/tavern (24×16, soft) — validated
+    through a strict trial scene parse and within all limits; IDs are stable
+    and UI labels are localized by ID. `user-templates.ts` (388) stores up to
+    20 user templates per table in `localStorage` under
+    `dcs:scene-templates:<partyId>` (envelope v1, `tpl_` + 10 Crockford, name
+    ≤80, description ≤160); reads never throw (broken JSON, a future/foreign
+    version, blocked storage and invalid records give an empty list or skip
+    the record), token links are stripped and portals/initiative are never
+    stored. Both materialize fresh `sp_`/`tk_`/`grp_` ids and drop singleton
+    groups. A scene is created from a template in two ordinary calls —
+    `POST /scenes` (name/grid/background/texture) and `PATCH` content with
+    `If-Match` — and a failed PATCH deletes the empty scene; in a location the
+    template's grid must fit the canvas while cell unit/size and background
+    follow the location. `duplicate-scene.ts` (245) builds `{name} (copy)` with
+    new primitive/token/group ids, remapped initiative rows and `turnTokenId`,
+    keeps `memberId`/`characterId` (a PC sheet conflict drops the copy's
+    link), copies **no portals**, starts with `visibleToPlayers: false` and is
+    placed into the same location/chapter by the UI. `clipboard.ts` (394)
+    copies the selection to JSON `{kind:"dcs-scene-clipboard",version:1,
+    primitives,tokens}` in z-order (system clipboard plus an in-memory
+    fallback; Ctrl/Cmd+C/V), pastes at the z-end with new ids and remapped
+    flat groups, strips `memberId`/`characterId` when `sameTable` is
+    false/unknown or on a PC sheet conflict, shifts then clamps into the
+    grid, enforces 300/64/600 atomically, strict-parses the result, and never
+    copies portals, initiative or parent links. `use-scene-clipboard.ts` (236)
+    remembers the source table and toasts how many links were stripped;
+    `use-scene-scene-actions.ts` (495) and the create/save-template/export
+    dialogs wire the UI.
+    **i18n, tests and budgets.** The scene domain has 662 keys: 579 stay in
+    `scenes.{en,ru}.ts` and 83 moved to the new `scenes-g5.{en,ru}.ts` so the
+    domain file stays under 800 lines; both dictionaries are **2 211** keys
+    (EN `7b01233e…`, RU `5e82be63…`), pinned by `i18n-split-equivalence`.
+    New unit files: 44 in `tests/unit/scene/` (LOD/curve sampling, label
+    layout/dense fixtures, 8 vertex-edit suites, 13 G5 core suites and the
+    G4/G5 UI suites), fixtures under `tests/support/` (`scene-lod-*`,
+    `scene-label-*`, `vertex-edit-shapes`, `scene-*-fixtures`, harnesses) and
+    8 visual specs (`scene-vertex-edit`, `scene-layers`, `scene-export`,
+    `scene-templates`, each desktop + tablet; 13 tests) with 16 new PNG
+    baselines (7 vertex + 9 G5) and 41 re-shot existing frames (editor four
+    tabs/Scene panel, LOD/labels in diorama/TV/previews, vertex handles
+    instead of transform frames), bringing the tracked set to 304 host + 196
+    plugin PNGs. `test:layout` adds a ratchet exception for the parked
+    `visual-ai-review.test.ts` (542 lines, may only shrink; the Image AI
+    review is disabled by owner decision). New modules stay under 800 lines
+    (`label-layout` 790/800, `templates` 767/800); the only scene ratchets
+    remain `ops/edit.ts` 1156/1176 and `scene-canvas.tsx` 839/911;
+    `scene-editor.tsx` is 716 and `use-scene-editor.ts` 736. The dead-code
+    gate is green at 3 906 exports (used 2 973, dead 4 — allowlisted
+    `plugin-api`, export-only 704, test-only 225/225): the three dead D83
+    exports were removed, `arcStepsForSweep` became test-only, and
+    `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims (lowering
+    the cap is debt). The exact verify/visual/eol counts are in the
+    SCENE_ADVANCED tracker journal §11.
+    **Known limits.** Export uses system fonts only (web fonts are not
+    embedded, so another machine may substitute glyphs), PNG needs a browser
+    canvas and is visually verified rather than pixel-pinned, hidden GM tokens
+    are excluded by design, and only the current view is exported. User
+    templates live only in this browser on this device (per table, at most 20,
+    cleared with site data; no sharing, backup or transfer to another device).
+    A duplicate keeps sheet/member links, drops portals and starts hidden; a
+    duplicated linked PC drops its link if the sheet already has a linked PC.
+    Copy/paste strips links whenever the source table cannot be confirmed
+    (foreign or unknown system clipboard) and on a PC conflict, cannot copy
+    portals/initiative, rejects a snapshot larger than the target grid and
+    enforces limits atomically. LOD changes only render/hit samples:
+    silhouette deviation is bounded by 0.35 px, a dense wall-ellipse scene is
+    capped by the 4096-step budget (so the smallest ellipses lose a little
+    detail), and CSG/knife fallbacks keep their fixed sampling. Labels use
+    conservative estimated widths without DOM metrics, 2D placement stops
+    after 8 horizontal/diagonal steps and may leave a label `unplaced` at its
+    anchor; flat text is never shrunk (truncated instead), matrix labels are
+    not wrapped/shrunk, and labels remain limited to 2 lines (3 for labels). Vertex editing has no
+    add/delete for `arc`, `path` `A` only toggles `largeArc`/`sweep` (no
+    full-ellipse editor), deleting a `path` anchor degrades C/A to L, a matrix
+    candidate at the canvas edge is a no-op, and only the moved polygon vertex
+    is snapped (legacy off-grid neighbours stay). Layers are z-order and
+    selection only: no hide/lock/rename, and token order is data order, not
+    manual z. R-11 `width` for rect/ellipse/polygon/closed arc remains a v11
+    item; G2 token groups are a future scene v10 bump; G1/G6 are removed from `SCENE_ADVANCED`.
+
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
@@ -771,6 +983,18 @@ either source, or the display contract leaks back into the table.
   `use-fit-view.ts`, and a new viewing surface passes `fit="content"` (plus
   `fitAspect` when it fills a fixed container); the default `grid` keeps the
   editor, GM-RUN and existing callers byte-identical.
+- Adaptive LOD and the shared label layout are presentation too: the sample
+  profiles live in `curve-sampling.ts`/`scene-lod.ts`, the placement in
+  `label-layout.ts`; both are pure functions of geometry and fixed px/cell, so
+  the same scene renders the same markup and nothing is written back to the
+  scene, payload or portable data.
+- Editor additions stay in the `scene` system and behind the existing scene
+  API: vertex ops in `ops/vertex-*`, layer blocks in `scene-layer-model.ts`,
+  export planning/building in `export-plan.ts`/`export-svg.ts`, templates and
+  clipboard in `templates.ts`/`user-templates.ts`/`clipboard.ts`, duplicate
+  planning in `duplicate-scene.ts`, and the local-only state (user templates
+  in `localStorage` per table, paste memory) never enters `party.json`, the
+  scene files, backups or portable export.
 - The table and the public screen can change independently as long as the
   render model and the structural adapter inputs stay compatible.
 - The engine's pure layers are unit-testable without the table; the scene

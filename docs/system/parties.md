@@ -23,8 +23,11 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 45 files / 11 178 lines, `src/components/parties` 81
-files / 22 005 lines, and `src/app/api/parties` 40 route files / 62 handlers.
+`src/lib/parties` is 45 files / 11 178 lines, `src/components/parties` 82
+files / 22 586 lines, and `src/app/api/parties` 40 route files / 62 handlers.
+Scene templates saved by the GM with **Save as template** live only in the
+browser's `localStorage` per table (`dcs:scene-templates:<partyId>`, at most 20)
+and are not party data; copy/paste memory also stays in the browser (D83).
 
 ## Current files
 
@@ -36,6 +39,7 @@ files / 22 005 lines, and `src/app/api/parties` 40 route files / 62 handlers.
 | Invites | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts` | Code format and HMAC, common and named invites, joining. |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts` | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope. |
 | Scenes | `scenes.ts` (persistence/service), `scene-http.ts` (route wrapper), `scene-view.ts` (SVG view adapter), [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts) (pure adjacent-door plan) | Scene file persistence, save body, active-scene service and the adapters to the scene engine in `src/lib/scene/`; `layout-door-links.ts` plans one mutual portal pair per adjacent scene pair (D78) and completes a missing reverse side when a matching forward portal is already saved (D82). |
+| Scene editor actions | [`use-scene-scene-actions.ts`](../../src/components/parties/use-scene-scene-actions.ts) (495), [`scene-create-dialog.tsx`](../../src/components/parties/scene-create-dialog.tsx) (305), [`layout-client.ts`](../../src/components/parties/layout-client.ts) (767) | Create a scene from a built-in or device-local template and duplicate a scene through the ordinary `POST /scenes` + `PATCH` pair (rollback of the empty scene on a failed PATCH; location grid/background rules; duplicate without portals); `layout-client.ts` carries `SceneCreateInput.texture` and `patchSceneContentRequest`. The pure template/clipboard/duplicate/export logic lives in the `scene` system (`src/lib/scene/`) and its UI in `src/components/scene/` (D83). |
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views | `roster.ts`, `table-tab.ts` | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system. |
 | Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
@@ -161,8 +165,9 @@ ignores the forward PATCH for them. On success the `doorLinksDone` toast uses
 side was finished; `scenes.doorLinksPartial` appears as soon as at least one
 PATCH was saved (its count is the number of saved portals). `scenes.doorLinksDesc`
 was reworded; `scenes.doorLinkComplete` and `scenes.doorLinksDoneComplete`
-are new — dictionaries are **2 110** keys per locale (EN `4a576808…`, RU
-`a2ac0b18…`, 561 `scenes.*`), pinned by `i18n-split-equivalence`. Known
+are new — the dictionaries were 2 110 keys per locale at D82, and after D83
+they are **2 211** keys (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`: 579
+plus 83 in the `scenes-g5` split), pinned by `i18n-split-equivalence`. Known
 limit: an unlabelled manual portal placed exactly at the planned door point is
 indistinguishable from an automatic one and is completed with a reverse
 portal; labelled or otherwise placed manual portals are untouched.
@@ -319,6 +324,21 @@ SCENE_TV tracker journal (§11).
   `tests/unit/instrumentation-runtime.test.ts` (4) and
   `tests/unit/instrumentation-node.test.ts` (2) are listed in
   [testing.md](../testing.md).
+- The SCENE_ADVANCED additions (D83) stay in the scene system's UI and pure
+  modules except the two create/duplicate flows in `components/parties/`
+  (`use-scene-scene-actions.ts`, 495; `scene-create-dialog.tsx`, 305):
+  `tests/unit/scene/scene-create-dialog.test.ts`, `scene-create-flow.test.ts`,
+  `scene-duplicate-flow.test.ts` and `scene-panel-actions.test.ts` cover template
+  creation, location canvas rules, PATCH-failure rollback and duplication in a
+  chapter/location without portals; `scene-export-dialog`, `scene-layers-*`,
+  `scene-clipboard-*`, `scene-template*` and `scene-save-template-dialog` cover
+  the editor parts and are listed in [testing.md](../testing.md). The browser
+  scenarios `tests/visual/scene-templates.spec.ts` + `.tablet.spec.ts` (desktop
+  3 + tablet 1) and `scene-layers` / `scene-export` / `scene-vertex-edit` specs
+  cover the user paths; 16 new host baselines and 41 re-shot existing frames are
+  counted in the SCENE_ADVANCED tracker journal (§11). User templates live in
+  `localStorage` per table (at most 20) and never enter `party.json`, the scene
+  files, backups, portable export or the API.
 
 ## Known debt
 
@@ -326,12 +346,19 @@ SCENE_TV tracker journal (§11).
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Scene UI moved out: the table keeps only the thin
-  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view (799/800)
-  and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-  panel switcher (111); panels and controller live in `src/components/scene/`.
+  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view
+  (716/800) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+  panel switcher (144, four tabs); panels, the vertex overlay, layers, export,
+  templates, clipboard and the controller live in `src/components/scene/`.
   The door-links control/dialog and the Scenes history/URL helpers stay in
   `components/parties/` because they belong to the location overview and the
-  tab shell; `layout-door-links.ts` is a pure helper in `src/lib/parties/`.
+  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts` 495,
+  `scene-create-dialog.tsx` 305) stay there because they belong to the library
+  create dialog; `layout-door-links.ts` is a pure helper in
+  `src/lib/parties/`. User templates are browser-local per table
+  (`dcs:scene-templates:<partyId>`, at most 20, D83): not in the data
+  directory, backups, portable export or API, so they do not sync across
+  devices and disappear with site data.
 - Door links are a one-shot helper, not a subscription: moving, resizing or
   deleting a door leaves existing portals alone (the user removes stale ones).
   If the second PATCH of a pair fails, the first portal stays; the next run
@@ -353,11 +380,18 @@ SCENE_TV tracker journal (§11).
   `door-links-dialog.tsx` 166/800; `surface-texture.ts` 687/800 (the dead
   `texturePatterns.prefix` was removed), `scene-svg-texture.test.ts` 398/400,
   and the support fixture `tests/support/scene-texture.ts` (804) is outside
-  the app budget (`systems:check` covers `src/` only). `deadcode:check`
-  reported 3 627 exports (used 2 811, dead 4, export-only 634, test-only
-  178/178, at the cap), `dedupe:check` 116/2 162 and `knip --include unlisted`
-  exit 0;
-  the final release figures are in the SCENE_TAILS tracker journal (§11).
+  the app budget (`systems:check` covers `src/` only). The D83 additions added
+  `use-scene-scene-actions.ts` 495/800, `scene-create-dialog.tsx` 305/800,
+  `layout-client.ts` 767/800 and `scene-inspector.tsx` 144/800, and moved
+  `scene-editor.tsx` to 716; `scene-canvas.tsx` is 839/911 and `ops/edit.ts`
+  1 156/1 176 (the only scene ratchets). `deadcode:check` is green at 3 906
+  exports (used 2 973, dead 4 — allowlisted `plugin-api`, export-only 704,
+  test-only 225/225): the three dead D83 exports (`SceneSceneActions`,
+  `SceneLayersController`, `arcStepsForProfile`) were removed and
+  `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims (225 used);
+  lowering the cap as the sims are wired or removed is debt. `dedupe:check`
+  is 118/2 199 (threshold 118/2 259) and `knip --include unlisted` exits 0.
+  The final release figures are in the SCENE_ADVANCED tracker journal (§11).
 - The table screen has one data layer now: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
   primitive. The page is 328 lines and its sections live in

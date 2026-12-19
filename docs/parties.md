@@ -156,6 +156,36 @@ visibility pause used by the rest of the table, so a scene the GM opens or
 hides during a game appears without a reload; a failed list shows a retry
 button.
 
+**Scene authoring (D83).** The scene editor has four inspector tabs —
+Properties, Layers, Scene and Initiative. **Layers** lists the map’s objects
+top-first, shows a flat group as a collapsible block and tokens in a separate
+section; selecting a row selects the object on the map (Ctrl/Cmd-click toggles
+one item, Shift-click selects a range), `+`/`−`, Alt+arrows, Alt+Shift+arrows
+and the buttons move layers ±1, to the front or to the back, a group moves as a
+block, and Copy/Paste sit in the same panel. A single polygon, polyline, path or
+arc shows vertex handles on the map: drag vertices, anchors and Bézier control
+points (with guides) or the arc centre, radii and endpoints; double-click an
+edge adds a vertex/anchor, Delete removes one where the minimum count allows,
+arrows nudge (Shift — a larger step), and `largeArc`/`sweep` switch for arc
+segments of a path. One gesture is one undo, and handles follow rotated, scaled
+and skewed shapes. The **Scene** tab has **Export scene** (Flat map / Skew 30° /
+Diorama as SVG or PNG, 1×/2×, scene or transparent background; hidden GM tokens
+are never included and the file is saved on this device), **Duplicate scene**
+(a hidden copy named `… (copy)` in the same location or chapter, with new ids,
+remapped groups and initiative, no portals and sheet links kept) and **Save as
+template**. When creating a scene, **Template** offers Empty, Room, Corridor,
+Arena and Camp/tavern presets plus your own templates saved on this device (up
+to 20 per table); a template brings its grid, background, texture, shapes and
+tokens — never portals, initiative or sheet links — and in a location its grid
+must fit the canvas. **Copy**/**Paste** transfer selected shapes, groups and
+tokens between scenes and tables as JSON; coordinates are shifted and clamped
+into the target grid and the limits checked before anything is inserted, and
+sheet links are stripped when the source table differs or a PC sheet would be
+duplicated (a toast reports how many). Adaptive level-of-detail sampling and
+the shared label layout lighten dense maps and keep long labels readable
+(wrapped, shrunk in the diorama, truncated with the full text in the tooltip and
+accessible name) without changing the saved geometry.
+
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and
 primitives are read-only, while tokens are live — select/shift-select, drag with

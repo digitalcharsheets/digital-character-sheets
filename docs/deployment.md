@@ -788,6 +788,12 @@ frozen offline v5 converter keeps its best-effort geometry check (C-13):
 fractional legacy coordinates are copied into the v9 file as they are, the
 runtime reads such files leniently and strict PATCH rejects new off-grid
 values; see [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
+**SCENE_ADVANCED (D83) did not change the baseline either.** Scene 9, party 4,
+export 5.7, API 1.14.0 and `data:upgrade` target 9 stay as they are (D83 adds
+no upgrade step, schema field or API route). User scene templates live only in
+the browser's `localStorage` on the device where they were saved and are not
+part of the data directory, backups or portable export, so they need no
+operator action and are not carried to another server.
 
 ### Upgrading 0.48 → 0.49
 

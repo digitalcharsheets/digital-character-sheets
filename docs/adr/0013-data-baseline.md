@@ -5,7 +5,7 @@ description: "ADR: the data baseline versions, export 5.7, location canvas, the 
 
 # ADR 0013: data baseline, export 5.7 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/18 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D82: baseline unchanged)
+- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -535,6 +535,43 @@ old fields, personal data and guessing rules alive.
   `src/instrumentation-node.ts` keeps the Node-only startup/maintenance; the
   `data` directory, preflight and `data:upgrade` are untouched. Rollback
   advice is therefore unchanged from the scene v9 section above.
+
+### Update after 0.56: SCENE_ADVANCED (D83) — no baseline change
+
+- **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
+  SCENE_ADVANCED adds no file field, envelope version, API minor or migration
+  step: adaptive LOD and the shared label layout are render-time sampling and
+  placement, vertex editing and the layers panel change existing scene fields
+  only, and export, templates, duplication and copy/paste are client-side
+  operations over the ordinary scene API (`POST /scenes` + `PATCH`, and the
+  existing `POST /scenes` for a duplicate). The startup preflight, the offline
+  upgrade and the export/import rules above apply unchanged; no operator
+  action beyond the existing 0.56 upgrade is required.
+- **No new stored or payload data.** Scene schema v9, the display/player
+  allowlists, their `ETag`, the scene summaries and the portable 5.7 envelope
+  are untouched. LOD samples (`curve-sampling.ts`/`scene-lod.ts`), label
+  placement (`label-layout.ts`), vertex handles (`ops/vertex-*`), layer blocks
+  (`scene-layer-model.ts`) and export plans/SVG (`export-plan.ts`,
+  `export-svg.ts`) are local values that are never written back; `arc`/`path`/
+  `matrix` keep their exact data. A template is validated client-side against
+  the same strict v9 parser, and a duplicate is an ordinary new scene with new
+  `sp_`/`tk_`/`grp_` ids, remapped initiative and no portals.
+- **User templates are browser-local, not table data.** They live in
+  `localStorage` under `dcs:scene-templates:<partyId>` (envelope v1, at most
+  20 per table) on one device/browser only: nothing is written to
+  `party.json`, the scene folder, backups, portable export or the API, and
+  clearing site data removes them. Copy/paste uses a JSON clipboard
+  (`dcs-scene-clipboard`, v1) in the system clipboard and an in-memory
+  fallback; it strips `memberId`/`characterId` when the source table is
+  unknown or foreign and never carries portals, initiative or parent links.
+- **i18n keys are UI-only.** `scenes.*` has 662 keys (579 in `scenes.*` plus
+  83 in the new `scenes-g5.{en,ru}.ts` split); both dictionaries are at
+  **2 211** keys (EN `7b01233e…`, RU `5e82be63…`), pinned by
+  `i18n-split-equivalence`. No API error text, schema field or export field is
+  affected. R-14 is closed and R-16 stays closed for viewing surfaces; R-11
+  `width` for rect/ellipse/polygon/closed arc and G2 token groups remain later
+  bumps (the future scene v10 token groups; `v11`). Rollback advice is therefore unchanged from the scene
+  v9 section above.
 
 ## Consequences
 

@@ -15,12 +15,12 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (660 files, including 221 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (705 files at SCENE_ADVANCED, including 265 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (71 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-transform*` and `scene-texture*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–20 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (79 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*` and `scene-templates*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -35,23 +35,38 @@ see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
 
-The unit set was 755 test files at the SCENE_WORKFLOW close: 647 host unit
+The unit set is **813 files** at the SCENE_ADVANCED close: **705 host unit
+files** (265 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the
+fixture test in `tests/fixtures/example-plugin`, 4 integration files and 103
+plugin test files. SCENE_ADVANCED (D83) adds 44 host unit files, all under
+`tests/unit/scene/` — 6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12
+G5 UI — which pass 349 tests in a focused run. The 705 includes the parked
+`tests/unit/visual-ai-review.test.ts` (542 lines, the one `test:layout`
+exception; the VLM review is disabled), so 704 host files are D83-owned. The
+dictionaries are **2 211** keys per locale (EN `7b01233e…`, RU `5e82be63…`,
+662 `scenes.*`: 579 in `scenes.*` plus 83 in the new `scenes-g5` split),
+pinned by `i18n-split-equivalence`. The visual suite lists **758 tests in 110
+files** (`--list`: 79 host specs + 31 plugin specs), with 16 new host PNG
+baselines (7 vertex + 9 G5) and 41 re-shot existing frames; the exact full
+verify/visual/eol counts for D83 are in the SCENE_ADVANCED tracker journal
+(§11). The unit set was 755 test
+files at the SCENE_WORKFLOW close: 647 host unit
 files (215 of them under `tests/unit/scene/`, 27 under `tests/unit/parties/`),
 the fixture test in `tests/fixtures/example-plugin`, 4 integration files and
 103 plugin test files. SCENE_TV adds eight host unit files — six under
 `tests/unit/scene/` (`fit-view`, `fit-view-examples`, `diorama-fit-view`,
 `use-fit-view`, `scene-svg-fit`, `gm-run-scenes-on-air`) and two under
 `tests/unit/parties/` (`scenes-on-air`, `location-on-air`) — so the scene
-kernel has 221 files and `tests/unit/parties/` 29; the final file and test
+kernel had 221 files and `tests/unit/parties/` 29; the final file and test
 counts after the SCENE_TV close are in the SCENE_TV tracker journal (§11).
 SCENE_TAILS adds five host unit files — `toast-a11y`, `instrumentation-runtime`
 and `instrumentation-node` at the root of `tests/unit/`, plus
 `layout-door-links-complete` and `location-door-links-complete-ui` under
-`tests/unit/parties/` — so the host unit set is 660 files (221 scene-kernel
-files, 31 under `tests/unit/parties/`) and the full unit set is 768 files (660
-host + the fixture test + 4 integration + 103 plugin); the dictionaries are
-2 110 keys per locale (EN `4a576808…`, RU `a2ac0b18…`, 561 `scenes.*`), pinned
-by `i18n-split-equivalence`. The SCENE_TAILS final `npm run verify` at HEAD
+`tests/unit/parties/` — so the host unit set was 660 files (221 scene-kernel
+files, 31 under `tests/unit/parties/`) and the full unit set 768 files (660
+host + the fixture test + 4 integration + 103 plugin); the dictionaries were
+then 2 110 keys per locale (EN `4a576808…`, RU `a2ac0b18…`, 561 `scenes.*`),
+pinned by `i18n-split-equivalence`. The SCENE_TAILS final `npm run verify` at HEAD
 `bfc3eb58` (`verify-20261218T182254.log`) reported **766 passed / 768 unit files**
 (2 skipped), **6664 tests passed / 2 skipped**, `deadcode` 3 627
 (export-only 634, test-only 178/178, at the cap), `dedupe` 116/2 162, eol
@@ -84,7 +99,21 @@ comparison, the SURFACE_TEXTURES close at HEAD `8d15d306` reported 733 passed /
 `dedupe` 117/2 219 and a full visual of 733 tests → 729 passed / 4 skipped
 (8.1m); the SCENE_TRANSFORM close reported 722 files / 6 217 tests (2 skipped),
 `deadcode` 3 524 and `dedupe` 118/2 256, with 727 tests → 723 passed / 4
-skipped. The scene kernel alone is 221 files under `tests/unit/scene/`.
+skipped. The scene kernel alone is 265 files under `tests/unit/scene/` (221 before D83).
+
+SCENE_ADVANCED quality gates (D83): `deadcode:check` is green at 3 906
+exports (used 2 973, dead 4 — the allowlisted `plugin-api` exports,
+export-only 704, test-only 225/225). The three new dead exports from the
+first D83 pass (`SceneSceneActions` in `use-scene-scene-actions.ts`,
+`SceneLayersController` in `use-scene-layers.ts`, `arcStepsForProfile` in
+`scene-lod.ts`) were removed, which turned `arcStepsForSweep` into a
+test-only seam; `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test
+sims of the new modules, and lowering the cap as those sims are wired or
+removed is debt. `npm run eol:check` passes on 2 505 tracked files,
+`dedupe:check` reports 118 clones / 2 199 lines (threshold 118/2 259),
+`knip --include unlisted` exits 0, and `test:layout` passes 705 files with
+the parked `visual-ai-review.test.ts` (542) as the only over-400 exception.
+The final verify figures are in the SCENE_ADVANCED tracker journal (§11).
 
 Component tests are part of the unit layer, not a separate run: a file opts into
 `jsdom` with the pragma `// @vitest-environment jsdom` and uses
@@ -243,7 +272,11 @@ enforces the limit and fails in both directions:
 
 - a file over 400 lines must be split by domain or listed as an exception with a
   reason and a ceiling in `scripts/tests/check-test-layout.mjs` (a ceiling is a
-  ratchet: the file may shrink but not grow; an unused exception is an error);
+  ratchet: the file may shrink but not grow; an unused exception is an error).
+  At the D83 close there are two exceptions: `plugins-registry.test.ts` (504)
+  and the parked `visual-ai-review.test.ts` (542 lines, the VLM screenshot
+  review is disabled by owner decision; D83, may only shrink). The check
+  passes 705 files with the 400-line limit enforced everywhere else;
 - a test that imports the modules of exactly one game belongs in
   `src/games/<id>/tests/unit/`, not in the host. A test that imports two
   editions (DH1/DH2 parity, shared labels) stays in `tests/unit` — it checks the
@@ -533,10 +566,15 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts`, `skew-view.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; explicit HP arc (start/top, length, full circle), visible track, turn ring, `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot; skew matrix/viewBox and skewed `SceneSvg` |
 | `tests/unit/scene/render-model-vitals.test.ts` (15, 256), `scene-member-vitals.test.ts` (8, 143), `scene-preview-vitals.test.ts` (6, 220), `gm-run-token-panel-vitals.test.ts` (6, 197), `gm-run-readonly-vitals.test.ts` (1, 229), `scene-run-canvas.test.ts` (398) | R-10 live sheet HP: `hpFromSummaryVitals` by `healthVitalId`, `sceneMemberVitalsFromRoster`/`runTokenHp`, `toRenderModelFromRecord` third argument (linked `showHp` token gets sheet HP, manual fallback, unlinked manual, hidden unchanged, no provider = old behaviour), GM preview jsdom with a real `SceneSvg`, GM-RUN token panel/read-only list/run canvas, TV/player allowlist adapter untouched |
 | `tests/unit/scene/diorama-wall-style.test.ts` (5, 190), `diorama-wall-dash-render.test.ts` (3, 296), `scene-walls-fixture.test.ts` (4, 218), `tests/support/scene-wall-style.ts` (117), `scene-walls.ts` (262), `tests/visual/scene-walls.spec.ts` (2, 239), `scene-walls-helpers.ts` (168) | R-11 walls: `wallWidthCells` (polyline/open `arc`/`path` width, 0.24 for rect/ellipse/polygon/closed arc), `wallDashArray` (`dashSpacing` only with `dash:true`), diorama prism thickness and dashed visible edges (top + vertical, deduplicated, canonical, cutaway/ghost/aura, soft textures, CSG), default markup byte-identical without `dash`; `Wall styles` fixture 24×16 (solid 0.24/0.45/0.8, dashed 0.24/0.45/0.7, closed rect/path wall, two tokens) and the TV diorama/flat + editor scenario with 4 new desktop baselines |
+| `tests/unit/scene/curve-sampling.test.ts` (164), `scene-lod-silhouette.test.ts` (334), `scene-lod-budget.test.ts` (182), `label-layout.test.ts` (256), `scene-label-fixtures.test.ts` (211), `scene-label-dense.test.ts` (154); `tests/support/scene-lod-probe.ts` (180), `scene-lod-stress.ts` (174), `scene-label-fixtures.ts` (279), `scene-label-probe.ts` (229) | D83 LOD and R-14 labels: sagitta formula and 0.35 px tolerance, FLAT/HIT/DIORAMA/KNIFE_TARGET profiles, caps (ellipse 8–128, wall 8–96, arc 2–512, cubic 1–256), multiples of 4, the 4096-step wall budget (`wallEllipseStepCap`), hit tolerance 0.00875 cells, determinism, data `arc`/`path`/`matrix` unchanged, silhouette ≤0.35 px, node/time budgets (arena not worse, stress −50.6% nodes / −50.6% bytes); wrap by words/hyphens, 2/3-line limits, diorama shrink 0.85 steps to `max(9 px, 0.6×)`, flat never shrinks, «…» truncation with `fullText`/`aria-label`/`<title>`, priorities, vertical shifts (up to 64) + horizontal/diagonal 2D rings (8), leaders, `unplaced`, `data-label-*`, 80-character names on 4×4/4×6, long zones and a dense 16×12 scene, matrix labels un-wrapped, frame from the wrapped box |
+| `tests/unit/scene/vertex-edit-polygon.test.ts` (396), `vertex-edit-path.test.ts` (364), `vertex-edit-path-add.test.ts` (232), `vertex-edit-path-delete.test.ts` (257), `vertex-edit-arc.test.ts` (201), `vertex-edit-arc-angles.test.ts` (310), `vertex-edit-hittest.test.ts` (384), `vertex-edit-limits.test.ts` (285); `tests/support/vertex-edit-shapes.ts` (59) | D83 vertex editing: polygon/polyline handles (move, snap 0.5/clamp, legacy off-grid neighbours, holes), add on an edge and delete minimums, path anchors/C controls with guides, add by L projection / C de Casteljau / A angle, delete anchor → L and control pair → L, arc centre/radii/start/end normalization (`0 ≤ start < 360`, sweep 0.5…359.5°, min radius 0.5), `A` flags, hit-test radius/priority, world↔local under `matrix`, no-op returns the same scene, strict validation of every candidate, 64/32/256/600 limits and CSG-result editing |
+| `tests/unit/scene/scene-export.test.ts` (280), `scene-export-plan.test.ts` (259), `scene-export-safety.test.ts` (152), `scene-export-png.test.ts` (195), `scene-export-download.test.ts` (89), `scene-templates.test.ts` (333), `scene-user-templates.test.ts` (144), `scene-user-templates-storage.test.ts` (288), `scene-clipboard.test.ts` (320), `scene-clipboard-links.test.ts` (379), `scene-clipboard-limits.test.ts` (376), `scene-duplicate.test.ts` (236), `scene-duplicate-extra.test.ts` (175) | D83 G5 core (13 files): export plan/file name/title/hidden tokens, standalone SVG (xmlns, viewBox, role/title/system font, editor artifact and hidden-token cleanup, HP by `showHp`, forbidden tags/attrs/URIs re-checked), PNG raster size (2× default, 0.25–8×, ≤4096 px/16 MP), background resolution, jsdom PNG/canvas/download/abort, error codes; five built-in templates and strict trial parse, id materialization and singleton groups, user templates in `localStorage` (v1, limit 20, broken/foreign storage, links stripped, no portals/initiative), duplicate plan (name, ids, groups, initiative remap, no portals, kept links, PC conflict, limits) and clipboard JSON (copy z-order, paste ids/groups, `sameTable` strip, PC conflict, offset/clamp, atomic 300/64/600, strict parse, no initiative/portals) |
+| `tests/unit/scene/scene-vertex-edit.test.ts` (386), `scene-vertex-edit-keys.test.ts` (285), `scene-vertex-edit-canvas.test.ts` (390), `scene-vertex-edit-menu-model.test.ts` (262), `scene-vertex-edit-menu.test.ts` (222), `scene-layer-order.test.ts` (206), `scene-layer-move.test.ts` (299), `scene-layers-panel.test.ts` (194), `scene-layers-panel-actions.test.ts` (333), `scene-clipboard-ui.test.ts` (283), `scene-clipboard-offsets.test.ts` (260), `scene-export-dialog.test.ts` (383), `scene-create-dialog.test.ts` (360), `scene-create-flow.test.ts` (396), `scene-save-template-dialog.test.ts` (248), `scene-duplicate-flow.test.ts` (347), `scene-panel-actions.test.ts` (153); `tests/support/{scene-actions-harness,scene-clipboard-harness,scene-layers-harness,scene-g5-fixtures,scene-ui-test,scene-vertex-*,local-storage-stub,scene-summary}.ts` | D83 G4/G5 UI (17 files): vertex handle policy/drag/one undo/no-op, arrow/Delete/Esc and menu model, context-menu add/delete/arc flags, double-click add; layer blocks/focus rows/moves/selection sync/roving tabindex/keyboard, panel actions and copy/paste; clipboard UI `sameTable`/strip/offset/too-large toasts; export dialog 1×/2×/background/hidden tokens/cancel/errors; create dialog presets/user templates/location fit, create-from-template POST+PATCH with rollback, Save-as-template dialog and errors, duplicate flow in a chapter and a location without portals, Scene-panel buttons (export/duplicate/save-template) |
+| `tests/visual/scene-vertex-edit.spec.ts` + `.tablet.spec.ts`, `scene-layers.spec.ts` + `.tablet.spec.ts`, `scene-export.spec.ts` + `.tablet.spec.ts`, `scene-templates.spec.ts` + `.tablet.spec.ts` | D83 browser scenarios: desktop 9 + tablet 4 = 13 tests in 8 files with 16 new baselines (7 vertex + 9 G5); vertex polygon/path/arc handles, one-undo drags, add/delete, menu and A flags; Layers list/groups/selection/keyboard/copy-paste and block moves; export dialog, SVG/PNG download, hidden tokens and HP; built-in/user templates, location presets, Save as template and duplicate without portals; axe/overflow/i18n checks; helpers `scene-vertex-edit-helpers.ts` (283) and `scene-g5-helpers.ts` (297) |
 | `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts`, `display-screen-occlusion.test.ts` | TV/tablet three-view mode (flat/skew/diorama, default diorama on TV) and local persistence; GM override precedence and clearing; `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change; three-button view group visibility, labels and disabled state under override; D81: the override wrapper (`display-view-by-gm`/`data-overridden`), `title`/`aria-label` hint and no visible «Chosen by the GM» text with disabled buttons, no wrapper without an override; all three TV views pass `fit="content"` with 4:3 |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
-| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and tabs, token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative; D81: the back button is `ChevronLeft` + «Back to scenes» with no raw `←`, and the baselines are re-shot for the auto-fit previews, the Live indicators and the back icon (see the SCENE_TV journal) |
+| `tests/visual/scene-editor.spec.ts`, `scene-editor.tablet.spec.ts`, `scene-save.spec.ts` | library/overview, read-only viewer, full-screen editor, Transitions panel, context menu and element submenus, long-press touch, polygon/line Done and completion paths, panel widths 360/340 and the four inspector tabs (Properties/Layers/Scene/Initiative), token panel, on-map shape panel, marquee group, tablet slide-over properties, Russian menu and dark/warm themes; axe serious/critical on the editor and viewer; full save round-trip after deleting a token that was in initiative; D81: the back button is `ChevronLeft` + «Back to scenes» with no raw `←`, and the baselines are re-shot for the auto-fit previews, the Live indicators and the back icon (see the SCENE_TV journal) |
 | `tests/visual/scene-curves.spec.ts`, `scene-curves.tablet.spec.ts`, `scene-csg.spec.ts`, `scene-csg.tablet.spec.ts` | v7 curves (arcs, Window walls, cubic paths) and the exact Boolean scenario: operand selection, Merge/Subtract previews with exact crop, Subtract apply producing one `path` with an arc cut and a round hole whose `d` matches the preview; tablet 340 px panel; phone result in the viewer without Boolean controls (desktop/mobile/tablet baselines) |
 | `tests/visual/scene-transform.spec.ts`, `scene-transform.tablet.spec.ts` | transformed scene (`tests/support/scene-transform.ts`, `tests/visual/transform-helpers.ts`), 9 tests: desktop — full group selected (world frame, four corner handles, rotate handle, neutral Transform fields), numeric Apply on the group (Angle 15, Scale X 110) with a reload check, a single transformed shape with decomposed fields, rotate with Shift 15° plus undo/redo and Reset, resize (group in world axes with Shift, single shape in local axes), TV flat/skew/diorama with tokens; mobile — the read-only viewer and the TV for the transformed result without handles or fields; tablet — the 340 px properties panel with the group frame/handles, numeric Apply and the applied result on the canvas. 15 new PNG baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-transform*/` (desktop 10: group, group-applied, single, rotate, reset, resize-group, resize-single, tv-flat, tv-skew, tv-diorama; mobile 2: viewer, tv; tablet 3: group, applied, applied-canvas) |
 | `tests/visual/scene-texture.spec.ts`, `scene-texture.tablet.spec.ts` | texture showcase (`tests/support/scene-texture.ts`, `tests/visual/texture-helpers.ts`), 6 tests, 14 new PNGs: desktop — TV flat Off/Soft/Strong after PATCH and reload, diorama Soft/Strong, skew Soft (declared patterns and unique ids, `data-texture`, world-coordinate pattern for matrix shapes, readable token labels, hidden token/portal not leaked, axe/overflow/i18n checks), editor Soft → Strong via the Select with a reload/reopen check (tokens, labels, portal and geometry unchanged); mobile — player screen at Strong and read-only viewer; tablet — 340 px panel with the Select and hint inside, canvas Soft → Strong and TV flat. Baselines under `tests/visual/__screenshots__/{desktop,mobile,tablet}/scene-texture*/` (desktop 8: TV flat off/soft/strong, diorama soft/strong, skew soft, editor soft/strong; mobile 2: display, viewer; tablet 4: editor soft/strong, editor canvas, TV flat); the soft demo fixtures and the Bridge island were re-shot in the same pass — final list/counts in the SURFACE_TEXTURES journal |
@@ -544,6 +582,10 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` | D78 adjacent door links (desktop 1 + tablet 1; new dialog baseline + 3 re-shot overview baselines): mutual portals for adjacent scenes, a manual portal kept, an already-linked pair skipped, repeat creates nothing, arrows/labels, F5, axe, mobile read-only; fixture `tests/support/scene-door-links.ts` (95), helper `scene-door-links-helpers.ts` (357) |
 | `tests/visual/scene-history.spec.ts` | D79 Scenes-tab history and scroll (desktop 2 + phone 1, no new PNGs): chapter → overview → location view → scene view, Back/Forward, scroll restore, F5, deep links, `scene=` cleanup, `tab`/hash preserved, axe/overflow/i18n/console checks; helper `scene-history-helpers.ts` (368) |
 | `tests/visual/scene-walls.spec.ts` | R-11 wall styles (desktop 2, 4 new PNGs): solid walls 0.24/0.45/0.8 and dashed walls 0.24/0.45/0.7 with different `dashSpacing`, closed rect and `width` 0.5 path walls, TV diorama dark/soft and flat dark, editor canvas; asserts prism thickness, `data-wall-dash` placement, step parity with flat, cutaway/ghost/aura and soft textures; fixture `tests/support/scene-walls.ts` (262), helper `scene-walls-helpers.ts` (168) |
+| `tests/visual/scene-vertex-edit.spec.ts` + `.tablet.spec.ts` | D83 vertex editing (desktop 3 + tablet 1; 7 new PNGs): polygon handles, drag with one undo, add on an edge, delete, context menu and keyboard; path L+C+A anchors, control points, `largeArc`/`sweep` flags and control-pair deletion; arc centre/radii/endpoints with a single undo for a centre drag; tablet touch handles for polygon and path; fixture/helpers `tests/support/scene-vertex-*` (138/91/219), `scene-vertex-edit-helpers.ts` (283) |
+| `tests/visual/scene-layers.spec.ts` + `.tablet.spec.ts` | D83 Layers tab (desktop 2 + tablet 1; 2 new PNGs): flat list, group block, selection↔canvas sync, Ctrl/Cmd and Shift selection, keyboard, copy/paste; block moves ±1/front/back and Alt+arrows; tablet slide-over, Layers tab, selection and Escape; harnesses `scene-layers-harness.ts` (79), `scene-g5-helpers.ts` (297) |
+| `tests/visual/scene-export.spec.ts` + `.tablet.spec.ts` | D83 export (desktop 1 + tablet 1; 3 new PNGs): dialog with flat/skew/diorama and SVG/PNG, SVG/PNG download, hidden GM tokens excluded, HP only with `showHp`, PNG 1×/2× and transparent/scene background, cancel/abort; tablet dialog from the Scene tab, PNG options and cancel; mocks in `tests/support/scene-export-mocks.ts` (156) and `scene-g5-helpers.ts` |
+| `tests/visual/scene-templates.spec.ts` + `.tablet.spec.ts` | D83 templates and duplicate (desktop 3 + tablet 1; 4 new PNGs): creating from a built-in and a user template, location canvas fit and Save as template, duplication in a chapter and a location without portals; tablet template dialog and Room creation; fixtures `scene-template-fixtures.ts`, `scene-g5-fixtures.ts` (230), `scene-actions-harness.ts` (395) |
 | `tests/visual/gm-run.spec.ts`, `gm-run.tablet.spec.ts`, `gm-run-helpers.ts` | GM Run screen: GM-only access, read-only geometry, token select/drag/HP/visibility, add PC from roster, initiative, portal transition switching the active scene/TV, GM TV-view push (flat/skew/diorama/As on TV) with TV manual choice and override precedence, edit-scene entry, phone read-only; desktop, tablet and mobile; the fixture scenes carry `texture: 'soft'` and their baselines were re-shot for the patterns and again for R-10, when linked tokens began showing live sheet HP in the GM preview and GM-RUN (see the baselines section); D81: the single `Live: name` / `Not live` header badge, the scene lists without text (dot/highlight + `aria-current`), the view-by-GM hint without a visible badge, and the re-shot baselines (see the SCENE_TV journal) |
 | `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views (D81: auto-fit content frame, 4:3, `data-fit="content"`); 304-poll stability; token labels ≥12 px; hidden tokens absent; 32×32 controls, one-row TV corner and three-button view group; tablet 810 and phone stay flat; D81 baselines re-shot (see the SCENE_TV journal) |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
@@ -698,8 +740,12 @@ The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view p
 `scene-texture.tablet.spec.ts`, `scene-resize.spec.ts`,
 `scene-resize.tablet.spec.ts`, `scene-knife.spec.ts`,
 `scene-knife.tablet.spec.ts`, `scene-door-links.spec.ts`,
-`scene-door-links.tablet.spec.ts`, `scene-history.spec.ts` and
-`scene-walls.spec.ts`; the editor specs exercise the context menu,
+`scene-door-links.tablet.spec.ts`, `scene-history.spec.ts`,
+`scene-walls.spec.ts`, `scene-vertex-edit.spec.ts`/`.tablet.spec.ts`,
+`scene-layers.spec.ts`/`.tablet.spec.ts`,
+`scene-export.spec.ts`/`.tablet.spec.ts` and
+`scene-templates.spec.ts`/`.tablet.spec.ts` (the last four pairs are D83);
+the editor specs exercise the context menu,
 touch long-press, polygon/line completion, the Transform section, the Surface
 texture Select, resize/knife saving, the door-links dialog, Back/Forward and
 panel widths in addition to the screenshots. In **SCENE_TV** (D81) the TV, the
@@ -719,10 +765,27 @@ app (`expect.poll` on the saved placements and `expectEastAt` by the tile
 `aria-label`; assertions, timeouts and retries are unchanged — the two races
 and the evidence are under [Determinism](#determinism)); the door-links dialog
 re-shoots its baseline for the reworded `scenes.doorLinksDesc`, and
-`ToastClose` gains a localized accessible name with no visual change. The five
-visual-seed scenes, the arena/occlusion fixtures and the `scene-texture`
-showcase carry `texture: 'soft'` (or switch between Off/Soft/Strong), so TV,
-GM-RUN, player and editor shots show the patterned surfaces; the
+`ToastClose` gains a localized accessible name with no visual change. In
+**SCENE_ADVANCED** (D83) the eight new specs cover vertex editing
+(`scene-vertex-edit`: desktop 3 + tablet 1 — polygon handles/drag/one undo/
+add/delete/menu/keyboard, path L+C+A anchors/controls/flags/delete-C and arc
+centre/radii/ends; 7 new PNGs), the **Layers** tab (`scene-layers`: desktop 2 + tablet 1 — list, group blocks, selection↔canvas, multi-select, keyboard,
+copy/paste, moves ±/front/back; 2 new PNGs), current-view export
+(`scene-export`: desktop 1 + tablet 1 — dialog, SVG/PNG download, hidden tokens
+and HP, PNG options and cancel; 3 new PNGs) and templates/duplicate
+(`scene-templates`: desktop 3 + tablet 1 — built-in and user templates,
+location presets and Save as template, duplicate in a chapter and a location
+without portals; 4 new PNGs) — 13 tests in 8 files, 16 new baselines. The
+adaptive LOD and shared label layout re-shoot the existing TV/preview/editor
+frames with ellipses, arcs, curves and long labels, and the fourth inspector
+tab and new Scene-panel buttons re-shoot the editor chrome; in total 41
+existing PNGs are re-shot (editor four tabs/Scene panel, LOD and labels in
+diorama/TV/preview frames, vertex handles instead of transform frames for
+polygon/path/arc), and the exact re-shot list and the final full visual run
+are in the SCENE_ADVANCED tracker journal §11. The five visual-seed scenes, the arena/occlusion fixtures and the
+`scene-texture` showcase carry `texture: 'soft'` (or switch between
+Off/Soft/Strong), so TV, GM-RUN, player and editor shots show the patterned
+surfaces; the
 `scene-transform`, CSG and curve fixtures stay `off`. The visual setup seeds a dedicated
 `visual-display` account with a party, a vector scene, an active-scene link and
 a display token, so the TV snapshot is the real public payload (the hidden
@@ -1080,6 +1143,23 @@ plugin PNGs (484 in total). The `locations-overview` auto-layout/drag flake
 fix is test-side and changes no PNG; the final full visual run is in the
 SCENE_TAILS tracker journal (§11).
 
+SCENE_ADVANCED (D83) adds **16 new host baselines**: 7 vertex
+(`scene-vertex-edit`: desktop 5 — polygon, polygon menu, path, path flags,
+arc; tablet 2 — polygon, path), 2 layers (`scene-layers`: desktop, tablet),
+3 export (`scene-export`: desktop dialog, desktop PNG dialog, tablet) and 4
+templates (`scene-templates`: desktop list, save dialog, duplicate, tablet).
+The tracked set is **304 host PNGs** (desktop 177, mobile 80, tablet 47) plus
+196 plugin PNGs — **500** in total. **41 existing PNGs are re-shot**: the
+editor's fourth inspector tab and new Scene-panel buttons, the adaptive LOD /
+shared label layout in diorama/TV/preview frames with ellipses, arcs, curves
+and long labels, and vertex handles replacing the transform frame for
+polygon/path/arc; the exact re-shot list, the full visual run and the final
+counts are in the SCENE_ADVANCED tracker journal (§11). The new specs are
+`scene-vertex-edit`, `scene-layers`, `scene-export`, `scene-templates` (each
+desktop + tablet; 13 tests in 8 files: vertex desktop 3 + tablet 1 with 7
+PNGs, layers 2 + 1 with 2 PNGs, export 1 + 1 with 3 PNGs, templates 3 + 1 with
+4 PNGs).
+
 The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 `tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
 after Subtract the result is selected, so the frame now shows the stage-3
@@ -1314,7 +1394,8 @@ These run by hand against a built server and are not part of `npm run verify`:
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
-   map in `docs/README.md`; test layout (`npm run test:layout`) and plugin
+   map in `docs/README.md`; test layout (`npm run test:layout` — 705 files,
+   with the parked VLM test as the only over-400 exception) and plugin
    layout (`npm run plugins:layout`); legal scan (`scripts/legal/scan.mjs`) —
    skipped unless `DCS_LEGAL_MARKERS` points to a private list of phrases;
    similarity scan against a private index (`scripts/legal/shingles.mjs`) —
@@ -1388,8 +1469,11 @@ file fails the build, and so does a `src/` file nobody imports. Exceptions live
 in `scripts/quality/dead-code-allowlist.json` and must carry a `reason`; an
 entry that is no longer needed is itself an error. `test-only` exports are
 capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs` (currently
-180; 178 in use after SURFACE_TEXTURES): a new test seam must be a deliberate
-change (drop a production-dead export or raise the cap in the same commit).
+225; 225 in use after SCENE_ADVANCED, raised from 178 for 48 public-API test
+sims of the D83 modules — three dead D83 exports were removed in the same
+change): a new test seam must be a deliberate change (drop a production-dead
+export or raise the cap in the same commit), and lowering the cap as the D83
+test sims are wired or removed is tracked debt.
 
 The dependency and asset gates work the same way. `knip.jsonc` holds the
 dependency exceptions (a plugin loaded by `eslint-config-next`, type packages
@@ -1707,4 +1791,7 @@ single edition out of the host and caps file size. It also ratchets **game
 mentions** in `tests/visual/**` and `tests/support/**`: the number of
 identifiers and string literals that name an edition may only go down
 (`GAME_MENTION_ALLOWANCE`, each entry with a reason and a removal deadline).
-An empty entry is an error — debt has to be removed, not parked.
+An empty entry is an error — debt has to be removed, not parked. The parked
+`visual-ai-review.test.ts` (542 lines) is the only over-400 exception added in
+D83: the VLM screenshot review is disabled by owner decision, so the file
+keeps its current size and may only shrink; `test:layout` passes 705 files.

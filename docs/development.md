@@ -214,13 +214,40 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SCENE_TAILS docs close (2026-12-18):
-SCENE_TAILS adds five host unit files (three at the root of `tests/unit/`:
-`toast-a11y`, `instrumentation-runtime`, `instrumentation-node`; two under
-`tests/unit/parties/`: `layout-door-links-complete`,
-`location-door-links-complete-ui`), so the host unit set is 660 files (221
-scene-kernel, 31 under `tests/unit/parties/`) and the full unit set is 768
-files (660 host + the fixture test + 4 integration + 103 plugin).
+File counts are current as of the SCENE_ADVANCED docs close (2026-12-19):
+SCENE_ADVANCED (D83) adds 44 host unit files, all under `tests/unit/scene/`
+(6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12 G5 UI), so the host
+unit set is **705 files** (265 scene-kernel, 31 under `tests/unit/parties/`)
+and the full unit set is **813 files** (705 host + the fixture test + 4
+integration + 103 plugin). The 705 includes the parked
+`tests/unit/visual-ai-review.test.ts` (542 lines, the one `test:layout`
+exception; the VLM review is disabled), so the D83-owned host count is 704.
+The 44 new D83 unit files pass 349 tests in a focused run; the full-suite and
+verify counts are in the SCENE_ADVANCED tracker journal (§11). D83 added 13
+modules under `src/lib/scene/` (`curve-sampling`, `scene-lod`, `label-layout`,
+the four `ops/vertex-*` files, `templates`, `user-templates`, `clipboard`,
+`duplicate-scene`, `export-plan`, `export-svg`) and 16 under
+`src/components/scene/` plus `use-scene-scene-actions.ts` and the updated
+`scene-create-dialog.tsx` in `components/parties/`; all stay within the
+800-line budget (`label-layout` 790, `templates` 767, `scene-layers-panel`
+582), and `scene-canvas.tsx` dropped 888 → 839 (ceiling 911) while
+`ops/edit.ts` stays 1 156/1 176. After D83 the dictionaries are **2 211** keys
+per locale (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`:
+579 in `scenes.*` plus 83 in the new `scenes-g5` split), pinned by
+`i18n-split-equivalence`; the visual suite adds 8 specs (13 tests: 9 desktop,
+4 tablet), 16 new PNG baselines (7 vertex + 9 G5) and 41 re-shot existing
+frames (editor four tabs/Scene panel, LOD/labels in diorama/TV/previews,
+vertex handles instead of transform frames). The previous closes were SCENE_TAILS at
+660 host / 768 full files (221 scene-kernel, 31 party; 766 passed / 2 skipped
+unit files, 6 664 tests passed / 2 skipped), SCENE_TV at 655 host files
+(221/29), SCENE_WORKFLOW at 647 host files (215/27), and SURFACE_TEXTURES at
+735 unit files / 6 355 tests; the SCENE_TAILS five new host files were
+`toast-a11y`, `instrumentation-runtime`, `instrumentation-node`,
+`layout-door-links-complete` and `location-door-links-complete-ui`, and
+SCENE_TV added `fit-view`, `fit-view-examples`, `diorama-fit-view`,
+`use-fit-view`, `scene-svg-fit`, `gm-run-scenes-on-air`, `scenes-on-air` and
+`location-on-air`. The full visual/verify/eol counts for SCENE_ADVANCED are in
+the SCENE_ADVANCED tracker journal (§11).
 SCENE_TV's final `npm run verify` at HEAD `790cfd09`
 (`verify-20261218T165757.log`) reported unit 761 passed / 2 skipped of 763
 files (6647 tests passed / 2 skipped), `deadcode` 3 627 (test-only 177/178),
@@ -246,14 +273,14 @@ bound and `--list` as the source of the current visual case count.
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 660 files at SCENE_TAILS (host unit; 221 scene-kernel files among them; 31 under `tests/unit/parties/`; 655/221/29 at the SCENE_TV close; 647/215/27 at the SCENE_WORKFLOW close) | ~3 min |
-| `npm test` | all test files: 660 host unit + the fixture test + 4 integration + 103 plugin (768 files at SCENE_TAILS: 766 passed / 2 skipped, 6664 tests passed / 2 skipped; the SCENE_TV close ran 763 files / 6647 tests passed / 2 skipped) | 4–7 min |
+| `npm run test:host` | 705 files at SCENE_ADVANCED (host unit; 265 scene-kernel files among them; 31 under `tests/unit/parties/`; 660/221/31 at SCENE_TAILS; 655/221/29 at SCENE_TV; 647/215/27 at SCENE_WORKFLOW) | ~3–4 min |
+| `npm test` | all test files: 705 host unit + the fixture test + 4 integration + 103 plugin (813 files at SCENE_ADVANCED; 768 files / 766 passed / 2 skipped / 6664 tests passed at SCENE_TAILS; 763 files / 6647 tests passed at SCENE_TV) | 4–8 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (288 PNG baselines since the SCENE_WORKFLOW close: desktop 166, mobile 80, tablet 42; includes the `scene-texture`, `scene-resize`, `scene-knife`, `scene-door-links`, `scene-walls` sets and the re-shot GM preview/GM-RUN frames; SCENE_TV re-shoots the TV/preview/on-air baselines and SCENE_TAILS the door-links dialog baseline, see journal §11) | ≈9–10 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (484 PNGs at the SCENE_WORKFLOW close; `--list` prints the current cases) | ~15–20 min |
+| `npm run test:visual:host -- --skip-build` | host screens (304 PNG baselines at SCENE_ADVANCED: desktop 177, mobile 80, tablet 47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 41 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (500 = 304 host + 196 plugin at SCENE_ADVANCED; 484 = 288 + 196 at SCENE_TAILS; 41 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |
@@ -330,7 +357,15 @@ see [deployment.md](deployment.md).
 symbol with no references outside its declaration file, and on a `src/` file
 nobody imports. It also keeps two ratchets: every allowlist entry needs a
 `reason` and must still be needed, and `test-only` exports may not exceed
-`TEST_ONLY_MAX`.
+`TEST_ONLY_MAX`. For SCENE_ADVANCED (D83) the gate had reported 3 909 exports
+(used 2 974, dead 7, export-only 704, test-only 224) and failed on three new
+dead exports (`SceneSceneActions`, `SceneLayersController`,
+`arcStepsForProfile`) and the test-only cap; the fix removed the three dead
+exports and raised `TEST_ONLY_MAX` 178→225 for 48 public-API test sims. The
+gate is green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
+export-only 704, test-only 225/225); lowering the cap as the test sims are
+wired or removed is debt. The final verify figures are in the SCENE_ADVANCED
+tracker journal (§11).
 
 Two neighbouring gates cover what the TypeScript program cannot see:
 
