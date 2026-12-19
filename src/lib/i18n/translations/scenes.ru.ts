@@ -257,6 +257,30 @@ export const ruScenes = {
     'Введите корректные углы и положительные проценты масштаба.',
   'scenes.transformOutOfBounds':
     'Результат выходит за холст или превышает пределы трансформации. Ничего не изменено.',
+  // Правка вершин: ручки polygon/polyline/path/arc, подсказки, меню и a11y.
+  'scenes.vertexHint':
+    'Ручки вершин: тяните, чтобы двигать · двойной клик по ребру добавит вершину · Delete удаляет выбранную ручку · стрелки сдвигают (Shift — крупнее) · Esc снимает выбор',
+  'scenes.arcHint':
+    'Ручки дуги: тяните центр, радиусы или концы · стрелки сдвигают (Shift — крупнее) · Esc снимает выбор',
+  'scenes.vertexSelectedHint':
+    '{handle} выбран: стрелки сдвигают, Delete удаляет, Esc снимает выбор',
+  'scenes.arcSelectedHint':
+    '{handle} выбран: стрелки сдвигают, Esc снимает выбор',
+  'scenes.vertexHandlesLabel': 'Ручки фигуры',
+  'scenes.vertexHandleVertex': 'Вершина {index}',
+  'scenes.vertexHandleHoleVertex': 'Дырка {hole}, вершина {index}',
+  'scenes.vertexHandleAnchor': 'Якорь {index}',
+  'scenes.vertexHandleControl':
+    'Контрольная точка {control} сегмента {segment}',
+  'scenes.vertexHandleArcCenter': 'Центр дуги',
+  'scenes.vertexHandleArcRadius': 'Радиус дуги {axis}',
+  'scenes.vertexHandleArcStart': 'Начало дуги',
+  'scenes.vertexHandleArcEnd': 'Конец дуги',
+  'scenes.addVertex': 'Добавить вершину',
+  'scenes.deleteVertex': 'Удалить вершину',
+  'scenes.arcFlags': 'Флаги дуги',
+  'scenes.arcLargeArcSegment': 'Сегмент {index}: большая дуга',
+  'scenes.arcSweepSegment': 'Сегмент {index}: разворот дуги',
   'scenes.tokenLabel': 'Подпись',
   'scenes.tokenKind': 'Вид',
   'scenes.kindPc': 'Игрок',

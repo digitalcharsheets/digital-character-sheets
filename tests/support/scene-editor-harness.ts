@@ -13,6 +13,7 @@ import {
 } from '@/lib/scene';
 
 import { makeTestScene, TEST_SCENE_GRID } from './scene-fixtures';
+import { sceneSummaryOf } from './scene-summary';
 
 /**
  * ─── LANDMARK: SCENE EDITOR CONTROLLER HARNESS ────────────────────────────
@@ -125,28 +126,12 @@ export function putScene(scene: SceneRecord): void {
   server.scenes[scene.id] = scene;
 }
 
-function summaryOf(scene: SceneRecord): SceneSummaryView {
-  return {
-    id: scene.id,
-    name: scene.name,
-    grid: scene.grid,
-    background: scene.background,
-    texture: scene.texture,
-    rev: scene.rev,
-    createdAt: scene.createdAt,
-    updatedAt: scene.updatedAt,
-    primitiveCount: scene.primitives.length,
-    tokenCount: scene.tokens.length,
-    visibleTokenCount: scene.tokens.filter((token) => token.visible).length,
-    active: server.activeSceneId === scene.id,
-    visibleToPlayers: scene.visibleToPlayers,
-  };
-}
-
 function listBody(): unknown {
   return {
     success: true,
-    scenes: Object.values(server.scenes).map(summaryOf),
+    scenes: Object.values(server.scenes).map((scene) =>
+      sceneSummaryOf(scene, { active: server.activeSceneId === scene.id }),
+    ),
     chapters: [],
     locations: [],
     activeSceneId: server.activeSceneId,

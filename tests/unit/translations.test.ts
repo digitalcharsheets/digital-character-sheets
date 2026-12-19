@@ -383,8 +383,8 @@ describe('переводы: целостность словарей', () => {
         ([key, value]) =>
           value === en[key] &&
           !SAME_VALUE_ALLOWED.has(key) &&
-          // S/M/L, проценты и стрелка маршрута одинаковы в RU/EN.
-          !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomPercent|portalRoute)$/u.test(
+          // S/M/L, проценты, маршрут, SVG/PNG и масштабы 1×/2× — одинаковы.
+          !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomPercent|portalRoute|export(Format(Svg|Png)|Scale[12]))$/u.test(
             key,
           ),
       )

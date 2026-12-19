@@ -13,10 +13,12 @@ import {
 import { sceneWith } from '@tests/support/curve-ops-shapes';
 import { arcPrimitive } from '@tests/support/scene-affine-fixtures';
 import {
+  arcOf,
   expectPointClose,
   expectStrictVertexScene,
   handleOf,
   primitiveOf,
+  worldPoint,
 } from '@tests/support/vertex-edit-shapes';
 
 /**
@@ -25,23 +27,6 @@ import {
  * эллипса в сетку. Углы/нормализация/`closed`/`matrix` — в
  * `vertex-edit-arc-angles.test.ts`.
  */
-
-function arcOf(record: SceneRecord, id: string): SceneArcPrimitive {
-  const primitive = primitiveOf(record, id);
-  if (primitive.kind !== 'arc') throw new Error('expected arc');
-  return primitive;
-}
-
-function worldPoint(
-  angleDegrees: number,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-) {
-  const angle = (angleDegrees * Math.PI) / 180;
-  return { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) };
-}
 
 describe('дескриптор arc: центр, радиусы, концы', () => {
   it('отдаёт пять ручек в локальных и мировых координатах', () => {

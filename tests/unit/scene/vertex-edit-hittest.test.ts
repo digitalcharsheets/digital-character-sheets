@@ -25,7 +25,11 @@ import {
   ROTATE_30,
 } from '@tests/support/scene-affine-fixtures';
 import { cubic, pathPrimitive, point } from '@tests/support/scene-knife-curves';
-import { handleOf, primitiveOf } from '@tests/support/vertex-edit-shapes';
+import {
+  handleOf,
+  matrixWorld,
+  primitiveOf,
+} from '@tests/support/vertex-edit-shapes';
 
 /**
  * Hit-test ручек: радиус в экранных px (`pxPerCell` переводит клетки в px),
@@ -210,11 +214,7 @@ describe('приоритет ручки над телом', () => {
     const polygon = polygonPrimitive({ matrix: ROTATE_30 });
     const source = sceneWith(polygon);
     const set = describeVertexHandles(polygon);
-    const [a, b, c, d, e, f] = ROTATE_30;
-    const world = (x: number, y: number) => ({
-      x: a * x + c * y + e,
-      y: b * x + d * y + f,
-    });
+    const world = matrixWorld(ROTATE_30);
     const handle = handleOf(set, 'poly:0:1');
     const onHandle = targetOf(
       source,

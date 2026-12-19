@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { Eraser, Trash2 } from 'lucide-react';
+import { Copy, Download, Eraser, LayoutTemplate, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -68,6 +68,9 @@ export function SceneSettingsPanel({
   onSceneChange,
   onShowActive,
   onDeleteScene,
+  onExport,
+  onDuplicateScene,
+  onSaveTemplate,
 }: {
   scene: SceneRecord;
   readOnly: boolean;
@@ -79,6 +82,10 @@ export function SceneSettingsPanel({
   onSceneChange: (scene: SceneRecord) => void;
   onShowActive: () => void;
   onDeleteScene: () => void;
+  /** Экспорт текущего вида (доступен и в read-only: файл не меняет сцену). */
+  onExport?: () => void;
+  onDuplicateScene?: () => void;
+  onSaveTemplate?: () => void;
 }) {
   const { t } = useTranslation();
   const locationLocked = locationName !== undefined;
@@ -304,6 +311,44 @@ export function SceneSettingsPanel({
             >
               {t('scenes.showOnAir')}
             </Button>
+            {onExport ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onExport}
+                data-testid="scene-export-open"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.exportScene')}
+              </Button>
+            ) : null}
+            {onDuplicateScene ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                onClick={onDuplicateScene}
+                data-testid="scene-duplicate-scene"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.duplicateScene')}
+              </Button>
+            ) : null}
+            {onSaveTemplate ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={readOnly}
+                onClick={onSaveTemplate}
+                data-testid="scene-save-template"
+              >
+                <LayoutTemplate className="h-3.5 w-3.5" aria-hidden />
+                {t('scenes.saveAsTemplate')}
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="sm"

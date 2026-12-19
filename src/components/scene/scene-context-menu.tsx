@@ -86,7 +86,9 @@ export function SceneContextMenu({
             : t('scenes.vitalsLabel')
           : view === 'initiative'
             ? t('scenes.initiative')
-            : null;
+            : view === 'arc'
+              ? t('scenes.arcFlags')
+              : null;
   const openSubmenu = (entry: Extract<MenuEntry, { kind: 'action' }>) => {
     if (!entry.submenu || entry.disabled) return;
     setView(entry.submenu);

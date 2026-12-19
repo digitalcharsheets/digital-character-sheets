@@ -1,6 +1,9 @@
 import { userTemplateFromScene } from '@/lib/scene';
 
+import { memoryStorage, throwingStorage } from './local-storage-stub';
 import { makeTestScene } from './scene-fixtures';
+
+export { memoryStorage, throwingStorage };
 
 /**
  * Общие фикстуры пользовательских шаблонов (G5.3): in-memory/падающее
@@ -10,27 +13,6 @@ import { makeTestScene } from './scene-fixtures';
 export const PARTY = 'p_AAAAAAAAAA';
 export const OTHER_PARTY = 'p_BBBBBBBBBB';
 export const FIXED_NOW = '2026-12-19T10:00:00.000Z';
-
-export function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    values,
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-  };
-}
-
-export function throwingStorage() {
-  const fail = (): never => {
-    throw new Error('storage unavailable');
-  };
-  return { getItem: fail, setItem: fail, removeItem: fail };
-}
 
 export function templateFromScene(
   overrides: Parameters<typeof makeTestScene>[0] = {},

@@ -36,12 +36,14 @@ import {
   type SceneSelection,
   type SceneTool,
 } from '@/components/scene/scene-editor-types';
+import { vertexOverlayFor } from '@/components/scene/scene-vertex-edit';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { TranslationKey } from '@/lib/i18n';
 import type {
   KnifeMode,
   ScenePrimitiveRole,
+  SceneRecord,
   SceneTokenKind,
   SceneTokenSize,
 } from '@/lib/scene';
@@ -210,6 +212,8 @@ export interface SceneToolbarProps {
   /** Замкнут ли контур новой кривой; переключатель во второй строке. */
   curveClosed: boolean;
   onCurveClosedChange: (closed: boolean) => void;
+  /** Сцена для подсказки о ручках вершин (необязательна: тесты тулбара). */
+  scene?: SceneRecord | null;
   readOnly?: boolean;
 }
 
@@ -315,11 +319,19 @@ export function SceneToolbar({
   onTokenSizeChange,
   curveClosed,
   onCurveClosedChange,
+  scene = null,
   readOnly = false,
 }: SceneToolbarProps) {
   const { t } = useTranslation();
   const isSelectionTool = tool === 'select' || tool === 'marquee';
   const isSurfaceTool = SURFACE_TOOLS.includes(tool);
+  // Выделен одиночный polygon/polyline/path/arc: вторая строка подсказывает
+  // жесты ручек вершин (общая подсказка канваса остаётся для выбора/рисования).
+  const vertexOverlay =
+    !readOnly && scene ? vertexOverlayFor(scene, selection, { tool }) : null;
+  const vertexHint = vertexOverlay
+    ? t(vertexOverlay.kind === 'arc' ? 'scenes.arcHint' : 'scenes.vertexHint')
+    : null;
 
   // Масштаб живёт во второй строке справа: так пять секций не переносятся
   // на третью строку на 1440; в readOnly (без второй строки) он остаётся в первой.
@@ -517,6 +529,14 @@ export function SceneToolbar({
                 <Ungroup className="h-3.5 w-3.5" aria-hidden />
                 {t('scenes.ungroup')}
               </Button>
+              {vertexHint ? (
+                <span
+                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  data-testid="scene-vertex-hint"
+                >
+                  {vertexHint}
+                </span>
+              ) : null}
             </>
           ) : null}
 

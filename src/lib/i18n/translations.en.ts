@@ -9,6 +9,7 @@ import { enDisplay } from './translations/display.en';
 import { enHistory } from './translations/history.en';
 import { enIo } from './translations/io.en';
 import { enLegal } from './translations/legal.en';
+import { enScenesG5 } from './translations/scenes-g5.en';
 import { enScenes } from './translations/scenes.en';
 import { enSettings } from './translations/settings.en';
 import { enShell } from './translations/shell.en';
@@ -25,6 +26,7 @@ export const enTranslations = {
   ...enAuth,
   ...enTables,
   ...enScenes,
+  ...enScenesG5,
   ...enDisplay,
   ...enAdmin,
   ...enTransfer,

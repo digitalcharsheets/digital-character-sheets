@@ -8,7 +8,9 @@ import { ChevronLeft } from 'lucide-react';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
+import { SceneExportDialog } from '@/components/scene/scene-export-dialog';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
+import { SceneSaveTemplateDialog } from '@/components/scene/scene-save-template-dialog';
 import { SceneToolbar } from '@/components/scene/scene-toolbar';
 import { SceneViewer } from '@/components/scene/scene-viewer';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
@@ -18,21 +20,13 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   canBoolean,
-  DEFAULT_GRID,
   primitiveIdsOf,
   SCENE_LIMITS,
   scenePointCount,
-  type SceneGridPreset,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { DisplayLinkBox } from './display-link-box';
-import {
-  createSceneForLayoutRequest,
-  defaultLocationSceneGrid,
-  freePlacementFor,
-  layoutErrorNotice,
-} from './layout-client';
 import { LocationOverview } from './location-overview';
 import { LocationViewer } from './location-viewer';
 import { SceneConflictDialog } from './scene-conflict-dialog';
@@ -41,9 +35,11 @@ import { SceneInspector } from './scene-inspector';
 import { ScenesLibrary } from './scenes-library';
 import { useSceneLibrary } from './use-scene-library';
 import { useSceneLibraryUrl } from './use-scene-library-url';
+import { useSceneSceneActions } from './use-scene-scene-actions';
 
 const PANEL_TABS = [
   ['properties', 'scenes.panelProperties'],
+  ['layers', 'scenes.panelLayers'],
   ['scene', 'scenes.panelScene'],
   ['initiative', 'scenes.panelInitiative'],
 ] as const;
@@ -66,7 +62,6 @@ export function SceneEditor({
 }) {
   const {
     t,
-    toast,
     readOnly,
     isTabletScreen,
     list,
@@ -132,6 +127,8 @@ export function SceneEditor({
     deleteSelection,
     applySelectionRole,
     moveSelectionLayer,
+    copySelection,
+    pasteClipboard,
     duplicateSelection,
     selectAll,
     invertSelection,
@@ -161,6 +158,8 @@ export function SceneEditor({
     reorderScenes,
   });
   const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   // Глубокий вход в редактор: `?tab=scenes&scene=<id>` открывает нужную сцену
   // (например, из экрана ведения). Адрес чистим сразу после открытия, чтобы
   // закрытие редактора и F5 не открывали его заново; неизвестный id просто
@@ -204,6 +203,17 @@ export function SceneEditor({
   });
   // Просмотрщик держит на onClose эффект фокуса/overflow: ссылка стабильна.
   const closeViewer = useCallback(() => closeSceneViewer(), [closeSceneViewer]);
+  // Создание из шаблона и дублирование сцены: POST + PATCH + размещение —
+  // в отдельном хуке, чтобы оркестратор не превышал бюджет строк.
+  const { createScene, duplicateScene } = useSceneSceneActions({
+    partyId,
+    readOnly,
+    list,
+    createContext: library.createContext,
+    library,
+    openSceneEditor,
+    loadList,
+  });
   if (listError) {
     return (
       <Alert variant="destructive">
@@ -236,129 +246,12 @@ export function SceneEditor({
     ? { cols: createLocationForDialog.cols, rows: createLocationForDialog.rows }
     : undefined;
 
-  /**
-   * Создать сцену в контексте библиотеки/обзора. Размер (`cols`/`rows`) задан
-   * пресетом диалога; в локации сцена наследует её размер клетки и фон и сразу
-   * встаёт в свободную клетку, в главе — становится одиночной с дефолтной
-   * сеткой. Ошибка расстановки после успешного создания не теряет сцену:
-   * она открывается в редакторе, а причина показывается тостом.
-   */
-  const createScene = async (
-    name: string,
-    preset: SceneGridPreset,
-  ): Promise<boolean> => {
-    const locationForCreate =
-      createContext.kind === 'location' ? library.currentLocation : null;
-    if (createContext.kind === 'location') {
-      if (!locationForCreate) {
-        toast({
-          variant: 'destructive',
-          title: t('scenes.layoutErrorNotFound'),
-        });
-        return false;
-      }
-      if (locationForCreate.scenes.length >= SCENE_LIMITS.scenesPerLocation) {
-        toast({
-          variant: 'destructive',
-          title: t('scenes.locationScenesLimit', {
-            limit: SCENE_LIMITS.scenesPerLocation,
-          }),
-        });
-        return false;
-      }
-      if (
-        preset.cols > locationForCreate.cols ||
-        preset.rows > locationForCreate.rows
-      ) {
-        toast({
-          variant: 'destructive',
-          title: t('scenes.gridPresetNoFit', {
-            cols: locationForCreate.cols,
-            rows: locationForCreate.rows,
-          }),
-        });
-        return false;
-      }
-    }
-    const locationErrorContext = locationForCreate
-      ? {
-          canvas: {
-            cols: locationForCreate.cols,
-            rows: locationForCreate.rows,
-          },
-          locationName: locationForCreate.name,
-        }
-      : undefined;
-    try {
-      const created = await createSceneForLayoutRequest(partyId, {
-        name,
-        grid: locationForCreate
-          ? defaultLocationSceneGrid(locationForCreate, preset)
-          : {
-              cols: preset.cols,
-              rows: preset.rows,
-              unit: DEFAULT_GRID.unit,
-              size: DEFAULT_GRID.size,
-            },
-        ...(locationForCreate
-          ? { background: locationForCreate.background }
-          : {}),
-      });
-      await library.refresh();
-      try {
-        if (createContext.kind === 'chapter') {
-          const chapterId = createContext.chapterId;
-          await library.placeScene(created.id, () => ({
-            kind: 'chapter',
-            chapterId,
-          }));
-        } else if (createContext.kind === 'location') {
-          const locationId = createContext.locationId;
-          await library.placeScene(created.id, (fresh) => {
-            const location = fresh.locations.find(
-              (item) => item.id === locationId,
-            );
-            if (!location) return null;
-            const spot = freePlacementFor(fresh, locationId, {
-              cols: created.grid.cols,
-              rows: created.grid.rows,
-            });
-            return spot
-              ? { kind: 'location', locationId, x: spot.x, y: spot.y }
-              : null;
-          });
-        }
-      } catch (error) {
-        const notice = layoutErrorNotice(
-          error,
-          undefined,
-          locationErrorContext,
-        );
-        toast({
-          variant: 'destructive',
-          title: t('scenes.saveError'),
-          description: t(notice.key, notice.vars),
-        });
-      }
-      openSceneEditor(created.id);
-      return true;
-    } catch (error) {
-      const notice = layoutErrorNotice(error);
-      toast({
-        variant: 'destructive',
-        title: t('scenes.saveError'),
-        description: t(notice.key, notice.vars),
-      });
-      await loadList();
-      return false;
-    }
-  };
-
   const createDialog = readOnly ? null : (
     <SceneCreateDialog
       open={createOpen}
       onOpenChange={setCreateOpen}
       onCreate={createScene}
+      partyId={partyId}
       chapterName={createChapterName}
       locationName={createLocationName}
       canvas={createCanvas}
@@ -478,6 +371,7 @@ export function SceneEditor({
               tool={tool}
               role={activeRole}
               selection={selection}
+              scene={scene}
               canSelectAll={canSelectAll}
               canInvertSelection={canInvertSelection}
               onToolChange={setTool}
@@ -676,6 +570,12 @@ export function SceneEditor({
                   onDuplicate={duplicateSelection}
                   onApplyRole={applySelectionRole}
                   onMoveLayer={moveSelectionLayer}
+                  onSelectionChange={setSelection}
+                  onCopySelection={copySelection}
+                  onPasteSelection={() => void pasteClipboard()}
+                  onExport={() => setExportOpen(true)}
+                  onDuplicateScene={() => void duplicateScene(scene.id)}
+                  onSaveTemplate={() => setSaveTemplateOpen(true)}
                   onShowActive={() => void showActive(scene.id)}
                   onDeleteScene={() => void deleteScene(scene.id)}
                 />
@@ -700,6 +600,23 @@ export function SceneEditor({
           }}
           onCancel={() => setConflictRemote(null)}
         />
+        {scene ? (
+          <>
+            <SceneExportDialog
+              open={exportOpen}
+              onOpenChange={setExportOpen}
+              scene={scene}
+              roster={roster}
+              memberColors={memberColors}
+            />
+            <SceneSaveTemplateDialog
+              open={saveTemplateOpen}
+              onOpenChange={setSaveTemplateOpen}
+              scene={scene}
+              partyId={partyId}
+            />
+          </>
+        ) : null}
       </div>,
       document.body,
     );

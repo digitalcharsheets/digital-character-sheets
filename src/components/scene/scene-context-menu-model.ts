@@ -19,8 +19,14 @@ import {
 import {
   SCENE_ROLES,
   type SceneSelection,
+  type SceneTool,
 } from '@/components/scene/scene-editor-types';
 import { groupSelectionFlags } from '@/components/scene/scene-group-selection';
+import { vertexMenuState } from '@/components/scene/scene-vertex-edit';
+import {
+  buildVertexArcEntries,
+  buildVertexMenuEntries,
+} from '@/components/scene/scene-vertex-menu';
 import type { TranslationKey, TranslationVars } from '@/lib/i18n';
 import {
   addInitiativeEntry,
@@ -34,8 +40,10 @@ import {
   updateShapeOpacity,
   updateToken,
   updateTokenManualVitals,
+  type ScenePoint,
   type ScenePrimitiveRole,
   type SceneRecord,
+  type VertexPathArcFlags,
 } from '@/lib/scene';
 
 /**
@@ -48,7 +56,8 @@ import {
 
 export type SceneContextMenuTarget = 'empty' | 'selection';
 
-export type MenuView = 'main' | 'role' | 'opacity' | 'hp' | 'initiative';
+export type MenuView =
+  'main' | 'role' | 'opacity' | 'hp' | 'initiative' | 'arc';
 
 export type MenuEntry =
   | {
@@ -83,6 +92,19 @@ export interface SceneContextMenuHandlers {
   onFitView?: () => void;
   onEditGeometry?: () => void;
   onEditLabel?: () => void;
+  /** Vertex-действия: доступность считается из `vertexMenuState` (ops). */
+  onAddVertex?: (primitiveId: string, point: ScenePoint) => void;
+  onDeleteVertex?: (primitiveId: string, handleId: string) => void;
+  onSetArcFlags?: (
+    primitiveId: string,
+    contour: number,
+    segment: number,
+    flags: VertexPathArcFlags,
+  ) => void;
+  /** Выбранная ручка и мировая точка меню; инструмент — для гейта «Выбор». */
+  selectedHandleId?: string | null;
+  worldPoint?: ScenePoint | null;
+  tool?: SceneTool;
 }
 
 type Translate = (key: TranslationKey, vars?: TranslationVars) => string;
@@ -180,6 +202,14 @@ export function buildSceneMenuEntries({
           (entry) => entry.tokenId === singleToken.id,
         ) ?? null)
       : null;
+  const vertex =
+    target === 'selection'
+      ? vertexMenuState(scene, selection, {
+          tool: handlers.tool ?? 'select',
+          selectedHandleId: handlers.selectedHandleId ?? null,
+          worldPoint: handlers.worldPoint ?? null,
+        })
+      : null;
 
   return (() => {
     if (view === 'main') {
@@ -223,6 +253,9 @@ export function buildSceneMenuEntries({
     if (view === 'role') return buildRoleEntries();
     if (view === 'opacity') return buildOpacityEntries();
     if (view === 'hp') return buildHpEntries();
+    if (view === 'arc') {
+      return vertex ? buildVertexArcEntries({ vertex, t, handlers }) : [];
+    }
     return buildInitiativeEntries();
 
     // ─── Меню выделения ───────────────────────────────────────────────────
@@ -392,6 +425,11 @@ export function buildSceneMenuEntries({
             icon: Ruler,
             onSelect: handlers.onEditGeometry,
           });
+        }
+        if (vertex) {
+          // «Добавить/удалить вершину» и «Флаги дуги» — в отдельном модуле,
+          // чтобы модель меню оставалась в бюджете строк.
+          elementItems.push(...buildVertexMenuEntries({ vertex, t, handlers }));
         }
         if (handlers.onApplyRole) {
           elementItems.push({

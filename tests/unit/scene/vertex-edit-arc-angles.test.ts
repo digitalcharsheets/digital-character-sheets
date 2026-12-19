@@ -17,10 +17,12 @@ import {
   SCALE_NONUNIFORM,
 } from '@tests/support/scene-affine-fixtures';
 import {
+  arcOf,
   expectPointClose,
   expectStrictVertexScene,
   handleOf,
   primitiveOf,
+  worldPoint,
 } from '@tests/support/vertex-edit-shapes';
 
 /**
@@ -28,23 +30,6 @@ import {
  * (направление/closed/width), `matrix` v8, неподдерживаемые операции.
  * Дескриптор и центр/радиусы — в `vertex-edit-arc.test.ts`.
  */
-
-function arcOf(record: SceneRecord, id: string): SceneArcPrimitive {
-  const primitive = primitiveOf(record, id);
-  if (primitive.kind !== 'arc') throw new Error('expected arc');
-  return primitive;
-}
-
-function worldPoint(
-  angleDegrees: number,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-) {
-  const angle = (angleDegrees * Math.PI) / 180;
-  return { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) };
-}
 
 describe('концы дуги: углы, направление, нормализация', () => {
   function halfArc(): SceneArcPrimitive {

@@ -2,29 +2,24 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  makeEllipse,
-  makeLabel,
-  makePolygon,
-  makePolyline,
-  transformTarget,
-  type SceneRecord,
-} from '@/lib/scene';
+import { makeEllipse, makeLabel, type SceneRecord } from '@/lib/scene';
 
+import {
+  arcPrimitive,
+  pathPrimitive,
+  polygonPrimitive,
+  polylinePrimitive,
+} from '@tests/support/scene-affine-fixtures';
 import { TEST_SCENE_GRID } from '@tests/support/scene-fixtures';
 import {
   frameFor,
-  pathScene,
   pointerAt,
   renderTransformCanvas,
   rotationAbout,
-  scaleAbout,
   stubTransformCanvas,
 } from '@tests/support/scene-transform-canvas';
 import {
   A,
-  arc,
-  C,
   expectMatrix,
   primitiveOf,
   rect,
@@ -40,10 +35,10 @@ vi.mock('@/context/language-context', () => ({
  * ─── LANDMARK: SCENE CANVAS TRANSFORM RESIZE ──────────────────────────────
  * Масштаб ручками в канвасе: identity rect/ellipse/label идут прежним путём
  * (`resizePrimitiveInGrid`: снап 0.5, клэмп, `size` метки), трансформированная
- * фигура и кривые (polygon/polyline/arc/path) — в локальных осях
- * `M' = M ∘ S_local` с закреплённым противоположным углом; метка с матрицей
- * масштабируется равномерно вокруг мирового центра. Группа — в соседнем
- * `scene-editor-canvas-transform-resize-group`.
+ * фигура — в локальных осях `M' = M ∘ S_local` с закреплённым противоположным
+ * углом; метка с матрицей масштабируется равномерно вокруг мирового центра.
+ * У polygon/polyline/arc/path ручек масштаба нет — их заменяют ручки вершин.
+ * Группа — в соседнем `scene-editor-canvas-transform-resize-group`.
  */
 
 beforeEach(() => {
@@ -170,105 +165,70 @@ describe('SceneCanvas: resize в локальных осях (M′ = M ∘ S_loc
     expect(next).toMatchObject({ x: 2, y: 2, w: 4, h: 4 });
   });
 
-  it('polygon: identity-полигон получает matrix, вершины не меняются', () => {
-    const points = [
-      { x: 2, y: 2 },
-      { x: 6, y: 2 },
-      { x: 4, y: 5 },
+  it('polygon/polyline/arc/path: ручки вершин вместо resize-ручек трансформации', () => {
+    // У vertex-видов resize/rotate-ручек нет: их заменяют ручки вершин
+    // (полигон с дыркой — 8, ломаная — 2, path с C — 3 якоря + 2 контроля,
+    // дуга — центр, rx/ry и два конца). Числовой масштаб остаётся в
+    // инспекторе, а математика локальных осей покрыта `scene-transform-ops`.
+    const cases = [
+      {
+        label: 'polygon',
+        primitive: polygonPrimitive({ id: A }),
+        handles: 8,
+        guides: 0,
+      },
+      {
+        label: 'polyline',
+        primitive: polylinePrimitive({ id: A }),
+        handles: 2,
+        guides: 0,
+      },
+      {
+        label: 'path',
+        primitive: pathPrimitive({ id: A }),
+        handles: 5,
+        guides: 2,
+      },
+      {
+        label: 'arc',
+        primitive: arcPrimitive({ id: A }),
+        handles: 5,
+        guides: 4,
+      },
     ];
-    const polygon = { ...makePolygon(points, 'floor'), id: A };
-    const scene = sceneWith(polygon);
-    const { onChange } = renderTransformCanvas(scene, {
-      selection: select(A),
-    });
-    const frame = frameFor(scene, select(A));
-    const start = frame.corners.se;
-    expect(start).toEqual({ x: 6, y: 5 });
-    pointerAt('down', start.x, start.y);
-    pointerAt('move', 10, 5);
-    pointerAt('up', 10, 5);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const next = primitiveOf(onChange.mock.calls[0][0] as SceneRecord, A);
-    // S_local вокруг nw (2, 2): sx=2, sy=1 → matrix = [2,0,0,1,-2,0].
-    expectMatrix(next.matrix, [2, 0, 0, 1, -2, 0]);
-    expect(next).toMatchObject({ kind: 'polygon', points });
-  });
-
-  it('polyline: локальные оси, противоположный угол остаётся на месте', () => {
-    const points = [
-      { x: 2, y: 2 },
-      { x: 6, y: 4 },
-    ];
-    const polyline = { ...makePolyline(points, 'wall'), id: A };
-    const scene = sceneWith(polyline);
-    const { onChange } = renderTransformCanvas(scene, {
-      selection: select(A),
-    });
-    const frame = frameFor(scene, select(A));
-    const start = frame.corners.nw;
-    expect(start).toEqual({ x: 2, y: 2 });
-    pointerAt('down', start.x, start.y);
-    pointerAt('move', 0, 2);
-    pointerAt('up', 0, 2);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const next = primitiveOf(onChange.mock.calls[0][0] as SceneRecord, A);
-    // S_local вокруг se (6, 4): sx=1.5, sy=1 → matrix = [1.5,0,0,1,-3,0].
-    expectMatrix(next.matrix, [1.5, 0, 0, 1, -3, 0]);
-    expect(next).toMatchObject({ kind: 'polyline', points });
-  });
-
-  it('arc: дуга масштабируется в локальных осях, параметры дуги прежние', () => {
-    const scene = sceneWith(arc(A, 7, 7, 2, 2, 0, 180));
-    const { onChange } = renderTransformCanvas(scene, {
-      selection: select(A),
-    });
-    const frame = frameFor(scene, select(A));
-    const start = frame.corners.se;
-    expect(start).toEqual({ x: 9, y: 9 });
-    pointerAt('down', start.x, start.y);
-    pointerAt('move', 11, 10);
-    pointerAt('up', 11, 10);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const next = primitiveOf(onChange.mock.calls[0][0] as SceneRecord, A);
-    // S_local вокруг nw (5, 7): sx=sy=1.5 → [1.5,0,0,1.5,-2.5,-3.5].
-    expectMatrix(next.matrix, [1.5, 0, 0, 1.5, -2.5, -3.5]);
-    expect(next).toMatchObject({
-      kind: 'arc',
-      cx: 7,
-      cy: 7,
-      rx: 2,
-      ry: 2,
-      start: 0,
-      end: 180,
-      width: 0.24,
-    });
-  });
-
-  it('path: контуры прежние, matrix — локальный масштаб вокруг противоположного угла', () => {
-    const scene = pathScene();
-    const { onChange } = renderTransformCanvas(scene, {
-      selection: select(C),
-    });
-    const frame = frameFor(scene, select(C));
-    const start = frame.corners.se;
-    pointerAt('down', start.x, start.y);
-    pointerAt('move', start.x + 2, start.y + 1);
-    pointerAt('up', start.x + 2, start.y + 1);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const next = primitiveOf(onChange.mock.calls[0][0] as SceneRecord, C);
-    const original = primitiveOf(scene, C);
-    // Оракул: worldPoint = start + (2, 1); identity ⇒ localPoint = worldPoint.
-    const target = transformTarget(scene, select(C));
-    if (!target || target.kind !== 'single') throw new Error('single expected');
-    const local = target.localBounds;
-    const anchor = { x: local.x, y: local.y };
-    const dragged = { x: local.x + local.w, y: local.y + local.h };
-    const sx = (start.x + 2 - anchor.x) / (dragged.x - anchor.x);
-    const sy = (start.y + 1 - anchor.y) / (dragged.y - anchor.y);
-    expectMatrix(next.matrix, scaleAbout(anchor, sx, sy));
-    if (next.kind !== 'path' || original.kind !== 'path')
-      throw new Error('path');
-    expect(next.contours).toEqual(original.contours);
+    for (const item of cases) {
+      renderTransformCanvas(sceneWith(item.primitive), {
+        selection: select(A),
+      });
+      expect(
+        screen.queryAllByTestId('scene-resize-handle'),
+        item.label,
+      ).toHaveLength(0);
+      expect(
+        screen.queryAllByTestId('scene-rotate-handle'),
+        item.label,
+      ).toHaveLength(0);
+      expect(
+        screen.queryAllByTestId('scene-transform-frame'),
+        item.label,
+      ).toHaveLength(0);
+      expect(
+        screen.getAllByTestId('scene-vertex-handle'),
+        item.label,
+      ).toHaveLength(item.handles);
+      if (item.guides > 0) {
+        expect(
+          screen.getByTestId('scene-vertex-guides').querySelectorAll('line'),
+          item.label,
+        ).toHaveLength(item.guides);
+      } else {
+        expect(
+          screen.queryByTestId('scene-vertex-guides'),
+          item.label,
+        ).toBeNull();
+      }
+      cleanup();
+    }
   });
 
   it('label с матрицей: равномерный масштаб вокруг мирового центра', () => {

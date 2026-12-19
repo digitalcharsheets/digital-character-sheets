@@ -3,12 +3,18 @@ import { expect } from 'vitest';
 import {
   parseScenePatch,
   parseSceneValue,
+  type SceneArcPrimitive,
+  type SceneMatrix,
+  type ScenePathPrimitive,
+  type ScenePathSegment,
   type ScenePoint,
   type ScenePrimitive,
   type SceneRecord,
   type VertexHandle,
   type VertexHandleSet,
 } from '@/lib/scene';
+
+import { pathPrimitive } from '@tests/support/scene-knife-curves';
 
 /**
  * ─── LANDMARK: VERTEX EDIT TEST SHAPES ────────────────────────────────────
@@ -56,4 +62,48 @@ export function primitiveOf(record: SceneRecord, id: string): ScenePrimitive {
   const found = record.primitives.find((item) => item.id === id);
   if (!found) throw new Error(`primitive ${id} not found`);
   return found;
+}
+
+/** `path`-примитив сцены по id; отсутствие/другой вид — ошибка теста. */
+export function pathOf(record: SceneRecord, id: string): ScenePathPrimitive {
+  const primitive = primitiveOf(record, id);
+  if (primitive.kind !== 'path') throw new Error('expected path');
+  return primitive;
+}
+
+/** Открытый/замкнутый `path` из одного контура для тестов добавления. */
+export function openPath(
+  id: string,
+  start: ScenePoint,
+  segments: ScenePathSegment[],
+  closed = false,
+): ScenePathPrimitive {
+  return pathPrimitive(id, [{ closed, start, segments }], { role: 'water' });
+}
+
+/** `arc`-примитив сцены по id; отсутствие/другой вид — ошибка теста. */
+export function arcOf(record: SceneRecord, id: string): SceneArcPrimitive {
+  const primitive = primitiveOf(record, id);
+  if (primitive.kind !== 'arc') throw new Error('expected arc');
+  return primitive;
+}
+
+/** Точка на эллипсе дуги по углу в градусах (локальные координаты). */
+export function worldPoint(
+  angleDegrees: number,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+): ScenePoint {
+  const angle = (angleDegrees * Math.PI) / 180;
+  return { x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) };
+}
+
+/** Точка локальной системы, переведённая в мир матрицей v8. */
+export function matrixWorld(
+  matrix: SceneMatrix,
+): (x: number, y: number) => ScenePoint {
+  const [a, b, c, d, e, f] = matrix;
+  return (x, y) => ({ x: a * x + c * y + e, y: b * x + d * y + f });
 }

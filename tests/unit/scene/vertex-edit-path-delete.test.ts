@@ -20,6 +20,8 @@ import {
 } from '@tests/support/scene-knife-curves';
 import {
   expectStrictVertexScene,
+  openPath,
+  pathOf,
   primitiveOf,
 } from '@tests/support/vertex-edit-shapes';
 
@@ -28,21 +30,6 @@ import {
  * осознанная деградация), удаление пары `c1/c2`, минимумы контуров,
  * замкнутое явное/неявное замыкание, off-grid и `matrix`.
  */
-
-function pathOf(record: SceneRecord, id: string): ScenePathPrimitive {
-  const primitive = primitiveOf(record, id);
-  if (primitive.kind !== 'path') throw new Error('expected path');
-  return primitive;
-}
-
-function openPath(
-  id: string,
-  start: { x: number; y: number },
-  segments: ScenePathSegment[],
-  closed = false,
-): ScenePathPrimitive {
-  return pathPrimitive(id, [{ closed, start, segments }], { role: 'water' });
-}
 
 describe('удаление якоря: соседи соединяются прямой L, минимумы', () => {
   it('открытый L-контур: удаление начала, середины и конца', () => {

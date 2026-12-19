@@ -1,10 +1,14 @@
 /** Состояние редактора сцены, общее для панелей и канваса. */
 
 import type {
+  OcclusionMode,
   ResizeCorner,
+  SceneFitMode,
   ScenePoint,
+  ScenePortal,
   ScenePrimitiveRole,
   SceneRecord,
+  SceneRenderModel,
   SceneSelection,
   TransformFrame,
   TransformTarget,
@@ -34,6 +38,9 @@ export const SCENE_ROLES: ScenePrimitiveRole[] = [
 ];
 
 export type { SceneSelection } from '@/lib/scene';
+
+/** Вкладки правой панели редактора: свойства, слои, сцена, ходы. */
+export type ScenePanelTab = 'properties' | 'layers' | 'scene' | 'initiative';
 
 /**
  * Масштаб и панорама канваса редактора; запоминаются на сцену в сессии и
@@ -120,3 +127,71 @@ export type SceneDragState =
       panX: number;
       panY: number;
     };
+
+/** Пропсы канваса сцены: редактор, просмотрщик и run-режим. */
+export interface SceneCanvasProps {
+  scene: SceneRecord;
+  /** Инструмент редактора; в run-режиме не используется. */
+  tool?: SceneTool;
+  /** Роль поверхности для рисования; в run-режиме не используется. */
+  role?: ScenePrimitiveRole;
+  selection: SceneSelection;
+  view: SceneView;
+  readOnly?: boolean;
+  /**
+   * Режим ведения: геометрия и примитивы заблокированы, интерактивны только
+   * токены и переходы. Не путать с `readOnly` — тот выключает всё.
+   */
+  runMode?: boolean;
+  /** run-режим: id сцены → название для подписей переходов. */
+  portalTargetNames?: Record<string, string>;
+  /** run-режим: клик по маркеру перехода. */
+  onPortalActivate?: (portal: ScenePortal) => void;
+  /**
+   * Разрешить зум колесом в read-only просмотре. Превью в карточке и макет
+   * экрана колесо не перехватывают, а полноэкранный просмотрщик — да: там
+   * это единственный способ приблизить карту без кнопок.
+   */
+  wheelZoom?: boolean;
+  /** Read-only просмотр: панорама левой кнопкой или пальцем с любой точки. */
+  panOnDrag?: boolean;
+  /**
+   * Режим кадра карты: `grid` (дефолт) — полная сетка редактора; `content` —
+   * авто-кадр по занятому месту (передаёт только read-only просмотрщик).
+   * В run-режиме игнорируется: GM-RUN остаётся на полной сетке.
+   */
+  fit?: SceneFitMode;
+  onChange: (scene: SceneRecord) => void;
+  onSelect: (selection: SceneSelection) => void;
+  onViewChange: (view: SceneView) => void;
+  /** memberId → цвет профиля (PC-токены в редакторе). */
+  memberColors?: Record<string, string>;
+  /** Режим перекрытий устройства; без пропа читается общий localStorage. */
+  occlusionMode?: OcclusionMode;
+  /**
+   * Готовая render-модель для read-only просмотра (allowlist-вид с цветом PC
+   * и HP-кольцами). В редакторе игнорируется: там карта строится из записи и
+   * локального превью жеста.
+   */
+  renderModel?: SceneRenderModel;
+  /** Действия выделения из контроллера редактора (для контекстного меню). */
+  onDuplicateSelection?: () => void;
+  onDeleteSelection?: () => void;
+  onGroupSelection?: () => void;
+  onUngroupSelection?: () => void;
+  onMoveSelectionLayer?: (direction: 'forward' | 'backward') => void;
+  onApplySelectionRole?: (role: ScenePrimitiveRole) => void;
+  onOpenPanel?: (tab: ScenePanelTab, focusSelector?: string) => void;
+  onClearSelection?: () => void;
+  onFitView?: () => void;
+  /** Новые метки: размер текста и прозрачность из второй строки тулбара. */
+  labelSize?: number;
+  labelOpacity?: number;
+  /** Новые токены: вид и размер из второй строки тулбара. */
+  tokenKind?: 'pc' | 'npc' | 'enemy';
+  tokenSize?: 1 | 2 | 3;
+  /** Новые кривые: замкнут ли контур (вторая строка тулбара). */
+  curveClosed?: boolean;
+  /** Нож: разрез по отрезку в сырых мировых координатах. */
+  onKnife?: (a: ScenePoint, b: ScenePoint) => void;
+}

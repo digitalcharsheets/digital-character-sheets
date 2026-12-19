@@ -41,7 +41,8 @@ export function useSceneShortcuts({
   mutate: (next: SceneRecord) => void;
   deleteSelection: () => void;
   copySelection: () => void;
-  pasteClipboard: () => void;
+  /** Вставка асинхронна: системный буфер читается через Clipboard API. */
+  pasteClipboard: () => void | Promise<void>;
   duplicateSelection: () => void;
   selectAll: () => void;
   groupSelection: () => void;
@@ -172,7 +173,7 @@ export function useSceneShortcuts({
       }
       if (modifier && event.code === 'KeyV') {
         event.preventDefault();
-        pasteClipboard();
+        void pasteClipboard();
       }
       if (modifier && event.code === 'KeyD') {
         event.preventDefault();

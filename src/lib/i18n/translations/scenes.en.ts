@@ -255,6 +255,28 @@ export const enScenes = {
     'Enter valid angles and positive scale percentages.',
   'scenes.transformOutOfBounds':
     'The result would leave the canvas or exceed the transform limits. Nothing was changed.',
+  // Vertex editing: polygon/polyline/path/arc handles, hints, menu and a11y.
+  'scenes.vertexHint':
+    'Vertex handles: drag to move · double-click an edge adds a vertex · Delete removes the selected handle · arrows nudge (Shift — larger step) · Esc clears',
+  'scenes.arcHint':
+    'Arc handles: drag the center, radii or endpoints · arrows nudge (Shift — larger step) · Esc clears the selection',
+  'scenes.vertexSelectedHint':
+    '{handle} selected: arrows nudge, Delete removes, Esc clears',
+  'scenes.arcSelectedHint': '{handle} selected: arrows nudge, Esc clears',
+  'scenes.vertexHandlesLabel': 'Shape handles',
+  'scenes.vertexHandleVertex': 'Vertex {index}',
+  'scenes.vertexHandleHoleVertex': 'Hole {hole}, vertex {index}',
+  'scenes.vertexHandleAnchor': 'Anchor {index}',
+  'scenes.vertexHandleControl': 'Control point {control} of segment {segment}',
+  'scenes.vertexHandleArcCenter': 'Arc center',
+  'scenes.vertexHandleArcRadius': 'Arc radius {axis}',
+  'scenes.vertexHandleArcStart': 'Arc start',
+  'scenes.vertexHandleArcEnd': 'Arc end',
+  'scenes.addVertex': 'Add vertex',
+  'scenes.deleteVertex': 'Delete vertex',
+  'scenes.arcFlags': 'Arc flags',
+  'scenes.arcLargeArcSegment': 'Segment {index}: large arc',
+  'scenes.arcSweepSegment': 'Segment {index}: sweep',
   'scenes.tokenLabel': 'Label',
   'scenes.tokenKind': 'Kind',
   'scenes.kindPc': 'Player',

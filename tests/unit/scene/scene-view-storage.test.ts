@@ -13,6 +13,11 @@ import {
   writeStoredSceneView,
 } from '@/components/scene/scene-view-storage';
 
+import {
+  memoryStorage,
+  throwingStorage,
+} from '@tests/support/local-storage-stub';
+
 /**
  * Камера редактора в localStorage: тесты не зависят от браузерного
  * окружения — хранилище подменяется in-memory объектом, как у черновика
@@ -27,27 +32,6 @@ const OTHER_SCENE = 'sc_BBBBBBBBBB';
 
 function keyOf(partyId: string, sceneId: string): string {
   return `dcs:scene-view:${partyId}:${sceneId}`;
-}
-
-function memoryStorage() {
-  const values = new Map<string, string>();
-  return {
-    values,
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-  };
-}
-
-function throwingStorage() {
-  const fail = (): never => {
-    throw new Error('storage unavailable');
-  };
-  return { getItem: fail, setItem: fail, removeItem: fail };
 }
 
 describe('камера сцены в localStorage', () => {

@@ -20,8 +20,12 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneGridPreset,
+  type SceneInitiative,
   type ScenePortal,
+  type ScenePrimitive,
   type SceneRecord,
+  type SceneTexture,
+  type SceneToken,
 } from '@/lib/scene';
 
 /**
@@ -113,6 +117,22 @@ export interface SceneCreateInput {
   name: string;
   grid?: SceneGrid;
   background?: SceneBackground;
+  /** Фактура новой сцены (пресет/шаблон); без поля сервер ставит `off`. */
+  texture?: SceneTexture;
+}
+
+/**
+ * Содержимое новой/скопированной сцены для `PATCH`: шаблон или дубликат
+ * создаются двумя шагами (`POST` с настройками → `PATCH` с фигурами и
+ * токенами), потому что `POST /scenes` принимает только имя/сетку/фон/
+ * фактуру. Порталы сюда не входят: дубликат их не переносит, а шаблон их не
+ * хранит.
+ */
+export interface SceneContentPatch {
+  primitives?: ScenePrimitive[];
+  tokens?: SceneToken[];
+  initiative?: SceneInitiative;
+  visibleToPlayers?: boolean;
 }
 
 // ─── ЗАПРОСЫ ──────────────────────────────────────────────────────────────
@@ -294,6 +314,44 @@ export async function createSceneForLayoutRequest(
   return body.scene;
 }
 
+/**
+ * Один `PATCH` сцены с `If-Match` по ревизии: общий транспорт для содержимого,
+ * сетки/фона и переходов. Ответ без сцены — ошибка сервера, а не пустой объект.
+ */
+async function patchSceneRequest(
+  partyId: string,
+  sceneId: string,
+  sceneRev: number,
+  patch: object,
+): Promise<SceneRecord> {
+  const body = await send<{ scene?: SceneRecord }>(
+    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}`),
+    { method: 'PATCH', body: JSON.stringify(patch) },
+    sceneRev,
+  );
+  if (!body.scene) {
+    throw new LayoutRequestError(
+      500,
+      'invalid_response',
+      'Scene update returned no scene.',
+    );
+  }
+  return body.scene;
+}
+
+/**
+ * Записать содержимое только что созданной сцены (фигуры, токены, инициативу)
+ * с `If-Match` по её ревизии. Возвращает сохранённую сцену.
+ */
+export function patchSceneContentRequest(
+  partyId: string,
+  sceneId: string,
+  sceneRev: number,
+  patch: SceneContentPatch,
+): Promise<SceneRecord> {
+  return patchSceneRequest(partyId, sceneId, sceneRev, patch);
+}
+
 export function placeSceneRequest(
   partyId: string,
   scenesRev: number,
@@ -312,25 +370,13 @@ export function placeSceneRequest(
  * преобразования под локацию. `PATCH` сцены двигает `scenesRev`, поэтому
  * после него список перечитывается до расстановки.
  */
-export async function patchSceneAppearanceRequest(
+export function patchSceneAppearanceRequest(
   partyId: string,
   sceneId: string,
   sceneRev: number,
   patch: { grid: SceneGrid; background: SceneBackground },
 ): Promise<SceneRecord> {
-  const body = await send<{ scene?: SceneRecord }>(
-    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}`),
-    { method: 'PATCH', body: JSON.stringify(patch) },
-    sceneRev,
-  );
-  if (!body.scene) {
-    throw new LayoutRequestError(
-      500,
-      'invalid_response',
-      'Scene update returned no scene.',
-    );
-  }
-  return body.scene;
+  return patchSceneRequest(partyId, sceneId, sceneRev, patch);
 }
 
 /**
@@ -338,25 +384,13 @@ export async function patchSceneAppearanceRequest(
  * `portals` (пустой массив — явная очистка) и `If-Match` по ревизии сцены.
  * `PATCH` двигает `scenesRev`, поэтому вызывающий перечитывает список.
  */
-export async function patchScenePortalsRequest(
+export function patchScenePortalsRequest(
   partyId: string,
   sceneId: string,
   sceneRev: number,
   portals: ScenePortal[],
 ): Promise<SceneRecord> {
-  const body = await send<{ scene?: SceneRecord }>(
-    layoutUrl(partyId, `/scenes/${encodeURIComponent(sceneId)}`),
-    { method: 'PATCH', body: JSON.stringify({ portals }) },
-    sceneRev,
-  );
-  if (!body.scene) {
-    throw new LayoutRequestError(
-      500,
-      'invalid_response',
-      'Scene update returned no scene.',
-    );
-  }
-  return body.scene;
+  return patchSceneRequest(partyId, sceneId, sceneRev, { portals });
 }
 
 // ─── ЧИСТЫЕ ПОМОЩНИКИ РАСКЛАДКИ ───────────────────────────────────────────

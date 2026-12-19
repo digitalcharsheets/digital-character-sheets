@@ -306,7 +306,7 @@ describe('drag по участнику и ручки масштаба', () => {
     expect(moved[C_ID]).toBe(12);
   });
 
-  it('рамка и ручки есть у одиночной фигуры и полной группы; у одиночного участника — нет', () => {
+  it('рамка и ручки есть у rect и полной группы; у кривой — ручки вершин; у одиночного участника — нет', () => {
     const base = groupedScene();
     const path = makePath(
       TEST_SCENE_GRID,
@@ -318,8 +318,7 @@ describe('drag по участнику и ручки масштаба', () => {
     );
     const withPath = addPrimitive(base, path);
 
-    // Полная группа: мировой AABB 2…8 × 2…4, 4 угла и ручка поворота над
-    // верхней стороной; прежней primitive-selection нет — её заменяет рамка.
+    // Полная группа: мировой AABB, 4 угла и поворот; рамка вместо selection.
     renderCanvas(base, {
       selection: { kind: 'primitive', ids: [A_ID, B_ID] },
     });
@@ -331,8 +330,7 @@ describe('drag по участнику и ручки масштаба', () => {
     expect(screen.getAllByTestId('scene-rotate-handle')).toHaveLength(1);
     expect(screen.queryAllByTestId('primitive-selection')).toHaveLength(0);
 
-    // Одиночная фигура вне группы (в т.ч. кривая) получает ориентированную
-    // рамку и ручки.
+    // Одиночная фигура вне группы (rect) получает ориентированную рамку.
     cleanup();
     renderCanvas(withPath, {
       selection: { kind: 'primitive', ids: [C_ID] },
@@ -340,15 +338,18 @@ describe('drag по участнику и ручки масштаба', () => {
     expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
     expect(screen.queryAllByTestId('primitive-selection')).toHaveLength(0);
 
+    // Кривая (polygon/polyline/path/arc) — только ручки вершин, без рамки.
     cleanup();
     renderCanvas(withPath, {
       selection: { kind: 'primitive', ids: [path.id] },
     });
-    expect(screen.getAllByTestId('scene-resize-handle')).toHaveLength(4);
-    expect(screen.getAllByTestId('scene-rotate-handle')).toHaveLength(1);
+    expect(screen.queryAllByTestId('scene-resize-handle')).toHaveLength(0);
+    expect(screen.queryAllByTestId('scene-transform-frame')).toHaveLength(0);
+    // makePath из двух точек — кубика C: 2 якоря + 2 контрольные точки.
+    expect(screen.getAllByTestId('scene-vertex-handle')).toHaveLength(4);
+    expect(screen.getAllByTestId('primitive-selection')).toHaveLength(1);
 
-    // Одиночный участник группы (Ctrl+клик) ручек не получает: остаётся
-    // прежняя пунктирная рамка.
+    // Одиночный участник группы (Ctrl+клик) ручек не получает.
     cleanup();
     renderCanvas(base, {
       selection: { kind: 'primitive', ids: [A_ID] },

@@ -25,6 +25,7 @@ import {
   expectPointClose,
   expectStrictVertexScene,
   handleOf,
+  matrixWorld,
   primitiveOf,
 } from '@tests/support/vertex-edit-shapes';
 
@@ -230,11 +231,7 @@ describe('перетаскивание якорей и контрольных т
     const shape = affinePath({ matrix: ROTATE_30 });
     const source = sceneWith(shape);
     const set = describeVertexHandles(shape);
-    const [a, b, c, d, e, f] = ROTATE_30;
-    const world = (x: number, y: number) => ({
-      x: a * x + c * y + e,
-      y: b * x + d * y + f,
-    });
+    const world = matrixWorld(ROTATE_30);
     const anchor = handleOf(set, 'path:0:anchor:1');
     expect(anchor.local).toEqual(point(8, 6));
     expectPointClose(anchor.world, world(8, 6));

@@ -4,16 +4,22 @@ import type { ScenePortalTarget } from '@/components/scene/properties/portals-pa
 import { ScenePropertiesPanel } from '@/components/scene/properties/properties-panel';
 import { SceneSettingsPanel } from '@/components/scene/properties/scene-panel';
 import { SceneTurnsPanel } from '@/components/scene/properties/turns-panel';
-import type { SceneSelection } from '@/components/scene/scene-editor-types';
+import type {
+  ScenePanelTab,
+  SceneSelection,
+} from '@/components/scene/scene-editor-types';
+import { SceneLayersPanel } from '@/components/scene/scene-layers-panel';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
 import type { ScenePrimitiveRole, SceneRecord } from '@/lib/scene';
 
 /**
  * ─── LANDMARK: SCENE INSPECTOR ────────────────────────────────────────────
- * Обёртка правой панели редактора: выбирает вкладку (Properties / Scene /
- * Turns) и передаёт ей данные сцены и выбранного объекта. Сами панели живут
- * в `components/scene/properties/`, чтобы монолит не рос снова; состояние
- * выбора и запись остаются у оркестратора (`scene-editor.tsx`).
+ * Обёртка правой панели редактора: выбирает вкладку (Properties / Layers /
+ * Scene / Turns) и передаёт ей данные сцены и выбранного объекта. Сами панели
+ * живут в `components/scene/`, чтобы монолит не рос снова; состояние выбора
+ * и запись остаются у оркестратора (`scene-editor.tsx`). Вкладка «Слои» —
+ * плоский z-порядок с группами-блоками и токенами; выбор из неё идёт в то же
+ * `onSelectionChange`, что и у канваса.
  */
 export function SceneInspector({
   scene,
@@ -33,6 +39,12 @@ export function SceneInspector({
   onDuplicate,
   onApplyRole,
   onMoveLayer,
+  onSelectionChange,
+  onCopySelection,
+  onPasteSelection,
+  onExport,
+  onDuplicateScene,
+  onSaveTemplate,
   dirty,
   onSave,
   tab = 'properties',
@@ -40,7 +52,7 @@ export function SceneInspector({
   scene: SceneRecord;
   partyId: string;
   /** Какая вкладка панели видна в полноэкранном редакторе. */
-  tab?: 'properties' | 'scene' | 'initiative';
+  tab?: ScenePanelTab;
   selection: SceneSelection;
   readOnly: boolean;
   active: boolean;
@@ -58,6 +70,13 @@ export function SceneInspector({
   onDuplicate: () => void;
   onApplyRole: (role: ScenePrimitiveRole) => void;
   onMoveLayer: (direction: 'forward' | 'backward') => void;
+  /** Выбор строки в панели слоёв синхронизируется с канвасом. */
+  onSelectionChange: (selection: SceneSelection) => void;
+  onCopySelection: () => void;
+  onPasteSelection: () => void;
+  onExport: () => void;
+  onDuplicateScene: () => void;
+  onSaveTemplate: () => void;
   /** Черновик отличается от сохранённого: подсказка в инициативе. */
   dirty?: boolean;
   onSave?: () => void;
@@ -77,6 +96,20 @@ export function SceneInspector({
           onSceneChange={onSceneChange}
           onShowActive={onShowActive}
           onDeleteScene={onDeleteScene}
+          onExport={onExport}
+          onDuplicateScene={onDuplicateScene}
+          onSaveTemplate={onSaveTemplate}
+        />
+      ) : null}
+      {tab === 'layers' ? (
+        <SceneLayersPanel
+          scene={scene}
+          selection={selection}
+          readOnly={readOnly}
+          onSceneChange={onSceneChange}
+          onSelect={onSelectionChange}
+          onCopySelection={onCopySelection}
+          onPasteSelection={onPasteSelection}
         />
       ) : null}
       {tab === 'initiative' ? (

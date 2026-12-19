@@ -9,6 +9,7 @@ import {
 } from '@/components/scene/scene-draft-upgrade';
 import {
   SCENE_VIEW_DEFAULT,
+  type ScenePanelTab,
   type SceneSelection,
   type SceneTool,
   type SceneView,
@@ -20,6 +21,7 @@ import {
 } from '@/components/scene/scene-save-errors';
 import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
 import { useSceneCamera } from '@/components/scene/use-scene-camera';
+import { useSceneClipboard } from '@/components/scene/use-scene-clipboard';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
@@ -29,17 +31,12 @@ import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import {
   duplicatePrimitives,
   duplicateTokens,
-  insertPrimitives,
   primitiveIdsOf,
-  primitiveMoveBounds,
   removePrimitive,
   removeTokens,
   reorderPrimitives,
-  SCENE_SNAP,
   sceneWithinLimits,
   tokenIdsOf,
-  translatePrimitive,
-  type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
 } from '@/lib/scene';
@@ -75,9 +72,7 @@ export function useSceneEditorController({
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [panelTab, setPanelTab] = useState<
-    'properties' | 'scene' | 'initiative'
-  >('properties');
+  const [panelTab, setPanelTab] = useState<ScenePanelTab>('properties');
   const focusBeforeEditor = useRef<HTMLElement | null>(null);
   const focusSceneIdRef = useRef<string | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -104,7 +99,6 @@ export function useSceneEditorController({
   const toolOptions = useSceneToolOptions();
   const { views, restoreView, saveView, forgetView } = useSceneViews(partyId);
   const [selection, setSelection] = useState<SceneSelection>(null);
-  const clipboardRef = useRef<ScenePrimitive[]>([]);
   const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
     null,
   );
@@ -196,7 +190,7 @@ export function useSceneEditorController({
   } = saveController;
 
   const openPanel = useCallback(
-    (tab: 'properties' | 'scene' | 'initiative', focusSelector?: string) => {
+    (tab: ScenePanelTab, focusSelector?: string) => {
       setPanelTab(tab);
       if (isTabletScreen) setPanelOpen(true);
       window.setTimeout(() => {
@@ -544,57 +538,16 @@ export function useSceneEditorController({
     [mutate, scene, selection],
   );
 
-  const selectedPrimitives = useCallback((): ScenePrimitive[] => {
-    if (!scene) return [];
-    const ids = new Set(primitiveIdsOf(selection));
-    return scene.primitives.filter((primitive) => ids.has(primitive.id));
-  }, [scene, selection]);
-
-  const copySelection = useCallback(() => {
-    clipboardRef.current = structuredClone(selectedPrimitives());
-  }, [selectedPrimitives]);
-
-  const pasteClipboard = useCallback(() => {
-    const current = sceneRef.current;
-    const clipboard = clipboardRef.current;
-    if (!current || clipboard.length === 0) return;
-    // Буфер живёт дольше сцены: копия из большой карты в маленькую не должна
-    // создавать примитивы за сеткой (сервер такой PATCH отвергнет). Сдвигаем
-    // группу внутрь сетки назначения с шагом 0.5, а не помещающийся контур
-    // отклоняем, чтобы не искажать геометрию.
-    const bounds = clipboard.map((primitive) => primitiveMoveBounds(primitive));
-    const left = Math.min(...bounds.map((item) => item.x));
-    const top = Math.min(...bounds.map((item) => item.y));
-    const right = Math.max(...bounds.map((item) => item.x + item.w));
-    const bottom = Math.max(...bounds.map((item) => item.y + item.h));
-    if (right - left > current.grid.cols || bottom - top > current.grid.rows) {
-      toast({ variant: 'destructive', title: t('scenes.actionLimit') });
-      return;
-    }
-    let dx = 0;
-    let dy = 0;
-    if (right > current.grid.cols) {
-      dx = Math.floor((current.grid.cols - right) / SCENE_SNAP) * SCENE_SNAP;
-    } else if (left < 0) {
-      dx = Math.ceil(-left / SCENE_SNAP) * SCENE_SNAP;
-    }
-    if (bottom > current.grid.rows) {
-      dy = Math.floor((current.grid.rows - bottom) / SCENE_SNAP) * SCENE_SNAP;
-    } else if (top < 0) {
-      dy = Math.ceil(-top / SCENE_SNAP) * SCENE_SNAP;
-    }
-    const shifted =
-      dx === 0 && dy === 0
-        ? clipboard
-        : clipboard.map((primitive) => translatePrimitive(primitive, dx, dy));
-    const { scene: next, ids } = insertPrimitives(current, shifted);
-    if (!sceneWithinLimits(next)) {
-      toast({ variant: 'destructive', title: t('scenes.actionLimit') });
-      return;
-    }
-    mutate(next);
-    setSelection({ kind: 'primitive', ids });
-  }, [mutate, t, toast]);
+  // Буфер обмена (системный JSON + in-memory запас) и «свой стол» — в
+  // отдельном хуке: контроллер только пробрасывает сцену/выделение/mutate.
+  const { copySelection, pasteClipboard } = useSceneClipboard({
+    partyId,
+    sceneRef,
+    selection,
+    readOnly,
+    mutate,
+    setSelection,
+  });
 
   const duplicateSelection = useCallback(() => {
     if (!scene || !selection) return;
@@ -766,7 +719,6 @@ export function useSceneEditorController({
     deleteSelection,
     applySelectionRole,
     moveSelectionLayer,
-    selectedPrimitives,
     copySelection,
     pasteClipboard,
     duplicateSelection,

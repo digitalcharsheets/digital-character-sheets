@@ -11,6 +11,13 @@ import {
 } from '@/components/scene/scene-toolbar';
 import type { SceneTokenKind, SceneTokenSize } from '@/lib/scene';
 
+import {
+  arcPrimitive,
+  polygonPrimitive,
+  rectPrimitive,
+} from '@tests/support/scene-affine-fixtures';
+import { A, sceneWith } from '@tests/support/transform-ops';
+
 vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({ language: 'en', t: (key: string) => key }),
 }));
@@ -329,6 +336,42 @@ describe('динамическая вторая строка', () => {
       fireEvent.click(screen.getByTestId(`scene-token-size-${suffix}`));
       expect(props.onTokenSizeChange).toHaveBeenLastCalledWith(size);
     }
+  });
+});
+
+describe('подсказка ручек вершин во второй строке', () => {
+  it('одиночный polygon/arc показывает vertexHint/arcHint; rect и без выделения — нет', () => {
+    const polygon = sceneWith(polygonPrimitive({ id: A, holes: [] }));
+    setup({
+      scene: polygon,
+      selection: { kind: 'primitive', ids: [A] },
+    });
+    expect(screen.getByTestId('scene-vertex-hint')).toHaveTextContent(
+      'scenes.vertexHint',
+    );
+    expect(screen.getByTestId('scene-toolbar-context')).toContainElement(
+      screen.getByTestId('scene-vertex-hint'),
+    );
+
+    cleanup();
+    setup({
+      scene: sceneWith(arcPrimitive({ id: A })),
+      selection: { kind: 'primitive', ids: [A] },
+    });
+    expect(screen.getByTestId('scene-vertex-hint')).toHaveTextContent(
+      'scenes.arcHint',
+    );
+
+    cleanup();
+    setup({
+      scene: sceneWith(rectPrimitive({ id: A })),
+      selection: { kind: 'primitive', ids: [A] },
+    });
+    expect(screen.queryByTestId('scene-vertex-hint')).toBeNull();
+
+    cleanup();
+    setup({ selection: null });
+    expect(screen.queryByTestId('scene-vertex-hint')).toBeNull();
   });
 });
 

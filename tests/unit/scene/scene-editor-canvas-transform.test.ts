@@ -108,12 +108,18 @@ describe('SceneCanvas: поворот', () => {
     expect(screen.queryByTestId('scene-transform-angle')).toBeNull();
   });
 
-  it('поворот arc: локальная дуга не меняется, матрица — вокруг центра AABB', () => {
-    const scene = sceneWith(arc(A, 7, 7, 2, 2, 0, 180));
+  it('поворот arc в группе: локальная дуга не меняется, матрица — вокруг центра группы', () => {
+    // Одиночная дуга получает ручки вершин, а не поворот; поворот дуги как
+    // участника полной группы остаётся доступен ручкой и проверяется здесь.
+    const groupId = 'grp_AAAAAAAAAA';
+    const scene = sceneWith(
+      { ...arc(A, 7, 7, 2, 2, 0, 180), groupId },
+      { ...rect(B, 2, 2, 2, 2), groupId },
+    );
     const { onChange } = renderTransformCanvas(scene, {
-      selection: select(A),
+      selection: select(A, B),
     });
-    const frame = frameFor(scene, select(A));
+    const frame = frameFor(scene, select(A, B));
     const start = frame.rotateHandle;
     const target = orbit(frame.center, start, 90);
     pointerAt('down', start.x, start.y);
@@ -131,16 +137,24 @@ describe('SceneCanvas: поворот', () => {
       end: 180,
       closed: false,
       width: 0.24,
+      groupId,
     });
     expectMatrix(next.matrix, rotationAbout(frame.center, 90));
   });
 
-  it('поворот path: контуры не меняются, появляется матрица', () => {
-    const scene = pathScene();
+  it('поворот path в группе: контуры не меняются, матрица — вокруг центра группы', () => {
+    const groupId = 'grp_AAAAAAAAAA';
+    const base = pathScene();
+    // Прямоугольник под кривой: центр группы (16, 6), поворот на 90°
+    // оставляет обе фигуры внутри холста 24×16.
+    const scene = sceneWith(
+      ...base.primitives.map((primitive) => ({ ...primitive, groupId })),
+      { ...rect(B, 14, 8, 2, 2), groupId },
+    );
     const { onChange } = renderTransformCanvas(scene, {
-      selection: select(C),
+      selection: select(C, B),
     });
-    const frame = frameFor(scene, select(C));
+    const frame = frameFor(scene, select(C, B));
     const start = frame.rotateHandle;
     const target = orbit(frame.center, start, 90);
     pointerAt('down', start.x, start.y);

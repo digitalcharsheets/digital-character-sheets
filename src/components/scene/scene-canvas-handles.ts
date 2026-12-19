@@ -3,6 +3,7 @@ import type {
   TransformHandle,
 } from '@/components/scene/scene-editor-types';
 import {
+  describeVertexHandles,
   transformFrame,
   transformTarget,
   type ResizeCorner,
@@ -87,9 +88,11 @@ export interface TransformOverlayState {
 /**
  * Состояние оверлея трансформации для канваса либо `null`, если ручек быть
  * не должно: инструмент не «Выбор», read-only/run, токен, смешанное или
- * множественное выделение, одиночный участник группы. Цель и рамка
- * считаются из переданной сцены, поэтому во время жеста оверлей идёт за
- * превью, а на старте жеста — от исходной сцены.
+ * множественное выделение, одиночный участник группы, а также одиночный
+ * `polygon`/`polyline`/`path`/`arc` — у них ручки вершин вместо рамки
+ * (числовой поворот/масштаб/наклон остаётся в инспекторе, перенос — телом).
+ * Цель и рамка считаются из переданной сцены, поэтому во время жеста оверлей
+ * идёт за превью, а на старте жеста — от исходной сцены.
  */
 export function transformOverlayFor(
   scene: SceneRecord,
@@ -101,6 +104,12 @@ export function transformOverlayFor(
   }
   const target = transformTarget(scene, selection);
   if (!target) return null;
+  if (
+    target.kind === 'single' &&
+    describeVertexHandles(target.primitive).editable
+  ) {
+    return null;
+  }
   return {
     target,
     frame: transformFrame(target),

@@ -261,6 +261,11 @@ export interface CanvasDoubleClickOptions {
   onSelect: (selection: SceneSelection) => void;
   setLabelEditing: (editing: LabelEditing | null) => void;
   setShapeEditing: (editing: ShapeEditing | null) => void;
+  /**
+   * Двойной клик по ребру/сегменту выделенной vertex-фигуры: вернуть `true`,
+   * если точка обработана (вершина добавлена или клик пришёлся на ручку).
+   */
+  onVertexAdd?: (point: ScenePoint) => boolean;
 }
 
 /**
@@ -282,6 +287,9 @@ export function handleCanvasDoubleClick(
   if (options.tool !== 'select') return;
   const point = options.pointFromEvent(event);
   if (!point) return;
+  // Ручки вершин: двойной клик по ребру добавляет вершину; клик по ручке
+  // поглощается, чтобы не пересоздавать выделение под ней.
+  if (options.onVertexAdd?.(point)) return;
   const primitive = primitiveAtPoint(options.scene, point, 0.2);
   if (!primitive) return;
   options.onSelect({ kind: 'primitive', ids: [primitive.id] });

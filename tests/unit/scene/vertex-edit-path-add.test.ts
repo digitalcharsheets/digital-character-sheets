@@ -23,6 +23,8 @@ import {
   expectPointClose,
   expectStrictVertexScene,
   handleOf,
+  openPath,
+  pathOf,
   primitiveOf,
 } from '@tests/support/vertex-edit-shapes';
 
@@ -31,21 +33,6 @@ import {
  * `A` (по углу), неявное замыкание, off-grid, `maxDistance` и `matrix`.
  * Удаление якорей и пары `c1/c2` — в `vertex-edit-path-delete.test.ts`.
  */
-
-function pathOf(record: SceneRecord, id: string): ScenePathPrimitive {
-  const primitive = primitiveOf(record, id);
-  if (primitive.kind !== 'path') throw new Error('expected path');
-  return primitive;
-}
-
-function openPath(
-  id: string,
-  start: { x: number; y: number },
-  segments: ScenePathSegment[],
-  closed = false,
-): ScenePathPrimitive {
-  return pathPrimitive(id, [{ closed, start, segments }], { role: 'water' });
-}
 
 describe('добавление якоря на L и неявное замыкание', () => {
   it('L: якорь встаёт в проекцию указателя off-grid, отрезок делится на два', () => {

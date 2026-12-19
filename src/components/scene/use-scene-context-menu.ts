@@ -37,6 +37,12 @@ import {
 export interface SceneMenuState {
   target: SceneContextMenuTarget;
   position: { x: number; y: number };
+  /**
+   * Мировая точка, по которой открыто меню (ПКМ/долгий тап). Нужна
+   * vertex-действиям: «Добавить вершину» проецирует её на ближайшее ребро.
+   * У кнопки `⋯` и Shift+F10 точки нет — меню берёт центр габаритов.
+   */
+  point: ScenePoint | null;
 }
 
 export interface SceneMenuTrigger {
@@ -133,7 +139,11 @@ export function useSceneContextMenu({
           }
         }
       }
-      setMenu({ target, position: { x: event.clientX, y: event.clientY } });
+      setMenu({
+        target,
+        position: { x: event.clientX, y: event.clientY },
+        point,
+      });
     },
     [getPointFromEvent, onSelect, readOnly, scene, selection, tool],
   );
@@ -149,6 +159,7 @@ export function useSceneContextMenu({
       setMenu({
         target: 'selection',
         position: { x: rect.right - 8, y: rect.bottom + 4 },
+        point: null,
       });
     },
     [menu],
@@ -216,6 +227,7 @@ export function useSceneContextMenu({
       setMenu({
         target: 'selection',
         position: { x: rect.left + anchor.left, y: rect.top + anchor.top },
+        point: null,
       });
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -242,11 +254,19 @@ export function useSceneContextMenu({
       const timer = window.setTimeout(() => {
         longPressRef.current = null;
         onLongPress();
-        setMenu({ target, position: { x: startX, y: startY } });
+        const point = getPointFromEvent({ clientX: startX, clientY: startY });
+        setMenu({ target, position: { x: startX, y: startY }, point });
       }, LONG_PRESS_MS);
       longPressRef.current = { timer, startX, startY };
     },
-    [cancelLongPress, onLongPress, readOnly, spacePressed, tool],
+    [
+      cancelLongPress,
+      getPointFromEvent,
+      onLongPress,
+      readOnly,
+      spacePressed,
+      tool,
+    ],
   );
 
   const longPressPending = useCallback(() => longPressRef.current !== null, []);

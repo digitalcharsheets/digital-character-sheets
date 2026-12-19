@@ -233,6 +233,8 @@ export function SceneShapeEditor({
 /**
  * Нижняя подсказка канваса. При активном полигоне/линии показывает явную
  * кнопку «Готово» (D11); Enter/двойной клик/замыкание продолжают работать.
+ * Для выбранной ручки вершины (`vertexHint`) строка показывает её название и
+ * доступные клавиши — общая подсказка живёт во второй строке тулбара.
  */
 export function SceneCanvasHint({
   readOnly,
@@ -241,6 +243,7 @@ export function SceneCanvasHint({
   tool,
   minPointsReached,
   onDone,
+  vertexHint,
 }: {
   readOnly: boolean;
   grid: SceneGrid;
@@ -248,25 +251,32 @@ export function SceneCanvasHint({
   tool: SceneTool;
   minPointsReached: boolean;
   onDone?: () => void;
+  vertexHint?: string | null;
 }) {
   const { t } = useTranslation();
   if (readOnly) return null;
   return (
     <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-end justify-between gap-2">
-      <p className="text-muted-foreground bg-card/85 max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1 text-[11px]">
-        {polygonActive
-          ? tool === 'curve'
-            ? t('scenes.curveHint')
-            : t('scenes.polygonHint')
-          : tool === 'marquee'
-            ? t('scenes.marqueeHint')
-            : tool === 'knife'
-              ? t('scenes.knifeHint')
-              : t('scenes.canvasHint', {
-                  size: grid.size,
-                  unit:
-                    grid.unit === 'ft' ? t('scenes.unitFt') : t('scenes.unitM'),
-                })}
+      <p
+        data-testid="scene-canvas-hint"
+        className="text-muted-foreground bg-card/85 max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1 text-[11px]"
+      >
+        {vertexHint ??
+          (polygonActive
+            ? tool === 'curve'
+              ? t('scenes.curveHint')
+              : t('scenes.polygonHint')
+            : tool === 'marquee'
+              ? t('scenes.marqueeHint')
+              : tool === 'knife'
+                ? t('scenes.knifeHint')
+                : t('scenes.canvasHint', {
+                    size: grid.size,
+                    unit:
+                      grid.unit === 'ft'
+                        ? t('scenes.unitFt')
+                        : t('scenes.unitM'),
+                  }))}
       </p>
       {polygonActive && onDone ? (
         <Button

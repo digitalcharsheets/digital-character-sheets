@@ -47,10 +47,9 @@ import {
 import { SceneContextMenu } from '@/components/scene/scene-context-menu';
 import { SceneContourOverlay } from '@/components/scene/scene-contour-overlay';
 import type {
+  SceneCanvasProps,
   SceneDragState,
   SceneSelection,
-  SceneTool,
-  SceneView,
 } from '@/components/scene/scene-editor-types';
 import {
   primitiveClickSelection,
@@ -64,15 +63,14 @@ import { SceneRunCanvas } from '@/components/scene/scene-run-canvas';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { sameSceneContent } from '@/components/scene/scene-token-drag';
 import { useTokenStackGesture } from '@/components/scene/scene-token-stack';
-import {
-  useOcclusionMode,
-  type OcclusionMode,
-} from '@/components/scene/use-occlusion-mode';
+import { SceneVertexOverlay } from '@/components/scene/scene-vertex-overlay';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useSceneContextMenu } from '@/components/scene/use-scene-context-menu';
 import {
   isContourTool,
   useSceneContourTool,
 } from '@/components/scene/use-scene-contour-tool';
+import { useSceneVertexEdit } from '@/components/scene/use-scene-vertex-edit';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import {
@@ -92,12 +90,8 @@ import {
   tokenIdsOf,
   toRenderModelFromRecord,
   updateLabelText,
-  type SceneFitMode,
   type ScenePoint,
-  type ScenePortal,
-  type ScenePrimitiveRole,
   type SceneRecord,
-  type SceneRenderModel,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -123,76 +117,6 @@ import { cn } from '@/lib/utils';
  * бы мимо курсора. Текст SVG не перехватывает указатель (см. `SceneSvg`),
  * поэтому подписи не выделяются при перетаскивании.
  */
-
-interface SceneCanvasProps {
-  scene: SceneRecord;
-  /** Инструмент редактора; в run-режиме не используется. */
-  tool?: SceneTool;
-  /** Роль поверхности для рисования; в run-режиме не используется. */
-  role?: ScenePrimitiveRole;
-  selection: SceneSelection;
-  view: SceneView;
-  readOnly?: boolean;
-  /**
-   * Режим ведения: геометрия и примитивы заблокированы, интерактивны только
-   * токены и переходы. Не путать с `readOnly` — тот выключает всё.
-   */
-  runMode?: boolean;
-  /** run-режим: id сцены → название для подписей переходов. */
-  portalTargetNames?: Record<string, string>;
-  /** run-режим: клик по маркеру перехода. */
-  onPortalActivate?: (portal: ScenePortal) => void;
-  /**
-   * Разрешить зум колесом в read-only просмотре. Превью в карточке и макет
-   * экрана колесо не перехватывают, а полноэкранный просмотрщик — да: там
-   * это единственный способ приблизить карту без кнопок.
-   */
-  wheelZoom?: boolean;
-  /** Read-only просмотр: панорама левой кнопкой или пальцем с любой точки. */
-  panOnDrag?: boolean;
-  /**
-   * Режим кадра карты: `grid` (дефолт) — полная сетка редактора; `content` —
-   * авто-кадр по занятому месту (передаёт только read-only просмотрщик).
-   * В run-режиме игнорируется: GM-RUN остаётся на полной сетке.
-   */
-  fit?: SceneFitMode;
-  onChange: (scene: SceneRecord) => void;
-  onSelect: (selection: SceneSelection) => void;
-  onViewChange: (view: SceneView) => void;
-  /** memberId → цвет профиля (PC-токены в редакторе). */
-  memberColors?: Record<string, string>;
-  /** Режим перекрытий устройства; без пропа читается общий localStorage. */
-  occlusionMode?: OcclusionMode;
-  /**
-   * Готовая render-модель для read-only просмотра (allowlist-вид с цветом PC
-   * и HP-кольцами). В редакторе игнорируется: там карта строится из записи и
-   * локального превью жеста.
-   */
-  renderModel?: SceneRenderModel;
-  /** Действия выделения из контроллера редактора (для контекстного меню). */
-  onDuplicateSelection?: () => void;
-  onDeleteSelection?: () => void;
-  onGroupSelection?: () => void;
-  onUngroupSelection?: () => void;
-  onMoveSelectionLayer?: (direction: 'forward' | 'backward') => void;
-  onApplySelectionRole?: (role: ScenePrimitiveRole) => void;
-  onOpenPanel?: (
-    tab: 'properties' | 'scene' | 'initiative',
-    focusSelector?: string,
-  ) => void;
-  onClearSelection?: () => void;
-  onFitView?: () => void;
-  /** Новые метки: размер текста и прозрачность из второй строки тулбара. */
-  labelSize?: number;
-  labelOpacity?: number;
-  /** Новые токены: вид и размер из второй строки тулбара. */
-  tokenKind?: 'pc' | 'npc' | 'enemy';
-  tokenSize?: 1 | 2 | 3;
-  /** Новые кривые: замкнут ли контур (вторая строка тулбара). */
-  curveClosed?: boolean;
-  /** Нож: разрез по отрезку в сырых мировых координатах. */
-  onKnife?: (a: ScenePoint, b: ScenePoint) => void;
-}
 
 function SceneEditCanvas({
   scene,
@@ -313,6 +237,18 @@ function SceneEditCanvas({
       setPreviewScene(null);
     },
   });
+  // Ручки вершин и их жесты: выбранная ручка, drag с превью, клавиатура и
+  // колбэки контекстного меню. Канвас только подключает хук.
+  const vertex = useSceneVertexEdit({
+    scene,
+    selection,
+    tool,
+    readOnly,
+    view,
+    getMetrics: metrics,
+    worldPoint: contextMenu.menu?.point ?? null,
+    onChange,
+  });
 
   // Колесо над картой зумит к курсору и не скроллит страницу. Нативный
   // слушатель с passive:false, потому что React вешает wheel пассивно.
@@ -405,6 +341,10 @@ function SceneEditCanvas({
     }
 
     if (tool === 'select') {
+      // Ручки вершин приоритетнее тела и ручек рамки (у vertex-видов рамки
+      // нет); клик мимо ручки снимает выбор ручки, но не выделение фигуры.
+      if (vertex.beginPointer(event, point)) return;
+      vertex.clearSelection();
       // Ручки рамки проверяются раньше фигур: они поверх карты, а поворот
       // приоритетнее углов; тач получает увеличенный допуск нажатия.
       if (gestureOverlay) {
@@ -529,6 +469,7 @@ function SceneEditCanvas({
     }
     const point = pointFromEvent(event);
     if (!point) return;
+    if (vertex.moveDrag(point)) return;
 
     if (contour.active) {
       contour.setHoverPoint(clampScenePoint(point, scene.grid));
@@ -553,6 +494,7 @@ function SceneEditCanvas({
     cancelled = false,
   ) => {
     contextMenu.cancelLongPress();
+    if (vertex.finishDrag(cancelled)) return;
     if (!drag) return;
     if (drag.kind === 'pan') {
       stack.cancelClick();
@@ -620,6 +562,7 @@ function SceneEditCanvas({
       onSelect,
       setLabelEditing,
       setShapeEditing,
+      onVertexAdd: vertex.addAtPoint,
     });
 
   const previewPolygon = contour.preview;
@@ -628,7 +571,7 @@ function SceneEditCanvas({
     ? scene.primitives.find((primitive) => primitive.id === shapeEditing.id)
     : null;
 
-  const rendered = previewScene ?? scene;
+  const rendered = vertex.preview ?? previewScene ?? scene;
   const shown = previewPolygon
     ? { ...rendered, primitives: [...rendered.primitives, previewPolygon] }
     : rendered;
@@ -783,6 +726,12 @@ function SceneEditCanvas({
               )
             }
           />
+          {vertex.overlayProps ? (
+            <SceneVertexOverlay
+              {...vertex.overlayProps}
+              positionOf={clientFromCell}
+            />
+          ) : null}
           {contour.active ? (
             <SceneContourOverlay
               points={contour.points}
@@ -846,6 +795,7 @@ function SceneEditCanvas({
         tool={tool}
         minPointsReached={contour.minPointsReached}
         onDone={contour.finish}
+        vertexHint={vertex.hint}
       />
       {contextMenu.menu ? (
         <SceneContextMenu
@@ -866,6 +816,7 @@ function SceneEditCanvas({
           onFitView={onFitView}
           onEditGeometry={openGeometryEditor}
           onEditLabel={openLabelEditor}
+          {...vertex.menuProps}
         />
       ) : null}
     </div>
