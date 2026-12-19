@@ -24,7 +24,7 @@ to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
 `src/lib/parties` is 45 files / 11 178 lines, `src/components/parties` 82
-files / 22 586 lines, and `src/app/api/parties` 40 route files / 62 handlers.
+files / 22 637 lines, and `src/app/api/parties` 40 route files / 62 handlers.
 Scene templates saved by the GM with **Save as template** live only in the
 browser's `localStorage` per table (`dcs:scene-templates:<partyId>`, at most 20)
 and are not party data; copy/paste memory also stays in the browser (D83).
@@ -112,6 +112,28 @@ and `deleteLocation` clean up the moved scene's portals and incoming portals in
 the same compensated transaction, and `updateLocation applyToScenes` preserves
 them (D60).
 
+**Token groups (v10, D84)** are stored only as the optional `token.groupId`
+(`grp_` + 10 Crockford, the primitive-group id space) in the scene document v10:
+there is no `groups[]` registry in `party.json` and no party-layout change. The
+scene parser enforces the format and homogeneity (the same `groupId` may not be
+shared by primitives and tokens; `400 invalid_payload`), while the service
+stores the scene as any other PATCH; a PATCH that adds, changes or removes a
+group is one ordinary scene write under the party lock. HP, initiative,
+`visible`/`showHp`, `manualVitals`, sheet links and PC-sheet uniqueness stay
+per-token and are still validated by the scene parser and the service. A token
+`groupId` never enters the display/player payload or the allowlist (the token
+mapping is field-by-field; a primitive `groupId` is forwarded as before), so
+the TV/player and the summaries are unchanged; the payload includes the scene
+`rev`, so a group edit changes `rev`/`ETag` like any other scene write, but no
+token `groupId` is sent. Templates strip token groups, while a scene
+duplicate and a clipboard paste remap them with new ids. The editor UI for
+grouping (stack click/Alt/Ctrl rules, Shift, marquee, Ctrl+G/Ctrl+Shift+G,
+menu/toolbar/inspector, shared clamp, mixed-selection refusal) lives in
+`src/components/scene/`; GM-RUN shows the group label but is read-only for
+grouping. The offline
+`data:upgrade` reaches v10 by the identity 9→10 step; the exact UI keys and
+visual baselines are in the SCENE_ADVANCED tracker journal §11.
+
 Client data for the scenes tab lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
 scene, preview, roster, create, order, delete, active scene, plus chapter,
@@ -167,10 +189,16 @@ PATCH was saved (its count is the number of saved portals). `scenes.doorLinksDes
 was reworded; `scenes.doorLinkComplete` and `scenes.doorLinksDoneComplete`
 are new — the dictionaries were 2 110 keys per locale at D82, and after D83
 they are **2 211** keys (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`: 579
-plus 83 in the `scenes-g5` split), pinned by `i18n-split-equivalence`. Known
-limit: an unlabelled manual portal placed exactly at the planned door point is
-indistinguishable from an automatic one and is completed with a reverse
-portal; labelled or otherwise placed manual portals are untouched.
+plus 83 in the `scenes-g5` split), pinned by `i18n-split-equivalence`. D84
+brings the dictionaries to **2 217** keys (EN
+`4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
+`70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`; `scenes.*`
+= 585 = 579 + 6 new keys `selectGroup`, `groupActions`, `tokenGroupLabel`,
+`tokenGroupHint`, `tokenGroupAria`, `groupMixedHint`; `scenes-g5` = 83) and
+rewords `scenes.runCanvasHint`. Known limit: an unlabelled manual portal
+placed exactly at the planned door point is indistinguishable from an automatic
+one and is completed with a reverse portal; labelled or otherwise placed
+manual portals are untouched.
 
 **Scenes-tab air status (D81).** The Scenes tab and the run/edit screens call
 the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirNamed`,
@@ -339,6 +367,24 @@ SCENE_TV tracker journal (§11).
   counted in the SCENE_ADVANCED tracker journal (§11). User templates live in
   `localStorage` per table (at most 20) and never enter `party.json`, the scene
   files, backups, portable export or the API.
+- Token groups (D84) are a scene-system feature: the model/ops live in
+  `src/lib/scene/` (`ops/token-group.ts`, `ops/group-membership.ts`,
+  `ops/selection.ts`), the server contract in the scene parser and OpenAPI, and
+  the click/stack/menu policy in `src/components/scene/`. Core tests are
+  `tests/unit/scene/scene-v10-token-groups`, `scene-token-groups*` (5 files),
+  `scene-v10-migration`, `tests/unit/api/parties-scenes-token-groups`,
+  `tests/unit/api/import-scenes-v58` and `tests/unit/data-upgrade-scenes-v10`.
+  The UI stage adds nine host unit files (`scene-token-group-selection`,
+  `-press`, `-panel`, `scene-editor-canvas-token-groups`, `-menu`,
+  `scene-editor-controller-token-groups`, `scene-toolbar-token-groups`,
+  `scene-token-groups-gm-run`, `scene-draft-restore`), six support files and
+  the desktop/tablet visual specs `scene-token-groups.spec.ts` /
+  `scene-token-groups.tablet.spec.ts` with five expected new baselines; the
+  draft tests were split for the 400-line limit and pass 98 tests. See
+  [testing.md](../testing.md) and the SCENE_ADVANCED tracker journal §11.
+  Nothing in `party.json`, the layout or the room rules changes: a token group
+  is one optional scene field, validated like a primitive group, and it never
+  reaches the TV/player payload.
 
 ## Known debt
 
@@ -347,12 +393,13 @@ SCENE_TV tracker journal (§11).
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Scene UI moved out: the table keeps only the thin
   [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view
-  (716/800) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-  panel switcher (144, four tabs); panels, the vertex overlay, layers, export,
-  templates, clipboard and the controller live in `src/components/scene/`.
+  (718/800) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+  panel switcher (152, four tabs); panels, the vertex overlay, layers, export,
+  templates, clipboard, token-group selection (`scene-token-group-selection.ts`,
+  140) and the controller live in `src/components/scene/`.
   The door-links control/dialog and the Scenes history/URL helpers stay in
   `components/parties/` because they belong to the location overview and the
-  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts` 495,
+  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts` 493,
   `scene-create-dialog.tsx` 305) stay there because they belong to the library
   create dialog; `layout-door-links.ts` is a pure helper in
   `src/lib/parties/`. User templates are browser-local per table
@@ -381,17 +428,29 @@ SCENE_TV tracker journal (§11).
   `texturePatterns.prefix` was removed), `scene-svg-texture.test.ts` 398/400,
   and the support fixture `tests/support/scene-texture.ts` (804) is outside
   the app budget (`systems:check` covers `src/` only). The D83 additions added
-  `use-scene-scene-actions.ts` 495/800, `scene-create-dialog.tsx` 305/800,
-  `layout-client.ts` 767/800 and `scene-inspector.tsx` 144/800, and moved
-  `scene-editor.tsx` to 716; `scene-canvas.tsx` is 839/911 and `ops/edit.ts`
-  1 156/1 176 (the only scene ratchets). `deadcode:check` is green at 3 906
-  exports (used 2 973, dead 4 — allowlisted `plugin-api`, export-only 704,
-  test-only 225/225): the three dead D83 exports (`SceneSceneActions`,
-  `SceneLayersController`, `arcStepsForProfile`) were removed and
-  `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims (225 used);
-  lowering the cap as the sims are wired or removed is debt. `dedupe:check`
-  is 118/2 199 (threshold 118/2 259) and `knip --include unlisted` exits 0.
-  The final release figures are in the SCENE_ADVANCED tracker journal (§11).
+  `use-scene-scene-actions.ts` 493/800, `scene-create-dialog.tsx` 305/800,
+  `layout-client.ts` 767/800 and `scene-inspector.tsx` 152/800, and moved
+  `scene-editor.tsx` to 718; `scene-canvas.tsx` is 843/911 and `ops/edit.ts`
+  1 166/1 176 (the only scene ratchets). D84 adds
+  `scene-token-group-selection.ts` 140/800 (UI) and `scene-draft-upgrade.ts`
+  193/800, and grows `properties-panel.tsx` to 793/800,
+  `scene-toolbar.tsx` to 779/800 and `scene-context-menu-model.ts` to
+  751/800. At the D83 close `deadcode:check` was
+  green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
+  export-only 704, test-only 225/225): the three dead D83 exports
+  (`SceneSceneActions`, `SceneLayersController`, `arcStepsForProfile`) were
+  removed and `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims
+  (225 used); lowering the cap as the sims are wired or removed is debt. D84
+  adds token-group ops (`ops/token-group.ts` 145, `group-membership.ts` 125,
+  `selection.ts` 379, `model/index.ts` 418, `validation/parse.ts` 761,
+  `upgrade.ts` 283, `openapi/scene.ts` 774) and the UI stage adds the
+  token-group client modules and wires the four new ops exports; the D84 core
+  pass reported test-only 229/225 and the final count/`TEST_ONLY_MAX` are in
+  §11. `dedupe:check` is 118/2 199 (threshold 118/2 259), `knip --include
+  unlisted` exits 0, `test:layout` passes 724 files at the UI stage and
+  `eol:check` passed on 2 518 tracked files at the D84 core commit (the UI
+  files were untracked when measured; the final count is in §11). The final
+  release figures are in the SCENE_ADVANCED tracker journal (§11).
 - The table screen has one data layer now: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
   primitive. The page is 328 lines and its sections live in

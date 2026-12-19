@@ -186,6 +186,36 @@ the shared label layout lighten dense maps and keep long labels readable
 (wrapped, shrunk in the diorama, truncated with the full text in the tooltip and
 accessible name) without changing the saved geometry.
 
+**Token groups (D84).** In the scene editor tokens can be grouped into a flat,
+homogeneous group that moves as one formation. A plain click on a single token
+selects its group; Ctrl/Cmd or Alt picks only that token; Shift toggles the
+group (Ctrl/Cmd+Shift — that token). In a stack, a plain click cycles single
+tokens, Alt+click steps to the next token alone (from the second when none of
+the stack is selected), Ctrl/Cmd+click picks the top token without cycling, and
+Shift+click toggles the top token's group (Ctrl/Cmd+Shift — only that token). A
+selected group or multi-selection is not narrowed by a click; a marquee over
+tokens expands to whole groups, and a stack or partial group can be selected
+through **Select group** in the context menu (right-click/`⋯`) or the
+inspector/token-panel group actions; the second toolbar row shows the group
+size or the mixed-selection hint. Dragging a selected group or pressing the
+arrow keys moves every member by the shared clamp (the formation stops at an
+edge instead of squashing; one gesture/step is one undo); a single selected
+token moves alone. Group/Ungroup buttons and Ctrl+G / Ctrl+Shift+G work for
+tokens; a mixed primitive+token selection disables grouping and shows the
+hint (Ctrl+G / Ctrl+Shift+G show it as a toast without changes). Token groups
+have no resize/rotate handles — only the move — and grouping never changes HP,
+initiative, visibility or sheet links; the GM run screen shows the group label
+but keeps those per token and is read-only for grouping. The TV and the players
+never see a token `groupId`: the display/player payload and render model omit
+it, so the TV/player screens are unchanged. The UI stage adds the keys
+`scenes.selectGroup`, `groupActions`, `tokenGroupLabel`, `tokenGroupHint`,
+`tokenGroupAria`, `groupMixedHint` and rewords `scenes.runCanvasHint`
+(dictionaries: 2 217 keys per locale, `scenes.*` 585 + `scenes-g5` 83); the
+visual specs `scene-token-groups.spec.ts` (desktop 4) and
+`scene-token-groups.tablet.spec.ts` (1) add five expected baselines and re-shoot
+the GM-RUN frames with the reworded hint; the exact list and final counts are
+in the SCENE_ADVANCED tracker journal §11.
+
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and
 primitives are read-only, while tokens are live — select/shift-select, drag with

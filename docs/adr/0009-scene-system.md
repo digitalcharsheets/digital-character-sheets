@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/19 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82; adaptive LOD and shared label layout R-14, vertex editing, layers, current-view SVG/PNG export, built-in and device-local templates, scene duplication and cross-table copy/paste D83)
+- **Status:** accepted, amended 2026-12-17/19 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82; adaptive LOD and shared label layout R-14, vertex editing, layers, current-view SVG/PNG export, built-in and device-local templates, scene duplication and cross-table copy/paste D83; scene v10 flat homogeneous token groups, portable 5.8, API 1.15.0 and data target 10 D84)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -965,6 +965,119 @@ either source, or the display contract leaks back into the table.
     manual z. R-11 `width` for rect/ellipse/polygon/closed arc remains a v11
     item; G2 token groups are a future scene v10 bump; G1/G6 are removed from `SCENE_ADVANCED`.
 
+25. **Token groups in scene v10 (amendment, D84).** This amendment implements
+    the selected G2 direction only: tokens can be grouped into **flat,
+    homogeneous** token groups, and no nested groups (G1, removed from
+    `SCENE_ADVANCED`) or R-11 `width` for rect/ellipse/polygon/closed arc
+    (still a later v11 item) are added. A token gets an optional `groupId`
+    (`grp_` + 10 Crockford characters, the same `SceneGroupId` as a primitive
+    group), and `SCENE_SCHEMA_VERSION` becomes **10**. There is no `groups[]`
+    registry, nesting or group object: membership is the field on each
+    participant. The same `groupId` may not be shared by primitives and
+    tokens — the strict scene parse and the merged PATCH scene answer `400
+    invalid_payload` with `groupId cannot be shared by primitives and tokens`;
+    an invalid token group id is `400` `token.groupId is invalid`. A singleton
+    token group is syntactically valid (ops clean it); the 300/64/600 limits
+    are unchanged, and `matrix`/`texture` stay forbidden on tokens. The
+    reader upgrades v9 through `upgradeSceneV9` (identity v9→v10; a v9 record
+    carrying `token.groupId` is rejected, because the field did not exist in
+    v9), v8→v10, v7→v10, v6→v10 and v5→v10 chain through the existing
+    texture/matrix/path steps and reject `token.groupId` in old records.
+    **Versions and offline data:** API **1.15.0**, portable **5.8**,
+    `data:upgrade` target **10** and OpenAPI **1.15.0** (v10); `data:upgrade`
+    treats 9→10 as identity (`rev+1`, fresh `updatedAt`, `.bak`), 8→10 adds
+    `texture: 'off'` and keeps the matrix, 7→10 adds no matrix, 6→10 converts
+    the v6 path and 5/4/1–3 chain to 10; v10 is a no-op validated for
+    `texture`, matrix/world bounds, portals and homogeneous groups, v11+ is a
+    newer-version error, and the report's scene details gain `tokenGroups`
+    (the number of distinct token groups in the final scene). `data-baseline`
+    is scene 10, and the preflight takes the expected version from the
+    constant.
+    **Operations.** `ops/token-group.ts` (145) adds `groupTokens` (≥2 tokens;
+    a mixed selection returns `null`; a full existing group is a no-op;
+    members move out of old groups and singleton leftovers are pruned),
+    `ungroupTokens` (removes `groupId` from every member of the touched
+    groups; mixed selection returns `null`; a no-op returns the same scene),
+    `resolveTokenGroupSelection` (a grouped token selects its members unless
+    `single`), `expandSelectionToTokenGroups` (adds missing members while
+    keeping primitives and the selection kind), `tokenGroupMembers` and
+    `pruneSingletonTokenGroups`. `ops/group-membership.ts` (125) generalizes
+    `remapCopiedGroupIds`: a copied group gets a new `grp_` only when at
+    least two of its members were copied, and a copied singleton loses the
+    group. `ops/selection.ts` (379) replaces per-object clamping with
+    `allowedShift`, the intersection of every selected participant's allowed
+    dx/dy (primitives through `primitiveMoveBounds`, tokens by their cells):
+    `translateSelectionInGrid` applies one 0.5-grid step to all, so a
+    formation never squashes at an edge, and an impossible shift returns the
+    same scene. `removeTokens` prunes token singletons and clears initiative,
+    `updateToken` drops an undefined `groupId`, `duplicateTokens` remaps token
+    groups (a copied linked PC loses its sheet link but keeps the group),
+    `clipboard.ts` (368) remaps primitives and tokens separately so a mixed
+    group cannot form, `duplicate-scene.ts` (227) remaps token groups, and
+    `templates.ts` (763)/`user-templates.ts` (380) strip token groups via
+    `templateToken` while keeping primitive groups. HP, initiative,
+    `visible`/`showHp`, `manualVitals`, `memberId`/`characterId` and PC-sheet
+    uniqueness remain per-token; `transformTarget` for tokens is still `null`,
+    so token groups have no resize/rotate handles and are moved only.
+    **Editor and delivery.** In a stack, a plain click cycles single tokens,
+    Alt+click steps to the next single token alone (from the second when none
+    of the stack is selected), Ctrl/Cmd+click picks the top token without
+    cycling, and Shift+click toggles the top group (Ctrl/Cmd+Shift — only the
+    token); a single token under the cursor selects its group on a plain click
+    (Ctrl/Cmd or Alt picks only it; Shift toggles the group, Ctrl/Cmd+Shift —
+    that token); a selected group or multi-selection is not narrowed by a
+    click; a marquee expands touched tokens to full groups; a group in a stack
+    or a partial group is reachable by marquee, Shift+click or “Select group”
+    in the context menu (right-click/`⋯`) or the inspector/token-panel group
+    actions. Group/Ungroup and Ctrl+G / Ctrl+Shift+G work for tokens; dragging
+    a group or pressing the arrow keys moves all members with the shared clamp
+    (0.5 cells), one gesture/step is one undo; the second toolbar row shows the
+    group size or the mixed-selection hint, and the inspector shows “Group (N)”
+    and the group actions; a mixed primitive+token selection disables
+    Group/Ungroup and shows the hint row (Ctrl+G / Ctrl+Shift+G show the toast
+    without changes); GM-RUN shows the group label but stays read-only for
+    grouping. Draft restore follows the bump: v5–v9 drafts are upgraded to
+    v10 (`upgradeSceneV9` for v9, strict v10, v11+ future; `token.groupId` in
+    a v9 draft is corrupt), with the draft tests split for the 400-line layout
+    and passing 98 tests. Renderers,
+    occlusion, `toDisplaySceneView`, `toPlayerSceneRecord`, the render model
+    and the display/player payload never receive a token `groupId` (the token
+    mapping is field-by-field; a primitive `groupId` is forwarded as before),
+    hidden tokens are filtered individually and hidden-token initiative stays
+    server-side, so the TV/player output and its visual expectations do not
+    change. Portable 5.8 writes v10 and keeps token `groupId` as written;
+    import accepts 5.0–5.8 (5.8 as v10, 5.7 through `upgradeSceneV9`, 5.6
+    through `upgradeSceneV8` with `texture: 'off'`, older versions chained);
+    a token `groupId` in a 5.0–5.7 file is `invalid_table`, a 5.8 file
+    without `texture` is `invalid_table`, and a 5.8 file with an invalid or
+    mixed group is refused by the strict scene PATCH as
+    `scene_restore_failed`. New unit suites cover strict v10 and the mixed
+    error, the upgrade chain, `data:upgrade` 9→10 and v10 no-op, the token
+    group ops and common-clamp move, duplicate/clipboard/templates,
+    portable 5.8 and 5.7→v10 import, OpenAPI 1.15.0 and the display/player
+    payload boundary. The UI stage adds nine host unit files and two visual
+    specs (`scene-token-groups.spec.ts` desktop 4, `.tablet.spec.ts` 1) with
+    five expected new PNGs and GM-RUN re-shoots for the reworded
+    `runCanvasHint`; the dictionaries are 2 217 keys per locale (`scenes.*`
+    585 = 579 + 6, `scenes-g5` 83; EN `4a8926a1…`, RU `70b357be…`). The exact
+    verify, re-shot PNG list, final visual and eol counts are in the
+    SCENE_ADVANCED tracker journal §11.
+    **Known limits.** Token groups are flat and homogeneous only: no nested
+    groups (G1 removed), no mixed primitive+token group, no separate group
+    object or group matrix. Token groups have no resize, rotate or skew
+    handles — only a common move; rotating a formation by 90° is backlog, and
+    R-11 `width` for rect/ellipse/polygon/closed arc remains a v11 item. HP,
+    initiative, visibility, `showHp`, `manualVitals`, PC links and the token
+    stack stay per-token, so grouping changes only selection and translation.
+    The strict parser accepts a singleton token group (ops prune it; a
+    hand-edited file may contain one and is not rewritten by `data:upgrade`).
+    Only scene v10 is writable (an explicit `v: 9` in PATCH is `400`); older
+    files need the offline upgrade. The display/player payload and allowlist
+    are not extended — token `groupId` is deliberately dropped there — and the
+    TV/player visuals are unchanged. The final re-shot list, tracked PNG set
+    and deadcode/visual/eol counts are recorded in the SCENE_ADVANCED tracker
+    journal §11.
+
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
@@ -989,6 +1102,14 @@ either source, or the display contract leaks back into the table.
   `label-layout.ts`; both are pure functions of geometry and fixed px/cell, so
   the same scene renders the same markup and nothing is written back to the
   scene, payload or portable data.
+- Token groups are stored as one optional `groupId` on tokens, exactly like
+  primitive groups: the membership model and the common-clamp move live in
+  `ops/token-group.ts`/`ops/group-membership.ts`/`ops/selection.ts`, the
+  display/player adapters drop the field structurally, and a new token group
+  feature does not add a `groups[]` registry or a payload field. The one
+  shared membership rule — flat and homogeneous — is enforced in the strict
+  parser and in `data:upgrade`, so primitives and tokens cannot be mixed by a
+  hand-edited file either.
 - Editor additions stay in the `scene` system and behind the existing scene
   API: vertex ops in `ops/vertex-*`, layer blocks in `scene-layer-model.ts`,
   export planning/building in `export-plan.ts`/`export-svg.ts`, templates and

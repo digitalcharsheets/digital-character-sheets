@@ -73,6 +73,12 @@ the active scene, party vitals and visible enemies.
   background, hidden GM tokens never included). New scenes can start from five
   built-in templates (Empty, Room, Corridor, Arena, Camp/tavern) or from your
   own templates saved in this browser on this device (up to 20 per table).
+  Tokens can be grouped and moved as one formation (Ctrl+G / Ctrl+Shift+G,
+  click and stack rules, a shared clamp at the map edge, one undo per drag);
+  HP, initiative and visibility stay per token, token groups have no transform
+  handles, and the TV/player screen never sees the group — it looks the same as
+  before. Scenes with token groups require the current format (scene v10,
+  export 5.8); existing maps are upgraded with the offline `data:upgrade`.
   Dense maps render lighter with adaptive level-of-detail sampling, and long
   labels wrap, shrink in the diorama and truncate with the full text in the
   tooltip and accessible name. See

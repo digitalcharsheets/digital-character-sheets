@@ -28,7 +28,7 @@ hand, run `npm run plugins:generate`.
 
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
-on the current baseline versions (profile 9; sheets 4/11/9/5; scene 9; party 4).
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 10; party 4).
 A data directory with older files does not start — the server prints the files
 and the `npm run data:upgrade -- --dry-run` command; convert the data offline
 first. On a clean or baseline data directory the startup fills missing profile
@@ -214,30 +214,69 @@ where it runs, so run it there (with the server on that directory stopped).
 
 Measured on a 6-core Linux machine with a warm `.next` (sources built), no other
 heavy job, default 4 visual workers; visual and gate times are from 2026-12-08.
-File counts are current as of the SCENE_ADVANCED docs close (2026-12-19):
-SCENE_ADVANCED (D83) adds 44 host unit files, all under `tests/unit/scene/`
-(6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12 G5 UI), so the host
-unit set is **705 files** (265 scene-kernel, 31 under `tests/unit/parties/`)
-and the full unit set is **813 files** (705 host + the fixture test + 4
-integration + 103 plugin). The 705 includes the parked
+File counts are current as of the D84 UI stage (2026-12-19); the visual
+baselines are shot by the lead's full visual run and the final
+verify/visual/deadcode counts are in the SCENE_ADVANCED tracker journal (§11).
+SCENE_ADVANCED (D84) adds **19 host unit files** — 10 core ones (seven under
+`tests/unit/scene/`: `scene-v10-token-groups`, `scene-token-groups`, `-move`,
+`-transfer`, `-templates`, `-display`, `scene-v10-migration`;
+`data-upgrade-scenes-v10` at the root; `api/import-scenes-v58` +
+`api/parties-scenes-token-groups`) and 9 UI ones (`scene-token-group-selection`,
+`-press`, `-panel`, `scene-editor-canvas-token-groups`,
+`scene-editor-canvas-token-groups-menu`, `scene-editor-controller-token-groups`,
+`scene-toolbar-token-groups`, `scene-token-groups-gm-run`,
+`scene-draft-restore`), with six support files and a visual helper — so the
+host unit set is **724 files** (282 scene-kernel, 31 under
+`tests/unit/parties/`) and the full unit set is **832 files** (724 host + the
+fixture test + 4 integration + 103 plugin). The core focused batches pass
+**82 files / 690 tests** and **data-upgrade 31 files + data-baseline 321
+tests**; the seven core scene token-group files pass 58 tests, and the four
+draft suites (split for the 400-line test-layout limit) pass **98** tests
+(`scene-draft-storage` 7, `scene-draft-restore` 28, `scene-draft-upgrade` 45,
+`scene-editor-controller-drafts` 18). `data:upgrade` grew to 5 754 lines,
+`openapi/scene.ts` to 774, `src/lib/scene/ops/token-group.ts` to 145 and
+`src/components/scene/scene-token-group-selection.ts` to 140; the budget stays
+within the 800-line default (`model/index.ts` 418, `validation/parse.ts` 761,
+`validation/upgrade.ts` 283, `selection.ts` 379, `scene-toolbar.tsx` 779,
+`properties-panel.tsx` 793, `scene-context-menu-model.ts` 751,
+`scene-draft-upgrade.ts` 193) while `ops/edit.ts` is 1 166/1 176 and
+`scene-canvas.tsx` 843/911. `npm run eol:check` passes on **2 518** tracked
+files at the core commit (the UI files were untracked when measured; the final
+count is in §11), `dedupe:check` is 118/2 199 and `test:layout` passes **724**
+files. Dictionaries are **2 217** keys per locale (EN
+`4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
+`70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`;
+`scenes.*` 585 = 579 + 6, `scenes-g5` 83); the visual suite has 81 host specs
+and adds `scene-token-groups.spec.ts` (desktop 4) and
+`scene-token-groups.tablet.spec.ts` (1), five expected new host baselines and
+GM-RUN re-shoots for the reworded `runCanvasHint` — exact `--list`/PNG/visual
+counts are in §11.
+
+At the D83 close, SCENE_ADVANCED added 44 host unit files, all under
+`tests/unit/scene/` (6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12
+G5 UI), so the host unit set was **705 files** (266 scene-kernel, 31 under
+`tests/unit/parties/`) and the full unit set was **813 files** (705 host + the
+fixture test + 4 integration + 103 plugin). The 705 included the parked
 `tests/unit/visual-ai-review.test.ts` (542 lines, the one `test:layout`
-exception; the VLM review is disabled), so the D83-owned host count is 704.
-The 44 new D83 unit files pass 349 tests in a focused run; the full-suite and
+exception; the VLM review is disabled), so the D83-owned host count was 704.
+The 44 new D83 unit files passed 349 tests in a focused run; the full-suite and
 verify counts are in the SCENE_ADVANCED tracker journal (§11). D83 added 13
 modules under `src/lib/scene/` (`curve-sampling`, `scene-lod`, `label-layout`,
 the four `ops/vertex-*` files, `templates`, `user-templates`, `clipboard`,
 `duplicate-scene`, `export-plan`, `export-svg`) and 16 under
 `src/components/scene/` plus `use-scene-scene-actions.ts` and the updated
-`scene-create-dialog.tsx` in `components/parties/`; all stay within the
-800-line budget (`label-layout` 790, `templates` 767, `scene-layers-panel`
+`scene-create-dialog.tsx` in `components/parties/`; all stayed within the
+800-line budget (`label-layout` 790, `templates` 763, `scene-layers-panel`
 582), and `scene-canvas.tsx` dropped 888 → 839 (ceiling 911) while
-`ops/edit.ts` stays 1 156/1 176. After D83 the dictionaries are **2 211** keys
-per locale (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`:
-579 in `scenes.*` plus 83 in the new `scenes-g5` split), pinned by
-`i18n-split-equivalence`; the visual suite adds 8 specs (13 tests: 9 desktop,
-4 tablet), 16 new PNG baselines (7 vertex + 9 G5) and 45 re-shot existing
-frames (editor four tabs/Scene panel, LOD/labels in diorama/TV/previews,
-vertex handles instead of transform frames). The previous closes were SCENE_TAILS at
+`ops/edit.ts` stayed at 1 166/1 176 after D84. At the D83 close the
+dictionaries were **2 211** keys per locale (EN `7b01233e…`, RU `5e82be63…`,
+662 `scenes.*`: 579 in `scenes.*` plus 83 in the new `scenes-g5` split),
+pinned by `i18n-split-equivalence`; D84 brings the dictionaries to 2 217 keys
+(585 `scenes.*` + 83 `scenes-g5`; EN `4a8926a1…`, RU `70b357be…`). The D83 visual suite added 8 specs (13 tests: 9 desktop, 4 tablet), 16
+new PNG baselines (7 vertex + 9 G5) and 45 re-shot existing frames (editor
+four tabs/Scene panel, LOD/labels in diorama/TV/previews, vertex handles
+instead of transform frames); D84 adds token-group editor scenarios (§11). The
+previous closes were SCENE_TAILS at
 660 host / 768 full files (221 scene-kernel, 31 party; 766 passed / 2 skipped
 unit files, 6 664 tests passed / 2 skipped), SCENE_TV at 655 host files
 (221/29), SCENE_WORKFLOW at 647 host files (215/27), and SURFACE_TEXTURES at
@@ -273,8 +312,8 @@ bound and `--list` as the source of the current visual case count.
 | --- | --- | --- |
 | `npm run test:games` | 103 plugin test files (their tests are part of the `npm test` total below; the 2 skipped tests are in this layer) | ~1–2 min quiet; 4.5 min measured on the busy 9p checkout |
 | `npm run test:integration` | 4 files / 10 mail tests | ~15 s |
-| `npm run test:host` | 705 files at SCENE_ADVANCED (host unit; 265 scene-kernel files among them; 31 under `tests/unit/parties/`; 660/221/31 at SCENE_TAILS; 655/221/29 at SCENE_TV; 647/215/27 at SCENE_WORKFLOW) | ~3–4 min |
-| `npm test` | all test files: 705 host unit + the fixture test + 4 integration + 103 plugin (813 files at SCENE_ADVANCED; 768 files / 766 passed / 2 skipped / 6664 tests passed at SCENE_TAILS; 763 files / 6647 tests passed at SCENE_TV) | 4–8 min |
+| `npm run test:host` | 724 files at the D84 UI stage (host unit; 282 scene-kernel files among them; 31 under `tests/unit/parties/`; 715/273/31 at the D84 core; 705/266/31 at the D83 close; 660/221/31 at SCENE_TAILS; 655/221/29 at SCENE_TV; 647/215/27 at SCENE_WORKFLOW) | ~3–4 min |
+| `npm test` | all test files: 724 host unit + the fixture test + 4 integration + 103 plugin (832 files at the D84 UI stage; 823 at the D84 core; 813 files at the D83 close; 768 files / 766 passed / 2 skipped / 6664 tests passed at SCENE_TAILS; 763 files / 6647 tests passed at SCENE_TV) | 4–8 min |
 | `npm run test:changed` | only tests affected by the diff | seconds – 2 min |
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
@@ -361,11 +400,14 @@ nobody imports. It also keeps two ratchets: every allowlist entry needs a
 (used 2 974, dead 7, export-only 704, test-only 224) and failed on three new
 dead exports (`SceneSceneActions`, `SceneLayersController`,
 `arcStepsForProfile`) and the test-only cap; the fix removed the three dead
-exports and raised `TEST_ONLY_MAX` 178→225 for 48 public-API test sims. The
-gate is green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
-export-only 704, test-only 225/225); lowering the cap as the test sims are
-wired or removed is debt. The final verify figures are in the SCENE_ADVANCED
-tracker journal (§11).
+exports and raised `TEST_ONLY_MAX` 178→225 for 48 public-API test sims. At the
+D83 close the gate was green at 3 906 exports (used 2 973, dead 4 — allowlisted
+`plugin-api`, export-only 704, test-only 225/225); lowering the cap as the test
+sims are wired or removed is debt. The D84 core pass reported test-only
+**229/225**: the four new token-group ops exports (`groupTokens`,
+`ungroupTokens`, `resolveTokenGroupSelection`, `expandSelectionToTokenGroups`)
+are wired by the UI stage, and `TEST_ONLY_MAX` is settled there; the final
+deadcode and verify figures are in the SCENE_ADVANCED tracker journal (§11).
 
 Two neighbouring gates cover what the TypeScript program cannot see:
 
@@ -551,9 +593,9 @@ Versions are independent:
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
-| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 9, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
-| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.7** (scene v9 with the required `texture` `off \| soft \| strong`, plus `arc`, `path` contours L/C/A, `fillRule`, `groupId` and affine `matrix`; additive to 5.6 v8 matrix, 5.5 v7, 5.4 v6, 5.3 canvas, 5.2 portals and 5.1 layout). Import accepts 5.0–5.7; a 5.7 scene without `texture` is `invalid_table`; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
-| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.14.0** (scene v9 with `texture`; 1.13.0 added scene v8 `matrix`, 1.12.0 v7 `arc`/`path`, 1.11.0 v6 `path`/`groupId`, 1.10.0 the location canvas). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 10, party 4**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path; there is no runtime migration. |
+| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.8** (scene v10 with the required `texture` `off \| soft \| strong`, plus `arc`, `path` contours L/C/A, `fillRule`, primitive and token `groupId` and affine `matrix`; additive to 5.7 v9 texture, 5.6 v8 matrix, 5.5 v7, 5.4 v6, 5.3 canvas, 5.2 portals and 5.1 layout). Import accepts 5.0–5.8; a 5.8 scene without `texture` is `invalid_table`, and a token `groupId` in a 5.0–5.7 file is `invalid_table`; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.15.0** (scene v10 with flat token groups and `SceneToken.groupId`; 1.14.0 added scene v9 `texture`, 1.13.0 scene v8 `matrix`, 1.12.0 v7 `arc`/`path`, 1.11.0 v6 `path`/`groupId`, 1.10.0 the location canvas). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
 
 The Plugin API follows a freeze-and-deprecate policy (2.x):
 
@@ -573,26 +615,29 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   ship with 0.52.0; export 5.2 with scene 5 (portals), export 5.3 with
   party 4 (location canvas), export 5.4 with scene 6 (`path`/`groupId`) and
   export 5.5 with scene 7 (`arc`, `path` contours L/C/A, `fillRule`), export 5.6
-  with scene 8 (affine `matrix`) and export 5.7 with scene 9 (surface
-  `texture`) follow additively;
+  with scene 8 (affine `matrix`), export 5.7 with scene 9 (surface `texture`)
+  and export 5.8 with scene 10 (flat token groups) follow additively;
   they are independent axes: a new `data:upgrade` step or
   an export minor does not silently move `PLUGIN_API_VERSION`, and a future 2.1
   SDK addition does not renumber sheets.
 
-The current data baseline (profile 9; sheets 4/11/9/5; scene 9; party 4; export
-5.7; API contract 1.14.0) replaces the old runtime chains: profiles and sheets from 0.48 and
-tables/scenes from 0.48 through 0.54 plus v6/v7/v8 scenes (scene 4 → 5 keeps
-the parent and adds no portals; scene 5 → 6 adds no fields; scene 6 → 7 converts
-`path` anchors into C-contours; scene 7 → 8 validates v7 strictly and writes
-`v: 8` without a matrix; scene 8 → 9 validates v8 strictly and adds
-`texture: 'off'`; scene 9 is a no-op that validates `texture`, the matrix rules
-and world canvas bounds; party 3 → 4 adds a canvas by the bbox of placed scenes;
-v9 and v4 are no-ops at their target) are converted by `npm run
-data:upgrade` while the server is stopped,
+The current data baseline (profile 9; sheets 4/11/9/5; scene 10; party 4;
+export 5.8; API contract 1.15.0) replaces the old runtime chains: profiles and
+sheets from 0.48 and tables/scenes from 0.48 through 0.54 plus v6/v7/v8/v9
+scenes (scene 4 → 5 keeps the parent and adds no portals; scene 5 → 6 adds no
+fields; scene 6 → 7 converts `path` anchors into C-contours; scene 7 → 8
+validates v7 strictly and writes `v: 8` without a matrix; scene 8 → 9
+validates v8 strictly and adds `texture: 'off'`; scene 9 → 10 is the identity
+step — `v: 10`, `rev+1`, fresh `updatedAt`, `.bak`, with v9 `token.groupId`
+and bad `texture` rejected; scene 10 is a no-op that validates `texture`, the
+matrix rules, world bounds, portals and homogeneous flat groups; party 3 → 4
+adds a canvas by the bbox of placed scenes; v10 and v4 are no-ops at their
+target) are converted by `npm run data:upgrade` while the server is stopped,
 and the startup preflight refuses to start on older files instead of migrating
-them on read. SCENE_WORKFLOW (D77–D80), SCENE_TV (D81) and SCENE_TAILS (D82)
-did not move any of these versions — scene 9, party 4, export 5.7, API 1.14.0
-and `data:upgrade` target 9 stay, so there is no new migration step;
+them on read. SCENE_WORKFLOW (D77–D80), SCENE_TV (D81), SCENE_TAILS (D82) and
+the no-bump part of SCENE_ADVANCED (D83) did not move these versions, while
+D84 moves the baseline to scene 10 / export 5.8 / API 1.15.0 / target 10 (one
+`data:upgrade` run; 9→10 is identity and party 4 does not move).
 SCENE_TV's auto-fit frame and Live status are presentation and i18n only, and
 SCENE_TAILS's changes are the toast close label, the door-link completion and
 dialog wording (i18n), a test-only flake fix, the texture-fixture cleanup and

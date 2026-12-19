@@ -53,7 +53,11 @@ a shared label layout that closes R-14, vertex editing for polygons, lines,
 paths and arcs, a **Layers** tab, current-view SVG/PNG export, built-in and
 device-local scene templates, scene duplication without portals and
 cross-table copy/paste; scene v9, API 1.14.0, portable 5.7 and `data:upgrade`
-target 9 did not change.
+target 9 did not change. **SCENE_ADVANCED D84** adds **scene v10** with flat,
+homogeneous token groups (select/move a formation, per-token HP/initiative/
+visibility, no token `groupId` in the TV/player payload), **API 1.15.0**,
+**portable 5.8**, OpenAPI **v10** and **`data:upgrade` target 10** (9→10 is an
+identity step).
 
 ### Added (D77)
 
@@ -451,6 +455,134 @@ target 9 did not change.
   may only shrink, with the reason that the VLM screenshot review is disabled
   by owner decision; the layout check now passes 705 files with the limit
   enforced everywhere else.
+
+### Added (D84)
+
+- **Group tokens and move them as one formation.** In the scene editor you can
+  group tokens into a flat, homogeneous group: a plain click on a single token
+  selects its group; Ctrl/Cmd or Alt picks only that token; Shift toggles the
+  group (Ctrl/Cmd+Shift — that token). In a stack, a plain click cycles single
+  tokens, Alt+click steps to the next token alone (from the second when none of
+  the stack is selected), Ctrl/Cmd+click picks the top token without cycling,
+  and Shift+click toggles the top token's group (Ctrl/Cmd+Shift — only that
+  token). A selected group or multi-selection is not narrowed by a click; a
+  marquee over tokens expands to whole groups, and a stack or partial group can
+  be selected via **Select group** in the context menu (right-click/`⋯`) or the
+  inspector/token-panel group actions; the second toolbar row shows the group
+  size or the mixed-selection hint. Group/Ungroup and Ctrl+G / Ctrl+Shift+G
+  work for tokens, and the inspector/token panel shows “Group (N)” and the
+  group actions. Dragging a selected group or pressing the arrow keys moves
+  every member by one shared clamp (a formation stops at the map edge instead
+  of squashing; a shift that cannot move everyone does nothing), while a single
+  selected token moves alone; one gesture/step is one undo. A mixed selection
+  of shapes and tokens disables Group/Ungroup and shows the hint (Ctrl+G /
+  Ctrl+Shift+G show it as a toast without changes), and token groups have no
+  resize/rotate handles — only the move. HP, initiative, `visible`/`showHp`,
+  manual vitals, sheet links and PC-sheet uniqueness stay per token, so
+  grouping never hides a token or changes its HP; the GM run screen shows the
+  group label but keeps those per token and is read-only for grouping. Deleting
+  a token prunes a one-member group and its initiative row; duplicate, paste
+  and scene duplicate give a copied group a new id (a copied singleton loses
+  the group); templates strip token groups.
+- **Scene v10, portable 5.8, API 1.15.0, OpenAPI v10, `data:upgrade` target
+  10.** A token may carry an optional `groupId` (`grp_` + 10 Crockford, the
+  same id space as a primitive group); groups are flat and homogeneous — there
+  is no `groups[]` registry or nesting, and the same `groupId` may not appear
+  on both primitives and tokens (`400 invalid_payload`; an invalid token group
+  id is `400` `token.groupId is invalid`). Strict PATCH accepts v10 only (an
+  explicit `v: 9` answers `400`). The reader upgrades a v9 scene to v10 by the
+  identity step (`upgradeSceneV9`; a v9 record carrying `token.groupId` is
+  rejected) and chains v8/v7/v6/v5 to v10. `data:upgrade` targets 10: 9→10 is
+  identity (`rev+1`, fresh `updatedAt`, `.bak`), 8→10 adds `texture: 'off'` and
+  keeps the matrix, 7→10 adds no matrix, older versions chain; v10 is a no-op
+  validated for `texture`, matrix/world bounds, portals and homogeneous groups;
+  v11+ is a newer-version error; the report gains a `tokenGroups` count.
+  Portable 5.8 writes v10 and keeps token `groupId`; import accepts 5.0–5.8
+  (5.7→v10 identity, 5.6→v10 with `texture: 'off'`, older chains), rejects a
+  5.0–5.7 file carrying a token `groupId` and a 5.8 file without `texture` as
+  `invalid_table`, and reports an invalid or mixed group as
+  `scene_restore_failed`. OpenAPI 1.15.0 exposes `SceneGroupId`,
+  `SceneToken.groupId`, `v: 10` and `v: 9` → `400`, and 5.8/v10 in the transfer
+  descriptions; the export manifest lists the optional 5.8 token `groupId`.
+- **TV and players are unchanged.** A token `groupId` never enters the
+  display/player payload, the player allowlist or the render model (the token
+  mapping is field-by-field); renderers and occlusion never read it. Hidden
+  tokens are still filtered individually and hidden-token initiative is not
+  leaked, so a grouped scene looks exactly the same on the TV and in the
+  player viewer as before.
+- **Draft restore follows the bump.** Unsaved scene drafts from v5–v9 are
+  upgraded to v10 (`upgradeSceneV5..V9`; v9 through `upgradeSceneV9`, strict
+  v10, `token.groupId` in a v9 draft rejected as corrupt) and v11+ drafts are
+  refused as future. The draft tests were split for the 400-line test-layout
+  limit (`scene-draft-storage` 7, `scene-draft-restore` 28,
+  `scene-draft-upgrade` 45, `scene-editor-controller-drafts` 18 — 98
+  passed), with support `scene-draft-fixtures.ts`/`scene-draft-editor.ts`.
+
+### Changed (D84)
+
+- **The data baseline moves to scene 10 / party 4 / export 5.8 / API 1.15.0 /
+  `data:upgrade` target 10.** D84 is the only SCENE_ADVANCED change that moves
+  the baseline (D77–D83 kept scene 9 / portable 5.7). An operator upgrades a
+  scene 9 data directory with one offline run (`npm run data:upgrade --
+  --dry-run`, then `--apply`; archive: `node ops/data-upgrade.mjs`): the 9→10
+  step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party 4,
+  the profile and the sheets do not move. A pre-D84 build refuses v10 files at
+  preflight and cannot restore a 5.8 export, so rollback needs the pre-upgrade
+  backup. The startup preflight demands scene 10 from the constants.
+- **Token-group UI, i18n and visual baselines.** The editor adds the new
+  `scenes.selectGroup`, `groupActions`, `tokenGroupLabel` («Group ({count})» /
+  «Группа ({count})»), `tokenGroupHint`, `tokenGroupAria` and `groupMixedHint`
+  keys and rewords `scenes.runCanvasHint`; both dictionaries are **2 217** keys
+  (EN `4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
+  `70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`), with
+  `scenes.*` = 585 (579 + 6) and `scenes-g5` = 83. The visual suite adds
+  `scene-token-groups.spec.ts` (desktop 4: selected/single/menu/mixed) and
+  `scene-token-groups.tablet.spec.ts` (1) with `scene-token-groups-helpers.ts`
+  and a temporary “Token groups workshop” table; the expected new host
+  baselines are `scene-token-groups-{selected,single,menu,mixed}-desktop-en.png`
+  and `scene-token-groups-tablet-en.png`. Existing GM-RUN desktop/tablet frames
+  with the reworded `runCanvasHint` are re-shot; editor frames with primitive
+  groups and the TV/player baselines are unchanged. The exact re-shot list,
+  final PNG set and full verify/visual counts are in the SCENE_ADVANCED tracker
+  journal §11.
+- **Budgets and tests.** `ops/token-group.ts` (145), `ops/group-membership.ts`
+  (125), `ops/selection.ts` (379), `model/index.ts` (418),
+  `validation/parse.ts` (761), `validation/upgrade.ts` (283),
+  `openapi/scene.ts` (774), `scene-token-group-selection.ts` (140),
+  `scene-draft-upgrade.ts` (193) and `scripts/data-upgrade.mjs` (5 754) stay in
+  budget; `ops/edit.ts` is 1 166/1 176 and `scene-canvas.tsx` 843/911
+  (`scene-toolbar.tsx` 779, `properties-panel.tsx` 793,
+  `scene-context-menu-model.ts` 751). Nineteen new host unit files — ten core
+  (seven scene-kernel token-group/v10 suites, `data-upgrade-scenes-v10`,
+  `api/parties-scenes-token-groups`, `api/import-scenes-v58`) and nine UI
+  (`scene-token-group-selection`, `-press`, `-panel`,
+  `scene-editor-canvas-token-groups`, `-menu`,
+  `scene-editor-controller-token-groups`, `scene-toolbar-token-groups`,
+  `scene-token-groups-gm-run`, `scene-draft-restore`) — plus six support files,
+  `transfer-portable-v58`, `openapi-scene-v10{,-matrix}` and updated
+  fixtures/suites cover the feature; the host set is **724 files** (282 under
+  `tests/unit/scene/`) and the full unit set **832 files**. The core focused
+  batches pass 82 files / 690 tests and data-upgrade 31 files + data-baseline
+  321 tests; the seven core scene token-group files pass 58 tests and the four
+  draft suites pass 98. `dedupe:check` is 118/2 199, `test:layout` passes 724
+  files (draft tests split for the 400-line limit), `eol:check` covers 2 518
+  tracked files (UI files were untracked when measured; final in §11), and the
+  core pass left `deadcode` at test-only 229/225 until the four new
+  token-group ops exports are wired and `TEST_ONLY_MAX` is updated; the final
+  verify, deadcode, visual/PNG and eol figures are in the SCENE_ADVANCED
+  tracker journal §11.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [display.md](docs/system/display.md), [parties.md](docs/system/parties.md),
+  [parties.md](docs/parties.md), [transfer.md](docs/system/transfer.md),
+  [api.md](docs/api.md), [export-format.md](docs/export-format.md),
+  [data-storage.md](docs/data-storage.md), [deployment.md](docs/deployment.md),
+  [testing.md](docs/testing.md), [development.md](docs/development.md),
+  [ADR 0009](docs/adr/0009-scene-system.md) (amendment 25),
+  [ADR 0013](docs/adr/0013-data-baseline.md) (scene 10 / export 5.8),
+  [decisions.md](docs/decisions.md) (D84) and the README describe the new
+  baseline, token groups and payload boundary. G1 (nested groups) stays
+  removed; R-11 `width` for rect/ellipse/polygon/closed arc remains a v11
+  item.
 
 ### Added (D76)
 

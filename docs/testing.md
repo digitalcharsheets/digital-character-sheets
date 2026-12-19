@@ -15,12 +15,12 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (705 files at SCENE_ADVANCED, including 265 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (724 files at the D84 UI stage: 715 core + 9 UI, including 282 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (79 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*` and `scene-templates*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (81 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*`, `scene-templates*` and `scene-token-groups*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -35,20 +35,56 @@ see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
 
-The unit set is **813 files** at the SCENE_ADVANCED close: **705 host unit
-files** (265 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the
+The unit set is **832 files** at the D84 UI stage: **724 host unit files**
+(282 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the fixture
+test in `tests/fixtures/example-plugin`, 4 integration files and 103 plugin
+test files. SCENE_ADVANCED D84 adds **19 host unit files** — 10 core ones
+(seven under `tests/unit/scene/`: `scene-v10-token-groups`, `scene-token-groups`,
+`scene-token-groups-move`, `scene-token-groups-transfer`,
+`scene-token-groups-templates`, `scene-token-groups-display`,
+`scene-v10-migration`; `tests/unit/data-upgrade-scenes-v10.test.ts` at the
+root; `tests/unit/api/import-scenes-v58.test.ts` and
+`tests/unit/api/parties-scenes-token-groups.test.ts`) and **9 UI ones**
+(`scene-token-group-selection`, `scene-token-group-press`,
+`scene-token-group-panel`, `scene-editor-canvas-token-groups`,
+`scene-editor-canvas-token-groups-menu`,
+`scene-editor-controller-token-groups`, `scene-toolbar-token-groups`,
+`scene-token-groups-gm-run`, `scene-draft-restore`), plus six support files
+(`scene-token-group-ui`, `scene-token-groups-canvas`,
+`scene-token-groups-controller`, `scene-toolbar-props`,
+`scene-draft-fixtures`, `scene-draft-editor`) and a visual helper.
+`transfer-portable-v58` and `openapi-scene-v10{,-matrix}` replace their
+v9/v57 names. The core-focused batches passed **82 files / 690 tests** and
+**data-upgrade 31 files + data-baseline 321 tests**; the seven core scene
+token-group files pass **58 tests**, and the four draft suites were split for
+the 400-line layout (`scene-draft-storage` 7, `scene-draft-restore` 28,
+`scene-draft-upgrade` 45, `scene-editor-controller-drafts` 18 = **98
+passed**). The full unit counts after the UI stage and the final `npm run
+verify` are in the SCENE_ADVANCED tracker journal §11. The dictionaries are
+**2 217** keys per locale (EN
+`4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
+`70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`): 2 211 +
+6 new `scenes.*` keys (`selectGroup`, `groupActions`, `tokenGroupLabel`,
+`tokenGroupHint`, `tokenGroupAria`, `groupMixedHint`), so `scenes.*` = 585
+(579 + 6) and `scenes-g5` = 83; `scenes.runCanvasHint` is reworded. The visual
+suite adds `scene-token-groups.spec.ts` (desktop 4) and
+`scene-token-groups.tablet.spec.ts` (1) with five expected new host baselines
+and re-shoots the GM-RUN frames that show `runCanvasHint`; the exact `--list`
+counts, re-shot list and final PNG set are in §11.
+The unit set was **813 files** at the D83 close: **705 host unit
+files** (266 under `tests/unit/scene/`, 31 under `tests/unit/parties/`), the
 fixture test in `tests/fixtures/example-plugin`, 4 integration files and 103
-plugin test files. SCENE_ADVANCED (D83) adds 44 host unit files, all under
+plugin test files. SCENE_ADVANCED D83 added 44 host unit files, all under
 `tests/unit/scene/` — 6 LOD/labels, 8 vertex-edit, 13 G5 core, 5 G4 UI and 12
-G5 UI — which pass 349 tests in a focused run. The 705 includes the parked
+G5 UI — which passed 349 tests in a focused run. The 705 included the parked
 `tests/unit/visual-ai-review.test.ts` (542 lines, the one `test:layout`
-exception; the VLM review is disabled), so 704 host files are D83-owned. The
-dictionaries are **2 211** keys per locale (EN `7b01233e…`, RU `5e82be63…`,
-662 `scenes.*`: 579 in `scenes.*` plus 83 in the new `scenes-g5` split),
-pinned by `i18n-split-equivalence`. The visual suite lists **758 tests in 110
-files** (`--list`: 79 host specs + 31 plugin specs), with 16 new host PNG
-baselines (7 vertex + 9 G5) and 45 re-shot existing frames; the exact full
-verify/visual/eol counts for D83 are in the SCENE_ADVANCED tracker journal
+exception; the VLM review is disabled), so 704 host files were D83-owned. At
+that close the dictionaries were **2 211** keys per locale (EN `7b01233e…`, RU
+`5e82be63…`, 662 `scenes.*`: 579 in `scenes.*` plus 83 in the new `scenes-g5`
+split), pinned by `i18n-split-equivalence`. The visual suite listed **758
+tests in 110 files** (`--list`: 79 host specs + 31 plugin specs), with 16 new
+host PNG baselines (7 vertex + 9 G5) and 45 re-shot existing frames; the exact
+full verify/visual/eol counts for D83 are in the SCENE_ADVANCED tracker journal
 (§11). The unit set was 755 test
 files at the SCENE_WORKFLOW close: 647 host unit
 files (215 of them under `tests/unit/scene/`, 27 under `tests/unit/parties/`),
@@ -100,6 +136,26 @@ comparison, the SURFACE_TEXTURES close at HEAD `8d15d306` reported 733 passed /
 (8.1m); the SCENE_TRANSFORM close reported 722 files / 6 217 tests (2 skipped),
 `deadcode` 3 524 and `dedupe` 118/2 256, with 727 tests → 723 passed / 4
 skipped. The scene kernel alone is 265 files under `tests/unit/scene/` (221 before D83).
+
+SCENE_ADVANCED quality gates (D84): `dedupe:check` is 118 clones /
+2 199 lines (threshold 118/2 259), `knip --include unlisted` exits 0,
+`test:layout` passes **724** files at the UI stage (the draft tests were split
+for the 400-line limit; the parked `visual-ai-review.test.ts` remains the
+only over-400 exception), and `npm run eol:check` passed on **2 518** tracked
+files at the D84 core commit (the UI files are untracked at the time of
+writing; the final count is in §11). The core pass left `deadcode` at
+test-only **229/225**: the four new public ops exports (`groupTokens`,
+`ungroupTokens`, `resolveTokenGroupSelection`, `expandSelectionToTokenGroups`)
+are wired by the UI stage and `TEST_ONLY_MAX` is updated with it, so the final
+deadcode count, `TEST_ONLY_MAX` and the full verify/visual/eol figures are in
+the SCENE_ADVANCED tracker journal §11. `systems:check` passes with the new
+modules under the 800-line default (`ops/token-group.ts` 145,
+`group-membership.ts` 125, `selection.ts` 379, `model/index.ts` 418,
+`validation/parse.ts` 761, `upgrade.ts` 283, `openapi/scene.ts` 774,
+`scene-token-group-selection.ts` 140, `scene-draft-upgrade.ts` 193,
+`properties-panel.tsx` 793, `scene-toolbar.tsx` 779,
+`scene-context-menu-model.ts` 751); `ops/edit.ts` is 1 166/1 176 and
+`scene-canvas.tsx` 843/911.
 
 SCENE_ADVANCED quality gates (D83): `deadcode:check` is green at 3 906
 exports (used 2 973, dead 4 — the allowlisted `plugin-api` exports,
@@ -275,8 +331,9 @@ enforces the limit and fails in both directions:
   ratchet: the file may shrink but not grow; an unused exception is an error).
   At the D83 close there are two exceptions: `plugins-registry.test.ts` (504)
   and the parked `visual-ai-review.test.ts` (542 lines, the VLM screenshot
-  review is disabled by owner decision; D83, may only shrink). The check
-  passes 705 files with the 400-line limit enforced everywhere else;
+  review is disabled by owner decision; D83, may only shrink). The D84 draft
+  tests were split so no new exception is needed; the check passes **724**
+  files at the UI stage with the 400-line limit enforced everywhere else;
 - a test that imports the modules of exactly one game belongs in
   `src/games/<id>/tests/unit/`, not in the host. A test that imports two
   editions (DH1/DH2 parity, shared labels) stays in `tests/unit` — it checks the
@@ -531,15 +588,15 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-archive.test.ts` | owner-only archive/restore, `?archived=1` list split, `409 party_already_archived`/`party_not_archived`, `archivedBy` absent from every response, delete still moves to `.trash/parties` |
 | `tests/unit/api/party-archive-readonly.test.ts` | archived read-only matrix: `PATCH`, invite, grants, notes/handouts and journal writes answer `403 party_archived`; card, archive list, roster and the sheet through a grant stay readable for both roles; the owner still deletes to trash |
 | `tests/unit/api/party-archive-invite.test.ts` | an archived party cannot issue or revoke an invite (`403 party_archived`); the status read stays allowed and never returns the code |
-| `tests/unit/parties-scenes.test.ts`, `parties-scenes-texture.test.ts`, `parties-scenes-versions.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts`, `parties-scenes-portals.test.ts` | scene schema v9 (`matrix`, world bounds, `texture: off|soft|strong`; create default `off`, explicit/invalid values, PATCH/edit summary/reload, location scenes, lazy v8→v9 read, v8 with `texture` quarantined, v9 without `texture` quarantined, v10 untouched), ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits, portals (PATCH validation, cross-file fail-closed, cleanup and compensation) |
+| `tests/unit/parties-scenes.test.ts`, `parties-scenes-texture.test.ts`, `parties-scenes-versions.test.ts`, `parties-scenes-lifecycle.test.ts`, `parties-scenes-order.test.ts`, `parties-scenes-portals.test.ts` | scene schema v10 (`matrix`, world bounds, `texture: off|soft|strong`, flat token groups; create default `off`, explicit/invalid values, PATCH/edit summary/reload, location scenes, lazy v9/v8→v10 read, a v9 record with `token.groupId` and a v8 record with `texture`/`token.groupId` quarantined, a record without `texture` quarantined, v11+ untouched), ids/paths, create/update/delete under the party lock, reorder, active scene, quarantined files, limits, portals (PATCH validation, cross-file fail-closed, cleanup and compensation) |
 | `tests/unit/scene/curve-*.test.ts`, `scene-v7-*.test.ts`, `scene-v6-validation.test.ts`, `scene-v5-validation.test.ts`, `scene-path-*.test.ts`, `scene-curve-*.test.ts`, `scene-group.test.ts`, `scene-knife*.test.ts`, `scene-boolean-*curves*.test.ts`, `diorama-path.test.ts`, `diorama-curves.test.ts` | L/A/C core and its corpus (analytic intersections, splits, boolean, half-plane split, loop assembly, fuzz/oracle), strict v7 `arc`/`path` validation and v6/v5 migration, v7 sampling/SVG/hit, group ops, Split/Window for walls and fills, temporary curve booleans and diorama curve paths |
-| `tests/unit/scene/scene-v9-validation.test.ts`, `scene-v9-migration.test.ts`, `scene-v8-validation.test.ts`, `scene-v8-migration.test.ts`, `scene-transform-matrix.test.ts`, `scene-affine-geometry.test.ts`, `scene-affine-world-bounds.test.ts` | strict v9 `texture` (required, `off|soft|strong`, unknown → 400 `invalid_payload`, PATCH, `v: 8`/`v: 10` → 400) plus strict v8 `matrix` validation (6 finite numbers, `|det| ≥ 1e-6`, σ 0.01–100, `|e|,|f| ≤ 10000`, rounding to 1e-6, identity omitted, reflection accepted, world canvas bounds ±1e-4, `lenientGeometry` not relaxing matrix/world); lazy v8→v9 (matrix/world/rev/dates preserved, `texture:'off'`, `texture` in v8 → null), v7/v6/v5 → v9, `matrix`/`texture` rejection in old records, SVD/decomposition identities, world geometry (strict arcs, path A/C, bounds/hit/translate) |
+| `tests/unit/scene/scene-v9-validation.test.ts`, `scene-v9-migration.test.ts`, `scene-v8-validation.test.ts`, `scene-v8-migration.test.ts`, `scene-transform-matrix.test.ts`, `scene-affine-geometry.test.ts`, `scene-affine-world-bounds.test.ts` | strict v10 `texture` (required, `off|soft|strong`, unknown → 400 `invalid_payload`, PATCH, `v: 9`/`v: 8`/`v: 7` → 400) and token `groupId` rules, plus strict v8 `matrix` validation (6 finite numbers, `|det| ≥ 1e-6`, σ 0.01–100, `|e|,|f| ≤ 10000`, rounding to 1e-6, identity omitted, reflection accepted, world canvas bounds ±1e-4, `lenientGeometry` not relaxing matrix/world); lazy v9→v10 identity (v9 `token.groupId` → null, matrix/world/rev/dates preserved), v8→v10 (matrix/world kept, `texture:'off'`, `texture`/`token.groupId` in v8 → null), v7/v6/v5 → v10, `matrix`/`texture`/`token.groupId` rejection in old records, SVD/decomposition identities, world geometry (strict arcs, path A/C, bounds/hit/translate) |
 | `tests/unit/scene/scene-affine-render*.test.ts`, `scene-affine-diorama*.test.ts` | transformed flat/skew rendering (world paths, `A`/`C` preserved, unscaled width/dash, rotated/scaled labels, zone labels), diorama world contours/extrusion, label billboards and transformed wall faces for D68/D69 occlusion |
 | `tests/unit/scene/scene-transform-ops*.test.ts`, `scene-transform-panel.test.ts`, `scene-editor-controller-transform.test.ts`, `scene-editor-canvas-transform*.test.ts`, `scene-edit-transform.test.ts` | transform ops (rotate/resize/skew/numeric/reset, full groups, local vs world axes, Shift 15°, matrix limits and world bounds), panel fields/errors/read-only, one undo and save/draft with `matrix`, handles/oriented frame/full-group-only rule, gestures and Escape, context-menu reset, matrix-aware move/duplicate |
 | `tests/unit/scene/scene-affine-csg*.test.ts`, `scene-affine-knife*.test.ts`, `scene-affine-csg-corpus.test.ts`, `scene-affine-knife-corpus.test.ts`, `scene-affine-editor-ops.test.ts`, `scene-affine-csg-perf.test.ts`, `scene-affine-knife-measure.test.ts` | CSG and knife on transformed operands: world regions/operands, result with identity matrix, strict arcs (`path A` canonical `rx ≥ ry`/rotation `[0,180)`), the reflected closed-arc contour fix, Window 1/2/3 with exact `booleanCurved` including `C`, errors/undo/PATCH, the independent affine oracle/corpus and 2–10-operand measurements |
 | `tests/unit/scene/surface-texture.test.ts` (18), `scene-svg-texture.test.ts` (13, 398/400), `diorama-texture.test.ts` (8), `surface-texture-perf.test.ts` (2), `scene-panel-texture.test.ts` (3) | D76 surface textures: `off` builds no patterns; Soft/Strong produce the full surface set and differ in density; tiles are cell-anchored (2×2 floor, 3.5×1.8 water, 0.8×0.8 hazard, 1×1.1 decor, wall hatch, 1×1 iso top, 0.8×0.4 skewed sides); colours derive from `SCENE_PALETTE`; ids are unique per instance; flat/skew closed shapes, closed walls (hatch), open walls and `door` (no pattern), closed/open `arc` and `path` layers, mixed wall paths, matrix shapes (pattern in world coordinates, `d` unchanged), skew wrapper; diorama base/ground/faces with `patternTransform`, D68/D69 and labels unchanged; `off` equals v8 markup plus `data-texture`; deterministic repeat render; the 300-primitive perf budget (median <500 ms) and no shape duplication; the Scene properties Select (Off/Soft/Strong, hint, read-only, location-locked background while the Select stays enabled) |
 | `tests/unit/scene/scene-texture-fixture.test.ts` (6), `scene-texture-geometry.test.ts` (6) | the `Texture showcase` fixture (`tests/support/scene-texture.ts`): strict v9 and limits, PATCH `off`/`soft`/`strong` preserving tokens/initiative/portal, the neighbouring scene, matrix shapes and the full group, tokens/hidden/manual HP and expectation consistency; all roles and geometry kinds, polygon and path holes, closed/open walls, arcs, door and dashed fissure, 0.5 grid and the 48×32 location with its portal |
-| `tests/unit/data-upgrade-scenes-v8.test.ts`, `data-upgrade-scenes-v9.test.ts`, `tests/unit/transfer-portable-v56.test.ts`, `transfer-portable-v57.test.ts`, `tests/unit/api/import-scenes-v6.test.ts`, `tests/unit/openapi-scene-v9.test.ts`, `openapi-scene-v9-matrix.test.ts` | 8→9 upgrade (`texture:'off'`, `rev+1`, `.bak`, matrix/world kept, v8 with `texture` refused) and v9 no-op (with `texture`/`matrix`/world, v10/v11 untouched, idempotence); portable 5.7 export/import (`texture`, 5.7 without `texture` → `invalid_table`) and 5.0–5.7 compatibility (5.6→v9+`off`, matrix-aware import, off-grid under an active matrix → `scene_restore_failed`); OpenAPI 1.14.0 `SceneMatrix` + `SceneTexture`, `texture` in SceneView/create/patch/player/display, `v: 9` and Ajv validation |
+| `tests/unit/data-upgrade-scenes-v8.test.ts`, `data-upgrade-scenes-v9.test.ts`, `tests/unit/transfer-portable-v56.test.ts`, `tests/unit/api/import-scenes-v6.test.ts` | chain targets v10: 8→10 (`texture:'off'`, `rev+1`, `.bak`, matrix/world kept, v8 with `texture` or `token.groupId` refused), 9→10 identity (v9 with `token.groupId` refused, `texture`/matrix/world kept, `rev+1`/`.bak`), v10 no-op (texture/matrix/world/portals/groups, v11+ untouched, idempotence); portable 5.6 and 5.0–5.6 compatibility (5.6→v10+`off`, matrix-aware import, off-grid under an active matrix → `scene_restore_failed`); the v10 contract suites (`data-upgrade-scenes-v10`, `transfer-portable-v58`, `import-scenes-v58`, `openapi-scene-v10*`) are in the D84 row above |
 | `tests/unit/scene/scene-boolean*.test.ts`, `scene-csg-*.test.ts`, `scene-boolean-feedback.test.ts` | exact Merge/Subtract (D74b): strict `polygon`/`ellipse`/`arc`/`path` results with holes/parts, cubic merge, N operands, canonical loop start (including split closed cubic loops), limits and reason codes; UI reason-toast mapping, preview crop and memoization; analytic corpus with S0 oracle, Paper.js cross-check (`scene-csg-oracle*`: `paper` 0.17.0 is a devDependency used only in `tests/support/csg-oracle.ts`, never shipped; `THIRD-PARTY-NOTICES.md` lists it as development), the §5.5 degeneration matrix (`scene-csg-degenerate`), deterministic fuzz (`scene-csg-fuzz-extended`, seed `0x51cec4a4`, 48 cases + oracle subset) and 2/5/10-shape measurements (`scene-csg-perf`; C1–C4) |
 | `tests/unit/scene/scene-editor-canvas-{curve,knife,groups}.test.ts`, `scene-editor-controller-groups.test.ts`, `scene-context-menu-groups.test.ts` | Curve anchors/close toggle, knife targeting/splitting, group click/double/Ctrl, grouping shortcuts/menu and selection pruning (the transform overlay adds reset for a single shape with a matrix) |
 | `tests/unit/parties/location-canvas-custom.test.ts`, `location-canvas-field.test.ts`, `location-dialog-canvas.test.ts` | Custom location canvas 8–150 per side, presets sync, legacy >150 preserved/reducible, invalid/overflow guards (D71) |
@@ -554,12 +611,12 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/api/party-if-match-lists.test.ts` (4), `tests/unit/parties-scenes-single-read.test.ts` (2) | C-14b: `If-Match` lists (`"1", "2"`/`"2", "1"`) accepted for notes/shared/journal/scene/chapters when the current revision is in the list, mismatch `409 rev_mismatch`, unquoted list `400 invalid_if_match`, `*`/missing unchanged; C-14c: `listPartyScenes` reads the party exactly once and keeps fresh `activeSceneId`/`scenesRev` |
 | `tests/unit/scene/scene-knife-walls.test.ts`, `scene-knife-window.test.ts`, `scene-knife-ellipse.test.ts` | Wall-aware knife: open arcs/polylines, smooth ellipse halves, Window openings, targeting (D73) |
 | `tests/unit/scene/scene-editor-canvas-knife*.test.ts`, `scene-toolbar*.test.ts`, `scene-editor-canvas-pan.test.ts`, `scene-viewer-pan.test.ts` | Knife modes UI/apply, hand zoom presets, read-only scene-viewer pan; `tests/visual/scene-viewer-pan.spec.ts` |
-| `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1–v4 files are quarantined and not opened through `getPartyScene`; v5 (with and without portals), v6 (`path` anchors → C contours) and v7 are upgraded to v9 on read without rewriting the file; v8 is read lazily to v9 (`texture:'off'`, `matrix`/world kept); a newer schema (v10) is left untouched |
+| `tests/unit/parties-scenes-migration.test.ts` | runtime scene versions: v1–v4 files are quarantined and not opened through `getPartyScene`; v5 (with and without portals), v6 (`path` anchors → C contours) and v7 are upgraded to v10 on read without rewriting the file; v8 is read lazily to v10 (`texture:'off'`, `matrix`/world kept); v9 is read lazily to v10 (identity, `token.groupId` rejected); a newer schema (v11) is left untouched |
 | `tests/unit/scene-edit*.test.ts`, `scene-boolean.test.ts` | editor operations: move/resize/rotate, labels, tokens, initiative, line widths/dashes, one-shot polygon booleans |
 | `tests/unit/scene/scene-hit-test-holes.test.ts` (5, 89) | C-14d polygon hit-testing: click on a hole edge/vertex within tolerance selects the polygon, deep inside a hole passes through, outer edge and no-hole regression, `primitiveAtPoint`; `path`/CSG evenodd unchanged |
 | `tests/unit/scene-context-menu*.test.ts`, `scene-audit-fixes.test.ts` | context menu (empty canvas, common/element actions, submenus, focus/Escape/keyboard), ellipse 1×1, duplicate at grid edge, token opacity clamp |
 | `tests/unit/scene-save-body.test.ts`, `scene-remove-token-initiative.test.ts` | `If-Match` helpers, saved revision reconciliation; removing a token clears its initiative row/current turn so the next PATCH stays valid |
-| `tests/unit/scene/scene-draft-storage.test.ts` (28, 385), `scene-draft-upgrade.test.ts` (40, 399), `scene-editor-controller-drafts.test.ts` (15, 399) | D77 drafts: raw JSON read (`ok`/`empty`/`corrupt`), v5–v8 → v9 restore with `upgradedFrom`, `memberId`, strict v9, refusals (`outdated`/`future`/`unsupported`/`corrupt`), toast mapping; controller: restore with server `id/rev/updatedAt`, `dirty`, no PATCH/no PATCH on reset, delete clears the draft |
+| `tests/unit/scene/scene-draft-storage.test.ts` (7), `scene-draft-restore.test.ts` (28), `scene-draft-upgrade.test.ts` (45), `scene-editor-controller-drafts.test.ts` (18); `tests/support/{scene-draft-fixtures,scene-draft-editor}.ts` | D77/D84 drafts (98 tests; the old single file was split for the 400-line test-layout limit): raw JSON read (`ok`/`empty`/`corrupt`), v5–v9 → v10 restore with `upgradedFrom` (`upgradeSceneV5..V9`; v9→v10 identity, v9 with `token.groupId` corrupt, strict v10, future v11+), `memberId`, refusals (`outdated`/`future`/`unsupported`/`corrupt`), toast mapping; controller: restore with server `id/rev/updatedAt`, `dirty`, no PATCH/no PATCH on reset, delete clears the draft |
 | `tests/unit/scene/scene-editor-controller-active.test.ts` (9, 279), `scene-editor-controller-save.test.ts` (7, 399), `scene-editor-save-hook.test.ts` (9, 284), `scene-canvas-gestures.test.ts` (6, 213), `scene-editor-controller-shortcuts.test.ts` (11, 340), `scene-viewer.test.ts` (12, 263) | D80 editor debts: E-14 desired-state active switch (deferred A→B→C, coalescing, `scenesRev` from the current response, rollback to confirmed, stale error ignored, unmount); E-15 fake-timer 12 s deadline (editor open, toast, draft, PATCH not cancelled/duplicated, late success); E-16 Space only on canvas/body and Escape priorities (panel → hand → editor); R-17 new `onClose` reference does not restart focus/trap, Esc calls the latest callback; D81 auto-fit frame in `SceneViewer` (`data-fit="content"`, frame aspect from the frame, grid fallback) |
 | `tests/unit/scene/fit-view.test.ts` (18, 381), `fit-view-examples.test.ts` (11, 244), `diorama-fit-view.test.ts` (12, 327), `use-fit-view.test.ts` (6, 289), `scene-svg-fit.test.ts` (12, 391) | D81 auto-fit: 1-cell margin + 6 px safety pad, 4:3 from the content centre, 6×6-cell minimum, empty/invalid fallback, content bounds of shapes/labels/tokens (matrix, `width` stroke, hidden tokens), pixel examples (flat sparse 2.89× / Arena 0.95× / Occlusion 0.84× / Texture 0.86×; diorama variant A 3.33× / 1.41× / 0.94× / 1.07×), actual diorama projection and hidden-token exclusion, hybrid (`tokens expand, never shrink`, reset by scene id + static bounds, `rev` does not reset, empty → none), `SceneSvg`/`DioramaSvg` `fit`/`fitAspect` (default byte-identical, `data-fit`, labels inside the frame, skew label frame, `ScenePreview`/`SceneViewer` forwarding) |
 | `tests/unit/parties/scenes-on-air.test.ts` (5, 212), `location-on-air.test.ts` (5, 185), `tests/unit/scene/gm-run-scenes-on-air.test.ts` (2, 82) | D81 unified Live status: library counter row `Live: name · N / 200` / `Not live` without a duplicate pill, scene card activation (`aria-pressed`, `Show live`/`Live`, no «On screen» text), hidden activate button for players; overview/location viewer/GM-RUN single indicator, active tile ring + `aria-current`, active row/panel highlight, hidden «Show» on the active scene, GM-RUN lists: live scene by a green dot, open scene by highlight + `aria-current` (no text) |
@@ -570,7 +627,11 @@ fixtures take the first installed plugin, `PARTY_TEST_SYSTEM`):
 | `tests/unit/scene/vertex-edit-polygon.test.ts` (396), `vertex-edit-path.test.ts` (364), `vertex-edit-path-add.test.ts` (232), `vertex-edit-path-delete.test.ts` (257), `vertex-edit-arc.test.ts` (201), `vertex-edit-arc-angles.test.ts` (310), `vertex-edit-hittest.test.ts` (384), `vertex-edit-limits.test.ts` (285); `tests/support/vertex-edit-shapes.ts` (59) | D83 vertex editing: polygon/polyline handles (move, snap 0.5/clamp, legacy off-grid neighbours, holes), add on an edge and delete minimums, path anchors/C controls with guides, add by L projection / C de Casteljau / A angle, delete anchor → L and control pair → L, arc centre/radii/start/end normalization (`0 ≤ start < 360`, sweep 0.5…359.5°, min radius 0.5), `A` flags, hit-test radius/priority, world↔local under `matrix`, no-op returns the same scene, strict validation of every candidate, 64/32/256/600 limits and CSG-result editing |
 | `tests/unit/scene/scene-export.test.ts` (280), `scene-export-plan.test.ts` (259), `scene-export-safety.test.ts` (152), `scene-export-png.test.ts` (195), `scene-export-download.test.ts` (89), `scene-templates.test.ts` (333), `scene-user-templates.test.ts` (144), `scene-user-templates-storage.test.ts` (288), `scene-clipboard.test.ts` (320), `scene-clipboard-links.test.ts` (379), `scene-clipboard-limits.test.ts` (376), `scene-duplicate.test.ts` (236), `scene-duplicate-extra.test.ts` (175) | D83 G5 core (13 files): export plan/file name/title/hidden tokens, standalone SVG (xmlns, viewBox, role/title/system font, editor artifact and hidden-token cleanup, HP by `showHp`, forbidden tags/attrs/URIs re-checked), PNG raster size (2× default, 0.25–8×, ≤4096 px/16 MP), background resolution, jsdom PNG/canvas/download/abort, error codes; five built-in templates and strict trial parse, id materialization and singleton groups, user templates in `localStorage` (v1, limit 20, broken/foreign storage, links stripped, no portals/initiative), duplicate plan (name, ids, groups, initiative remap, no portals, kept links, PC conflict, limits) and clipboard JSON (copy z-order, paste ids/groups, `sameTable` strip, PC conflict, offset/clamp, atomic 300/64/600, strict parse, no initiative/portals) |
 | `tests/unit/scene/scene-vertex-edit.test.ts` (386), `scene-vertex-edit-keys.test.ts` (285), `scene-vertex-edit-canvas.test.ts` (390), `scene-vertex-edit-menu-model.test.ts` (262), `scene-vertex-edit-menu.test.ts` (222), `scene-layer-order.test.ts` (206), `scene-layer-move.test.ts` (299), `scene-layers-panel.test.ts` (194), `scene-layers-panel-actions.test.ts` (333), `scene-clipboard-ui.test.ts` (283), `scene-clipboard-offsets.test.ts` (260), `scene-export-dialog.test.ts` (383), `scene-create-dialog.test.ts` (360), `scene-create-flow.test.ts` (396), `scene-save-template-dialog.test.ts` (248), `scene-duplicate-flow.test.ts` (347), `scene-panel-actions.test.ts` (153); `tests/support/{scene-actions-harness,scene-clipboard-harness,scene-layers-harness,scene-g5-fixtures,scene-ui-test,scene-vertex-*,local-storage-stub,scene-summary}.ts` | D83 G4/G5 UI (17 files): vertex handle policy/drag/one undo/no-op, arrow/Delete/Esc and menu model, context-menu add/delete/arc flags, double-click add; layer blocks/focus rows/moves/selection sync/roving tabindex/keyboard, panel actions and copy/paste; clipboard UI `sameTable`/strip/offset/too-large toasts; export dialog 1×/2×/background/hidden tokens/cancel/errors; create dialog presets/user templates/location fit, create-from-template POST+PATCH with rollback, Save-as-template dialog and errors, duplicate flow in a chapter and a location without portals, Scene-panel buttons (export/duplicate/save-template) |
+| `tests/unit/scene/scene-v10-token-groups.test.ts` (214), `scene-token-groups.test.ts` (271), `scene-token-groups-move.test.ts` (255), `scene-token-groups-transfer.test.ts` (289), `scene-token-groups-templates.test.ts` (239), `scene-token-groups-display.test.ts` (94), `scene-v10-migration.test.ts` (209); `tests/support/scene-token-group-fixtures.ts` (51) | D84 token groups (core, 7 files / 58 tests in the focused run — 15 + 12 + 8 + 8 + 6 + 3 + 6): strict v10 `token.groupId` accepted/re-read, several token groups and primitive groups with distinct ids, singleton token group accepted, invalid ids → `token.groupId is invalid`, mixed primitive+token `groupId` → 400 `groupId cannot be shared by primitives and tokens`, PATCH `v: 10` accepted / `v: 9` → 400, 64-token limit with a group; `groupTokens`/`ungroupTokens`/`resolveTokenGroupSelection`/`expandSelectionToTokenGroups`/`tokenGroupMembers`/`pruneSingletonTokenGroups`; common-clamp move at edges and opposite edges, mixed selection, 0.5 step and no-op, per-token `visible`/`showHp`/HP/initiative/PC uniqueness, `transformTarget` → `null`; duplicate/clipboard/templates remap and strip; display/player/render-model omit token `groupId` while primitive `groupId` stays; lazy v9→v10 identity with `token.groupId` rejected, v5–v8 → v10 chain, `upgradeSceneV9` scope and `lenientGeometry` |
+| `tests/unit/data-upgrade-scenes-v10.test.ts` (253), `tests/unit/api/parties-scenes-token-groups.test.ts` (260), `tests/unit/api/import-scenes-v58.test.ts` (121), `tests/unit/transfer-portable-v58.test.ts` (312), `tests/unit/openapi-scene-v10.test.ts`, `openapi-scene-v10-matrix.test.ts`; `tests/support/{portable-v58-fixtures,data-upgrade-scenes-helpers}.ts` | D84 contracts: `data:upgrade` v10 no-op (texture/matrix/token group/portal, singleton token group, mixed/invalid group and bad texture refused, v11+ newer-version error) and 9→10 identity (`rev+1`, `.bak`, v9 `token.groupId` refused); API PATCH token groups/mixed body/PC uniqueness/player 403; portable 5.8 round-trip with token groups, 5.7→v10, 5.0–5.6 → `off`, 5.0–5.7 token `groupId` → `invalid_table`, 5.9+/6.0/4.1 rejected; import 5.8/5.7/5.6 → v10; OpenAPI 1.15.0 `SceneGroupId`/`SceneToken.groupId`, `v: 10` and Ajv v10-matrix |
+| `tests/unit/scene/scene-token-group-selection.test.ts` (252), `scene-token-group-press.test.ts` (206), `scene-token-group-panel.test.ts` (141), `scene-editor-canvas-token-groups.test.ts` (216), `scene-editor-canvas-token-groups-menu.test.ts` (180), `scene-editor-controller-token-groups.test.ts` (397), `scene-toolbar-token-groups.test.ts` (122), `scene-token-groups-gm-run.test.ts` (236), `scene-draft-restore.test.ts` (225); `tests/support/{scene-token-group-ui,scene-token-groups-canvas,scene-token-groups-controller,scene-toolbar-props,scene-draft-fixtures,scene-draft-editor}.ts(x)` | D84 UI (9 files): token click/toggle/expand policy and selection helpers; `planTokenPress` stack/Alt/Ctrl/Shift rules (Alt next and single, Ctrl/Cmd top single, Shift group toggle, Ctrl+Shift single, selected group/multi not narrowed); canvas group drag with the shared clamp, one `onChange`, no transform handles, context menu «Select group»/Group/Ungroup and the mixed-selection hint; controller group/ungroup and undo/dirty; toolbar group hint/size and mixed disabled state; token/group panel group info, members, select/ungroup; GM-RUN group label read-only; draft restore v5–v9→v10 (v9 identity, strict v10, future v11+, `token.groupId` in v9 corrupt) |
 | `tests/visual/scene-vertex-edit.spec.ts` + `.tablet.spec.ts`, `scene-layers.spec.ts` + `.tablet.spec.ts`, `scene-export.spec.ts` + `.tablet.spec.ts`, `scene-templates.spec.ts` + `.tablet.spec.ts` | D83 browser scenarios: desktop 9 + tablet 4 = 13 tests in 8 files with 16 new baselines (7 vertex + 9 G5); vertex polygon/path/arc handles, one-undo drags, add/delete, menu and A flags; Layers list/groups/selection/keyboard/copy-paste and block moves; export dialog, SVG/PNG download, hidden tokens and HP; built-in/user templates, location presets, Save as template and duplicate without portals; axe/overflow/i18n checks; helpers `scene-vertex-edit-helpers.ts` (283) and `scene-g5-helpers.ts` (297) |
+| `tests/visual/scene-token-groups.spec.ts` + `scene-token-groups.tablet.spec.ts`; `scene-token-groups-helpers.ts` (224) | D84 editor token-group scenarios (desktop 4 + tablet 1 = 5 tests): selected group, single token, context menu («Select group»/Group/Ungroup) and mixed selection; temporary “Token groups workshop” table (T1+T2 grouped, T3/T4 outside, 2 rectangles); shared-clamp drag, absent transform handles, Ctrl/Cmd/Alt/Shift selection, Ctrl+G/Ctrl+Shift+G, hint row; axe/overflow/i18n checks. Expected new baselines: `scene-token-groups-{selected,single,menu,mixed}-desktop-en.png` and `scene-token-groups-tablet-en.png`; GM-RUN frames with the reworded `runCanvasHint` are re-shot; the exact re-shot list/final counts are in §11 |
 | `tests/unit/display/display-view.test.ts`, `diorama-memo.test.ts`, `display-controls-view.test.ts`, `display-screen-occlusion.test.ts` | TV/tablet three-view mode (flat/skew/diorama, default diorama on TV) and local persistence; GM override precedence and clearing; `DioramaSvg` memoization under unchanged props / rebuild on scene or turn change; three-button view group visibility, labels and disabled state under override; D81: the override wrapper (`display-view-by-gm`/`data-overridden`), `title`/`aria-label` hint and no visible «Chosen by the GM» text with disabled buttons, no wrapper without an override; all three TV views pass `fit="content"` with 4:3 |
 | `tests/unit/scene-view.test.ts` | gallery/viewer model: scene → SVG view keeps hidden tokens for the GM and drops scene metadata |
 | `tests/unit/scene-selection.test.ts` | marquee selection of shapes and tokens, Shift-click toggling, group bounds and clamped group move |
@@ -745,7 +806,11 @@ The public display screen (diorama/skew/flat on TV, flat tablet/phone, GM view p
 `scene-layers.spec.ts`/`.tablet.spec.ts`,
 `scene-export.spec.ts`/`.tablet.spec.ts` and
 `scene-templates.spec.ts`/`.tablet.spec.ts` (the last four pairs are D83);
-the editor specs exercise the context menu,
+SCENE_ADVANCED D84 adds `scene-token-groups.spec.ts` (desktop 4) and
+`scene-token-groups.tablet.spec.ts` (1) with `scene-token-groups-helpers.ts`
+and five expected host baselines; the TV/player specs stay unchanged because
+token `groupId` never reaches their payload, while the GM-RUN desktop/tablet
+frames with the reworded `runCanvasHint` are re-shot; the editor specs exercise the context menu,
 touch long-press, polygon/line completion, the Transform section, the Surface
 texture Select, resize/knife saving, the door-links dialog, Back/Forward and
 panel widths in addition to the screenshots. In **SCENE_TV** (D81) the TV, the
@@ -1160,6 +1225,22 @@ desktop + tablet; 13 tests in 8 files: vertex desktop 3 + tablet 1 with 7
 PNGs, layers 2 + 1 with 2 PNGs, export 1 + 1 with 3 PNGs, templates 3 + 1 with
 4 PNGs).
 
+SCENE_ADVANCED (D84) adds `scene-token-groups.spec.ts` (desktop 4:
+selected/single/menu/mixed) and `scene-token-groups.tablet.spec.ts` (1 tablet)
+with `scene-token-groups-helpers.ts` (224) and a temporary “Token groups
+workshop” table (T1+T2 in a group, T3/T4 outside, two rectangles). The
+**expected new host baselines** are
+`tests/visual/__screenshots__/desktop/scene-token-groups.spec.ts/scene-token-groups-{selected,single,menu,mixed}-desktop-en.png`
+and `tests/visual/__screenshots__/tablet/scene-token-groups.tablet.spec.ts/scene-token-groups-tablet-en.png`.
+Existing GM-RUN desktop/tablet frames that show the reworded
+`scenes.runCanvasHint` are re-shot; editor frames with primitive groups are
+unchanged (the group controls appear only when the selection contains tokens),
+and the TV/player fixtures are unchanged because token `groupId` never enters
+the display/player payload and renderers/occlusion ignore it. The baselines
+are shot in the D84 visual stage; the exact re-shot list, the final tracked
+set, the full visual run and the final PNG counts are in the
+SCENE_ADVANCED tracker journal §11.
+
 The deliberate re-shoot in SCENE_TRANSFORM stage 5 was
 `tests/visual/__screenshots__/desktop/scene-csg.spec.ts/scene-csg-result-desktop-en.png`:
 after Subtract the result is selected, so the frame now shows the stage-3
@@ -1394,8 +1475,9 @@ These run by hand against a built server and are not part of `npm run verify`:
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
-   map in `docs/README.md`; test layout (`npm run test:layout` — 705 files,
-   with the parked VLM test as the only over-400 exception) and plugin
+   map in `docs/README.md`; test layout (`npm run test:layout` — 724 files at
+   the D84 UI stage, with the parked VLM test as the only over-400
+   exception) and plugin
    layout (`npm run plugins:layout`); legal scan (`scripts/legal/scan.mjs`) —
    skipped unless `DCS_LEGAL_MARKERS` points to a private list of phrases;
    similarity scan against a private index (`scripts/legal/shingles.mjs`) —
@@ -1468,12 +1550,16 @@ The dead-code gate is a ratchet. An export with no references outside its own
 file fails the build, and so does a `src/` file nobody imports. Exceptions live
 in `scripts/quality/dead-code-allowlist.json` and must carry a `reason`; an
 entry that is no longer needed is itself an error. `test-only` exports are
-capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs` (currently
-225; 225 in use after SCENE_ADVANCED, raised from 178 for 48 public-API test
-sims of the D83 modules — three dead D83 exports were removed in the same
-change): a new test seam must be a deliberate change (drop a production-dead
-export or raise the cap in the same commit), and lowering the cap as the D83
-test sims are wired or removed is tracked debt.
+capped by `TEST_ONLY_MAX` in `scripts/quality/check-dead-code.mjs` (225 in
+use at the D83 close, raised from 178 for 48 public-API test sims of the D83
+modules — three dead D83 exports were removed in the same change). The D84
+core pass reported 229/225 because four new token-group ops exports
+(`groupTokens`, `ungroupTokens`, `resolveTokenGroupSelection`,
+`expandSelectionToTokenGroups`) await the UI wiring; the UI stage wires them,
+and the final deadcode count and `TEST_ONLY_MAX` are recorded in §11: a new
+test seam must be a deliberate change (drop a production-dead export or raise
+the cap in the same commit), and lowering the cap as the test sims are wired
+or removed is tracked debt.
 
 The dependency and asset gates work the same way. `knip.jsonc` holds the
 dependency exceptions (a plugin loaded by `eslint-config-next`, type packages
@@ -1794,4 +1880,5 @@ identifiers and string literals that name an edition may only go down
 An empty entry is an error — debt has to be removed, not parked. The parked
 `visual-ai-review.test.ts` (542 lines) is the only over-400 exception added in
 D83: the VLM screenshot review is disabled by owner decision, so the file
-keeps its current size and may only shrink; `test:layout` passes 705 files.
+keeps its current size and may only shrink; `test:layout` passes 724 files at
+the D84 UI stage (the draft tests were split to stay under 400 lines).
