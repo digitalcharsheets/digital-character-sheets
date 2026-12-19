@@ -1525,6 +1525,9 @@ These run by hand against a built server and are not part of `npm run verify`:
 - `npm run test:race` — four HTTP race scenarios (parallel registration,
   parallel writes to one sheet, logout during writes, delete during writes);
   report-only unless `--assert`;
+- `npm run demo` — record the README demo from `tests/demo/`, assemble the
+  local MP4 and the `docs/media` GIF/poster with ffmpeg; see
+  [development.md](development.md#demo-recording);
 - `npm run test:dev`, `npm run test:stand` and `npm run test:lan` —
   hydration/health, remote stand smoke and the LAN login e2e;
   `npm run check:build-id -- <url>` — the build-id contract;

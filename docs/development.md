@@ -92,6 +92,7 @@ environment variables: [deployment.md](deployment.md).
 | `npm run dev` | Next.js dev server with Turbopack. |
 | `npm run build` | Production build; Next sets `NODE_ENV=production`, so the command also works in PowerShell. |
 | `npm start` | Start the production server. |
+| `npm run demo` | Record the README demo: local production server with a temporary data dir, seeded Dark Heresy 2e scenario, ffmpeg assembly of the local MP4 plus `docs/media` GIF and poster. Opt-in; see [Demo recording](#demo-recording). |
 | `npm run lint` | ESLint (flat config, `next/core-web-vitals` + `next/typescript`). |
 | `npm run lint:fix` | Safe ESLint autofixes. |
 | `npm run format` | LF normalization, then Prettier: formatting + import sorting + Tailwind class sorting. |
@@ -143,6 +144,34 @@ environment variables: [deployment.md](deployment.md).
 | `npm run restore:test -- --backup FILE` | Unpack a backup into a temporary data directory and check `/api/health` (`scripts/dcs-restore-test.sh`). |
 
 Testing details: [testing.md](testing.md).
+
+### Demo recording
+
+`npm run demo` records the README demo against a throwaway local server: it
+builds unless `--skip-build` is passed, starts `next start` with a temporary
+`DCS_DATA_DIR`, seeds four demo accounts, runs the Dark Heresy 2e scenario from
+`tests/demo/`, and assembles the video with ffmpeg. The scenario is opt-in and
+is not part of `npm test`, `npm run verify` or CI.
+
+Requirements: system `ffmpeg`/`ffprobe` (verified with 5.1.9) and the
+Playwright Chromium build used by the visual suite. The temporary server
+listens on plain HTTP loopback and sets `DCS_COOKIE_INSECURE=1`; the deployed
+application is unchanged. The dev stand is for manual review only: recording
+uses a local build of the current HEAD.
+
+| Output | Location |
+| --- | --- |
+| Local promo video (1920×1080, H.264, 30 fps, silent) | `.temp/demo/out/demo.mp4` (ignored, not committed) |
+| README hero GIF | `docs/media/demo-hero.gif` |
+| Poster | `docs/media/demo-poster.png` |
+| Version and segment metadata | `docs/media/demo.json` and `.temp/demo/out/manifest.json` |
+| Raw clips and run state | `.temp/demo/raw/`, `.temp/demo/state.json` (ignored) |
+
+Flags: `--skip-build`, `--keep` (keep the temporary server data and log),
+`--no-assemble`, and `--grep <pattern>` (run a subset of clips and skip the
+final assembly). Raw clips and the local MP4 are never committed. The title
+and closing cards are recorded in the same scenario; the closing card carries
+the unofficial-demo disclaimer.
 
 ### Remote gates
 

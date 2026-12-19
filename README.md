@@ -13,6 +13,13 @@ the active scene, party vitals and visible enemies.
 [Download](#download-for-windowsmacoslinux) · [Quick start](#quick-start) ·
 [Documentation](docs/README.md)
 
+## Demo
+
+![Digital Character Sheets — Dark Heresy 2e demo](docs/media/demo-hero.gif)
+
+A GM builds a table and a scene, players create and attach their sheets, and
+the shared table TV follows the party's wounds live. [Video poster](docs/media/demo-poster.png).
+
 ## Features
 
 - Full character sheets for D&D 5e and Dark Heresy (1st and 2nd Edition):
