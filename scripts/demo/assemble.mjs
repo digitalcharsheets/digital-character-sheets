@@ -35,6 +35,10 @@ const OUT_DIR = path.join(ARTIFACTS, 'out');
 const SEGMENTS_DIR = path.join(OUT_DIR, 'segments');
 const GIF_SEGMENTS_DIR = path.join(OUT_DIR, 'gif-segments');
 const MAX_GIF_BYTES = 5 * 1024 * 1024;
+// Единый лимит темпа: интерактивные сцены идут не быстрее 0,85×, ключевые
+// состояния дополнительно удерживаются, чтобы смена кадров читалась.
+const INTERACTION_SPEED = 0.55;
+const GIF_INTERACTION_SPEED = 0.75;
 
 function fail(message) {
   console.error(`[demo:assemble] ✗ ${message}`);
@@ -122,18 +126,19 @@ const timeline = [
     label: 'intro',
     clip: '00-intro',
     role: 'card',
-    start: { mark: 'card', offset: -0.1 },
-    end: { fromEnd: -0.1 },
-    holdSeconds: 1.5,
+    still: path.join(ARTIFACTS, 'cards', 'intro.png'),
+    durationSeconds: 4.0,
   },
   {
     label: 'table-wizard',
     clip: '01-table',
     role: 'gm',
-    start: { seconds: 1.0 },
+    // Начинаем с видимой формы, без пустого кадра загрузки.
+    start: { mark: 'wizard' },
     // Обрываем до клика «Create table»: экран успеха показывает invite-ссылку
     // с `127.0.0.1`, и в финальном ролике её быть не должно.
     end: { mark: 'submit', offset: -0.6 },
+    speed: INTERACTION_SPEED,
   },
   {
     label: 'table-created',
@@ -141,20 +146,33 @@ const timeline = [
     role: 'gm',
     start: { mark: 'table-open', offset: 0.1 },
     end: { fromEnd: -0.1 },
+    holdSeconds: 1.0,
   },
   {
-    label: 'scene',
+    label: 'scene-create',
     clip: '02-scene',
     role: 'gm',
-    start: { seconds: 0.8 },
-    end: { fromEnd: -0.1 },
+    // Форма имени сцены без пустого редактора и пустого обзора.
+    start: { mark: 'scene-page-ready' },
+    end: { mark: 'scene-dialog', offset: 0.75 },
+    speed: INTERACTION_SPEED,
+  },
+  {
+    label: 'scene-preview',
+    clip: '02-scene',
+    role: 'gm',
+    // Готовая сцена в обзоре локации: стены, вода, враги и NPC.
+    start: { mark: 'scene-preview' },
+    end: { mark: 'scene-preview', offset: 3.0 },
+    holdSeconds: 0.5,
   },
   {
     label: 'character-form',
     clip: '03-sheet',
     role: 'p1',
-    start: { seconds: 1.0 },
+    start: { mark: 'form-ready' },
     end: { mark: 'character-created', offset: 0.17 },
+    speed: INTERACTION_SPEED,
   },
   {
     label: 'character-sheet',
@@ -162,33 +180,40 @@ const timeline = [
     role: 'p1',
     start: { mark: 'character-created', offset: 0.41 },
     end: { fromEnd: -0.1 },
+    holdSeconds: 0.8,
   },
   {
     label: 'join',
     clip: '04-join',
     role: 'p1',
-    start: { seconds: 0.6 },
+    start: { mark: 'join-ready' },
     end: { fromEnd: -0.1 },
+    speed: INTERACTION_SPEED,
+    holdSeconds: 0.8,
   },
   {
     label: 'roster',
     clip: '05-roster',
     role: 'gm',
-    start: { seconds: 0.5 },
+    start: { mark: 'roster-ready' },
     end: { fromEnd: -0.1 },
+    speed: INTERACTION_SPEED,
+    holdSeconds: 0.8,
   },
   {
     label: 'run',
     clip: '06-run',
     role: 'gm',
-    start: { seconds: 0.7 },
+    start: { mark: 'run-ready' },
     end: { fromEnd: -0.1 },
+    speed: INTERACTION_SPEED,
+    holdSeconds: 1.0,
   },
   {
     label: 'tv-before',
     clip: '07-live',
     role: 'tv',
-    start: { mark: 'tv-updated', offset: -6.0 },
+    start: { mark: 'tv-updated', offset: -3.8 },
     end: { mark: 'tv-updated', offset: -0.2 },
   },
   {
@@ -197,21 +222,23 @@ const timeline = [
     role: 'p1',
     start: { mark: 'wounds-visible', offset: -0.6 },
     end: { mark: 'sheet-saved', offset: 0.55 },
+    speed: INTERACTION_SPEED,
+    holdSeconds: 0.8,
   },
   {
     label: 'tv-after',
     clip: '07-live',
     role: 'tv',
     start: { mark: 'tv-updated', offset: -0.2 },
-    end: { mark: 'tv-updated', offset: 5.7 },
+    end: { mark: 'tv-updated', offset: 3.5 },
+    holdSeconds: 0.5,
   },
   {
     label: 'outro',
     clip: '99-outro',
     role: 'card',
-    start: { mark: 'card', offset: -0.1 },
-    end: { fromEnd: -0.1 },
-    holdSeconds: 1.5,
+    still: path.join(ARTIFACTS, 'cards', 'outro.png'),
+    durationSeconds: 4.5,
   },
 ];
 
@@ -234,6 +261,8 @@ const gifTimeline = [
     role: 'p1',
     start: { mark: 'wounds-visible', offset: -0.6 },
     end: { mark: 'sheet-saved', offset: 0.55 },
+    speed: GIF_INTERACTION_SPEED,
+    holdSeconds: 0.4,
   },
   {
     label: 'tv-after',
@@ -248,6 +277,8 @@ const gifTimeline = [
     role: 'tv-flat',
     start: { mark: 'tv-flat-switch', offset: -0.3 },
     end: { mark: 'tv-flat-diorama', offset: 1.2 },
+    speed: GIF_INTERACTION_SPEED,
+    holdSeconds: 0.4,
   },
 ];
 
@@ -271,6 +302,53 @@ function buildSegments(items, dir, prefix, logTag = '') {
   const files = [];
   const manifest = [];
   items.forEach((item, index) => {
+    if (item.still) {
+      const duration = item.durationSeconds ?? 4;
+      const segmentFile = path.join(
+        dir,
+        `${prefix}-${String(index).padStart(2, '0')}-${item.label}.mp4`,
+      );
+      run('ffmpeg', [
+        '-y',
+        '-loop',
+        '1',
+        '-framerate',
+        '30',
+        '-t',
+        duration.toFixed(3),
+        '-i',
+        item.still,
+        '-an',
+        '-vf',
+        normalizeFilter(1),
+        '-r',
+        '30',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'medium',
+        '-crf',
+        '20',
+        '-pix_fmt',
+        'yuv420p',
+        segmentFile,
+      ]);
+      files.push(segmentFile);
+      manifest.push({
+        label: item.label,
+        clip: item.clip,
+        role: item.role,
+        source: item.still,
+        startSeconds: 0,
+        endSeconds: duration,
+        speed: 1,
+        holdSeconds: 0,
+      });
+      console.log(
+        `[demo:assemble] ${logTag}${item.label}: ${duration.toFixed(2)} с (титр)`,
+      );
+      return;
+    }
     const video = videoFor(item.clip, item.role);
     const info = probe(video.path);
     const start = Math.max(0, at(video, item.start));

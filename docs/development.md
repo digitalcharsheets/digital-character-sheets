@@ -171,8 +171,15 @@ Flags: `--skip-build`, `--keep` (keep the temporary server data and log),
 `--no-assemble`, and `--grep <pattern>` (run a subset of clips and skip the
 final assembly). `DCS_DEMO_ARTIFACTS` overrides the artifact/output directory
 (default `.temp/demo`); the assembler reads the same variable. Raw clips and
-the local MP4 are never committed. The title and closing cards are recorded in
-the same scenario; the closing card carries the unofficial-demo disclaimer.
+the local MP4 are never committed. The title and closing cards are rendered in
+the same scenario and saved as PNG stills used as fixed-length cards; the
+closing card carries the unofficial-demo disclaimer.
+
+The cut starts each UI clip at a page-ready mark, so page-load frames do not
+enter it. Interactive segments play at 0.55×, key result states are held, and
+static TV shots are capped; the promo stays within 60–90 s. The scene section
+ends with the full SceneViewer preview of the populated scene instead of an
+empty editor or overview.
 
 The README GIF is a short cause→effect loop in the diorama view: TV at 9/9 →
 player sheet Wounds 9→2 → TV at 2/9. Its final beat switches the TV view from

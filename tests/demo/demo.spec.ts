@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import {
@@ -11,10 +14,11 @@ import { introCardHtml, outroCardHtml } from './cards';
 import { joinPlayerWithSheet, selfMemberId } from './party-data';
 import {
   applyDemoSceneContent,
+  applyDemoScenePreview,
   ensureActiveScene,
   issueDisplayToken,
 } from './scene-data';
-import { readDemoState, updateDemoState } from './state';
+import { demoArtifactsDir, readDemoState, updateDemoState } from './state';
 import { CLIP_TITLES } from './storyboard';
 
 /**
@@ -35,6 +39,14 @@ function required<T>(value: T | undefined | null, message: string): T {
     throw new Error(message);
   }
   return value;
+}
+
+/** Титр — статичный кадр: не зависим от скорости записи/загрузки браузера. */
+async function saveCardStill(page: Page, name: string): Promise<void> {
+  const dir = path.join(demoArtifactsDir(), 'cards');
+  fs.mkdirSync(dir, { recursive: true });
+  await page.locator('img').first().waitFor({ state: 'visible' });
+  await page.screenshot({ path: path.join(dir, name) });
 }
 
 function woundsCurrentInput(page: Page) {
@@ -59,6 +71,7 @@ test('00-intro — title card', async ({ browser }) => {
   try {
     await clip.page.setContent(introCardHtml(), { waitUntil: 'load' });
     await clip.page.evaluate(() => document.fonts.ready);
+    await saveCardStill(clip.page, 'intro.png');
     clip.mark('card');
     await pause(clip.page, 2800);
   } finally {
@@ -162,6 +175,7 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
       text: 'Build a location and a scene',
     });
     await expect(page.getByTestId('chapter-create')).toBeVisible();
+    clip.mark('scene-page-ready');
     await pause(page, 600);
 
     await page.getByTestId('chapter-create').click();
@@ -204,6 +218,8 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
     await page.getByTestId('location-new-scene').click();
     await expect(page.getByTestId('scene-create-dialog')).toBeVisible();
     await page.locator('#new-scene-name').fill('Hall of the Drowned');
+    clip.mark('scene-dialog');
+    await pause(page, 800);
     await page.getByTestId('scene-create-submit').click();
     await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
     await expect(page.getByTestId('scene-canvas')).toBeVisible();
@@ -288,8 +304,40 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
       draft.locationId = location.id;
       draft.sceneId = scene.id;
     });
-    clip.mark('scene-live');
-    await pause(page, 1200);
+
+    await applyDemoScenePreview({
+      baseURL: state.baseURL,
+      tableId,
+      sceneId: scene.id,
+      locationId: location.id,
+      api: page.request,
+    });
+    // Показываем готовую сцену крупно: обзор локации → карта локации → сцена.
+    await openApp(page, `/tables/${tableId}?tab=scenes`);
+    const locationCard = page
+      .getByTestId('location-card')
+      .filter({ hasText: 'The Flooded Crypt' })
+      .first();
+    await expect(locationCard).toBeVisible();
+    await locationCard.getByTestId('location-preview').click();
+    const viewer = page.getByTestId('location-viewer');
+    await expect(viewer).toBeVisible();
+    const sceneTile = viewer.getByRole('button', {
+      name: /^Scene “Hall of the Drowned” at 0,0/,
+    });
+    await expect(sceneTile).toBeVisible({ timeout: 15_000 });
+    await sceneTile.click();
+    const sceneViewer = page.getByTestId('scene-viewer');
+    await expect(sceneViewer).toBeVisible();
+    await expect(sceneViewer.getByText('Drowned guard').first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await showCaption(page, {
+      role: 'GM',
+      text: 'The finished scene is ready to run',
+    });
+    clip.mark('scene-preview');
+    await pause(page, 3500);
   } finally {
     const video = await clip.finish();
     saveClipVideo('02-scene', CLIP_TITLES['02-scene'], video);
@@ -318,6 +366,7 @@ test('03-sheet — player creates a Dark Heresy 2e character', async ({
     await expect(page.getByTestId('create-step-form')).toBeVisible();
     const nameInput = page.getByLabel('Character Name', { exact: true });
     await expect(nameInput).toBeVisible();
+    clip.mark('form-ready');
     await nameInput.fill('Mira Voss');
     await pause(page, 400);
 
@@ -403,6 +452,7 @@ test('04-join — player joins by code and attaches a sheet', async ({
       text: 'Join the table with an invite code',
     });
     await expect(page.getByTestId('join-confirm')).toBeVisible();
+    clip.mark('join-ready');
     await pause(page, 700);
     await page.getByTestId('join-submit').click();
     await page.waitForURL(new RegExp(`/tables/${tableId}.*welcome=1`), {
@@ -483,6 +533,7 @@ test('05-roster — the GM sees three players at the table', async ({
     await expect(
       page.getByRole('heading', { name: 'Ashes of the Spire', level: 1 }),
     ).toBeVisible();
+    clip.mark('roster-ready');
     await page.getByTestId('tab-characters').click();
     await expect(page.getByTestId('roster-card')).toHaveCount(3);
     await pause(page, 1000);
@@ -762,6 +813,7 @@ test('99-outro — closing card', async ({ browser }) => {
   try {
     await clip.page.setContent(outroCardHtml(), { waitUntil: 'load' });
     await clip.page.evaluate(() => document.fonts.ready);
+    await saveCardStill(clip.page, 'outro.png');
     clip.mark('card');
     await pause(clip.page, 3200);
   } finally {
