@@ -6,9 +6,11 @@ import { cn } from '@/lib/utils';
 
 /**
  * Микро-заголовок карточки: единый uppercase-стиль для заголовков секций и
- * подписей полей. До кита один и тот же класс копировался в десяти секциях
- * (в двух вариантах — с `tracking-tight` и без); `tracking-normal` сохраняет
- * второй вариант.
+ * подписей полей. `tracking-normal` включает вариант без трекинга.
+ *
+ * Свою высоту строки не задаём: заголовки наследуют line-height родителя
+ * (15–20 px). `leading-none` вместе с `text-10px` сжал бы каждую подпись до
+ * 10 px и сдвинул вёрстку карточек.
  */
 export function MicroTitle({
   className,
@@ -17,7 +19,7 @@ export function MicroTitle({
   return (
     <span
       className={cn(
-        'text-muted-foreground text-10px leading-none font-bold tracking-tight uppercase',
+        'text-muted-foreground text-10px font-bold tracking-tight uppercase',
         className,
       )}
       {...props}
