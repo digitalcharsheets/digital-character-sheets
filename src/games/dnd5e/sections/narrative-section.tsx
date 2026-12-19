@@ -151,7 +151,7 @@ const NarrativeListCard = ({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between px-4 pt-2 pb-2">
-        <MicroTitle className="tracking-normal">{t(titleKey)}</MicroTitle>
+        <MicroTitle>{t(titleKey)}</MicroTitle>
       </CardHeader>
       <CardContent className="space-y-2 p-4 pt-0">
         {visibleItems.map((it, i) => (

@@ -21,13 +21,16 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   behaviour changes.
 
 - Section headings follow the same kit pattern: the repeated uppercase
-  micro-title (35 sites across ten sections and the sheet, two tracking
-  variants) is now `MicroTitle`, and the three accordion card headers
-  (character info, divine boons, progression) share `AccordionSectionHeader`.
-  The remaining 24/28 px controls (combat reset and long-rest, header
-  inspiration steppers and house rules) and two `icon-md` touch overrides carry
-  explicit reason comments; the resource delete button uses the core
-  `icon-xs-touch`. No data, schema or behaviour changes.
+  micro-title (45 sites across ten sections and the sheet — card headings,
+  muted field labels and coloured or offset labels; 19 with `tracking-tight`)
+  is now `MicroTitle`, and the three accordion card headers (character info,
+  divine boons, progression) share `AccordionSectionHeader`. `MicroTitle`
+  inherits the parent's line-height, so the existing vertical rhythm and
+  visual etalons stay unchanged. The remaining 24/28 px controls (combat reset
+  and long-rest, header inspiration steppers and house rules) and two
+  `icon-md` touch overrides carry explicit reason comments; the resource
+  delete button uses the core `icon-xs-touch`. No data, schema or behaviour
+  changes.
 
 ## [1.28.0] - 2026-12-17
 

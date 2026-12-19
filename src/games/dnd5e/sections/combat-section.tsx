@@ -979,9 +979,9 @@ export function DndCombatSection({
                 <div className="text-muted-foreground text-9px mb-1 italic">
                   {t('dnd.baseValue')}: {baseMaxHp}
                 </div>
-                <Label className="text-10px font-bold uppercase">
+                <MicroTitle className="text-card-foreground tracking-normal">
                   {t('dnd.maximum')}
-                </Label>
+                </MicroTitle>
                 {editMode ? (
                   <Input
                     type="number"
@@ -1013,9 +1013,9 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="rounded border p-2 text-center">
-                <Label className="text-10px font-bold uppercase">
+                <MicroTitle className="text-card-foreground tracking-normal">
                   {t('common.current')}
-                </Label>
+                </MicroTitle>
                 {editMode ? (
                   <Input
                     type="number"
@@ -1049,9 +1049,9 @@ export function DndCombatSection({
             </div>
             <div className="space-y-4">
               <div className="rounded border p-2 text-center">
-                <Label className="text-10px font-bold uppercase">
+                <MicroTitle className="text-card-foreground tracking-normal">
                   {t('dnd.temp')}
-                </Label>
+                </MicroTitle>
                 {editMode ? (
                   <Input
                     type="number"
@@ -1115,9 +1115,9 @@ export function DndCombatSection({
           </div>
 
           <div className="border-t pt-4">
-            <Label className="text-10px mb-2 block font-bold uppercase">
+            <MicroTitle className="text-card-foreground mb-2 block tracking-normal">
               {t('dnd.hpTracking')}
-            </Label>
+            </MicroTitle>
             <Textarea
               value={combatStats.hpTracking || ''}
               readOnly={readOnly}
@@ -1148,9 +1148,9 @@ export function DndCombatSection({
         <CardContent className="space-y-4 p-4 pt-0">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="text-10px text-success font-bold uppercase">
+              <MicroTitle className="text-success tracking-normal">
                 {t('dnd.successes')}
-              </Label>
+              </MicroTitle>
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
@@ -1198,9 +1198,9 @@ export function DndCombatSection({
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-10px text-destructive-soft-foreground font-bold uppercase">
+              <MicroTitle className="text-destructive-soft-foreground tracking-normal">
                 {t('dnd.failures')}
-              </Label>
+              </MicroTitle>
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
@@ -1250,9 +1250,9 @@ export function DndCombatSection({
           </div>
           <div className="border-t pt-3">
             <div className="mb-2 flex items-center justify-between">
-              <Label className="text-10px font-bold uppercase">
+              <MicroTitle className="text-card-foreground tracking-normal">
                 {t('dnd.exhaustion')}
-              </Label>
+              </MicroTitle>
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
@@ -1657,9 +1657,9 @@ export function DndCombatSection({
           )}
 
           <div className="border-t pt-4">
-            <Label className="text-muted-foreground text-10px mb-2 block font-bold uppercase">
+            <MicroTitle className="mb-2 block tracking-normal">
               {t('dnd.attacksAndSpellcasting')}
-            </Label>
+            </MicroTitle>
             {attacks.map((atk) => (
               <div
                 key={atk.id}

@@ -206,9 +206,9 @@ export function DndInventorySection({
       <CardContent className="space-y-6 p-4 pt-0">
         <div className="bg-muted/30 rounded-lg border p-3">
           <div className="mb-3 flex items-center justify-between border-b pb-1">
-            <Label className="text-10px font-bold uppercase">
+            <MicroTitle className="text-card-foreground tracking-normal">
               {t('dnd.money')}
-            </Label>
+            </MicroTitle>
           </div>
           <div className="grid grid-cols-5 gap-2">
             {['cp', 'sp', 'ep', 'gp', 'pp'].map((c) => (
@@ -238,9 +238,9 @@ export function DndInventorySection({
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label className="text-10px font-bold uppercase">
+            <MicroTitle className="text-card-foreground tracking-normal">
               {t('common.items')}
-            </Label>
+            </MicroTitle>
           </div>
           <ul className="space-y-1 text-xs">
             {equipment.map((it) => (
