@@ -173,6 +173,31 @@ export async function startPerfServer({
     `dcs-perf-server-${process.pid}-${Date.now()}.log`,
   );
   const logFd = fs.openSync(logFile, 'a');
+
+  /*
+    Сидинг `test:load`/`test:race`/`@perf` регистрирует пользователей по HTTP
+    и не передаёт согласие с политикой; при включённых `legal.privacy`/
+    `legal.terms` это `400 consent_required`. Замерный сервер получает
+    временный privacy-off конфиг (если вызывающий не задал свой
+    `DCS_CONFIG_PATH`), поэтому ночной прогон не зависит от ручной подготовки
+    файла. Продуктовый конфиг и `data/` не затрагиваются.
+  */
+  const explicitConfig = env.DCS_CONFIG_PATH ?? process.env.DCS_CONFIG_PATH;
+  let tempConfigFile = null;
+  let configPath = explicitConfig;
+  if (!configPath) {
+    tempConfigFile = path.join(
+      os.tmpdir(),
+      `dcs-perf-config-${process.pid}-${Date.now()}.json`,
+    );
+    fs.writeFileSync(
+      tempConfigFile,
+      JSON.stringify({
+        legal: { privacy: { enabled: false }, terms: { enabled: false } },
+      }),
+    );
+    configPath = tempConfigFile;
+  }
   // CPU-профиль сервера: `DCS_PERF_CPU_PROF_DIR=/path` (этап 3, /share).
   // Флаг вешается на NODE_OPTIONS рядом с event-loop probe; профиль пишется
   // при корректном завершении процесса (SIGINT), поэтому stop() ниже шлёт
@@ -197,6 +222,7 @@ export async function startPerfServer({
         PORT: String(port),
         DCS_DATA_DIR: dataDir,
         DCS_COOKIE_INSECURE: '1',
+        DCS_CONFIG_PATH: configPath,
         DCS_LOOP_DELAY_FILE: loopDelayFile,
         NODE_OPTIONS: nodeOptions,
         ...env,
@@ -231,6 +257,13 @@ export async function startPerfServer({
       fs.closeSync(logFd);
     } catch {
       /* уже закрыт */
+    }
+    if (tempConfigFile) {
+      try {
+        fs.rmSync(tempConfigFile, { force: true });
+      } catch {
+        /* уже удалён */
+      }
     }
   };
 

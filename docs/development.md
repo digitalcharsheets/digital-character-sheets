@@ -136,9 +136,11 @@ preflight. Deployment details, reverse proxy and environment variables:
 | `npm run test:visual:prune` | List obsolete PNG baselines (`--write` to delete). |
 | `npm run test:visual:update` | Rewrite visual baselines. |
 | `npm run test:visual:report` | Open the Playwright HTML report. |
-| `npm run test:perf` | Playwright `@perf`: web vitals, chunk budgets and the Excel worker (opt-in, not in `verify`). |
-| `npm run test:load` / `test:race` | autocannon load scenarios and HTTP race checks (opt-in; `--assert` for exit 1). |
-| `npm run bench` | Vitest microbenchmarks of normalize/derive/Excel/storage (report only). |
+| `npm run test:perf` | Playwright `@perf`: web vitals, chunk budgets, `/character` input, the Excel worker and vendor/cache headers (opt-in, not in `verify`; budgets in `perf/budgets.json`). |
+| `npm run test:perf:pr` | Fast PR subset of `@perf` (`/login`, `/character`, `/share`; ≤5–7 min) used by `perf.yml` `perf-pr`. |
+| `npm run test:load` / `test:race` | autocannon load scenarios and HTTP race checks (opt-in; `--assert` for exit 1; load thresholds in `perf/budgets.json`). |
+| `npm run bench` | Vitest microbenchmarks of normalize/derive/diff, diorama, Excel, storage and sessions (baseline in `perf/budgets.json`; compared by the perf runner). |
+| `node scripts/perf/run.mjs all` | Unified stand run (`web`+`load`+`bench`) with `.perf-results/<stamp>/summary.md`; `report`, `--compare`, `--trend`, `--runs`. |
 | `npm run test:stand` | Opt-in browser smoke against a running stand (`DCS_STAND_*` env). |
 | `npm run test:lan` | LAN e2e: throwaway production server on `0.0.0.0` + Chromium over a real LAN IP (private preset, temporary data dir, `DCS_LAN=1`, `DCS_EDGE=local`); needs a fresh build and a LAN interface; opt-in, not in `verify`. |
 | `npm run verify` | Full pre-deploy gate: lockfile + line endings + format + lint + plugin/system/layout gates + docs meta + typecheck + licences + dead code + unit/integration + build + smoke. |

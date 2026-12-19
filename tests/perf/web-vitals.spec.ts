@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
 
+import {
+  createPerfShare,
+  initialJs,
+  PERF_EQUIPMENT,
+  PERF_SHARE_NOTES,
+  readBudgets,
+  registerPerfUser,
+  routeBudget,
+  rscBytesFromHtml,
+  seedPerfCharacter,
+  signInPerfUser,
+} from './perf-helpers';
+
 /**
  * @perf: web-vitals гостевых страниц, начальный JS и экран запуска. Это не
  * скриншоты и не гейт verify — проверка клиентской скорости на живом
@@ -17,18 +30,22 @@ import { expect, test } from '@playwright/test';
  * контент после его снятия.
  */
 
-const LCP_BUDGET_MS = 4000;
-const CLS_BUDGET = 0.1;
-const INPUT_BUDGET_MS = 500;
-const CHARACTER_INP_BUDGET_MS = 200;
-// Бюджеты = факт на стенде + 10 % (этап 7, §15.14):
-// /login 2035 KiB, /demo 2401 KiB после этапа 2 (одна локаль).
-const JS_BUDGETS: Readonly<Record<string, number>> = {
-  '/demo': 2_760_000,
-  '/login': 2_300_000,
-};
-const JS_BUDGET_BYTES = 3 * 1024 * 1024;
-const BOOT_REMOVED_BUDGET_MS = 10_000;
+const BUDGETS = readBudgets();
+const LCP_BUDGET_MS = BUDGETS.web.vitals.lcpMs;
+const CLS_BUDGET = BUDGETS.web.vitals.cls;
+const INPUT_BUDGET_MS = BUDGETS.web.vitals.firstInputMs;
+const CHARACTER_INP_BUDGET_MS = BUDGETS.web.character.inpMs;
+const CHARACTER_COMMITS_MAX = BUDGETS.web.character.commitsMax;
+const JS_BUDGETS: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(BUDGETS.web.routes).map(([route, entry]) => [
+    route,
+    entry.jsBudgetBytes,
+  ]),
+);
+const BOOT_REMOVED_BUDGET_MS = BUDGETS.web.vitals.bootRemovedMs;
+const VENDOR_MIN_BYTES = BUDGETS.web.vendor.miniMinBytes;
+const VENDOR_MAX_BYTES = BUDGETS.web.vendor.miniMaxBytes;
+const VENDOR_FULL_STATUS = BUDGETS.web.vendor.fullStatus;
 
 interface LcpRecord {
   readonly startTime: number;
@@ -115,29 +132,6 @@ async function installObservers(page: import('@playwright/test').Page) {
   });
 }
 
-/**
- * Начальный JS страницы: только ресурсы `_next/static/chunks/*.js` без
- * повторов. Один и тот же чанк браузер отдаёт в performance дважды (prefetch
- * и фактическая загрузка), поэтому суммировать записи как есть нельзя —
- * получается завышение почти вдвое.
- */
-async function initialJs(page: import('@playwright/test').Page) {
-  return page.evaluate(() => {
-    const entries = performance.getEntriesByType(
-      'resource',
-    ) as PerformanceResourceTiming[];
-    const chunks = new Map<string, number>();
-    for (const entry of entries) {
-      if (!/\/_next\/static\/chunks\/.*\.js/.test(entry.name)) continue;
-      const url = entry.name.split('?')[0];
-      if (!chunks.has(url)) chunks.set(url, entry.decodedBodySize || 0);
-    }
-    let bytes = 0;
-    for (const size of chunks.values()) bytes += size;
-    return { bytes, count: chunks.size };
-  });
-}
-
 for (const path of ['/demo', '/login']) {
   test(`@perf ${path}: LCP/CLS/бандл в бюджете`, async ({ page }, testInfo) => {
     await installObservers(page);
@@ -147,13 +141,21 @@ for (const path of ['/demo', '/login']) {
 
     const perf = await page.evaluate(() => window.__perf);
     const js = await initialJs(page);
-    const line = `LCP ${Math.round(perf?.lcp ?? 0)} ms, CLS ${(perf?.cls ?? 0).toFixed(3)}, JS ${(js.bytes / 1024).toFixed(0)} KiB (${js.count} чанков)`;
-    testInfo.annotations.push({ type: 'web-vitals', description: line });
+    const line = `LCP ${Math.round(perf?.lcp ?? 0)} ms, CLS ${(perf?.cls ?? 0).toFixed(3)}, JS ${js.bytes} B (${(js.bytes / 1024).toFixed(0)} KiB, ${js.count} чанков)`;
+    testInfo.annotations.push({
+      type: 'web-vitals',
+      description: `${path}: ${line}`,
+    });
     console.log(`[perf] ${path}: ${line}`);
 
     expect(perf?.lcp ?? 0).toBeLessThan(LCP_BUDGET_MS);
     expect(perf?.cls ?? 0).toBeLessThan(CLS_BUDGET);
-    expect(js.bytes).toBeLessThan(JS_BUDGETS[path] ?? JS_BUDGET_BYTES);
+    const jsBudget = JS_BUDGETS[path];
+    expect(
+      jsBudget,
+      `нет бюджета JS для ${path} в perf/budgets.json`,
+    ).toBeDefined();
+    expect(js.bytes).toBeLessThan(jsBudget as number);
   });
 }
 
@@ -367,7 +369,116 @@ test('@perf /character: ввод в инвентаре — INP и коммиты
   console.log(`[perf] /character: ${line}`);
 
   expect(result.maxInp).toBeLessThan(CHARACTER_INP_BUDGET_MS);
-  expect(result.commits).toBeLessThanOrEqual(2);
+  expect(result.commits).toBeLessThanOrEqual(CHARACTER_COMMITS_MAX);
+});
+
+/**
+ * Этап 2: JS-бюджет листа `/character/<id>` (dnd5e + 60 строк инвентаря).
+ * Раньше бюджет был только у `/demo` и `/login`; лист грузит чанк плагина,
+ * поэтому его бюджет фиксируется отдельно и читается из манифеста.
+ */
+test('@perf /character/<id>: начальный JS в бюджете', async ({
+  page,
+}, testInfo) => {
+  const { username } = await registerPerfUser(page, 'perf-charjs');
+  await signInPerfUser(page, username);
+  const id = await seedPerfCharacter(page, {
+    name: 'Perf Char JS',
+    equipment: PERF_EQUIPMENT,
+  });
+  await page.goto(`/character/${id}`, { waitUntil: 'networkidle' });
+  await page
+    .locator('#inventory-box:visible')
+    .first()
+    .waitFor({ state: 'visible' });
+  await page.waitForTimeout(800);
+  const js = await initialJs(page);
+  const budget = routeBudget(BUDGETS, '/character/<id>');
+  const line = `JS ${js.bytes} B (${(js.bytes / 1024).toFixed(0)} KiB, ${js.count} чанков)`;
+  testInfo.annotations.push({ type: 'character-js', description: line });
+  console.log(`[perf] /character/<id>: ${line}`);
+  expect(js.bytes).toBeLessThan(budget.jsBudgetBytes);
+});
+
+/**
+ * Этап 2: гостевая страница `/share/<token>` — JS, HTML, RSC-поток и
+ * `Cache-Control: no-store`, плюс запрет редактирования для гостя. Сидинг
+ * идёт через `page.request`; после создания ссылки cookie владельца
+ * очищаются, чтобы страница открывалась как у гостя.
+ */
+test('@perf /share/<token>: гостевая страница — JS/HTML/RSC/no-store и только чтение', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { username } = await registerPerfUser(page, 'perf-share');
+  await signInPerfUser(page, username);
+  const id = await seedPerfCharacter(page, {
+    name: 'Perf Share',
+    equipment: PERF_EQUIPMENT,
+    notes: PERF_SHARE_NOTES,
+  });
+  const token = await createPerfShare(page, id);
+  await page.context().clearCookies();
+
+  const htmlResponse = await request.get(`/share/${token}`);
+  expect(htmlResponse.status()).toBe(200);
+  const headers = htmlResponse.headers();
+  expect(headers['cache-control'] ?? '').toContain('no-store');
+  const html = await htmlResponse.text();
+  const htmlBytes = Buffer.byteLength(html, 'utf8');
+  const rscBytes = rscBytesFromHtml(html);
+
+  await page.goto(`/share/${token}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1200);
+  const js = await initialJs(page);
+  const budget = routeBudget(BUDGETS, '/share/<token>');
+  const line = `JS ${js.bytes} B (${js.count} чанков), HTML ${htmlBytes} B, RSC ${rscBytes} B, cache no-store`;
+  testInfo.annotations.push({ type: 'share-page', description: line });
+  console.log(`[perf] /share/<token>: ${line}`);
+
+  expect(js.bytes).toBeLessThan(budget.jsBudgetBytes);
+  expect(htmlBytes).toBeLessThan(budget.htmlBudgetBytes as number);
+  expect(rscBytes).toBeLessThan(budget.rscBudgetBytes as number);
+
+  // Гость не редактирует: нет тумблера правки и редактируемых полей.
+  // Read-only поля просмотра (например, заметка HP) допустимы и не считаются
+  // редактором; проверяем именно возможность ввода.
+  await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+  const editableFields = await page.evaluate(() => {
+    const nodes = Array.from(
+      document.querySelectorAll(
+        'input, textarea, select, [contenteditable="true"]',
+      ),
+    );
+    return nodes.filter((node) => {
+      const element = node as HTMLElement;
+      const rect = element.getBoundingClientRect();
+      const style = window.getComputedStyle(element);
+      const visible =
+        rect.width > 0 &&
+        rect.height > 0 &&
+        style.visibility !== 'hidden' &&
+        style.display !== 'none';
+      if (!visible) return false;
+      if (element instanceof HTMLSelectElement) {
+        return !element.disabled;
+      }
+      if (
+        element instanceof HTMLInputElement ||
+        element instanceof HTMLTextAreaElement
+      ) {
+        return !element.readOnly && !element.disabled;
+      }
+      return element.getAttribute('contenteditable') === 'true';
+    }).length;
+  });
+  expect(editableFields).toBe(0);
+  // И сервер не принимает запись без сессии владельца.
+  const guestWrite = await request.put(`/api/characters/${id}`, {
+    headers: { 'if-match': '*' },
+    data: { name: 'Guest hack' },
+  });
+  expect(guestWrite.status()).toBeGreaterThanOrEqual(400);
 });
 
 /**
@@ -381,11 +492,11 @@ test('@perf Excel: vendor mini immutable и без второй копии', asy
   expect(mini.status()).toBe(200);
   expect(mini.headers()['cache-control']).toContain('immutable');
   const bytes = (await mini.body()).byteLength;
-  expect(bytes).toBeGreaterThan(200_000);
-  expect(bytes).toBeLessThan(400_000);
+  expect(bytes).toBeGreaterThan(VENDOR_MIN_BYTES);
+  expect(bytes).toBeLessThan(VENDOR_MAX_BYTES);
 
   const full = await request.get('/vendor/xlsx/xlsx.full.min.js');
-  expect(full.status()).toBe(404);
+  expect(full.status()).toBe(VENDOR_FULL_STATUS);
 
   const line = `vendor mini ${Math.round(bytes / 1024)} KiB, immutable, full 404`;
   testInfo.annotations.push({ type: 'excel-vendor', description: line });

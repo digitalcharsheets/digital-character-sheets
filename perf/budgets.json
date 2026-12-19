@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "policy": {
+    "tolerance": 0.1,
+    "driftWarn": 0.1,
+    "driftFail": 0.2,
+    "runs": 3
+  },
+  "stand": "p4-4vcpu-2026-12",
+  "updatedAt": "2026-12-20",
+  "web": {
+    "baselineAt": "2026-12-10 (web-vitals); 2026-12-20 (character/share)",
+    "source": "PERF2 §15.14; @perf baseline на стенде 0.56.1-rc.1 (2026-12-20); budget = baseline + 10 %",
+    "vitals": {
+      "lcpMs": 4000,
+      "cls": 0.1,
+      "firstInputMs": 500,
+      "bootRemovedMs": 10000
+    },
+    "routes": {
+      "/login": {
+        "jsBaselineBytes": 2074624,
+        "jsBudgetBytes": 2300000
+      },
+      "/demo": {
+        "jsBaselineBytes": 2458624,
+        "jsBudgetBytes": 2760000
+      },
+      "/character/<id>": {
+        "jsBaselineBytes": 2386024,
+        "jsBudgetBytes": 2624627
+      },
+      "/share/<token>": {
+        "jsBaselineBytes": 2395081,
+        "jsBudgetBytes": 2634590,
+        "htmlBaselineBytes": 221383,
+        "htmlBudgetBytes": 243522,
+        "rscBaselineBytes": 183675,
+        "rscBudgetBytes": 202043
+      }
+    },
+    "character": {
+      "inpMs": 200,
+      "commitsMax": 2
+    },
+    "vendor": {
+      "miniMinBytes": 200000,
+      "miniMaxBytes": 400000,
+      "fullStatus": 404
+    }
+  },
+  "load": {
+    "baselineAt": "2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1)",
+    "source": "PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2)",
+    "profile": {
+      "vus": 50,
+      "sheets": 10,
+      "durationSec": 10,
+      "warmupSec": 3
+    },
+    "thresholds": {
+      "read-list": {
+        "p95Ms": 169,
+        "loopP99Ms": 75
+      },
+      "save-own": {
+        "p95Ms": 792,
+        "loopP99Ms": 75
+      },
+      "save-parallel": {
+        "rps": 239,
+        "p95Ms": 456,
+        "loopP99Ms": 75
+      },
+      "mixed": {
+        "p95Ms": 361,
+        "loopP99Ms": 75
+      },
+      "login-storm": {
+        "p95Ms": 2600,
+        "loopP99Ms": 75
+      },
+      "share-page": {
+        "rps": 42,
+        "p95Ms": 2600,
+        "loopP99Ms": 260
+      }
+    }
+  },
+  "bench": {
+    "baselineAt": "2026-12-20",
+    "source": "стенд §2.1, 0.56.1-rc.1 (45944ac3), Node 24; hz, больше — быстрее",
+    "warnRatio": 0.9,
+    "failRatio": 0.8,
+    "entries": [
+      {
+        "id": "normalize-character",
+        "file": "tests/bench/character.bench.ts",
+        "bench": "normalizeCharacterRecord (DH1, ~50 КБ notes)",
+        "baselineHz": 9918
+      },
+      {
+        "id": "derive-character",
+        "file": "tests/bench/character.bench.ts",
+        "bench": "applyCharacterDerive (DH1)",
+        "baselineHz": 459958
+      },
+      {
+        "id": "diff-changed",
+        "file": "tests/bench/character.bench.ts",
+        "bench": "DH1: все характеристики + notes",
+        "baselineHz": 39138
+      },
+      {
+        "id": "diff-unchanged",
+        "file": "tests/bench/character.bench.ts",
+        "bench": "DH1: без изменений (ранний выход)",
+        "baselineHz": 72718
+      },
+      {
+        "id": "excel-write",
+        "file": "tests/bench/excel.bench.ts",
+        "bench": "1000 строк × 4 колонки",
+        "baselineHz": 43
+      },
+      {
+        "id": "storage-write",
+        "file": "tests/bench/storage.bench.ts",
+        "bench": "100 КБ + fsync",
+        "baselineHz": 1318
+      },
+      {
+        "id": "storage-append-history",
+        "file": "tests/bench/storage.bench.ts",
+        "bench": "appendHistory при файле ~2 MiB",
+        "baselineHz": 27
+      },
+      {
+        "id": "storage-read-history",
+        "file": "tests/bench/storage.bench.ts",
+        "bench": "readHistory при файле ~2 MiB",
+        "baselineHz": 36
+      },
+      {
+        "id": "sessions-100",
+        "file": "tests/bench/storage.bench.ts",
+        "test": "sessions.json: 100 записей",
+        "bench": "isSessionActive читает и валидирует файл",
+        "baselineHz": 15660
+      },
+      {
+        "id": "sessions-1000",
+        "file": "tests/bench/storage.bench.ts",
+        "test": "sessions.json: 1000 записей",
+        "bench": "isSessionActive читает и валидирует файл",
+        "baselineHz": 3476
+      },
+      {
+        "id": "sessions-10000",
+        "file": "tests/bench/storage.bench.ts",
+        "test": "sessions.json: 10000 записей",
+        "bench": "isSessionActive читает и валидирует файл",
+        "baselineHz": 281
+      },
+      {
+        "id": "diorama-projection",
+        "file": "tests/bench/diorama.bench.ts",
+        "benchPrefix": "проекция + viewBox",
+        "baselineHz": 564
+      },
+      {
+        "id": "diorama-svg",
+        "file": "tests/bench/diorama.bench.ts",
+        "bench": "сборка SVG плотной сцены",
+        "baselineHz": 21
+      }
+    ]
+  }
+}

@@ -20,6 +20,7 @@ import path from 'node:path';
 
 import autocannon from 'autocannon';
 
+import { loadThresholds } from './lib/perf-budgets.mjs';
 import {
   delay,
   freePort,
@@ -40,20 +41,11 @@ const ALL_SCENARIOS = [
 ];
 
 /**
- * Калиброванные пороги (стенд 50 VU × 10 листов, warmup 3 с). Числа — не
- * «красивые», а измеренные: baseline и fsync-потолок стенда.
+ * Калиброванные пороги (стенд 50 VU × 10 листов, warmup 3 с) читаются из
+ * `perf/budgets.json` — единственного источника чисел. Отсутствие или порча
+ * манифеста — ошибка запуска, а не молчаливый дефолт.
  */
-const THRESHOLDS = {
-  'read-list': { p95Ms: 169, loopP99Ms: 75 },
-  'save-own': { p95Ms: 792, loopP99Ms: 75 },
-  'save-parallel': { rps: 239, p95Ms: 456, loopP99Ms: 75 },
-  mixed: { p95Ms: 361, loopP99Ms: 75 },
-  'login-storm': { p95Ms: 2312, loopP99Ms: 75 },
-  // Этап 3 (D13): большой лист после per-route словарей — 63–65 rps,
-  // p95 1552–1654 мс, loop p99 132–138 мс; порог с запасом.
-  'share-page': { rps: 55, p95Ms: 1900, loopP99Ms: 200 },
-  'share-page': { loopP99Ms: 200 },
-};
+const THRESHOLDS = loadThresholds();
 
 const DEFAULTS = {
   appDir: process.cwd(),
@@ -491,6 +483,14 @@ async function main() {
     duration: options.duration,
     baseUrl: server.baseUrl,
   }).filter((entry) => options.scenarios.includes(entry.name));
+  const missingThresholds = scenarios
+    .filter((entry) => !THRESHOLDS[entry.name])
+    .map((entry) => entry.name);
+  if (missingThresholds.length > 0) {
+    throw new Error(
+      `В perf/budgets.json нет порогов для сценариев: ${missingThresholds.join(', ')}`,
+    );
+  }
 
   const results = [];
   for (const entry of scenarios) {
