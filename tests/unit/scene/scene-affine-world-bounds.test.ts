@@ -27,7 +27,7 @@ import {
 import {
   expectSceneRefused,
   sceneWithV8Primitives,
-  sceneWithV10Primitives,
+  sceneWithV11Primitives,
 } from '@tests/support/data-upgrade-scenes-helpers';
 import { measureDenseAffineScene } from '@tests/support/scene-affine-dense';
 import {
@@ -47,12 +47,12 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Мировые границы холста (этап 2): strict-разбор v10 и PATCH отклоняют
+ * Мировые границы холста (этап 2): strict-разбор v11 и PATCH отклоняют
  * примитив с `matrix`, чей мировой AABB (у метки — точка якоря) выходит за
  * `[0, cols] × [0, rows]` с допуском 1e-4, ошибкой `invalid_payload`;
  * `lenientGeometry` эту проверку не ослабляет. `data:upgrade` проверяет тот же
  * AABB автономной копией формул (включая допуск и arc actual vs full ellipse)
- * на v8→v10 и v10 no-op. Identity и v7 (без `matrix`) не затронуты.
+ * на v8→v11 и v11 no-op. Identity и v7 (без `matrix`) не затронуты.
  */
 
 function rectAt(
@@ -73,7 +73,7 @@ function rectAt(
   };
 }
 
-describe('strict v10/PATCH: мировые границы холста', () => {
+describe('strict v11/PATCH: мировые границы холста', () => {
   it('принимает внутри холста все виды под поворотом/skew/отражением', () => {
     for (const matrix of [ROTATE_30, SKEW_X, REFLECT_X]) {
       const primitives = allAffineKinds(matrix);
@@ -265,13 +265,13 @@ function sceneWith(
 }
 
 describe('data:upgrade: мировые границы', () => {
-  it('v10 no-op: допуск 1e-4 и arc/path actual-vs-full внутри — без изменений', () => {
+  it('v11 no-op: допуск 1e-4 и arc/path actual-vs-full внутри — без изменений', () => {
     const primitives = [
       rectAt([1, 0, 0, 1, 0.00005, 0], { x: 20, y: 4, w: 4, h: 3 }),
       arcActualInsideFullOutside(),
       pathArcActualInsideFullOutside(),
     ] as unknown as Array<Record<string, unknown>>;
-    seedScene(sceneWithV10Primitives(primitives), BASELINE_SCENE_ID);
+    seedScene(sceneWithV11Primitives(primitives), BASELINE_SCENE_ID);
     const before = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, before, {
       scenes: { scanned: 1, changed: 0, unchanged: 1 },

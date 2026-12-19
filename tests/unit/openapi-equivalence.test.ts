@@ -55,9 +55,10 @@ describe('openapi: документ не изменился после split п�
     // `width` только у `polyline`, `points` полигона от 3 точек; 1.15.0 —
     // сцена v10 (плоские однородные группы: `SceneToken.groupId`,
     // `SceneGroupId` для примитивов и токенов, `v: 10` в SceneView/PATCH) и
-    // portable 5.8.
+    // portable 5.8; 1.16.0 — сцена v11 (`width` 0.1–2 у rect/ellipse/polygon/
+    // polyline/arc/path, описания и `v: 11` в SceneView/PATCH) и portable 5.9.
     expect(hash).toBe(
-      '36dd7989951fde814bcda2ca54a88274a95b7672e39939080ce700f3419dfc33',
+      'd236506db358da4d5a3e18390e75ff20d8310be07a2e2083a1539c37c52b98da',
     );
   });
 });

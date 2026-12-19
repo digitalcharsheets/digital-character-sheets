@@ -334,8 +334,8 @@ function wallContours(
  * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
  * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
  * дают детерминированные объекты для сортировки. Высота одна —
- * `WALL_HEIGHT`; толщина — `width` (polyline, открытая arc, path) или 0.24
- * (`wallWidthCells`: rect/ellipse/polygon/замкнутая arc `width` не хранят).
+ * `WALL_HEIGHT`; толщина — `width` любой фигуры v11 (rect, ellipse, polygon,
+ * polyline, открытая и замкнутая arc, path) или 0.24 (`wallWidthCells`).
  * `dash: true` переносится на призмы и кубы: пунктир строится по их видимым
  * кромкам в `dioramaWallObjects`.
  */

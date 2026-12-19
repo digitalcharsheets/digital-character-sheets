@@ -82,9 +82,14 @@ describe('строгий v7: arc', () => {
     ['closed не boolean', { closed: 'yes' }, 'arc.closed must be a boolean'],
     ['нет closed', { closed: undefined }, 'arc.closed must be a boolean'],
     [
-      'width у closed',
-      { closed: true, width: 0.4 },
-      'arc.width is allowed for open arcs only',
+      'width у closed < 0.1',
+      { closed: true, width: 0.05 },
+      'arc.width must be 0.1…2',
+    ],
+    [
+      'width у closed > 2',
+      { closed: true, width: 3 },
+      'arc.width must be 0.1…2',
     ],
     ['width < 0.1', { width: 0.05 }, 'arc.width must be 0.1…2'],
     ['width > 2', { width: 2.5 }, 'arc.width must be 0.1…2'],
@@ -106,6 +111,21 @@ describe('строгий v7: arc', () => {
     expect(() =>
       parseSceneValue(withPrimitives(testArc(change)), null, true),
     ).toThrow(message);
+  });
+
+  it('с v11 width допустим и у замкнутой дуги: 0.1…2, сохраняется', () => {
+    for (const width of [0.1, 0.4, 2]) {
+      const parsed = parseSceneValue(
+        withPrimitives(testArc({ closed: true, width })),
+        null,
+        true,
+      );
+      expect(parsed.primitives[0]).toMatchObject({
+        kind: 'arc',
+        closed: true,
+        width,
+      });
+    }
   });
 });
 

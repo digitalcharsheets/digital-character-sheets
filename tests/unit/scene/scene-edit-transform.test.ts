@@ -304,7 +304,7 @@ describe('толщина линии и ручные виталии', () => {
     expect(thick.primitives[0]).toMatchObject({ width: 0.35 });
     const clamped = updatePolylineWidth(source, polyline.id, 99);
     expect(clamped.primitives[0]).toMatchObject({ width: 2 });
-    // Толщина не появляется у полигонов.
+    // С v11 толщина появляется и у полигона (как у всех фигур).
     const polygon = makePolygon(
       [
         { x: 1, y: 1 },
@@ -316,7 +316,7 @@ describe('толщина линии и ручные виталии', () => {
     const withPolygon = addPrimitive(scene(), polygon);
     expect(
       updatePolylineWidth(withPolygon, polygon.id, 1).primitives[0],
-    ).not.toHaveProperty('width');
+    ).toMatchObject({ width: 1 });
   });
 
   it('правит ручные виталии токена, держа 0 ≤ current ≤ max', () => {

@@ -533,7 +533,7 @@ export const ARENA_PATCH: ScenePatch = {
 
 /** Полная запись сцены для unit-проверок `parseSceneValue`/рендера. */
 export const ARENA_RECORD: SceneRecord = {
-  v: 10,
+  v: 11,
   id: ARENA_SCENE_ID,
   name: ARENA_SCENE_NAME,
   grid: ARENA_GRID,

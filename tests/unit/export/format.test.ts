@@ -1,5 +1,5 @@
 /**
- * Формат dcs-export 5.8: имена файлов, конверты character/table/backup,
+ * Формат dcs-export 5.9: имена файлов, конверты character/table/backup,
  * round-trip build → parse, отказ старых версий и старого имени приложения.
  */
 
@@ -60,7 +60,7 @@ describe('export format', () => {
     );
   });
 
-  it('buildCharacterExport: конверт 5.8 с metadata и без служебных полей', () => {
+  it('buildCharacterExport: конверт 5.9 с metadata и без служебных полей', () => {
     const payload = buildCharacterExport(
       makeCharacter('dnd5e', { name: 'Ragnar Testborn' }) as any,
       DEFAULT_EXPORT_CONFIG,
@@ -75,7 +75,7 @@ describe('export format', () => {
       exportDate: date.toISOString(),
       characterCount: 1,
     });
-    expect(payload.metadata.version).toBe('5.8');
+    expect(payload.metadata.version).toBe('5.9');
     expect(payload.metadata.tableCount).toBeUndefined();
     expect(payload.metadata.config).toEqual(DEFAULT_EXPORT_CONFIG);
     const character = payload.character as Record<string, unknown>;
@@ -229,7 +229,7 @@ describe('export format', () => {
 
   it('экспортирует лист удалённого плагина без legacy-полей', () => {
     // Плагин не установлен: JSON-экспорт должен работать, а не падать, но
-    // поля данных прежних версий в файл 5.8 не попадают.
+    // поля данных прежних версий в файл 5.9 не попадают.
     const payload = buildCharacterExport(
       {
         systemId: 'gone',

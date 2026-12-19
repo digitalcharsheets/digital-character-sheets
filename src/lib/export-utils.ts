@@ -49,7 +49,7 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "metadata": {
  *       "appName": "Digital Character Sheets",
  *       "format": "dcs-export",
- *       "version": "5.8",              // версия ФОРМАТА, не приложения
+ *       "version": "5.9",              // версия ФОРМАТА, не приложения
  *       "kind": "character" | "table" | "backup",
  *       "exportDate": "2026-11-08T…Z",
  *       "characterCount": 1,
@@ -63,21 +63,24 @@ export type { ExportParseErrorReason, ParseExportResult } from './export-parse';
  *     "tables": [ … ]                  // kind=backup
  *   }
  *
- * Экспорт пишет 5.8: в персонаже `systemId` (id плагина) и текущий
+ * Экспорт пишет 5.9: в персонаже `systemId` (id плагина) и текущий
  * `schemaVersion`, в столе — главы, локации с холстом `cols`/`rows`,
- * расстановку и сцены schema v10 (`arc`, `path`-контуры L/C/A с `fillRule`,
- * `groupId` примитивов и токенов, аффинная `matrix` и обязательная `texture`
- * сохраняются); поля прежних версий (`gameSystem`, `advancedPath`/
- * `alternatePath`, `migratedFrom*`, `originalFirebaseId`, `Document ID`,
- * `_key`, `email`) в файл не попадают. Импорт принимает major 5.0–5.8:
- * `folder` 5.0 превращается в главы, локация без холста из 5.0–5.2 получает
- * легаси-холст по bbox, сцены 5.7 поднимаются до v10 тождественным
- * `upgradeSceneV9`, 5.6 — до v10 (`upgradeSceneV8`, `texture: 'off'`), 5.5 —
- * `upgradeSceneV7`, 5.4 — `upgradeSceneV6`, а 5.0–5.3 — цепочкой v5→v10;
- * 5.8 переносится как есть (включая группы токенов), а 5.8 без `texture` —
- * ошибка формата. Файлы 2.0–4.1, минор новее текущего и старое имя
- * приложения отклоняются понятной ошибкой «переэкспортируйте данные»;
- * конвертера старых форматов нет.
+ * расстановку и сцены schema v11 (`arc`, `path`-контуры L/C/A с `fillRule`,
+ * `groupId` примитивов и токенов, `width` у всех фигур, аффинная `matrix` и
+ * обязательная `texture` сохраняются); поля прежних версий (`gameSystem`,
+ * `advancedPath`/`alternatePath`, `migratedFrom*`, `originalFirebaseId`,
+ * `Document ID`, `_key`, `email`) в файл не попадают. Импорт принимает
+ * major 5.0–5.9: `folder` 5.0 превращается в главы, локация без холста из
+ * 5.0–5.2 получает легаси-холст по bbox, сцены 5.8 поднимаются до v11
+ * тождественным `upgradeSceneV10` (с группами токенов), 5.7 — до v11
+ * `upgradeSceneV9`, 5.6 — `upgradeSceneV8` (`texture: 'off'`), 5.5 —
+ * `upgradeSceneV7`, 5.4 — `upgradeSceneV6`, а 5.0–5.3 — цепочкой v5→v11;
+ * 5.9 переносится как есть (включая группы токенов и `width` новых фигур),
+ * а 5.9 без `texture` — ошибка формата; в 5.0–5.8 `width` у
+ * rect/ellipse/polygon/замкнутой arc не существовал и даёт `invalid_table`.
+ * Файлы 2.0–4.1, минор новее текущего и старое имя приложения отклоняются
+ * понятной ошибкой «переэкспортируйте данные»; конвертера старых форматов
+ * нет.
  */
 export {
   EXPORT_APP_NAME,
@@ -240,7 +243,7 @@ export function buildBackupExport(
  * ─── LANDMARK: EXPORT FIELD SELECTION ─────────────────────────────────────
  * Состав JSON-полей задаёт адаптер модуля; ядро добавляет только идентичность
  * конверта (`id`, `systemId`, `schemaVersion`). Поля данных прежних версий
- * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.8 не
+ * вырезаются и у адаптера, и у fallback удалённого плагина: файл 5.9 не
  * должен нести legacy даже из непереэкспортированного листа.
  */
 export const filterCharacterForExport = (

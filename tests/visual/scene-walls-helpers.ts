@@ -8,21 +8,22 @@ import {
   WALLS_PATCH,
   WALLS_SCENE_NAME,
 } from '../support/scene-walls';
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
-import { openApp, prepare } from './helpers';
+import { openApp } from './helpers';
+import {
+  openScratchDisplay,
+  openScratchEditor,
+  seedScratchScene,
+  type ScratchScene,
+} from './scene-scratch-helpers';
 
 /**
  * ─── LANDMARK: WALL STYLES VISUAL HELPERS ─────────────────────────────────
  * Временный стол со сценой «Wall styles» (R-11), её активная display-ссылка,
- * ТВ (диорама/flat), PATCH фактуры и редактор. Сев — тем же публичным API и
- * `seedScratchParty`, что у остальных сценариев, чтобы не трогать демо-стол.
+ * ТВ (диорама/flat), PATCH фактуры и редактор. Сев — общим
+ * `scene-scratch-helpers`, чтобы не трогать демо-стол.
  */
 
-export interface WallsScratch {
-  partyId: string;
-  sceneId: string;
-  token: string;
-}
+export type WallsScratch = ScratchScene;
 
 function sceneUrl(scratch: WallsScratch): string {
   return `/api/parties/${scratch.partyId}/scenes/${scratch.sceneId}`;
@@ -33,38 +34,13 @@ export async function seedWallScenes(
   page: Page,
   context: BrowserContext,
 ): Promise<WallsScratch> {
-  const scratch = await seedScratchParty(page, context, {
-    name: 'Wall styles scratch',
-    chapters: ['Chapter One'],
-    standalone: [
-      {
-        name: WALLS_SCENE_NAME,
-        chapter: 0,
-        grid: WALLS_GRID,
-        background: WALLS_BACKGROUND,
-      },
-    ],
+  return seedScratchScene(page, context, {
+    sceneName: WALLS_SCENE_NAME,
+    grid: WALLS_GRID,
+    background: WALLS_BACKGROUND,
+    patch: WALLS_PATCH,
+    scratchName: 'Wall styles scratch',
   });
-  const sceneId = scratch.sceneIds[WALLS_SCENE_NAME];
-  expect(sceneId, 'сцена «Wall styles» создана').toBeTruthy();
-  const patched = await page.request.patch(
-    `/api/parties/${scratch.partyId}/scenes/${sceneId}`,
-    { headers: { 'If-Match': '*' }, data: WALLS_PATCH },
-  );
-  expect(patched.status(), 'PATCH фикстуры стен').toBe(200);
-  const active = await page.request.put(
-    `/api/parties/${scratch.partyId}/active-scene`,
-    { data: { sceneId } },
-  );
-  expect(active.status(), 'активная сцена стен').toBe(200);
-  const issued = await page.request.post(
-    `/api/parties/${scratch.partyId}/display`,
-    { data: {} },
-  );
-  expect(issued.ok(), 'выпуск display-ссылки').toBe(true);
-  const { token } = (await issued.json()) as { token: string };
-  expect(token, 'токен display-ссылки').toBeTruthy();
-  return { partyId: scratch.partyId, sceneId, token };
 }
 
 /** Открыть ТВ 1920×1080 в тёмной теме и английском. */
@@ -73,14 +49,16 @@ export async function openWallDisplay(
   context: BrowserContext,
   token: string,
 ): Promise<void> {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await prepare(context, {
-    authenticated: false,
-    language: 'en',
-    theme: 'dark',
-  });
-  await openApp(page, `/display/${token}`);
-  await expect(page.getByTestId('display-screen')).toBeVisible();
+  await openScratchDisplay(page, context, token);
+}
+
+/** Открыть «Wall styles» в редакторе (1440×900, светлая тема, «en»). */
+export async function openWallEditor(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+): Promise<void> {
+  await openScratchEditor(page, context, partyId, WALLS_SCENE_NAME);
 }
 
 /** PATCH фактуры сцены и перезагрузка экрана: payload приходит с сервера. */
@@ -99,29 +77,6 @@ export async function patchWallTexture(
   expect(scene.texture, 'фактура в ответе PATCH').toBe(texture);
   await openApp(page, `/display/${scratch.token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
-}
-
-/** Открыть «Wall styles» в редакторе (1440×900, светлая тема, «en»). */
-export async function openWallEditor(
-  page: Page,
-  context: BrowserContext,
-  partyId: string,
-): Promise<void> {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await prepare(context, {
-    authenticated: false,
-    language: 'en',
-    theme: 'light',
-  });
-  await openScratchScenesTab(page, partyId);
-  const card = page
-    .getByTestId('scene-gallery-card')
-    .filter({ hasText: WALLS_SCENE_NAME })
-    .first();
-  await expect(card, 'карточка «Wall styles» в галерее').toBeVisible();
-  await card.getByTestId('scene-gallery-edit').click();
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
 
 /** Точки верхней грани призмы стены (viewBox-координаты диорамы). */

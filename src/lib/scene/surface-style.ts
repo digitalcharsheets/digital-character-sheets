@@ -24,9 +24,16 @@ import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
  * с обводкой. У `path` контуры бывают смешанными: замкнутые дают
  * заливку/дырки, открытые — линии, поэтому для них есть `pathSurfaceLayers`
  * (замкнутый и открытый слой отдельно), а `surfaceStyle` возвращает сводный
- * стиль. `width` у `arc`/`path` задаёт толщину обводки (по умолчанию 0.24);
- * у замкнутого не-wall/door контура без `dash` обводки нет, и `width` на
- * картинку не влияет. У старых фигур правила прежние, включая тонкую дверь.
+ * стиль.
+ *
+ * С v11 `width` (0.1…2, по умолчанию 0.24) есть у всех фигур: rect, ellipse,
+ * polygon, polyline, arc (открытая и замкнутая), path. Он задаёт толщину
+ * обводки flat и призмы стены в диораме; у замкнутой заливки без обводки
+ * (роль не `wall`/`door` и нет пунктира) обводки нет, поэтому `width` там
+ * хранится, но на картинку не влияет. У двери без явного `width` обводка
+ * тоньше — 0.2 клетки, как и раньше. Правило «видна ли толщина» — это
+ * `surfaceStyle(primitive).strokeWidth !== undefined`; инспектор использует
+ * его же, чтобы не показывать поле там, где оно ничего не меняет.
  *
  * Толщина стены одна для flat и диорамы (`wallWidthCells`): `width` 0.1…2,
  * по умолчанию 0.24; матрица v8 толщину не масштабирует. В диораме та же
@@ -98,23 +105,14 @@ function isStrokeOnlyRole(role: ScenePrimitiveRole): boolean {
 }
 
 /**
- * Толщина стены в клетках: `width` (0.1…2) там, где схема его хранит
- * (`polyline`, открытая `arc`, `path`), иначе 0.24. Один расчёт для плоской
- * обводки и экструзии диорамы; `width` не масштабируется матрицей.
- * `rect`/`ellipse`/`polygon`/замкнутая `arc` `width` не хранят и всегда
- * остаются 0.24 — валидация поле у них не пропускает, и рендер не должен
- * расходиться со схемой.
+ * Толщина стены в клетках: `width` (0.1…2) любой фигуры v11 (rect, ellipse,
+ * polygon, polyline, открытая/замкнутая arc, path), иначе 0.24. Один расчёт
+ * для плоской обводки и экструзии диорамы; `width` не масштабируется
+ * матрицей. Дверь без явного `width` получает 0.2 в `surfaceStyle` — это
+ * правило роли, а не стены.
  */
 export function wallWidthCells(primitive: SceneShapePrimitive): number {
-  if (primitive.kind === 'polyline' || primitive.kind === 'path') {
-    return primitive.width ?? DEFAULT_STROKE_CELLS;
-  }
-  if (primitive.kind === 'arc') {
-    return primitive.closed
-      ? DEFAULT_STROKE_CELLS
-      : (primitive.width ?? DEFAULT_STROKE_CELLS);
-  }
-  return DEFAULT_STROKE_CELLS;
+  return primitive.width ?? DEFAULT_STROKE_CELLS;
 }
 
 /**
@@ -131,7 +129,7 @@ export function wallDashArray(
   return `${segment} ${segment}`;
 }
 
-/** Толщина обводки `arc`/`path` в пикселях viewBox: `width` или 0.24 клетки. */
+/** Толщина обводки в пикселях viewBox: `width` или 0.24 клетки. */
 function curveStrokeWidth(primitive: { width?: number }): number {
   return round(CELL * (primitive.width ?? DEFAULT_STROKE_CELLS));
 }
@@ -164,13 +162,13 @@ function withStroke(
   };
 }
 
-/** Стиль открытой дуги и `arc`-примитива: линия ролью. */
+/** Стиль дуги: открытая — линия, замкнутая — заливка и/или обводка ролью. */
 function arcStyle(primitive: SceneArcPrimitive): SurfaceStyle {
   const { role } = primitive;
   const strokeOnly = isStrokeOnlyRole(role);
-  // У замкнутой дуги `width` запрещён схемой — толщина всегда 0.24.
-  const width = primitive.closed ? undefined : primitive.width;
-  const strokeWidth = curveStrokeWidth({ width });
+  // С v11 `width` допустим и у замкнутой дуги: он влияет на обводку
+  // wall/door или пунктирного контура; чистая заливка без dash его не видит.
+  const strokeWidth = curveStrokeWidth(primitive);
   const dashArray = dashArrayFor(primitive, strokeWidth);
   if (!primitive.closed || strokeOnly) {
     return withStroke(
@@ -279,17 +277,16 @@ export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
   // Сплошная заливка без обводки: ни контур, ни пунктир не нужны.
   if (!isLine && !strokeOnly && !dashed) return { fill };
 
-  // Толщину читает polyline (`width`); у замкнутой стены — `wallWidthCells`
-  // (0.24 для rect/ellipse/polygon: схема width у них не хранит); дверь без
-  // `width` тоньше остальных ролей.
-  const lineWidth = isLine ? primitive.width : undefined;
+  // Толщину читает любая фигура v11 (`width`); без явного значения стена и
+  // прочие роли получают 0.24, дверь — 0.2. У замкнутой заливки без обводки
+  // сюда не доходим (ранний возврат выше), поэтому width там не виден.
   const defaultWidth =
     role === 'door'
       ? DOOR_STROKE_CELLS
       : role === 'wall'
         ? wallWidthCells(primitive)
         : DEFAULT_STROKE_CELLS;
-  const strokeWidth = round(CELL * (lineWidth ?? defaultWidth));
+  const strokeWidth = round(CELL * (primitive.width ?? defaultWidth));
   const dashArray = customDash
     ? wallDashArray(strokeWidth, primitive.dashSpacing)
     : roleDashed

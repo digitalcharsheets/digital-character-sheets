@@ -13,6 +13,7 @@ import {
   makeSceneV8,
   makeSceneV9,
   makeSceneV10,
+  makeSceneV11,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -26,6 +27,7 @@ import {
   expectNoopApply,
   expectRejectedApply,
   expectSceneNoops,
+  seedLocatedSceneParty,
   type UpgradeTestHarness,
 } from './data-upgrade-harness';
 
@@ -81,13 +83,28 @@ export function sceneWithV9Primitives(
   };
 }
 
-/** Сцена v10-формы (целевая, с `matrix`, `texture` и группами токенов) без портала и локации. */
+/** Сцена v10-формы (с `matrix`, `texture` и группами токенов) без портала и локации. */
 export function sceneWithV10Primitives(
   primitives: Array<Record<string, unknown>>,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
     ...makeSceneV10({
+      locationId: undefined,
+      portals: undefined,
+      ...overrides,
+    }),
+    primitives,
+  };
+}
+
+/** Сцена v11-формы (целевая, с `width` у всех фигур) без портала и локации. */
+export function sceneWithV11Primitives(
+  primitives: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...makeSceneV11({
       locationId: undefined,
       portals: undefined,
       ...overrides,
@@ -139,15 +156,15 @@ export function expectSceneRefused(
 }
 
 /**
- * Шапка мигрированной сцены: `v: 10`, `texture: 'off'` (старые данные
- * фактуры не знали; у v9 текстур была своя и сохраняется), `rev+1`, свежий
- * `updatedAt`, прежний `createdAt`.
+ * Шапка мигрированной сцены: `v: 11`, `texture: 'off'` (старые данные
+ * фактуры не знали; у v9–v10 текстура была своя и сохраняется), `rev+1`,
+ * свежий `updatedAt`, прежний `createdAt`.
  */
 export function expectSceneMigratedHeader(
   stored: Record<string, any>,
   original: Record<string, any>,
 ): void {
-  expect(stored.v).toBe(10);
+  expect(stored.v).toBe(11);
   expect(stored.texture).toBe(original.texture ?? 'off');
   expect(stored.rev).toBe(original.rev + 1);
   expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
@@ -157,13 +174,69 @@ export function expectSceneMigratedHeader(
 }
 
 /**
+ * Пара сцен в локации: dry-run показывает `fromVersion → 11` с texture,
+ * apply мигрирует обе, шапка/порталы/локация сохраняются. Возвращает
+ * сохранённые записи для проверок порталов и родителя. Общий сценарий
+ * 9→11 и 10→11, чтобы тесты не дублировали 40 строк (`dedupe:check`).
+ */
+export function expectLocatedPairUpgrade(
+  harness: Pick<
+    UpgradeTestHarness,
+    'args' | 'workspace' | 'seedParty' | 'seedScene'
+  >,
+  makeScene: (overrides: Record<string, unknown>) => Record<string, unknown>,
+  fromVersion: number,
+): { source: Record<string, any>; target: Record<string, any> } {
+  seedLocatedSceneParty(harness.seedParty);
+  const sourceFile = harness.seedScene(
+    makeScene({ id: PARTY_SCENE_ID, texture: 'soft' }),
+    PARTY_SCENE_ID,
+  );
+  const targetFile = harness.seedScene(
+    makeScene({
+      id: SECOND_SCENE_ID,
+      locationId: 'loc_0000000001',
+      portals: undefined,
+      texture: 'strong',
+    }),
+    SECOND_SCENE_ID,
+  );
+  const sourceBefore = readJsonFile<Record<string, any>>(sourceFile);
+  const targetBefore = readJsonFile<Record<string, any>>(targetFile);
+  const before = snapshotTree(harness.workspace.root);
+  const dry = runUpgradeJson(harness.args('--dry-run'));
+  expect(dry.status).toBe(2);
+  expect(dry.json.errors).toEqual([]);
+  expect(
+    (dry.json.changes as Array<Record<string, any>>).map((change) => [
+      change.kind,
+      change.fromVersion,
+      change.toVersion,
+      change.details.texture,
+    ]),
+  ).toEqual([
+    ['scene', fromVersion, 11, 'soft'],
+    ['scene', fromVersion, 11, 'strong'],
+  ]);
+  expect(snapshotTree(harness.workspace.root)).toEqual(before);
+
+  const applied = runUpgradeJson(harness.args('--apply'));
+  expect([applied.status, applied.json.errors]).toEqual([0, []]);
+  const source = readJsonFile<Record<string, any>>(sourceFile);
+  const target = readJsonFile<Record<string, any>>(targetFile);
+  expectSceneMigratedHeader(source, sourceBefore);
+  expectSceneMigratedHeader(target, targetBefore);
+  return { source, target };
+}
+
+/**
  * Dry-run миграции сцен в локации: exit 2, без ошибок, ровно `expected.length`
  * изменений сцен в порядке id (`fromVersion → toVersion`), снимок не изменён.
  */
 export function expectLocatedScenesDryRun(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
   expected: ReadonlyArray<{ sceneId: string; fromVersion: number }>,
-  toVersion = 10,
+  toVersion = 11,
 ): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
   const before = snapshotTree(harness.workspace.root);
   const dry = runUpgradeJson(harness.args('--dry-run'));

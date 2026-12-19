@@ -89,12 +89,32 @@ describe('ширина стены: диорама и flat согласованы
     });
   });
 
-  it('rect, ellipse, polygon и замкнутая arc: только 0.24 — width схема им не хранит', () => {
-    // Схема запрещает width у rect/ellipse/polygon/замкнутой arc, поэтому
-    // рендер не расходится со схемой: даже если поле кто-то положит в
-    // модель, толщина остаётся дефолтной 0.24 и в flat, и в диораме.
-    const forcedRect = Object.assign({ ...WALL_RECT }, { width: 0.5 });
-    const forcedArc = Object.assign(
+  it('rect, ellipse, polygon и замкнутая arc: width 0.5 → половина 0.25 в flat и диораме', () => {
+    // С v11 width у всех фигур: та же толщина призмы и обводки, что у path.
+    const wideRect: SceneShapePrimitive = Object.assign(
+      { ...WALL_RECT },
+      { width: 0.5 },
+    );
+    const wideEllipse: SceneShapePrimitive = {
+      id: 'sp_ellipse_wall',
+      kind: 'ellipse',
+      role: 'wall',
+      opacity: 1,
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 2,
+      width: 0.5,
+    };
+    const widePolygon: SceneShapePrimitive = {
+      id: 'sp_polygon_wall',
+      kind: 'polygon',
+      role: 'wall',
+      opacity: 1,
+      points: [point(2, 2), point(6, 2), point(4, 5)],
+      width: 0.5,
+    };
+    const wideArc = Object.assign(
       {
         ...arcPrimitive(
           'sp_arc_closed',
@@ -103,21 +123,24 @@ describe('ширина стены: диорама и flat согласованы
         ),
       },
       { width: 0.5 },
-    );
+    ) as SceneShapePrimitive;
+    // Точка контура и id её куба: половина толщины 0.25 вокруг вершины.
     const cases: Array<[SceneShapePrimitive, string, number, number]> = [
-      [forcedRect, 'cube:2000:2000', 1.88, 1.88],
-      [forcedArc, 'cube:4000:8000', 3.88, 7.88],
+      [wideRect, 'cube:2000:2000', 1.75, 1.75],
+      [wideEllipse, 'cube:12000:8000', 11.75, 7.75],
+      [widePolygon, 'cube:2000:2000', 1.75, 1.75],
+      [wideArc, 'cube:4000:8000', 3.75, 7.75],
     ];
     for (const [primitive, cube, x, y] of cases) {
-      expect(wallWidthCells(primitive), `${primitive.id}: толщина`).toBe(0.24);
+      expect(wallWidthCells(primitive), `${primitive.id}: толщина`).toBe(0.5);
       expect(surfaceStyle(primitive).strokeWidth, `${primitive.id}: flat`).toBe(
-        9.6,
+        20,
       );
       const wall = wallOf([primitive], cube);
-      expect(hasCorner(wall, x, y), `${primitive.id}: половина 0.12`).toBe(
+      expect(hasCorner(wall, x, y), `${primitive.id}: половина 0.25`).toBe(
         true,
       );
-      expect(hasCorner(wall, x - 0.1, y - 0.1)).toBe(false);
+      expect(hasCorner(wall, x + 0.1, y + 0.1)).toBe(false);
     }
   });
 });

@@ -76,6 +76,8 @@ import {
   OpacityField,
   ROLE_LABELS,
   shapePointCount,
+  StrokeWidthField,
+  visibleStrokeWidth,
 } from './fields';
 import { SceneTokenPropertiesPanel } from './token-panel';
 import { SceneTransformPanel } from './transform-panel';
@@ -206,11 +208,11 @@ export function ScenePropertiesPanel({
   const pointsCount = selectedPrimitive
     ? shapePointCount(selectedPrimitive)
     : null;
-  // Толщина показывается только там, где обводка видима (см. fields.tsx);
-  // у v7 `path` ширина допустима всегда, поэтому значение берём из модели.
+  // Толщина показывается только там, где обводка видима, и в тех же
+  // клетках, что рисует рендер (см. fields.tsx).
   const strokeWidth =
     selectedPrimitive && editableStrokeWidth(selectedPrimitive)
-      ? (selectedPrimitive.width ?? 0.24)
+      ? visibleStrokeWidth(selectedPrimitive)
       : null;
 
   const reorder = (direction: 'forward' | 'backward') => {
@@ -690,29 +692,15 @@ export function ScenePropertiesPanel({
                 ) : null}
               </div>
               {strokeWidth !== null ? (
-                <div className="space-y-1">
-                  <Label htmlFor="primitive-stroke">
-                    {t('scenes.strokeWidth')}
-                  </Label>
-                  <Input
-                    id="primitive-stroke"
-                    type="number"
-                    min={0.1}
-                    max={2}
-                    step={0.05}
-                    value={strokeWidth}
-                    disabled={readOnly}
-                    onChange={(event) =>
-                      onSceneChange(
-                        updatePolylineWidth(
-                          scene,
-                          selectedPrimitive.id,
-                          Number(event.target.value),
-                        ),
-                      )
-                    }
-                  />
-                </div>
+                <StrokeWidthField
+                  value={strokeWidth}
+                  disabled={readOnly}
+                  onChange={(value) =>
+                    onSceneChange(
+                      updatePolylineWidth(scene, selectedPrimitive.id, value),
+                    )
+                  }
+                />
               ) : null}
 
               <div className="space-y-1">

@@ -10,6 +10,7 @@ import {
   upgradeSceneV7,
   upgradeSceneV8,
   upgradeSceneV9,
+  upgradeSceneV10,
   type SceneRecord,
 } from '@/lib/scene';
 
@@ -23,8 +24,11 @@ import { takeSceneDraft, type DraftStorage } from './scene-draft-storage';
  * upgrade живёт в `@/lib/scene`; здесь — только диспетчер и правило «не
  * подмешивать чужое».
  *
- * Текущая схема — v10 (группы токенов): черновик v9 поднимается тождественно
- * (`upgradeSceneV9`), v5–v8 — цепочкой upgrade, v10 разбирается strict.
+ * Текущая схема — v11 (`width` у всех фигур): черновик v10 поднимается
+ * тождественно (`upgradeSceneV10`), v5–v9 — цепочкой upgrade, v11
+ * разбирается strict. Ширина у rect/ellipse/polygon/замкнутой дуги в
+ * v10-черновике — ошибка старой схемы: такой черновик отбрасывается, а не
+ * тихо теряет поле.
  *
  * Почему не поднимаем версии ниже v5 и не читаем из будущего: слишком старые
  * записи мигрирует `data:upgrade`, а более новые эта сборка не умеет
@@ -80,28 +84,31 @@ function parseDraftVersion(
   }
   const members = draftMemberIds(value);
   const upgraded =
-    version === 9
-      ? upgradeSceneV9(value, members, DRAFT_PARSE_OPTIONS)
-      : version === 8
-        ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
-        : version === 7
-          ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
-          : version === 6
-            ? upgradeSceneV6(value, members)
-            : upgradeSceneV5(value, members);
+    version === 10
+      ? upgradeSceneV10(value, members, DRAFT_PARSE_OPTIONS)
+      : version === 9
+        ? upgradeSceneV9(value, members, DRAFT_PARSE_OPTIONS)
+        : version === 8
+          ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
+          : version === 7
+            ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
+            : version === 6
+              ? upgradeSceneV6(value, members)
+              : upgradeSceneV5(value, members);
   if (!upgraded) return null;
-  // Финальный разбор v10: шаг upgrade уже проверил старую форму, но
-  // применимость черновика проверяем теми же правилами, что и запись с диска.
+  // Финальный разбор текущей схемы: шаг upgrade уже проверил старую форму,
+  // но применимость черновика проверяем теми же правилами, что и запись с
+  // диска.
   return parseSceneValue(upgraded, null, false, DRAFT_PARSE_OPTIONS);
 }
 
 /**
  * Классифицировать сырой черновик по версии и поднять его до текущей схемы.
  * Нет/нечисловая/дробная `v` и не-объект — `corrupt`; `v > SCENE_SCHEMA_VERSION`
- * — `future`; `v < 5` — `unsupported`; `5…8` — цепочка `upgradeSceneV5..V8`;
- * `9` — `upgradeSceneV9` (тождественно v9→v10); `10` — разбор текущей схемы.
- * Ошибка любого шага или валидации — `corrupt`; исключений наружу нет, иначе
- * одна запись в sessionStorage роняла бы загрузку сцены.
+ * — `future`; `v < 5` — `unsupported`; `5…9` — цепочка `upgradeSceneV5..V9`;
+ * `10` — `upgradeSceneV10` (тождественно v10→v11); `11` — разбор текущей
+ * схемы. Ошибка любого шага или валидации — `corrupt`; исключений наружу нет,
+ * иначе одна запись в sessionStorage роняла бы загрузку сцены.
  */
 function upgradeSceneDraft(value: unknown): SceneDraftUpgradeResult {
   try {

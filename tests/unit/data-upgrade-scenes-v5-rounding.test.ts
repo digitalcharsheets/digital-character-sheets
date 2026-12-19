@@ -94,7 +94,7 @@ describe('сцена v5 с дробными координатами: харак
     const scene = fractionalScene();
     const record = upgradeSceneV5(scene);
     expect(record).not.toBeNull();
-    expect(record!.v).toBe(10);
+    expect(record!.v).toBe(11);
     expect(record!.texture).toBe('off');
     expect(record!.primitives[0]).toMatchObject({
       kind: 'polygon',
@@ -137,7 +137,7 @@ describe('сцена v5 с дробными координатами: харак
     expect(change).toMatchObject({ applied: true });
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(10);
+    expect(stored.v).toBe(11);
     expect(stored.texture).toBe('off');
     expect(stored.rev).toBe((original.rev as number) + 1);
     // Конвертер не округляет: значения 0.26/0.24/0.74 остались точными.

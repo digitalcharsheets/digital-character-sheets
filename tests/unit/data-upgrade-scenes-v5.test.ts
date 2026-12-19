@@ -57,7 +57,7 @@ describe('сцена v5 → v9', () => {
       kind: 'scene',
       path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       fromVersion: 5,
-      toVersion: 10,
+      toVersion: 11,
     });
     expect(dry.json.changes[0].details).toMatchObject({
       fromVersion: 5,
@@ -104,7 +104,7 @@ describe('сцена v5 → v9', () => {
     expect(JSON.stringify(stored)).not.toContain('"path"');
 
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.primitives).toHaveLength(original.primitives.length);
     expect(parsed.tokens).toHaveLength(original.tokens.length);
     expect(parsed.initiative).toEqual(original.initiative);
@@ -143,11 +143,11 @@ describe('сцена v5 → v9', () => {
     expectLocatedScenesApplied(harness, 2);
     const firstStored = readJsonFile<Record<string, any>>(first);
     const secondStored = readJsonFile<Record<string, any>>(second);
-    expect(firstStored.v).toBe(10);
+    expect(firstStored.v).toBe(11);
     expect(firstStored.locationId).toBe(LOCATION_ID);
     expect(firstStored.chapterId).toBeUndefined();
     expect(firstStored.portals).toEqual([scenePortal()]);
-    expect(secondStored.v).toBe(10);
+    expect(secondStored.v).toBe(11);
     expect(secondStored.locationId).toBe(LOCATION_ID);
     expect(secondStored.portals).toBeUndefined();
     expect(parseSceneValue(firstStored, null, false).portals).toEqual([

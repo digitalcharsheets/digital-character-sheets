@@ -27,11 +27,12 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Ленивое чтение v8 → v10: v8 → v9 → v10, где v8→v9 добавляет `texture:
- * 'off'`, сохраняя matrix/мир, порталы, токены, инициативу и ревизию; v8 с
- * `texture` в любом месте даёт `null`; v7 → v10 цепочкой v7→v8→v9→v10,
- * v6/v5 → v10; v1–v4 и v11+ не читаются. Явный v9 → v10 — в
- * `scene-v10-migration.test.ts`, строгий разбор — в
+ * Ленивое чтение v8 → v11: v8 → v9 → v10 → v11, где v8→v9 добавляет
+ * `texture: 'off'`, сохраняя matrix/мир, порталы, токены, инициативу и
+ * ревизию; v8 с `texture` в любом месте даёт `null`; v7 → v11 цепочкой
+ * v7→v8→v9→v10→v11, v6/v5 → v11; v1–v4 и v12+ не читаются. Явный v9 → v11 —
+ * в `scene-v10-migration.test.ts`, v10 → v11 — в
+ * `scene-v11-migration.test.ts`, строгий разбор — в
  * `scene-v9-validation.test.ts` и `scene-v10-token-groups.test.ts`,
  * lenient-детали v7/v6 — в `scene-v8-migration.test.ts`.
  */
@@ -93,8 +94,8 @@ const V8_WITH_TEXTURE: Array<[string, Record<string, unknown>]> = [
   ],
 ];
 
-describe('ленивое чтение v8 → v10', () => {
-  it('v8 с matrix читается как v10: matrix, мир, ревизия и поля целы, texture off', () => {
+describe('ленивое чтение v8 → v11', () => {
+  it('v8 с matrix читается как v11: matrix, мир, ревизия и поля целы, texture off', () => {
     const raw = rawV8(
       [
         rectWith(ROTATE_90),
@@ -110,7 +111,7 @@ describe('ленивое чтение v8 → v10', () => {
     );
     const parsed = normalizeSceneRecord(raw)!;
     expect(parsed).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       rev: 7,
       locationId: LOCATION_ID,
@@ -125,7 +126,7 @@ describe('ленивое чтение v8 → v10', () => {
     // Ленивое чтение не бампает rev и не переписывает даты.
     expect(parsed.rev).toBe(raw.rev);
     expect(parsed.updatedAt).toBe(raw.updatedAt);
-    // upgradeSceneV8 даёт ту же запись v10 с off.
+    // upgradeSceneV8 даёт ту же запись v11 с off.
     expect(upgradeSceneV8(raw)).toEqual(parsed);
   });
 
@@ -136,7 +137,7 @@ describe('ленивое чтение v8 → v10', () => {
         testPath({ id: 'sp_0000000002' }),
       ]),
     )!;
-    expect(parsed).toMatchObject({ v: 10, texture: 'off' });
+    expect(parsed).toMatchObject({ v: 11, texture: 'off' });
     for (const primitive of parsed.primitives) {
       expect(primitive).not.toHaveProperty('matrix');
     }
@@ -160,10 +161,11 @@ describe('ленивое чтение v8 → v10', () => {
     expect(upgradeSceneV8(rawV8([], { tokens }))).toBeNull();
   });
 
-  it('upgradeSceneV8 берёт только v8 и не трогает v10/v9/v7/мусор', () => {
-    expect(upgradeSceneV8(rawV8())).toMatchObject({ v: 10, texture: 'off' });
+  it('upgradeSceneV8 берёт только v8 и не трогает v11/v10/v9/v7/мусор', () => {
+    expect(upgradeSceneV8(rawV8())).toMatchObject({ v: 11, texture: 'off' });
     expect(upgradeSceneV8(makeTestScene())).toBeNull();
     expect(upgradeSceneV8({ ...rawV8(), v: 9 })).toBeNull();
+    expect(upgradeSceneV8({ ...rawV8(), v: 10 })).toBeNull();
     expect(upgradeSceneV8(rawV7())).toBeNull();
     expect(upgradeSceneV8(rawV6())).toBeNull();
     expect(upgradeSceneV8(null)).toBeNull();
@@ -199,7 +201,7 @@ describe('ленивое чтение v8 → v10', () => {
     ).toBeNull();
     expect(
       upgradeSceneV8(legacy, new Set(), { lenientGeometry: true }),
-    ).toMatchObject({ v: 10, texture: 'off' });
+    ).toMatchObject({ v: 11, texture: 'off' });
     // normalizeSceneRecord читает с диска мягко.
     expect(normalizeSceneRecord(legacy)?.primitives[0]).toMatchObject({
       x: 1.3,
@@ -207,8 +209,8 @@ describe('ленивое чтение v8 → v10', () => {
   });
 });
 
-describe('ленивое чтение v7/v6/v5 → v10', () => {
-  it('v7 поднимается до v10 с texture off; arc/path/группа целы', () => {
+describe('ленивое чтение v7/v6/v5 → v11', () => {
+  it('v7 поднимается до v11 с texture off; arc/path/группа целы', () => {
     const raw = rawV7(
       [
         testArc({ id: 'sp_0000000001' }),
@@ -218,7 +220,7 @@ describe('ленивое чтение v7/v6/v5 → v10', () => {
     );
     const parsed = normalizeSceneRecord(raw)!;
     expect(parsed).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       rev: 4,
       tokens: [testToken()],
@@ -247,11 +249,11 @@ describe('ленивое чтение v7/v6/v5 → v10', () => {
     ).toBeNull();
   });
 
-  it('v6 и v5 поднимаются до v10 с off; v6-путь конвертируется', () => {
+  it('v6 и v5 поднимаются до v11 с off; v6-путь конвертируется', () => {
     const rawV6Scene = rawV6([v6Path({ groupId: GROUP_ID })], { rev: 3 });
     const fromV6 = normalizeSceneRecord(rawV6Scene)!;
     expect(fromV6).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       rev: 3,
       primitives: [{ kind: 'path', fillRule: 'evenodd', groupId: GROUP_ID }],
@@ -265,7 +267,7 @@ describe('ленивое чтение v7/v6/v5 → v10', () => {
     };
     const fromV5 = normalizeSceneRecord(rawV5Scene)!;
     expect(fromV5).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       locationId: LOCATION_ID,
     });
@@ -292,22 +294,22 @@ describe('ленивое чтение v7/v6/v5 → v10', () => {
 });
 
 describe('границы версий в normalizeSceneRecord', () => {
-  it('v10 читается как есть: texture soft/strong и поля не меняются', () => {
+  it('v11 читается как есть: texture soft/strong и поля не меняются', () => {
     for (const texture of ['off', 'soft', 'strong'] as const) {
       const scene = makeTestScene({ texture, rev: 3 });
       expect(normalizeSceneRecord(scene)).toEqual(scene);
     }
   });
 
-  it('v1–v4 и v11+ дают null; v11 не подменяется на v10', () => {
+  it('v1–v4 и v12+ дают null; v12 не подменяется на v11', () => {
     const base = makeTestScene({ texture: 'soft' });
-    for (const version of [1, 2, 3, 4, 11, 12]) {
+    for (const version of [1, 2, 3, 4, 12]) {
       expect(
         normalizeSceneRecord({ ...base, v: version }),
         `v${version}`,
       ).toBeNull();
     }
-    // v8/v9 с texture/token.groupId не становятся валидной v10.
+    // v8/v9 с texture/token.groupId не становятся валидной v11.
     expect(normalizeSceneRecord({ ...base, v: 8 })).toBeNull();
     expect(
       normalizeSceneRecord({
@@ -325,9 +327,9 @@ describe('границы версий в normalizeSceneRecord', () => {
   });
 });
 
-describe('инварианты v10 при ленивом чтении', () => {
-  it('SCENE_SCHEMA_VERSION = 10 и все результаты чтения — v10', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(10);
+describe('инварианты v11 при ленивом чтении', () => {
+  it('SCENE_SCHEMA_VERSION = 11 и все результаты чтения — v11', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(11);
     const records: SceneRecord[] = [
       normalizeSceneRecord(rawV8())!,
       normalizeSceneRecord(rawV7())!,
@@ -335,7 +337,7 @@ describe('инварианты v10 при ленивом чтении', () => {
       normalizeSceneRecord({ ...rawV6(), v: 5 })!,
     ];
     for (const record of records) {
-      expect(record.v).toBe(10);
+      expect(record.v).toBe(11);
       expect(record.texture).toBe('off');
     }
     // Порталы/родитель/токены из v8 сохраняются, а не теряются при подъёме.
@@ -347,7 +349,7 @@ describe('инварианты v10 при ленивом чтении', () => {
       }),
     )!;
     expect(located).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       locationId: LOCATION_ID,
       portals: [testPortal()],

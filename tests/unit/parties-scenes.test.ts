@@ -43,7 +43,7 @@ describe('сцена: создание и модель', () => {
 
     expect(scene.id).toMatch(/^sc_[0-9A-HJKMNP-TV-Z]{10}$/);
     expect(scene).toMatchObject({
-      v: 10,
+      v: 11,
       visibleToPlayers: false,
       name: 'Мост через каньон',
       rev: 1,
@@ -166,7 +166,7 @@ describe('сцена: лимиты и проверки', () => {
     const badWidth = {
       ...makeShape('sp_0123456789'),
       kind: 'polygon' as const,
-      width: 1,
+      width: 3,
     };
     expect(
       (

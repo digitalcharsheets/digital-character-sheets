@@ -10,7 +10,9 @@ import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
   countPrimitivePoints,
+  SCENE_CELL_PX,
   SCENE_LIMITS,
+  surfaceStyle,
   type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
@@ -166,30 +168,75 @@ export const KIND_LABELS = {
   label: 'scenes.toolLabel',
 } as const;
 
-type StrokeWidthPrimitive = Extract<
-  SceneShapePrimitive,
-  { kind: 'arc' } | { kind: 'path' } | { kind: 'polyline' }
->;
+type StrokeWidthPrimitive = SceneShapePrimitive;
 
 /**
- * Показывать ли поле толщины обводки: у полилинии — всегда; у `arc` — только
- * у открытой дуги (закрытой толщина запрещена моделью); у v7 `path` — когда
- * обводка видима: есть открытый контур или роль рисует контур только
- * обводкой (стена/дверь). Заливка ширину игнорирует, и поле ей не нужно.
+ * Показывать ли поле толщины: ровно там, где `width` реально меняет
+ * отрисовку, — у фигуры есть видимая обводка. Источник правды один:
+ * `surfaceStyle` из ядра, который рисует и flat, и диораму.
+ *
+ *  - `polyline` и открытая `arc` — линия, обводка есть всегда;
+ *  - замкнутые `rect`/`ellipse`/`polygon`/`arc`/`path` — обводка только у
+ *    `wall`/`door`, у пунктира (роль `hazard`/`door` или `dash: true`) и у
+ *    `path` с открытым контуром; чистая заливка `width` игнорирует;
+ *  - метка толщины не хранит.
+ *
+ * Прятать неактивное поле надёжнее, чем показывать «мёртвый» контрол: при
+ * смене роли на стену/дверь или включении пунктира поле появляется, а
+ * сохранённое значение остаётся в модели.
  */
 export function editableStrokeWidth(
   primitive: ScenePrimitive,
 ): primitive is StrokeWidthPrimitive {
-  if (primitive.kind === 'polyline') return true;
-  if (primitive.kind === 'arc') return !primitive.closed;
-  if (primitive.kind === 'path') {
-    return (
-      primitive.role === 'wall' ||
-      primitive.role === 'door' ||
-      primitive.contours.some((contour) => !contour.closed)
-    );
-  }
-  return false;
+  return (
+    primitive.kind !== 'label' &&
+    surfaceStyle(primitive).strokeWidth !== undefined
+  );
+}
+
+/**
+ * Значение поля толщины в клетках: у явного `width` — он сам, у двери без
+ * `width` — роль-дефолт 0.2, у остальных — 0.24. Берём из того же
+ * `surfaceStyle`, что и рендер, чтобы инспектор не показывал 0.24 там, где
+ * дверь фактически рисуется 0.2.
+ */
+export function visibleStrokeWidth(primitive: StrokeWidthPrimitive): number {
+  const strokeWidth = surfaceStyle(primitive).strokeWidth;
+  return strokeWidth === undefined ? 0.24 : strokeWidth / SCENE_CELL_PX;
+}
+
+/**
+ * Поле толщины обводки/стены (0.1…2, шаг 0.05). Одно для polyline, дуг,
+ * `path` и замкнутых фигур v11: инспектор показывает его только при
+ * `editableStrokeWidth`, а значение уходит в `updatePolylineWidth`.
+ */
+export function StrokeWidthField({
+  id = 'primitive-stroke',
+  value,
+  disabled,
+  onChange,
+}: {
+  id?: string;
+  value: number;
+  disabled: boolean;
+  onChange: (value: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{t('scenes.strokeWidth')}</Label>
+      <Input
+        id={id}
+        type="number"
+        min={SCENE_LIMITS.strokeWidthMin}
+        max={SCENE_LIMITS.strokeWidthMax}
+        step={0.05}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
 }
 
 /** Счётчик вершин для инспектора: `null` — у фигуры его не показываем. */

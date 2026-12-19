@@ -3,11 +3,12 @@ import { ref } from './helpers';
 /**
  * ─── LANDMARK: OPENAPI SCENE CURVES ────────────────────────────────────────
  * Схемы кривых сцены v7–v8: параметрическая дуга `arc` и `path` из контуров с
- * сегментами L/C/A (в v8 обе несут опциональную `matrix`). Вынесены из
- * `scene.ts`, чтобы документ оставался в бюджете 800 строк: `scene.ts`
- * ссылается на `SceneArc`/`ScenePath` в `ScenePrimitive.oneOf`, а общие
- * `ScenePoint`/`SceneGroupId`/`ScenePrimitiveRole`/`SceneMatrix` подключаются
- * по `$ref` (сборка — в `openapi/index.ts`).
+ * сегментами L/C/A (в v8 обе несут опциональную `matrix`, в v11 — `width`
+ * у любой дуги). Вынесены из `scene.ts`, чтобы документ оставался в бюджете
+ * 800 строк: `scene.ts` ссылается на `SceneArc`/`ScenePath` в
+ * `ScenePrimitive.oneOf`, а общие `ScenePoint`/`SceneGroupId`/
+ * `ScenePrimitiveRole`/`SceneMatrix` подключаются по `$ref` (сборка — в
+ * `openapi/index.ts`).
  *
  * Геометрия v7 точная (off-grid): конечные точки сегментов и `start` лежат в
  * сетке, но не обязаны попадать на шаг 0.5; контрольные точки `C` могут
@@ -136,7 +137,7 @@ export const sceneCurveSchemas = {
       'closed',
     ],
     description:
-      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall and may carry `width`; `closed: true` is the area "arc + straight chord" and forbids `width` (stroked walls use 0.24). `role`, `opacity`, `dash`, `dashSpacing`, `label`, an optional `groupId` and the scene-v8 affine `matrix` work as on other shapes; `points`/`holes` are not accepted.',
+      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall; `closed: true` is the area "arc + straight chord". Scene v11 allows `width` (0.1–2, default 0.24) on both: it strokes walls/doors and dashed contours, while a closed fill without a stroke stores it without a visible effect. `role`, `opacity`, `dash`, `dashSpacing`, `label`, an optional `groupId` and the scene-v8 affine `matrix` work as on other shapes; `points`/`holes` are not accepted.',
     properties: {
       id: PRIMITIVE_ID,
       kind: { type: 'string', enum: ['arc'] },
@@ -166,7 +167,7 @@ export const sceneCurveSchemas = {
       width: {
         ...WIDTH,
         description:
-          'Open-arc stroke width in cells (0.1–2); default 0.24. Allowed only when `closed` is false.',
+          'Stroke width in cells (0.1–2); default 0.24. Allowed on any arc since scene v11: an open arc/wall uses it as stroke width, a closed arc as wall/door or dashed-contour width (a plain fill has no stroke, so width is not visible).',
       },
       label: LABEL,
       dash: DASH,

@@ -90,7 +90,7 @@ export const OPEN_WALL: PolylineShape = {
   points: [point(0, 0), point(4, 0)],
 };
 
-/** Замкнутая rect-стена: `width` схема у rect не хранит (дефолт 0.24). */
+/** Замкнутая rect-стена без явного `width` (дефолт 0.24; с v11 поле допустимо). */
 export const WALL_RECT: RectShape = {
   id: 'sp_wall_rect',
   kind: 'rect',

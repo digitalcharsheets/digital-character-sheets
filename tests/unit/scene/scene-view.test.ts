@@ -157,7 +157,7 @@ describe('toPlayerSceneRecord', () => {
     });
 
     expect(record.v).toBe(SCENE_SCHEMA_VERSION);
-    expect(record.v).toBe(10);
+    expect(record.v).toBe(11);
     expect(record.texture).toBe('off');
     expect(record.visibleToPlayers).toBe(true);
     expect(record.tokens[0]).toEqual({

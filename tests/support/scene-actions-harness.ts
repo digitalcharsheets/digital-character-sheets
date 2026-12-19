@@ -164,7 +164,7 @@ export function installActionFetch(
           );
         }
         const scene: SceneRecord = {
-          v: 10,
+          v: 11,
           id: createdId,
           name: String(body.name),
           grid: body.grid as SceneGrid,

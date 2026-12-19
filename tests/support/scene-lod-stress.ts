@@ -159,7 +159,7 @@ export const STRESS_EXPECTED = {
 } as const;
 
 export const STRESS_RECORD: SceneRecord = {
-  v: 10,
+  v: 11,
   id: STRESS_SCENE_ID,
   name: STRESS_SCENE_NAME,
   grid: { ...STRESS_GRID },

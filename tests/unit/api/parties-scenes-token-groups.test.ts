@@ -17,7 +17,7 @@ import {
 } from '@tests/support/party-http';
 
 /**
- * HTTP-контракт токен-групп (v10): PATCH принимает `groupId` токенов,
+ * HTTP-контракт токен-групп (v10, текущая схема v11): PATCH принимает `groupId` токенов,
  * сохраняет его и проверяет однородность на объединённой сцене (смешение с
  * примитивами — 400 `invalid_payload`, сцена не меняется); формат `grp_…` и
  * уникальность PC-листа остаются per-token. Публичный payload без `groupId`
@@ -103,8 +103,8 @@ async function readScene(sceneId: string) {
   return (await response.json()).scene as Record<string, unknown>;
 }
 
-describe('PATCH /scenes: группы токенов v10', () => {
-  it('принимает и сохраняет группу токенов; сцена остаётся v10', async () => {
+describe('PATCH /scenes: группы токенов v10 в схеме v11', () => {
+  it('принимает и сохраняет группу токенов; сцена остаётся v11', async () => {
     const sceneId = await createScene();
     const primitives = [RECT, RECT_B];
     const response = await patchScene(sceneId, {
@@ -113,7 +113,7 @@ describe('PATCH /scenes: группы токенов v10', () => {
     });
     expect(response.status).toBe(200);
     const patched = (await response.json()).scene;
-    expect(patched).toMatchObject({ v: 10, rev: 2 });
+    expect(patched).toMatchObject({ v: 11, rev: 2 });
     expect(patched.tokens.map((t: { groupId?: string }) => t.groupId)).toEqual([
       TOKEN_GROUP,
       TOKEN_GROUP,
@@ -122,7 +122,7 @@ describe('PATCH /scenes: группы токенов v10', () => {
     expect(
       (stored.tokens as Array<{ groupId?: string }>).map((t) => t.groupId),
     ).toEqual([TOKEN_GROUP, TOKEN_GROUP]);
-    expect(parseSceneValue(stored, null, true).v).toBe(10);
+    expect(parseSceneValue(stored, null, true).v).toBe(11);
   });
 
   it('смешение groupId у примитивов и токенов в одном PATCH — 400, сцена не меняется', async () => {

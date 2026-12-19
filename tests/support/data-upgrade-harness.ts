@@ -196,7 +196,7 @@ export function expectSceneMigrationDryRun(
   root: string,
   sceneId: string,
   fromVersion: number,
-  toVersion = 10,
+  toVersion = 11,
 ): UpgradeJsonRun {
   const before = snapshotTree(root);
   const dry = runUpgradeJson(args);
@@ -239,7 +239,7 @@ export function expectNoopDryRun(
 export function expectSceneNoops(
   noops: unknown,
   sceneIds: readonly string[],
-  version = 10,
+  version = 11,
 ): void {
   expect(noops).toEqual(
     expect.arrayContaining(

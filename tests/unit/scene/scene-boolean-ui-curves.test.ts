@@ -144,8 +144,20 @@ describe('ScenePropertiesPanel: чтение v7 path/arc', () => {
       role: 'wall',
       width: 0.4,
     });
+    // Замкнутая дуга-стена: с v11 `width` у неё допустим и видим как обводка.
+    const wallClosedArc = arc({
+      cx: 8,
+      cy: 8,
+      rx: 4,
+      ry: 4,
+      start: 0,
+      end: 180,
+      closed: true,
+      role: 'wall',
+      width: 0.6,
+    });
     const inspectorScene = makeTestScene({
-      primitives: [HALF, fillPath, wallPath, openArc],
+      primitives: [HALF, fillPath, wallPath, openArc, wallClosedArc],
     });
     const { rerender } = render(
       createElement(
@@ -156,10 +168,23 @@ describe('ScenePropertiesPanel: чтение v7 path/arc', () => {
         }),
       ),
     );
-    // Закрытая дуга: вид «Дуга», счётчика вершин и толщины нет.
+    // Закрытая дуга-заливка: вид «Дуга», счётчика вершин нет, обводки нет —
+    // поле толщины скрыто (width у заливки на картинку не влияет).
     expect(screen.getByText('scenes.kindArc')).toBeInTheDocument();
     expect(screen.queryByText('scenes.pointsCount')).toBeNull();
     expect(screen.queryByLabelText('scenes.strokeWidth')).toBeNull();
+
+    // Та же замкнутая дуга, но стена: толщина видима и читается из модели.
+    rerender(
+      createElement(
+        ScenePropertiesPanel,
+        panelProps({
+          targetScene: inspectorScene,
+          value: selection(wallClosedArc.id),
+        }),
+      ),
+    );
+    expect(screen.getByLabelText('scenes.strokeWidth')).toHaveValue(0.6);
 
     // Заливка path: счётчик якорей есть, толщина не нужна.
     rerender(

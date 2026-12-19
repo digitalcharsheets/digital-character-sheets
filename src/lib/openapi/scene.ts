@@ -84,7 +84,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene (schema v10: v8 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId` on primitives and tokens, optional affine `matrix` on shapes and labels, plus the required `texture`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals and groups are GM-only and never appear in the display payload or the player allowlist).',
+        'GM only. Returns the full scene (schema v11: v8 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId` on primitives and tokens, optional affine `matrix` on shapes and labels, optional `width` (0.1–2) on every shape, plus the required `texture`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals and groups are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -99,7 +99,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v10 (strict: an explicit `v` different from 10 — including `v: 9` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `texture` (`off | soft | strong`) is an ordinary scene field: it changes `rev`/`ETag` and an unknown value answers `400 invalid_payload`. `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). `tokens` carry an optional `groupId` (`grp_…`): flat token groups, selected and moved together while HP, initiative, `visible`/`showHp` and PC-sheet uniqueness stay per-token; a `groupId` shared by primitives and tokens is `400 invalid_payload`. The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v11 (strict: an explicit `v` different from 11 — including `v: 10` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `texture` (`off | soft | strong`) is an ordinary scene field: it changes `rev`/`ETag` and an unknown value answers `400 invalid_payload`. `width` (0.1–2 cells, default 0.24) is optional on every shape in scene v11: for walls it sets the flat stroke and the diorama extrusion thickness, for doors and dashed contours the stroke/dash width, and on plain closed fills it is stored without a visible effect. `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). `tokens` carry an optional `groupId` (`grp_…`): flat token groups, selected and moved together while HP, initiative, `visible`/`showHp` and PC-sheet uniqueness stay per-token; a `groupId` shared by primitives and tokens is `400 invalid_payload`. The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -190,6 +190,15 @@ export const scenePaths = {
   },
 };
 
+/** Толщина обводки/стены v11: общая для rect/ellipse/polygon/polyline. */
+const STROKE_WIDTH = {
+  type: 'number',
+  minimum: 0.1,
+  maximum: 2,
+  description:
+    'Stroke/extrusion width in cells (0.1–2, step 0.05 in the editor); default 0.24 (door without width — 0.2). Scene v11 allows it on every shape (rect, ellipse, polygon, polyline, arc, path): it is visible on walls/doors and dashed contours; a plain closed fill stores it without a visible effect.',
+};
+
 export const sceneSchemas = {
   ...sceneCurveSchemas,
   ...sceneTextureSchemas,
@@ -227,7 +236,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `polygon` may carry `holes` (inner rings rendered with evenodd); `polyline`, open `arc` and any `path` may carry `width` (0.1–2 cells, default 0.24), while rect/ellipse/polygon and closed `arc` reject it. `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; groups are homogeneous — the same `groupId` never appears on both primitives and tokens (flat token groups use the same field on `SceneToken`). Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `polygon` may carry `holes` (inner rings rendered with evenodd); scene v11 allows `width` (0.1–2 cells, default 0.24) on every shape: `rect`, `ellipse`, `polygon`, `polyline`, open or closed `arc` and any `path` (it strokes walls/doors and dashed contours; a plain closed fill stores it without a visible effect). `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; groups are homogeneous — the same `groupId` never appears on both primitives and tokens (flat token groups use the same field on `SceneToken`). Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -255,6 +264,7 @@ export const sceneSchemas = {
             maximum: 10,
             description: 'Dash gap in line widths; default 2.',
           },
+          width: STROKE_WIDTH,
           groupId: ref('SceneGroupId'),
           matrix: ref('SceneMatrix'),
         },
@@ -286,6 +296,7 @@ export const sceneSchemas = {
             maximum: 10,
             description: 'Dash gap in line widths; default 2.',
           },
+          width: STROKE_WIDTH,
           groupId: ref('SceneGroupId'),
           matrix: ref('SceneMatrix'),
         },
@@ -295,7 +306,7 @@ export const sceneSchemas = {
         type: 'object',
         required: ['id', 'kind', 'role', 'opacity', 'points'],
         description:
-          'Polygon (at least 3 points) or polyline (at least 2 points) on the 0.5 grid. `holes` is allowed on `polygon` only; `width` is allowed on `polyline` only (closed shapes use the default wall stroke, `arc`/`path` carry their own width rules).',
+          'Polygon (at least 3 points) or polyline (at least 2 points) on the 0.5 grid. `holes` is allowed on `polygon` only; since scene v11 `width` (0.1–2 cells, default 0.24) is allowed on both `polygon` and `polyline` — it strokes walls/doors and dashed contours; a plain closed polygon fill stores it without a visible effect.',
         properties: {
           id: {
             type: 'string',
@@ -323,13 +334,7 @@ export const sceneSchemas = {
             },
           },
           label: { type: 'string', maxLength: 80 },
-          width: {
-            type: 'number',
-            minimum: 0.1,
-            maximum: 2,
-            description:
-              'Polyline stroke width in cells (0.1–2); default 0.24. Allowed on `polyline` only; closed shapes (`rect`/`ellipse`/`polygon`) reject it and `arc`/`path` use their own width rules.',
-          },
+          width: STROKE_WIDTH,
           dash: {
             type: 'boolean',
             description: 'Dashed contour (any shape, not only polylines).',
@@ -349,10 +354,7 @@ export const sceneSchemas = {
               properties: { kind: { const: 'polygon' } },
               required: ['kind'],
             },
-            then: {
-              properties: { points: { minItems: 3 } },
-              not: { required: ['width'] },
-            },
+            then: { properties: { points: { minItems: 3 } } },
           },
           {
             if: {
@@ -513,7 +515,7 @@ export const sceneSchemas = {
   SceneView: {
     type: 'object',
     description:
-      'Scene schema v10: v8 geometry (`arc`, `path` contours L/C/A, `fillRule`, optional affine `matrix`), required `texture` (`off` — no patterns, `soft`/`strong` — procedural surface patterns) and flat homogeneous groups (`groupId` on primitives or, in v10, on tokens; never mixed).',
+      'Scene schema v11: v8 geometry (`arc`, `path` contours L/C/A, `fillRule`, optional affine `matrix`), required `texture` (`off` — no patterns, `soft`/`strong` — procedural surface patterns), flat homogeneous groups (`groupId` on primitives or, since v10, on tokens; never mixed) and `width` (0.1–2) on every shape since v11.',
     required: [
       'v',
       'id',
@@ -529,7 +531,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [10] },
+      v: { type: 'integer', enum: [11] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -684,13 +686,13 @@ export const sceneSchemas = {
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `texture` (`off | soft | strong`) changes the surface texture and bumps `rev`/`ETag`; an unknown value answers `400 invalid_payload`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId` and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected. `tokens` may carry `groupId` (v10 flat token groups) but not `matrix`; a `groupId` shared by primitives and tokens, an invalid group id or an unknown group reference answers `400 invalid_payload`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `texture` (`off | soft | strong`) changes the surface texture and bumps `rev`/`ETag`; an unknown value answers `400 invalid_payload`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId`, the scene-v11 `width` (0.1–2 cells on any shape; walls/door and dashed contours render it, plain closed fills store it), and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected. `tokens` may carry `groupId` (v10 flat token groups) but not `matrix`; a `groupId` shared by primitives and tokens, an invalid group id or an unknown group reference answers `400 invalid_payload`.',
     properties: {
       v: {
         type: 'integer',
-        enum: [10],
+        enum: [11],
         description:
-          'Optional schema version; when present it must be 10 (a v9 or other version answers 400).',
+          'Optional schema version; when present it must be 11 (a v10 or other version answers 400).',
       },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),

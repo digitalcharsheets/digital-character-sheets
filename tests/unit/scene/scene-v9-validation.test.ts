@@ -76,9 +76,9 @@ function payloadError(parse: () => unknown): PartySceneError {
   throw new Error('ожидалась ошибка PartySceneError');
 }
 
-describe('strict v10: версия, дефолты и normalizeTexture', () => {
-  it('текущая схема v10, дефолты и миграционная фактура — off', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(10);
+describe('strict v11: версия, дефолты и normalizeTexture', () => {
+  it('текущая схема v11, дефолты и миграционная фактура — off', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(11);
     expect(DEFAULT_TEXTURE).toBe('off');
     expect(MIGRATED_TEXTURE).toBe('off');
   });
@@ -95,11 +95,11 @@ describe('strict v10: версия, дефолты и normalizeTexture', () => {
   });
 });
 
-describe('strict v10: texture в записи', () => {
+describe('strict v11: texture в записи', () => {
   it('принимает все три значения, сохраняет и перечитывает без изменений', () => {
     for (const texture of TEXTURES) {
       const parsed = parseSceneValue(makeTestScene({ texture }), null, true);
-      expect(parsed).toMatchObject({ v: 10, texture });
+      expect(parsed).toMatchObject({ v: 11, texture });
       const reread = parseSceneValue(
         JSON.parse(JSON.stringify(parsed)),
         null,
@@ -109,7 +109,7 @@ describe('strict v10: texture в записи', () => {
     }
   });
 
-  it('без texture запись v10 невалидна: 400 invalid_payload', () => {
+  it('без texture запись v11 невалидна: 400 invalid_payload', () => {
     expect(() => parseSceneValue(withoutTexture(), null, true)).toThrow(
       'texture is not supported',
     );
@@ -146,7 +146,7 @@ describe('strict v10: texture в записи', () => {
       true,
     );
     expect(parsed).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'strong',
       background: 'paper',
       visibleToPlayers: true,
@@ -155,8 +155,8 @@ describe('strict v10: texture в записи', () => {
   });
 });
 
-describe('strict v10: matrix и мировые границы', () => {
-  it('валидная matrix у фигуры и метки сохраняется в записи v10', () => {
+describe('strict v11: matrix и мировые границы', () => {
+  it('валидная matrix у фигуры и метки сохраняется в записи v11', () => {
     const parsed = parseSceneValue(
       withPrimitives(
         {
@@ -175,7 +175,7 @@ describe('strict v10: matrix и мировые границы', () => {
       null,
       true,
     );
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.texture).toBe('off');
     for (const primitive of parsed.primitives) {
       expect(primitive.matrix).toEqual(ROTATE_90);
@@ -230,12 +230,12 @@ describe('strict v10: matrix и мировые границы', () => {
   });
 });
 
-describe('strict v10: PATCH', () => {
-  it('принимает texture с v: 10 и без v, остальные поля не трогает', () => {
+describe('strict v11: PATCH', () => {
+  it('принимает texture с v: 11 и без v, остальные поля не трогает', () => {
     expect(parseScenePatch({ texture: 'soft' }, GRID)).toEqual({
       texture: 'soft',
     });
-    expect(parseScenePatch({ v: 10, texture: 'strong' }, GRID)).toEqual({
+    expect(parseScenePatch({ v: 11, texture: 'strong' }, GRID)).toEqual({
       texture: 'strong',
     });
     expect(
@@ -258,8 +258,8 @@ describe('strict v10: PATCH', () => {
     expect(error.reason).toBe('invalid_payload');
   });
 
-  it('PATCH v7, v8, v9 и v11 отклоняются как неподдерживаемая версия', () => {
-    for (const version of [7, 8, 9, 11]) {
+  it('PATCH v7, v8, v9 и v10 отклоняются как неподдерживаемая версия', () => {
+    for (const version of [7, 8, 9, 10]) {
       expect(() =>
         parseScenePatch({ v: version, texture: 'soft' }, GRID),
       ).toThrow('scene version is not supported');
@@ -272,8 +272,8 @@ describe('strict v10: PATCH', () => {
     expect(error.message).toContain('scene version is not supported');
   });
 
-  it('явный v: 8, v: 9 и v: 11 отвергаются как версия', () => {
-    for (const version of [8, 9, 11]) {
+  it('явный v: 8, v: 9 и v: 10 отвергаются как версия', () => {
+    for (const version of [8, 9, 10]) {
       expect(() =>
         parseSceneValue({ ...makeTestScene(), v: version }, null, true),
       ).toThrow('scene version is not supported');

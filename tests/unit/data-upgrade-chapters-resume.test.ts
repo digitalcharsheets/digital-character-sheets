@@ -15,7 +15,7 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
-  makeSceneV10,
+  makeSceneV11,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -134,7 +134,7 @@ describe('частичный сбой и повтор', () => {
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(JSON.parse(partyBefore));
 
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(10);
+    expect(scene.v).toBe(11);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.folder).toBeUndefined();
     expect(scene.chapterId).toBe('ch_0000000001');
@@ -200,7 +200,7 @@ describe('частичный сбой и повтор', () => {
     ]);
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(originalParty);
     expect(readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).v).toBe(
-      10,
+      11,
     );
     expect(
       readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).chapterId,
@@ -235,7 +235,7 @@ describe('частичный сбой и повтор', () => {
     const secondScene = readJsonFile<Record<string, any>>(
       sceneFile(SECOND_SCENE_ID),
     );
-    expect(secondScene.v).toBe(10);
+    expect(secondScene.v).toBe(11);
     expect(secondScene.rev).toBe(originalSecond.rev + 1);
     expect(secondScene.folder).toBeUndefined();
     expect(secondScene.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Глава B'));
@@ -253,9 +253,9 @@ describe('частичный сбой и повтор', () => {
 });
 
 describe('стол с локациями: v4 no-op и вход v3 с холстом', () => {
-  it('party v4 с валидной локацией и сцена v10 — no-op, без записи', () => {
+  it('party v4 с валидной локацией и сцена v11 — no-op, без записи', () => {
     seedLocationParty(
-      makeSceneV10({
+      makeSceneV11({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,
@@ -270,7 +270,7 @@ describe('стол с локациями: v4 no-op и вход v3 с холст�
     expectNoopApply(args('--apply'), workspace.root, before);
   });
 
-  it('party v4 с локацией и сцена v4 — мигрирует 4→10, локация и rev сохраняются', () => {
+  it('party v4 с локацией и сцена v4 — мигрирует 4→11, локация и rev сохраняются', () => {
     seedLocationParty(
       makeSceneV4({ id: SECOND_SCENE_ID, locationId: LOCATION_ID }),
     );
@@ -301,7 +301,7 @@ describe('стол с локациями: v4 no-op и вход v3 с холст�
     });
     expect(fs.readFileSync(partyFile(), 'utf8')).toBe(partyBefore);
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(10);
+    expect(scene.v).toBe(11);
     expect(scene.rev).toBe(original.rev + 1);
     expect(scene.locationId).toBe(LOCATION_ID);
     expect(scene.chapterId).toBeUndefined();
@@ -313,9 +313,9 @@ describe('стол с локациями: v4 no-op и вход v3 с холст�
     expect(again.json.changes).toEqual([]);
   });
 
-  it('party v3 с локацией и сценой v10: стол получает v4 и холст по bbox сцены', () => {
+  it('party v3 с локацией и сценой v11: стол получает v4 и холст по bbox сцены', () => {
     seedLocationParty(
-      makeSceneV10({
+      makeSceneV11({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,

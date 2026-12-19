@@ -54,7 +54,7 @@ describe('пунктир и дубликаты токенов', () => {
     ).toMatchObject({ dashSpacing: 1 });
   });
 
-  it('толщина v7: любой path, но только открытая arc', () => {
+  it('толщина v11: любой path и любая arc, открытая и замкнутая', () => {
     // Замкнутая кривая v7 тоже может нести толщину: замкнутая стена/дверь
     // рисуется обводкой, а заливка её игнорирует.
     const closedPath: ScenePathPrimitive = makePath(
@@ -88,11 +88,11 @@ describe('пунктир и дубликаты токенов', () => {
     expect(
       updatePolylineWidth(withArc, base.id, 99).primitives[0],
     ).toMatchObject({ width: 2 });
-    // Закрытой дуге толщина запрещена моделью — операция её не добавляет.
+    // С v11 толщина допустима и у замкнутой дуги — операция её ставит.
     const closedArc = addPrimitive(scene(), { ...base, closed: true });
     expect(
       updatePolylineWidth(closedArc, base.id, 1).primitives[0],
-    ).not.toHaveProperty('width');
+    ).toMatchObject({ closed: true, width: 1 });
   });
 
   it('дублирует токен игрока со сдвигом и новым id', () => {

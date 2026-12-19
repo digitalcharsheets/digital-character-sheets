@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.8: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.9: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.8';
+export const EXPORT_FORMAT_VERSION = '5.9';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -158,7 +158,7 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
       ],
       optional: ['chapterRef', 'portals', 'initiative'],
     },
-    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится. Содержимое сцены — schema v10 (5.8): обязательная texture (off|soft|strong), примитивы со всеми полями, включая arc, path (contours L/C/A, start, closed, fillRule, width), groupId и аффинную matrix, и токены с необязательным groupId (плоские однородные группы; всё переносится как есть, локальная геометрия не снапится); v/rev/id сцены в файл не пишутся. Файлы 5.0–5.7 читаются и поднимаются до v10 при импорте: старые сцены без matrix = identity и получают texture off, токены 5.0–5.7 групп не имеют; 5.8 без texture — ошибка формата.',
+    note: 'portals (5.2) — переходы сцены в той же локации; цель задаётся индексом scenes, id портала не переносится. Содержимое сцены — schema v11 (5.9): обязательная texture (off|soft|strong), примитивы со всеми полями, включая arc, path (contours L/C/A, start, closed, fillRule, width), width у rect/ellipse/polygon/замкнутой arc, groupId и аффинную matrix, и токены с необязательным groupId (плоские однородные группы; всё переносится как есть, локальная геометрия не снапится); v/rev/id сцены в файл не пишутся. Файлы 5.0–5.8 читаются и поднимаются до v11 при импорте: старые сцены без matrix = identity и получают texture off, токены 5.0–5.7 групп не имеют (5.8 их уже знает), width у новых фигур в 5.0–5.8 не существовал и даёт invalid_table; 5.9 без texture — ошибка формата.',
   },
   {
     id: 'table.portal',
@@ -308,7 +308,7 @@ export const EXPORT_EXCLUSIONS: readonly ExportExclusion[] = [
       'folder',
     ],
     reason:
-      'Формат 5.8 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
+      'Формат 5.9 хранит только актуальные поля; прежние версии не импортируются, а их поля (включая папку сцены, заменённую главами) не должны возвращаться в файл через непереэкспортированный лист, удалённый плагин или почтовый контакт.',
     policyRef: 'docs/export-format.md; src/lib/export-legacy.ts',
   },
 ];

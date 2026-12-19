@@ -50,8 +50,10 @@ type CurvePathGeometry = Pick<
  * направление — по часовой в экранных координатах). `0 ≤ start < 360`,
  * `start < end < start + 360`: полный оборот 360° не храним — полный круг
  * это `ellipse`. Полный эллипс дуги обязан лежать в сетке, поэтому разрез
- * или окно внутри холста всегда дают допустимую дугу. `width` — только у
- * открытой дуги; у замкнутой (дуга + хорда) толщина не хранится.
+ * или окно внутри холста всегда дают допустимую дугу. С v11 `width`
+ * (0.1…2) допустим у обеих: у открытой он задаёт обводку, у замкнутой —
+ * стену/дверь или пунктирный контур; у замкнутой заливки без обводки поле
+ * хранится, но на картинку не влияет.
  */
 export function normalizeArcGeometry(
   value: Record<string, unknown>,
@@ -79,12 +81,6 @@ export function normalizeArcGeometry(
   if (end >= start + 360) invalid('arc.end must be less than arc.start + 360');
   if (!fullArcEllipseInGrid(cx, cy, rx, ry, grid)) {
     invalid(`arc full ellipse must be inside 0…${grid.cols} × 0…${grid.rows}`);
-  }
-  if (closed) {
-    if (value.width !== undefined) {
-      invalid('arc.width is allowed for open arcs only');
-    }
-    return { kind: 'arc', cx, cy, rx, ry, start, end, closed };
   }
   const width = curveStrokeWidth(value.width, 'arc');
   return {
@@ -115,7 +111,7 @@ export function normalizeCurvePathGeometry(
   for (const field of V6_PATH_FIELDS) {
     if (value[field] !== undefined) {
       invalid(
-        `path.${field} is not supported in v9: the v6 path form is migrated to contours`,
+        `path.${field} is not supported in v11: the v6 path form is migrated to contours`,
       );
     }
   }

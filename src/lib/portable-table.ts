@@ -29,7 +29,7 @@ import type { SharePermissions } from './share-permissions';
 
 /**
  * ─── LANDMARK: PORTABLE TABLE ───────────────────────────────────────────────
- * Переносимый стол для `dcs-export` 5.8: только личные данные владельца.
+ * Переносимый стол для `dcs-export` 5.9: только личные данные владельца.
  *
  * Что попадает в файл: имя, описание, редакция, настройки, гранты владельца,
  * заметки мастера, общие документы, журнал, архивность, а также главы, локации
@@ -40,10 +40,10 @@ import type { SharePermissions } from './share-permissions';
  * Внутренний `po_…` тоже не переносится — импорт генерирует новые id.
  * Локация (5.3+) несёт свой холст `cols`/`rows`; в 5.0–5.2 этих полей нет, и
  * импорт строит легаси-холст по bbox размещённых сцен. Содержимое сцены —
- * schema v10: `texture` (`off|soft|strong`), примитивы (`arc`, `path`-контуры
- * L/C/A с `fillRule`, `groupId` и аффинная `matrix`) и токены с необязательным
- * `groupId` (плоские однородные группы) переносятся как есть; `v`/`id`/`rev`
- * сцены и `memberId` токенов в файл не пишутся.
+ * schema v11: `texture` (`off|soft|strong`), примитивы (`arc`, `path`-контуры
+ * L/C/A с `fillRule`, `width` любой фигуры, `groupId` и аффинная `matrix`) и
+ * токены с необязательным `groupId` (плоские однородные группы) переносятся
+ * как есть; `v`/`id`/`rev` сцены и `memberId` токенов в файл не пишутся.
  *
  * Что НЕ попадает никогда: `uid`/`ownerUid`/`archivedBy`, участники и их
  * `m_…`-идентификаторы, чужие гранты, `invite.hash` и display-токены.
@@ -161,14 +161,16 @@ export interface PortablePortal {
  * Сцена в переносимом столе: id/rev/время и `v` выдаёт сервер при импорте.
  * `texture` обязательна начиная с 5.7 (`off|soft|strong`); при разборе
  * старых форматов 5.0–5.6 без поля она нормализуется в `off`. Примитивы
- * несут поля schema v10 (`arc`, `path`-контуры L/C/A, `fillRule`, `groupId`
- * и аффинная `matrix`) без потерь; `groupId` токена допустим только с 5.8.
+ * несут поля schema v11 (`arc`, `path`-контуры L/C/A, `fillRule`, `width`
+ * любой фигуры, `groupId` и аффинная `matrix`) без потерь; `groupId` токена
+ * допустим только с 5.8, а `width` у rect/ellipse/polygon/замкнутой arc —
+ * только с 5.9.
  */
 export interface PortableScene {
   name: string;
   grid: SceneGrid;
   background: SceneBackground;
-  /** Фактура поверхностей сцены (schema v10); старые файлы без поля — `off`. */
+  /** Фактура поверхностей сцены (schema v11); старые файлы без поля — `off`. */
   texture: SceneTexture;
   primitives: ScenePrimitive[];
   tokens: PortableSceneToken[];
@@ -177,7 +179,7 @@ export interface PortableScene {
   chapterRef?: string;
   /**
    * Только legacy-вход 5.0: разбор превращает его в главу и `chapterRef`.
-   * Экспорт 5.8 это поле не пишет.
+   * Экспорт 5.9 это поле не пишет.
    */
   folder?: string;
   /** Переходы сцены (5.2); только у сцены в локации; отсутствуют, если пусты. */

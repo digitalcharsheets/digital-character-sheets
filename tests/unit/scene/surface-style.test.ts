@@ -18,7 +18,7 @@ import {
  * обоими рендерерами проверяет `scene-svg-surface.test.ts`.
  */
 
-type DashExtras = { dash?: boolean; dashSpacing?: number };
+type DashExtras = { dash?: boolean; dashSpacing?: number; width?: number };
 
 function rect(
   role: ScenePrimitiveRole,
@@ -56,7 +56,7 @@ function ellipse(
 
 function polyline(
   role: ScenePrimitiveRole,
-  extra: DashExtras & { width?: number } = {},
+  extra: DashExtras = {},
 ): SceneShapePrimitive {
   return {
     id: 'sp_polyline',
@@ -222,17 +222,27 @@ describe('surfaceStyle: роли и пунктир', () => {
   });
 
   it('стена: толщина и шаг пунктира — общие для flat и диорамы', () => {
-    // `width` схема хранит у polyline, открытой arc и path; у rect/ellipse/
-    // polygon и замкнутой arc его нет — толщина 0.24, даже если поле
-    // положить в модель, рендер не расходится со схемой.
+    // С v11 `width` хранит любая фигура: rect/ellipse/polygon/замкнутая arc
+    // читают его так же, как polyline/открытая arc/path; без width — 0.24.
     expect(wallWidthCells(polyline('wall', { width: 0.5 }))).toBe(0.5);
     expect(wallWidthCells(rect('wall'))).toBe(0.24);
-    const forcedRect = Object.assign(rect('wall'), { width: 0.5 });
-    expect(wallWidthCells(forcedRect)).toBe(0.24);
-    expect(surfaceStyle(forcedRect)).toEqual({
+    const wideRect = Object.assign(rect('wall'), { width: 0.5 });
+    expect(wallWidthCells(wideRect)).toBe(0.5);
+    expect(surfaceStyle(wideRect)).toEqual({
       fill: 'none',
       stroke: SCENE_PALETTE.wallEdge,
-      strokeWidth: 9.6,
+      strokeWidth: 20,
+    });
+    expect(surfaceStyle(ellipse('wall', { width: 0.75 })).strokeWidth).toBe(30);
+    // Закрытая заливка без обводки width не показывает: только fill.
+    expect(surfaceStyle(rect('floor', { width: 1.5 }))).toEqual({
+      fill: SCENE_PALETTE.floor,
+    });
+    expect(surfaceStyle(rect('floor', { width: 1.5, dash: true }))).toEqual({
+      fill: SCENE_PALETTE.floor,
+      stroke: SCENE_PALETTE.floor,
+      strokeWidth: 60,
+      dashArray: '120 120',
     });
     // Шаг: штрих и пробел — `dashSpacing` толщин; те же числа, что в диораме.
     expect(wallDashArray(9.6, 3)).toBe('28.8 28.8');

@@ -14,7 +14,7 @@ import {
   makeSceneV7,
   makeSceneV8,
   makeSceneV9,
-  makeSceneV10,
+  makeSceneV11,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -56,15 +56,15 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v11/v12 — ошибка «новее поддерживаемой 10», файл не перезаписывается', () => {
-    for (const version of [11, 12]) {
+  it('v12/v13 — ошибка «новее поддерживаемой 11», файл не перезаписывается', () => {
+    for (const version of [12, 13]) {
       const file = seedScene(
-        { ...makeSceneV10(), v: version },
+        { ...makeSceneV11(), v: version },
         BASELINE_SCENE_ID,
       );
       const applied = expectSceneApplyRejected(
         harness,
-        'новее поддерживаемой 10',
+        'новее поддерживаемой 11',
         `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       );
       expect(readJsonFile(file).v).toBe(version);

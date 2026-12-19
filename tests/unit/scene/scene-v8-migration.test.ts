@@ -28,12 +28,13 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Ленивое чтение старых записей в v10 (`upgrade.ts` + `normalizeSceneRecord`):
- * v7 → v10 без `matrix`, v6/v5 → v10, `matrix` в старом входе запрещена,
+ * Ленивое чтение старых записей в v11 (`upgrade.ts` + `normalizeSceneRecord`):
+ * v7 → v11 без `matrix`, v6/v5 → v11, `matrix` в старом входе запрещена,
  * `texture` получает `off`, `lenientGeometry` действует только по опции и
- * матрицу не ослабляет. Сцена v8→v10, v9→v10 и строгий разбор v10 — в
- * `scene-v9-migration.test.ts`, `scene-v10-migration.test.ts` и
- * `scene-v9-validation.test.ts`; матрица и мировые границы — в
+ * матрицу не ослабляет. Сцена v8→v11, v9→v11, v10→v11 и строгий разбор v11 —
+ * в `scene-v9-migration.test.ts`, `scene-v10-migration.test.ts`,
+ * `scene-v11-migration.test.ts` и `scene-v9-validation.test.ts`; матрица и
+ * мировые границы — в
  * `scene-v8-validation.test.ts` и `scene-affine-world-bounds.test.ts`.
  * `lenientGeometry` ослабляет только шаг 0.5, но не мировой AABB.
  */
@@ -43,7 +44,7 @@ const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
 const ROTATE_90: SceneMatrix = [0, 1, -1, 0, 12.5, -1.5];
 
 /**
- * Сырая запись v7: поля те же, что у v10, но версия прежняя. Фактуры в v7 не
+ * Сырая запись v7: поля те же, что у v11, но версия прежняя. Фактуры в v7 не
  * было, поэтому `texture` из текущей фикстуры очищаем; тест на отказ v7 с
  * `texture` передаёт его в `overrides`.
  */
@@ -69,7 +70,7 @@ function rectWith(matrix: unknown) {
   };
 }
 
-describe('ленивое чтение v7 → v10', () => {
+describe('ленивое чтение v7 → v11', () => {
   /** Валидная v7-сцена: arc, path, группа, токены, порталы, инициатива. */
   function validV7() {
     return rawV7(
@@ -113,11 +114,11 @@ describe('ленивое чтение v7 → v10', () => {
     );
   }
 
-  it('v7 читается как v10 без matrix; поля v7, rev, даты и порталы целы', () => {
+  it('v7 читается как v11 без matrix; поля v7, rev, даты и порталы целы', () => {
     const raw = validV7();
     const parsed = normalizeSceneRecord(raw)!;
     expect(parsed).toMatchObject({
-      v: 10,
+      v: 11,
       id: 'sc_AAAAAAAAAA',
       rev: 5,
       locationId: LOCATION_ID,
@@ -146,13 +147,13 @@ describe('ленивое чтение v7 → v10', () => {
     for (const primitive of parsed.primitives) {
       expect(primitive).not.toHaveProperty('matrix');
     }
-    // upgradeSceneV7 даёт ту же запись v10 с `texture: 'off'`.
+    // upgradeSceneV7 даёт ту же запись v11 с `texture: 'off'`.
     expect(parsed).toMatchObject({ texture: 'off' });
     expect(upgradeSceneV7(raw)).toEqual(parsed);
   });
 
   it('upgradeSceneV7 берёт только v7: v8/v6/null — null', () => {
-    expect(upgradeSceneV7(rawV7())).toMatchObject({ v: 10 });
+    expect(upgradeSceneV7(rawV7())).toMatchObject({ v: 11 });
     expect(upgradeSceneV7(makeTestScene())).toBeNull();
     expect(upgradeSceneV7({ ...rawV7(), v: 6 })).toBeNull();
     expect(upgradeSceneV7({ ...rawV7(), v: 5 })).toBeNull();
@@ -210,7 +211,7 @@ describe('ленивое чтение v7 → v10', () => {
     const lenient = upgradeSceneV7(legacy, new Set(), {
       lenientGeometry: true,
     });
-    expect(lenient).toMatchObject({ v: 10, texture: 'off' });
+    expect(lenient).toMatchObject({ v: 11, texture: 'off' });
     expect(lenient?.primitives[0]).toMatchObject({ x: 1.3 });
     // normalizeSceneRecord читает с диска мягко.
     expect(normalizeSceneRecord(legacy)?.primitives[0]).toMatchObject({
@@ -219,18 +220,18 @@ describe('ленивое чтение v7 → v10', () => {
   });
 });
 
-describe('ленивое чтение v6/v5 → v10', () => {
-  it('v6 и v5 поднимаются до v10 без matrix', () => {
+describe('ленивое чтение v6/v5 → v11', () => {
+  it('v6 и v5 поднимаются до v11 без matrix', () => {
     const v6 = rawV6([v6Path({ groupId: GROUP_ID })], { rev: 3 });
     const fromV6 = normalizeSceneRecord(v6)!;
-    expect(fromV6).toMatchObject({ v: 10, texture: 'off', rev: 3 });
+    expect(fromV6).toMatchObject({ v: 11, texture: 'off', rev: 3 });
     expect(fromV6.primitives[0]).toMatchObject({
       kind: 'path',
       fillRule: 'evenodd',
       groupId: GROUP_ID,
     });
     expect(fromV6.primitives[0]).not.toHaveProperty('matrix');
-    expect(upgradeSceneV6(v6)).toMatchObject({ v: 10 });
+    expect(upgradeSceneV6(v6)).toMatchObject({ v: 11 });
     expect(upgradeSceneV6(makeTestScene())).toBeNull();
     expect(upgradeSceneV6({ ...v6, v: 7 })).toBeNull();
 
@@ -240,12 +241,12 @@ describe('ленивое чтение v6/v5 → v10', () => {
     };
     const fromV5 = normalizeSceneRecord(v5)!;
     expect(fromV5).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       locationId: LOCATION_ID,
     });
     expect(fromV5).not.toHaveProperty('matrix');
-    expect(upgradeSceneV5(v5)).toMatchObject({ v: 10 });
+    expect(upgradeSceneV5(v5)).toMatchObject({ v: 11 });
     expect(upgradeSceneV5(makeTestScene())).toBeNull();
   });
 
@@ -263,19 +264,19 @@ describe('ленивое чтение v6/v5 → v10', () => {
   });
 });
 
-describe('strict v10 и lenientGeometry', () => {
-  it('strict-разбор только v10; normalize не читает v11+', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(10);
+describe('strict v11 и lenientGeometry', () => {
+  it('strict-разбор только v11; normalize не читает v12+', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(11);
     expect(parseSceneValue(makeTestScene(), null, true)).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
     });
-    for (const version of [5, 6, 7, 8, 9]) {
+    for (const version of [5, 6, 7, 8, 9, 10]) {
       expect(() =>
         parseSceneValue({ ...makeTestScene(), v: version }, null, true),
       ).toThrow('scene version is not supported');
     }
-    expect(normalizeSceneRecord({ ...makeTestScene(), v: 11 })).toBeNull();
+    expect(normalizeSceneRecord({ ...makeTestScene(), v: 12 })).toBeNull();
     expect(normalizeSceneRecord({ ...makeTestScene(), v: 4 })).toBeNull();
   });
 

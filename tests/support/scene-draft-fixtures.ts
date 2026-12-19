@@ -1,7 +1,11 @@
 import { expect } from 'vitest';
 
 import { restoreSceneDraft } from '@/components/scene/scene-draft-upgrade';
-import { SCENE_SCHEMA_VERSION, type SceneRecord } from '@/lib/scene';
+import {
+  SCENE_SCHEMA_VERSION,
+  type ScenePrimitive,
+  type SceneRecord,
+} from '@/lib/scene';
 
 import {
   arcSeg,
@@ -20,7 +24,7 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 /**
  * ─── LANDMARK: SCENE DRAFT TEST FIXTURES ──────────────────────────────────
  * Общие фикстуры и обвязка тестов черновика сцены: базовая сцена, сырые
- * черновики v5–v10, legacy/off-grid примеры, хранилище в памяти и исходы
+ * черновики v5–v11, legacy/off-grid примеры, хранилище в памяти и исходы
  * `restored`/`dropped`. Вынесено из `scene-draft-upgrade.test.ts`, чтобы файл
  * оставался в лимите 400 строк, а `scene-draft-storage.test.ts` мог делить те
  * же данные.
@@ -70,6 +74,76 @@ export const OFF_GRID_ARC = testArc({
   end: 200.25,
 });
 
+/**
+ * Фигуры с `width` (v11): по одной на каждый вид-носитель толщины. В
+ * v10-черновике такое поле — ошибка старой схемы (`corrupt`), в v11 —
+ * штатное значение; объекты общие для тестов upgrade и restore.
+ */
+export const WIDTH_PRIMITIVES: ReadonlyArray<
+  readonly [string, ScenePrimitive]
+> = [
+  [
+    'rect',
+    {
+      id: 'sp_0000000001',
+      kind: 'rect',
+      role: 'wall',
+      opacity: 1,
+      x: 2,
+      y: 2,
+      w: 3,
+      h: 2,
+      width: 1.2,
+    },
+  ],
+  [
+    'ellipse',
+    {
+      id: 'sp_0000000002',
+      kind: 'ellipse',
+      role: 'wall',
+      opacity: 1,
+      cx: 6,
+      cy: 6,
+      rx: 2,
+      ry: 1.5,
+      width: 1.2,
+    },
+  ],
+  [
+    'polygon',
+    {
+      id: 'sp_0000000003',
+      kind: 'polygon',
+      role: 'wall',
+      opacity: 1,
+      points: [
+        { x: 2, y: 2 },
+        { x: 6, y: 2 },
+        { x: 6, y: 6 },
+      ],
+      width: 1.2,
+    },
+  ],
+  [
+    'замкнутая arc',
+    {
+      id: 'sp_0000000004',
+      kind: 'arc',
+      role: 'wall',
+      opacity: 1,
+      cx: 8,
+      cy: 8,
+      rx: 3,
+      ry: 2,
+      start: 0,
+      end: 180,
+      closed: true,
+      width: 1.2,
+    },
+  ],
+];
+
 export const OFF_GRID_PATH = testPath({
   contours: [
     openContour(
@@ -92,7 +166,7 @@ export function draftV(
   return {
     ...base,
     v: version,
-    // `texture` появился в v9 и обязателен в v9/v10; в v5–v8 его не было.
+    // `texture` появился в v9 и обязателен в v9–v11; в v5–v8 его не было.
     ...(version >= 9 ? { texture: 'off' } : {}),
     ...overrides,
   };

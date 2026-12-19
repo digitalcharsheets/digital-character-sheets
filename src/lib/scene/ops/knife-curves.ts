@@ -99,9 +99,9 @@ export function wallWidth(source: SceneShapePrimitive): number {
   return PATH_DEFAULT_WIDTH;
 }
 
-/** Толщина заливки-`path` наследуется; у rect/polygon/arc/ellipse её нет. */
+/** Толщина заливки (v11: у любой фигуры) наследуется; без `width` — не появляется. */
 export function fillWidth(source: SceneShapePrimitive): number | undefined {
-  return source.kind === 'path' ? source.width : undefined;
+  return source.width;
 }
 
 // ─── Мелкая геометрия ───────────────────────────────────────────────────────
@@ -179,16 +179,15 @@ function arcAnglesDegrees(
 }
 
 /**
- * Общая сборка `arc`-примитива из дуги ядра: углы в градусах (start ∈
- * [0,360), end = start + sweep), стиль/подпись источника и хвост
- * (`closed` + `width` только у открытой). Непредставимая дуга (нулевой или
- * полный оборот) — null: вызывающий отбрасывает такой кусок.
+ * `arc`-примитив из дуги ядра: углы (start ∈ [0,360), end = start + sweep),
+ * стиль/подпись источника и хвост (`closed` + `width`, с v11 у обеих дуг).
+ * Непредставимая дуга (нулевой или полный оборот) — null.
  */
 function arcPrimitiveFromCurve(
   arc: CurveArc,
   source: SceneShapePrimitive,
   label: string | undefined,
-  tail: { closed: true } | { closed: false; width: number },
+  tail: { closed: true; width?: number } | { closed: false; width: number },
 ): SceneArcPrimitive | null {
   const angles = arcAnglesDegrees(arc);
   if (!angles) return null;
@@ -217,13 +216,17 @@ function makeOpenArcPrimitive(
   return arcPrimitiveFromCurve(arc, source, label, { closed: false, width });
 }
 
-/** Закрытая дуга-заливка (дуга + хорда): `width` запрещён моделью. */
+/** Закрытая дуга-заливка (дуга + хорда); с v11 сохраняет `width` источника. */
 export function makeClosedArcPrimitive(
   arc: CurveArc,
   source: SceneShapePrimitive,
   label: string | undefined,
 ): SceneArcPrimitive | null {
-  return arcPrimitiveFromCurve(arc, source, label, { closed: true });
+  const width = fillWidth(source);
+  return arcPrimitiveFromCurve(arc, source, label, {
+    closed: true,
+    ...(width === undefined ? {} : { width }),
+  });
 }
 
 // ─── Контуры `path` из сегментов ядра ───────────────────────────────────────

@@ -12,12 +12,12 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.15.0: `manualVitals` токена (`SceneTokenManualVitals`),
+ * OpenAPI 1.16.0: `manualVitals` токена (`SceneTokenManualVitals`),
  * `groupId` токена (v10, плоские однородные группы), применимость `holes`
- * (только polygon) и `width` (только polyline у базовых фигур), минимум 3
- * точки у полигона. Схема фиксирует форму и диапазоны; `current <= max` и
- * однородность групп проверяет сервер (`tests/unit/parties-scenes.test.ts`,
- * `tests/unit/scene/scene-v10-validation.test.ts`).
+ * (только polygon), `width` 0.1–2 у всех фигур (v11: rect/ellipse/polygon/
+ * polyline/arc/path), минимум 3 точки у полигона. Схема фиксирует форму и
+ * диапазоны; `current <= max` и однородность групп проверяет сервер
+ * (`tests/unit/parties-scenes.test.ts`, `tests/unit/scene/scene-v11-width.test.ts`).
  */
 
 const token = {
@@ -174,7 +174,7 @@ describe('OpenAPI: groupId токена (v10)', () => {
   });
 });
 
-describe('OpenAPI: holes только у polygon, width только у polyline', () => {
+describe('OpenAPI: holes только у polygon, width у всех фигур v11', () => {
   it('форма и описания применимости', () => {
     const polygon = byKind('polygon');
     const polyline = byKind('polyline');
@@ -184,28 +184,85 @@ describe('OpenAPI: holes только у polygon, width только у polyline
       items: { type: 'array', minItems: 3, maxItems: 64 },
     });
     expect(String(polygon.properties?.holes.description)).toContain('polygon');
-    expect(String(polygon.properties?.width.description)).toContain('polyline');
-    expect(polyline.properties?.width).toMatchObject({
+    for (const kind of ['rect', 'ellipse', 'polygon', 'polyline']) {
+      const width = byKind(kind).properties?.width;
+      expect(width, `${kind}.width`).toMatchObject({
+        type: 'number',
+        minimum: 0.1,
+        maximum: 2,
+      });
+      expect(String(width?.description), `${kind}: v11`).toContain('v11');
+    }
+    expect(String(polygon.properties?.width.description)).toContain('polygon');
+    expect(String(polyline.properties?.width.description)).toContain('v11');
+    expect(schemas.SceneArc.properties.width).toMatchObject({
       type: 'number',
       minimum: 0.1,
       maximum: 2,
     });
-    expect(String(polyline.properties?.width.description)).toContain(
-      'polyline',
+    expect(String(schemas.SceneArc.properties.width.description)).toContain(
+      'v11',
     );
+    expect(String(schemas.ScenePrimitive.description)).toContain('v11');
     expect(String(polyline.properties?.holes.description)).toContain('polygon');
   });
 
-  it('Ajv: polygon holes/3 точки, polyline width/2 точки; лишнее — false', () => {
+  it('Ajv: polygon holes/3 точки, width у rect/ellipse/polygon/arc; лишнее — false', () => {
     const validate = getValidator('SceneView');
     const view = (primitive: Record<string, unknown>) =>
       validate(scene({ primitives: [primitive] }));
+    const rect = {
+      id: 'sp_0000000004',
+      kind: 'rect',
+      role: 'wall',
+      opacity: 1,
+      x: 1,
+      y: 1,
+      w: 4,
+      h: 2,
+    };
+    const ellipse = {
+      id: 'sp_0000000005',
+      kind: 'ellipse',
+      role: 'water',
+      opacity: 1,
+      cx: 8,
+      cy: 8,
+      rx: 2,
+      ry: 1,
+    };
 
     expect(view(polygonOf({ holes }))).toBe(true);
     expect(view(polygonOf({ holes: [] }))).toBe(true);
     expect(view(polygonOf({ kind: 'polyline', holes }))).toBe(false);
-    expect(view(polygonOf({ width: 0.5 }))).toBe(false);
+    expect(view(polygonOf({ width: 0.5 }))).toBe(true);
     expect(view(polygonOf({ kind: 'polyline', width: 0.5 }))).toBe(true);
+    expect(view({ ...rect, width: 0.5 })).toBe(true);
+    expect(view({ ...ellipse, width: 2 })).toBe(true);
+    expect(view(arcPrimitive({ closed: true, width: 0.5 }))).toBe(true);
+    for (const bad of [
+      { ...rect, width: 0.05 },
+      { ...rect, width: 2.5 },
+      { ...ellipse, width: 0 },
+      { ...ellipse, width: '0.5' },
+      polygonOf({ width: 2.1 }),
+      arcPrimitive({ closed: true, width: 3 }),
+      arcPrimitive({ width: 0.05 }),
+    ]) {
+      expect(view(bad), JSON.stringify(bad)).toBe(false);
+    }
+    // Метка width не хранит: поле запрещено закрытой схемой.
+    expect(
+      view({
+        id: 'sp_0000000006',
+        kind: 'label',
+        opacity: 1,
+        x: 2,
+        y: 2,
+        text: 'Метка',
+        width: 0.5,
+      }),
+    ).toBe(false);
     expect(
       view(
         polygonOf({

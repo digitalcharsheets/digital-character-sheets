@@ -108,14 +108,15 @@ describe('фикстура «Wall styles»: схема и геометрия', (
     );
   });
 
-  it('геометрия на сетке 0.5, width — только у допустимых фигур', () => {
+  it('геометрия на сетке 0.5, width у width-фигур, rect без явного width', () => {
     for (const primitive of parsed.primitives) {
       expectPrimitiveOnHalfGrid(primitive, WALLS_GRID);
     }
     for (const token of parsed.tokens) {
       expectTokenOnHalfGrid(token, WALLS_GRID);
     }
-    // Толщина задана там, где схема её хранит: polyline и path.
+    // Толщина задана у polyline/path, а rect-стена фикстуры остаётся без
+    // явного width (дефолт 0.24), хотя с v11 поле ей доступно.
     expect(shape(ID.wallThin)).toMatchObject({ width: 0.24 });
     expect(shape(ID.wallMedium)).toMatchObject({ width: 0.45 });
     expect(shape(ID.wallThick)).toMatchObject({ width: 0.8 });
@@ -130,7 +131,7 @@ describe('фикстура «Wall styles»: схема и геометрия', (
       expect(closedPath.contours).toHaveLength(1);
       expect(closedPath.contours[0].closed).toBe(true);
     }
-    // rect-стена `width` не хранит: её толщина — дефолт 0.24.
+    // rect-стена фикстуры без width: её толщина — дефолт 0.24.
     expect(shape(ID.wallClosedRect)).toMatchObject({
       kind: 'rect',
       role: 'wall',

@@ -1,12 +1,13 @@
 /**
  * ─── LANDMARK: SCENE PARSE ────────────────────────────────────────────────
- * Строгий разбор и нормализация сцены и PATCH: схема v10 (плоские группы
- * примитивов и токенов без смешения), лимиты, матрица фигур (`matrix?`),
- * локальная геометрия v7, фактура сцены (`texture`) и мировые границы
- * холста. Запись и PATCH принимают только v10: ленивое чтение старых версий
- * (v9/v8/v7/v6/v5) живёт в `upgrade.ts`, чтобы этот модуль не зависел от
- * апгрейда и не образовывал цикл с его реэкспортом. Вынесено из `scenes.ts`,
- * чтобы сервис и валидатор читались и правились раздельно.
+ * Строгий разбор и нормализация сцены и PATCH: схема v11 (плоские группы
+ * примитивов и токенов без смешения, `width` у всех фигур), лимиты, матрица
+ * фигур (`matrix?`), локальная геометрия v7, фактура сцены (`texture`) и
+ * мировые границы холста. Запись и PATCH принимают только v11: ленивое
+ * чтение старых версий (v10/v9/v8/v7/v6/v5) живёт в `upgrade.ts`, чтобы этот
+ * модуль не зависел от апгрейда и не образовывал цикл с его реэкспортом.
+ * Вынесено из `scenes.ts`, чтобы сервис и валидатор читались и правились
+ * раздельно.
  */
 import {
   isChapterId,
@@ -48,6 +49,7 @@ import {
   toIso,
 } from './fields';
 import { normalizeSceneMatrix } from './matrix';
+import { curveStrokeWidth } from './path';
 import { normalizeHoles, normalizePoints } from './points';
 import { normalizePortals, parsePortals } from './portals';
 import {
@@ -197,7 +199,15 @@ function normalizeGeometry(
     if (!snappedExtent(value.h, grid.rows - y, 'h', ctx)) {
       invalid(`rect.h must be 0.5…${grid.rows - y} with step 0.5`);
     }
-    return { kind: 'rect', x, y, w: value.w, h: value.h };
+    const width = curveStrokeWidth(value.width, 'rect');
+    return {
+      kind: 'rect',
+      x,
+      y,
+      w: value.w,
+      h: value.h,
+      ...(width === undefined ? {} : { width }),
+    };
   }
   if (value.kind === 'ellipse') {
     // Центр и радиусы эллипса проверяются вместе по углам рамки: четвертные
@@ -225,7 +235,15 @@ function normalizeGeometry(
     }
     if (cx - rx < 0 || cx + rx > grid.cols) invalid('ellipse exceeds grid');
     if (cy - ry < 0 || cy + ry > grid.rows) invalid('ellipse exceeds grid');
-    return { kind: 'ellipse', cx, cy, rx, ry };
+    const width = curveStrokeWidth(value.width, 'ellipse');
+    return {
+      kind: 'ellipse',
+      cx,
+      cy,
+      rx,
+      ry,
+      ...(width === undefined ? {} : { width }),
+    };
   }
   if (value.kind === 'arc') {
     return normalizeArcGeometry(value, grid);
@@ -239,30 +257,32 @@ function normalizeGeometry(
     ctx,
     value.kind === 'polygon' ? 3 : SCENE_LIMITS.minPointsPerPrimitive,
   );
-  if (value.kind === 'polygon' && value.holes !== undefined) {
-    const holes = normalizeHoles(value.holes, grid, ctx);
-    return { kind: 'polygon', points, holes };
-  }
-  if (value.holes !== undefined) invalid('holes are allowed for polygons only');
-  if (value.kind === 'polyline' && value.width !== undefined) {
-    if (
-      typeof value.width !== 'number' ||
-      !Number.isFinite(value.width) ||
-      value.width < SCENE_LIMITS.strokeWidthMin ||
-      value.width > SCENE_LIMITS.strokeWidthMax
-    ) {
-      invalid(
-        `polyline.width must be ${SCENE_LIMITS.strokeWidthMin}…${SCENE_LIMITS.strokeWidthMax}`,
-      );
+  const width = curveStrokeWidth(
+    value.width,
+    value.kind as 'polygon' | 'polyline',
+  );
+  if (value.kind === 'polygon') {
+    if (value.holes !== undefined) {
+      const holes = normalizeHoles(value.holes, grid, ctx);
+      return {
+        kind: 'polygon',
+        points,
+        holes,
+        ...(width === undefined ? {} : { width }),
+      };
     }
     return {
-      kind: 'polyline',
+      kind: 'polygon',
       points,
-      ...(value.width === undefined ? {} : { width: value.width }),
+      ...(width === undefined ? {} : { width }),
     };
   }
-  if (value.width !== undefined) invalid('width is allowed for polylines only');
-  return { kind: value.kind as 'polygon' | 'polyline', points };
+  if (value.holes !== undefined) invalid('holes are allowed for polygons only');
+  return {
+    kind: 'polyline',
+    points,
+    ...(width === undefined ? {} : { width }),
+  };
 }
 
 /**
@@ -507,8 +527,8 @@ function normalizeToken(
 }
 
 /**
- * Строгий разбор одной сцены. Принимает только текущую схему v10: v9/v8/v7/
- * v6/v5 и прочие версии — ошибка версии (старые читает лениво
+ * Строгий разбор одной сцены. Принимает только текущую схему v11: v10/v9/v8/
+ * v7/v6/v5 и прочие версии — ошибка версии (старые читает лениво
  * `normalizeSceneRecord` из `upgrade.ts`). Всё, что не прошло проверку,
  * бросает `ScenePayloadError`:
  * для файла это «не сцена» (карантин), для тела запроса — `400 invalid_payload`.
@@ -607,7 +627,7 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v10');
+    invalid('folder is not supported in scene v11');
   }
   // Матрица — свойство геометрии примитива, а не сцены: токены, порталы и
   // сама сцена не трансформируются, поэтому поле здесь явная ошибка, а не
@@ -651,8 +671,8 @@ export function parseScenePatch(
   options: SceneParseOptions = {},
 ): ScenePatch {
   const ctx = geometryContext({ legacy: options.legacy });
-  // PATCH работает в схеме v10: тело без `v` — норма, но явная другая версия
-  // (в том числе v9) не должна молча притворяться текущей.
+  // PATCH работает в схеме v11: тело без `v` — норма, но явная другая версия
+  // (в том числе v10) не должна молча притворяться текущей.
   if (input.v !== undefined && input.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
   }

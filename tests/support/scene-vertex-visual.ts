@@ -207,7 +207,7 @@ export function vertexSceneRecord(): SceneRecord {
     grid: VERTEX_GRID,
     background: 'stone-dark',
     texture: 'off',
-    v: 10,
+    v: 11,
     rev: 1,
     createdAt: '2026-12-19T00:00:00.000Z',
     updatedAt: '2026-12-19T00:00:00.000Z',

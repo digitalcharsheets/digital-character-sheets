@@ -120,7 +120,7 @@ function tinyPrimitives(rows: number): ScenePrimitive[] {
 
 function tinyRecord(id: string, name: string, grid: SceneGrid): SceneRecord {
   return {
-    v: 10,
+    v: 11,
     id,
     name,
     grid: { ...grid },
@@ -255,7 +255,7 @@ function densePrimitives(): ScenePrimitive[] {
 
 /** Плотная сцена 16×12: 16 токенов (центр + углы), длинные зоны, стены/двери. */
 export const DENSE_LABEL_RECORD: SceneRecord = {
-  v: 10,
+  v: 11,
   id: 'sc_LABELDENSE',
   name: 'Плотные подписи',
   grid: { ...DENSE_GRID },

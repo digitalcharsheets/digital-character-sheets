@@ -701,7 +701,7 @@ const STAMP = {
  * сверил цель с соседней сценой.
  */
 export const TEXTURE_SHOWCASE_RECORD: SceneRecord = {
-  v: 10,
+  v: 11,
   id: TEXTURE_SHOWCASE_ID,
   name: TEXTURE_SCENE_NAME,
   grid: TEXTURE_GRID,
@@ -717,7 +717,7 @@ export const TEXTURE_SHOWCASE_RECORD: SceneRecord = {
 };
 
 export const TEXTURE_NEIGHBOR_RECORD: SceneRecord = {
-  v: 10,
+  v: 11,
   id: TEXTURE_NEIGHBOR_ID,
   name: TEXTURE_NEIGHBOR_NAME,
   grid: TEXTURE_NEIGHBOR_GRID,

@@ -49,7 +49,7 @@ import {
 
 /**
  * ─── LANDMARK: PORTABLE PARSE ───────────────────────────────────────────────
- * Разбор и проверка переносимого стола (`dcs-export` 5.8). Вынесено из
+ * Разбор и проверка переносимого стола (`dcs-export` 5.9). Вынесено из
  * `portable-table.ts`: там осталась форма и сборка, здесь — allowlist-чтение
  * файла, сцены и сборка канонического результата. Чтение полей — в
  * `portable-parse-fields.ts`, главы/локации/расстановка — в
@@ -72,18 +72,21 @@ import {
  *
  * Содержимое сцены (примитивы, токены, инициатива) переносится как есть:
  * `arc`, `path`-контуры L/C/A, `fillRule`, `groupId` примитивов и токенов,
- * аффинная `matrix` и `texture` schema v10 не теряются. `matrix` проходит
- * здесь без изменений (её проверяет строгий PATCH при импорте), в т.ч. при
- * экспорте 5.8. Для 5.8 это v10-содержимое, для 5.7 — v9, 5.6 — v8, 5.5 —
- * v7, 5.4 — v6, 5.0–5.3 — v5; импорт поднимает старые сцены до v10
- * (`import-layout.ts`). `texture` обязательна с 5.7 (без неё или с чужим
- * значением — ошибка `invalid_table`); в 5.0–5.6 поля не было, и сцена
- * получает `off` (даже если в файле встретилось чужое значение: старые данные
- * фактуры не знали). `groupId` токена допустим только с 5.8: в 5.0–5.7
- * группы токенов не существовало, поэтому запись с ним — ошибка формата, а не
- * тихий пропуск. Здесь проверяется форма и ссылки; непересечение, общую
- * сетку/фон и ограничения сервиса окончательно проверяет `createPartyScene`/
- * `placeScene` при импорте (и `validateSceneLayout` при экспорте). Поэтому
+ * `width` любой фигуры, аффинная `matrix` и `texture` schema v11 не теряются.
+ * `matrix` проходит здесь без изменений (её проверяет строгий PATCH при
+ * импорте), в т.ч. при экспорте 5.9. Для 5.9 это v11-содержимое, для 5.8 —
+ * v10, 5.7 — v9, 5.6 — v8, 5.5 — v7, 5.4 — v6, 5.0–5.3 — v5; импорт
+ * поднимает старые сцены до v11 (`import-layout.ts`). `texture` обязательна с
+ * 5.7 (без неё или с чужим значением — ошибка `invalid_table`); в 5.0–5.6
+ * поля не было, и сцена получает `off` (даже если в файле встретилось чужое
+ * значение: старые данные фактуры не знали). `groupId` токена допустим
+ * только с 5.8: в 5.0–5.7 группы токенов не существовало, поэтому запись с
+ * ним — ошибка формата, а не тихий пропуск. `width` у rect/ellipse/polygon и
+ * замкнутой `arc` допустим только с 5.9: в 5.0–5.8 он не существовал и даёт
+ * `invalid_table`, а не тихий пропуск. Здесь проверяется форма и ссылки;
+ * непересечение, общую сетку/фон и ограничения сервиса окончательно проверяет
+ * `createPartyScene`/`placeScene` при импорте (и `validateSceneLayout` при
+ * экспорте). Поэтому
  * файл с пересечением или чужой сеткой не отвергается целиком: импорт
  * создаёт сцену и сообщает, что не смог разместить её в локации.
  */
@@ -154,6 +157,32 @@ function isTokenGroupVersion(version: string): boolean {
   return major > 5 || (major === 5 && minor >= 8);
 }
 
+/**
+ * 5.9+: `width` у rect/ellipse/polygon и замкнутой `arc` — часть формата
+ * (schema v11). В 5.0–5.8 его не было, поэтому запись с ним — ошибка
+ * формата; нераспознанная версия трактуется как текущая (fail-closed).
+ */
+function isClosedShapeWidthVersion(version: string): boolean {
+  const [majorPart, minorPart] = version.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return true;
+  return major > 5 || (major === 5 && minor >= 9);
+}
+
+/** `width` у фигуры, которой он не был доступен до schema v11. */
+function hasClosedShapeWidth(primitive: unknown): boolean {
+  if (!isRecord(primitive) || primitive.width === undefined) return false;
+  if (
+    primitive.kind === 'rect' ||
+    primitive.kind === 'ellipse' ||
+    primitive.kind === 'polygon'
+  ) {
+    return true;
+  }
+  return primitive.kind === 'arc' && primitive.closed === true;
+}
+
 /** Координата портала: число >= 0 с точным шагом 0.5; верхнюю границу сетки сверит сервис. */
 function isPortalCoordinate(value: unknown): value is number {
   return (
@@ -173,7 +202,11 @@ function parseScene(
   raw: unknown,
   label: string,
   errors: string[],
-  options: { requireTexture: boolean; allowTokenGroups: boolean },
+  options: {
+    requireTexture: boolean;
+    allowTokenGroups: boolean;
+    allowClosedShapeWidth: boolean;
+  },
 ): ParsedSceneEntry | null {
   const started = errors.length;
   if (!isRecord(raw)) {
@@ -213,6 +246,16 @@ function parseScene(
   }
   if (!Array.isArray(raw.primitives)) {
     errors.push(`${label}.primitives: ожидался массив.`);
+  } else if (
+    !options.allowClosedShapeWidth &&
+    raw.primitives.some(hasClosedShapeWidth)
+  ) {
+    // `width` у rect/ellipse/polygon/замкнутой arc появился только в v11
+    // (portable 5.9): в старом файле это невалидное поле, а не повод молча
+    // потерять или принять его.
+    errors.push(
+      `${label}.primitives: width у rect/ellipse/polygon/замкнутой arc допустим только с формата 5.9.`,
+    );
   }
   if (!Array.isArray(raw.tokens)) {
     errors.push(`${label}.tokens: ожидался массив.`);
@@ -419,8 +462,9 @@ function resolveLocationCanvases(
  * превращается в главу или (если структура уже есть) даёт `folder_ignored`.
  * `options.formatVersion` отличает 5.3+ (холст локации обязателен) от
  * 5.0–5.2 (легаси-холст по bbox), 5.7+ (обязательная `texture` сцены) от
- * 5.0–5.6 (сцена получает `off`) и 5.8+ (`groupId` токена допустим) от
- * 5.0–5.7 (группы токенов не существовало — ошибка формата).
+ * 5.0–5.6 (сцена получает `off`), 5.8+ (`groupId` токена допустим) от
+ * 5.0–5.7 (группы токенов не существовало — ошибка формата) и 5.9+
+ * (`width` у rect/ellipse/polygon/замкнутой arc) от 5.0–5.8 (ошибка формата).
  */
 export function parsePortableTable(
   raw: unknown,
@@ -437,6 +481,7 @@ export function parsePortableTable(
   const requireCanvas = !isLegacyCanvasVersion(formatVersion);
   const requireTexture = isTextureRequiredVersion(formatVersion);
   const allowTokenGroups = isTokenGroupVersion(formatVersion);
+  const allowClosedShapeWidth = isClosedShapeWidthVersion(formatVersion);
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
@@ -576,6 +621,7 @@ export function parsePortableTable(
         const parsed = parseScene(scene, `${label}.scenes[${index}]`, errors, {
           requireTexture,
           allowTokenGroups,
+          allowClosedShapeWidth,
         });
         if (parsed) entries!.push(parsed);
       });

@@ -985,6 +985,30 @@ export function makeSceneV10(
   return { ...scene, v: 10, tokens, ...overrides };
 }
 
+/**
+ * Сцена v11 (целевая): v10-поля (`texture`, `matrix`, группы примитивов и
+ * токенов) плюс `width` у rect/ellipse/polygon/замкнутой arc. Явный
+ * `overrides.primitives` заменяет набор целиком; без него это v10-набор с
+ * `width: 0.5` у первого rect — чтобы no-op проверял сохранение толщины.
+ */
+export function makeSceneV11(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const scene = makeSceneV10(overrides);
+  const rawPrimitives = Array.isArray(scene.primitives)
+    ? (scene.primitives as Array<Record<string, unknown>>)
+    : [];
+  const primitives =
+    overrides.primitives !== undefined
+      ? rawPrimitives
+      : rawPrimitives.map((primitive, index) =>
+          index === 0 && primitive.kind === 'rect'
+            ? { ...primitive, width: 0.5 }
+            : primitive,
+        );
+  return { ...scene, v: 11, primitives, ...overrides };
+}
+
 // ── столы ───────────────────────────────────────────────────────────────────
 
 export const PARTY_ID = 'p_0000000001';

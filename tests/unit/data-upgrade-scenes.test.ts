@@ -54,7 +54,7 @@ describe('сцена v1 → v9', () => {
     const { change } = applyAndGetSceneChange(args('--apply'), PARTY_SCENE_ID);
     expect(change).toMatchObject({
       fromVersion: 1,
-      toVersion: 10,
+      toVersion: 11,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -67,7 +67,7 @@ describe('сцена v1 → v9', () => {
     expect(change.details.chapterId).toBeUndefined();
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(10);
+    expect(stored.v).toBe(11);
     expect(stored.rev).toBe(4);
     expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
       Date.parse(original.updatedAt as string),
@@ -112,7 +112,7 @@ describe('сцена v1 → v9', () => {
 
     // Результат проходит текущий строгий парсер сцены v9.
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.primitives).toHaveLength(6);
     expect(parsed.tokens).toHaveLength(1);
     expect(parsed.chapterId).toBeUndefined();
@@ -188,7 +188,7 @@ describe('сцена v2/v3 → v9: папка → глава', () => {
     const { change } = applyAndGetSceneChange(args('--apply'), id);
     expect(change).toMatchObject({
       fromVersion,
-      toVersion: 10,
+      toVersion: 11,
     });
     expect(change.details).toMatchObject({
       fromVersion,
@@ -200,7 +200,7 @@ describe('сцена v2/v3 → v9: папка → глава', () => {
     });
 
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(10);
+    expect(stored.v).toBe(11);
     expect(stored.rev).toBe(revFrom + 1);
     expect(stored.updatedAt).not.toBe(original.updatedAt);
     expect(stored.folder).toBeUndefined();
@@ -213,7 +213,7 @@ describe('сцена v2/v3 → v9: папка → глава', () => {
     expect(stored.grid).toEqual(original.grid);
 
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.chapterId).toBe(chapterForDungeon());
     expect(parsed.initiative).toEqual(original.initiative);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
@@ -237,7 +237,7 @@ describe('сцена v4 → v9 (0.52)', () => {
     );
     expect(change).toMatchObject({
       fromVersion: 4,
-      toVersion: 10,
+      toVersion: 11,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -281,7 +281,7 @@ describe('сцена v4 → v9 (0.52)', () => {
         expect.objectContaining({
           kind: 'scene',
           path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 10,
+          version: 11,
         }),
       ]),
     );
@@ -306,7 +306,7 @@ describe('сцена v4 → v9 (0.52)', () => {
       expect(change).toMatchObject({
         kind: 'scene',
         fromVersion: 4,
-        toVersion: 10,
+        toVersion: 11,
       });
     }
     expect(snapshotTree(workspace.root)).toEqual(before);
@@ -321,7 +321,7 @@ describe('сцена v4 → v9 (0.52)', () => {
       const stored = readJsonFile<Record<string, any>>(
         `${workspace.dataDir}/parties/${PARTY_ID}/scenes/${id}.json`,
       );
-      expect(stored.v).toBe(10);
+      expect(stored.v).toBe(11);
       expect(stored.locationId).toBe(LOCATION_ID);
       expect(stored.chapterId).toBeUndefined();
       expect(stored.portals).toBeUndefined();

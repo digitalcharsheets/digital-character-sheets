@@ -12,17 +12,19 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.15.0: Ajv-проверка v10-сцены с `matrix` на всех видах фигур и
+ * OpenAPI 1.16.0: Ajv-проверка v11-сцены с `matrix` на всех видах фигур и
  * метке, невалидных матриц, запрета `matrix` на токенах/порталах/сцене и
  * сохранённых ограничений v7-геометрии. Форма схем (`SceneMatrix`,
- * `matrix` во всех вариантах), `texture`, группы токенов и версии — в
- * `openapi-scene-v10.test.ts`.
+ * `matrix` во всех вариантах), `texture`, группы токенов, `width` и версии —
+ * в `openapi-scene-v11.test.ts` и `openapi-scene-tokens-shapes.test.ts`.
  */
 
 /** Все виды фигур и label с матрицами: поворот, масштаб, skew, отражение. */
 function matrixPrimitives(): Array<Record<string, unknown>> {
   return [
     arcPrimitive({
+      closed: true,
+      width: 1.5,
       groupId: GROUP_ID,
       label: 'Башня',
       matrix: [-1, 0, 0, 1, 20, 0],
@@ -42,6 +44,7 @@ function matrixPrimitives(): Array<Record<string, unknown>> {
       y: 0,
       w: 4,
       h: 4,
+      width: 0.5,
       groupId: GROUP_ID,
       matrix: ROTATION,
     },
@@ -54,6 +57,7 @@ function matrixPrimitives(): Array<Record<string, unknown>> {
       cy: 8,
       rx: 2,
       ry: 1,
+      width: 1.25,
       matrix: [1.5, 0, 0, 0.75, 2, -1],
     },
     {
@@ -66,6 +70,7 @@ function matrixPrimitives(): Array<Record<string, unknown>> {
         { x: 6, y: 2 },
         { x: 4, y: 5 },
       ],
+      width: 0.75,
       matrix: [1, 0, 0, 1, 3, 2],
     },
     {
@@ -91,8 +96,8 @@ function matrixPrimitives(): Array<Record<string, unknown>> {
   ];
 }
 
-describe('OpenAPI 1.15.0: v10-сцена проходит Ajv с matrix', () => {
-  it('валидная v10-сцена с texture и matrix на всех видах фигур и label', () => {
+describe('OpenAPI 1.16.0: v11-сцена проходит Ajv с matrix', () => {
+  it('валидная v11-сцена с texture, width и matrix на всех видах фигур и label', () => {
     const validate = getValidator('SceneView');
     const valid = scene({ texture: 'strong', primitives: matrixPrimitives() });
     expect(validate(valid), JSON.stringify(validate.errors)).toBe(true);
@@ -188,7 +193,7 @@ describe('OpenAPI 1.15.0: v10-сцена проходит Ajv с matrix', () => 
     expect(validate(scene({ matrix: ROTATION }))).toBe(false);
   });
 
-  it('v7-геометрия и запреты сохранены: v6 path, arc/path; groupId токена — v10', () => {
+  it('v7-геометрия и запреты сохранены: v6 path, arc/path; groupId токена — v10, width — v11', () => {
     const validate = getValidator('SceneView');
     expect(validate(scene({ primitives: [legacyPath] }))).toBe(false);
     const token = {

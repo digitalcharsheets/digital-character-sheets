@@ -22,12 +22,12 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Схема v10: `groupId` у токенов — плоские однородные группы. Строгий разбор
- * принимает валидный `group grp_…` у токенов, проверяет формат и запрещает
- * смешение с примитивами (один `groupId` не может быть у обоих видов).
- * Лимиты 64 токена/300 примитивов и чистка одиночек остаются операционными
- * (`ops/token-group.ts`), поэтому строгий разбор, как и у примитивов, не
- * требует ≥ 2 участников.
+ * Схема v11 (группы токенов из v10): `groupId` у токенов — плоские
+ * однородные группы. Строгий разбор принимает валидный `grp_…` у токенов,
+ * проверяет формат и запрещает смешение с примитивами (один `groupId` не
+ * может быть у обоих видов). Лимиты 64 токена/300 примитивов и чистка
+ * одиночек остаются операционными (`ops/token-group.ts`), поэтому строгий
+ * разбор, как и у примитивов, не требует ≥ 2 участников.
  */
 
 const TOKEN_A = testToken({ id: 'tk_0000000001', x: 1, y: 1 });
@@ -45,16 +45,16 @@ function payloadError(parse: () => unknown): PartySceneError {
   throw new Error('ожидалась ошибка PartySceneError');
 }
 
-describe('strict v10: groupId у токенов', () => {
-  it('схема v10 и токен-группа принимается, сохраняется и перечитывается', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(10);
+describe('strict v11: groupId у токенов', () => {
+  it('схема v11 и токен-группа принимается, сохраняется и перечитывается', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(11);
     const tokens = [
       { ...TOKEN_A, groupId: GROUP_ID },
       { ...TOKEN_B, groupId: GROUP_ID },
       TOKEN_C,
     ];
     const parsed = parseSceneValue(withTokens(...tokens), null, true);
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.tokens.map((token) => token.groupId)).toEqual([
       GROUP_ID,
       GROUP_ID,
@@ -179,11 +179,11 @@ describe('strict v10: groupId у токенов', () => {
         GRID,
       ),
     ).toThrow('groupId cannot be shared by primitives and tokens');
-    // Явный v: 9 больше не валиден, v: 10 — валиден.
-    expect(() => parseScenePatch({ v: 9 }, GRID)).toThrow(
+    // Явный v: 10 больше не валиден, v: 11 — валиден.
+    expect(() => parseScenePatch({ v: 10 }, GRID)).toThrow(
       'scene version is not supported',
     );
-    expect(parseScenePatch({ v: 10, name: 'Зал' }, GRID)).toEqual({
+    expect(parseScenePatch({ v: 11, name: 'Зал' }, GRID)).toEqual({
       name: 'Зал',
     });
   });

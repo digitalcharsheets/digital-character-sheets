@@ -161,7 +161,7 @@ const PROBE_DATE = '2026-01-01T00:00:00.000Z';
 /**
  * Собрать план дубликата. Источник не мутируется. Бросает
  * `SceneDuplicateError`: `limit-*` — источник не в лимитах сцены,
- * `invalid-source` — копия не проходит strict-разбор v10 (например, legacy
+ * `invalid-source` — копия не проходит strict-разбор v11 (например, legacy
  * off-grid геометрия, которую PATCH новой сцены отверг бы).
  */
 export function planSceneDuplicate(scene: SceneRecord): SceneDuplicatePlan {

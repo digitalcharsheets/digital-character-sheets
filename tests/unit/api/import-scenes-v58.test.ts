@@ -15,18 +15,18 @@ import {
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import { makeLayoutScene } from '@tests/support/portable-layout-fixtures';
 import {
+  expectV58GroupedScene,
   groupedMatrixPrimitives,
   groupedScene,
   matrixSceneWith,
-  PRIMITIVE_GROUP,
-  TOKEN_GROUP,
 } from '@tests/support/portable-v58-fixtures';
 
 /**
- * POST /api/import: portable 5.8, 5.7 и 5.6 → сцена v10. 5.8 переносит
- * группы токенов и примитивов как есть, 5.7 (v9) поднимается тождественно
- * без групп токенов, 5.6 (v8) — с `texture: 'off'` и без потери `matrix`.
- * Формат/разбор 5.8 — в `tests/unit/transfer-portable-v58.test.ts`.
+ * POST /api/import: portable 5.7 и 5.6 → сцена v11. 5.7 (v9) поднимается
+ * тождественно без групп токенов, 5.6 (v8) — с `texture: 'off'` и без потери
+ * `matrix`. 5.8 (v10) → v11 с группами токенов — в
+ * `tests/unit/api/import-scenes-v59.test.ts`; формат/разбор 5.9 — в
+ * `tests/unit/transfer-portable-v59.test.ts`.
  */
 
 setupImportLayoutEnv();
@@ -44,8 +44,8 @@ async function importTwoScenes(
   return byName;
 }
 
-describe('POST /api/import: portable 5.8, 5.7 и 5.6 → v10', () => {
-  it('5.6-таблица с matrix импортируется как v10 с texture off и без потери matrix', async () => {
+describe('POST /api/import: portable 5.7 и 5.6 → v11', () => {
+  it('5.6-таблица с matrix импортируется как v11 с texture off и без потери matrix', async () => {
     const owner = await registerAs('imp-v56-to-v10');
     const { texture: _stray, ...withoutTexture } = matrixSceneWith(
       'Матрицы',
@@ -60,13 +60,13 @@ describe('POST /api/import: portable 5.8, 5.7 и 5.6 → v10', () => {
     });
     const byName = await importTwoScenes(owner, table, '5.6');
     const scene = byName.get('Матрицы')!;
-    expect(scene.v).toBe(10);
+    expect(scene.v).toBe(11);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
     expect(JSON.stringify(scene)).toContain('"matrix"');
   });
 
-  it('5.7-таблица импортируется как v10: texture как есть, группы токенов не появляются', async () => {
+  it('5.7-таблица импортируется как v11: texture как есть, группы токенов не появляются', async () => {
     const owner = await registerAs('imp-v57-to-v10');
     const table = makeTwoSceneLocationTable({
       systemId: PARTY_TEST_SYSTEM,
@@ -80,7 +80,7 @@ describe('POST /api/import: portable 5.8, 5.7 и 5.6 → v10', () => {
     });
     const byName = await importTwoScenes(owner, table, '5.7');
     const scene = byName.get('Зал')!;
-    expect(scene.v).toBe(10);
+    expect(scene.v).toBe(11);
     expect(scene.texture).toBe('soft');
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
     expect(byName.get('Соседний зал')!.texture).toBe('strong');
@@ -90,7 +90,7 @@ describe('POST /api/import: portable 5.8, 5.7 и 5.6 → v10', () => {
     );
   });
 
-  it('5.8-таблица импортируется как v10 с группами токенов и примитивов как есть', async () => {
+  it('5.8-таблица импортируется как v11 с группами токенов и примитивов как есть', async () => {
     const owner = await registerAs('imp-v58-groups');
     const table = makeTwoSceneLocationTable({
       systemId: PARTY_TEST_SYSTEM,
@@ -104,18 +104,6 @@ describe('POST /api/import: portable 5.8, 5.7 и 5.6 → v10', () => {
       ],
     });
     const byName = await importTwoScenes(owner, table, '5.8');
-    const scene = byName.get('Зал')!;
-    expect(scene.v).toBe(10);
-    expect(scene.texture).toBe('soft');
-    expect(scene.tokens.map((token) => token.groupId)).toEqual([
-      TOKEN_GROUP,
-      TOKEN_GROUP,
-      undefined,
-    ]);
-    expect(scene.primitives[0].groupId).toBe(PRIMITIVE_GROUP);
-    expect(scene.primitives[1].groupId).toBe(PRIMITIVE_GROUP);
-    expect(scene.primitives[2].groupId).not.toBe(PRIMITIVE_GROUP);
-    expect(scene.portals).toHaveLength(1);
-    expect(byName.get('Соседний зал')!.tokens[1].groupId).toBe(TOKEN_GROUP);
+    expectV58GroupedScene(byName.get('Зал')!, byName);
   });
 });

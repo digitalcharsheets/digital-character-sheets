@@ -4,10 +4,10 @@ import { expect } from 'vitest';
 import { openApiDocument } from '@/lib/openapi';
 
 /**
- * Общие хелперы OpenAPI-тестов сцены v10: Ajv-валидатор схем документа,
+ * Общие хелперы OpenAPI-тестов сцены v11: Ajv-валидатор схем документа,
  * поиск варианта `ScenePrimitive` по `kind` и базовые фикстуры (сцена с
  * `texture`, `arc`, `path`, `label`/`rect`, устаревшие формы). Вынесены в
- * support, чтобы `openapi-scene-v10.test.ts` и `openapi-scene-v10-matrix.test.ts`
+ * support, чтобы `openapi-scene-v11.test.ts` и `openapi-scene-v11-matrix.test.ts`
  * не дублировали 90 строк boilerplate (храповик `dedupe:check`).
  */
 
@@ -112,7 +112,7 @@ export function pathPrimitive(overrides: Record<string, unknown> = {}) {
 
 export function scene(overrides: Record<string, unknown> = {}) {
   return {
-    v: 10,
+    v: 11,
     id: 'sc_0000000001',
     name: 'Кривые',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },

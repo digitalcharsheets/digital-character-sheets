@@ -42,8 +42,8 @@ import {
 const harness = setupSceneMigrationHarness();
 const { workspace, args, seedParty, seedScene } = harness;
 
-describe('сцена v8 → v9: texture off и строгая проверка matrix/мира', () => {
-  it('matrix на всех видах фигур и label: 8→10, texture off, rev+1, .bak, matrix как есть', () => {
+describe('сцена v8 → v11: texture off и строгая проверка matrix/мира', () => {
+  it('matrix на всех видах фигур и label: 8→11, texture off, rev+1, .bak, matrix как есть', () => {
     seedLocatedSceneParty(seedParty);
     const sourceFile = seedScene(
       makeSceneV8({ id: PARTY_SCENE_ID, primitives: ALL_KINDS_WITH_MATRIX }),
@@ -67,8 +67,8 @@ describe('сцена v8 → v9: texture off и строгая проверка m
         change.details.texture,
       ]),
     ).toEqual([
-      [8, 10, 'off'],
-      [8, 10, 'off'],
+      [8, 11, 'off'],
+      [8, 11, 'off'],
     ]);
     expect(snapshotTree(workspace.root)).toEqual(before);
 
@@ -88,7 +88,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
 
     // Strict-парсер v9 хранит не-identity матрицы и опускает identity.
     const parsed = parseSceneValue(source, null, false);
-    expect(parsed.v).toBe(10);
+    expect(parsed.v).toBe(11);
     expect(parsed.texture).toBe('off');
     const byId = new Map(parsed.primitives.map((item) => [item.id, item]));
     expect(byId.get('sp_0000000011')).toMatchObject({
@@ -291,7 +291,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
   });
 
-  it('v7 → v10 без matrix: мировые границы не применяются, texture off', () => {
+  it('v7 → v11 без matrix: мировые границы не применяются, texture off', () => {
     const file = seedScene(
       makeSceneV7({
         id: BASELINE_SCENE_ID,

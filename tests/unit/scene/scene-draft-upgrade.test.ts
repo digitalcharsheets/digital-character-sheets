@@ -33,20 +33,12 @@ import {
   SERVER_UPDATED_AT,
   STRONG_TOKEN,
   TEXTURE_PORTAL_DRAFT,
+  WIDTH_PRIMITIVES,
 } from '@tests/support/scene-draft-fixtures';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
-/**
- * Черновик сцены: цепочка v5–v8→v10, тождественный v9→v10 и текущий v10,
- * применимость к серверной ревизии через публичный `restoreSceneDraft`
- * (сырой JSON в памяти вместо sessionStorage). Чистый слой без React: исходы
- * `restored`/`future`/`unsupported`/`corrupt`/`outdated`; `legacy`-геометрия
- * не снапится, а `matrix`/`texture`/токен-группы в старых версиях не теряются
- * молча.
- */
-
-describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и текущий v10', () => {
-  it('v10: правки, texture и token.groupId как есть, upgradedFrom null', () => {
+describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и текущий v11', () => {
+  it('v11: правки, texture и token.groupId как есть, upgradedFrom null', () => {
     const grouped = makeTestScene({
       name: 'Правка',
       texture: 'soft',
@@ -55,11 +47,33 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
         testToken({ id: 'tk_BBBBBBBBBB', groupId: GROUP_ID }),
       ],
     });
-    const fromV10 = restored(grouped);
-    expect(fromV10.upgradedFrom).toBeNull();
-    expect(fromV10.scene).toMatchObject({
-      v: 10,
+    const current = restored(grouped);
+    expect(current.upgradedFrom).toBeNull();
+    expect(current.scene).toMatchObject({
+      v: 11,
       name: 'Правка',
+      texture: 'soft',
+    });
+    expect(current.scene.tokens.map((token) => token.groupId)).toEqual([
+      GROUP_ID,
+      GROUP_ID,
+    ]);
+  });
+
+  it('v10 → v11: тождественный upgrade, token.groupId и правки целы, upgradedFrom 10', () => {
+    const { v: _current, ...grouped } = makeTestScene({
+      name: 'Draft v10',
+      texture: 'soft',
+      tokens: [
+        testToken({ id: 'tk_AAAAAAAAAA', groupId: GROUP_ID }),
+        testToken({ id: 'tk_BBBBBBBBBB', groupId: GROUP_ID }),
+      ],
+    });
+    const fromV10 = restored(draftV(10, grouped));
+    expect(fromV10).toMatchObject({ upgradedFrom: 10 });
+    expect(fromV10.scene).toMatchObject({
+      v: 11,
+      name: 'Draft v10',
       texture: 'soft',
     });
     expect(fromV10.scene.tokens.map((token) => token.groupId)).toEqual([
@@ -68,30 +82,30 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
     ]);
   });
 
-  it('v9 → v10: тождественный upgrade, texture и правки целы, upgradedFrom 9', () => {
+  it('v9 → v11: тождественный upgrade, texture и правки целы, upgradedFrom 9', () => {
     const fromV9 = restored(draftV(9, { name: 'Draft v9', texture: 'soft' }));
     expect(fromV9).toMatchObject({ upgradedFrom: 9 });
     expect(fromV9.scene).toMatchObject({
-      v: 10,
+      v: 11,
       name: 'Draft v9',
       texture: 'soft',
     });
   });
 
-  it('v8 → v10 добавляет texture off, matrix сохраняется', () => {
+  it('v8 → v11 добавляет texture off, matrix сохраняется', () => {
     const fromV8 = restored(
       draftV(8, { name: 'Draft v8', primitives: [MATRIX_RECT] }),
     );
     expect(fromV8).toMatchObject({ upgradedFrom: 8 });
     expect(fromV8.scene).toMatchObject({
-      v: 10,
+      v: 11,
       texture: 'off',
       name: 'Draft v8',
     });
     expect(fromV8.scene.primitives[0].matrix).toEqual([1, 0, 0, 1, 0.5, 0.5]);
   });
 
-  it('v7 → v10: arc/path/группа целы, matrix не появляется, upgradedFrom 7', () => {
+  it('v7 → v11: arc/path/группа целы, matrix не появляется, upgradedFrom 7', () => {
     const outcome = restored(
       draftV(7, {
         name: 'Draft v7',
@@ -103,7 +117,7 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
       }),
     );
     expect(outcome).toMatchObject({ upgradedFrom: 7 });
-    expect(outcome.scene).toMatchObject({ v: 10, texture: 'off' });
+    expect(outcome.scene).toMatchObject({ v: 11, texture: 'off' });
     expect(outcome.scene.primitives).toMatchObject([
       { kind: 'arc', groupId: GROUP_ID },
       { kind: 'path', groupId: GROUP_ID },
@@ -114,7 +128,7 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
     expect(outcome.scene.tokens).toEqual([testToken()]);
   });
 
-  it('v6 → v10: v6-путь становится контуром C-сегментов, upgradedFrom 6', () => {
+  it('v6 → v11: v6-путь становится контуром C-сегментов, upgradedFrom 6', () => {
     const record = { ...BASE, rev: 2 };
     const outcome = restored(
       rawV6([v6Path({ width: 0.5, label: 'Стена' })], {
@@ -124,7 +138,7 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
       record,
     );
     expect(outcome).toMatchObject({ upgradedFrom: 6 });
-    expect(outcome.scene).toMatchObject({ v: 10, texture: 'off', rev: 2 });
+    expect(outcome.scene).toMatchObject({ v: 11, texture: 'off', rev: 2 });
     const migrated = outcome.scene.primitives[0] as ScenePathPrimitive;
     expect(migrated).toMatchObject({
       kind: 'path',
@@ -141,12 +155,13 @@ describe('restoreSceneDraft: цепочка v5–v8 → v10, v9 → v10 и те�
     ]);
   });
 
-  it('v5 → v10, v8 → v10 и v9 → v10: memberId PC-токена сохраняется', () => {
+  it('v5 → v11, v8 → v11, v9 → v11 и v10 → v11: memberId PC-токена сохраняется', () => {
     const token = testToken({ kind: 'pc', memberId: 'm_0000000001' });
     for (const [version, outcome] of [
       [5, restored(draftV(5, { name: 'Draft v5', tokens: [token] }))],
       [8, restored(draftV(8, { tokens: [token] }))],
       [9, restored(draftV(9, { tokens: [token] }))],
+      [10, restored(draftV(10, { tokens: [token] }))],
     ] as const) {
       expect(outcome).toMatchObject({ upgradedFrom: version });
       expect(outcome.scene.tokens).toEqual([token]);
@@ -208,17 +223,18 @@ describe('restoreSceneDraft: legacy-геометрия без снапа', () =>
     expect(second).toMatchObject({ x: 7.1, y: 0.9 });
   });
 
-  it('legacy off-grid rect (v8, v9 и v10) читается мягко, как с диска', () => {
+  it('legacy off-grid rect (v8–v11) читается мягко, как с диска', () => {
     const v8 = restored(draftV(8, { primitives: [LEGACY_RECT] }));
     const v9 = restored(draftV(9, { primitives: [LEGACY_RECT] }));
-    const v10 = restored(
+    const v10 = restored(draftV(10, { primitives: [LEGACY_RECT] }));
+    const v11 = restored(
       makeTestScene({
         primitives: [
           LEGACY_RECT as unknown as SceneRecord['primitives'][number],
         ],
       }),
     );
-    for (const outcome of [v8, v9, v10]) {
+    for (const outcome of [v8, v9, v10, v11]) {
       expect(outcome.scene.primitives[0]).toMatchObject({
         kind: 'rect',
         x: 1.3,
@@ -231,7 +247,7 @@ describe('restoreSceneDraft: legacy-геометрия без снапа', () =>
 describe('restoreSceneDraft: версии и отказы', () => {
   it.each([
     ['v4', draftV(4), 'unsupported'],
-    ['v11', draftV(11), 'future'],
+    ['v12', draftV(12), 'future'],
     ['v42', draftV(42), 'future'],
   ] as const)('%s → %s', (_name, draft, status) => {
     dropped(draft, status);
@@ -243,15 +259,17 @@ describe('restoreSceneDraft: версии и отказы', () => {
     ['число', 10],
     ['битый JSON', '{не json'],
     ['без v', noVersion()],
-    ['v строкой', draftV(10, { v: '10' })],
-    ['v дробное', draftV(10, { v: 10.5 })],
-    ['v NaN', { ...draftV(10), v: Number.NaN }],
+    ['v строкой', draftV(11, { v: '11' })],
+    ['v дробное', draftV(11, { v: 11.5 })],
+    ['v NaN', { ...draftV(11), v: Number.NaN }],
   ])('%s → corrupt', (_name, draft) => {
     dropped(draft, 'corrupt');
   });
 
   it.each([
-    ['v10 без texture', noTexture()],
+    ['v11 без texture', noTexture()],
+    ['v11 с чужим texture', draftV(11, { texture: 'neon' })],
+    ['v10 без texture', noTexture(10)],
     ['v10 с чужим texture', draftV(10, { texture: 'neon' })],
     ['v9 без texture', noTexture(9)],
     ['v9 с чужим texture', draftV(9, { texture: 'neon' })],
@@ -264,16 +282,38 @@ describe('restoreSceneDraft: версии и отказы', () => {
         ],
       }),
     ],
-    ['v10 с matrix на сцене', draftV(10, { matrix: [1, 0, 0, 1, 0, 0] })],
-    ['v10 с битой сеткой', draftV(10, { grid: BAD_GRID })],
+    ['v11 с matrix на сцене', draftV(11, { matrix: [1, 0, 0, 1, 0, 0] })],
+    ['v11 с битой сеткой', draftV(11, { grid: BAD_GRID })],
     [
-      'v10: matrix за холстом',
+      'v11: matrix за холстом',
       sceneWith(rect({ matrix: [1, 0, 0, 1, 25, 0] })),
     ],
-    ['v10 с чужим kind', sceneWith(rect({ kind: 'blob' }))],
-    ['v10 с битым memberId', draftV(10, { tokens: [BAD_TOKEN] })],
+    ['v11 с чужим kind', sceneWith(rect({ kind: 'blob' }))],
+    ['v11 с битым memberId', draftV(11, { tokens: [BAD_TOKEN] })],
   ])('%s → corrupt', (_name, draft) => {
     dropped(draft, 'corrupt');
+  });
+
+  it.each(WIDTH_PRIMITIVES)(
+    'v10: width у %s → corrupt, а не тихая потеря',
+    (_name, primitive) => {
+      dropped(sceneWith(primitive, 10), 'corrupt');
+    },
+  );
+
+  it('v11: width у rect/ellipse/polygon/замкнутой arc сохраняется', () => {
+    const outcome = restored(
+      makeTestScene({
+        primitives: WIDTH_PRIMITIVES.map(([, primitive]) => primitive),
+      }),
+    );
+    expect(outcome.upgradedFrom).toBeNull();
+    expect(outcome.scene.primitives).toMatchObject(
+      WIDTH_PRIMITIVES.map(([, primitive]) => ({
+        kind: primitive.kind,
+        width: 1.2,
+      })),
+    );
   });
 
   it.each([
@@ -308,7 +348,7 @@ describe('restoreSceneDraft: применимость к серверной сц
       rev: BASE.rev,
       updatedAt: SERVER_UPDATED_AT,
       name: 'Draft name',
-      v: 10,
+      v: 11,
       texture: 'off',
     });
     expect(outcome.upgradedFrom).toBe(8);

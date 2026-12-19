@@ -45,7 +45,7 @@ function byPath(
 describe('data baseline: версии и обход', () => {
   it('берёт версии листов из манифестов, остальное — из схем', () => {
     expect(baseline.profile).toBe(9);
-    expect(baseline.scene).toBe(10);
+    expect(baseline.scene).toBe(11);
     expect(baseline.party).toBe(4);
     expect(manifests.length).toBeGreaterThan(0);
     expect(baseline.characters).toEqual(

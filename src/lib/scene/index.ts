@@ -32,6 +32,7 @@ export * from './transform';
 export * from './world-geometry';
 export * from './ops/curve';
 export * from './ops/edit';
+export { updatePolylineWidth } from './ops/stroke-width';
 export * from './ops/transform';
 export * from './ops/path';
 export * from './ops/duplicate';

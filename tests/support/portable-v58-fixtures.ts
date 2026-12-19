@@ -1,5 +1,8 @@
+import { expect } from 'vitest';
+
 import { parseExportPayload } from '@/lib/export-utils';
 import type { PortableScene } from '@/lib/portable-table';
+import type { SceneRecord } from '@/lib/scene';
 
 import { meta } from './export-fixtures';
 import { v8MatrixScenePrimitives } from './import-scenes-helpers';
@@ -64,6 +67,30 @@ export function parsePortableExport(
     },
     PORTABLE_DATE,
   );
+}
+
+/**
+ * Общие проверки импорта 5.8-сцены с группами (5.8 → v11): версия, texture,
+ * группы токенов и примитивов, портал и группа соседней сцены. Используется
+ * в `api/import-scenes-v58.test.ts` и `import-scenes-v59.test.ts`, чтобы
+ * одинаковые ассерты не дублировались (`dedupe:check`).
+ */
+export function expectV58GroupedScene(
+  scene: SceneRecord,
+  byName: ReadonlyMap<string, SceneRecord>,
+): void {
+  expect(scene.v).toBe(11);
+  expect(scene.texture).toBe('soft');
+  expect(scene.tokens.map((token) => token.groupId)).toEqual([
+    TOKEN_GROUP,
+    TOKEN_GROUP,
+    undefined,
+  ]);
+  expect(scene.primitives[0].groupId).toBe(PRIMITIVE_GROUP);
+  expect(scene.primitives[1].groupId).toBe(PRIMITIVE_GROUP);
+  expect(scene.primitives[2].groupId).not.toBe(PRIMITIVE_GROUP);
+  expect(scene.portals).toHaveLength(1);
+  expect(byName.get('Соседний зал')!.tokens[1].groupId).toBe(TOKEN_GROUP);
 }
 
 /** Примитивы с группой `PRIMITIVE_GROUP` (первые два) для 5.8-импорта. */

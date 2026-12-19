@@ -600,30 +600,9 @@ export function addPrimitive(
   return { ...scene, primitives: [...scene.primitives, primitive] };
 }
 
-/**
- * Толщина линии в клетках: 0.1…2, шаг 0.05. У v7 `path` толщина допустима
- * для любого контура (замкнутая стена/дверь рисуется обводкой, заливка её
- * игнорирует), у `arc` — только у открытой дуги: закрытой толщина запрещена
- * моделью.
- */
-export function updatePolylineWidth(
-  scene: SceneRecord,
-  id: string,
-  width: number,
-): SceneRecord {
-  const clamped = clamp(
-    Math.round(width * 20) / 20,
-    SCENE_LIMITS.strokeWidthMin,
-    SCENE_LIMITS.strokeWidthMax,
-  );
-  return updatePrimitiveById(scene, id, (primitive) =>
-    primitive.kind === 'polyline' ||
-    primitive.kind === 'path' ||
-    (primitive.kind === 'arc' && !primitive.closed)
-      ? { ...primitive, width: clamped }
-      : primitive,
-  );
-}
+// Толщина обводки всех фигур (v11) вынесена в `ops/stroke-width.ts`, чтобы
+// редакторский модуль не рос; публичный реэкспорт остаётся здесь.
+export { updatePolylineWidth } from './stroke-width';
 
 /**
  * Ручные виталии токена без листа. Инспектор правит их по одному полю, поэтому
