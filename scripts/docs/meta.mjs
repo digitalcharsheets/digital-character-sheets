@@ -31,6 +31,7 @@ const README = 'README.md';
 const FOLDER_TITLES = new Map([
   [ADR_DIR, 'ADR'],
   ['system', 'Systems'],
+  ['operator-kit', 'Operator kit'],
 ]);
 /**
  * Пункт-ссылка в конце сайдбара: API-справочник живёт вне markdown-статей.

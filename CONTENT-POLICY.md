@@ -16,6 +16,9 @@ mechanical statements. It does not contain text copied from rulebooks.
 - **Your own content**: operators can add their own data through the content
   directory (`DCS_CONTENT_DIR`); see `docs/plugin-sdk.md`. You are responsible
   for the rights to any data you add.
+- **Running an instance**: the operator is responsible for the server, its
+  data directory and backups; start with the
+  [operator kit](docs/operator-kit/README.md) (not legal advice).
 - **Trademarks**: D&D, Dungeons & Dragons, Dark Heresy and Warhammer 40,000
   belong to their owners. This project is unofficial and not affiliated with or
   endorsed by them.
@@ -40,6 +43,9 @@ mechanical statements. It does not contain text copied from rulebooks.
 - **Свой контент**: оператор подключает свои данные через каталог контента
   (`DCS_CONTENT_DIR`), см. `docs/plugin-sdk.md`. Ответственность за права на
   добавленные данные несёт оператор.
+- **Свой инстанс**: оператор отвечает за сервер, каталог данных и резервные
+  копии; начните с [operator kit](docs/operator-kit/README.md) (не юридическая
+  консультация).
 - **Товарные знаки**: D&D, Dungeons & Dragons, Dark Heresy и Warhammer 40,000
   принадлежат их владельцам. Проект неофициальный, не связан с ними и не
   одобрен ими.

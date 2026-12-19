@@ -60,6 +60,7 @@ deploying lives here, one topic per page.
 | [deployment.md](deployment.md) | Production start, environment variables, data dir, HTTPS, backups and baseline upgrades |
 | [lan.md](lan.md) | LAN mode: offline play on a trusted local network, first admin, backups, upgrades and limits |
 | [go-live.md](go-live.md) | Pre-flight and post-deploy checklist for a public launch |
+| [operator-kit/README.md](operator-kit/README.md) | Operator responsibilities, limits and links to the operator guides; not legal advice. |
 
 ## What belongs where
 

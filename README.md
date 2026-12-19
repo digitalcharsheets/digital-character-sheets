@@ -204,6 +204,10 @@ over plain HTTP to phones on the same Wi-Fi (`DCS_LAN=1`); it uses no TLS and is
 not for the internet. See [docs/lan.md](docs/lan.md); a public instance still
 needs HTTPS as above and the checklist in [docs/go-live.md](docs/go-live.md).
 
+Running an instance for other people? Start with the
+[operator kit](docs/operator-kit/README.md): responsibilities, limits and links
+to the operator guides (not legal advice).
+
 ## Documentation
 
 Start at **[docs/README.md](docs/README.md)** — it explains the structure and
@@ -227,6 +231,8 @@ rules for adding documentation. The same pages are rendered by the app at
 - [Deployment](docs/deployment.md) — production start, env vars, backups.
 - [LAN mode](docs/lan.md) — offline play on a trusted local network: setup,
   firewall, backups, upgrades and limits.
+- [Operator kit](docs/operator-kit/README.md) — operator responsibilities,
+  limits and links to the operator guides (not legal advice).
 - [Security policy](SECURITY.md) — reporting a vulnerability, scope, secure
   configuration and known residual risks.
 - [Accessibility](ACCESSIBILITY.md) — supported environments, automated axe

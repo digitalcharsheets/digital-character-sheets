@@ -28,6 +28,7 @@
     "deployment",
     "lan",
     "go-live",
+    "operator-kit",
     "external:[API reference](/api/docs)"
   ]
 }
