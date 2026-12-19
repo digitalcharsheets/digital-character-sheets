@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { jobBlock } from '../support/ci-workflow';
+
 /**
  * ─── LANDMARK: PORTABLE KITS CI AND DOWNLOAD DOCS ──────────────────────────
  * L1-комплекты (win-x64, mac-arm64, linux-x64) собираются на Linux, а
@@ -22,16 +24,6 @@ const ROOT = path.resolve(
 
 function read(relative: string): string {
   return fs.readFileSync(path.join(ROOT, ...relative.split('/')), 'utf8');
-}
-
-/** Тело job по отступу: от `  <job>:` до следующего ключа верхнего уровня. */
-function jobBlock(workflow: string, job: string): string {
-  const lines = workflow.split('\n');
-  const start = lines.findIndex((line) => line.trimEnd() === `  ${job}:`);
-  expect(start, `в workflow нет job «${job}»`).toBeGreaterThanOrEqual(0);
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^ {0,2}[A-Za-z_][\w-]*:/.test(line));
-  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join('\n');
 }
 
 /** Пары `os`/`target` из matrix.include smoke-джобы. */

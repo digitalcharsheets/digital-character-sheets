@@ -5,6 +5,7 @@ on:
   push:
     branches: [main, thfree-dev]
   schedule:
+    # Ночной verify; @perf идёт отдельно из perf.yml (один источник расписания).
     - cron: '0 3 * * *'
   workflow_dispatch:
 
@@ -80,40 +81,5 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
 
-  perf:
-    name: perf
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build
-        run: npm run build
-
-      - name: Perf gate
-        run: npm run test:perf -- --assert
-
-      - name: Upload perf artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-results
-          path: .perf-results/
-          if-no-files-found: ignore
-
-  # Ночной `schedule` гоняет только `perf`: verify к этому времени уже
-  # отработал на push в main/thfree-dev.
+  # Ночной `@perf` и PR-перф-гейт живут в `perf.yml` (один источник расписания,
+  # PERF3/D9): `ci.yml` не запускает перф-проверки и не дублирует ночной прогон.

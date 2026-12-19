@@ -1,17 +1,62 @@
 name: Perf
 
 on:
+  pull_request:
   schedule:
-    # Nightly: цифры @perf и артефакты; стенд для test:load — отдельно (§2.1).
+    # Nightly: полный @perf и артефакты; test:load — cron/systemd на стенде (§2.1).
     - cron: '0 3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: perf-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  perf-pr:
+    name: '@perf PR (быстрый набор ≤5–7 мин)'
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      # Быстрый браузерный набор: /login, /character и /share; нагрузка и bench
+      # остаются ночью/на стенде (Q3). Тот же бюджет — в docs/testing.md.
+      - name: '@perf PR subset with assert'
+        run: npm run test:perf:pr
+
+      - name: Upload perf PR artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-pr-results
+          path: |
+            .perf-results/
+            test-results/perf/
+          if-no-files-found: ignore
+
   perf:
-    name: '@perf (web-vitals, budgets, Excel worker)'
+    name: '@perf nightly (full, summary)'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -33,10 +78,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: '@perf with assert'
-        run: npm run test:perf -- --assert
+      - name: '@perf nightly via run.mjs'
+        run: node scripts/perf/run.mjs web --assert
 
-      - name: Upload perf artifacts
+      - name: Upload nightly perf artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:

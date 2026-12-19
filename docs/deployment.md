@@ -1114,6 +1114,21 @@ built in the browser from a pinned bundle vendored in
 own origin, so an offline installation needs no extra step. See
 [api.md](api.md).
 
+## Performance stand (operator notes)
+
+`test:load`, `bench` and the nightly `@perf` budgets are measured on a
+separate 4-vCPU ext4 stand; its numbers are not transferable to production.
+Nightly `test:load` is scheduled by cron/systemd **on the stand**
+(`scripts/perf/stand-nightly.sh`, run from the app checkout): it builds, runs
+one small-sheet pass and three big-sheet `share-page` passes (median), writes
+artifacts under `~/dcs-perf/artifacts/nightly/<stamp>/`, keeps them 30 days
+and leaves the manual archive `~/dcs-perf/artifacts/archive/` untouched.
+Nightly `@perf` is scheduled only by `.github/workflows/perf.yml`; the PR
+subset (`npm run test:perf:pr`) is a fast browser run ≤5–7 min. Budgets,
+thresholds, trend and drift policy live in `docs/testing.md` and
+`perf/budgets.json`; the stand wrapper is `tools/perf-stand/stand.sh` in the
+workspace repository.
+
 ## Related
 
 - [lan.md](lan.md) — LAN mode: offline play on a trusted network, backups, upgrades and limits

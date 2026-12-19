@@ -67,6 +67,7 @@
     "test:load": "node scripts/load.mjs",
     "test:race": "node scripts/race.mjs",
     "test:perf": "node scripts/perf-web.mjs",
+    "test:perf:pr": "node scripts/perf-web.mjs --assert --grep \"@perf (/login|/character|/share)\"",
     "check:build-id": "node scripts/check-build-id.mjs",
     "test:dev": "node scripts/dev-smoke.mjs",
     "test:stand": "node scripts/stand-smoke.mjs",
