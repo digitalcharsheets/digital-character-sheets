@@ -31,7 +31,7 @@ export function normalizeLinkOrigin(value: string | null | undefined): string {
  * `window.location.origin` в браузере. Возвращает `''`, если ничего валидного
  * нет — вызывающий код сам решает, показать путь или пустую строку.
  */
-export function resolveLinkOrigin(
+function resolveLinkOrigin(
   configuredOrigin: string | null | undefined,
   fallbackOrigin?: string | null,
 ): string {

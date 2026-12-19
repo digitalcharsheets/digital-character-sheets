@@ -6,12 +6,8 @@ import {
   buildInviteLink,
   buildShareLink,
   normalizeLinkOrigin,
-  resolveLinkOrigin,
 } from '@/lib/links/origin';
-import {
-  requestLinkOrigin,
-  resolveServerLinkOrigin,
-} from '@/lib/links/server-origin';
+import { resolveServerLinkOrigin } from '@/lib/links/server-origin';
 
 /**
  * ─── LANDMARK: LINK ORIGIN TESTS ────────────────────────────────────────────
@@ -137,28 +133,6 @@ describe('resolveServerLinkOrigin: публичный HTTPS', () => {
   });
 });
 
-describe('requestLinkOrigin', () => {
-  it('различает loopback и публичный хост', () => {
-    expect(requestLinkOrigin({ host: 'localhost:3000' })).toEqual({
-      origin: 'http://localhost:3000',
-      loopback: true,
-    });
-    expect(requestLinkOrigin({ host: '127.0.0.1:3000' })?.loopback).toBe(true);
-    expect(
-      requestLinkOrigin({
-        host: '127.0.0.1:3000',
-        forwardedHost: 'dcsheets.space',
-        forwardedProto: 'https',
-      }),
-    ).toEqual({ origin: 'https://dcsheets.space', loopback: false });
-  });
-
-  it('мусорный Host не роняет резолвер', () => {
-    expect(requestLinkOrigin({ host: '[]' })).toBeNull();
-    expect(requestLinkOrigin({})).toBeNull();
-  });
-});
-
 describe('клиентские ссылки', () => {
   it('normalizeLinkOrigin оставляет только http(s)-origin', () => {
     expect(normalizeLinkOrigin('http://192.168.1.20:3000/join/abc')).toBe(
@@ -169,13 +143,10 @@ describe('клиентские ссылки', () => {
     expect(normalizeLinkOrigin(undefined)).toBe('');
   });
 
-  it('resolveLinkOrigin: серверный origin важнее window', () => {
-    expect(
-      resolveLinkOrigin('http://192.168.1.20:3000', 'http://localhost:3000'),
-    ).toBe('http://192.168.1.20:3000');
-    expect(resolveLinkOrigin('', 'http://localhost:3000')).toBe(
-      'http://localhost:3000',
-    );
+  it('без серверного origin ссылки остаются относительными (fallback-путь)', () => {
+    expect(buildInviteLink('', 'ABCD1234')).toBe('/join/ABCD1234');
+    expect(buildDisplayLink('', '/display/tok-1')).toBe('/display/tok-1');
+    expect(buildShareLink('', '/share/tok-2')).toBe('/share/tok-2');
   });
 
   it('ссылка приглашения ведёт на /join/<code> с LAN-origin', () => {

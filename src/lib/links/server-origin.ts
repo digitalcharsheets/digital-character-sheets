@@ -62,7 +62,7 @@ function isLoopbackHostname(hostname: string): boolean {
 }
 
 /** Origin из заголовков запроса (`Host`/`X-Forwarded-Host` + протокол). */
-export function requestLinkOrigin(
+function requestLinkOrigin(
   headers: LinkRequestHeaders,
 ): { origin: string; loopback: boolean } | null {
   const host = (headers.forwardedHost || headers.host || '').trim();
