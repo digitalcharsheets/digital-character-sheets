@@ -1,10 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-import { jobBlock } from '../support/ci-workflow';
+import { jobBlock, readRepoFile as read } from '../support/ci-workflow';
 
 /**
  * ─── LANDMARK: PORTABLE KITS CI AND DOWNLOAD DOCS ──────────────────────────
@@ -16,15 +12,6 @@ import { jobBlock } from '../support/ci-workflow';
  * матрицу ОС, запуск через `runtime/` комплекта, подпись и приложение kits к
  * GitHub Release, а также честный раздел Download (mac-x64 — вторая волна).
  */
-
-const ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
-
-function read(relative: string): string {
-  return fs.readFileSync(path.join(ROOT, ...relative.split('/')), 'utf8');
-}
 
 /** Пары `os`/`target` из matrix.include smoke-джобы. */
 function matrixLegs(smoke: string): string[] {

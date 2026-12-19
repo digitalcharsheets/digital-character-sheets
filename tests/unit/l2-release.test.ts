@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
+
+import { jobBlock, readRepoFile as read } from '@tests/support/ci-workflow';
 
 /**
  * ─── LANDMARK: L2 RELEASE INTEGRATION TESTS ────────────────────────────────
@@ -11,24 +9,6 @@ import { describe, expect, it } from 'vitest';
  * только для stable 0.57.0+ и прикладывает `.exe` к Release; `release.mjs`
  * добавляет SFX в SHA256SUMS до подписи.
  */
-
-const ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
-
-function read(relative: string): string {
-  return fs.readFileSync(path.join(ROOT, ...relative.split('/')), 'utf8');
-}
-
-function jobBlock(workflow: string, job: string): string {
-  const lines = workflow.split('\n');
-  const start = lines.findIndex((line) => line.trimEnd() === `  ${job}:`);
-  expect(start, `в workflow нет job «${job}»`).toBeGreaterThanOrEqual(0);
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^ {0,2}[A-Za-z_][\w-]*:/.test(line));
-  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join('\n');
-}
 
 const portable = read('.github/workflows/portable.yml');
 const release = read('.github/workflows/release.yml');

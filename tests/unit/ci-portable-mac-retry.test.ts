@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
+
+import { jobBlock, readRepoFile as read } from '@tests/support/ci-workflow';
 
 /**
  * ─── LANDMARK: PORTABLE KIT MACOS RETRY TESTS ──────────────────────────────
@@ -11,25 +9,8 @@ import { describe, expect, it } from 'vitest';
  * основного smoke запускается один retry-job с отдельным алертом.
  */
 
-const ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
-const portable = fs.readFileSync(
-  path.join(ROOT, '.github', 'workflows', 'portable.yml'),
-  'utf8',
-);
-const testing = fs.readFileSync(path.join(ROOT, 'docs', 'testing.md'), 'utf8');
-
-/** Тело job по отступу: от `  <job>:` до следующего ключа верхнего уровня. */
-function jobBlock(workflow: string, job: string): string {
-  const lines = workflow.split('\n');
-  const start = lines.findIndex((line) => line.trimEnd() === `  ${job}:`);
-  expect(start, `в workflow нет job «${job}»`).toBeGreaterThanOrEqual(0);
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^ {0,2}[A-Za-z_][\w-]*:/.test(line));
-  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join('\n');
-}
+const portable = read('.github/workflows/portable.yml');
+const testing = read('docs/testing.md');
 
 describe('portable.yml: macOS smoke retry и alert', () => {
   const retry = jobBlock(portable, 'smoke-mac-retry');

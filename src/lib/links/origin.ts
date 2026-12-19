@@ -55,8 +55,8 @@ export function buildInviteLink(
   return origin ? `${origin}${joinPath(code)}` : joinPath(code);
 }
 
-/** Ссылка экрана стола: `<origin><path>`; пустой путь — пустая строка. */
-export function buildDisplayLink(
+/** Абсолютная ссылка на маршрут приложения; без origin — сам маршрут. */
+function buildRouteLink(
   configuredOrigin: string | null | undefined,
   path: string | null | undefined,
 ): string {
@@ -67,14 +67,18 @@ export function buildDisplayLink(
   return `${origin}${route.startsWith('/') ? route : `/${route}`}`;
 }
 
+/** Ссылка экрана стола: `<origin><path>`; пустой путь — пустая строка. */
+export function buildDisplayLink(
+  configuredOrigin: string | null | undefined,
+  path: string | null | undefined,
+): string {
+  return buildRouteLink(configuredOrigin, path);
+}
+
 /** Ссылка гостевого доступа: `<origin>/share/<token>` или готовый путь. */
 export function buildShareLink(
   configuredOrigin: string | null | undefined,
   path: string | null | undefined,
 ): string {
-  const route = (path ?? '').trim();
-  if (!route) return '';
-  const origin = resolveLinkOrigin(configuredOrigin);
-  if (!origin) return route;
-  return `${origin}${route.startsWith('/') ? route : `/${route}`}`;
+  return buildRouteLink(configuredOrigin, path);
 }
