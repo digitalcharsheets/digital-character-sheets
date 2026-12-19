@@ -169,9 +169,13 @@ uses a local build of the current HEAD.
 
 Flags: `--skip-build`, `--keep` (keep the temporary server data and log),
 `--no-assemble`, and `--grep <pattern>` (run a subset of clips and skip the
-final assembly). Raw clips and the local MP4 are never committed. The title
-and closing cards are recorded in the same scenario; the closing card carries
-the unofficial-demo disclaimer.
+final assembly). `DCS_DEMO_ARTIFACTS` overrides the artifact/output directory
+(default `.temp/demo`); the assembler reads the same variable. Raw clips and
+the local MP4 are never committed. The title and closing cards are recorded in
+the same scenario; the closing card carries the unofficial-demo disclaimer.
+
+The README GIF is a short cause→effect loop: TV at 9/9 → player sheet Wounds
+9→2 → TV at 2/9. The local promo keeps the full scenario and both title cards.
 
 ### Remote gates
 

@@ -84,7 +84,7 @@ fi
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dcs-demo.XXXXXX")"
 DATA_DIR="$TMP_DIR/data"
 SERVER_LOG="$TMP_DIR/server.log"
-ARTIFACTS="$APP_DIR/.temp/demo"
+ARTIFACTS="${DCS_DEMO_ARTIFACTS:-$APP_DIR/.temp/demo}"
 SERVER_PID=""
 
 cleanup() {

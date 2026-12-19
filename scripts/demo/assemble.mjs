@@ -33,6 +33,7 @@ const MEDIA_DIR = path.resolve(
 );
 const OUT_DIR = path.join(ARTIFACTS, 'out');
 const SEGMENTS_DIR = path.join(OUT_DIR, 'segments');
+const GIF_SEGMENTS_DIR = path.join(OUT_DIR, 'gif-segments');
 const MAX_GIF_BYTES = 5 * 1024 * 1024;
 
 function fail(message) {
@@ -123,6 +124,7 @@ const timeline = [
     role: 'card',
     start: { mark: 'card', offset: -0.1 },
     end: { fromEnd: -0.1 },
+    holdSeconds: 1.0,
   },
   {
     label: 'table-wizard',
@@ -183,25 +185,25 @@ const timeline = [
     end: { fromEnd: -0.1 },
   },
   {
-    label: 'sheet-wounds',
-    clip: '07-live',
-    role: 'p1',
-    start: { mark: 'sheet-saved', offset: -8.5 },
-    end: { mark: 'sheet-saved', offset: 1.2 },
-  },
-  {
     label: 'tv-before',
     clip: '07-live',
     role: 'tv',
-    start: { seconds: 2.0 },
-    end: { seconds: 8.0 },
+    start: { mark: 'tv-updated', offset: -6.0 },
+    end: { mark: 'tv-updated', offset: -0.2 },
+  },
+  {
+    label: 'sheet-wounds',
+    clip: '07-live',
+    role: 'p1',
+    start: { mark: 'wounds-visible', offset: -0.6 },
+    end: { mark: 'sheet-saved', offset: 0.55 },
   },
   {
     label: 'tv-after',
     clip: '07-live',
     role: 'tv',
-    start: { mark: 'tv-updated', offset: -0.4 },
-    end: { mark: 'tv-updated', offset: 2.6 },
+    start: { mark: 'tv-updated', offset: -0.2 },
+    end: { mark: 'tv-updated', offset: 5.7 },
   },
   {
     label: 'outro',
@@ -209,6 +211,36 @@ const timeline = [
     role: 'card',
     start: { mark: 'card', offset: -0.1 },
     end: { fromEnd: -0.1 },
+    holdSeconds: 1.0,
+  },
+];
+
+/**
+ * Короткий hero-GIF по той же петле, но без длинного вступления ТВ:
+ * ТВ до 9/9 → лист игрока 9→2 → ТВ после 2/9. Порядок даёт причину и
+ * следствие в одном цикле.
+ */
+const gifTimeline = [
+  {
+    label: 'tv-before',
+    clip: '07-live',
+    role: 'tv',
+    start: { mark: 'tv-updated', offset: -4.6 },
+    end: { mark: 'tv-updated', offset: -2.1 },
+  },
+  {
+    label: 'sheet-wounds',
+    clip: '07-live',
+    role: 'p1',
+    start: { mark: 'wounds-visible', offset: -0.6 },
+    end: { mark: 'sheet-saved', offset: 0.55 },
+  },
+  {
+    label: 'tv-after',
+    clip: '07-live',
+    role: 'tv',
+    start: { mark: 'tv-updated', offset: -0.2 },
+    end: { mark: 'tv-updated', offset: 2.8 },
   },
 ];
 
@@ -222,65 +254,77 @@ function normalizeFilter(speed) {
   ].join(',');
 }
 
-fs.mkdirSync(SEGMENTS_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
-for (const entry of fs.readdirSync(SEGMENTS_DIR)) {
-  fs.rmSync(path.join(SEGMENTS_DIR, entry), { recursive: true, force: true });
+
+function buildSegments(items, dir, prefix, logTag = '') {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const entry of fs.readdirSync(dir)) {
+    fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+  }
+  const files = [];
+  const manifest = [];
+  items.forEach((item, index) => {
+    const video = videoFor(item.clip, item.role);
+    const info = probe(video.path);
+    const start = Math.max(0, at(video, item.start));
+    const end = Math.min(info.duration, at(video, item.end));
+    if (!(end > start)) {
+      fail(`сегмент ${item.label}: пустой диапазон ${start}..${end}`);
+    }
+    const speed = item.speed ?? 1;
+    const holdSeconds = item.holdSeconds ?? 0;
+    const segmentFile = path.join(
+      dir,
+      `${prefix}-${String(index).padStart(2, '0')}-${item.label}.mp4`,
+    );
+    run('ffmpeg', [
+      '-y',
+      '-ss',
+      start.toFixed(3),
+      '-t',
+      (end - start).toFixed(3),
+      '-i',
+      video.path,
+      '-an',
+      '-vf',
+      holdSeconds > 0
+        ? `${normalizeFilter(speed)},tpad=stop_mode=clone:stop_duration=${holdSeconds}`
+        : normalizeFilter(speed),
+      '-r',
+      '30',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'medium',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      segmentFile,
+    ]);
+    files.push(segmentFile);
+    manifest.push({
+      label: item.label,
+      clip: item.clip,
+      role: item.role,
+      source: video.path,
+      startSeconds: Number(start.toFixed(3)),
+      endSeconds: Number(end.toFixed(3)),
+      speed,
+      holdSeconds,
+    });
+    console.log(
+      `[demo:assemble] ${logTag}${item.label}: ${((end - start) / speed + holdSeconds).toFixed(2)} с (${item.clip}/${item.role})`,
+    );
+  });
+  return { files, manifest };
 }
 
-const segments = [];
-const manifestSegments = [];
-
-timeline.forEach((item, index) => {
-  const video = videoFor(item.clip, item.role);
-  const info = probe(video.path);
-  const start = Math.max(0, at(video, item.start));
-  const end = Math.min(info.duration, at(video, item.end));
-  if (!(end > start)) {
-    fail(`сегмент ${item.label}: пустой диапазон ${start}..${end}`);
-  }
-  const speed = item.speed ?? 1;
-  const segmentFile = path.join(
-    SEGMENTS_DIR,
-    `seg-${String(index).padStart(2, '0')}-${item.label}.mp4`,
-  );
-  run('ffmpeg', [
-    '-y',
-    '-ss',
-    start.toFixed(3),
-    '-t',
-    (end - start).toFixed(3),
-    '-i',
-    video.path,
-    '-an',
-    '-vf',
-    normalizeFilter(speed),
-    '-r',
-    '30',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'medium',
-    '-crf',
-    '20',
-    '-pix_fmt',
-    'yuv420p',
-    segmentFile,
-  ]);
-  segments.push(segmentFile);
-  manifestSegments.push({
-    label: item.label,
-    clip: item.clip,
-    role: item.role,
-    source: video.path,
-    startSeconds: Number(start.toFixed(3)),
-    endSeconds: Number(end.toFixed(3)),
-    speed,
-  });
-  console.log(
-    `[demo:assemble] ${item.label}: ${(end - start).toFixed(2)} с (${item.clip}/${item.role})`,
-  );
-});
+const { files: segments, manifest: manifestSegments } = buildSegments(
+  timeline,
+  SEGMENTS_DIR,
+  'seg',
+);
 
 const concatList = path.join(OUT_DIR, 'concat.txt');
 fs.writeFileSync(
@@ -310,12 +354,38 @@ run('ffmpeg', [
 
 const tvVideo = videoFor('07-live', 'tv');
 const tvUpdated = at(tvVideo, { mark: 'tv-updated' });
-const gifStart = Math.max(0, tvUpdated - 4.5);
-const gifEnd = Math.min(probe(tvVideo.path).duration, tvUpdated + 4.8);
-const gifDuration = gifEnd - gifStart;
-if (gifDuration < 7) {
-  fail(`hero-GIF слишком короткий: ${gifDuration.toFixed(2)} с`);
+
+const { files: gifSegments, manifest: gifManifest } = buildSegments(
+  gifTimeline,
+  GIF_SEGMENTS_DIR,
+  'gif',
+  'gif/',
+);
+const gifConcatList = path.join(OUT_DIR, 'gif-concat.txt');
+fs.writeFileSync(
+  gifConcatList,
+  gifSegments
+    .map((file) => `file '${file.replaceAll("'", "'\\''")}'`)
+    .join('\n') + '\n',
+);
+const gifMp4 = path.join(OUT_DIR, 'demo-gif.mp4');
+run('ffmpeg', [
+  '-y',
+  '-f',
+  'concat',
+  '-safe',
+  '0',
+  '-i',
+  gifConcatList,
+  '-c',
+  'copy',
+  gifMp4,
+]);
+const gifDurationSource = mediaDuration(gifMp4);
+if (gifDurationSource < 8) {
+  fail(`hero-GIF слишком короткий: ${gifDurationSource.toFixed(2)} с`);
 }
+
 const gifOut = path.join(MEDIA_DIR, 'demo-hero.gif');
 let gifWidth = 960;
 let gifFps = 15;
@@ -331,12 +401,8 @@ for (const attempt of [
   gifColors = attempt.colors;
   run('ffmpeg', [
     '-y',
-    '-ss',
-    gifStart.toFixed(3),
-    '-t',
-    gifDuration.toFixed(3),
     '-i',
-    tvVideo.path,
+    gifMp4,
     '-vf',
     `fps=${gifFps},scale=${gifWidth}:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=${gifColors}:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4`,
     '-loop',
@@ -350,6 +416,18 @@ if (fs.statSync(gifOut).size > MAX_GIF_BYTES) {
     `hero-GIF не уложился в ${MAX_GIF_BYTES} байт: ${fs.statSync(gifOut).size}`,
   );
 }
+const gifDuration = Number(mediaDuration(gifOut).toFixed(2));
+const gifTimelineMeta = gifManifest.map(
+  ({ label, clip, role, startSeconds, endSeconds, speed, holdSeconds }) => ({
+    label,
+    clip,
+    role,
+    startSeconds,
+    endSeconds,
+    speed,
+    holdSeconds,
+  }),
+);
 
 const posterOut = path.join(MEDIA_DIR, 'demo-poster.png');
 const posterAt = Math.min(probe(tvVideo.path).duration - 0.1, tvUpdated + 1.3);
@@ -396,6 +474,11 @@ const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
   encoding: 'utf8',
 }).trim();
 
+const videoRelativePath = path
+  .relative(APP_ROOT, videoOut)
+  .split(path.sep)
+  .join('/');
+
 const metadata = {
   generatedAt: new Date().toISOString(),
   version,
@@ -404,7 +487,7 @@ const metadata = {
   scenario: 'Dark Heresy 2e',
   timeline: manifestSegments,
   video: {
-    path: '.temp/demo/out/demo.mp4',
+    path: videoRelativePath,
     committed: false,
     durationSeconds: Number(mediaDuration(videoOut).toFixed(2)),
     width: 1920,
@@ -420,6 +503,7 @@ const metadata = {
     fps: gifFps,
     colors: gifColors,
     bytes: fileSize(gifOut),
+    timeline: gifTimelineMeta,
   },
   poster: {
     path: 'docs/media/demo-poster.png',
@@ -447,6 +531,7 @@ const publicMetadata = {
     startSeconds: item.startSeconds,
     endSeconds: item.endSeconds,
     speed: item.speed,
+    holdSeconds: item.holdSeconds,
   })),
   video: metadata.video,
   gif: metadata.gif,
