@@ -26,7 +26,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
 
-## [Unreleased]
+## [0.56.0-rc.1] - 2026-12-19
 
 Scene engine: **scene v7** with parametric arcs and cubic paths over a new
 L/A/C curve core, a precise knife and Window over walls and fills, portable
