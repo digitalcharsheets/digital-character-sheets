@@ -22,14 +22,15 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Схема v9: `matrix` на фигурах и метках (поле v8), строгий разбор и PATCH.
+ * Схема v10: `matrix` на фигурах и метках (поле v8), строгий разбор и PATCH.
  * Проверяются алгебраические пределы матрицы, локальные правила v7 и мировые
  * границы холста: мировой AABB фигуры (у метки — якорь) обязан лежать в
  * `[0, cols] × [0, rows]` с допуском 1e-4. Матрицы, выводящие мир за холст,
  * сознательно заменены на «внутри холста»; предельные `|e| = 10000` и
- * `σ1 = 100` проверяются отдельно — алгебра проходит, отказ даёт мир. v8 как
- * строгая версия больше не принимается: ленивое чтение v8→v9, v7/v6/v5→v9 и
- * lenient-режим — в `scene-v9-migration.test.ts` и `scene-v8-migration.test.ts`.
+ * `σ1 = 100` проверяются отдельно — алгебра проходит, отказ даёт мир. v9/v8
+ * как строгие версии больше не принимаются: ленивое чтение v9→v10, v8→v10,
+ * v7/v6/v5→v10 и lenient-режим — в `scene-v9-migration.test.ts` и
+ * `scene-v8-migration.test.ts`.
  */
 
 const IDENTITY: SceneMatrix = [1, 0, 0, 1, 0, 0];
@@ -101,14 +102,14 @@ function rectWith(matrix: unknown) {
   };
 }
 
-describe('strict v9: matrix на фигурах и метках', () => {
+describe('strict v10: matrix на фигурах и метках', () => {
   it('сохраняет валидную матрицу у всех семи видов и перечитывает её', () => {
     const parsed = parseSceneValue(
       withPrimitives(...allKindsWith(ROTATE_90_ALL_KINDS)),
       null,
       true,
     );
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.primitives.map((primitive) => primitive.kind)).toEqual([
       'rect',
       'ellipse',
@@ -337,22 +338,24 @@ describe('strict v9: matrix на фигурах и метках', () => {
     expect(() => parseScenePatch({ matrix: ROTATE_90 }, grid)).toThrow(
       'matrix is not allowed on the scene',
     );
-    expect(() => parseScenePatch({ v: 9, matrix: ROTATE_90 }, grid)).toThrow(
+    expect(() => parseScenePatch({ v: 10, matrix: ROTATE_90 }, grid)).toThrow(
       'matrix is not allowed on the scene',
     );
-    expect(() => parseScenePatch({ v: 8, matrix: ROTATE_90 }, grid)).toThrow(
-      'scene version is not supported',
-    );
+    for (const version of [8, 9]) {
+      expect(() =>
+        parseScenePatch({ v: version, matrix: ROTATE_90 }, grid),
+      ).toThrow('scene version is not supported');
+    }
   });
 });
 
-describe('PATCH v9: matrix и версия', () => {
+describe('PATCH v10: matrix и версия', () => {
   const grid = makeTestScene().grid;
 
-  it('принимает v9 и матрицу в примитивах, опускает identity', () => {
+  it('принимает v10 и матрицу в примитивах, опускает identity', () => {
     const patch = parseScenePatch(
       {
-        v: 9,
+        v: 10,
         primitives: [
           ...allKindsWith(ROTATE_90_ALL_KINDS),
           testLabel({ id: 'sp_0000000008', matrix: IDENTITY }),
@@ -373,8 +376,8 @@ describe('PATCH v9: matrix и версия', () => {
     expect(patch.primitives?.[7]).not.toHaveProperty('matrix');
   });
 
-  it('отклоняет v7 и v8, а также невалидную матрицу в PATCH', () => {
-    for (const version of [7, 8]) {
+  it('отклоняет v7–v9, а также невалидную матрицу в PATCH', () => {
+    for (const version of [7, 8, 9]) {
       expect(() => parseScenePatch({ v: version, name: 'Зал' }, grid)).toThrow(
         'scene version is not supported',
       );

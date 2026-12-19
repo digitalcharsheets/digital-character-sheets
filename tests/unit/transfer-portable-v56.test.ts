@@ -20,12 +20,13 @@ import {
 import { makePortableTable } from '@tests/support/table-fixtures';
 
 /**
- * Portable 5.6 читается и поднимается до v9 с `texture: 'off'`: 5.6 несёт
+ * Portable 5.6 читается и поднимается до v10 с `texture: 'off'`: 5.6 несёт
  * v8-сцены (`arc`, `path`-контуры L/C/A, `fillRule`, `groupId`, `matrix`,
  * порталы), 5.5 — v7, 5.4 — v6; поля `texture` в 5.0–5.6 не было, поэтому
  * даже случайное значение в старом файле не читается — сцена получает `off`
- * (как после `data:upgrade` 8→9). Формат 5.7, обязательная `texture` и
- * round-trip `v9+texture+matrix` — в `transfer-portable-v57.test.ts`.
+ * (как после `data:upgrade` 8→9→10). Формат 5.8, обязательная `texture`,
+ * группы токенов и round-trip `v10+texture+matrix` — в
+ * `transfer-portable-v58.test.ts`.
  */
 
 const DATE = new Date('2026-12-10T00:00:00.000Z');
@@ -89,9 +90,9 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     expect(scenes[0].portals).toEqual([
       { targetSceneIndex: 1, x: 12.5, y: 6.5, label: 'Выход' },
     ]);
-    // `texture` в 5.6 не существует: сцена получает off, как после 8→9.
+    // `texture` в 5.6 не существует: сцена получает off, как после 8→9→10.
     expect(scenes.map((scene) => scene.texture)).toEqual(['off', 'off']);
-    expect(SCENE_SCHEMA_VERSION).toBe(9);
+    expect(SCENE_SCHEMA_VERSION).toBe(10);
 
     const parsedPortable = parsePortableTable(
       JSON.parse(JSON.stringify(portalTable)),
@@ -105,7 +106,7 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     );
   });
 
-  it('5.5-таблица с v7 arc/path читается как есть: апгрейд до v9 — на импорте', () => {
+  it('5.5-таблица с v7 arc/path читается как есть: апгрейд до v10 — на импорте', () => {
     const portalTable = makeTwoSceneLocationTable({
       systemId: 'test-system',
       scenes: [
@@ -273,7 +274,7 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     }
   });
 
-  it('принимает 5.0–5.7, отклоняет 5.8+, чужие мажоры', () => {
+  it('принимает 5.0–5.8, отклоняет 5.9+, чужие мажоры', () => {
     const table = makePortableTable();
     for (const version of [
       '5.0',
@@ -284,12 +285,13 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
       '5.5',
       '5.6',
       '5.7',
+      '5.8',
     ]) {
       const parsed = parseTable(table, version);
       expect(parsed.ok, version).toBe(true);
       if (parsed.ok) expect(parsed.metadata.version, version).toBe(version);
     }
-    for (const version of ['5.8', '6.0', '4.1']) {
+    for (const version of ['5.9', '6.0', '4.1']) {
       const parsed: ParseExportResult = parseTable(table, version);
       expect(parsed.ok, version).toBe(false);
       if (parsed.ok) continue;

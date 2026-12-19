@@ -52,6 +52,8 @@ const PRIMITIVES = [
   },
 ];
 
+const TOKEN_GROUP = 'grp_0000000009';
+
 const TOKENS = [
   {
     id: 'tk_AAAAAAAAAA',
@@ -63,6 +65,7 @@ const TOKENS = [
     visible: true,
     showHp: true,
     manualVitals: { current: 4, max: 10 },
+    groupId: TOKEN_GROUP,
   },
   {
     id: 'tk_BBBBBBBBBB',
@@ -73,6 +76,7 @@ const TOKENS = [
     size: 3,
     visible: false,
     showHp: true,
+    groupId: TOKEN_GROUP,
   },
 ];
 
@@ -165,6 +169,9 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
     expect(serialized).not.toContain('tk_BBBBBBBBBB');
     expect(serialized).not.toContain('Скрытый культист');
     expect(serialized).not.toContain('visibleTokenCount');
+    // Группа токенов — GM-служебное поле: в витрину игрока не уходит.
+    expect(serialized).not.toContain('groupId');
+    expect(serialized).not.toContain(TOKEN_GROUP);
     expect(serialized).not.toContain(gm.uid);
     expect(serialized).not.toContain(player.uid);
   });
@@ -213,6 +220,8 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
     const serialized = JSON.stringify(body);
     expect(serialized).not.toContain('Скрытый культист');
     expect(serialized).not.toContain('tk_BBBBBBBBBB');
+    expect(serialized).not.toContain('groupId');
+    expect(serialized).not.toContain(TOKEN_GROUP);
     expect(serialized).not.toContain(gm.uid);
     expect(serialized).not.toContain('ownerUid');
   });

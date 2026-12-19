@@ -209,6 +209,35 @@ describe('GET /api/display/<token>: allowlist', () => {
     expect(serialized).not.toContain('ownerUid');
   });
 
+  it('groupId токенов не уходит в публичный payload (v10)', async () => {
+    const current = setup!;
+    const scene = await createDisplayScene(current.party, current.gm.uid);
+    const full = await getPartyScene(current.party, current.gm.uid, scene.id);
+    const groupId = 'grp_0000000009';
+    const tokens = full.tokens.map((token, index) =>
+      index < 2 ? { ...token, groupId } : token,
+    );
+    await updatePartyScene(
+      current.party,
+      current.gm.uid,
+      scene.id,
+      { tokens },
+      full.rev,
+    );
+    const token = await issueDisplayToken(current.party.id, gmCookie);
+    const body = (await (await readDisplay(token)).json()) as DisplayBody;
+    const sceneBody = body.display.scene!;
+    for (const item of sceneBody.tokens) {
+      expect(item).not.toHaveProperty('groupId');
+    }
+    expect(JSON.stringify(body)).not.toContain('groupId');
+    expect(JSON.stringify(body)).not.toContain(groupId);
+    expect(sceneBody.tokens).toHaveLength(3);
+    expect(sceneBody.tokens.map((item) => item.id)).not.toContain(
+      'tk_CCCCCCCCCC',
+    );
+  });
+
   it('показывает пустой экран, если активная сцена не выбрана', async () => {
     const current = setup!;
     const token = await issueDisplayToken(current.party.id, gmCookie);

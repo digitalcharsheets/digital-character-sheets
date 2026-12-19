@@ -76,8 +76,8 @@ describe('CLI: справка и аргументы', () => {
     ]) {
       expect(run.stdout).toContain(flag);
     }
-    // Справка называет целевую версию сцен — v9 (v1–v8 → 9).
-    expect(run.stdout).toContain('сцены v9');
+    // Справка называет целевую версию сцен — v10 (v1–v9 → 10).
+    expect(run.stdout).toContain('сцены v10');
     expect(run.stderr).toBe('');
   });
 

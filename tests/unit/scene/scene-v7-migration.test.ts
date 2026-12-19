@@ -37,7 +37,7 @@ import {
  * Ленивое чтение v6/v5 и общий бюджет точек. v6-путь (`points`/`closed`)
  * конвертируется в контур C-сегментов Catmull-Rom 1/6 без потери формы;
  * остальные примитивы и поля сцены сохраняются; v5 идёт цепочкой
- * v5→v6→v8→v9, а результат чтения — запись v9 с `texture: 'off'`. Бюджет
+ * v5→v6→v8→v9→v10, а результат чтения — запись v10 с `texture: 'off'`. Бюджет
  * (`limits.ts`): arc=1, rect/ellipse=4, label=0; path = якоря+2×A.
  */
 
@@ -57,7 +57,7 @@ describe('ленивое чтение v6/v5', () => {
           }),
         ]),
       )!;
-      expect(parsed.v).toBe(9);
+      expect(parsed.v).toBe(10);
       const migrated = parsed.primitives[0] as ScenePathPrimitive;
       expect(migrated).toMatchObject({
         kind: 'path',
@@ -102,7 +102,7 @@ describe('ленивое чтение v6/v5', () => {
       }),
     );
     expect(parsed).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       locationId: LOCATION_ID,
       portals: [portal],
@@ -125,7 +125,7 @@ describe('ленивое чтение v6/v5', () => {
     expect(upgradeSceneV6(rawV6([testArc()]))).toBeNull();
   });
 
-  it('v5 читается цепочкой v5→v6→v9, строгий разбор v5 отклоняет', () => {
+  it('v5 читается цепочкой v5→v6→v10, строгий разбор v5 отклоняет', () => {
     const v5 = {
       ...rawV6(
         [
@@ -140,7 +140,7 @@ describe('ленивое чтение v6/v5', () => {
       v: 5,
     };
     const parsed = normalizeSceneRecord(v5)!;
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.texture).toBe('off');
     expect(parsed.locationId).toBe(LOCATION_ID);
     expect(parsed.primitives[0]).toMatchObject({
@@ -168,7 +168,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
     const openScene = upgradeSceneV6(
       rawV6([v6Path({ points: anchors64, closed: false })]),
     )!;
-    expect(openScene.v).toBe(9);
+    expect(openScene.v).toBe(10);
     expect(countScenePoints(openScene.primitives)).toBe(64);
     expect(scenePointCount(openScene)).toBe(64);
     expect(
@@ -201,7 +201,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
       points: Array.from({ length: 24 }, (_, i) => pt(i, 15)),
     };
     const exact = normalizeSceneRecord(rawV6([...ten.slice(0, 9), polygon]))!;
-    expect(exact.v).toBe(9);
+    expect(exact.v).toBe(10);
     expect(scenePointCount(exact)).toBe(SCENE_LIMITS.totalPointsPerScene);
     expect(countScenePoints(exact.primitives)).toBe(
       SCENE_LIMITS.totalPointsPerScene,

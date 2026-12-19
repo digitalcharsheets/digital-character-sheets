@@ -147,7 +147,7 @@ describe('сцена v6 → v9: path → C-контур', () => {
 
     // Результат проходит strict-парсер v9 и сохраняет форму.
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     const parsedPath = parsed.primitives[0];
     expect(parsedPath.kind).toBe('path');
     if (parsedPath.kind === 'path') {
@@ -173,7 +173,7 @@ describe('сцена v6 → v9: path → C-контур', () => {
         expect.objectContaining({
           kind: 'scene',
           path: `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
-          version: 9,
+          version: 10,
         }),
       ]),
     );
@@ -196,7 +196,7 @@ describe('сцена v6 → v9: path → C-контур', () => {
     const applied = runUpgradeJson(args('--apply'));
     expect(applied.status).toBe(0);
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(9);
+    expect(stored.v).toBe(10);
     const [converted] = stored.primitives as Array<Record<string, any>>;
     expect(converted.fillRule).toBe('evenodd');
     expect(converted.width).toBeUndefined();
@@ -258,7 +258,7 @@ describe('сцена v6 → v9: path → C-контур', () => {
     const applied = runUpgradeJson(args('--apply'));
     expect(applied.status).toBe(0);
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(9);
+    expect(stored.v).toBe(10);
     const [shortPath, longPath] = stored.primitives as Array<
       Record<string, any>
     >;
@@ -311,7 +311,7 @@ describe('сцена v6 → v9: path → C-контур', () => {
     expectLocatedScenesApplied(harness, 2);
 
     const sourceStored = readJsonFile<Record<string, any>>(source);
-    expect(sourceStored.v).toBe(9);
+    expect(sourceStored.v).toBe(10);
     expect(sourceStored.locationId).toBe(LOCATION_ID);
     expect(sourceStored.chapterId).toBeUndefined();
     expect(sourceStored.portals).toEqual([scenePortal()]);
@@ -323,11 +323,11 @@ describe('сцена v6 → v9: path → C-контур', () => {
       width: 0.4,
     });
     const parsed = parseSceneValue(sourceStored, null, false);
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.portals).toEqual([scenePortal()]);
 
     const targetStored = readJsonFile<Record<string, any>>(target);
-    expect(targetStored.v).toBe(9);
+    expect(targetStored.v).toBe(10);
     expect(targetStored.locationId).toBe(LOCATION_ID);
     expect(targetStored.portals).toBeUndefined();
 

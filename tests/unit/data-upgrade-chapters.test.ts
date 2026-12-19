@@ -192,7 +192,7 @@ describe('главы из папок: v1 → v4 и сцены → v9', () => {
     const expectScene = (id: string, chapterId: string | undefined) => {
       const stored = readJsonFile<Record<string, any>>(sceneFile(id));
       const original = originals.get(id)!;
-      expect(stored.v).toBe(9);
+      expect(stored.v).toBe(10);
       expect(stored.id).toBe(id);
       expect(stored.rev).toBe((original.rev as number) + 1);
       expect(stored.createdAt).toBe(original.createdAt);
@@ -201,7 +201,7 @@ describe('главы из папок: v1 → v4 и сцены → v9', () => {
       );
       expect(stored.folder).toBeUndefined();
       expect(stored.chapterId).toBe(chapterId);
-      expect(normalizeSceneRecord(stored)?.v).toBe(9);
+      expect(normalizeSceneRecord(stored)?.v).toBe(10);
       expect(readJsonFile(`${sceneFile(id)}.bak`)).toEqual(original);
     };
     expectScene(SECOND_SCENE_ID, chapterA());
@@ -211,7 +211,7 @@ describe('главы из папок: v1 → v4 и сцены → v9', () => {
     expectScene(SCENE_5, undefined);
     expectScene(SCENE_8, undefined);
     const storedV1 = readJsonFile<Record<string, any>>(sceneFile(SCENE_7));
-    expect(storedV1.v).toBe(9);
+    expect(storedV1.v).toBe(10);
     expect(storedV1.chapterId).toBe(chapterC());
     expect(storedV1.primitives[0].kind).toBe('polygon');
     expect(storedV1.rev).toBe(4);
@@ -232,7 +232,7 @@ describe('главы из папок: v1 → v4 и сцены → v9', () => {
     expect(second.json.noops).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: 'party', version: 4 }),
-        expect.objectContaining({ kind: 'scene', version: 9 }),
+        expect.objectContaining({ kind: 'scene', version: 10 }),
       ]),
     );
   });
@@ -338,7 +338,7 @@ describe('v2 → v4 и сцены v3 → v9 (0.51)', () => {
     );
     expect(sceneChange).toMatchObject({
       fromVersion: 3,
-      toVersion: 9,
+      toVersion: 10,
       applied: true,
     });
     expect(sceneChange.details.chapterId).toBe(
@@ -361,7 +361,7 @@ describe('v2 → v4 и сцены v3 → v9 (0.51)', () => {
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(originalParty);
 
     const scene = readJsonFile<Record<string, any>>(sceneFile('sc_0000000003'));
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.folder).toBeUndefined();
     expect(scene.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Подземелье'));

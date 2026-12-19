@@ -171,7 +171,7 @@ export function testPortal(overrides: Record<string, unknown> = {}) {
   };
 }
 
-export function testToken(overrides: Record<string, unknown> = {}) {
+export function testToken(overrides: Record<string, unknown> = {}): SceneToken {
   return {
     id: TOKEN_ID,
     kind: 'enemy',
@@ -182,7 +182,7 @@ export function testToken(overrides: Record<string, unknown> = {}) {
     visible: true,
     showHp: false,
     ...overrides,
-  };
+  } as SceneToken;
 }
 
 /** Инициатива с одной строкой токена: разных сцен — разные раунд/ход/бросок. */

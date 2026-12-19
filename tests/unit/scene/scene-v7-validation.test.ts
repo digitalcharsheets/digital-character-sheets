@@ -23,14 +23,14 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Схема v9: строгий разбор контурного `path` (L/C/A, поле v7) и PATCH.
+ * Схема v10: строгий разбор контурного `path` (L/C/A, поле v7) и PATCH.
  * Точная геометрия: дроби/off-grid, `fillRule: 'evenodd'`, контуры 1…32,
  * сегменты суммарно 1…256, нулевые L/A и v6-форма запрещены; `width`
  * допустим у любого пути. Дуга `arc`, миграция v6/v5/v7/v8, `matrix` и
  * бюджет — в соседних `scene-v8-*.test.ts` и `scene-v7-*.test.ts`.
  */
 
-describe('строгий v9: path', () => {
+describe('строгий v10: path', () => {
   it('принимает контуры L/C/A с дробными координатами и width', () => {
     const rich = testPath({
       width: 0.35,
@@ -272,15 +272,15 @@ describe('строгий v9: path', () => {
   });
 });
 
-describe('PATCH: строгий v9', () => {
+describe('PATCH: строгий v10', () => {
   const grid = makeTestScene().grid;
 
-  it('принимает v:9 и без v, отклоняет v:5, v:6, v:7 и v:8', () => {
+  it('принимает v:10 и без v, отклоняет v:5–v:9', () => {
     expect(parseScenePatch({ name: 'Зал' }, grid)).toEqual({ name: 'Зал' });
-    expect(parseScenePatch({ v: 9, name: 'Зал' }, grid)).toEqual({
+    expect(parseScenePatch({ v: 10, name: 'Зал' }, grid)).toEqual({
       name: 'Зал',
     });
-    for (const version of [5, 6, 7, 8]) {
+    for (const version of [5, 6, 7, 8, 9]) {
       expect(() => parseScenePatch({ v: version, name: 'Зал' }, grid)).toThrow(
         'scene version is not supported',
       );

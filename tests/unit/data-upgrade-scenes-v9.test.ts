@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import { parseSceneValue } from '@/lib/scene';
@@ -15,13 +13,14 @@ import {
   TOKEN_ID,
 } from '@tests/support/data-upgrade-fixtures';
 import {
-  expectNoopApply,
-  expectNoopDryRun,
-  expectSceneNoops,
   seedLocatedSceneParty,
   setupSceneMigrationHarness,
 } from '@tests/support/data-upgrade-harness';
 import {
+  applySceneUpgrade,
+  BAD_MATRIX_CASES,
+  expectIdempotentScenesApply,
+  expectSceneMigratedHeader,
   expectSceneRefused,
   sceneRectWith as rectWith,
   scenePortal,
@@ -29,10 +28,11 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцена v9 — целевая: no-op с валидацией `texture` (`off|soft|strong`),
- * v8-геометрии, `matrix`/мировых границ холста и порталов; v9 не
- * переписывается (`.bak`/`rev`/`matrix` не трогаются), битые значения и
- * v10+ — ошибка без записи. Шаг 8→9 — в `data-upgrade-scenes-v8.test.ts`.
+ * Сцена v9 → v10: тождественное преобразование (`v: 10`, поля как есть) с
+ * `rev+1`, свежим `updatedAt` и `.bak`. Вход v9 валидируется строго:
+ * `texture` off|soft|strong обязательна, `matrix`/мир и порталы — по
+ * правилам v8, `token.groupId` в v9 не существовал и отвергается. v10 —
+ * целевая: no-op с проверкой групп в `data-upgrade-scenes-v10.test.ts`.
  */
 
 const harness = setupSceneMigrationHarness();
@@ -46,32 +46,37 @@ function v9Scene(
   return makeSceneV9({ ...NO_PARENT, ...overrides });
 }
 
-describe('сцена v9 — целевая: no-op с texture и проверкой v8-полей', () => {
+describe('сцена v9 → v10: тождественный шаг', () => {
   it.each(['off', 'soft', 'strong'])(
-    'texture: %s — v9 no-op без записи и без .bak',
+    'texture: %s — 9→10, texture сохраняется, rev+1, updatedAt, .bak',
     (texture) => {
       const file = seedScene(v9Scene({ texture }), BASELINE_SCENE_ID);
-      const original = readJsonFile<Record<string, any>>(file);
-      const before = snapshotTree(workspace.root);
-      expectNoopDryRun(args('--dry-run'), workspace.root, before, {
-        scenes: { scanned: 1, changed: 0, unchanged: 1 },
-      });
-      const dry = runUpgradeJson(args('--dry-run'));
-      expectSceneNoops(dry.json.noops, [BASELINE_SCENE_ID]);
-      expectNoopApply(args('--apply'), workspace.root, before);
-      expect(readJsonFile(file)).toEqual(original);
-      expect(fs.existsSync(`${file}.bak`)).toBe(false);
-      expect(parseSceneValue(original, null, false).texture).toBe(texture);
-      expect(parseSceneValue(original, null, false).v).toBe(9);
+      const { original, stored } = applySceneUpgrade(harness, file);
+      expect(stored.v).toBe(10);
+      expect(stored.texture).toBe(texture);
+      expect(stored.rev).toBe(original.rev + 1);
+      expect(readJsonFile(`${file}.bak`)).toEqual(original);
+      expect(parseSceneValue(stored, null, false).texture).toBe(texture);
+      // Повторный запуск — no-op v10.
+      expectIdempotentScenesApply(harness, [BASELINE_SCENE_ID]);
+      expect(readJsonFile(`${file}.bak`)).toEqual(original);
     },
   );
 
-  it('v9 с matrix, identity и label: no-op, файл и матрицы как есть', () => {
+  it('v9 с matrix, identity, группой примитивов и label: 9→10 без переписывания полей', () => {
     const primitives = [
       rectWith([0, 1, -1, 0, 15, 1]),
       rectWith([1, 0, 0, 1, 0, 0], { id: 'sp_0000000012' }),
-      {
+      rectWith([1, 0, 0, 1, 0, 0], {
         id: 'sp_0000000013',
+        groupId: 'grp_0000000001',
+      }),
+      rectWith([1, 0, 0, 1, 0, 0], {
+        id: 'sp_0000000014',
+        groupId: 'grp_0000000001',
+      }),
+      {
+        id: 'sp_0000000015',
         kind: 'ellipse',
         role: 'water',
         opacity: 0.75,
@@ -82,7 +87,7 @@ describe('сцена v9 — целевая: no-op с texture и проверко
         matrix: [1.5, 0, 0, 0.75, 2, -1],
       },
       {
-        id: 'sp_0000000014',
+        id: 'sp_0000000016',
         kind: 'label',
         opacity: 1,
         x: 4,
@@ -92,23 +97,65 @@ describe('сцена v9 — целевая: no-op с texture и проверко
       },
     ];
     const file = seedScene(
-      sceneWithV9Primitives(primitives, { texture: 'strong' }),
+      sceneWithV9Primitives(primitives, {
+        texture: 'strong',
+        tokens: [
+          {
+            id: TOKEN_ID,
+            kind: 'enemy',
+            label: 'Гоблин',
+            x: 1,
+            y: 1,
+            size: 1,
+            visible: true,
+            showHp: false,
+          },
+        ],
+        initiative: {
+          enabled: true,
+          round: 1,
+          turnTokenId: TOKEN_ID,
+          entries: [{ tokenId: TOKEN_ID, value: 12 }],
+        },
+      }),
       BASELINE_SCENE_ID,
     );
     const original = readJsonFile<Record<string, any>>(file);
-    const before = snapshotTree(workspace.root);
-    expectNoopDryRun(args('--dry-run'), workspace.root, before, {
-      scenes: { scanned: 1, changed: 0, unchanged: 1 },
-    });
-    expectNoopApply(args('--apply'), workspace.root, before);
-    expect(readJsonFile(file)).toEqual(original);
-    expect(fs.existsSync(`${file}.bak`)).toBe(false);
-    // v9 no-op не нормализует запись: identity-матрица остаётся в файле.
-    expect(original.primitives[1].matrix).toEqual([1, 0, 0, 1, 0, 0]);
-    expect(original.texture).toBe('strong');
+    const applied = runUpgradeJson(args('--apply'));
+    expect(applied.status).toBe(0);
+    expect(applied.json.errors).toEqual([]);
+    const stored = readJsonFile<Record<string, any>>(file);
+    expect(stored.v).toBe(10);
+    expect(stored.texture).toBe('strong');
+    // Шаг 9→10 тождественный: поля, включая identity-матрицу, как есть.
+    expect(stored.primitives).toEqual(original.primitives);
+    expect(stored.tokens).toEqual(original.tokens);
+    expect(stored.initiative).toEqual(original.initiative);
+    expect(stored.rev).toBe(original.rev + 1);
+    expect(readJsonFile(`${file}.bak`)).toEqual(original);
+    const parsed = parseSceneValue(stored, null, false);
+    expect(parsed.v).toBe(10);
+    expect(parsed.primitives[2].groupId).toBe('grp_0000000001');
+    expect(parsed.primitives[3].groupId).toBe('grp_0000000001');
   });
 
-  it('v9 в локации с порталами: no-op, порталы и локация проверяются кросс-файлово', () => {
+  it('v9 с token.groupId — ошибка «сцена v9 невалидна», без записи и .bak', () => {
+    const base = v9Scene();
+    const token = (base.tokens as Array<Record<string, unknown>>)[0];
+    expectSceneRefused(
+      harness,
+      {
+        ...base,
+        tokens: [
+          { ...token, id: TOKEN_ID, groupId: 'grp_0000000001' },
+          { ...token, id: 'tk_0123456788', groupId: 'grp_0000000001' },
+        ],
+      },
+      'сцена v9 невалидна: token #1: groupId допустим только у примитивов',
+    );
+  });
+
+  it('v9 в локации с порталами: обе сцены 9→10, порталы и локация сохраняются', () => {
     seedLocatedSceneParty(seedParty);
     const sourceFile = seedScene(
       makeSceneV9({ id: PARTY_SCENE_ID, texture: 'soft' }),
@@ -123,17 +170,36 @@ describe('сцена v9 — целевая: no-op с texture и проверко
       }),
       SECOND_SCENE_ID,
     );
+    const sourceBefore = readJsonFile<Record<string, any>>(sourceFile);
+    const targetBefore = readJsonFile<Record<string, any>>(targetFile);
     const before = snapshotTree(workspace.root);
     const dry = runUpgradeJson(args('--dry-run'));
-    expect(dry.status).toBe(0);
+    expect(dry.status).toBe(2);
     expect(dry.json.errors).toEqual([]);
-    expect(dry.json.changes).toEqual([]);
-    expectSceneNoops(dry.json.noops, [PARTY_SCENE_ID, SECOND_SCENE_ID]);
-    expectNoopApply(args('--apply'), workspace.root, before);
-    expect(readJsonFile(sourceFile).portals).toEqual([scenePortal()]);
-    expect(readJsonFile(targetFile).v).toBe(9);
-    expect(fs.existsSync(`${sourceFile}.bak`)).toBe(false);
-    expect(fs.existsSync(`${targetFile}.bak`)).toBe(false);
+    expect(
+      (dry.json.changes as Array<Record<string, any>>).map((change) => [
+        change.kind,
+        change.fromVersion,
+        change.toVersion,
+        change.details.texture,
+      ]),
+    ).toEqual([
+      ['scene', 9, 10, 'soft'],
+      ['scene', 9, 10, 'strong'],
+    ]);
+    expect(snapshotTree(workspace.root)).toEqual(before);
+
+    const applied = runUpgradeJson(args('--apply'));
+    expect([applied.status, applied.json.errors]).toEqual([0, []]);
+    const source = readJsonFile<Record<string, any>>(sourceFile);
+    expectSceneMigratedHeader(source, sourceBefore);
+    expectSceneMigratedHeader(
+      readJsonFile<Record<string, any>>(targetFile),
+      targetBefore,
+    );
+    expect(source.v).toBe(10);
+    expect(source.portals).toEqual([scenePortal()]);
+    expect(readJsonFile(targetFile).locationId).toBe('loc_0000000001');
   });
 
   it.each([
@@ -184,27 +250,7 @@ describe('сцена v9 — целевая: no-op с texture и проверко
     );
   });
 
-  it('v10 и v11 — «новее поддерживаемой 9», файл не перезаписывается', () => {
-    for (const version of [10, 11]) {
-      const file = seedScene(v9Scene({ v: version }), BASELINE_SCENE_ID);
-      const original = readJsonFile<Record<string, any>>(file);
-      const before = snapshotTree(workspace.root);
-      const applied = runUpgradeJson(args('--apply'));
-      expect(applied.status).toBe(1);
-      expect(applied.json.errors[0].message).toContain(
-        'новее поддерживаемой 9',
-      );
-      expect(applied.json.counts.applied).toBe(0);
-      expect(snapshotTree(workspace.root)).toEqual(before);
-      expect(readJsonFile(file)).toEqual(original);
-    }
-  });
-
-  it.each([
-    ['битая matrix', [0, 0, 0, 0, 0, 0], 'вырождена'],
-    ['σ1 > 100', [101, 0, 0, 1, 0, 0], 'вне диапазона масштаба'],
-    ['matrix на сцене', null, 'matrix допустима только у примитивов'],
-  ] as Array<[string, unknown, string]>)(
+  it.each(BAD_MATRIX_CASES)(
     'v9: %s — ошибка «сцена v9 невалидна»',
     (_label, matrix, expected) => {
       const scene =

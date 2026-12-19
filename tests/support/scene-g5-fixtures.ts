@@ -183,7 +183,7 @@ export function g5LayersScene(
   overrides: Partial<SceneRecord> = {},
 ): SceneRecord {
   return {
-    v: 9,
+    v: 10,
     id: G5_IDS.scene,
     name: G5_SCENE_NAME,
     grid: { ...G5_GRID },

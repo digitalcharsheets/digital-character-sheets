@@ -1,11 +1,12 @@
 import { randomCrockfordBody } from '@/lib/storage/shared';
 
 import { SCENE_LIMITS } from './limits';
-import type { SceneRecord, SceneToken } from './model';
+import type { SceneRecord } from './model';
 import {
   instantiateTemplateContent,
   parseTemplateContent,
   SceneTemplateError,
+  templateToken,
   type SceneTemplateContent,
   type SceneTemplatePayload,
 } from './templates';
@@ -25,8 +26,8 @@ import {
  * storage и невалидные записи дают пустой список или пропуск записи, а
  * содержимое каждого шаблона проверяется тем же строгим `parseSceneValue`
  * через `parseTemplateContent`, что и встроенные пресеты. Ссылки
- * `memberId`/`characterId` в шаблон не попадают (и снимаются при чтении):
- * шаблон — переносимый контент, а не привязка к листам.
+ * `memberId`/`characterId` и группы токенов в шаблон не попадают (и снимаются
+ * при чтении): шаблон — переносимый контент, а не привязка к листам.
  */
 
 /** Версия конверта localStorage; чужая версия читается как «шаблонов нет». */
@@ -107,15 +108,6 @@ function toIso(value: unknown): string | null {
   return new Date(value).toISOString();
 }
 
-/** Шаблон никогда не хранит привязку токена к листу/участнику. */
-function withoutTokenLinks(token: SceneToken): SceneToken {
-  if (token.memberId === undefined && token.characterId === undefined) {
-    return token;
-  }
-  const { memberId: _memberId, characterId: _characterId, ...rest } = token;
-  return rest as SceneToken;
-}
-
 function trimDescription(value: unknown): string | undefined | null {
   if (value === undefined) return undefined;
   if (typeof value !== 'string') return null;
@@ -128,9 +120,9 @@ function trimDescription(value: unknown): string | undefined | null {
 /**
  * Проверить и нормализовать одну запись шаблона. `null` — запись битая
  * (неверный id/имя/даты/содержимое): при чтении она пропускается, а не
- * роняет весь список. Содержимое прогоняется строгим разбором v9; ссылки
- * токенов снимаются, чтобы даже отредактированный вручную storage не принёс
- * их в новую сцену.
+ * роняет весь список. Содержимое прогоняется строгим разбором v10; ссылки и
+ * группы токенов снимаются, чтобы даже отредактированный вручную storage не
+ * принёс их в новую сцену.
  */
 export function normalizeUserTemplate(
   value: unknown,
@@ -155,7 +147,7 @@ export function normalizeUserTemplate(
     updatedAt,
     content: {
       ...content,
-      tokens: content.tokens.map(withoutTokenLinks),
+      tokens: content.tokens.map(templateToken),
     },
   };
 }
@@ -163,10 +155,10 @@ export function normalizeUserTemplate(
 /**
  * Собрать пользовательский шаблон из сцены («Сохранить как шаблон»):
  * переносятся сетка, фон, фактура, примитивы и токены; порталы, инициатива,
- * привязки к листам/участникам и имя главы/локации — нет. `name` по
- * умолчанию — имя сцены, `description` необязателен. Содержимое проверяется
- * строгим разбором v9: legacy-сцену с off-grid геометрией шаблоном не
- * сохранить (иначе PATCH новой сцены её бы отверг).
+ * привязки к листам/участникам, группы токенов и имя главы/локации — нет.
+ * `name` по умолчанию — имя сцены, `description` необязателен. Содержимое
+ * проверяется строгим разбором v10: legacy-сцену с off-grid геометрией
+ * шаблоном не сохранить (иначе PATCH новой сцены её бы отверг).
  */
 export function userTemplateFromScene(
   scene: Pick<
@@ -211,7 +203,7 @@ export function userTemplateFromScene(
     background: scene.background,
     texture: scene.texture,
     primitives: structuredClone(scene.primitives),
-    tokens: structuredClone(scene.tokens).map(withoutTokenLinks),
+    tokens: structuredClone(scene.tokens).map(templateToken),
   });
   if (!content) {
     throw new SceneTemplateError(

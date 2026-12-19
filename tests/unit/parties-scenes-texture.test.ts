@@ -18,9 +18,9 @@ import { expectSceneError } from '@tests/support/party-scenes';
 
 /**
  * Фактура сцены (`texture`) в сервисе: create/PATCH, сводки мастера и
- * игрока, вид для превью/игрока. Ленивое чтение v8 и no-op v9 на диске —
+ * игрока, вид для превью/игрока. Ленивое чтение v8/v9 и no-op v10 на диске —
  * в `parties-scenes-versions.test.ts`, строгий разбор и цепочки апгрейда —
- * в `tests/unit/scene/scene-v9-*`.
+ * в `tests/unit/scene/scene-v10-*`.
  */
 
 const t = installLayoutTest();
@@ -28,14 +28,14 @@ const t = installLayoutTest();
 describe('сцена: texture при создании и PATCH', () => {
   it('новая сцена без texture получает off, явные off/soft/strong сохраняются', async () => {
     const byDefault = await t.addScene('Мост');
-    expect(byDefault).toMatchObject({ v: 9, texture: 'off' });
+    expect(byDefault).toMatchObject({ v: 10, texture: 'off' });
     expect((await getPartyScene(t.party, t.gmUid, byDefault.id)).texture).toBe(
       'off',
     );
 
     for (const texture of ['off', 'soft', 'strong'] as const) {
       const scene = await t.addScene(`Сцена ${texture}`, { texture });
-      expect(scene).toMatchObject({ v: 9, texture });
+      expect(scene).toMatchObject({ v: 10, texture });
       expect((await getPartyScene(t.party, t.gmUid, scene.id)).texture).toBe(
         texture,
       );
@@ -62,7 +62,7 @@ describe('сцена: texture при создании и PATCH', () => {
       1,
     );
     expect(soft).toMatchObject({
-      v: 9,
+      v: 10,
       rev: 2,
       name: 'Мост',
       background: 'stone-dark',
@@ -110,7 +110,7 @@ describe('сцена: texture при создании и PATCH', () => {
     );
   });
 
-  it('PATCH с чужим texture или v: 8 — 400, сцена не меняется; v: 9 принимается', async () => {
+  it('PATCH с чужим texture или v: 8/v: 9 — 400, сцена не меняется; v: 10 принимается', async () => {
     const scene = await t.addScene('Мост');
     for (const payload of [
       { texture: 'neon' },
@@ -118,6 +118,8 @@ describe('сцена: texture при создании и PATCH', () => {
       { texture: 1 },
       { v: 8, texture: 'soft' },
       { v: 8, name: 'Из v8' },
+      { v: 9, name: 'Из v9' },
+      { v: 9, texture: 'soft' },
       { v: 7, name: 'Из v7' },
     ]) {
       const error = await expectSceneError(
@@ -127,7 +129,7 @@ describe('сцена: texture при создании и PATCH', () => {
       expect(error.reason).toBe('invalid_payload');
     }
     expect(await getPartyScene(t.party, t.gmUid, scene.id)).toMatchObject({
-      v: 9,
+      v: 10,
       rev: 1,
       name: 'Мост',
       texture: 'off',
@@ -137,10 +139,10 @@ describe('сцена: texture при создании и PATCH', () => {
       t.party,
       t.gmUid,
       scene.id,
-      { v: 9, texture: 'strong' },
+      { v: 10, texture: 'strong' },
       1,
     );
-    expect(accepted).toMatchObject({ v: 9, rev: 2, texture: 'strong' });
+    expect(accepted).toMatchObject({ v: 10, rev: 2, texture: 'strong' });
   });
 
   it('сцена в локации принимает texture: раскладка, список мастера и игрок согласны', async () => {
@@ -229,7 +231,7 @@ describe('сцена: texture при создании и PATCH', () => {
       updatedAt: record.updatedAt,
     });
     expect(playerRecord).toMatchObject({
-      v: 9,
+      v: 10,
       id: scene.id,
       texture: 'strong',
       visibleToPlayers: true,

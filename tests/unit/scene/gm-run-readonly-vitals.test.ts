@@ -48,7 +48,7 @@ function token(
 }
 
 const SCENE: SceneRecord = {
-  v: 9,
+  v: 10,
   id: 'sc_AAAAAAAAAA',
   name: 'Hall of the drowned',
   grid: { cols: 8, rows: 6, unit: 'm', size: 1 },

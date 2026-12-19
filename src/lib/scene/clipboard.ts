@@ -1,8 +1,4 @@
-import {
-  newSceneGroupId,
-  newScenePrimitiveId,
-  newSceneTokenId,
-} from '@/lib/storage/shared';
+import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import { countScenePoints, SCENE_LIMITS } from './limits';
 import type {
@@ -12,6 +8,7 @@ import type {
   SceneToken,
 } from './model';
 import { clampSceneToGrid, translatePrimitive } from './ops/edit';
+import { remapCopiedGroupIds } from './ops/group-membership';
 import {
   primitiveIdsOf,
   tokenIdsOf,
@@ -31,8 +28,9 @@ import { parseSceneValue, ScenePayloadError } from './validation';
  * `copySceneSelection` снимает снимок выбранного (примитивы + плоские группы,
  * токены отдельно или смешанно) в порядке z-слоя сцены. `pasteSceneClipboard`
  * атомарно добавляет копии в конец сцены:
- *  - новые `sp_…`/`tk_…`; плоские группы пересобираются с новыми `grp_…`
- *    (группа из одного участника не создаётся — как в `duplicatePrimitives`);
+ *  - новые `sp_…`/`tk_…`; плоские группы примитивов и токенов пересобираются
+ *    с новыми `grp_…` (группа из одного участника не создаётся — как в
+ *    `duplicate*`; смешение типов не возникает: у каждого вида свой ремап);
  *  - `memberId`/`characterId` снимаются у всех токенов при `sameTable: false`
  *    (перенос в другой стол: там нет ни участников, ни листов) и у PC-токена
  *    при конфликте листа в целевой сцене (один лист — один связанный PC);
@@ -242,51 +240,27 @@ export function pasteSceneClipboard(
 
   // Копии: новые id, плоские группы — новый grp_ только если в буфере ≥ 2
   // участника (одиночка из группы теряет groupId, как при дублировании).
+  // Примитивы и токены ремапятся раздельно, поэтому один исходный grp_ в
+  // разных видах не даст смешанной группы.
   let copies: ScenePrimitive[];
   let tokenCopies: SceneToken[];
   try {
-    const clones = sourcePrimitives.map((primitive) => {
+    const primitiveClones = sourcePrimitives.map((primitive) => {
       if (!isRecord(primitive)) throw new Error('primitive is not an object');
-      return structuredClone(primitive) as ScenePrimitive;
-    });
-    const counts = new Map<string, number>();
-    for (const copy of clones) {
-      if (typeof copy.groupId !== 'string') continue;
-      counts.set(copy.groupId, (counts.get(copy.groupId) ?? 0) + 1);
-    }
-    const groups = new Map<string, string>();
-    copies = clones.map((copy) => {
-      const sourceGroup =
-        typeof copy.groupId === 'string' ? copy.groupId : undefined;
-      const base = {
-        ...copy,
+      return {
+        ...(structuredClone(primitive) as ScenePrimitive),
         id: newScenePrimitiveId(),
-      } as ScenePrimitive;
-      if (sourceGroup === undefined) {
-        if ('groupId' in base) {
-          const { groupId: _dropped, ...rest } = base;
-          return rest as ScenePrimitive;
-        }
-        return base;
-      }
-      if ((counts.get(sourceGroup) ?? 0) < 2) {
-        const { groupId: _dropped, ...rest } = base;
-        return rest as ScenePrimitive;
-      }
-      let next = groups.get(sourceGroup);
-      if (next === undefined) {
-        next = newSceneGroupId();
-        groups.set(sourceGroup, next);
-      }
-      return { ...base, groupId: next };
+      };
     });
-    tokenCopies = sourceTokens.map((token) => {
+    copies = remapCopiedGroupIds(primitiveClones);
+    const tokenClones = sourceTokens.map((token) => {
       if (!isRecord(token)) throw new Error('token is not an object');
       return {
         ...(structuredClone(token) as SceneToken),
         id: newSceneTokenId(),
       };
     });
+    tokenCopies = remapCopiedGroupIds(tokenClones);
   } catch {
     return fail('invalid-payload');
   }

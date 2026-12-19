@@ -52,9 +52,12 @@ describe('openapi: документ не изменился после split п�
     // SceneView/сводках/display/create/patch, `v: 9` в SceneView/PATCH) и
     // portable 5.7; уточнение схемы без смены API 1.14.0 — `manualVitals`
     // (`SceneTokenManualVitals`) у токена, `holes` только у `polygon`,
-    // `width` только у `polyline`, `points` полигона от 3 точек.
+    // `width` только у `polyline`, `points` полигона от 3 точек; 1.15.0 —
+    // сцена v10 (плоские однородные группы: `SceneToken.groupId`,
+    // `SceneGroupId` для примитивов и токенов, `v: 10` в SceneView/PATCH) и
+    // portable 5.8.
     expect(hash).toBe(
-      '9e993c6959e4e985ca4f6c086d144465c7ca61e522037189208f866b11e0e829',
+      '36dd7989951fde814bcda2ca54a88274a95b7672e39939080ce700f3419dfc33',
     );
   });
 });

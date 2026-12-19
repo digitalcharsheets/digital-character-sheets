@@ -1,11 +1,12 @@
 /**
  * ─── LANDMARK: SCENE PARSE ────────────────────────────────────────────────
- * Строгий разбор и нормализация сцены и PATCH: схема v9, лимиты, матрица
- * фигур (`matrix?`), локальная геометрия v7, фактура сцены (`texture`) и
- * мировые границы холста. Запись и PATCH принимают только v9: ленивое чтение
- * старых версий (v8/v7/v6/v5) живёт в `upgrade.ts`, чтобы этот модуль не
- * зависел от апгрейда и не образовывал цикл с его реэкспортом. Вынесено из
- * `scenes.ts`, чтобы сервис и валидатор читались и правились раздельно.
+ * Строгий разбор и нормализация сцены и PATCH: схема v10 (плоские группы
+ * примитивов и токенов без смешения), лимиты, матрица фигур (`matrix?`),
+ * локальная геометрия v7, фактура сцены (`texture`) и мировые границы
+ * холста. Запись и PATCH принимают только v10: ленивое чтение старых версий
+ * (v9/v8/v7/v6/v5) живёт в `upgrade.ts`, чтобы этот модуль не зависел от
+ * апгрейда и не образовывал цикл с его реэкспортом. Вынесено из `scenes.ts`,
+ * чтобы сервис и валидатор читались и правились раздельно.
  */
 import {
   isChapterId,
@@ -264,11 +265,38 @@ function normalizeGeometry(
   return { kind: value.kind as 'polygon' | 'polyline', points };
 }
 
-/** Группа примитива: `grp_` + 10 Crockford; `undefined` — не в группе. */
-function normalizeGroupId(value: unknown): string | undefined {
+/**
+ * Группа примитива или токена: `grp_` + 10 Crockford; `undefined` — не в
+ * группе. `label` различает владельца в сообщении об ошибке.
+ */
+function normalizeGroupId(
+  value: unknown,
+  label: 'primitive' | 'token',
+): string | undefined {
   if (value === undefined) return undefined;
-  if (!isSceneGroupId(value)) invalid('primitive.groupId is invalid');
+  if (!isSceneGroupId(value)) invalid(`${label}.groupId is invalid`);
   return value;
+}
+
+/**
+ * Группы однородны: `groupId` не может одновременно встречаться у примитивов
+ * и у токенов. Проверяется по итоговому составу сцены (и по PATCH, когда в
+ * нём пришли оба списка), а не по отдельному реестру: состав группы и так
+ * выводится из участников.
+ */
+function assertHomogeneousGroups(
+  primitives: readonly ScenePrimitive[],
+  tokens: readonly SceneToken[],
+): void {
+  const primitiveGroups = new Set<string>();
+  for (const primitive of primitives) {
+    if (primitive.groupId !== undefined) primitiveGroups.add(primitive.groupId);
+  }
+  for (const token of tokens) {
+    if (token.groupId !== undefined && primitiveGroups.has(token.groupId)) {
+      invalid('groupId cannot be shared by primitives and tokens');
+    }
+  }
 }
 
 /**
@@ -303,7 +331,7 @@ function normalizePrimitive(
   if (!isRecord(value)) invalid('primitive must be an object');
   if (!isScenePrimitiveId(value.id)) invalid('primitive id is invalid');
   const opacity = normalizeOpacity(value.opacity);
-  const groupId = normalizeGroupId(value.groupId);
+  const groupId = normalizeGroupId(value.groupId, 'primitive');
   // Матрица общая для фигур и меток: identity опускается, остальное
   // округляется и проверяется строго (в том числе при lenientGeometry).
   const matrix = normalizeSceneMatrix(value.matrix);
@@ -408,9 +436,7 @@ function normalizeToken(
 ): SceneToken {
   if (!isRecord(value)) invalid('token must be an object');
   if (!isSceneTokenId(value.id)) invalid('token id is invalid');
-  if (value.groupId !== undefined) {
-    invalid('groupId is not allowed for tokens');
-  }
+  const groupId = normalizeGroupId(value.groupId, 'token');
   if (value.matrix !== undefined) {
     invalid('matrix is not allowed for tokens');
   }
@@ -475,14 +501,16 @@ function normalizeToken(
     // HP на экране по умолчанию видно у PC и скрыто у NPC/врагов.
     showHp: value.showHp === undefined ? kind === 'pc' : value.showHp === true,
     ...(opacity === undefined ? {} : { opacity }),
+    ...(groupId === undefined ? {} : { groupId }),
     ...(manualVitals === undefined ? {} : { manualVitals }),
   };
 }
 
 /**
- * Строгий разбор одной сцены. Принимает только текущую схему v9: v8/v7/v6/v5
- * и прочие версии — ошибка версии (старые читает лениво `normalizeSceneRecord`
- * из `upgrade.ts`). Всё, что не прошло проверку, бросает `ScenePayloadError`:
+ * Строгий разбор одной сцены. Принимает только текущую схему v10: v9/v8/v7/
+ * v6/v5 и прочие версии — ошибка версии (старые читает лениво
+ * `normalizeSceneRecord` из `upgrade.ts`). Всё, что не прошло проверку,
+ * бросает `ScenePayloadError`:
  * для файла это «не сцена» (карантин), для тела запроса — `400 invalid_payload`.
  * `options.legacy` пропускает неизменённые значения текущей записи,
  * `options.lenientGeometry` — только чтение с диска; матрицу он не ослабляет.
@@ -507,8 +535,8 @@ export function parseSceneValue(
   });
   const grid = normalizeGrid(value.grid);
   const background = normalizeBackground(value.background);
-  // Фактура обязательна в v9: запись без неё неоднозначна, а подстановка
-  // `off` при чтении скрыла бы потерю поля при сохранении.
+  // Фактура обязательна начиная с v9: запись без неё неоднозначна, а
+  // подстановка `off` при чтении скрыла бы потерю поля при сохранении.
   const texture = normalizeTexture(value.texture);
 
   if (!Array.isArray(value.primitives)) {
@@ -545,6 +573,8 @@ export function parseSceneValue(
     tokenIds.add(token.id);
     tokens.push(token);
   }
+  // Группы однородны: один groupId не может быть и у примитивов, и у токенов.
+  assertHomogeneousGroups(primitives, tokens);
   // Дубль связанного PC-листа — ошибка записи/PATCH; старые сцены с ним
   // остаются читаемыми с диска (`strictMembership=false`), пока их не правят.
   if (strictMembership) assertUniqueLinkedPcTokens(tokens);
@@ -577,7 +607,7 @@ export function parseSceneValue(
     invalid('scene chapterId and locationId are mutually exclusive');
   }
   if (value.folder !== undefined) {
-    invalid('folder is not supported in scene v9');
+    invalid('folder is not supported in scene v10');
   }
   // Матрица — свойство геометрии примитива, а не сцены: токены, порталы и
   // сама сцена не трансформируются, поэтому поле здесь явная ошибка, а не
@@ -621,8 +651,8 @@ export function parseScenePatch(
   options: SceneParseOptions = {},
 ): ScenePatch {
   const ctx = geometryContext({ legacy: options.legacy });
-  // PATCH работает в схеме v9: тело без `v` — норма, но явная другая версия
-  // (в том числе v8) не должна молча притворяться текущей.
+  // PATCH работает в схеме v10: тело без `v` — норма, но явная другая версия
+  // (в том числе v9) не должна молча притворяться текущей.
   if (input.v !== undefined && input.v !== SCENE_SCHEMA_VERSION) {
     invalid('scene version is not supported');
   }
@@ -655,6 +685,11 @@ export function parseScenePatch(
   }
   if (input.tokens !== undefined) {
     patch.tokens = parseTokens(input.tokens, patch.grid ?? grid, ctx);
+  }
+  // Когда PATCH несёт оба списка, смешение групп видно уже здесь; если
+  // пришёл только один — его поймает итоговый разбор объединённой сцены.
+  if (patch.primitives !== undefined && patch.tokens !== undefined) {
+    assertHomogeneousGroups(patch.primitives, patch.tokens);
   }
   if (input.portals !== undefined) {
     // Пустой массив — явная очистка порталов, а не «поле не передано».

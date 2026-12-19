@@ -239,23 +239,48 @@ export function toggleTokenInSelection(
 }
 
 /**
- * Габариты для сдвига: у меток ограничиваем только точку, как и в
- * `movePrimitivesInGrid`; текст метки может выходить за карту. Для матричных
- * фигур это мировые move bounds (`primitiveMoveBounds`), поэтому сдвиг
- * `(e, f)` ограничен холстом в мировых координатах.
+ * Допустимый сдвиг выделения по каждой оси: пересечение допустимых сдвигов
+ * всех участников. Для примитивов это `primitiveMoveBounds` (у метки — только
+ * точка, у матричных фигур — мировые границы), для токенов — их клетки.
+ * Сдвиг один на всех, поэтому пересечение гарантирует, что ни один участник
+ * не упрётся в край раньше остальных и формация не «сплющится»: при
+ * невозможном сдвиге диапазон пуст и сцена не меняется.
  */
-function movementBounds(
+function allowedShift(
   scene: SceneRecord,
   selection: SceneSelection,
-): SelectionRect | null {
-  return unionSelectionRects(
-    selectionRects(scene, selection, primitiveMoveBounds),
-  );
+): { dx: [number, number]; dy: [number, number] } | null {
+  let any = false;
+  let minDx = Number.NEGATIVE_INFINITY;
+  let maxDx = Number.POSITIVE_INFINITY;
+  let minDy = Number.NEGATIVE_INFINITY;
+  let maxDy = Number.POSITIVE_INFINITY;
+  const primitiveIds = new Set(primitiveIdsOf(selection));
+  const tokenIds = new Set(tokenIdsOf(selection));
+  for (const primitive of scene.primitives) {
+    if (!primitiveIds.has(primitive.id)) continue;
+    const bounds = primitiveMoveBounds(primitive);
+    any = true;
+    minDx = Math.max(minDx, -bounds.x);
+    maxDx = Math.min(maxDx, scene.grid.cols - (bounds.x + bounds.w));
+    minDy = Math.max(minDy, -bounds.y);
+    maxDy = Math.min(maxDy, scene.grid.rows - (bounds.y + bounds.h));
+  }
+  for (const token of scene.tokens) {
+    if (!tokenIds.has(token.id)) continue;
+    any = true;
+    minDx = Math.max(minDx, -token.x);
+    maxDx = Math.min(maxDx, scene.grid.cols - (token.x + token.size));
+    minDy = Math.max(minDy, -token.y);
+    maxDy = Math.min(maxDy, scene.grid.rows - (token.y + token.size));
+  }
+  return any ? { dx: [minDx, maxDx], dy: [minDy, maxDy] } : null;
 }
 
 /**
- * Сдвинуть всё выделение на сетку. Общий клэмп по габаритам группы: ни одна
- * фигура/токен не уезжает за границу сцены.
+ * Сдвинуть всё выделение на сетку одним шагом 0.5. Общий клэмп — пересечение
+ * допустимых сдвигов всех участников (см. `allowedShift`): токен-группа и
+ * смешанный набор двигаются целиком, без индивидуального поджатия у края.
  */
 export function translateSelectionInGrid(
   scene: SceneRecord,
@@ -266,18 +291,10 @@ export function translateSelectionInGrid(
   if (tokenIdsOf(selection).length === 0) {
     return movePrimitivesInGrid(scene, primitiveIdsOf(selection), dx, dy);
   }
-  const bounds = movementBounds(scene, selection);
-  if (!bounds) return scene;
-  const limitedDx = snapShiftIntoRange(
-    dx,
-    -bounds.x,
-    scene.grid.cols - (bounds.x + bounds.w),
-  );
-  const limitedDy = snapShiftIntoRange(
-    dy,
-    -bounds.y,
-    scene.grid.rows - (bounds.y + bounds.h),
-  );
+  const shift = allowedShift(scene, selection);
+  if (!shift) return scene;
+  const limitedDx = snapShiftIntoRange(dx, shift.dx[0], shift.dx[1]);
+  const limitedDy = snapShiftIntoRange(dy, shift.dy[0], shift.dy[1]);
   if (limitedDx === 0 && limitedDy === 0) return scene;
   const primitiveIds = new Set(primitiveIdsOf(selection));
   const tokenIds = new Set(tokenIdsOf(selection));
@@ -290,11 +307,7 @@ export function translateSelectionInGrid(
     ),
     tokens: scene.tokens.map((token) =>
       tokenIds.has(token.id)
-        ? {
-            ...token,
-            x: clamp(token.x + limitedDx, 0, scene.grid.cols - token.size),
-            y: clamp(token.y + limitedDy, 0, scene.grid.rows - token.size),
-          }
+        ? { ...token, x: token.x + limitedDx, y: token.y + limitedDy }
         : token,
     ),
   };

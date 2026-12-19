@@ -1,8 +1,4 @@
-import {
-  newSceneGroupId,
-  newScenePrimitiveId,
-  newSceneTokenId,
-} from '@/lib/storage/shared';
+import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import { countScenePoints, SCENE_LIMITS } from './limits';
 import {
@@ -16,6 +12,7 @@ import {
   type SceneTexture,
   type SceneToken,
 } from './model';
+import { remapCopiedGroupIds } from './ops/group-membership';
 import { parseSceneValue, ScenePayloadError } from './validation';
 
 /**
@@ -30,7 +27,8 @@ import { parseSceneValue, ScenePayloadError } from './validation';
  * Правила (решение владельца D83):
  *  - имя — `{name} (copy)`, обрезается до лимита 80 символов;
  *  - примитивы, токены и записи инициативы получают новые id; плоские группы
- *    пересобираются с новыми `grp_…` (одиночные группы не создаются);
+ *    примитивов и токенов пересобираются с новыми `grp_…` (одиночные группы
+ *    не создаются; смешение типов не возникает — у каждого вида свой ремап);
  *  - `memberId`/`characterId` сохраняются: дубликат остаётся в той же
  *    таблице, где листы и участники те же; если исходная сцена унаследовала
  *    дубль связанного PC-листа, у второго токена ссылки снимаются (один лист
@@ -91,33 +89,15 @@ export function duplicateSceneName(name: string): string {
 function copyPrimitives(
   primitives: readonly ScenePrimitive[],
 ): ScenePrimitive[] {
-  const source = primitives.map(
-    (primitive) =>
-      ({
-        ...structuredClone(primitive),
-        id: newScenePrimitiveId(),
-      }) as ScenePrimitive,
+  return remapCopiedGroupIds(
+    primitives.map(
+      (primitive) =>
+        ({
+          ...structuredClone(primitive),
+          id: newScenePrimitiveId(),
+        }) as ScenePrimitive,
+    ),
   );
-  const counts = new Map<string, number>();
-  for (const primitive of source) {
-    if (primitive.groupId === undefined) continue;
-    counts.set(primitive.groupId, (counts.get(primitive.groupId) ?? 0) + 1);
-  }
-  const groups = new Map<string, string>();
-  return source.map((primitive) => {
-    const groupId = primitive.groupId;
-    if (groupId === undefined) return primitive;
-    if ((counts.get(groupId) ?? 0) < 2) {
-      const { groupId: _dropped, ...rest } = primitive;
-      return rest as ScenePrimitive;
-    }
-    let next = groups.get(groupId);
-    if (next === undefined) {
-      next = newSceneGroupId();
-      groups.set(groupId, next);
-    }
-    return { ...primitive, groupId: next };
-  });
 }
 
 function copyTokens(tokens: readonly SceneToken[]): {
@@ -126,23 +106,25 @@ function copyTokens(tokens: readonly SceneToken[]): {
 } {
   const idMap = new Map<string, string>();
   const linked = new Set<string>();
-  const copies = tokens.map((token) => {
-    const nextId = newSceneTokenId();
-    idMap.set(token.id, nextId);
-    const copy = { ...structuredClone(token), id: nextId };
-    // Тот же стол — ссылки сохраняем; но дубль связанного PC-листа в
-    // исходной сцене (legacy) не должен переехать в копию: один лист — один
-    // связанный PC-токен.
-    if (copy.kind === 'pc' && copy.characterId !== undefined) {
-      if (linked.has(copy.characterId)) {
-        delete copy.memberId;
-        delete copy.characterId;
-      } else {
-        linked.add(copy.characterId);
+  const copies = remapCopiedGroupIds(
+    tokens.map((token) => {
+      const nextId = newSceneTokenId();
+      idMap.set(token.id, nextId);
+      const copy = { ...structuredClone(token), id: nextId };
+      // Тот же стол — ссылки сохраняем; но дубль связанного PC-листа в
+      // исходной сцене (legacy) не должен переехать в копию: один лист — один
+      // связанный PC-токен.
+      if (copy.kind === 'pc' && copy.characterId !== undefined) {
+        if (linked.has(copy.characterId)) {
+          delete copy.memberId;
+          delete copy.characterId;
+        } else {
+          linked.add(copy.characterId);
+        }
       }
-    }
-    return copy;
-  });
+      return copy;
+    }),
+  );
   return { tokens: copies, idMap };
 }
 
@@ -179,7 +161,7 @@ const PROBE_DATE = '2026-01-01T00:00:00.000Z';
 /**
  * Собрать план дубликата. Источник не мутируется. Бросает
  * `SceneDuplicateError`: `limit-*` — источник не в лимитах сцены,
- * `invalid-source` — копия не проходит strict-разбор v9 (например, legacy
+ * `invalid-source` — копия не проходит strict-разбор v10 (например, legacy
  * off-grid геометрия, которую PATCH новой сцены отверг бы).
  */
 export function planSceneDuplicate(scene: SceneRecord): SceneDuplicatePlan {

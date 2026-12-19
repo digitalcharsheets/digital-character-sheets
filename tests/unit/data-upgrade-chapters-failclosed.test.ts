@@ -14,6 +14,7 @@ import {
   makeSceneV6,
   makeSceneV7,
   makeSceneV9,
+  makeSceneV10,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -28,7 +29,7 @@ import {
 } from '@tests/support/data-upgrade-harness';
 
 /**
- * Несогласованное состояние и fail-closed: сцены v4–v9 при столе v1/v2, сцена
+ * Несогласованное состояние и fail-closed: сцены v4–v10 при столе v1/v2, сцена
  * v3 без главы или с неоднозначным именем, лимит глав, лишний `folder` в v4/v5 —
  * ошибка без планирования, записи и `.bak`.
  */
@@ -37,7 +38,7 @@ const { workspace, args, sceneFile, seedParty, seedScene } =
   setupUpgradeHarness();
 
 describe('несогласованное состояние и fail-closed', () => {
-  it('party v1/v2 + сцены v4/v5/v6/v7/v8/v9 — ошибка, ничего не планируется и не пишется', () => {
+  it('party v1/v2 + сцены v4–v10 — ошибка, ничего не планируется и не пишется', () => {
     seedParty(
       makePartyV2({
         id: PARTY_ID,
@@ -80,6 +81,15 @@ describe('несогласованное состояние и fail-closed', () 
       'sc_0000000004',
       TRASH_PARTY_ID,
     );
+    seedScene(
+      makeSceneV10({
+        id: 'sc_0000000005',
+        locationId: undefined,
+        portals: undefined,
+      }),
+      'sc_0000000005',
+      TRASH_PARTY_ID,
+    );
     const before = snapshotTree(workspace.root);
 
     const dry = runUpgradeJson(args('--dry-run'));
@@ -95,7 +105,7 @@ describe('несогласованное состояние и fail-closed', () 
     ]);
     for (const error of dry.json.errors as Array<{ message: string }>) {
       expect(error.message).toContain('несогласованное состояние');
-      expect(error.message).toContain('сцены v4/v5/v6/v7/v8/v9');
+      expect(error.message).toContain('сцены v4/v5/v6/v7/v8/v9/v10');
     }
 
     expectRejectedApply(args('--apply'), workspace.root, before);

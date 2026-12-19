@@ -36,6 +36,7 @@ export * from './ops/transform';
 export * from './ops/path';
 export * from './ops/duplicate';
 export * from './ops/group';
+export * from './ops/token-group';
 export * from './ops/knife';
 export * from './ops/boolean';
 export * from './ops/csg';

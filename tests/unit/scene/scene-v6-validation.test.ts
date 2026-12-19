@@ -29,19 +29,21 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Миграция v6 → v9: v6-путь (`points`/`closed`) становится одним контуром
+ * Миграция v6 → v10: v6-путь (`points`/`closed`) становится одним контуром
  * C-сегментов Catmull-Rom 1/6 без потери формы; остальные примитивы, группы,
  * порталы, токены, инициатива и поля записи сохраняются, `matrix` не
- * появляется, `texture` получает `off`. Строгий разбор v9, ленивое чтение
- * v8/v7 и бюджет — в `scene-v9-validation.test.ts`, `scene-v8-*.test.ts` и
- * `scene-v7-*.test.ts`; здесь подробности формы, групп и границ v6-пути.
+ * появляется, `texture` получает `off`, `token.groupId` в v6 не существует.
+ * Строгий разбор v10, ленивое чтение v9/v8/v7 и бюджет — в
+ * `scene-v9-validation.test.ts`, `scene-v10-token-groups.test.ts`,
+ * `scene-v8-*.test.ts` и `scene-v7-*.test.ts`; здесь подробности формы,
+ * групп и границ v6-пути.
  */
 
 /** Минимальный v7-путь для проверок групп: один открытый L-сегмент. */
 const v7Path = (overrides: Record<string, unknown> = {}) =>
   testPathWith(openContour([line(4, 2)]), overrides);
 
-describe('v6 → v9: конверсия path', () => {
+describe('v6 → v10: конверсия path', () => {
   it('open: n−1 C-сегментов по формуле Catmull-Rom 1/6, width и стиль целы', () => {
     const parsed = normalizeSceneRecord(
       rawV6([
@@ -55,7 +57,7 @@ describe('v6 → v9: конверсия path', () => {
         }),
       ]),
     )!;
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed).not.toHaveProperty('matrix');
     const migrated = parsed.primitives[0] as ScenePathPrimitive;
     expect(migrated).toMatchObject({
@@ -151,7 +153,7 @@ describe('v6 → v9: конверсия path', () => {
     const parsed = normalizeSceneRecord(
       rawV6([rect, ellipse, polygon, polyline, testLabel()]),
     )!;
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.primitives).toMatchObject([
       rect,
       ellipse,
@@ -185,7 +187,7 @@ describe('v6 → v9: конверсия path', () => {
   });
 
   it('upgradeSceneV6 принимает только v6 и идемпотентен', () => {
-    expect(upgradeSceneV6(rawV6())).toMatchObject({ v: 9, texture: 'off' });
+    expect(upgradeSceneV6(rawV6())).toMatchObject({ v: 10, texture: 'off' });
     expect(upgradeSceneV6(makeTestScene())).toBeNull();
     expect(upgradeSceneV6({ ...rawV6(), v: 5 })).toBeNull();
     expect(upgradeSceneV6(null)).toBeNull();
@@ -194,7 +196,7 @@ describe('v6 → v9: конверсия path', () => {
   });
 });
 
-describe('v9: groupId (поле v7)', () => {
+describe('v10: groupId (поле v7)', () => {
   it('принимает группу у формы, v7-пути и метки', () => {
     const parsed = parseSceneValue(
       withPrimitives(
@@ -241,14 +243,24 @@ describe('v9: groupId (поле v7)', () => {
     ).toThrow('primitive.groupId is invalid');
   });
 
-  it('не принимает groupId у токенов — ни в записи, ни в PATCH', () => {
-    const token = testToken({ groupId: GROUP_ID });
-    expect(() => parseSceneValue(withTokens(token), null, true)).toThrow(
-      'groupId is not allowed for tokens',
-    );
-    expect(() =>
-      parseScenePatch({ tokens: [token] }, makeTestScene().grid),
-    ).toThrow('groupId is not allowed for tokens');
+  it('groupId токена: формат проверяется в записи и PATCH, валидный принимается', () => {
+    const valid = testToken({ groupId: GROUP_ID });
+    expect(
+      parseSceneValue(withTokens(valid), null, true).tokens[0].groupId,
+    ).toBe(GROUP_ID);
+    expect(
+      parseScenePatch({ tokens: [valid] }, makeTestScene().grid).tokens?.[0]
+        .groupId,
+    ).toBe(GROUP_ID);
+    for (const groupId of ['grp_bad', GROUP_ID.replace('grp_', ''), 42]) {
+      const token = testToken({ groupId });
+      expect(() => parseSceneValue(withTokens(token), null, true)).toThrow(
+        'token.groupId is invalid',
+      );
+      expect(() =>
+        parseScenePatch({ tokens: [token] }, makeTestScene().grid),
+      ).toThrow('token.groupId is invalid');
+    }
   });
 
   it('принимает groupId в PATCH и сохраняет при ленивом чтении v6', () => {
@@ -277,7 +289,7 @@ describe('v9: groupId (поле v7)', () => {
   });
 });
 
-describe('v6 → v9: сохранность полей сцены', () => {
+describe('v6 → v10: сохранность полей сцены', () => {
   it('порталы, токены, инициатива, родитель, rev, даты и фон целы', () => {
     const portal = testPortal();
     const token = testToken();
@@ -296,7 +308,7 @@ describe('v6 → v9: сохранность полей сцены', () => {
       }),
     );
     expect(parsed).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       id: 'sc_AAAAAAAAAA',
       background: 'paper',
@@ -317,7 +329,7 @@ describe('v6 → v9: сохранность полей сцены', () => {
     });
   });
 
-  it('v6 с off-grid legacy-геометрией читается, но остаётся v9-записью', () => {
+  it('v6 с off-grid legacy-геометрией читается, но остаётся v10-записью', () => {
     const legacy = rawV6([
       {
         id: 'sp_0000000001',
@@ -331,7 +343,7 @@ describe('v6 → v9: сохранность полей сцены', () => {
       },
     ]);
     const parsed = normalizeSceneRecord(legacy)!;
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.primitives[0]).toMatchObject({ x: 1.3 });
   });
 });

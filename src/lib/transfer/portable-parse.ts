@@ -49,7 +49,7 @@ import {
 
 /**
  * ─── LANDMARK: PORTABLE PARSE ───────────────────────────────────────────────
- * Разбор и проверка переносимого стола (`dcs-export` 5.7). Вынесено из
+ * Разбор и проверка переносимого стола (`dcs-export` 5.8). Вынесено из
  * `portable-table.ts`: там осталась форма и сборка, здесь — allowlist-чтение
  * файла, сцены и сборка канонического результата. Чтение полей — в
  * `portable-parse-fields.ts`, главы/локации/расстановка — в
@@ -71,19 +71,21 @@ import {
  * и bbox больше предела 480 — ошибка `invalid_table`, а не тихая потеря.
  *
  * Содержимое сцены (примитивы, токены, инициатива) переносится как есть:
- * `arc`, `path`-контуры L/C/A, `fillRule`, `groupId`, аффинная `matrix` и
- * `texture` schema v9 не теряются. `matrix` проходит здесь без изменений (её
- * проверяет строгий PATCH при импорте), в т.ч. при экспорте 5.7. Для 5.7 это
- * v9-содержимое, для 5.6 — v8, 5.5 — v7, 5.4 — v6, 5.0–5.3 — v5; импорт
- * поднимает старые сцены до v9 (`import-layout.ts`). `texture` обязательна в
- * 5.7 (без неё или с чужим значением — ошибка `invalid_table`); в 5.0–5.6
- * поля не было, и сцена получает `off` (даже если в файле встретилось чужое
- * значение: старые данные фактуры не знали). Здесь проверяется форма и ссылки;
- * непересечение, общую сетку/фон и ограничения сервиса окончательно проверяет
- * `createPartyScene`/`placeScene` при импорте (и `validateSceneLayout` при
- * экспорте). Поэтому файл с пересечением или чужой сеткой не отвергается
- * целиком: импорт создаёт сцену и сообщает, что не смог разместить её в
- * локации.
+ * `arc`, `path`-контуры L/C/A, `fillRule`, `groupId` примитивов и токенов,
+ * аффинная `matrix` и `texture` schema v10 не теряются. `matrix` проходит
+ * здесь без изменений (её проверяет строгий PATCH при импорте), в т.ч. при
+ * экспорте 5.8. Для 5.8 это v10-содержимое, для 5.7 — v9, 5.6 — v8, 5.5 —
+ * v7, 5.4 — v6, 5.0–5.3 — v5; импорт поднимает старые сцены до v10
+ * (`import-layout.ts`). `texture` обязательна с 5.7 (без неё или с чужим
+ * значением — ошибка `invalid_table`); в 5.0–5.6 поля не было, и сцена
+ * получает `off` (даже если в файле встретилось чужое значение: старые данные
+ * фактуры не знали). `groupId` токена допустим только с 5.8: в 5.0–5.7
+ * группы токенов не существовало, поэтому запись с ним — ошибка формата, а не
+ * тихий пропуск. Здесь проверяется форма и ссылки; непересечение, общую
+ * сетку/фон и ограничения сервиса окончательно проверяет `createPartyScene`/
+ * `placeScene` при импорте (и `validateSceneLayout` при экспорте). Поэтому
+ * файл с пересечением или чужой сеткой не отвергается целиком: импорт
+ * создаёт сцену и сообщает, что не смог разместить её в локации.
  */
 
 const TABLE_KEYS = new Set([
@@ -139,6 +141,19 @@ function isTextureRequiredVersion(version: string): boolean {
   return major > 5 || (major === 5 && minor >= 7);
 }
 
+/**
+ * 5.8+: `groupId` токена — часть формата (schema v10). В 5.0–5.7 токены групп
+ * не имели, поэтому запись с ним — ошибка формата; нераспознанная версия
+ * трактуется как текущая (fail-closed).
+ */
+function isTokenGroupVersion(version: string): boolean {
+  const [majorPart, minorPart] = version.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return true;
+  return major > 5 || (major === 5 && minor >= 8);
+}
+
 /** Координата портала: число >= 0 с точным шагом 0.5; верхнюю границу сетки сверит сервис. */
 function isPortalCoordinate(value: unknown): value is number {
   return (
@@ -158,7 +173,7 @@ function parseScene(
   raw: unknown,
   label: string,
   errors: string[],
-  options: { requireTexture: boolean },
+  options: { requireTexture: boolean; allowTokenGroups: boolean },
 ): ParsedSceneEntry | null {
   const started = errors.length;
   if (!isRecord(raw)) {
@@ -178,14 +193,14 @@ function parseScene(
   if (typeof raw.background !== 'string') {
     errors.push(`${label}.background: ожидалась строка.`);
   }
-  // 5.7: texture обязательна и строго off|soft|strong. 5.0–5.6: поля не было,
+  // 5.7+: texture обязательна и строго off|soft|strong. 5.0–5.6: поля не было,
   // поэтому сцена получает off (как после миграции v8→v9), а случайное
   // значение из старого файла не подменяет вид сцены.
   let texture: SceneTexture = 'off';
   if (options.requireTexture) {
     if (raw.texture === undefined) {
       errors.push(
-        `${label}.texture: обязательна в формате 5.7 (off | soft | strong).`,
+        `${label}.texture: обязательна начиная с формата 5.7 (off | soft | strong).`,
       );
     } else if (
       typeof raw.texture !== 'string' ||
@@ -283,6 +298,14 @@ function parseScene(
   const tokens = (raw.tokens as unknown[]).flatMap((token) => {
     if (!isRecord(token)) {
       errors.push(`${label}.tokens: элемент не объект.`);
+      return [];
+    }
+    // Группы токенов появились в v10 (portable 5.8): в старом файле это
+    // невалидное поле, а не повод молча потерять или принять его.
+    if (token.groupId !== undefined && !options.allowTokenGroups) {
+      errors.push(
+        `${label}.tokens: groupId токена допустим только с формата 5.8.`,
+      );
       return [];
     }
     // `memberId` не переносим: состав стола в файл не входит.
@@ -395,8 +418,9 @@ function resolveLocationCanvases(
  * потери данных нет — неизвестные поля дают warning, legacy `folder`
  * превращается в главу или (если структура уже есть) даёт `folder_ignored`.
  * `options.formatVersion` отличает 5.3+ (холст локации обязателен) от
- * 5.0–5.2 (легаси-холст по bbox), а 5.7+ (обязательная `texture` сцены) от
- * 5.0–5.6 (сцена получает `off`).
+ * 5.0–5.2 (легаси-холст по bbox), 5.7+ (обязательная `texture` сцены) от
+ * 5.0–5.6 (сцена получает `off`) и 5.8+ (`groupId` токена допустим) от
+ * 5.0–5.7 (группы токенов не существовало — ошибка формата).
  */
 export function parsePortableTable(
   raw: unknown,
@@ -412,6 +436,7 @@ export function parsePortableTable(
   const formatVersion = options.formatVersion ?? EXPORT_FORMAT_VERSION;
   const requireCanvas = !isLegacyCanvasVersion(formatVersion);
   const requireTexture = isTextureRequiredVersion(formatVersion);
+  const allowTokenGroups = isTokenGroupVersion(formatVersion);
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
@@ -550,6 +575,7 @@ export function parsePortableTable(
       raw.scenes.forEach((scene, index) => {
         const parsed = parseScene(scene, `${label}.scenes[${index}]`, errors, {
           requireTexture,
+          allowTokenGroups,
         });
         if (parsed) entries!.push(parsed);
       });

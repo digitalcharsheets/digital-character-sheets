@@ -43,7 +43,7 @@ const harness = setupSceneMigrationHarness();
 const { workspace, args, seedParty, seedScene } = harness;
 
 describe('сцена v8 → v9: texture off и строгая проверка matrix/мира', () => {
-  it('matrix на всех видах фигур и label: 8→9, texture off, rev+1, .bak, matrix как есть', () => {
+  it('matrix на всех видах фигур и label: 8→10, texture off, rev+1, .bak, matrix как есть', () => {
     seedLocatedSceneParty(seedParty);
     const sourceFile = seedScene(
       makeSceneV8({ id: PARTY_SCENE_ID, primitives: ALL_KINDS_WITH_MATRIX }),
@@ -67,8 +67,8 @@ describe('сцена v8 → v9: texture off и строгая проверка m
         change.details.texture,
       ]),
     ).toEqual([
-      [8, 9, 'off'],
-      [8, 9, 'off'],
+      [8, 10, 'off'],
+      [8, 10, 'off'],
     ]);
     expect(snapshotTree(workspace.root)).toEqual(before);
 
@@ -88,7 +88,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
 
     // Strict-парсер v9 хранит не-identity матрицы и опускает identity.
     const parsed = parseSceneValue(source, null, false);
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.texture).toBe('off');
     const byId = new Map(parsed.primitives.map((item) => [item.id, item]));
     expect(byId.get('sp_0000000011')).toMatchObject({
@@ -115,7 +115,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
     ['поворот с шумом 6e-17', [6e-17, 1, -1, 6e-17, 15, 1]],
     ['перенос в холсте', [1, 0, 0, 1, 2, 2]],
   ] as Array<[string, number[]]>)(
-    'валидная граничная matrix (%s) — 8→9 с сохранением matrix',
+    'валидная граничная matrix (%s) — 8→10 с сохранением matrix',
     (_label, matrix) => {
       const file = seedScene(
         matrixScene([rectWith(matrix)]),
@@ -222,7 +222,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
       rectWith([1, 0, 0, 1, 10000, 0]),
     ],
   ] as Array<[string, Record<string, unknown>]>)(
-    'v8→9: мировой образ вне холста (%s) — отказ, без записи и .bak',
+    'v8→10: мировой образ вне холста (%s) — отказ, без записи и .bak',
     (_label, primitive) => {
       expectSceneRefused(
         harness,
@@ -275,7 +275,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
     );
   });
 
-  it('v8 без matrix: 8→9, texture off, rev+1, .bak; второй запуск — no-op', () => {
+  it('v8 без matrix: 8→10, texture off, rev+1, .bak; второй запуск — no-op', () => {
     const file = seedScene(
       makeSceneV8({
         id: BASELINE_SCENE_ID,
@@ -291,7 +291,7 @@ describe('сцена v8 → v9: texture off и строгая проверка m
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
   });
 
-  it('v7 → v9 без matrix: мировые границы не применяются, texture off', () => {
+  it('v7 → v10 без matrix: мировые границы не применяются, texture off', () => {
     const file = seedScene(
       makeSceneV7({
         id: BASELINE_SCENE_ID,

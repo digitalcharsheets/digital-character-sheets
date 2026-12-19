@@ -11,9 +11,10 @@ import { scenePath } from '@tests/support/party-scenes';
 
 /**
  * Версии файла сцены на диске глазами сервиса: `v8` без `texture` читается
- * лениво как `v9 + off` с сохранением matrix/мира, `v8` с `texture` и `v9`
- * без `texture` — ошибка чтения с карантином, `v9` — no-op без перезаписи.
- * Строгий разбор и цепочки апгрейда — в `tests/unit/scene/scene-v9-*`.
+ * лениво как `v10 + off`, `v9` с `texture` — как `v10` без перезаписи;
+ * `v8`/`v9` с `token.groupId` и `v9` без `texture` — ошибка чтения с
+ * карантином; `v10` (включая группы токенов) — no-op без перезаписи.
+ * Строгий разбор и цепочки апгрейда — в `tests/unit/scene/scene-v10-*`.
  */
 
 const t = installLayoutTest();
@@ -35,6 +36,23 @@ const FLAT_FLOOR = {
     { x: 4, y: 3 },
     { x: 0, y: 3 },
   ],
+};
+
+const tokenA = {
+  id: 'tk_0000000001',
+  kind: 'npc',
+  label: 'А',
+  x: 1,
+  y: 1,
+  size: 1,
+  visible: true,
+  showHp: false,
+};
+const tokenB = {
+  ...tokenA,
+  id: 'tk_0000000002',
+  x: 3,
+  label: 'Б',
 };
 
 /** Мировые фигуры v8: повёрнутый rect и сдвинутый rect у края холста 24×16. */
@@ -108,8 +126,8 @@ function sceneQuarantined(): boolean {
     .some((name) => name.startsWith(`${t.party.id}-${SCENE_ID}`));
 }
 
-describe('сцена: версии v8/v9 на диске', () => {
-  it('v8 без texture читается лениво как v9+off, matrix/мир сохраняются, файл не переписывается', async () => {
+describe('сцена: версии v8/v9/v10 на диске', () => {
+  it('v8 без texture читается лениво как v10+off, matrix/мир сохраняются, файл не переписывается', async () => {
     const raw = writeRawFile(
       sceneFile(8, { primitives: V8_PRIMITIVES, rev: 3 }),
     );
@@ -117,7 +135,7 @@ describe('сцена: версии v8/v9 на диске', () => {
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
     expect(scene).toMatchObject({
-      v: 9,
+      v: 10,
       id: SCENE_ID,
       texture: 'off',
       rev: 3,
@@ -153,8 +171,11 @@ describe('сцена: версии v8/v9 на диске', () => {
     expect(fs.existsSync(scenePath(t.party.id, SCENE_ID))).toBe(true);
   });
 
+  const GROUP = 'grp_0000000001';
+  const TOKEN_GROUP = 'grp_0000000009';
+
   for (const texture of ['off', 'soft', 'strong'] as const) {
-    it(`v9 с texture=${texture} читается как есть и не переписывается (no-op)`, async () => {
+    it(`v9 с texture=${texture} читается лениво как v10 и не переписывается`, async () => {
       const value = sceneFile(9, {
         texture,
         primitives: V8_PRIMITIVES,
@@ -165,7 +186,7 @@ describe('сцена: версии v8/v9 на диске', () => {
       const primitives = scene.primitives as Array<Record<string, unknown>>;
 
       expect(scene).toMatchObject({
-        v: 9,
+        v: 10,
         id: SCENE_ID,
         texture,
         rev: 4,
@@ -177,10 +198,71 @@ describe('сцена: версии v8/v9 на диске', () => {
     });
   }
 
-  it('v9 без texture — невалидная запись: 404 и карантин', async () => {
+  it('v9 без texture и v9 с token.groupId — невалидная запись: 404 и карантин', async () => {
     writeRawFile(sceneFile(9, { primitives: [FLAT_FLOOR] }));
-
     expect(await readRawScene()).toEqual({ status: 404 });
     expect(sceneQuarantined()).toBe(true);
+
+    writeRawFile(
+      sceneFile(9, {
+        texture: 'off',
+        tokens: [
+          { ...tokenA, groupId: TOKEN_GROUP },
+          { ...tokenB, groupId: TOKEN_GROUP },
+        ],
+      }),
+    );
+    expect(await readRawScene()).toEqual({ status: 404 });
+  });
+
+  it('v10 с texture, примитивной и токен-группой читается как есть и не переписывается', async () => {
+    const value = sceneFile(10, {
+      texture: 'soft',
+      primitives: [
+        { ...V8_PRIMITIVES[0], groupId: GROUP },
+        { ...V8_PRIMITIVES[1], groupId: GROUP },
+      ],
+      tokens: [
+        { ...tokenA, groupId: TOKEN_GROUP },
+        { ...tokenB, groupId: TOKEN_GROUP },
+      ],
+      rev: 5,
+    });
+    const raw = writeRawFile(value);
+    const scene = (await readRawScene()) as Record<string, unknown>;
+    expect(scene).toMatchObject({
+      v: 10,
+      id: SCENE_ID,
+      texture: 'soft',
+      rev: 5,
+    });
+    const tokens = scene.tokens as Array<Record<string, unknown>>;
+    expect(tokens.map((token) => token.groupId)).toEqual([
+      TOKEN_GROUP,
+      TOKEN_GROUP,
+    ]);
+    expect(
+      (scene.primitives as Array<Record<string, unknown>>).map(
+        (item) => item.groupId,
+      ),
+    ).toEqual([GROUP, GROUP]);
+    expect(fs.readFileSync(scenePath(t.party.id, SCENE_ID), 'utf8')).toBe(raw);
+  });
+
+  it('v10 со смешением groupId у примитива и токена — 404 и карантин', async () => {
+    writeRawFile(
+      sceneFile(10, {
+        texture: 'off',
+        primitives: [
+          { ...V8_PRIMITIVES[0], groupId: GROUP },
+          { ...V8_PRIMITIVES[1], groupId: GROUP },
+        ],
+        tokens: [
+          { ...tokenA, groupId: GROUP },
+          { ...tokenB, groupId: GROUP },
+        ],
+      }),
+    );
+    expect(await readRawScene()).toEqual({ status: 404 });
   });
 });

@@ -34,31 +34,43 @@ import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 import { makeLayoutScene } from '@tests/support/portable-layout-fixtures';
 
 /**
- * Импорт сцен: 5.7 сохраняет v9 (`arc`/`path`/`matrix`/`texture`/порталы),
- * 5.6 (v8) → v9 с off и `matrix`, 5.5 → v9 без `matrix`, 5.4 → v9.
- * 5.0–5.3 — в `tests/unit/transfer/import-scenes-legacy.test.ts`.
+ * Импорт сцен: 5.8 сохраняет v10 (`arc`/`path`/`matrix`/`texture`/порталы и
+ * группы токенов), 5.7 (v9) → v10 тождественно, 5.6 (v8) → v10 с off и
+ * `matrix`, 5.5 → v10 без `matrix`, 5.4 → v10; 5.0–5.3 — в
+ * `tests/unit/transfer/import-scenes-legacy.test.ts`. Импорт 5.7–5.8 и
+ * группы токенов в portable — также в `transfer-portable-v58.test.ts`.
  */
 
 setupImportLayoutEnv();
+
+const TOKEN_GROUP = 'grp_0000000009';
 
 /** Те же v7-примитивы, что в portable-тестах, но path — в отдельной группе B. */
 function curvePrimitives(): ScenePrimitive[] {
   return v7CurveScenePrimitives({ pathGroupId: GROUP_B });
 }
 
+const NPC_BASE = {
+  kind: 'npc' as const,
+  size: 1 as const,
+  visible: true,
+  showHp: false,
+  groupId: TOKEN_GROUP,
+};
+
+/** Токен-группа, отдельная от групп примитивов: состав группы однороден. */
 function curveTokens(): SceneToken[] {
   return [
     {
+      ...NPC_BASE,
       id: 'tk_0000000001',
-      kind: 'npc',
       label: 'Страж',
       x: 8,
       y: 8,
-      size: 1,
-      visible: true,
       showHp: true,
       manualVitals: { current: 5, max: 10 },
     },
+    { ...NPC_BASE, id: 'tk_0000000002', label: 'Второй', x: 10, y: 8 },
   ];
 }
 
@@ -107,8 +119,8 @@ function legacyTable54() {
   });
 }
 
-describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.5 и 5.4', () => {
-  it('5.7 roundtrip: экспорт и импорт сохраняют arc/path L/C/A, fillRule, groupId, texture, порталы', async () => {
+describe('POST /api/import: сцены v10 (portable 5.8), апгрейд 5.6, 5.5 и 5.4', () => {
+  it('5.8 roundtrip: экспорт и импорт сохраняют arc/path L/C/A, fillRule, groupId, texture, порталы и группы токенов', async () => {
     const owner = await registerAs('imp-v7-roundtrip');
     const party = await newParty(owner.uid);
     const { location } = await createChapterLocation(party, owner.uid);
@@ -165,6 +177,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
     expect(json).toContain('"kind":"arc"');
     expect(json).toContain('"fillRule":"evenodd"');
     expect(json).toContain(`"groupId":"${GROUP_A}"`);
+    expect(json).toContain(`"groupId":"${TOKEN_GROUP}"`);
     expect(json).toContain('"type":"A"');
 
     const secondAccount = await registerAs('imp-v7-roundtrip-second');
@@ -173,12 +186,12 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
       table,
     );
     expect(body.warnings).toEqual([{ code: 'copy_on_repeat' }]);
-    expect(SCENE_SCHEMA_VERSION).toBe(9);
+    expect(SCENE_SCHEMA_VERSION).toBe(10);
 
     const { byName } = await importedScenes(imported, secondAccount.uid);
     const scene = byName.get('Кривые')!;
     const target = byName.get('Соседний зал')!;
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.texture).toBe('off');
     expect(scene.visibleToPlayers).toBe(true);
     // Точная геометрия не снапится: значения совпадают с исходными; matrix нет.
@@ -197,7 +210,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
       curvePrimitives(),
     );
   });
-  it('5.4-стол с v6-path импортируется как v9: path → C-контуры, портал и группа целы', async () => {
+  it('5.4-стол с v6-path импортируется как v10: path → C-контуры, портал и группа целы', async () => {
     const owner = await registerAs('imp-v6-upgrade');
     const { body, party: imported } = await importLegacyTable(
       owner.cookie,
@@ -213,7 +226,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
     const { byName } = await importedScenes(imported, owner.uid);
     const scene = byName.get('Зал')!;
     const target = byName.get('Соседний зал')!;
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toHaveLength(2);
     expect(scene.primitives[1]).toMatchObject({
@@ -259,10 +272,10 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
         label: 'Выход',
       },
     ]);
-    expect(parseSceneValue(scene, null, true).v).toBe(9);
+    expect(parseSceneValue(scene, null, true).v).toBe(10);
   });
 
-  it('5.7 roundtrip: matrix и texture переносятся без потерь, локальная геометрия не снапится', async () => {
+  it('5.8 roundtrip: matrix и texture переносятся без потерь, локальная геометрия не снапится', async () => {
     const owner = await registerAs('imp-v8-matrix');
     const party = await newParty(owner.uid);
     const { location } = await createChapterLocation(party, owner.uid);
@@ -301,7 +314,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
 
     const { byName } = await importedScenes(imported, secondAccount.uid);
     const scene = byName.get('Матрицы')!;
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.texture).toBe('strong');
     // Локальная геометрия и матрицы совпадают с исходными (без снапа).
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
@@ -309,7 +322,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
       v8MatrixScenePrimitives(),
     );
   });
-  it('5.5-таблица с v7-сценой поднимается до v9 без matrix', async () => {
+  it('5.5-таблица с v7-сценой поднимается до v10 без matrix', async () => {
     const owner = await registerAs('imp-v7-upgrade');
     const table55 = makeTwoSceneLocationTable({
       systemId: PARTY_TEST_SYSTEM,
@@ -332,11 +345,11 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
     );
     const { byName } = await importedScenes(imported, owner.uid);
     const scene = byName.get('Зал')!;
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toEqual(v7CurveScenePrimitives());
     expect(JSON.stringify(scene)).not.toContain('"matrix"');
-    expect(parseSceneValue(scene, null, true).v).toBe(9);
+    expect(parseSceneValue(scene, null, true).v).toBe(10);
     expect(scene.portals).toHaveLength(1);
   });
 
@@ -379,7 +392,7 @@ describe('POST /api/import: сцены v9 (portable 5.7), апгрейд 5.6, 5.
     const { byName } = await importedScenes(imported, owner.uid);
     const broken = byName.get('Смещённая');
     if (broken) {
-      expect(broken.v).toBe(9);
+      expect(broken.v).toBe(10);
       expect(broken.texture).toBe('off');
       expect(broken.primitives).toEqual([]);
     }

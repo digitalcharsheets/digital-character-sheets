@@ -54,7 +54,7 @@ const role = (name: SceneShapePrimitive['role']) =>
 describe('фикстура «Sunken arena»: схема, лимиты и PATCH', () => {
   it('проходит строгий parseSceneValue и укладывается в лимиты', () => {
     expect(parsed).toMatchObject({
-      v: 9,
+      v: 10,
       id: ARENA_SCENE_ID,
       name: ARENA_SCENE_NAME,
       background: 'stone-dark',

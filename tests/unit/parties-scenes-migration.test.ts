@@ -14,10 +14,11 @@ import { removeDir, useTempDataDir } from '@tests/support';
 import { newSceneParty, scenePath } from '@tests/support/party-scenes';
 
 /**
- * Версии файла сцены в рантайме: читается и пишется только текущая схема v9.
- * Файлы v5–v8 лениво поднимаются при чтении (v6-`path` переводится в
- * контуры, v7/v8 получают `texture: 'off'` без новых геометрических полей) и
- * не переписываются; v1–v4 конвертирует только `data:upgrade`, поэтому они
+ * Версии файла сцены в рантайме: читается и пишется только текущая схема v10.
+ * Файлы v5–v9 лениво поднимаются при чтении (v6-`path` переводится в
+ * контуры, v7/v8 получают `texture: 'off'` без новых геометрических полей,
+ * v9 — тождественно; `token.groupId` в старых версиях запрещён) и не
+ * переписываются; v1–v4 конвертирует только `data:upgrade`, поэтому они
  * получают карантин. Более новая схема не трогается и не карантинится.
  *
  * Проверяем через публичный `getPartyScene` с файлом на диске:
@@ -173,12 +174,12 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v5 с плоской геометрией читает и мягко поднимает до v9', async () => {
+  it('сцену v5 с плоской геометрией читает и мягко поднимает до v10', async () => {
     writeSceneFile(sceneFile(5, [FLAT_FLOOR]));
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene).toMatchObject({ v: 9, texture: 'off' });
+    expect(scene).toMatchObject({ v: 10, texture: 'off' });
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -217,7 +218,7 @@ describe('версии сцены в рантайме', () => {
 
     const scene = (await readScene()) as Record<string, unknown>;
     expect(scene).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'off',
       locationId: 'loc_0123456789',
     });
@@ -248,7 +249,7 @@ describe('версии сцены в рантайме', () => {
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene).toMatchObject({ v: 9, texture: 'off' });
+    expect(scene).toMatchObject({ v: 10, texture: 'off' });
     expect(primitives[0]).toMatchObject({ kind: 'polygon' });
 
     const open = primitives[1];
@@ -328,29 +329,29 @@ describe('версии сцены в рантайме', () => {
     expectSceneQuarantined();
   });
 
-  it('сцену v7 читает лениво до v9 и не переписывает', async () => {
+  it('сцену v7 читает лениво до v10 и не переписывает', async () => {
     const value = sceneFile(7, [FLAT_FLOOR]);
     const raw = writeSceneFile(value);
     const scene = (await readScene()) as Record<string, unknown>;
 
-    expect(scene).toMatchObject({ v: 9, id: SCENE_ID, texture: 'off' });
+    expect(scene).toMatchObject({ v: 10, id: SCENE_ID, texture: 'off' });
     // Ленивый подъём не добавляет matrix и не трогает файл на диске.
     expect(scene.primitives).toEqual([FLAT_FLOOR]);
     expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
   });
 
-  it('сцену v8 читает лениво до v9 с texture off и не переписывает', async () => {
+  it('сцену v8 читает лениво до v10 с texture off и не переписывает', async () => {
     const value = sceneFile(8, [FLAT_FLOOR]);
     const raw = writeSceneFile(value);
     const scene = (await readScene()) as Record<string, unknown>;
 
-    expect(scene).toMatchObject({ v: 9, id: SCENE_ID, texture: 'off' });
+    expect(scene).toMatchObject({ v: 10, id: SCENE_ID, texture: 'off' });
     expect(scene.primitives).toEqual([FLAT_FLOOR]);
     expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
   });
 
-  it('более новую схему (v10) не переписывает и не карантинит', async () => {
-    const value = sceneFile(10, []);
+  it('более новую схему (v11) не переписывает и не карантинит', async () => {
+    const value = sceneFile(11, []);
     const raw = writeSceneFile(value);
 
     expect(await readScene()).toEqual({ status: 404 });

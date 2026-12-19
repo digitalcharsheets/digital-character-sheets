@@ -25,10 +25,11 @@ import {
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
- * Строгий разбор v9: `texture` обязателен и принимает только `off`/`soft`/
+ * Строгий разбор v10: `texture` обязателен и принимает только `off`/`soft`/
  * `strong`, `matrix`/мир валидируются по прежним правилам, PATCH принимает
- * `texture` и `v: 9`, а v8 в записи и PATCH отвергается как старая версия.
- * Ленивое чтение v8→v9 и старых версий — в `scene-v9-migration.test.ts`.
+ * `texture` и `v: 10`, а v9/v8 в записи и PATCH отвергаются как старые
+ * версии. Группы токенов — в `scene-v10-token-groups.test.ts`, ленивое чтение
+ * v9→v10 и старых версий — в `scene-v9-migration.test.ts`.
  */
 
 const GRID = makeTestScene().grid;
@@ -75,9 +76,9 @@ function payloadError(parse: () => unknown): PartySceneError {
   throw new Error('ожидалась ошибка PartySceneError');
 }
 
-describe('strict v9: версия, дефолты и normalizeTexture', () => {
-  it('текущая схема v9, дефолты и миграционная фактура — off', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(9);
+describe('strict v10: версия, дефолты и normalizeTexture', () => {
+  it('текущая схема v10, дефолты и миграционная фактура — off', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(10);
     expect(DEFAULT_TEXTURE).toBe('off');
     expect(MIGRATED_TEXTURE).toBe('off');
   });
@@ -94,11 +95,11 @@ describe('strict v9: версия, дефолты и normalizeTexture', () => {
   });
 });
 
-describe('strict v9: texture в записи', () => {
+describe('strict v10: texture в записи', () => {
   it('принимает все три значения, сохраняет и перечитывает без изменений', () => {
     for (const texture of TEXTURES) {
       const parsed = parseSceneValue(makeTestScene({ texture }), null, true);
-      expect(parsed).toMatchObject({ v: 9, texture });
+      expect(parsed).toMatchObject({ v: 10, texture });
       const reread = parseSceneValue(
         JSON.parse(JSON.stringify(parsed)),
         null,
@@ -108,7 +109,7 @@ describe('strict v9: texture в записи', () => {
     }
   });
 
-  it('без texture запись v9 невалидна: 400 invalid_payload', () => {
+  it('без texture запись v10 невалидна: 400 invalid_payload', () => {
     expect(() => parseSceneValue(withoutTexture(), null, true)).toThrow(
       'texture is not supported',
     );
@@ -145,7 +146,7 @@ describe('strict v9: texture в записи', () => {
       true,
     );
     expect(parsed).toMatchObject({
-      v: 9,
+      v: 10,
       texture: 'strong',
       background: 'paper',
       visibleToPlayers: true,
@@ -154,8 +155,8 @@ describe('strict v9: texture в записи', () => {
   });
 });
 
-describe('strict v9: matrix и мировые границы', () => {
-  it('валидная matrix у фигуры и метки сохраняется в записи v9', () => {
+describe('strict v10: matrix и мировые границы', () => {
+  it('валидная matrix у фигуры и метки сохраняется в записи v10', () => {
     const parsed = parseSceneValue(
       withPrimitives(
         {
@@ -174,7 +175,7 @@ describe('strict v9: matrix и мировые границы', () => {
       null,
       true,
     );
-    expect(parsed.v).toBe(9);
+    expect(parsed.v).toBe(10);
     expect(parsed.texture).toBe('off');
     for (const primitive of parsed.primitives) {
       expect(primitive.matrix).toEqual(ROTATE_90);
@@ -229,12 +230,12 @@ describe('strict v9: matrix и мировые границы', () => {
   });
 });
 
-describe('strict v9: PATCH', () => {
-  it('принимает texture с v: 9 и без v, остальные поля не трогает', () => {
+describe('strict v10: PATCH', () => {
+  it('принимает texture с v: 10 и без v, остальные поля не трогает', () => {
     expect(parseScenePatch({ texture: 'soft' }, GRID)).toEqual({
       texture: 'soft',
     });
-    expect(parseScenePatch({ v: 9, texture: 'strong' }, GRID)).toEqual({
+    expect(parseScenePatch({ v: 10, texture: 'strong' }, GRID)).toEqual({
       texture: 'strong',
     });
     expect(
@@ -257,8 +258,8 @@ describe('strict v9: PATCH', () => {
     expect(error.reason).toBe('invalid_payload');
   });
 
-  it('PATCH v8 и v10 отклоняются как неподдерживаемая версия', () => {
-    for (const version of [7, 8, 10]) {
+  it('PATCH v7, v8, v9 и v11 отклоняются как неподдерживаемая версия', () => {
+    for (const version of [7, 8, 9, 11]) {
       expect(() =>
         parseScenePatch({ v: version, texture: 'soft' }, GRID),
       ).toThrow('scene version is not supported');
@@ -271,8 +272,8 @@ describe('strict v9: PATCH', () => {
     expect(error.message).toContain('scene version is not supported');
   });
 
-  it('явный v: 8 в записи и v: 10 отвергаются как версия', () => {
-    for (const version of [8, 10]) {
+  it('явный v: 8, v: 9 и v: 11 отвергаются как версия', () => {
+    for (const version of [8, 9, 11]) {
       expect(() =>
         parseSceneValue({ ...makeTestScene(), v: version }, null, true),
       ).toThrow('scene version is not supported');

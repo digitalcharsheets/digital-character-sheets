@@ -84,7 +84,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
     expect(dry.json.changes[1]).toMatchObject({
       kind: 'scene',
       fromVersion: 5,
-      toVersion: 9,
+      toVersion: 10,
     });
 
     const applied = runUpgradeJson(args('--apply'));
@@ -100,7 +100,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
       scenes: [{ sceneId: SECOND_SCENE_ID, x: 0, y: 0 }],
     });
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(9);
+    expect(scene.v).toBe(10);
     expect(scene.rev).toBe(sceneBefore.rev + 1);
     expect(scene.locationId).toBe(LOCATION_ID);
     expect(scene.chapterId).toBeUndefined();
@@ -178,9 +178,9 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     expect(
       changes.slice(1).map((change) => [change.fromVersion, change.toVersion]),
     ).toEqual([
-      [5, 9],
-      [4, 9],
-      [6, 9],
+      [5, 10],
+      [4, 10],
+      [6, 10],
     ]);
     const pathChange = changes.find((change) =>
       change.path.endsWith(`${BASELINE_SCENE_ID}.json`),
@@ -208,7 +208,7 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     });
 
     const source = readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID));
-    expect(source.v).toBe(9);
+    expect(source.v).toBe(10);
     expect(source.locationId).toBe(LOCATION_ID);
     expect(source.portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
@@ -217,14 +217,14 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     const second = readJsonFile<Record<string, any>>(
       sceneFile(SECOND_SCENE_ID),
     );
-    expect(second.v).toBe(9);
+    expect(second.v).toBe(10);
     expect(second.locationId).toBe(LOCATION_ID);
     expect(second.portals).toBeUndefined();
 
     const third = readJsonFile<Record<string, any>>(
       sceneFile(BASELINE_SCENE_ID),
     );
-    expect(third.v).toBe(9);
+    expect(third.v).toBe(10);
     expect(third.locationId).toBe(LOCATION_ID);
     expect(third.primitives[0]).toMatchObject({
       kind: 'path',

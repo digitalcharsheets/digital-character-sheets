@@ -71,7 +71,7 @@ function collectSceneTexts(scene: SceneRecord): string[] {
 describe('фикстура «Texture showcase»: схема, лимиты и PATCH', () => {
   it('проходит строгий parseSceneValue и укладывается в лимиты', () => {
     expect(parsed).toMatchObject({
-      v: 9,
+      v: 10,
       id: TEXTURE_SHOWCASE_ID,
       name: TEXTURE_SCENE_NAME,
       background: 'paper',
@@ -162,7 +162,7 @@ describe('фикстура «Texture showcase»: схема, лимиты и PAT
 
   it('соседняя сцена минимальна: пол, вода, метка, без токенов и порталов', () => {
     expect(neighbor).toMatchObject({
-      v: 9,
+      v: 10,
       id: TEXTURE_NEIGHBOR_ID,
       name: TEXTURE_NEIGHBOR_NAME,
       background: 'paper',

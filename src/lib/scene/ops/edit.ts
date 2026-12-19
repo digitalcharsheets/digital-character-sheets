@@ -34,7 +34,10 @@ import {
   type PlaneBounds,
 } from './curve-edit';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
-import { pruneSingletonGroups } from './group-membership';
+import {
+  pruneSingletonGroups,
+  pruneSingletonTokenGroups,
+} from './group-membership';
 import { polygonContainsPoint, polylineContainsPoint } from './hit-test';
 import { labelStyle, type LabelStyleOptions } from './label-style';
 
@@ -968,6 +971,7 @@ export function updateToken(
       // владелец иначе остался бы в токене и PATCH упал бы с 400.
       if (next.kind !== 'pc') delete next.memberId;
       if (next.characterId === undefined) delete next.characterId;
+      if (next.groupId === undefined) delete next.groupId;
       if (next.manualVitals === undefined) delete next.manualVitals;
       if (next.opacity !== undefined) {
         const raw = Number.isFinite(next.opacity)
@@ -995,6 +999,8 @@ export function updateToken(
  * невалидной при следующем сохранении (`initiative entry references an
  * unknown token`), и PATCH отвечает 400. Поэтому записи инициативы и
  * `turnTokenId` очищаются здесь же; сам трекер (enabled/round) сохраняем.
+ * Группа, от которой остался один токен, теряет `groupId`
+ * (`pruneSingletonTokenGroups`): невидимого одиночного остатка быть не должно.
  */
 export function removeTokens(
   scene: SceneRecord,
@@ -1002,20 +1008,24 @@ export function removeTokens(
 ): SceneRecord {
   const removed = new Set(ids);
   const tokens = scene.tokens.filter((token) => !removed.has(token.id));
-  if (!scene.initiative) return { ...scene, tokens };
-  const entries = scene.initiative.entries.filter(
-    (entry) => !removed.has(entry.tokenId),
-  );
-  const turnTokenId =
-    scene.initiative.turnTokenId !== null &&
-    removed.has(scene.initiative.turnTokenId)
-      ? null
-      : scene.initiative.turnTokenId;
-  return {
-    ...scene,
-    tokens,
-    initiative: { ...scene.initiative, entries, turnTokenId },
-  };
+  const next: SceneRecord = !scene.initiative
+    ? { ...scene, tokens }
+    : {
+        ...scene,
+        tokens,
+        initiative: {
+          ...scene.initiative,
+          entries: scene.initiative.entries.filter(
+            (entry) => !removed.has(entry.tokenId),
+          ),
+          turnTokenId:
+            scene.initiative.turnTokenId !== null &&
+            removed.has(scene.initiative.turnTokenId)
+              ? null
+              : scene.initiative.turnTokenId,
+        },
+      };
+  return pruneSingletonTokenGroups(next);
 }
 
 export function removeToken(scene: SceneRecord, id: string): SceneRecord {

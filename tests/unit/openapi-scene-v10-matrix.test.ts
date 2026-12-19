@@ -12,11 +12,11 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.14.0: Ajv-проверка v9-сцены с `matrix` на всех видах фигур и
+ * OpenAPI 1.15.0: Ajv-проверка v10-сцены с `matrix` на всех видах фигур и
  * метке, невалидных матриц, запрета `matrix` на токенах/порталах/сцене и
  * сохранённых ограничений v7-геометрии. Форма схем (`SceneMatrix`,
- * `matrix` во всех вариантах), `texture` и версии — в
- * `openapi-scene-v9.test.ts`.
+ * `matrix` во всех вариантах), `texture`, группы токенов и версии — в
+ * `openapi-scene-v10.test.ts`.
  */
 
 /** Все виды фигур и label с матрицами: поворот, масштаб, skew, отражение. */
@@ -91,8 +91,8 @@ function matrixPrimitives(): Array<Record<string, unknown>> {
   ];
 }
 
-describe('OpenAPI 1.14.0: v9-сцена проходит Ajv с matrix', () => {
-  it('валидная v9-сцена с texture и matrix на всех видах фигур и label', () => {
+describe('OpenAPI 1.15.0: v10-сцена проходит Ajv с matrix', () => {
+  it('валидная v10-сцена с texture и matrix на всех видах фигур и label', () => {
     const validate = getValidator('SceneView');
     const valid = scene({ texture: 'strong', primitives: matrixPrimitives() });
     expect(validate(valid), JSON.stringify(validate.errors)).toBe(true);
@@ -188,28 +188,29 @@ describe('OpenAPI 1.14.0: v9-сцена проходит Ajv с matrix', () => {
     expect(validate(scene({ matrix: ROTATION }))).toBe(false);
   });
 
-  it('v7-геометрия и запреты сохранены: v6 path, groupId у токена, arc/path', () => {
+  it('v7-геометрия и запреты сохранены: v6 path, arc/path; groupId токена — v10', () => {
     const validate = getValidator('SceneView');
     expect(validate(scene({ primitives: [legacyPath] }))).toBe(false);
-    expect(
-      validate(
-        scene({
-          tokens: [
-            {
-              id: 'tk_0000000001',
-              kind: 'npc',
-              label: 'Страж',
-              x: 1,
-              y: 1,
-              size: 1,
-              visible: true,
-              showHp: false,
-              groupId: GROUP_ID,
-            },
-          ],
-        }),
-      ),
-    ).toBe(false);
+    const token = {
+      id: 'tk_0000000001',
+      kind: 'npc',
+      label: 'Страж',
+      x: 1,
+      y: 1,
+      size: 1,
+      visible: true,
+      showHp: false,
+    };
+    // v10: groupId токена валиден, но только в формате grp_ + 10 Crockford.
+    expect(validate(scene({ tokens: [{ ...token, groupId: GROUP_ID }] }))).toBe(
+      true,
+    );
+    for (const groupId of ['grp_bad', GROUP_ID.replace('grp_', ''), 42, null]) {
+      expect(
+        validate(scene({ tokens: [{ ...token, groupId }] })),
+        String(groupId),
+      ).toBe(false);
+    }
     for (const bad of [
       pathPrimitive({ fillRule: 'nonzero' }),
       pathPrimitive({ contours: [] }),

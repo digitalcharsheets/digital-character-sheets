@@ -14,6 +14,7 @@ import {
   makeSceneV7,
   makeSceneV8,
   makeSceneV9,
+  makeSceneV10,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -31,7 +32,7 @@ import {
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
- * Сцены: ошибки версий (ниже/выше/без версии; v10+ — новее цели 9), `folder` в
+ * Сцены: ошибки версий (ниже/выше/без версии; v11+ — новее цели 10), `folder` в
  * v4/v6/v7/v8/v9, порталы в v4 и невалидные порталы v5/v6/v7 (форма, координаты,
  * подпись, цель, локация, кросс-файловая целостность), невалидные родители,
  * родитель в v3, битая структура v2/v3/v6/v7, нечитаемый JSON — ошибка без
@@ -55,15 +56,15 @@ describe('версии и структура сцены', () => {
     expect(run.json.errors[0].message).toContain('ниже входной');
   });
 
-  it('v10/v11 — ошибка «новее поддерживаемой 9», файл не перезаписывается', () => {
-    for (const version of [10, 11]) {
+  it('v11/v12 — ошибка «новее поддерживаемой 10», файл не перезаписывается', () => {
+    for (const version of [11, 12]) {
       const file = seedScene(
-        { ...makeSceneV9(), v: version },
+        { ...makeSceneV10(), v: version },
         BASELINE_SCENE_ID,
       );
       const applied = expectSceneApplyRejected(
         harness,
-        'новее поддерживаемой 9',
+        'новее поддерживаемой 10',
         `parties/${PARTY_ID}/scenes/${BASELINE_SCENE_ID}.json`,
       );
       expect(readJsonFile(file).v).toBe(version);

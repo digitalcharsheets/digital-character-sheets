@@ -4,17 +4,20 @@ import {
   arcPrimitive,
   byKind,
   getValidator,
+  GROUP_ID,
   pathPrimitive,
+  ROTATION,
   scene,
   schemas,
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.14.0, уточнение без смены версии API: `manualVitals` токена
- * (`SceneTokenManualVitals`), применимость `holes` (только polygon) и
- * `width` (только polyline у базовых фигур), минимум 3 точки у полигона.
- * Схема фиксирует форму и диапазоны; `current <= max` проверяет сервер
- * (`tests/unit/parties-scenes.test.ts`).
+ * OpenAPI 1.15.0: `manualVitals` токена (`SceneTokenManualVitals`),
+ * `groupId` токена (v10, плоские однородные группы), применимость `holes`
+ * (только polygon) и `width` (только polyline у базовых фигур), минимум 3
+ * точки у полигона. Схема фиксирует форму и диапазоны; `current <= max` и
+ * однородность групп проверяет сервер (`tests/unit/parties-scenes.test.ts`,
+ * `tests/unit/scene/scene-v10-validation.test.ts`).
  */
 
 const token = {
@@ -113,6 +116,61 @@ describe('OpenAPI: manualVitals токена', () => {
     // Межполевое `current <= max` JSON Schema не выражает: его ловит сервер
     // (`parties-scenes.test.ts`: 400 invalid_payload).
     expect(validate(withVitals({ current: 5, max: 3 }))).toBe(true);
+  });
+});
+
+describe('OpenAPI: groupId токена (v10)', () => {
+  it('SceneGroupId и SceneToken.groupId: плоские однородные группы, не в payload', () => {
+    const groupDescription = String(schemas.SceneGroupId.description);
+    for (const part of ['token', 'flat', 'homogeneous', 'primitives']) {
+      expect(groupDescription, part.toLowerCase()).toContain(part);
+    }
+    expect(schemas.SceneToken.properties.groupId).toEqual({
+      $ref: '#/components/schemas/SceneGroupId',
+    });
+    expect(schemas.SceneToken.required).not.toContain('groupId');
+    const tokenDescription = String(schemas.SceneToken.description);
+    for (const part of ['groupId', 'flat', 'per-token', 'payload']) {
+      expect(tokenDescription, part).toContain(part);
+    }
+    const primitiveDescription = String(schemas.ScenePrimitive.description);
+    expect(primitiveDescription).toContain('homogeneous');
+    expect(primitiveDescription).toContain('tokens');
+  });
+
+  it('Ajv: валидный groupId токена и группа; битый формат и matrix — false', () => {
+    const validate = getValidator('SceneView');
+    expect(validate(scene({ tokens: [{ ...token, groupId: GROUP_ID }] }))).toBe(
+      true,
+    );
+    expect(
+      validate(
+        scene({
+          tokens: [
+            { ...token, groupId: GROUP_ID },
+            { ...token, id: 'tk_0000000002', groupId: GROUP_ID },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      validate(scene({ tokens: [{ ...token, groupId: 'grp_bad' }] })),
+    ).toBe(false);
+    expect(
+      validate(
+        scene({ tokens: [{ ...token, groupId: GROUP_ID, matrix: ROTATION }] }),
+      ),
+    ).toBe(false);
+    // Однородность (один groupId у примитивов и токенов) — межэлементное
+    // правило: JSON Schema его не выражает, его ловит strict-валидатор.
+    expect(
+      validate(
+        scene({
+          primitives: [arcPrimitive({ groupId: GROUP_ID })],
+          tokens: [{ ...token, groupId: GROUP_ID }],
+        }),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -18,7 +18,7 @@ import {
  */
 
 const scene = {
-  v: 9,
+  v: 10,
   id: 'sc_TESTSCENE01',
   name: 'Test',
   grid: { cols: 24, rows: 16, unit: 'ft', cellSize: 5 },

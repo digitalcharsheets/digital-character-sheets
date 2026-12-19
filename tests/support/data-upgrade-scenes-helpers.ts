@@ -12,6 +12,7 @@ import {
   makeSceneV7,
   makeSceneV8,
   makeSceneV9,
+  makeSceneV10,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -59,7 +60,7 @@ export function sceneWithV7Primitives(
   };
 }
 
-/** Сцена v8-формы (вход шага 8→9, с `matrix`) без портала и локации. */
+/** Сцена v8-формы (вход шага 8→10, с `matrix`) без портала и локации. */
 export function sceneWithV8Primitives(
   primitives: Array<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -69,13 +70,28 @@ export function sceneWithV8Primitives(
   };
 }
 
-/** Сцена v9-формы (целевая, с `matrix` и `texture`) без портала и локации. */
+/** Сцена v9-формы (вход шага 9→10, с `matrix` и `texture`) без портала и локации. */
 export function sceneWithV9Primitives(
   primitives: Array<Record<string, unknown>>,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
     ...makeSceneV9({ locationId: undefined, portals: undefined, ...overrides }),
+    primitives,
+  };
+}
+
+/** Сцена v10-формы (целевая, с `matrix`, `texture` и группами токенов) без портала и локации. */
+export function sceneWithV10Primitives(
+  primitives: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...makeSceneV10({
+      locationId: undefined,
+      portals: undefined,
+      ...overrides,
+    }),
     primitives,
   };
 }
@@ -123,15 +139,16 @@ export function expectSceneRefused(
 }
 
 /**
- * Шапка мигрированной сцены: `v: 9`, `texture: 'off'` (старые данные фактуры
- * не знали), `rev+1`, свежий `updatedAt`, прежний `createdAt`.
+ * Шапка мигрированной сцены: `v: 10`, `texture: 'off'` (старые данные
+ * фактуры не знали; у v9 текстур была своя и сохраняется), `rev+1`, свежий
+ * `updatedAt`, прежний `createdAt`.
  */
 export function expectSceneMigratedHeader(
   stored: Record<string, any>,
   original: Record<string, any>,
 ): void {
-  expect(stored.v).toBe(9);
-  expect(stored.texture).toBe('off');
+  expect(stored.v).toBe(10);
+  expect(stored.texture).toBe(original.texture ?? 'off');
   expect(stored.rev).toBe(original.rev + 1);
   expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
     Date.parse(original.updatedAt as string),
@@ -146,7 +163,7 @@ export function expectSceneMigratedHeader(
 export function expectLocatedScenesDryRun(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
   expected: ReadonlyArray<{ sceneId: string; fromVersion: number }>,
-  toVersion = 9,
+  toVersion = 10,
 ): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
   const before = snapshotTree(harness.workspace.root);
   const dry = runUpgradeJson(harness.args('--dry-run'));
@@ -309,6 +326,16 @@ export const ALL_KINDS_WITH_MATRIX: Array<Record<string, unknown>> = [
 ];
 
 /**
+ * Общие отказные кейсы `matrix` для входа v9/v10: битая матрица, σ1 > 100 и
+ * `matrix` на самой сцене. Ожидаемое сообщение — подстрока ошибки валидатора.
+ */
+export const BAD_MATRIX_CASES: Array<[string, unknown, string]> = [
+  ['битая matrix', [0, 0, 0, 0, 0, 0], 'вырождена'],
+  ['σ1 > 100', [101, 0, 0, 1, 0, 0], 'вне диапазона масштаба'],
+  ['matrix на сцене', null, 'matrix допустима только у примитивов'],
+];
+
+/**
  * Dry-run миграции пары сцен: exit 2, без ошибок, ровно два изменения и
  * неизменённый снимок. Возвращает отчёт и снимок `before` для сверки.
  */
@@ -324,9 +351,9 @@ export function expectPairScenesDryRun(
 }
 
 /**
- * Apply миграции одной сцены: exit 0 без ошибок, сцена стала v9 с
- * `texture: 'off'`, `rev+1` и свежим `updatedAt`. Возвращает исходник и
- * сохранённую запись для проверок геометрии и `.bak`.
+ * Apply миграции одной сцены: exit 0 без ошибок, сцена стала v10 с
+ * `texture: 'off'` (или прежней текстурой v9), `rev+1` и свежим `updatedAt`.
+ * Возвращает исходник и сохранённую запись для проверок геометрии и `.bak`.
  */
 export function applySceneUpgrade(
   harness: Pick<UpgradeTestHarness, 'args'>,

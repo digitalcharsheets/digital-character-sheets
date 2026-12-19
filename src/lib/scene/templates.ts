@@ -1,8 +1,4 @@
-import {
-  newSceneGroupId,
-  newScenePrimitiveId,
-  newSceneTokenId,
-} from '@/lib/storage/shared';
+import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import { SCENE_LIMITS } from './limits';
 import {
@@ -16,6 +12,7 @@ import {
   type SceneTexture,
   type SceneToken,
 } from './model';
+import { remapCopiedGroupIds } from './ops/group-membership';
 import { parseSceneValue, ScenePayloadError } from './validation';
 
 /**
@@ -31,9 +28,10 @@ import { parseSceneValue, ScenePayloadError } from './validation';
  * Шаблоны не заменяют серверную валидацию: `parseTemplateContent` прогоняет
  * содержимое через строгий `parseSceneValue` на пробной сцене (id/rev/даты
  * фиксированы), поэтому встроенный пресет и пользовательский шаблон из
- * localStorage проверяются одними правилами v9. Порталов и инициативы в
- * содержимом нет; токены пресетов — «несвязанные» (NPC/враг с ручными
- * виталиями), их можно удалить или привязать к листам уже в сцене.
+ * localStorage проверяются одними правилами v10. Порталов, инициативы и
+ * групп токенов в содержимом нет: токены пресетов — «несвязанные» (NPC/враг
+ * с ручными виталиями), их можно удалить или привязать к листам уже в сцене;
+ * группы примитивов шаблон сохраняет (с новыми id при материализации).
  *
  * ID пресетов стабильны (по ним UI выбирает и локализует подпись); заголовки
  * и описания — контент-подсказки на русском, их можно показывать как есть
@@ -604,11 +602,12 @@ const TEMPLATE_PROBE_ID = 'sc_0000000000';
 const TEMPLATE_PROBE_DATE = '2026-01-01T00:00:00.000Z';
 
 /**
- * Строгий разбор содержимого шаблона теми же правилами, что у сцены v9:
+ * Строгий разбор содержимого шаблона теми же правилами, что у сцены v10:
  * собираем пробную запись с фиксированными id/rev/датами и отдаём
  * `parseSceneValue` (strict, состав стола не проверяется — `memberIds: null`).
  * Возвращает нормализованное содержимое или `null`, если данные невалидны.
- * Порталы/инициатива/имя сцены в содержимое шаблона не входят.
+ * Порталы/инициатива/имя сцены в содержимое шаблона не входят; группы токенов
+ * отбрасываются (`templateToken`) — шаблон хранит только группы примитивов.
  */
 export function parseTemplateContent(
   value: unknown,
@@ -638,7 +637,7 @@ export function parseTemplateContent(
       background: parsed.background,
       texture: parsed.texture,
       primitives: parsed.primitives,
-      tokens: parsed.tokens,
+      tokens: parsed.tokens.map(templateToken),
     };
   } catch (error) {
     if (error instanceof ScenePayloadError) return null;
@@ -646,53 +645,50 @@ export function parseTemplateContent(
   }
 }
 
-/** Убрать ссылки на лист/участника: шаблон переносим между столами. */
-function withoutTokenLinks(token: SceneToken): SceneToken {
-  if (token.memberId === undefined && token.characterId === undefined) {
+/**
+ * Токен шаблона: без ссылок на лист/участника (шаблон переносим между
+ * столами) и без группы — токен-группы в шаблонах не хранятся, их собирают
+ * заново в сцене. Токены пресетов и пользовательских шаблонов проходят здесь
+ * и при разборе, и при материализации.
+ */
+export function templateToken(token: SceneToken): SceneToken {
+  if (
+    token.memberId === undefined &&
+    token.characterId === undefined &&
+    token.groupId === undefined
+  ) {
     return token;
   }
-  const { memberId: _memberId, characterId: _characterId, ...rest } = token;
+  const {
+    memberId: _memberId,
+    characterId: _characterId,
+    groupId: _groupId,
+    ...rest
+  } = token;
   return rest as SceneToken;
 }
 
 /**
  * Материализовать содержимое в новую сцену: новые `sp_…`/`tk_…`, плоские
- * группы пересобираются с новыми `grp_…` (одиночные группы отбрасываются),
- * ссылки `memberId`/`characterId` снимаются — шаблон никогда не тащит
- * привязки к листам и участникам. Исходное содержимое не мутируется.
+ * группы примитивов пересобираются с новыми `grp_…` (одиночные группы
+ * отбрасываются), токены теряют ссылки и группы (`templateToken`) — шаблон
+ * никогда не тащит привязки к листам, участникам и токен-группы. Исходное
+ * содержимое не мутируется.
  */
 export function materializeSceneContent(
   content: SceneTemplateContent,
 ): SceneTemplateContent {
-  const copies = content.primitives.map(
-    (primitive) =>
-      ({
-        ...structuredClone(primitive),
-        id: newScenePrimitiveId(),
-      }) as ScenePrimitive,
+  const primitives = remapCopiedGroupIds(
+    content.primitives.map(
+      (primitive) =>
+        ({
+          ...structuredClone(primitive),
+          id: newScenePrimitiveId(),
+        }) as ScenePrimitive,
+    ),
   );
-  const counts = new Map<string, number>();
-  for (const copy of copies) {
-    if (copy.groupId === undefined) continue;
-    counts.set(copy.groupId, (counts.get(copy.groupId) ?? 0) + 1);
-  }
-  const groups = new Map<string, string>();
-  const primitives = copies.map((copy) => {
-    const source = copy.groupId;
-    if (source === undefined) return copy;
-    if ((counts.get(source) ?? 0) < 2) {
-      const { groupId: _dropped, ...rest } = copy;
-      return rest as ScenePrimitive;
-    }
-    let next = groups.get(source);
-    if (next === undefined) {
-      next = newSceneGroupId();
-      groups.set(source, next);
-    }
-    return { ...copy, groupId: next };
-  });
   const tokens = content.tokens.map((token) => ({
-    ...withoutTokenLinks(structuredClone(token)),
+    ...templateToken(structuredClone(token)),
     id: newSceneTokenId(),
   }));
   return {

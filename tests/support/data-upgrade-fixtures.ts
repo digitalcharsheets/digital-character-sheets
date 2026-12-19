@@ -926,10 +926,10 @@ export function makeSceneV8(
 }
 
 /**
- * Сцена v9 (цель): геометрия и `matrix` как у v8, плюс обязательная
- * `texture` (`off` по умолчанию). `overrides` применяются последними, поэтому
- * можно задать `texture: 'soft'`, битое значение или другую версию для
- * отказных кейсов.
+ * Сцена v9 (вход шага 9→10): геометрия и `matrix` как у v8, плюс
+ * обязательная `texture` (`off` по умолчанию). `overrides` применяются
+ * последними, поэтому можно задать `texture: 'soft'`, битое значение,
+ * `token.groupId` (для отказного кейса v9) или другую версию.
  */
 export function makeSceneV9(
   overrides: Record<string, unknown> = {},
@@ -940,6 +940,49 @@ export function makeSceneV9(
     texture: 'off',
     ...overrides,
   };
+}
+
+/** Группа токенов v10-фикстуры: два токена делят один `groupId`. */
+export const V10_TOKEN_GROUP_ID = 'grp_0000000002';
+
+/**
+ * Сцена v10 (цель): v9-поля (`texture`, `matrix`, группы примитивов) плюс
+ * плоская токен-группа: первый токен и добавленный/второй делят
+ * `V10_TOKEN_GROUP_ID`. Явный `overrides.tokens` заменяет набор целиком.
+ */
+export function makeSceneV10(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const scene = makeSceneV9(overrides);
+  const rawTokens = Array.isArray(scene.tokens)
+    ? (scene.tokens as Array<Record<string, unknown>>)
+    : [];
+  let tokens: Array<Record<string, unknown>>;
+  if (overrides.tokens !== undefined) {
+    tokens = rawTokens;
+  } else if (rawTokens.length === 1) {
+    const second = {
+      id: 'tk_0000000002',
+      kind: 'npc',
+      label: 'Второй',
+      x: 10,
+      y: 8,
+      size: 1,
+      visible: true,
+      showHp: false,
+    };
+    tokens = [
+      { ...rawTokens[0], groupId: V10_TOKEN_GROUP_ID },
+      { ...second, groupId: V10_TOKEN_GROUP_ID },
+    ];
+  } else if (rawTokens.length >= 2) {
+    tokens = rawTokens.map((token, index) =>
+      index < 2 ? { ...token, groupId: V10_TOKEN_GROUP_ID } : token,
+    );
+  } else {
+    tokens = rawTokens;
+  }
+  return { ...scene, v: 10, tokens, ...overrides };
 }
 
 // ── столы ───────────────────────────────────────────────────────────────────

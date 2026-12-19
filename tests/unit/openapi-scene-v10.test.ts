@@ -24,27 +24,29 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.14.0: сцена schema v9 (v8-геометрия плюс обязательная `texture`
- * off|soft|strong), portable 5.7 в transfer-описаниях. Здесь — форма схем
- * (`SceneTexture` в SceneView/сводках/display/create/patch, `SceneMatrix`,
- * `matrix` во всех вариантах `ScenePrimitive`), версии и PATCH; Ajv-сцена с
- * матрицами и запреты — в `openapi-scene-v9-matrix.test.ts`.
+ * OpenAPI 1.15.0: сцена schema v10 (v9-поля плюс плоские однородные группы
+ * токенов), portable 5.8 в transfer-описаниях. Здесь — форма схем
+ * (`SceneToken.groupId`, `SceneTexture` в SceneView/сводках/display/create/
+ * patch, `SceneMatrix`, `matrix` во всех вариантах `ScenePrimitive`), версии
+ * и PATCH; Ajv-сцена с матрицами и запреты — в
+ * `openapi-scene-v10-matrix.test.ts`.
  */
 
-describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
-  it('версия API 1.14.0, SceneView.v = 9 и PATCH v = 9', () => {
-    expect(API_VERSION).toBe('1.14.0');
-    expect(openApiDocument.info.version).toBe('1.14.0');
+describe('OpenAPI 1.15.0: сцена v10 и группы токенов', () => {
+  it('версия API 1.15.0, SceneView.v = 10 и PATCH v = 10', () => {
+    expect(API_VERSION).toBe('1.15.0');
+    expect(openApiDocument.info.version).toBe('1.15.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
-      enum: [9],
+      enum: [10],
     });
     expect(schemas.ScenePatchRequest.properties.v).toMatchObject({
       type: 'integer',
-      enum: [9],
+      enum: [10],
     });
     const validate = getValidator('SceneView');
     expect(validate(scene())).toBe(true);
+    expect(validate(scene({ v: 9 }))).toBe(false);
     expect(validate(scene({ v: 8 }))).toBe(false);
     expect(validate(scene({ v: 7 }))).toBe(false);
   });
@@ -221,16 +223,29 @@ describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
     });
   });
 
-  it('ScenePatchRequest: v:9, texture и matrix; v:8/v:7, битая texture и matrix вне примитивов — 400', () => {
+  it('ScenePatchRequest: v:10, texture, matrix и groupId токена; v:9/v:8 — 400', () => {
     const validate = getValidator('ScenePatchRequest');
     expect(
       validate({
-        v: 9,
+        v: 10,
         texture: 'soft',
         primitives: [
           arcPrimitive({ groupId: GROUP_ID, matrix: ROTATION }),
           pathPrimitive({ width: 0.4, groupId: GROUP_ID, matrix: ROTATION }),
           { ...legacyRect, matrix: [1, 0, 0, 1, 2, 2] },
+        ],
+        tokens: [
+          {
+            id: 'tk_0000000001',
+            kind: 'npc',
+            label: 'Страж',
+            x: 1,
+            y: 1,
+            size: 1,
+            visible: true,
+            showHp: false,
+            groupId: 'grp_0000000002',
+          },
         ],
       }),
     ).toBe(true);
@@ -238,8 +253,8 @@ describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
     expect(validate({ primitives: [arcPrimitive({ matrix: ROTATION })] })).toBe(
       true,
     );
+    expect(validate({ v: 9 })).toBe(false);
     expect(validate({ v: 8 })).toBe(false);
-    expect(validate({ v: 7 })).toBe(false);
     expect(validate({ texture: 'hard' })).toBe(false);
     expect(validate({ texture: '' })).toBe(false);
     expect(validate({ primitives: [legacyPath] })).toBe(false);
@@ -262,46 +277,71 @@ describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
         ],
       }),
     ).toBe(false);
+    // Битая форма groupId токена — тоже 400 на уровне схемы.
+    expect(
+      validate({
+        tokens: [
+          {
+            id: 'tk_0000000001',
+            kind: 'npc',
+            label: 'Страж',
+            x: 1,
+            y: 1,
+            size: 1,
+            visible: true,
+            showHp: false,
+            groupId: 'grp_bad',
+          },
+        ],
+      }),
+    ).toBe(false);
   });
 
-  it('описания путей: v9, PATCH v8→400, texture и дефолт off у create', () => {
+  it('описания путей: v10, PATCH v9→400, texture и группы токенов', () => {
     const getDescription = String(
       (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).get
         .description,
     );
-    expect(getDescription).toContain('schema v9');
+    expect(getDescription).toContain('schema v10');
     expect(getDescription).toContain('texture');
+    expect(getDescription).toContain('group');
     const patchDescription = String(
       (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).patch
         .description,
     );
-    expect(patchDescription).toContain('schema v9');
-    expect(patchDescription).toContain('v: 8');
+    expect(patchDescription).toContain('schema v10');
+    expect(patchDescription).toContain('v: 9');
     expect(patchDescription).toContain('`texture`');
+    expect(patchDescription).toContain('groupId');
+    expect(patchDescription).toContain('tokens');
     const createDescription = String(
       (openApiDocument.paths['/api/parties/{id}/scenes'] as any).post
         .description,
     );
     expect(createDescription).toContain('texture: "off"');
     expect(createDescription).toContain('soft | strong');
+    expect(String(schemas.SceneView.description)).toContain('schema v10');
+    expect(String(schemas.ScenePatchRequest.description)).toContain('groupId');
   });
 
-  it('transfer-описания: export 5.7/v9 с texture и matrix, import 5.0–5.7 с апгрейдом до v9', () => {
+  it('transfer-описания: export 5.8/v10 с группами токенов, import 5.0–5.8 с апгрейдом до v10', () => {
     const exportDescription = String(
       (openApiDocument.paths['/api/export'] as any).get.description,
     );
     const importDescription = String(
       (openApiDocument.paths['/api/import'] as any).post.description,
     );
-    expect(exportDescription).toContain('5.7');
-    expect(exportDescription).toContain('v9');
+    expect(exportDescription).toContain('5.8');
+    expect(exportDescription).toContain('v10');
     expect(exportDescription).toContain('texture');
     expect(exportDescription).toContain('matrix');
     expect(exportDescription).toContain('arc');
     expect(exportDescription).toContain('path');
     expect(exportDescription).toContain('fillRule');
     expect(exportDescription).toContain('groupId');
+    expect(exportDescription).toContain('tokens');
     for (const token of [
+      '5.8',
       '5.7',
       '5.6',
       '5.5',
@@ -311,7 +351,7 @@ describe('OpenAPI 1.14.0: сцена v9 и texture', () => {
       'arc',
       'path',
       'fillRule',
-      'v9',
+      'v10',
       'matrix',
       'groupId',
       'texture',

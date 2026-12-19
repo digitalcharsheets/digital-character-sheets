@@ -84,7 +84,7 @@ export const scenePaths = {
       operationId: 'getPartyScene',
       summary: 'One scene, for the GM editor',
       description:
-        'GM only. Returns the full scene (schema v9: v8 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId`, optional affine `matrix` on shapes and labels, plus `texture`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals are GM-only and never appear in the display payload or the player allowlist).',
+        'GM only. Returns the full scene (schema v10: v8 `arc`, `path` contours L/C/A with `fillRule`, optional `groupId` on primitives and tokens, optional affine `matrix` on shapes and labels, plus the required `texture`), including hidden tokens and `portals`: the display payload is a separate server-side allowlist and never reuses this response (portals and groups are GM-only and never appear in the display payload or the player allowlist).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Scene.', ref('SceneResponse')),
@@ -99,7 +99,7 @@ export const scenePaths = {
       operationId: 'updatePartyScene',
       summary: 'Update a scene',
       description:
-        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v9 (strict: an explicit `v` different from 9 — including `v: 8` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `texture` (`off | soft | strong`) is an ordinary scene field: it changes `rev`/`ETag` and an unknown value answers `400 invalid_payload`. `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
+        'GM only. Requires `If-Match: <scene.rev>`; a mismatch answers `409 rev_mismatch` with the current revision. Omitted fields keep their values, `primitives`/`tokens`/`portals` replace the whole list, and the merged scene is validated as a whole against scene schema v10 (strict: an explicit `v` different from 10 — including `v: 9` — answers `400`; a smaller grid cannot leave tokens or portals outside; `arc` counts as 1 and a `path` as anchors + 2×A segments toward the 600-point scene budget). `texture` (`off | soft | strong`) is an ordinary scene field: it changes `rev`/`ETag` and an unknown value answers `400 invalid_payload`. `primitives` carry an optional affine `matrix` on shapes and labels; a matrix is validated strictly (6 finite numbers, `|det| >= 1e-6`, singular values 0.01–100, `|e|,|f| <= 10000`; an explicit identity is normalized away). `tokens` carry an optional `groupId` (`grp_…`): flat token groups, selected and moved together while HP, initiative, `visible`/`showHp` and PC-sheet uniqueness stay per-token; a `groupId` shared by primitives and tokens is `400 invalid_payload`. The v6 `path` form (`points`/`closed`) is rejected, and `path`/`arc` geometry is exact (off-grid) while other shapes stay on the 0.5 grid. Parent (`chapterId`/`locationId`) is changed only through `PUT /scenes/{sceneId}/placement`. Portals are accepted only while the scene is in a location; every `targetSceneId` must exist, not be the scene itself and be in the same location — otherwise `409 layout_conflict` with `code` (`portal_on_non_location` | `portal_target_self` | `portal_target_unknown` | `portal_target_mismatch`).',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       requestBody: jsonBody(ref('ScenePatchRequest')),
       responses: {
@@ -227,7 +227,7 @@ export const sceneSchemas = {
   },
   ScenePrimitive: {
     description:
-      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `polygon` may carry `holes` (inner rings rendered with evenodd); `polyline`, open `arc` and any `path` may carry `width` (0.1–2 cells, default 0.24), while rect/ellipse/polygon and closed `arc` reject it. `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; tokens cannot be grouped. Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
+      'A vector primitive. Geometry is `rect | ellipse | polygon | polyline | arc | path`; `role` is the surface meaning (`floor|wall|door|water|hazard|decor`). `opacity` is 0.05–1. `arc` is a parametric elliptical arc (`SceneArc`); `path` is one or more contours of L/C/A segments with `fillRule: "evenodd"` (`ScenePath`); the v6 `path` form (`points`/`closed`) is no longer accepted. `polygon` may carry `holes` (inner rings rendered with evenodd); `polyline`, open `arc` and any `path` may carry `width` (0.1–2 cells, default 0.24), while rect/ellipse/polygon and closed `arc` reject it. `arc` and `path` geometry is exact (off-grid), while rect/ellipse/polygon/polyline/label stay on the 0.5 grid. Scene v8 adds an optional affine `matrix` (`SceneMatrix`) on every shape and label; local geometry is unchanged and the matrix maps it into world cells (absent = identity). Shape and label primitives may carry an optional `groupId` (`grp_…`) that groups them for move/cut operations; groups are homogeneous — the same `groupId` never appears on both primitives and tokens (flat token groups use the same field on `SceneToken`). Labels are a separate geometry `kind: "label"` with text. Arrays are rendered bottom-up, so their order is the z-order.',
     oneOf: [
       {
         type: 'object',
@@ -396,7 +396,7 @@ export const sceneSchemas = {
     type: 'string',
     pattern: '^grp_[0-9A-HJKMNP-TV-Z]{10}$',
     description:
-      'Group id shared by primitives that move and cut together; generated by the editor. Not allowed on tokens.',
+      'Group id shared by primitives that move and cut together, or by tokens that are selected and moved together (scene v10). Generated by the editor. A group is flat and homogeneous: the same `groupId` never appears on both primitives and tokens; token groups never contain primitives, and HP/initiative/visibility remain per-token. Token groups are GM-side only and never enter the display/player payload.',
   },
   ScenePrimitiveRole: {
     type: 'string',
@@ -406,7 +406,7 @@ export const sceneSchemas = {
     type: 'object',
     required: ['id', 'kind', 'label', 'x', 'y', 'size', 'visible', 'showHp'],
     description:
-      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy. `manualVitals` is the manual HP band for a token without a linked sheet: it is shown only with `showHp: true` and no `characterId`; a linked sheet’s vitals take precedence. Tokens are not group members: `groupId` is accepted on primitives only.',
+      'A token on the map. `visible: false` keeps it in the GM editor only; the display payload filters it out on the server. `showHp` defaults to true for PC and false for NPC/enemy. `manualVitals` is the manual HP band for a token without a linked sheet: it is shown only with `showHp: true` and no `characterId`; a linked sheet’s vitals take precedence. Scene v10 adds an optional `groupId` (`grp_…`): flat token groups are selected and moved together while HP, initiative, visibility, PC-sheet uniqueness and the token stack stay per-token; a `groupId` shared with primitives is rejected, and the field never leaves for the TV/player payload.',
     properties: {
       id: {
         type: 'string',
@@ -432,6 +432,7 @@ export const sceneSchemas = {
       showHp: { type: 'boolean' },
       manualVitals: ref('SceneTokenManualVitals'),
       opacity: { type: 'number', minimum: 0.05, maximum: 1 },
+      groupId: ref('SceneGroupId'),
     },
     additionalProperties: false,
   },
@@ -512,7 +513,7 @@ export const sceneSchemas = {
   SceneView: {
     type: 'object',
     description:
-      'Scene schema v9: v8 geometry (`arc`, `path` contours L/C/A, `fillRule`, `groupId`, optional affine `matrix`) plus the required `texture` (`off` — no patterns, `soft`/`strong` — procedural surface patterns).',
+      'Scene schema v10: v8 geometry (`arc`, `path` contours L/C/A, `fillRule`, optional affine `matrix`), required `texture` (`off` — no patterns, `soft`/`strong` — procedural surface patterns) and flat homogeneous groups (`groupId` on primitives or, in v10, on tokens; never mixed).',
     required: [
       'v',
       'id',
@@ -528,7 +529,7 @@ export const sceneSchemas = {
       'updatedAt',
     ],
     properties: {
-      v: { type: 'integer', enum: [9] },
+      v: { type: 'integer', enum: [10] },
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
@@ -683,13 +684,13 @@ export const sceneSchemas = {
   ScenePatchRequest: {
     type: 'object',
     description:
-      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `texture` (`off | soft | strong`) changes the surface texture and bumps `rev`/`ETag`; an unknown value answers `400 invalid_payload`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId` and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected; `tokens` may not carry `groupId` or `matrix`.',
+      'Omitted fields keep their values; `primitives`, `tokens` and `portals` replace the whole list (`portals: []` clears them). Requires `If-Match: <scene.rev>`. `texture` (`off | soft | strong`) changes the surface texture and bumps `rev`/`ETag`; an unknown value answers `400 invalid_payload`. `primitives` may include `arc`, `path` contours (L/C/A segments, `fillRule`), `groupId` and the scene-v8 affine `matrix`; the v6 `path` form (`points`/`closed`) is rejected. `tokens` may carry `groupId` (v10 flat token groups) but not `matrix`; a `groupId` shared by primitives and tokens, an invalid group id or an unknown group reference answers `400 invalid_payload`.',
     properties: {
       v: {
         type: 'integer',
-        enum: [9],
+        enum: [10],
         description:
-          'Optional schema version; when present it must be 9 (a v8 or other version answers 400).',
+          'Optional schema version; when present it must be 10 (a v9 or other version answers 400).',
       },
       name: { type: 'string', minLength: 1, maxLength: 80 },
       grid: ref('SceneGrid'),
