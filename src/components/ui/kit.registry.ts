@@ -159,6 +159,21 @@ export const ALLOWANCES = {
       until:
         'пересмотреть, если в ките появится размер кнопки под плотную шапку',
     },
+    {
+      file: 'src/components/scene/scene-layers-panel.tsx',
+      count: 2,
+      reason:
+        'кнопки перемещения слоя в плотной строке панели (h-6 w-6): строка слоя 28 px, size=sm выше и ломает список',
+      until:
+        'пересмотреть, если в ките появится icon-размер под плотные строки списков',
+    },
+    {
+      file: 'src/components/scene/scene-template-picker.tsx',
+      count: 1,
+      reason:
+        'кнопка удаления пользовательского шаблона в углу плитки (h-6 w-6), поверх превью',
+      until: 'пересмотреть, если в ките появится icon-размер для угла плитки',
+    },
   ] satisfies readonly Allowance[],
 
   /** Сырые `button/input/select/textarea` в ядре вне `components/ui`. */
@@ -274,6 +289,13 @@ export const ALLOWANCES = {
         'имя сцены как текстовая кнопка внутри строки списка сцены локации; Button не даёт строчную текстовую разметку в заголовке строки',
       until:
         'пересмотреть, если в ките появится вариант кнопки-строки списка навигации',
+    },
+    {
+      file: 'src/components/scene/scene-vertex-overlay.tsx',
+      count: 1,
+      reason:
+        'ручка вершины — абсолютно позиционированный хотспот поверх канваса с SVG-глифом; Button кита не подходит по геометрии и pointer-events родителя',
+      until: 'пересмотреть, если в ките появится примитив handle для оверлеев',
     },
   ] satisfies readonly Allowance[],
 };

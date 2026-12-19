@@ -79,6 +79,8 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | --- | --- | --- | --- |
 | `src/components/import-character-dialog.tsx` | 1 | drop-зона 80 px в диалоге импорта, не размер контрола | не снимается: drop-зона, а не кнопка строки |
 | `src/components/parties/gm-run-header.tsx` | 1 | переключатель режима перекрытий в плотной шапке GM-RUN: h-8 вместо h-9 из size=sm, иначе шапка переносится на планшете | пересмотреть, если в ките появится размер кнопки под плотную шапку |
+| `src/components/scene/scene-layers-panel.tsx` | 2 | кнопки перемещения слоя в плотной строке панели (h-6 w-6): строка слоя 28 px, size=sm выше и ломает список | пересмотреть, если в ките появится icon-размер под плотные строки списков |
+| `src/components/scene/scene-template-picker.tsx` | 1 | кнопка удаления пользовательского шаблона в углу плитки (h-6 w-6), поверх превью | пересмотреть, если в ките появится icon-размер для угла плитки |
 
 ### Raw controls in the core
 
@@ -100,6 +102,7 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | `src/components/parties/location-map-overlays.tsx` | 1 | ручка перетаскивания портала позиционируется в клетках холста и масштабируется с картой; Button не несёт absolute-геометрию и pointer-обработчики dnd-ручки | не снимается: ручка живёт в системе координат карты, а не в сетке кита |
 | `src/components/parties/location-portals-section.tsx` | 1 | текстовая кнопка-строка выбора сцены в списке переходов с вложенными подписями и бейджем; Button не даёт разметку строки | пересмотреть, если в ките появится вариант кнопки-строки списка навигации |
 | `src/components/parties/location-scene-row.tsx` | 1 | имя сцены как текстовая кнопка внутри строки списка сцены локации; Button не даёт строчную текстовую разметку в заголовке строки | пересмотреть, если в ките появится вариант кнопки-строки списка навигации |
+| `src/components/scene/scene-vertex-overlay.tsx` | 1 | ручка вершины — абсолютно позиционированный хотспот поверх канваса с SVG-глифом; Button кита не подходит по геометрии и pointer-events родителя | пересмотреть, если в ките появится примитив handle для оверлеев |
 
 ## Plugins
 
