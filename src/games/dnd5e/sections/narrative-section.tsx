@@ -15,6 +15,7 @@ import {
   useTranslation,
 } from '@/games/plugin-host';
 
+import { MicroButton } from '../kit';
 import type { DnDAlly } from '../types';
 
 export interface NarrativeData {
@@ -175,16 +176,15 @@ const NarrativeListCard = ({
               <span className="font-medium break-words">&bull; {it}</span>
             )}
             {editMode && !readOnly && (
-              <Button
+              <MicroButton
                 variant="ghost"
-                size="icon"
-                className="text-destructive-soft-foreground h-5 w-5"
+                className="text-destructive-soft-foreground"
                 onClick={() =>
                   onItemsChange(items.filter((_, idx) => idx !== i))
                 }
               >
                 <Trash2 className="h-3 w-3" />
-              </Button>
+              </MicroButton>
             )}
           </div>
         ))}

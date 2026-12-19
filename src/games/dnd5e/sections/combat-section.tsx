@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
+import { MicroButton } from '../kit';
 import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
@@ -951,14 +952,13 @@ export function DndCombatSection({
             {!hideNotes && (
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button
+                  <MicroButton
                     variant={combatStats.hitPointsNotes ? 'secondary' : 'ghost'}
-                    size="icon"
-                    className="h-5 w-5 shrink-0"
+                    className="shrink-0"
                     title={t('dnd.healthNotes')}
                   >
                     <Info className="h-3 w-3" />
-                  </Button>
+                  </MicroButton>
                 </PopoverTrigger>
                 <PopoverContent className="w-64">
                   <Label className="mb-2 block text-xs">
@@ -1448,14 +1448,13 @@ export function DndCombatSection({
                   {!hideNotes && (
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
+                        <MicroButton
                           variant={entry.notes ? 'secondary' : 'ghost'}
-                          size="icon"
-                          className="h-5 w-5 shrink-0"
+                          className="shrink-0"
                           title={t('common.notes')}
                         >
                           <Info className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                       </PopoverTrigger>
                       <PopoverContent className="w-64">
                         <Label className="mb-2 block text-xs">
@@ -2038,13 +2037,12 @@ export function DndCombatSection({
                   {!hideNotes && (
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
+                        <MicroButton
                           variant={res.notes ? 'secondary' : 'ghost'}
-                          size="icon"
-                          className="h-5 w-5 shrink-0"
+                          className="shrink-0"
                         >
                           <Info className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                       </PopoverTrigger>
                       <PopoverContent className="w-64">
                         <Label className="mb-2 block text-xs">

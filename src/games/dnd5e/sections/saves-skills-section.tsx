@@ -4,7 +4,6 @@ import * as React from 'react';
 
 import { RefreshCw } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,6 +11,7 @@ import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
+import { TinyIcon } from '../kit';
 import type { DnDSavingThrow, DnDSkill } from '../types';
 
 // Внутренние имена навыков — английские, для UI нужны ключ словаря и
@@ -239,15 +239,14 @@ export function DndSavesSkillsSection({
                         placeholder="+0"
                       />
                       {hasModifier && !readOnly && (
-                        <Button
-                          size="icon"
+                        <TinyIcon
                           variant="ghost"
-                          className="text-muted-foreground hover:text-foreground h-4 w-4 p-0"
+                          className="text-muted-foreground hover:text-foreground p-0"
                           onClick={() => clearSavingThrowModifier(i)}
                           title={t('dnd.clearManualModifier')}
                         >
                           <RefreshCw className="h-3 w-3" />
-                        </Button>
+                        </TinyIcon>
                       )}
                     </div>
                   ) : (
@@ -318,15 +317,14 @@ export function DndSavesSkillsSection({
                         placeholder="+0"
                       />
                       {hasModifier && !readOnly && (
-                        <Button
-                          size="icon"
+                        <TinyIcon
                           variant="ghost"
-                          className="text-muted-foreground hover:text-foreground h-4 w-4 p-0"
+                          className="text-muted-foreground hover:text-foreground p-0"
                           onClick={() => clearSkillModifier(i)}
                           title={t('dnd.clearManualModifier')}
                         >
                           <RefreshCw className="h-3 w-3" />
-                        </Button>
+                        </TinyIcon>
                       )}
                     </div>
                   ) : (

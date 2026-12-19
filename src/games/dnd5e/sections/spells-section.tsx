@@ -23,7 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { SectionHeader } from '../kit';
+import { MicroButton, SectionHeader } from '../kit';
 import type { Spell } from '../types';
 
 const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
@@ -263,10 +263,8 @@ export function DndSpellsSection({
                 </span>
                 <div className="flex items-center gap-1">
                   {!readOnly && (
-                    <Button
-                      size="icon"
+                    <MicroButton
                       variant="outline"
-                      className="h-5 w-5"
                       aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
                       onClick={() => {
                         const newMax = Math.max(0, slots.max - 1);
@@ -281,16 +279,14 @@ export function DndSpellsSection({
                       }}
                     >
                       <Minus className="h-2 w-2" />
-                    </Button>
+                    </MicroButton>
                   )}
                   <span className="w-4 text-center text-xs font-black">
                     {slots.max}
                   </span>
                   {!readOnly && (
-                    <Button
-                      size="icon"
+                    <MicroButton
                       variant="outline"
-                      className="h-5 w-5"
                       aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
                       onClick={() => {
                         updateSlot(level, {
@@ -304,7 +300,7 @@ export function DndSpellsSection({
                       }}
                     >
                       <Plus className="h-2 w-2" />
-                    </Button>
+                    </MicroButton>
                   )}
                 </div>
               </div>
@@ -373,13 +369,12 @@ export function DndSpellsSection({
                 {!hideNotes && (
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button
+                      <MicroButton
                         variant={spell.notes ? 'secondary' : 'ghost'}
-                        size="icon"
-                        className="h-5 w-5 shrink-0"
+                        className="shrink-0"
                       >
                         <Info className="h-3 w-3" />
-                      </Button>
+                      </MicroButton>
                     </PopoverTrigger>
                     <PopoverContent className="w-64">
                       <Label className="mb-2 block text-xs">

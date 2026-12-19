@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 
 import { abilityModifier } from '../derive';
 import { clampInt } from '../form-values';
+import { MicroButton } from '../kit';
 
 type DnDStats = {
   strength: number;
@@ -71,14 +72,13 @@ const StatBox = ({
       {!hideNotes && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button
+            <MicroButton
               variant={notes ? 'secondary' : 'ghost'}
-              size="icon"
-              className="absolute top-1 right-1 h-5 w-5"
+              className="absolute top-1 right-1"
               aria-label={`${t('common.notesFor')} ${label}`}
             >
               <Info className="h-3 w-3" />
-            </Button>
+            </MicroButton>
           </PopoverTrigger>
           <PopoverContent className="w-64">
             <Label className="mb-2 block text-xs">
@@ -314,10 +314,9 @@ export function DndStatsSection({
                   <span className="font-medium break-words">&bull; {it}</span>
                 )}
                 {editMode && !readOnly && (
-                  <Button
+                  <MicroButton
                     variant="ghost"
-                    size="icon"
-                    className="text-destructive-soft-foreground h-5 w-5"
+                    className="text-destructive-soft-foreground"
                     onClick={() =>
                       setOtherProficienciesAndLanguages(
                         otherProficienciesAndLanguages.filter(
@@ -327,7 +326,7 @@ export function DndStatsSection({
                     }
                   >
                     <Trash2 className="h-3 w-3" />
-                  </Button>
+                  </MicroButton>
                 )}
               </div>
             ))}

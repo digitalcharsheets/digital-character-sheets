@@ -9,6 +9,17 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.29.0] - 2026-12-20
+
+### Changed
+
+- The sheet has its own density scale: `SHEET_HEIGHTS` in `kit/tokens.ts`
+  (`tiny 16`, `micro 20`, `compact 24`, `base 28`, `control 32`) and kit
+  primitives `MicroButton` (20 px) and `TinyIcon` (16 px) composed from the
+  core `Button`. Steppers, notes toggles, row deletion and the manual-modifier
+  reset use the kit instead of one-off `h-5`/`h-4` classes. No data, schema or
+  behaviour changes.
+
 ## [1.28.0] - 2026-12-17
 
 ### Changed

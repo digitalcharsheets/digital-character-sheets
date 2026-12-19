@@ -23,6 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { MicroButton } from '../kit';
 import type { AttunementItem } from '../types';
 
 interface AttunementSectionProps {
@@ -195,14 +196,13 @@ export function DndAttunementSection({
               {!hideNotes && (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
+                    <MicroButton
                       variant={it.notes ? 'secondary' : 'ghost'}
-                      size="icon"
-                      className="h-5 w-5 shrink-0"
+                      className="shrink-0"
                       title={t('common.notes')}
                     >
                       <Info className="h-3 w-3" />
-                    </Button>
+                    </MicroButton>
                   </PopoverTrigger>
                   <PopoverContent className="w-64">
                     <Label className="mb-2 block text-xs">
@@ -235,10 +235,9 @@ export function DndAttunementSection({
               )}
 
               {editMode && !readOnly && (
-                <Button
+                <MicroButton
                   variant="ghost"
-                  size="icon"
-                  className="text-destructive-soft-foreground ml-1 h-5 w-5"
+                  className="text-destructive-soft-foreground ml-1"
                   onClick={() =>
                     setAttunementItems(
                       attunementItems.filter((item) => item.id !== it.id),
@@ -246,7 +245,7 @@ export function DndAttunementSection({
                   }
                 >
                   <Trash2 className="h-3 w-3" />
-                </Button>
+                </MicroButton>
               )}
             </div>
           </div>

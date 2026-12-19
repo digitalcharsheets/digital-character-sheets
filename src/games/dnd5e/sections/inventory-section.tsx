@@ -24,6 +24,7 @@ import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
+import { MicroButton } from '../kit';
 import type { InventoryItem } from '../types';
 
 type Currency = {
@@ -164,14 +165,23 @@ export function DndInventorySection({
   const renderNotesPopover = (it: InventoryItem, compact: boolean) => (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant={it.notes ? 'secondary' : 'ghost'}
-          size={compact ? 'icon-xs' : 'icon'}
-          className={compact ? 'shrink-0' : 'h-5 w-5 shrink-0'}
-          title={t('common.notes')}
-        >
-          <Info className="h-3 w-3" />
-        </Button>
+        {compact ? (
+          <Button
+            variant={it.notes ? 'secondary' : 'ghost'}
+            size="icon-xs"
+            className="shrink-0"
+            title={t('common.notes')}
+          >
+            <Info className="h-3 w-3" />
+          </Button>
+        ) : (
+          <MicroButton
+            variant={it.notes ? 'secondary' : 'ghost'}
+            title={t('common.notes')}
+          >
+            <Info className="h-3 w-3" />
+          </MicroButton>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-64">
         <Label className="mb-2 block text-xs">

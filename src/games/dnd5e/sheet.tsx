@@ -18,6 +18,7 @@ import type { SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
 import { abilityModifier, deriveDnd5e } from './derive';
+import { MicroButton } from './kit';
 import {
   syncMulticlassDisabled,
   type ProgressionData,
@@ -732,10 +733,9 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                       </span>
                     )}
                     {editMode && !readOnly && (
-                      <Button
+                      <MicroButton
                         variant="ghost"
-                        size="icon"
-                        className="text-destructive-soft-foreground h-5 w-5"
+                        className="text-destructive-soft-foreground"
                         onClick={() =>
                           setOtherProf(
                             otherProficienciesAndLanguages.filter(
@@ -745,7 +745,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                         }
                       >
                         <Trash2 className="h-3 w-3" />
-                      </Button>
+                      </MicroButton>
                     )}
                   </div>
                 ))}
