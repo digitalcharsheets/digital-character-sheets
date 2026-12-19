@@ -15,7 +15,7 @@ gate. None of them touch your real `./data` directory.
 
 | Type | Runner | Location | In `npm run verify` | Time¹ |
 | --- | --- | --- | --- | --- |
-| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (731 files at the D85 close: 720 core + 11 UI, including 286 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
+| Unit + component (host) | Vitest, Node; jsdom for files with the pragma | `tests/unit/**/*.test.ts` (740 files at the G4 close: 728 core + 12 UI, including 286 scene-kernel files and 31 party files; + the fixture test in `tests/fixtures/example-plugin`) | yes | ~5–6 min |
 | Unit + component (plugin) | Vitest, same run | `src/games/<id>/tests/unit/*.test.ts` (103 files: dh1 35, dh2 36, dnd5e 15, sandbox 17) | yes | ~2–4 min |
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
@@ -34,6 +34,24 @@ gate. None of them touch your real `./data` directory.
 see [development.md](development.md#how-long-checks-take) for the command table
 and for the subsets (`test:host`, `test:games`, `test:integration`,
 `test:visual:host`, `test:visual:games`).
+
+G4 (2026-12-20) adds **5 host unit files** — `link-origin` (14 tests),
+`link-components` (2), `ci-portable-mac-retry` (4), `l2-sfx` (9 + 1 conditional
+integration) and `l2-release` (4) — plus support `ci-workflow`; the PRIVACY
+merge adds `destruction-act` and `scripts-trash-purge` (and support
+`destruction-fixtures`). The unit set is **848 files** at the G4 close:
+**740 host unit files** (728 core + 12 UI; 286 under `tests/unit/scene/`,
+31 under `tests/unit/parties/`), the fixture test, 4 integration files and
+103 plugin files; `test:layout` passes **740**. `verify` on the rebased HEAD
+(`g4-verify-rebased.log`, `fba227b8` + `cb17b4f4`) is exit 0: **846 passed /
+2 skipped of 848** test files and **7 366 tests passed / 3 skipped of 7 369**
+(the two file-level skips plus the conditional L2 7z integration when the
+runner has no `7z`; `ubuntu-latest` CI installs `p7zip-full` and runs it).
+Dead code is 225/225, dedupe 117 clones / 2 135 lines, knip/format/eslint/
+typecheck clean, smoke 100/100. The pre-rebase run (`g4-stage2-verify5.log`) was
+844/2 of 846 files and 7 356/3 of 7 359 tests. The visual suite lists **762
+tests in 113 files** after the public-404 test in `connect.spec.ts`; see
+[Connect baselines](#connect-baselines).
 
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
