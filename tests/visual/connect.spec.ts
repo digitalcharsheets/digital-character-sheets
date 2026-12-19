@@ -44,6 +44,29 @@ test.describe('подключение /connect (LAN)', () => {
     );
   });
 
+  test('connect гидратируется: Sign In и версия в футере', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { authenticated: false });
+    await openApp(page, '/connect');
+    await expect(page.getByTestId('connect-page')).toBeVisible();
+    // Гидратация обязательна и для force-dynamic `/connect`: иначе шапка
+    // остаётся skeleton, в подвале нет версии, а `/api/version` не зовётся.
+    // Регрессия — рассинхрон deploymentId сборки и рантайма (см.
+    // tests/unit/visual-deployment-id.test.ts).
+    await expect(
+      page.getByRole('link', { name: 'Sign In', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId('site-footer-version')).toContainText(
+      '0.0.0-test',
+    );
+    await expect(page.getByTestId('site-footer-version')).toHaveAttribute(
+      'title',
+      /0000000/,
+    );
+  });
+
   test('connect — en', async ({ page, context }) => {
     await prepare(context, { authenticated: false });
     await openApp(page, '/connect');

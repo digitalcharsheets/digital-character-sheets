@@ -1445,11 +1445,24 @@ the container/stand IP or the random port.
 `/connect` is gated: in public HTTPS it returns 404, so the visual run starts a
 second temporary server with `DCS_LAN=1` (`DCS_VISUAL_LAN_BASE_URL`) and a
 separate data directory. `openApp` routes `/connect` to that server;
-`connect.spec.ts` also checks the public 404 on the main server. In a real
-installation the address is computed from `os.networkInterfaces()` or set by
-`DCS_CONNECT_URL`. Update the PNGs with
+`connect.spec.ts` also checks the public 404 on the main server and that the
+page hydrates as a guest (`Sign In` in the header and the version in the
+footer). In a real installation the address is computed from
+`os.networkInterfaces()` or set by `DCS_CONNECT_URL`. Update the PNGs with
 `npm run test:visual:update -- --grep connect` in a separate `test(visual)`
 commit.
+
+**Deployment id in the visual harness.** `scripts/visual.sh` builds and starts
+with the same `DCS_GIT_COMMIT=0000000` (and `DCS_GIT_BRANCH=visual`,
+`DCS_BUILD_DATE=`). Next uses `deploymentId` in the RSC/asset `?dpl=`; if
+`next build` sees a different id from `next start`, the force-dynamic pages
+(`/connect`, `/share`, `/display`) return server HTML but never hydrate — no
+`/api/version`, no `/api/auth`, no console error. `--skip-build` therefore
+requires a `.next` built with the same id (the script checks the `/connect`
+client-reference manifest for `dpl=0000000` and stops otherwise); a plain
+`npm run verify` build on a checkout without `.git` is not suitable for
+`--skip-build`. The production archive is consistent: `release.mjs` passes
+`DCS_GIT_COMMIT` to `next build` and `start.js` restores it for `next start`.
 
 ### Docs baselines
 

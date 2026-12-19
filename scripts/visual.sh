@@ -207,12 +207,30 @@ printf '%s%s%s\n' "$C_BOLD" "DigitalCharsheets — визуальные тест
 dim "каталог проекта: $APP_DIR"
 dim "node $(node -v), playwright $(./node_modules/.bin/playwright --version 2>/dev/null || echo '?')"
 
+# Внешний сервер (`--base-url`): LAN-сервер не наш, его можно только задать
+# через DCS_VISUAL_LAN_BASE_URL; в обычном режиме поднимаем свой.
+EXTERNAL_BASE_URL="${BASE_URL:-}"
+
 if [ -n "$BASE_URL" ]; then
   BASE_URL="${BASE_URL%/}"
   step "0/2 сервер: используем готовый $BASE_URL"
   wait_for_http "$BASE_URL/login" 15 || die "Сервер $BASE_URL не отвечает на /login"
   ok "сервер отвечает"
 else
+  # deploymentId Next должен совпадать у сборки и рантайма: на force-dynamic
+  # страницах (`/connect`, `/share`, `/display`) RSC-поток и чанки получают
+  # `?dpl=` из deploymentId; если build видел один id (или ни одного), а
+  # `next start` — другой (`DCS_GIT_COMMIT=0000000`), страница приходит с
+  # серверным HTML, но не гидрируется: нет Sign In/версии в шапке/подвале,
+  # нет запросов `/api/version` и `/api/auth`, ошибок в консоли нет.
+  # Поэтому задаём один и тот же env и для `next build`, и для обоих
+  # `next start` (а не только для старта).
+  export DCS_GIT_COMMIT=0000000
+  export DCS_GIT_BRANCH=visual
+  export DCS_BUILD_DATE=
+  export GIT_COMMIT=
+  export VERCEL_GIT_COMMIT_SHA=
+
   if [ "$BUILD" -eq 1 ]; then
     step "1/3 сборка (next build)"
     # На overlayfs/9p next build падает на EXDEV при переносе 404/500.html;
@@ -226,6 +244,12 @@ else
     step "1/3 сборка пропущена (--skip-build)"
   fi
 
+  # --skip-build безопасен только для .next с тем же deploymentId: иначе
+  # динамические страницы молча не гидрируются (см. комментарий выше).
+  if ! grep -q 'dpl=0000000' .next/server/app/connect/page_client-reference-manifest.js 2>/dev/null; then
+    die "сборка .next не помечена dpl=0000000 — пересоберите без --skip-build (visual.sh задаёт DCS_GIT_COMMIT=0000000 для build и start)"
+  fi
+
   PORT="${PORT:-$(free_port)}"
   BASE_URL="http://127.0.0.1:$PORT"
   mkdir -p "$DATA_DIR"
@@ -236,19 +260,15 @@ else
   export DCS_INVITE_KEY="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
   step "2/3 временный сервер на $BASE_URL"
-  # Подпись версии в снимках должна быть одинаковой при каждом прогоне, а
-  # /api/version иначе назвал бы реальный коммит (из env или из `.git`).
-  # Поэтому задаём фиктивные значения явно, а не гасим переменные: «пусто»
-  # теперь означает «прочитать .git», и снимки менялись бы после каждого
-  # коммита. Ожидаемая подпись на снимках: «vX.Y.Z · 0000000».
+  # Подпись версии в снимках одинакова при каждом прогоне: build и start
+  # получили один DCS_GIT_COMMIT=0000000 (см. export выше); `/api/version` в
+  # тестах дополнительно подменён фикстурой на `v0.0.0-test · 0000000 test`.
   # `/connect` показывает LAN-адрес и QR; на стенде/в контейнере IP и порт
   # разные, поэтому для эталонов фиксируем один URL (override
   # DCS_CONNECT_URL — штатный способ задать адрес вручную).
   DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
   DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
-    DCS_GIT_COMMIT=0000000 DCS_GIT_BRANCH=visual DCS_BUILD_DATE= \
-    GIT_COMMIT= VERCEL_GIT_COMMIT_SHA= \
     ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" >"$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
 
@@ -267,9 +287,13 @@ export DCS_VISUAL_STATE="$STATE_FILE"
 # (404), а в LAN-режиме (`DCS_LAN=1`) доступна. Отдельный data-dir нужен,
 # потому что один процесс на каталог; админские эталоны публичного сервера
 # остаются без LAN-карточки.
-if [ -n "$BASE_URL" ] && [ -n "$LAN_BASE_URL" ]; then
+if [ -n "$EXTERNAL_BASE_URL" ]; then
+  # Чужой публичный сервер: LAN-сервер только если его явно дали.
   LAN_BASE_URL="${LAN_BASE_URL%/}"
-elif [ -z "$BASE_URL" ]; then
+elif [ -n "$LAN_BASE_URL" ]; then
+  # Свой основной сервер и заранее заданный LAN-сервер (например, стенд).
+  LAN_BASE_URL="${LAN_BASE_URL%/}"
+else
   LAN_DATA_DIR="$TMP_DIR/lan-data"
   LAN_SERVER_LOG="$TMP_DIR/lan-server.log"
   mkdir -p "$LAN_DATA_DIR"
@@ -280,8 +304,6 @@ elif [ -z "$BASE_URL" ]; then
   DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
   DCS_DATA_DIR="$LAN_DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
-    DCS_GIT_COMMIT=0000000 DCS_GIT_BRANCH=visual DCS_BUILD_DATE= \
-    GIT_COMMIT= VERCEL_GIT_COMMIT_SHA= \
     ./node_modules/.bin/next start -H 127.0.0.1 -p "$LAN_PORT" >"$LAN_SERVER_LOG" 2>&1 &
   LAN_SERVER_PID=$!
   if ! wait_for_http "$LAN_BASE_URL/connect" 60; then
