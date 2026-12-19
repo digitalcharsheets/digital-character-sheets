@@ -73,9 +73,15 @@ test.describe('сцены игрока', () => {
       await expect(
         linkBox.getByRole('button', { name: 'Copy link' }),
       ).toBeVisible();
+      // Ссылка экрана строится от серверного origin (Q5), а не от
+      // `window.location`: на LAN-админке она ведёт на LAN-IP, а не на
+      // localhost. В visual-прогоне публичный сервер отдаёт свой origin.
       await expect(
         linkBox.getByRole('link', { name: 'Open screen' }),
-      ).toHaveAttribute('href', `/display/${display!.token}`);
+      ).toHaveAttribute(
+        'href',
+        new URL(`/display/${display!.token}`, page.url()).toString(),
+      );
 
       await expectNoRawI18nKeys(page, 'сцены игрока (en)');
       await expectNoHorizontalOverflow(page);
