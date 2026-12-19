@@ -7,6 +7,7 @@ import {
   saveClipVideo,
   showCaption,
 } from './actors';
+import { introCardHtml, outroCardHtml } from './cards';
 import { joinPlayerWithSheet, selfMemberId } from './party-data';
 import {
   applyDemoSceneContent,
@@ -47,6 +48,24 @@ function woundsCurrentInput(page: Page) {
     .locator('input[type="number"]')
     .first();
 }
+
+test('00-intro — title card', async ({ browser }) => {
+  const clip = await openRoleContext(browser, {
+    clipId: '00-intro',
+    role: 'card',
+    theme: 'dark',
+    cursor: false,
+  });
+  try {
+    await clip.page.setContent(introCardHtml(), { waitUntil: 'load' });
+    await clip.page.evaluate(() => document.fonts.ready);
+    clip.mark('card');
+    await pause(clip.page, 2800);
+  } finally {
+    const video = await clip.finish();
+    saveClipVideo('00-intro', CLIP_TITLES['00-intro'], video);
+  }
+});
 
 test('01-table — GM creates a Dark Heresy 2e table', async ({ browser }) => {
   const state = readDemoState();
@@ -659,7 +678,7 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
       role: 'TABLE TV',
       text: 'The TV follows the sheet',
     });
-    await pause(tv.page, 1500);
+    await pause(tv.page, 5000);
   } finally {
     const results = await Promise.allSettled([tv.finish(), player.finish()]);
     for (const result of results) {
@@ -671,5 +690,23 @@ test('07-live — the sheet updates on the table TV', async ({ browser }) => {
     if (failed && failed.status === 'rejected') {
       throw failed.reason;
     }
+  }
+});
+
+test('99-outro — closing card', async ({ browser }) => {
+  const clip = await openRoleContext(browser, {
+    clipId: '99-outro',
+    role: 'card',
+    theme: 'dark',
+    cursor: false,
+  });
+  try {
+    await clip.page.setContent(outroCardHtml(), { waitUntil: 'load' });
+    await clip.page.evaluate(() => document.fonts.ready);
+    clip.mark('card');
+    await pause(clip.page, 3200);
+  } finally {
+    const video = await clip.finish();
+    saveClipVideo('99-outro', CLIP_TITLES['99-outro'], video);
   }
 });

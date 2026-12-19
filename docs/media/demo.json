@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-12-19T14:26:16.050Z",
+  "version": "0.56.0-rc.1",
+  "recordedFromCommit": "2e2cd151e19cfcdfe3fd2c96ad3f199b4eeca8ba",
+  "locale": "en-US",
+  "scenario": "Dark Heresy 2e",
+  "timeline": [
+    {
+      "label": "intro",
+      "clip": "00-intro",
+      "role": "card",
+      "startSeconds": 1.288,
+      "endSeconds": 3.66,
+      "speed": 1
+    },
+    {
+      "label": "table-wizard",
+      "clip": "01-table",
+      "role": "gm",
+      "startSeconds": 1,
+      "endSeconds": 3.765,
+      "speed": 1
+    },
+    {
+      "label": "table-created",
+      "clip": "01-table",
+      "role": "gm",
+      "startSeconds": 5.887,
+      "endSeconds": 8.14,
+      "speed": 1
+    },
+    {
+      "label": "scene",
+      "clip": "02-scene",
+      "role": "gm",
+      "startSeconds": 0.8,
+      "endSeconds": 8.22,
+      "speed": 1
+    },
+    {
+      "label": "character-form",
+      "clip": "03-sheet",
+      "role": "p1",
+      "startSeconds": 1,
+      "endSeconds": 8.042,
+      "speed": 1
+    },
+    {
+      "label": "character-sheet",
+      "clip": "03-sheet",
+      "role": "p1",
+      "startSeconds": 8.5,
+      "endSeconds": 11.38,
+      "speed": 1
+    },
+    {
+      "label": "join",
+      "clip": "04-join",
+      "role": "p1",
+      "startSeconds": 0.6,
+      "endSeconds": 4.66,
+      "speed": 1
+    },
+    {
+      "label": "roster",
+      "clip": "05-roster",
+      "role": "gm",
+      "startSeconds": 0.5,
+      "endSeconds": 4.06,
+      "speed": 1
+    },
+    {
+      "label": "run",
+      "clip": "06-run",
+      "role": "gm",
+      "startSeconds": 0.7,
+      "endSeconds": 7.02,
+      "speed": 1
+    },
+    {
+      "label": "sheet-wounds",
+      "clip": "07-live",
+      "role": "p1",
+      "startSeconds": 7.091,
+      "endSeconds": 16.791,
+      "speed": 1
+    },
+    {
+      "label": "tv-before",
+      "clip": "07-live",
+      "role": "tv",
+      "startSeconds": 2,
+      "endSeconds": 8,
+      "speed": 1
+    },
+    {
+      "label": "tv-after",
+      "clip": "07-live",
+      "role": "tv",
+      "startSeconds": 18.146,
+      "endSeconds": 21.146,
+      "speed": 1
+    },
+    {
+      "label": "outro",
+      "clip": "99-outro",
+      "role": "card",
+      "startSeconds": 0,
+      "endSeconds": 3.06,
+      "speed": 1
+    }
+  ],
+  "video": {
+    "path": ".temp/demo/out/demo.mp4",
+    "committed": false,
+    "durationSeconds": 60.6,
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "codec": "h264",
+    "audio": false
+  },
+  "gif": {
+    "path": "docs/media/demo-hero.gif",
+    "durationSeconds": 9.3,
+    "width": 960,
+    "fps": 15,
+    "colors": 128,
+    "bytes": 1076388
+  },
+  "poster": {
+    "path": "docs/media/demo-poster.png",
+    "atSeconds": 19.85,
+    "bytes": 601475
+  }
+}

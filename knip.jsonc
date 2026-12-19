@@ -34,8 +34,9 @@
     "jscpd",
   ],
   // openssl — системный бинарник для самоподписанного сертификата в тестах;
-  // tasklist/netstat/ss — системные утилиты поиска процесса по порту в
-  // dcs-dev.mjs (Windows и Linux), в репозиторий они не устанавливаются.
-  "ignoreBinaries": ["openssl", "tasklist", "netstat", "ss"],
+  // ffprobe — системная утилита монтажа демо (`npm run demo`), в репозиторий
+  // не устанавливается; tasklist/netstat/ss — системные утилиты поиска
+  // процесса по порту в dcs-dev.mjs (Windows и Linux).
+  "ignoreBinaries": ["ffprobe", "openssl", "tasklist", "netstat", "ss"],
   "include": ["dependencies", "devDependencies", "unlisted", "binaries"],
 }
