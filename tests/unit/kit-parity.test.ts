@@ -35,4 +35,16 @@ describe('API китов DH1 и DH2', () => {
       ComponentProps<typeof dh2Kit.IconTrigger>
     >();
   });
+
+  it('MicroButton: одинаковые пропсы', () => {
+    expectTypeOf<ComponentProps<typeof dh1Kit.MicroButton>>().toEqualTypeOf<
+      ComponentProps<typeof dh2Kit.MicroButton>
+    >();
+  });
+
+  it('TinyIcon: одинаковые пропсы', () => {
+    expectTypeOf<ComponentProps<typeof dh1Kit.TinyIcon>>().toEqualTypeOf<
+      ComponentProps<typeof dh2Kit.TinyIcon>
+    >();
+  });
 });

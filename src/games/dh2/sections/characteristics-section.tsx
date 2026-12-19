@@ -5,7 +5,6 @@ import * as React from 'react';
 
 import { Info, Minus, Plus } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -31,6 +30,7 @@ import {
 } from '../characteristics-draft';
 import { upgradeBonus } from '../dh-stats';
 import { DH2E_STAT_STEPS } from '../dh2e-rules';
+import { MicroButton } from '../kit';
 import { formatMovementValue, movementFromCharacter } from '../movement';
 import type { DarkHeresyStatKey } from '../stats';
 import type { DH2Character } from '../types';
@@ -95,14 +95,13 @@ const CharacteristicStat = ({
       {!hideNotes && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button
+            <MicroButton
               variant={notes ? 'secondary' : 'ghost'}
-              size="icon"
               aria-label={`${label} - ${t('common.notes')}`}
-              className="absolute top-0.5 right-0.5 h-5 w-5"
+              className="absolute top-0.5 right-0.5"
             >
               <Info className="h-3 w-3" />
-            </Button>
+            </MicroButton>
           </PopoverTrigger>
           <PopoverContent className="w-64">
             {/* LANDMARK 2: Using translated strings inside the notes popover */}
@@ -125,18 +124,16 @@ const CharacteristicStat = ({
          * правке значение можно вписать числом.
          */
         <div className="mb-1 flex flex-1 items-center justify-center gap-1">
-          <Button
+          <MicroButton
             type="button"
-            size="icon"
             variant="outline"
-            className="h-5 w-5"
             onClick={() => onStep(-1)}
             disabled={value <= 0}
             aria-label={t('dh2.decreaseInfluence')}
             data-testid="influence-decrease"
           >
             <Minus className="h-3 w-3" />
-          </Button>
+          </MicroButton>
           {editing ? (
             <Input
               type="number"
@@ -154,17 +151,15 @@ const CharacteristicStat = ({
               {displayValue}
             </div>
           )}
-          <Button
+          <MicroButton
             type="button"
-            size="icon"
             variant="outline"
-            className="h-5 w-5"
             onClick={() => onStep(1)}
             aria-label={t('dh2.increaseInfluence')}
             data-testid="influence-increase"
           >
             <Plus className="h-3 w-3" />
-          </Button>
+          </MicroButton>
         </div>
       ) : (
         <div className="mb-1 flex items-center justify-center gap-1">

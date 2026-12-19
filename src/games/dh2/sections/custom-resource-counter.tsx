@@ -23,6 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
 
+import { MicroButton, TinyIcon } from '../kit';
 import type { DH2Character } from '../types';
 
 type CustomResource = {
@@ -261,13 +262,11 @@ export function CustomResourceCounter({
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <Button
+                              <MicroButton
                                 variant={res.notes ? 'secondary' : 'ghost'}
-                                size="icon"
-                                className="h-5 w-5 shrink-0"
                               >
                                 <Info className="h-3 w-3" />
-                              </Button>
+                              </MicroButton>
                             </PopoverTrigger>
                             <PopoverContent className="w-64">
                               <Label className="mb-2 block text-xs">
@@ -316,8 +315,8 @@ export function CustomResourceCounter({
                       {editMode && (
                         <Button
                           variant="ghost"
-                          size="icon-xs"
-                          className="text-destructive-soft-foreground max-md:h-10 max-md:w-10"
+                          size="icon-xs-touch"
+                          className="text-destructive-soft-foreground"
                           onClick={() => removeResource(res.id)}
                           aria-label={t('dh2.removeResource')}
                         >
@@ -470,13 +469,11 @@ export function CustomResourceCounter({
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <Button
+                              <TinyIcon
                                 variant={res.notes ? 'secondary' : 'ghost'}
-                                size="icon"
-                                className="h-4 w-4 shrink-0"
                               >
                                 <Info className="h-2.5 w-2.5" />
-                              </Button>
+                              </TinyIcon>
                             </PopoverTrigger>
                             <PopoverContent className="w-56">
                               <Label className="mb-2 block text-xs">
@@ -503,37 +500,32 @@ export function CustomResourceCounter({
                       </div>
                     )}
                     <div className="flex items-center gap-1">
-                      <Button
-                        size="icon"
+                      <MicroButton
                         variant="outline"
-                        className="h-5 w-5"
                         onClick={() => handleChangeCurrent(res.id, -1)}
                         disabled={res.current <= 0}
                       >
                         <Minus className="h-2.5 w-2.5" />
-                      </Button>
+                      </MicroButton>
                       <span className="w-8 text-center text-xs font-black">
                         {res.current}/{res.max}
                       </span>
-                      <Button
-                        size="icon"
+                      <MicroButton
                         variant="outline"
-                        className="h-5 w-5"
                         onClick={() => handleChangeCurrent(res.id, 1)}
                         disabled={res.current >= res.max}
                       >
                         <Plus className="h-2.5 w-2.5" />
-                      </Button>
+                      </MicroButton>
                       {editMode && (
-                        <Button
+                        <MicroButton
                           variant="ghost"
-                          size="icon"
-                          className="text-destructive-soft-foreground h-5 w-5"
+                          className="text-destructive-soft-foreground"
                           onClick={() => removeResource(res.id)}
                           aria-label={t('dh2.removeResource')}
                         >
                           <Trash2 className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                       )}
                     </div>
                   </>

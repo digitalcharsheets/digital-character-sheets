@@ -5,7 +5,6 @@ import * as React from 'react';
 
 import { Info } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -24,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { upgradeBonus } from '../dh-stats';
+import { MicroButton } from '../kit';
 import { formatMovementValue, movementFromCharacter } from '../movement';
 import {
   EMPTY_STAT_UPGRADE,
@@ -113,14 +113,13 @@ const CharacteristicStat = ({
       {!hideNotes && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button
+            <MicroButton
               variant={notes ? 'secondary' : 'ghost'}
-              size="icon"
               aria-label={`${label} - ${t('common.notes')}`}
-              className="absolute top-0.5 right-0.5 h-5 w-5"
+              className="absolute top-0.5 right-0.5"
             >
               <Info className="h-3 w-3" />
-            </Button>
+            </MicroButton>
           </PopoverTrigger>
           <PopoverContent className="w-64">
             {/* LANDMARK 2: Using translated strings inside the notes popover */}

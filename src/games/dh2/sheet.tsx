@@ -46,6 +46,7 @@ import {
 import { CreationReviewBanner } from './creation-review-banner';
 import { statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
+import { MicroButton, TinyIcon } from './kit';
 import { formatMovementValue, movementFromCharacter } from './movement';
 import { ArmorDisplay } from './sections/armor-display';
 import { CharacteristicsSection } from './sections/characteristics-section';
@@ -643,14 +644,13 @@ export const Dh2Sheet = React.forwardRef<
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <Button
+                              <TinyIcon
                                 variant={notes ? 'secondary' : 'ghost'}
-                                size="icon"
                                 aria-label={`${char.label} - ${t('common.notes')}`}
-                                className="absolute top-0.5 right-0.5 h-4 w-4"
+                                className="absolute top-0.5 right-0.5"
                               >
                                 <Info className="h-2.5 w-2.5" />
-                              </Button>
+                              </TinyIcon>
                             </PopoverTrigger>
                             <PopoverContent
                               className="w-64 p-3"
@@ -689,17 +689,15 @@ export const Dh2Sheet = React.forwardRef<
                              * сверху и снизу, как спиннер числа.
                              */
                             <div className="flex flex-col items-center justify-center gap-0.5">
-                              <Button
+                              <MicroButton
                                 type="button"
-                                size="icon"
                                 variant="outline"
-                                className="h-5 w-5"
                                 onClick={() => changeInfluence(1)}
                                 aria-label={t('dh2.increaseInfluence')}
                                 data-testid="influence-increase"
                               >
                                 <Plus className="h-3 w-3" />
-                              </Button>
+                              </MicroButton>
                               {editMode ? (
                                 <Input
                                   type="number"
@@ -726,18 +724,16 @@ export const Dh2Sheet = React.forwardRef<
                                   {val + bonus}
                                 </div>
                               )}
-                              <Button
+                              <MicroButton
                                 type="button"
-                                size="icon"
                                 variant="outline"
-                                className="h-5 w-5"
                                 onClick={() => changeInfluence(-1)}
                                 disabled={val <= 0}
                                 aria-label={t('dh2.decreaseInfluence')}
                                 data-testid="influence-decrease"
                               >
                                 <Minus className="h-3 w-3" />
-                              </Button>
+                              </MicroButton>
                             </div>
                           ) : (
                             <>
@@ -825,25 +821,21 @@ export const Dh2Sheet = React.forwardRef<
                       </>
                     ) : (
                       <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="icon"
+                        <MicroButton
                           variant="outline"
-                          className="h-5 w-5"
                           onClick={() => handlePointChange('wounds', -1)}
                         >
                           <Minus className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                         <span className="min-w-[1.2rem] text-center text-sm font-bold">
                           {points.wounds.current}
                         </span>
-                        <Button
-                          size="icon"
+                        <MicroButton
                           variant="outline"
-                          className="h-5 w-5"
                           onClick={() => handlePointChange('wounds', 1)}
                         >
                           <Plus className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
@@ -888,25 +880,21 @@ export const Dh2Sheet = React.forwardRef<
                       </>
                     ) : (
                       <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="icon"
+                        <MicroButton
                           variant="outline"
-                          className="h-5 w-5"
                           onClick={() => handlePointChange('fatePoints', -1)}
                         >
                           <Minus className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                         <span className="min-w-[1.2rem] text-center text-sm font-bold">
                           {points.fatePoints.current}
                         </span>
-                        <Button
-                          size="icon"
+                        <MicroButton
                           variant="outline"
-                          className="h-5 w-5"
                           onClick={() => handlePointChange('fatePoints', 1)}
                         >
                           <Plus className="h-3 w-3" />
-                        </Button>
+                        </MicroButton>
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
@@ -939,25 +927,21 @@ export const Dh2Sheet = React.forwardRef<
                     </>
                   ) : (
                     <div className="flex items-center justify-center gap-1">
-                      <Button
-                        size="icon"
+                      <MicroButton
                         variant="outline"
-                        className="h-5 w-5"
                         onClick={() => handleFatigueChange(-1)}
                       >
                         <Minus className="h-3 w-3" />
-                      </Button>
+                      </MicroButton>
                       <span className="min-w-[1.2rem] text-center text-sm font-bold">
                         {points.fatigue.current}
                       </span>
-                      <Button
-                        size="icon"
+                      <MicroButton
                         variant="outline"
-                        className="h-5 w-5"
                         onClick={() => handleFatigueChange(1)}
                       >
                         <Plus className="h-3 w-3" />
-                      </Button>
+                      </MicroButton>
                       <span className="text-muted-foreground text-10px mx-0.5">
                         /
                       </span>
@@ -1611,14 +1595,13 @@ export const Dh2Sheet = React.forwardRef<
                             {!hideNotes && (
                               <Popover>
                                 <PopoverTrigger asChild>
-                                  <Button
+                                  <TinyIcon
                                     variant={notes ? 'secondary' : 'ghost'}
-                                    size="icon"
                                     aria-label={`${char.label} - ${t('common.notes')}`}
-                                    className="absolute top-0.5 right-0.5 h-4 w-4"
+                                    className="absolute top-0.5 right-0.5"
                                   >
                                     <Info className="h-2.5 w-2.5" />
-                                  </Button>
+                                  </TinyIcon>
                                 </PopoverTrigger>
                                 <PopoverContent
                                   className="w-64 p-3"
@@ -1653,18 +1636,16 @@ export const Dh2Sheet = React.forwardRef<
                             >
                               {char.key === 'influence' ? (
                                 <div className="flex items-center justify-center gap-0.5">
-                                  <Button
+                                  <MicroButton
                                     type="button"
-                                    size="icon"
                                     variant="outline"
-                                    className="h-5 w-5"
                                     onClick={() => changeInfluence(-1)}
                                     disabled={val <= 0}
                                     aria-label={t('dh2.decreaseInfluence')}
                                     data-testid="influence-decrease"
                                   >
                                     <Minus className="h-3 w-3" />
-                                  </Button>
+                                  </MicroButton>
                                   {editMode ? (
                                     <Input
                                       type="number"
@@ -1691,17 +1672,15 @@ export const Dh2Sheet = React.forwardRef<
                                       {val + bonus}
                                     </div>
                                   )}
-                                  <Button
+                                  <MicroButton
                                     type="button"
-                                    size="icon"
                                     variant="outline"
-                                    className="h-5 w-5"
                                     onClick={() => changeInfluence(1)}
                                     aria-label={t('dh2.increaseInfluence')}
                                     data-testid="influence-increase"
                                   >
                                     <Plus className="h-3 w-3" />
-                                  </Button>
+                                  </MicroButton>
                                 </div>
                               ) : (
                                 <>

@@ -6,3 +6,5 @@
  * своих копий Button/Input и своих цветов здесь быть не должно.
  */
 export { IconTrigger, RowTrigger, SectionTrigger } from './collapsible';
+export { MicroButton } from './micro-button';
+export { TinyIcon } from './tiny-icon';
