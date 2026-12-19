@@ -47,7 +47,7 @@ dictionaries are **2 211** keys per locale (EN `7b01233e…`, RU `5e82be63…`,
 662 `scenes.*`: 579 in `scenes.*` plus 83 in the new `scenes-g5` split),
 pinned by `i18n-split-equivalence`. The visual suite lists **758 tests in 110
 files** (`--list`: 79 host specs + 31 plugin specs), with 16 new host PNG
-baselines (7 vertex + 9 G5) and 41 re-shot existing frames; the exact full
+baselines (7 vertex + 9 G5) and 45 re-shot existing frames; the exact full
 verify/visual/eol counts for D83 are in the SCENE_ADVANCED tracker journal
 (§11). The unit set was 755 test
 files at the SCENE_WORKFLOW close: 647 host unit
@@ -1149,11 +1149,11 @@ arc; tablet 2 — polygon, path), 2 layers (`scene-layers`: desktop, tablet),
 3 export (`scene-export`: desktop dialog, desktop PNG dialog, tablet) and 4
 templates (`scene-templates`: desktop list, save dialog, duplicate, tablet).
 The tracked set is **304 host PNGs** (desktop 177, mobile 80, tablet 47) plus
-196 plugin PNGs — **500** in total. **41 existing PNGs are re-shot**: the
+196 plugin PNGs — **500** in total. **45 existing PNGs are re-shot**: the
 editor's fourth inspector tab and new Scene-panel buttons, the adaptive LOD /
 shared label layout in diorama/TV/preview frames with ellipses, arcs, curves
 and long labels, and vertex handles replacing the transform frame for
-polygon/path/arc; the exact re-shot list, the full visual run and the final
+polygon/path/arc; after the D83 docs/UI updates four more frames were re-shot — the `/docs` map (desktop/mobile) and the CSG Subtract result (desktop/tablet), committed separately (`235b22c0`). The exact re-shot list, the full visual run and the final
 counts are in the SCENE_ADVANCED tracker journal (§11). The new specs are
 `scene-vertex-edit`, `scene-layers`, `scene-export`, `scene-templates` (each
 desktop + tablet; 13 tests in 8 files: vertex desktop 3 + tablet 1 with 7

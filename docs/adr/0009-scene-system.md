@@ -922,9 +922,10 @@ either source, or the display contract leaks back into the table.
     `scene-label-*`, `vertex-edit-shapes`, `scene-*-fixtures`, harnesses) and
     8 visual specs (`scene-vertex-edit`, `scene-layers`, `scene-export`,
     `scene-templates`, each desktop + tablet; 13 tests) with 16 new PNG
-    baselines (7 vertex + 9 G5) and 41 re-shot existing frames (editor four
+    baselines (7 vertex + 9 G5) and 45 re-shot existing frames (editor four
     tabs/Scene panel, LOD/labels in diorama/TV/previews, vertex handles
-    instead of transform frames), bringing the tracked set to 304 host + 196
+    instead of transform frames, plus the `/docs` map and CSG result frames after
+    the D83 docs/UI updates), bringing the tracked set to 304 host + 196
     plugin PNGs. `test:layout` adds a ratchet exception for the parked
     `visual-ai-review.test.ts` (542 lines, may only shrink; the Image AI
     review is disabled by owner decision). New modules stay under 800 lines

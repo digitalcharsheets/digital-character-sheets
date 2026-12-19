@@ -235,7 +235,7 @@ the four `ops/vertex-*` files, `templates`, `user-templates`, `clipboard`,
 per locale (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`:
 579 in `scenes.*` plus 83 in the new `scenes-g5` split), pinned by
 `i18n-split-equivalence`; the visual suite adds 8 specs (13 tests: 9 desktop,
-4 tablet), 16 new PNG baselines (7 vertex + 9 G5) and 41 re-shot existing
+4 tablet), 16 new PNG baselines (7 vertex + 9 G5) and 45 re-shot existing
 frames (editor four tabs/Scene panel, LOD/labels in diorama/TV/previews,
 vertex handles instead of transform frames). The previous closes were SCENE_TAILS at
 660 host / 768 full files (221 scene-kernel, 31 party; 766 passed / 2 skipped
@@ -279,8 +279,8 @@ bound and `--list` as the source of the current visual case count.
 | `npm run test:visual:fast -- --skip-build` | the `@fast` subset (`--list` prints the current cases) | ~3.5 min |
 | `npm run test:visual:fast` | the same plus `next build` (~2.7 min) | ~6 min |
 | `npm run test:visual:games -- --skip-build` | plugin screens (196 PNG baselines) | ~6.5 min |
-| `npm run test:visual:host -- --skip-build` | host screens (304 PNG baselines at SCENE_ADVANCED: desktop 177, mobile 80, tablet 47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 41 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
-| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (500 = 304 host + 196 plugin at SCENE_ADVANCED; 484 = 288 + 196 at SCENE_TAILS; 41 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
+| `npm run test:visual:host -- --skip-build` | host screens (304 PNG baselines at SCENE_ADVANCED: desktop 177, mobile 80, tablet 47; 288 at SCENE_TAILS plus 16 new — 7 vertex + 9 G5: desktop 11, tablet 5 — and 45 re-shot existing frames for LOD/labels, the fourth inspector tab and the panel buttons; the exact re-shot list and final counts are in the SCENE_ADVANCED journal §11) | ≈10–11 min (estimated from the full-run share) |
+| `npm run test:visual -- --skip-build` | full suite, host + plugin PNG baselines (500 = 304 host + 196 plugin at SCENE_ADVANCED; 484 = 288 + 196 at SCENE_TAILS; 45 existing frames re-shot; `--list` prints the current cases) | ~15–21 min |
 | `npm run test:visual` | the same plus `next build` | ~19–22 min |
 | `npm run test:smoke` | 100 HTTP checks against a running server | ~10 s |
 | `npm run verify` | the full gate without visual | ~11–15 min |

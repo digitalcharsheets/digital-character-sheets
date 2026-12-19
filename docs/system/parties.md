@@ -335,7 +335,7 @@ SCENE_TV tracker journal (§11).
   the editor parts and are listed in [testing.md](../testing.md). The browser
   scenarios `tests/visual/scene-templates.spec.ts` + `.tablet.spec.ts` (desktop
   3 + tablet 1) and `scene-layers` / `scene-export` / `scene-vertex-edit` specs
-  cover the user paths; 16 new host baselines and 41 re-shot existing frames are
+  cover the user paths; 16 new host baselines and 45 re-shot existing frames are
   counted in the SCENE_ADVANCED tracker journal (§11). User templates live in
   `localStorage` per table (at most 20) and never enter `party.json`, the scene
   files, backups, portable export or the API.
