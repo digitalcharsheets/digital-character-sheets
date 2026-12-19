@@ -5,7 +5,7 @@ description: "ADR: the scene engine with pure layers, one render model and two r
 
 # ADR 0009: the scene engine as a system with one render model and two renderers
 
-- **Status:** accepted, amended 2026-12-17/19 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82; adaptive LOD and shared label layout R-14, vertex editing, layers, current-view SVG/PNG export, built-in and device-local templates, scene duplication and cross-table copy/paste D83; scene v10 flat homogeneous token groups, portable 5.8, API 1.15.0 and data target 10 D84)
+- **Status:** accepted, amended 2026-12-17/19 (DIORAMA D61; TV views and GM push D62; hardening D64; role style, preview parity and import snap D65; location canvas and assembly D66; all-shape walls, camera memory and fixtures D67; Fallout-style visibility D68; editor Stage 1 and focus aura D69; scene v6 path/groups, knife and curve D70; custom location canvas and location viewer D71; resize auto-fit, cropped boolean previews, draggable portals, viewer pan and URL memory D72; wall-aware knife modes, hand zoom presets and scene-viewer pan D73; scene v7 arcs/cubic paths, the L/A/C core, exact knife/Window, portable 5.5 and API 1.12.0 D74a; exact Boolean CSG over the L/A/C core D74b; scene v8 affine matrix, world geometry and editor transforms, CSG/knife in world, portable 5.6, API 1.13.0 and data target 8 D74c/D75; scene v9 surface textures, portable 5.7, API 1.14.0 and data target 9 D76; soft draft upgrade and resize/knife scenarios D77; adjacent door links D78; Scenes-tab history, scroll and `sceneView` D79; audit debts E-14/E-15/E-16/R-17/C-13/C-14, live sheet HP and wall width/dash D80; auto-fit frame for viewing surfaces and unified Live status D81; toast close-button a11y, test-side flake fix, door-link reverse-side completion, texture budgets and Edge instrumentation D82; adaptive LOD and shared label layout R-14, vertex editing, layers, current-view SVG/PNG export, built-in and device-local templates, scene duplication and cross-table copy/paste D83; scene v10 flat homogeneous token groups, portable 5.8, API 1.15.0 and data target 10 D84; R-11 `width` 0.1–2 on every shape including rect/ellipse/polygon/closed arc, scene v11, portable 5.9, API 1.16.0 and data target 11 D85)
 - **Date:** 2026-12-13
 - **Deciders:** project owner, implementation
 - **Supersedes:** none (implements [ADR 0008](0008-systems-boundaries.md) for the scene)
@@ -1081,6 +1081,111 @@ either source, or the display contract leaks back into the table.
     TV/player visuals are unchanged. Final counts: 5 new + 8 re-shot PNGs, 309 host / 505 total;
     deadcode 3 923 (test-only 225/225), eol 2 538, visual 760 → 756/4.
 
+26. **Wall thickness on every shape in scene v11 (amendment, D85).** This
+    amendment closes R-11 and the `SCENE_ADVANCED` track (G7): the optional
+    `width` (0.1–2 cells, default 0.24; a door without `width` draws 0.2)
+    becomes available on `rect`, `ellipse`, `polygon` and closed `arc` as well
+    as on the shapes that already carried it (`polyline`, open `arc`, any
+    `path`, closed CSG paths), and `SCENE_SCHEMA_VERSION` becomes **11**.
+    G1 (nested groups) and G6 (states/auras, token shapes, backgrounds, roles)
+    stay removed; no other schema item is added.
+    **Model and validation.** Every width-capable shape accepts a finite
+    `width` in `0.1…2`; out-of-range or wrong-type values answer `400
+    invalid_payload` with `…width must be 0.1…2`, and the 300/64/600 limits,
+    the 0.5 local grid, `matrix`/`texture` rules and the label schema are
+    unchanged (a `label` never stores `width`). Strict v11 accepts `width` on
+    the new shapes, while strict v10/v9/… and the lazy upgrades v5–v10 reject
+    it there (the field did not exist before v11). `upgradeSceneV10` is the
+    identity v10→v11 and rejects a v10 record with `width` on a new shape;
+    v9/v8/v7/v6/v5 chain to v11 through the existing texture/matrix/path
+    steps, and `normalizeSceneRecord` reads v10–v5 lazily (v12+ is refused).
+    **Versions and offline data.** API **1.16.0**, portable **5.9**,
+    `data:upgrade` target **11** and OpenAPI **1.16.0** (v11). `data:upgrade`
+    treats 10→11 as identity (`rev+1`, fresh `updatedAt`, `.bak`), 9→11 and
+    8→11 (`texture: 'off'`) accordingly, 7→11 adds no matrix, 6→11 converts
+    the v6 path and 5/4/1–3 chain to 11; a v10 scene carrying `width` on
+    `rect`/`ellipse`/`polygon`/closed `arc` is an error (`width у rect
+    допустим только с v11`), v11 is a no-op validated for `texture`,
+    matrix/world bounds, portals, homogeneous flat groups and `width` 0.1–2,
+    and v12+ is a newer-version error. The report's scene details gain
+    `strokeWidths` (the number of primitives with an explicit `width` in the
+    final scene); `data-baseline` is scene 11 and the preflight takes the
+    expected version from the constant. Portable 5.9 writes v11 scenes with
+    `width` as written; import accepts 5.0–5.9 — 5.9 is strict v11, 5.8 is
+    upgraded to v11 by `upgradeSceneV10` with groups, matrix and texture
+    preserved, `width` on a new shape in a 5.0–5.8 file is `invalid_table`,
+    and `5.10+`/`6.0`/`4.1` are `unsupported_version`. The D84 debt is closed
+    by test: an invalid or mixed token `groupId` in a portable 5.8 file is
+    refused by the strict PATCH as `scene_restore_failed` (rather than being
+    lost silently). Built-in templates materialize strict v11.
+    **Operations.** `ops/stroke-width.ts` (55) holds `updatePolylineWidth`
+    for every width-capable shape: it rounds to the 0.05 editor step, clamps
+    to 0.1…2, maps a non-finite value to the maximum, and is a no-op for a
+    label or a foreign id; `ops/edit.ts` (1 145/1 176, −21) and
+    `src/lib/scene/index.ts` re-export it. `width` is preserved by transform
+    (rotate/resize/skew), vertex editing, duplicate, clipboard, templates and
+    scene duplicate; the knife gives cut wall/fill parts the source thickness
+    (`knife-curves.ts` 800/800); a Boolean/CSG result does not inherit
+    `width` (the v7 policy).
+    **Rendering.** `surface-style.ts` (327) stays the single role-style
+    source: `wallWidthCells` reads `width` from any shape (default 0.24, not
+    scaled by a `matrix`), and `surfaceStyle` gives the flat stroke/dash and
+    the diorama wall prisms the same thickness from `width`. The rule for
+    whether a thickness is visible is `surfaceStyle(primitive).strokeWidth !==
+    undefined`: `width` shows on `wall`/`door`, on `hazard`/`dash` contours and
+    on open `polyline`/arc/path, while a plain closed fill stores it without a
+    visual effect. A door without `width` keeps 0.2 and every default keeps
+    0.24, so the TV, player and the existing baselines do not change at
+    default widths. `diorama-world.ts` (566) builds prism/cube thickness from
+    `wallWidthCells`; hit-testing and occlusion are unchanged (`width` counts
+    in hit-testing only for open curves, as before); the display/player
+    payload and the render model are not extended.
+    **Inspector and drafts.** `fields.tsx` (286) adds `editableStrokeWidth`
+    (the `surfaceStyle` criterion), `visibleStrokeWidth` (explicit `width`,
+    else 0.24, else a door's 0.2) and `StrokeWidthField` (the existing key
+    `scenes.strokeWidth`, min 0.1 / max 2 / step 0.05, `readOnly` → disabled);
+    `properties-panel.tsx` (781/800) renders the field only where the
+    thickness is visible — `rect`/`ellipse`/`polygon`/closed `arc` at
+    `wall`/`door`/`hazard`/`dash`, `polyline`/open `arc` always, a `path`
+    with an open contour or `wall`/`door`/`hazard`/`dash`, never a label, and
+    the single field is hidden for a group selection. Hiding the field never
+    drops a stored `width`: switching the role or `dash` back shows the value
+    again. No i18n key is added or reworded — both dictionaries stay
+    **2 217** keys (`scenes.*` 585, `scenes-g5` 83; EN `4a8926a1…`, RU
+    `70b357be…`). `scene-draft-upgrade.ts` (200) upgrades a v10 draft with
+    `upgradeSceneV10`, parses v11 strictly and treats v12+ as future; a v10
+    draft with `width` on new shapes is corrupt; drafts v5–v10 restore to v11.
+    **Tests and visual.** New host unit files: `scene-v11-width` (228, 6),
+    `scene-v11-width-ops` (201, 8), `scene-v11-migration` (251, 7),
+    `data-upgrade-scenes-v11` (392), `api/import-scenes-v59` (218),
+    `scene-stroke-width-panel` (343, 13), `scene-stroke-width-fixture` (129,
+    4); renamed contract suites `transfer-portable-v59` (376),
+    `openapi-scene-v11` (375), `openapi-scene-v11-matrix` (229). The profile
+    batches pass 42 files / 452 tests (core), 32 / 335 (data-upgrade), 14 /
+    177, 36 / 311 and 12 / 98 (UI); `test:layout` is 731; `deadcode` is
+    **3 926** exports (used 2 993, dead 4, export-only 704, test-only
+    225/225, `TEST_ONLY_MAX` unchanged); `dedupe` 117/2 135; `knip` exit 0;
+    `systems:check` 0; `eol:check` covers 2 552 tracked files at the docs close (2 555 once the 3
+    new PNG baselines are committed). New `tests/visual/scene-stroke-width.spec.ts`
+    (desktop 1) checks TV diorama prism thickness for `rect`/`ellipse`/
+    `polygon`/closed `arc` at `width` 1.2 vs 0.24, TV flat `stroke-width` 48 vs
+    9.6, and the editor field 1.2 on all four forms, 0.24 on the default and
+    an edit 1.2→0.6 with PATCH and save; `scene-scratch-helpers.ts` is shared
+    and `scene-walls-helpers.ts` moved to it. Expected new host baselines (3):
+    `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`;
+    2 existing frames are re-shot (`scene-vertex-polygon-desktop-en.png` and
+    `scene-vertex-polygon-menu-desktop-en.png`, where a polygon wall with
+    `role: hazard` now shows the thickness field). The visual set is 761
+    tests / 113 files (was 760/112); expected host PNGs 312 (desktop 184,
+    mobile 80, tablet 48) + 196 plugin = 508; the exact visual run, PNG counts
+    and `verify` are in the SCENE_ADVANCED tracker journal §11.
+    **Known limits.** `width` is visible only where a stroke is drawn: a plain
+    closed fill ignores it (the inspector hides the field there, the stored
+    value survives a role/dash change), a Boolean/CSG result does not inherit
+    it, hit-testing of closed shapes does not use it, and a `matrix` never
+    scales it. G1/G6 remain removed; remaining backlog items live in
+    `_BACKLOG.md`. R-11 is closed and D85 closes `SCENE_ADVANCED`.
+
 ## Consequences
 
 - The display screen, the gallery and the player's viewer share one render
@@ -1113,6 +1218,16 @@ either source, or the display contract leaks back into the table.
   shared membership rule — flat and homogeneous — is enforced in the strict
   parser and in `data:upgrade`, so primitives and tokens cannot be mixed by a
   hand-edited file either.
+- Wall thickness is a per-shape field on the same `width` the renderers
+  already read: `wallWidthCells`/`surfaceStyle` stay the single source for
+  flat and diorama, `ops/stroke-width.ts` is the single editor operation, and
+  the inspector asks `surfaceStyle` instead of keeping its own rule. A shape
+  with a visible stroke renders it; a plain closed fill stores the value
+  without changing the picture, so the field is hidden there and `width` can
+  never surprise a fill. The baseline, portable format and OpenAPI version
+  move once more for v11, and the strict parser plus `data:upgrade` keep
+  rejecting `width` on the new shapes in older records so a legacy file cannot
+  become valid v11 by accident.
 - Editor additions stay in the `scene` system and behind the existing scene
   API: vertex ops in `ops/vertex-*`, layer blocks in `scene-layer-model.ts`,
   export planning/building in `export-plan.ts`/`export-svg.ts`, templates and
@@ -1155,3 +1270,9 @@ either source, or the display contract leaks back into the table.
   and keeps nesting out of v8; an inherited result matrix would need `M⁻¹`
   and make arcs/cubics under skew inexpressible, so CSG/knife write world
   identity primitives.
+- **Reject `width` on plain closed fills, or show the field on every shape.**
+  Rejected: the schema is uniform and the value survives a role or `dash`
+  change, while the inspector uses the renderer's own `surfaceStyle` rule to
+  hide a control that would do nothing; rejecting the field would make
+  switching a wall to a floor lossy and would add a second validation rule
+  that the renderers already express.

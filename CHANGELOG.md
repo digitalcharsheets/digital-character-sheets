@@ -57,7 +57,13 @@ target 9 did not change. **SCENE_ADVANCED D84** adds **scene v10** with flat,
 homogeneous token groups (select/move a formation, per-token HP/initiative/
 visibility, no token `groupId` in the TV/player payload), **API 1.15.0**,
 **portable 5.8**, OpenAPI **v10** and **`data:upgrade` target 10** (9→10 is an
-identity step).
+identity step). **SCENE_ADVANCED D85** closes R-11 and the track: **scene v11**
+makes `width` 0.1–2 (default 0.24) available on every shape — `rect`,
+`ellipse`, `polygon` and closed `arc` join `polyline`, open `arc` and `path` —
+with **API 1.16.0**, **portable 5.9**, OpenAPI **v11** and **`data:upgrade`
+target 11** (10→11 is an identity step); the inspector shows the thickness
+field only where a stroke is visible, and default widths keep the TV/player
+output unchanged.
 
 ### Added (D77)
 
@@ -521,8 +527,9 @@ identity step).
 ### Changed (D84)
 
 - **The data baseline moves to scene 10 / party 4 / export 5.8 / API 1.15.0 /
-  `data:upgrade` target 10.** D84 is the only SCENE_ADVANCED change that moves
-  the baseline (D77–D83 kept scene 9 / portable 5.7). An operator upgrades a
+  `data:upgrade` target 10.** D84 is the first SCENE_ADVANCED change that moves
+  the baseline (D77–D83 kept scene 9 / portable 5.7; D85 moves it again to
+  scene 11 / 5.9). An operator upgrades a
   scene 9 data directory with one offline run (`npm run data:upgrade --
   --dry-run`, then `--apply`; archive: `node ops/data-upgrade.mjs`): the 9→10
   step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party 4,
@@ -587,6 +594,125 @@ identity step).
   baseline, token groups and payload boundary. G1 (nested groups) stays
   removed; R-11 `width` for rect/ellipse/polygon/closed arc remains a v11
   item.
+
+### Added (D85)
+
+- **Stroke width for every shape, not just lines and arcs.** In the scene
+  editor a single selected shape can now set its thickness (`width`, 0.1–2
+  cells, step 0.05) for `rect`, `ellipse`, `polygon` and closed `arc` as well
+  as for `polyline`, open `arc` and `path`; a label never has one. The
+  Properties tab shows **Stroke width** only where the stroke is visible —
+  wall/door shapes, `hazard`/dash contours and open contours — and displays
+  the effective value (explicit width, else 0.24, else 0.2 for a door without
+  one). A plain closed fill hides the field but keeps any stored value, so
+  switching the role or dash back brings it back; a group selection hides the
+  field; in read-only mode it is disabled. The same width sets the flat stroke
+  and the diorama wall-prism thickness (a matrix never scales it), and the
+  default widths keep the existing TV, player and GM-RUN look. The width
+  survives rotation/resize/skew, vertex editing, duplicate, copy/paste,
+  templates, scene duplicate and the knife; a Boolean result does not inherit
+  it. No new UI text was needed: the field reuses the existing
+  `scenes.strokeWidth` key, so both dictionaries stay at 2 217 keys.
+- **Scene v11, portable 5.9, API 1.16.0, OpenAPI v11, `data:upgrade` target
+  11.** `width` is accepted on every shape in strict v11 (finite 0.1–2; an
+  out-of-range or wrong-type value answers `400 invalid_payload`), while
+  strict v10 and older records, and the lazy upgrades v5–v10, reject it on
+  `rect`/`ellipse`/`polygon`/closed `arc` because the field did not exist
+  there. The reader upgrades a v10 scene to v11 by the identity step
+  (`upgradeSceneV10`; a v10 record with `width` on a new shape is rejected) and
+  chains v9–v5 to v11; v12+ is refused. `data:upgrade` targets 11: 10→11 is
+  identity (`rev+1`, fresh `updatedAt`, `.bak`), 9→11, 8→11, 7→11, 6→11 and
+  5/4/1–3 chain; v11 is a no-op validated for `texture`, matrix/world bounds,
+  portals, homogeneous groups and `width` 0.1–2; v12+ is a newer-version error;
+  the report gains a `strokeWidths` count. Portable 5.9 writes v11 with
+  `width` as written and accepts 5.0–5.9 on import (5.8 → v11 through
+  `upgradeSceneV10` with its groups, matrix and texture; 5.7 → v11 identity;
+  5.6 → v11 with `texture: 'off'`; older chains); a `width` on
+  `rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file, a token `groupId`
+  in a 5.0–5.7 file, a 5.7/5.8/5.9 scene without `texture` and a 5.9 scene
+  with an invalid `width` are `invalid_table`; `5.10+`/`6.0`/`4.1` are
+  `unsupported_version`. OpenAPI 1.16.0 exposes `width` on every shape, `v: 11`
+  (PATCH `v: 10` → `400`) and 5.9/v11 in the transfer descriptions; built-in
+  templates materialize strict v11. A D84 debt is closed by test: an invalid
+  or mixed token `groupId` in a portable 5.8 file now reaches the strict PATCH
+  and reports `scene_restore_failed` instead of being lost silently.
+- **TV and players are unchanged at default widths.** `width` is an ordinary
+  primitive field, so the payload and render model are not extended; the flat
+  stroke and the diorama prism read the same value (`wallWidthCells`), the
+  visibility rule is `surfaceStyle(primitive).strokeWidth !== undefined`, and
+  a plain closed fill stores the value without changing the picture. The
+  default 0.24 (doors 0.2) keeps the previous TV/player output and baselines.
+- **Draft restore follows the bump.** Unsaved scene drafts from v5–v10 are
+  upgraded to v11 (`upgradeSceneV5..V10`; v10 through `upgradeSceneV10`, strict
+  v11, a v10 draft with `width` on new shapes rejected as corrupt) and v12+
+  drafts are refused as future.
+
+### Changed (D85)
+
+- **The data baseline moves to scene 11 / party 4 / export 5.9 / API 1.16.0 /
+  `data:upgrade` target 11.** D85 is the second and last SCENE_ADVANCED change
+  that moves the baseline (D77–D83 kept scene 9 / portable 5.7; D84 moved to
+  scene 10 / portable 5.8) and closes the track (G7): R-11 is closed and G1/G6
+  stay removed. An operator upgrades a scene 10 data directory with one
+  offline run (`npm run data:upgrade -- --dry-run`, then `--apply`; archive:
+  `node ops/data-upgrade.mjs`): the 10→11 step is identity plus `rev+1`, a
+  fresh `updatedAt` and a `.bak`; party 4, the profile and the sheets do not
+  move. A pre-D85 build refuses v11 files at preflight and cannot restore a 5.9
+  export, so rollback needs the pre-upgrade backup. The startup preflight
+  demands scene 11 from the constants.
+- **UI, i18n and visual baselines.** The editor shows the existing
+  `scenes.strokeWidth` field for a single selected shape where the stroke is
+  visible (wall/door/hazard/dash shapes and open contours; plain fills and
+  labels never) and writes through `updatePolylineWidth`; hiding the field
+  keeps the stored value. No i18n key is added or reworded: both dictionaries
+  stay at **2 217** keys (`scenes.*` 585, `scenes-g5` 83; EN `4a8926a1…`, RU
+  `70b357be…`). The visual suite adds `scene-stroke-width.spec.ts` (desktop 1:
+  TV diorama prism and flat `stroke-width` 48 vs 9.6 at `width` 1.2 vs 0.24,
+  and the editor field 1.2/0.24 plus the 1.2→0.6 edit through PATCH/Save) with
+  the shared `scene-scratch-helpers.ts` and a temporary `Stroke widths` scratch
+  table; the new host baselines are
+  `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`
+  (3), and 2 existing frames are re-shot: `scene-vertex-polygon-desktop-en.png`
+  and `scene-vertex-polygon-menu-desktop-en.png` (a polygon wall with
+  `role: hazard` now shows the thickness field). TV/player/GM-RUN and the other
+  fixtures are unchanged; the suite lists 761 tests in 113 files and expects
+  312 host (desktop 184, mobile 80, tablet 48) + 196 plugin = 508 PNGs. The
+  exact full visual run, PNG counts and `verify` are in the SCENE_ADVANCED
+  tracker journal §11.
+- **Budgets and tests.** `ops/stroke-width.ts` (55), `fields.tsx` (286),
+  `properties-panel.tsx` (781), `model/index.ts` (427),
+  `validation/parse.ts` (781), `validation/upgrade.ts` (347),
+  `openapi/scene.ts` (776), `surface-style.ts` (327),
+  `scene-draft-upgrade.ts` (200) and `scripts/data-upgrade.mjs` (5 877) stay
+  in budget; `ops/edit.ts` shrank to 1 145/1 176, `knife-curves.ts` is
+  800/800, `diorama-world.ts` 566/800 and `scene-canvas.tsx` 843/911. Seven
+  new host unit files — five core (`scene-v11-width`, `scene-v11-width-ops`,
+  `scene-v11-migration`, `data-upgrade-scenes-v11`, `api/import-scenes-v59`)
+  and two UI (`scene-stroke-width-panel` 343, `scene-stroke-width-fixture`
+  129) — with support `scene-v11-width`, `scene-stroke-width`,
+  `scene-stroke-width-fixtures` and `portable-v59-fixtures`;
+  `transfer-portable-v59` and `openapi-scene-v11{,-matrix}` replace the
+  v58/v10 names. The host set is **731 files** (286 under
+  `tests/unit/scene/`) and the full unit set **839 files**; the profile
+  batches pass 42 files / 452 tests (core), 32 / 335 (data-upgrade) and
+  14/177, 36/311, 12/98 (UI). `dedupe:check` is 117/2 135, `test:layout`
+  passes 731 files, `eol:check` covers 2 552 tracked files at the docs close (2 555 once the 3
+  new PNG baselines are committed),
+  `knip --include unlisted` exits 0 and `systems:check` is 0; no new test-only
+  exports were added, so `deadcode:check` is green at **3 926** exports (used
+  2 993, dead 4, export-only 704, test-only **225/225**; `TEST_ONLY_MAX` stays
+  225). `tsc` is 0 and eslint reports 0 errors.
+- **Documentation and contracts.** [scene.md](docs/system/scene.md),
+  [display.md](docs/system/display.md), [parties.md](docs/system/parties.md),
+  [parties.md](docs/parties.md), [transfer.md](docs/system/transfer.md),
+  [api.md](docs/api.md), [export-format.md](docs/export-format.md),
+  [data-storage.md](docs/data-storage.md), [deployment.md](docs/deployment.md),
+  [testing.md](docs/testing.md), [development.md](docs/development.md),
+  [ADR 0009](docs/adr/0009-scene-system.md) (amendment 26),
+  [ADR 0013](docs/adr/0013-data-baseline.md) (scene 11 / export 5.9),
+  [decisions.md](docs/decisions.md) (D85) and the README describe the new
+  baseline, per-shape thickness and the unchanged TV/player boundary. R-11 is
+  closed and D85 closes SCENE_ADVANCED (G7).
 
 ### Added (D76)
 

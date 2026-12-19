@@ -1,11 +1,11 @@
 ---
-title: "ADR 0013: data baseline, export 5.8 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.8, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline, export 5.9 and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.9, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.8 and offline data:upgrade
+# ADR 0013: data baseline, export 5.9 and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10)
+- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -52,9 +52,9 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 1e sheet | 11 |
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
-   | scene | 10 |
+   | scene | 11 |
    | `party.json` | 4 |
-   | export | 5.8 |
+   | export | 5.9 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
@@ -66,8 +66,10 @@ old fields, personal data and guessing rules alive.
    scene 6 / party 4 / export 5.4; the scene-v7 update (D74a) moves it to
    scene 7 / party 4 / export 5.5; the scene-v8 update (D74c, see below) moves
    it to scene 8 / party 4 / export 5.6; the scene-v9 update (D76, see
-   below) moves it to scene 9 / party 4 / export 5.7; and the scene-v10
-   update (D84, see below) moves it to **scene 10 / party 4 / export 5.8**.
+   below) moves it to scene 9 / party 4 / export 5.7; the scene-v10
+   update (D84, see below) moves it to scene 10 / party 4 / export 5.8; and the
+   scene-v11 update (D85, see below) moves it to **scene 11 / party 4 / export
+   5.9**.
 
 2. **Empty migration chains are the baseline.** A manifest declares
    `migrations: []` for a baseline version; a non-empty chain starts at
@@ -123,24 +125,30 @@ old fields, personal data and guessing rules alive.
    versions, the 0.51 versions (scene 3, party 2), the 0.52 versions (scene 4,
    party 3), the 0.53 versions (scene 5, party 4), the 0.54 versions (scene 6,
    party 4), v7 scenes (scene 7, party 4), v8 scenes (scene 8, party 4), v9
-   scenes (scene 9, party 4) and v10 scenes (scene 10, party 4) and chains
-   them to the current target (scene 10, party 4); v3 parties get
+   scenes (scene 9, party 4), v10 scenes (scene 10, party 4) and v11 scenes
+   (scene 11, party 4) and chains them to the current target (scene 11, party
+   4); v3 parties get
    `cols`/`rows` added to every location (`max(48,bbox)×max(32,bbox)`), v4
    parties are a no-op; v4 scenes get `rev+1` with their parent kept and no
-   portals, v5 scenes move v5→v6→v7→v8→v9→v10, v6 scenes are converted to v7
-   and then v8/v9/v10 (each `path` anchors → one C-contour), v7 scenes are
-   validated strictly as v7 and converted to v10 with no new geometry fields
+   portals, v5 scenes move v5→v6→v7→v8→v9→v10→v11, v6 scenes are converted to v7
+   and then v8/v9/v10/v11 (each `path` anchors → one C-contour), v7 scenes are
+   validated strictly as v7 and converted to v11 with no new geometry fields
    and `texture: 'off'`, v8 scenes are validated strictly as v8 (the matrix
-   rules and the world canvas bounds) and written as v10 with `texture: 'off'`
-   and the matrix as is, and v9 scenes are validated strictly as v9 (`texture`
+   rules and the world canvas bounds) and written as v11 with `texture: 'off'`
+   and the matrix as is, v9 scenes are validated strictly as v9 (`texture`
    required, matrix/world bounds, primitive groups; `token.groupId` is
-   forbidden) and written as v10 by the identity step (`v: 10`, `rev+1`, fresh
-   `updatedAt`, `.bak`, no new fields); v10 scenes are a no-op validated as
-   v10 including `texture` (`off | soft | strong`), the matrix, the world
-   bounds, portals and homogeneous flat groups (`groupId` on primitives or
-   tokens, never both). A v8 record carrying any `texture`, a v9 record with
-   `token.groupId` or `texture` on a primitive/token/portal, or a v10 record
-   with an invalid or mixed `groupId` is an error, and v11+ is refused.
+   forbidden) and written as v11 by the identity chain (`v: 11`, `rev+1`, fresh
+   `updatedAt`, `.bak`, no new fields), and v10 scenes are validated strictly as
+   v10 (`texture`, the matrix, world bounds, portals and homogeneous flat
+   groups; `width` on `rect`/`ellipse`/`polygon`/closed `arc` is forbidden) and
+   written as v11 by the identity step; v11 scenes are a no-op validated as v11
+   including `width` 0.1–2 on any shape, `texture` (`off | soft | strong`), the
+   matrix, the world bounds, portals and homogeneous flat groups (`groupId` on
+   primitives or tokens, never both). A v8 record carrying any `texture`, a v9
+   record with `token.groupId` or `texture` on a primitive/token/portal, a v10
+   record with an invalid or mixed `groupId` or with `width` on a new shape, or
+   a v11 record with an invalid `width` or mixed `groupId` is an error, and
+   v12+ is refused.
    Portals of every
    migrated or target scene are checked against the table; tables and scenes
    are planned together, the party is written first with chapters built from
@@ -177,36 +185,42 @@ old fields, personal data and guessing rules alive.
    named invites are not checked. An empty/new data directory passes. There is
    no root marker file; `data:upgrade --dry-run` itself is the read-only check
    and the preflight only detects and reports.
-8. **Export format 5.8 is the only exchange format.** Exports write 5.8 with
-   the current schema versions (scene v10: the required `texture` `off | soft |
-   strong`, `arc`, `path` contours L/C/A, `fillRule`, `groupId` on primitives
-   and tokens, and the optional affine `matrix` on shapes and labels),
+8. **Export format 5.9 is the only exchange format.** Exports write 5.9 with
+   the current schema versions (scene v11: the required `texture` `off | soft |
+   strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every
+   shape, `groupId` on primitives and tokens, and the optional affine `matrix`
+   on shapes and labels),
    chapters/locations/placements, scene portals (`portals` with
    `targetSceneIndex`, 5.2), location `cols`/`rows` (5.3) and without legacy
    fields, legacy provenance or the old application name. Import accepts major
-   5: 5.8, 5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.8 table keeps
-   `texture`, `arc`/`path` geometry, the local geometry under an active
-   `matrix`, the matrix and token groups as written (never snapped or
-   clamped), and a 5.8 scene without `texture` (or with an unknown value) is
-   `invalid_table`; a token `groupId` in a 5.0–5.7 file is `invalid_table`
-   (groups did not exist before 5.8); a 5.7 table (scenes v9) keeps its matrix
-   and `texture` and is upgraded to v10 by the identity `upgradeSceneV9` (no
-   token groups appear); a 5.6 table (scenes v8) keeps the matrix and is
-   upgraded to v10 with `texture: 'off'`; a 5.5 table (scenes v7) is upgraded
-   to v10 without a matrix (`arc`/v7 `path` never snapped); a 5.4 table
-   (scenes v6) is upgraded to v10 (`path` anchors become one C-contour, old
-   shapes snapped to 0.5), and older 5.x scenes are upgraded from v5 on import
-   (v5→v6→v7→v8→v9→v10). Old 5.0–5.6 files get `off` even if they happen to
-   carry a stray `texture` field. In a 5.6/5.7/5.8 scene an invalid matrix,
-   off-grid local geometry or world bounds outside the canvas (or a `texture`
-   on a primitive/token/portal, or an invalid or mixed token `groupId`) are
-   rejected by the strict scene PATCH and reported as `scene_restore_failed`
-   (the rest of the table is imported; explicit identity keeps the old snap).
+   5: 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.9 table
+   keeps `texture`, `arc`/`path` geometry, `width` on every shape, the local
+   geometry under an active `matrix`, the matrix and token groups as written
+   (never snapped or clamped) and is validated strictly as v11, while a 5.9
+   scene without `texture` (or with an unknown value) is `invalid_table`; a
+   `width` on `rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file is
+   `invalid_table` (it did not exist before 5.9); a token `groupId` in a
+   5.0–5.7 file is `invalid_table` (groups did not exist before 5.8); a 5.8
+   table (scenes v10) keeps its matrix and `texture` and is upgraded to v11 by
+   the identity `upgradeSceneV10` (no width on a new shape is accepted, groups
+   are preserved); a 5.7 table (scenes v9) keeps its matrix and `texture` and is
+   upgraded to v11 (no token groups appear); a 5.6 table (scenes v8) keeps the
+   matrix and is upgraded to v11 with `texture: 'off'`; a 5.5 table (scenes
+   v7) is upgraded to v11 without a matrix (`arc`/v7 `path` never snapped); a
+   5.4 table (scenes v6) is upgraded to v11 (`path` anchors become one
+   C-contour, old shapes snapped to 0.5), and older 5.x scenes are upgraded
+   from v5 on import (v5→v6→v7→v8→v9→v10→v11). Old 5.0–5.6 files get `off`
+   even if they happen to carry a stray `texture` field. In a 5.6/5.7/5.8/5.9
+   scene an invalid matrix, off-grid local geometry or world bounds outside the
+   canvas (or a `texture` on a primitive/token/portal, or an invalid or mixed
+   token `groupId`, or an invalid `width` in 5.9) are rejected by the strict
+   scene PATCH and reported as `scene_restore_failed` (the rest of the table is
+   imported; explicit identity keeps the old snap).
    5.3 restores the location canvas and validates every placed scene against
    it, 5.2 restores portals after the scenes are created (new `po_`/`sc_` ids;
    a conflict becomes a `portal_restore_failed` warning without losing
    scenes), 5.1 has no portals; 2.0–4.1 files, a minor newer than the current
-   format (`5.9+`) and any other major are rejected
+   format (`5.10+`) and any other major are rejected
    with a clear "re-export" message and `reason: unsupported_version`, the old
    application name with `legacy_app`, another application with `foreign_app`,
    and a 5.x envelope carrying a non-baseline sheet with `invalid_character`.
@@ -214,9 +228,12 @@ old fields, personal data and guessing rules alive.
    the baseline is applied. A 5.0 table is still accepted: its `folder` values
    become chapters and a 5.0 envelope without hierarchy yields empty
    `chapters`/`locations` and 5.0–5.2 locations without a canvas get the legacy
-   `max(48,bbox)×max(32,bbox)` canvas. A pre-D84 importer (accepting up to 5.7
-   and scene v9) rejects a 5.8 file as a newer minor (`unsupported_version`),
-   and its strict PATCH refuses a v10 scene (`scene_restore_failed`); a build
+   `max(48,bbox)×max(32,bbox)` canvas. A pre-D85 importer (accepting up to 5.8
+   and scene v10) rejects a 5.9 file as a newer minor (`unsupported_version`),
+   and its strict PATCH refuses a v11 scene (`scene_restore_failed`); a
+   pre-D84 importer (accepting up to 5.7 and scene v9) rejects a 5.8 file as a
+   newer minor (`unsupported_version`), and its strict PATCH refuses a v10
+   scene (`scene_restore_failed`); a build
    that knows scene v8 but not v9 cannot restore a 5.7 scene (the newer minor
    is `unsupported_version`; a v9 record is strict-PATCH-refused and reported
    as `scene_restore_failed`); a build that accepts major 5 but predates scene
@@ -228,8 +245,8 @@ old fields, personal data and guessing rules alive.
    accepts a 5.2 file as major 5 but ignores the portals, and an older 0.51
    importer accepts a 5.1/5.2 file but ignores the hierarchy with an
    `unknown_field` warning. The export parity manifest and the Excel workbook
-   follow 5.8 and forbid the removed fields. Right-of-access and pre-consent
-   exports write 5.8.
+   follow 5.9 and forbid the removed fields. Right-of-access and pre-consent
+   exports write 5.9.
 9. **Old offline tooling and its ADRs are removed.** `scripts/legacy-migration/`
    (scripts, fixtures, README), `scripts/legal/backfill-divinations.mjs` with
    `scripts/legal/lib/divination-texts.mjs` and the `legal:backfill` npm
@@ -590,8 +607,8 @@ old fields, personal data and guessing rules alive.
 ### Update after 0.56: SCENE_ADVANCED (D84) — scene v10, portable 5.8, target 10
 
 - **Baseline moves: scene 10, API 1.15.0, portable 5.8, `data:upgrade` target
-  10.** D84 is the only SCENE_ADVANCED change that moves the baseline (D77–D83
-  kept scene 9 / export 5.7). A scene may now carry flat, homogeneous token
+  10.** D84 is the first SCENE_ADVANCED change that moves the baseline (D77–D83
+  kept scene 9 / export 5.7; D85 moves it again to scene 11 / export 5.9). A scene may now carry flat, homogeneous token
   groups: an optional `token.groupId` (`grp_` + 10 Crockford, the same
   `SceneGroupId` as a primitive group) in schema **v10**, with no `groups[]`
   registry or nesting. Strict PATCH accepts v10 only (an explicit `v: 9` is
@@ -670,6 +687,96 @@ old fields, personal data and guessing rules alive.
   PNGs (5 new + 8 re-shot). G1 (nested groups) stays removed and
   R-11 `width` for rect/ellipse/polygon/closed arc remains v11.
 
+### Update after 0.56: SCENE_ADVANCED (D85) — scene v11, portable 5.9, target 11
+
+- **Baseline moves: scene 11, API 1.16.0, portable 5.9, `data:upgrade` target
+  11.** D85 is the second and last SCENE_ADVANCED change that moves the baseline
+  (D77–D83 kept scene 9 / export 5.7; D84 moved to scene 10 / export 5.8), and
+  it closes R-11 and the track (G7). `width` (0.1–2 cells, default 0.24; a door
+  without `width` draws 0.2) is now accepted on every shape — `rect`,
+  `ellipse`, `polygon` and closed `arc` join `polyline`, open `arc` and any
+  `path` — in schema **v11**; a `label` never stores it, and a plain closed fill
+  stores the value without a visual effect (it shows on `wall`/`door`, on
+  `hazard`/`dash` contours and on open contours; `surfaceStyle(primitive).strokeWidth
+  !== undefined` is the one visibility rule). Strict PATCH accepts v11 only (an
+  explicit `v: 10` or `v: 9` is `400`); an out-of-range `width` answers `400
+  invalid_payload` with `…width must be 0.1…2`; `texture` is still required and
+  the group rules are unchanged. API contract **1.16.0** exposes `width` on
+  `SceneView`/create/PATCH for every shape (including `rect`/`ellipse`/`polygon`
+  and closed `arc`), `v` enum `[11]` in `SceneView`/PATCH and 5.9/v11 in the
+  transfer descriptions; the `ETag` is a hash of the body, so a width edit
+  changes it through `rev` like any other scene write, while the display/player
+  payload and the render model are not extended (default widths keep the
+  TV/player output unchanged). The reader upgrades v10 through `upgradeSceneV10`
+  (identity v10→v11; a v10 record with `width` on a new shape is rejected),
+  v9→v11, v8→v11, v7→v11, v6→v11 and v5→v11 through the existing steps; v12+ is
+  refused on read.
+- **Upgrade target rises to 11; 10→11 is identity; v11 is a no-op.**
+  `data:upgrade` accepts 0.48–0.54 data plus v6–v11 scenes and now targets
+  **scene 11 / party 4**. A v10 scene is validated strictly as v10 (texture,
+  matrix/world bounds, portals, homogeneous groups; `width` on
+  `rect`/`ellipse`/`polygon`/closed `arc` is forbidden) and written as v11 with
+  `rev + 1`, a fresh `updatedAt` and a `.bak`, changing only `v` (no new fields;
+  an explicit identity matrix stays in the file). A v9 scene is validated as v9
+  and written as v11 by the identity chain; v8→v11 adds `texture: 'off'`;
+  v7→v11 adds no matrix; v6→v11 converts the v6 path; v5/v4/v1–v3 chain through
+  the same steps. A v11 scene is a no-op validated as v11 — `texture` (`off |
+  soft | strong`), the matrix rules and world bounds, portals, homogeneous flat
+  groups (`groupId` on primitives or tokens, valid `grp_` ids, never mixed) and
+  `width` 0.1–2 on every shape — and is not rewritten. A v10 record with
+  `width` on a new shape is an error (`width у rect допустим только с v11`), a
+  v11 record with an invalid `width` or a mixed/invalid `groupId` is an error,
+  and a v12+ scene is a newer-version error. The report's scene details gain
+  `strokeWidths` (the number of primitives with an explicit `width` in the
+  final scene). Preflight demands scene 11 from the constants; `data-baseline`
+  is scene 11.
+- **Export 5.9 / import 5.0–5.9.** Export 5.9 writes v11 as is, including
+  `width` on every shape, `texture`, `matrix`, portals and primitive/token
+  `groupId` (the parity manifest lists `width` on scene shapes; `texture`,
+  `matrix` and token `groupId` stay optional as in 5.7/5.6/5.8). A 5.9 scene
+  without `texture` (or with an unknown value) or with an invalid `width` is
+  `invalid_table`. A `width` on `rect`/`ellipse`/`polygon`/closed `arc` in a
+  5.0–5.8 file is `invalid_table` (it did not exist before 5.9). A token
+  `groupId` in a 5.0–5.7 file stays `invalid_table`. A 5.8 (v10) scene keeps
+  `matrix`, `texture` and token groups and is upgraded to v11 by
+  `upgradeSceneV10`; a 5.7 (v9) scene keeps `matrix` and `texture` and is
+  upgraded to v11; 5.6/5.5/5.4/5.0–5.3 scenes are chained to v11 (see decision
+  8). A 5.8/5.9 file with an invalid token `groupId` or a `groupId` shared by
+  primitives and tokens is refused by the strict scene PATCH as
+  `scene_restore_failed` (the rest of the table is imported); the D84 debt on
+  that path is closed by `api/import-scenes-v59.test.ts`; `5.10+`/`6.0` and
+  `4.1` are `unsupported_version`.
+- **Operator action and rollback.** A data directory at scene 10 needs one
+  offline upgrade before the new build starts: `npm run data:upgrade --
+  --dry-run`, then `--apply` (archive: `node ops/data-upgrade.mjs`). The 10→11
+  step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party 4 and
+  the sheet versions do not move, and the operator backup advice is unchanged
+  from the scene v9 section. A pre-D85 build (scene v10, export 5.8) refuses v11
+  files (preflight) and cannot restore a 5.9 export (newer minor
+  `unsupported_version`; a v11 record is strict-PATCH-refused), so rollback
+  needs the pre-upgrade backup. A 5.8 importer cannot restore a 5.9 file;
+  re-export with the newer build instead of downgrading.
+- **UI is additive and i18n is unchanged.** The inspector gets a thickness
+  field (`scenes.strokeWidth`, the existing key; no new i18n, dictionaries stay
+  **2 217** keys per locale, EN `4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`,
+  RU `70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`,
+  `scenes.*` 585, `scenes-g5` 83) shown only where a stroke is visible:
+  `rect`/`ellipse`/`polygon`/closed `arc` at `wall`/`door`/`hazard`/`dash`,
+  `polyline`/open `arc` always, a `path` with an open contour or
+  `wall`/`door`/`hazard`/`dash`, never a label; a hidden field keeps the stored
+  value, `readOnly` disables it, min/max/step are 0.1/2/0.05. Drafts restore
+  v5–v10 to v11 (`upgradeSceneV10` for v10, strict v11, v12+ future; a v10
+  draft with `width` on new shapes is corrupt). The new visual spec
+  `scene-stroke-width.spec.ts` (desktop 1) checks TV diorama prism thickness for
+  the four forms at 1.2 vs 0.24, TV flat `stroke-width` 48 vs 9.6, and the
+  editor field/PATCH; expected new host baselines (3) are
+  `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`,
+  and 2 existing frames (`scene-vertex-polygon-desktop-en.png`,
+  `scene-vertex-polygon-menu-desktop-en.png`) are re-shot; TV/player/GM-RUN and
+  other baselines are unchanged. Final gates/visual/PNG counts are in the
+  SCENE_ADVANCED tracker journal §11. R-11 is closed and D85 closes
+  `SCENE_ADVANCED` (G7).
+
 ## Consequences
 
 - A 0.49 binary cannot read a 0.48 data directory directly. The operator
@@ -682,12 +789,13 @@ old fields, personal data and guessing rules alive.
   files (the current 0.55.1-rc.2 release knows up to scene v6), a build that
   knows v7 but not v8 refuses v8 and v9 files, a build that knows v8 but not
   v9 refuses v9 files, a build that knows v9 but not v10 (pre-D84) refuses v10
-  files, and a pre-0.53 binary refuses scene v6 files (a 0.52 binary refuses
-  v5 files), so rollback from a v6/v7/v8/v9/v10 data directory also needs the
-  pre-upgrade backup. An older importer cannot restore a 5.8 file (newer minor
-  `unsupported_version`; a v10 record fails its strict PATCH), nor a 5.7 file
-  with a pre-D84 build, so re-export with the newer build instead of
-  downgrading.
+  files, a build that knows v10 but not v11 (pre-D85) refuses v11 files, and a
+  pre-0.53 binary refuses scene v6 files (a 0.52 binary refuses v5 files), so
+  rollback from a v6/v7/v8/v9/v10/v11 data directory also needs the pre-upgrade
+  backup. An older importer cannot restore a 5.9 file (newer minor
+  `unsupported_version`; a v11 record fails its strict PATCH), nor a 5.8 file
+  with a pre-D85 build, nor a 5.7 file with a pre-D84 build, so re-export with
+  the newer build instead of downgrading.
 - No file is migrated silently on read or at startup: what is on disk is what
   the current version wrote, and an unexpected old file fails loudly.
 - The runtime, tests and docs lose the migration tables, alias resolver,

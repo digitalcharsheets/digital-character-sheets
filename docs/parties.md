@@ -216,6 +216,23 @@ visual specs `scene-token-groups.spec.ts` (desktop 4) and
 occlusion GM-RUN, editor multiselect, `/docs` map); final gates: verify exit
 0, visual 760 → 756/4 (8.8m), 309 host / 505 total PNGs — journal §11.
 
+**Wall thickness on every shape (D85).** Since scene v11 every shape has a
+thickness. The Properties tab shows **Stroke width** (`scenes.strokeWidth`,
+0.1–2 cells, step 0.05, `readOnly` disabled) for a single selected shape only
+where the stroke is visible — `rect`, `ellipse`, `polygon` and closed `arc` at
+`wall`/`door`/`hazard`/`dash`, `polyline`/open `arc` always, a `path` with an
+open contour or `wall`/`door`/`hazard`/`dash`, never a label; a plain closed
+fill hides the field but keeps the stored value, and a group selection hides
+it. The field displays the effective value (explicit `width`, else 0.24, else a
+door's 0.2) and writes through `updatePolylineWidth`; the TV diorama and flat
+map use the same `width` for the prism and the stroke (`wallWidthCells`), while
+default widths keep the existing TV/player look. `width` survives transforms,
+vertex editing, duplicate, copy/paste, templates and the knife; a Boolean
+result does not inherit it. The visual spec `scene-stroke-width.spec.ts`
+(desktop 1) checks the TV diorama/flat thickness at 1.2 vs 0.24 and the editor
+field/PATCH (3 new baselines; the two `scene-vertex-polygon*` frames are
+re-shot); the exact counts are in the SCENE_ADVANCED tracker journal §11.
+
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and
 primitives are read-only, while tokens are live — select/shift-select, drag with
@@ -227,8 +244,8 @@ dialog; there is no Save button. For a token linked to a character sheet the
 run screen and the GM previews (gallery cards, location map, overview rows)
 show the sheet's live current/max health, falling back to manual vitals when
 the sheet is unavailable; the TV and players keep their own allowlist HP. On
-the TV the diorama and the flat map honour a wall's stroke width (thickness)
-and dashed style as set in the editor. The run screen keeps the full grid (the
+the TV the diorama and the flat map honour a shape's stroke width (thickness) —
+for every shape since v11 (D85) — and dashed style as set in the editor. The run screen keeps the full grid (the
 auto-fit frame of D81 is for the TV, the scene viewer and the previews) and
 lists the location's scenes: a single header badge shows `● Live: name` or
 `○ Not live`, while both scene lists show a green dot for the live scene and
@@ -265,7 +282,7 @@ archived tables stay read-only.
 
 Unsaved changes also survive leaving the scene and reloading the tab: the
 editor keeps a per-scene draft in the browser tab, upgrades a draft saved under
-an older scene schema (v5–v8) to the current one when it can, and merges it
+an older scene schema (v5–v10) to the current one when it can, and merges it
 only when it is based on the same server revision and the same scene —
 otherwise the draft is dropped with a clear toast and the server scene is not
 touched. Restoring a draft does not save it by itself. A save that takes longer
@@ -276,10 +293,14 @@ back), Space turns the map into the Hand tool only when the focus is on the map
 (as opposed to a field, button or menu), and Escape closes the tablet
 properties panel first, then releases the Hand tool, then leaves the editor.
 The shape properties offer **Dash**, **Dash spacing** and **Stroke width** where
-the model allows them; with the diorama renderer the stroke width sets the
-thickness of walls (polylines, open arcs and paths, 0.1–2, default 0.24), and a
-dashed wall shows dashed visible edges in the diorama as well as in the flat
-map.
+the model allows them: since scene v11 the thickness is available on every
+shape (`rect`, `ellipse`, `polygon`, `polyline`, open or closed `arc`, `path`;
+0.1–2 cells, step 0.05, default 0.24, a door without `width` draws 0.2) and the
+field is shown only where a stroke is visible — `wall`/`door`, `hazard`/`dash`
+and open contours; a plain closed fill hides it and keeps any stored value, and
+a label has none. With the diorama renderer the stroke width sets the prism
+thickness, and a dashed wall shows dashed visible edges in the diorama as well
+as in the flat map.
 
 Inside the editor, dragging on empty space draws a selection marquee that
 picks up shapes and tokens together; Shift-click toggles a single object. The

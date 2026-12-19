@@ -40,9 +40,11 @@ the active scene, party vitals and visible enemies.
   Soft or Strong — that adds procedural stone, water, hazard, decor and wall
   patterns to floors, ground and walls; the choice is saved with the scene and
   looks the same in the editor, on the TV, in GM run and for players (new
-  scenes start at Off, so existing maps keep their look). Walls can have their
-  own thickness and a dashed style, which now show in the diorama as well as on
-  the flat map. Unsaved edits are kept in the browser tab and survive scene
+  scenes start at Off, so existing maps keep their look). Every shape — walls,
+  doors, hazards and open lines — can set its own stroke thickness (0.1–2
+  cells; the inspector shows the field only where the stroke is visible), and
+  walls can have a dashed style; both show in the diorama as well as on the
+  flat map. Unsaved edits are kept in the browser tab and survive scene
   schema upgrades; in the location overview **Link doors** creates mutual
   transitions between neighbouring scenes with doors on their shared side
   without touching manual ones (and finishes the missing reverse side if an
@@ -77,8 +79,9 @@ the active scene, party vitals and visible enemies.
   click and stack rules, a shared clamp at the map edge, one undo per drag);
   HP, initiative and visibility stay per token, token groups have no transform
   handles, and the TV/player screen never sees the group — it looks the same as
-  before. Scenes with token groups require the current format (scene v10,
-  export 5.8); existing maps are upgraded with the offline `data:upgrade`.
+  before. Scenes with token groups or per-shape thickness require the current
+  format (scene v11, export 5.9, API 1.16.0); existing maps are upgraded with
+  the offline `data:upgrade`.
   Dense maps render lighter with adaptive level-of-detail sampling, and long
   labels wrap, shrink in the diorama and truncate with the full text in the
   tooltip and accessible name. See

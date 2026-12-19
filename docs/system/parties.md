@@ -131,8 +131,31 @@ grouping (stack click/Alt/Ctrl rules, Shift, marquee, Ctrl+G/Ctrl+Shift+G,
 menu/toolbar/inspector, shared clamp, mixed-selection refusal) lives in
 `src/components/scene/`; GM-RUN shows the group label but is read-only for
 grouping. The offline
-`data:upgrade` reaches v10 by the identity 9→10 step; the exact UI keys and
-visual baselines are in the SCENE_ADVANCED tracker journal §11.
+`data:upgrade` reaches v10 by the identity 9→10 step (the current target is 11 —
+see the next paragraph); the exact UI keys and visual baselines are in the
+SCENE_ADVANCED tracker journal §11.
+
+**Wall thickness (v11, D85)** is stored only as the optional primitive `width`
+(`0.1–2` cells, default `0.24`; a door without `width` draws `0.2`) in the
+scene document v11: no field is added to `party.json`, the layout, the
+display/player payload or the render model. `rect`, `ellipse`, `polygon` and
+closed `arc` now join `polyline`, open `arc` and any `path`; a `label` never
+stores it. The parser accepts `width` on every shape in strict v11
+(`400 invalid_payload` outside 0.1–2 or on a wrong type) and rejects it on the
+new shapes in older records; the service stores it through the ordinary PATCH
+under the party lock, and a width edit changes `rev`/`ETag` like any other
+scene write. `wallWidthCells`/`surfaceStyle` give the flat stroke and the
+diorama prism the same thickness; it is visible on `wall`/`door`,
+`hazard`/`dash` and open contours, while a plain closed fill stores it without
+a visual effect (the inspector hides the field there, the stored value
+survives a role/`dash` change) and a `matrix` never scales it. Default widths
+keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
+the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
+record is refused; `details.strokeWidths`); `data-baseline` is scene 11, export
+5.9 and API 1.16.0. The inspector field, its i18n (no new keys — 2 217
+dictionaries) and the `scene-stroke-width` visual scenario are described in
+[scene.md](scene.md#wall-thickness-r-11-v11-d85); exact counts are in the
+SCENE_ADVANCED tracker journal §11.
 
 Client data for the scenes tab lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
@@ -385,6 +408,22 @@ SCENE_TV tracker journal (§11).
   Nothing in `party.json`, the layout or the room rules changes: a token group
   is one optional scene field, validated like a primitive group, and it never
   reaches the TV/player payload.
+- Wall thickness (D85) is likewise a scene-system feature: `width` lives on the
+  primitive (`ops/stroke-width.ts` 55, `surface-style.ts` 327,
+  `diorama-world.ts` 566; strict v11 in `validation/parse.ts` 781,
+  `upgradeSceneV10` in `validation/upgrade.ts` 347), and the inspector field is
+  `editableStrokeWidth`/`visibleStrokeWidth`/`StrokeWidthField` in
+  `properties/fields.tsx` 286 and `properties-panel.tsx` 781. Core tests are
+  `tests/unit/scene/scene-v11-width`, `scene-v11-width-ops`,
+  `scene-v11-migration`, `tests/unit/data-upgrade-scenes-v11`,
+  `tests/unit/api/import-scenes-v59`, `tests/unit/transfer-portable-v59` and
+  `tests/unit/openapi-scene-v11{,-matrix}`; the UI tests are
+  `scene-stroke-width-panel` (13 tests) and `scene-stroke-width-fixture`
+  (4 tests), and the visual spec is `tests/visual/scene-stroke-width.spec.ts`
+  (desktop 1, three new baselines; two `scene-vertex-polygon*` frames re-shot).
+  Nothing in `party.json`, the layout or the room rules changes, and the
+  display/player payload is not extended; see [testing.md](../testing.md) and
+  the SCENE_ADVANCED tracker journal §11.
 
 ## Known debt
 
@@ -435,7 +474,20 @@ SCENE_TV tracker journal (§11).
   `scene-token-group-selection.ts` 140/800 (UI) and `scene-draft-upgrade.ts`
   193/800, and grows `properties-panel.tsx` to 793/800,
   `scene-toolbar.tsx` to 779/800 and `scene-context-menu-model.ts` to
-  751/800. At the D83 close `deadcode:check` was
+  751/800. D85 adds
+  `ops/stroke-width.ts` 55/800 and `fields.tsx` 286/800, shrinks `ops/edit.ts`
+  1 166→1 145 (ceiling 1 176) and `properties-panel.tsx` 793→781, grows
+  `scene-draft-upgrade.ts` to 200/800, moves
+  `knife-curves.ts` to 800/800 (at ceiling) and keeps `model/index.ts` 427,
+  `validation/parse.ts` 781, `validation/upgrade.ts` 347, `openapi/scene.ts`
+  776 and `surface-style.ts` 327 under budget; `data-upgrade.mjs` is 5 877
+  lines outside the app budget. The D85 close passes `test:layout` 731,
+  `deadcode` **3 926** exports (used 2 993, dead 4, export-only 704, test-only
+  **225/225**; `TEST_ONLY_MAX` stays 225), `dedupe` 117/2 135 (threshold
+  118/2 259), `eol` 2 552 tracked files at the docs close (2 555 after the 3 new PNGs), `knip` exit 0,
+  `systems:check` 0, `tsc` 0 and eslint 0 errors; `verify`, the full visual and
+  PNG counts are in the SCENE_ADVANCED tracker journal §11.
+  At the D83 close `deadcode:check` was
   green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
   export-only 704, test-only 225/225): the three dead D83 exports
   (`SceneSceneActions`, `SceneLayersController`, `arcStepsForProfile`) were
