@@ -66,14 +66,18 @@ describe('TOTP: enrollment, вход и backup-коды', () => {
     expect(withoutCode.reason).toBe('two_factor_required');
     expect(withoutCode.methods).toEqual(['totp']);
 
+    // Код фиксируем один раз: иначе на границе 30-секундного шага повторный
+    // вызов codeFor() дал бы уже другой (неиспользованный) код, и anti-replay
+    // не проверялся бы.
+    const loginCode = codeFor(setup.secret, 1);
     const withCode = await authenticateUser('totp-user', PASSWORD, undefined, {
-      totpCode: codeFor(setup.secret, 1),
+      totpCode: loginCode,
     });
     expect(withCode.success).toBe(true);
 
     // Тот же код повторно не принимается (anti-replay по lastStep).
     const replay = await authenticateUser('totp-user', PASSWORD, undefined, {
-      totpCode: codeFor(setup.secret, 1),
+      totpCode: loginCode,
     });
     expect(replay.success).toBe(false);
     expect(replay.reason).toBe('totp_invalid');
