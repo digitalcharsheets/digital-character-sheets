@@ -1,0 +1,29 @@
+# systemd timer for the external /api/health probe
+# (scripts/deploy/dcs-health-probe.service). Install together with the service
+# and enable the timer, not the service:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now dcs-health-probe.timer
+#
+# OnBootSec starts the first probe one minute after boot; OnUnitActiveSec
+# schedules the next one a minute after the previous activation. The failure
+# counter lives in /var/lib/dcs-health-probe/consecutive-failures
+# (StateDirectory of the service), so it survives between invocations and
+# reboots. Missed runs while the host is down are not replayed.
+#
+# Check:
+#   systemctl list-timers 'dcs-health-probe*'
+#   journalctl -u dcs-health-probe -n 20
+#   systemctl --failed
+#
+# See docs/deployment.md → "Monitoring and alerts".
+
+[Unit]
+Description=Run the Digital Character Sheets health probe every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=dcs-health-probe.service
+
+[Install]
+WantedBy=timers.target

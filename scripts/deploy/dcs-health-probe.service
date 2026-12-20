@@ -1,0 +1,48 @@
+# systemd unit template for the external /api/health probe
+# (scripts/dcs-health-probe.sh, from the repository).
+#
+# Install:
+#   sudo install -m 0644 scripts/deploy/dcs-health-probe.service /etc/systemd/system/dcs-health-probe.service
+#   sudo install -m 0644 scripts/deploy/dcs-health-probe.timer   /etc/systemd/system/dcs-health-probe.timer
+#   sudo install -d /etc/dcs
+#   sudoedit /etc/dcs/health-probe.env     # optional: DCS_HEALTH_URL, DCS_ALERT_WEBHOOK
+#   sudo systemctl daemon-reload && sudo systemctl enable --now dcs-health-probe.timer
+#
+# The probe is a oneshot service started by dcs-health-probe.timer every
+# minute. It checks HTTP 200 + status="ok" + checks.dataDir="ok"; three
+# consecutive failures exit 1 and (when DCS_ALERT_WEBHOOK is set) POST a JSON
+# alert. A failed unit is the alert signal in `systemctl --failed` and
+# `journalctl -u dcs-health-probe`; the timer keeps running.
+#
+# Keep DCS_ALERT_WEBHOOK (often a bearer token in the URL) in
+# /etc/dcs/health-probe.env with mode 0600, outside the repository. The script
+# never writes the webhook URL to the log.
+#
+# ExecStart assumes the checkout at /opt/dcs/current (as in dcs-prod.service).
+# For a release archive there is no scripts/ directory: copy
+# scripts/dcs-health-probe.sh from the repository to a stable path such as
+# /opt/dcs/bin/ and adjust ExecStart. See docs/deployment.md →
+# "Monitoring and alerts".
+
+[Unit]
+Description=Digital Character Sheets health probe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# StateDirectory creates /var/lib/dcs-health-probe owned by this user/group;
+# adjust User/Group if the instance runs under another account.
+User=dcs
+Group=dcs
+StateDirectory=dcs-health-probe
+StateDirectoryMode=0750
+Environment=DCS_HEALTH_URL=http://127.0.0.1:3000/api/health
+Environment=DCS_PROBE_STATE_FILE=/var/lib/dcs-health-probe/consecutive-failures
+# URL and optional webhook override the Environment= values above. Optional
+# file; create it with mode 0600 when it holds a webhook.
+EnvironmentFile=-/etc/dcs/health-probe.env
+# curl timeout is DCS_HEALTH_TIMEOUT (default 5 s) for the health request plus
+# the same for the webhook; raise TimeoutStartSec if you raise the timeout.
+TimeoutStartSec=30s
+ExecStart=/bin/bash /opt/dcs/current/scripts/dcs-health-probe.sh
