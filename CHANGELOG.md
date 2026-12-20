@@ -28,6 +28,81 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.3] - 2026-12-20
+
+### Added
+
+- **Server-side game invariants.** All four game modules now expose a
+  `validate` hook: DH1 rejects a second skill row with the same name (matching
+  DH2), and the sandbox rejects empty item names, empty purchase labels and
+  duplicate ids in `items`/`purchases`/`conditions`. Legacy sheets with a
+  violation remain editable when another field changes. EXP/rank/bonus
+  derivations stay server-authoritative through `derive`; soft rules
+  (negative available EXP, open stat-upgrade steps, rank choices outside the
+  graph, elite requirements, custom resource overflow) stay permissive by
+  design. Adds tests for valid, invalid and legacy cases.
+- **Accessibility and CSS cleanup.** All `!important` declarations in the
+  app and game sheet styles are gone (79 → 0): the cascade now relies on
+  Tailwind v4 layers, the obsolete Radix scroll fix is removed, and arbitrary
+  `text-[10/11px]` values moved to the existing `text-10px`/`text-11px` scale
+  tokens. DH section triggers get a visible `focus-visible` ring;
+  `aria-current` marks the active navigation item in the header, user/tools
+  menus, mobile rail and footer; D&D icon buttons (dice steps, resources,
+  spell slots, notes, deletes, checkboxes) have accessible names, and the
+  sheet axe budget for unnamed buttons drops from 52 to **0**.
+- **Uniform API errors and request log envelope.** The remaining raw
+  `{error}` responses in characters/export moved to `jsonError` with machine
+  `reason` codes (`not_found`, `invalid_invariant`, `write_failed`); the 2FA
+  challenge is a shared helper and `NO_STORE` is declared once. `X-API-Version`
+  stays `1.16.0`; the changes are additive.
+- **Performance work.** The character list cache is validated by the same
+  cheap file signature as the ETag (`readdir` + name/size/mtime), so an
+  in-place list edit is noticed without waiting for the TTL; the Scalar vendor
+  bundle is served `public, max-age=31536000, immutable`; Excel export uses a
+  single 273 KiB SheetJS mini-build in a worker, and the 60-row export
+  produces **0 ms** main-thread long task; `@perf` now covers these (11/11 on
+  the build stand, `/character` INP 24 ms and 1 commit).
+- **Maintainer and release tooling.** `.github/CODEOWNERS`, `docs/maintainers.md`
+  (ownership, PR checklist, pre-release/stable release checklist) and
+  `scripts/changelog.mjs` (draft the `Unreleased` section from Conventional
+  Commits between tags, `--check` in `verify`) are added; `docs/go-live.md`
+  gains the public-launch checklist items (SECURITY/takedown, body limits
+  21m/8m/1m, self-service account deletion and destruction act, `.trash`
+  retention). Legal page/table citations were removed from comments, tests and
+  READMEs; local trademark disclaimers and NOTICE/CONTENT-POLICY links are
+  added.
+
+### Changed
+
+- **Configuration validation:** the runtime env schema grows to 22 fields
+  (`DCS_SERVER_DERIVE`, `DCS_QUIET_ADMIN_CREDS`, `DCS_CONNECT_URL` added);
+  boolean env vars accept `0/1/true/false/on/off/yes/no`; unknown `DCS_*`
+  names log `env.unknown_dcs` and unknown `dcs.config.json` keys log
+  `config.unknown_keys` at startup without refusing to boot (typos like
+  `DCS_DATA_DIRR` are now visible). `.env.example` documents the new fields.
+- **i18n parameters:** manual `.replace('{…}')`/`.split('{name}')` calls are
+  replaced by parameterized `t()` (admin mail flow and the pending-draft
+  banner; a guard test scans `src/`), and plugin translators accept `vars` /
+  interpolate placeholders for Excel and card summaries.
+- **Admin games catalog:** the five independent `if` branches are replaced by
+  a `CATALOG_UPDATES` table with the same order and reasons; one PUT applying
+  all five settings is covered by a test.
+- **Tests:** 862 unit files / 7 511 tests (860 passed / 2 skipped; 7 508
+  passed / 3 skipped), `test:layout` 752; full visual **761 passed / 4
+  skipped / 0 failed** with no baseline changes; `@perf` 11/11.
+
+### Fixed
+
+- **List cache staleness:** an in-place edit that keeps the file size and
+  directory mtime is now detected by the per-file signature.
+- **Excel export:** heavy SheetJS work is off the main thread; Scalar assets
+  no longer defeat caching; Excel/Scalar budgets are enforced by `@perf`.
+- **A11y/CSS:** removed `!important` overrides, restored keyboard focus on DH
+  section triggers, labelled D&D icon buttons and active navigation items;
+  `SHEET_BUTTON_NAME_BUDGET` is now 0.
+- **API/i18n/legal:** raw error envelopes, manual placeholder replacements,
+  stale page citations and obsolete Radix scroll CSS are removed.
+
 ## [0.57.0-rc.2] - 2026-12-20
 
 ### Added
