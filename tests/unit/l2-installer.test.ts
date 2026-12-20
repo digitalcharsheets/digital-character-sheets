@@ -51,6 +51,9 @@ describe('L2 installer: per-user установка и сохранность da
     );
     expect(template).toContain('InstallDir ""');
     expect(template).toContain('InstallDirRegKey HKCU');
+    // GetFullPathName blanked a not-yet-existing folder on fresh installs.
+    expect(template).not.toContain('GetFullPathName $R0 "$INSTDIR"');
+    expect(template).toContain('!insertmacro DCS_NORMALIZE_DIR $INSTDIR');
     expect(template).toMatch(
       /SetShellVarContext current[\s\S]*?StrCpy \$INSTDIR "\$\{APP_TARGET\}"/,
     );

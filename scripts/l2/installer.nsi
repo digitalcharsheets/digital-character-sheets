@@ -242,8 +242,10 @@ Section "$(SecApp)" SecApp
   SetShellVarContext current
 
   ; Normalize the folder chosen by /D=, the directory page or the registry.
-  GetFullPathName $R0 "$INSTDIR"
-  StrCpy $INSTDIR $R0
+  ; Do not call GetFullPathName here: NSIS blanks a path that does not exist
+  ; yet, which on a fresh install empties $INSTDIR and makes File write to the
+  ; drive root. The directory page and /D= already give an absolute path; trim
+  ; trailing backslashes with pure string operations instead.
   !insertmacro DCS_NORMALIZE_DIR $INSTDIR
 
   StrCpy $R1 "${APP_TARGET}"
@@ -380,7 +382,7 @@ Section "Uninstall"
   ; leaves the Apps & Features entry and the shortcuts in place for a retry.
   StrCpy $R1 "${APP_TARGET}"
   !insertmacro DCS_NORMALIZE_DIR $R1
-  GetFullPathName $R0 "$INSTDIR"
+  StrCpy $R0 "$INSTDIR"
   !insertmacro DCS_NORMALIZE_DIR $R0
   StrCmp $R0 $R1 dcs_un_default dcs_un_custom
 
