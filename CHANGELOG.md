@@ -28,6 +28,72 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.6] - 2026-12-21
+
+### Added
+
+- **Windows installer (NSIS) replaces the 7-Zip SFX.** `dcs-<version>-win-x64-setup.exe`
+  installs per-user with **no administrator rights and no UAC prompt**
+  (`RequestExecutionLevel user`), with a directory page defaulting to
+  `%LOCALAPPDATA%\DigitalCharsheets\app` (the SFX location, so an existing
+  install upgrades in place). User data stays in
+  `%LOCALAPPDATA%\DigitalCharsheets\data` and is never created, changed or
+  removed by the installer, an update or the uninstaller. Start Menu folder
+  with the app shortcut and the «Allow LAN access» helper is always created;
+  desktop shortcut is selected by default, autostart (`start.cmd --headless`,
+  minimized) is off by default. Registers an Apps & Features entry (HKCU) and
+  `uninstall.exe` (`/S` supported); the uninstaller removes the app and
+  shortcuts, keeps user data, and removes the firewall rule best-effort.
+  Updating a custom folder removes only files recorded in the install
+  manifest and keeps foreign files.
+- **LAN helper:** `lan-access.cmd` (Start Menu shortcut, or the installer's
+  off-by-default checkbox) adds a private-profile Windows Firewall rule for
+  `runtime\node.exe`; it elevates via UAC only when chosen. The launcher
+  already listens on `0.0.0.0` and opens the LAN URL; the ordinary Windows
+  firewall prompt still works without the helper.
+- **Clipboard fallback for HTTP/LAN:** `src/lib/clipboard.ts` uses the
+  Clipboard API when available and falls back to a temporary `textarea` +
+  `execCommand('copy')`; invite/share/display/TOTP/admin copy buttons now work
+  on `http://<LAN-IP>:3000`, where `navigator.clipboard` is unavailable.
+- **Build hook for future signing:** `DCS_SIGN_CMD` runs an external signer
+  with the built `setup.exe`; without it the builder logs that the installer
+  is unsigned. Stable release assets are now 7 base files + `setup.exe`
+  (8 assets); `portable.yml` replaces `smoke-sfx` with `smoke-installer`
+  (silent `/S` install, shortcuts, HKCU uninstall entry, `kit-smoke`, update,
+  `uninstall.exe /S` with `data/` preserved).
+
+### Changed
+
+- **Named invites:** the UI lists only active (`pending`) invites — a revoked,
+  accepted or expired code disappears immediately (joined members remain in
+  «Already joined»); terminal records stay in `invites.json` for 7 days
+  (`PARTY_LIMITS.namedInviteRetentionDays`) and are then pruned on list/
+  create/revoke and by the startup sweep (`prunedNamedInvites` in the sweep
+  report). The 20-active limit and the join contract are unchanged.
+- **Tooling:** `release.mjs --installer` builds the setup before
+  `SHA256SUMS` (so the installer is covered by the checksums and release
+  signature); `--sfx`, `DCS_7ZA`, `DCS_SFX_NO_START`, `build-windows-sfx.mjs`,
+  `install.cmd` and the vendored 7-Zip SFX/license are removed; `nsis` is
+  installed in the portable and release workflows.
+
+### Fixed
+
+- **Copy link on LAN/HTTP** failed with «Could not copy the link» because
+  `navigator.clipboard` requires a secure context; all copy actions now use
+  the fallback and focus/select the field if copying is still denied.
+- **Revoked invites accumulated forever** in the list and on disk; they are
+  now hidden immediately and pruned after 7 days.
+- **UAC «unknown publisher» prompt** on Windows install is gone with the
+  per-user installer. SmartScreen may still warn once for a downloaded
+  unsigned setup; code signing is deferred (self-signed certificates are not
+  suitable for public distribution).
+
+### Tests
+
+- Unit set **874 files** / **7 572 tests** (872 passed / 2 skipped; 7 569
+  passed / 3 skipped), `test:layout` 762, dedupe 114/2 095, smoke 100/100;
+  `tables.spec.ts` desktop+mobile 38 passed with no baseline changes.
+
 ## [0.57.0-rc.5] - 2026-12-20
 
 ### Fixed
