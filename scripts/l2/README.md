@@ -13,10 +13,14 @@ runtime). Это L2 для Windows x64: пользователь скачива�
 - **`install.cmd`** — шаблон (LF в git; сборщик переводит в CRLF). SFX
   распаковывает архив во временный каталог, `install.cmd` копирует файлы в
   `%LOCALAPPDATA%\DigitalCharsheets\app` (`robocopy /MIR`) и запускает
-  `start.cmd`; после выхода скрипта 7zSD удаляет временный каталог.
+  `start.cmd`; после выхода скрипта 7zSD удаляет временный каталог. При
+  `DCS_SFX_NO_START=1` скрипт копирует файлы и выходит, не запуская
+  `start.cmd` — это headless-режим для CI и автоматизированной установки;
+  обычный запуск двойным кликом не меняется.
 - **`build-windows-sfx.mjs`** — сборщик: проверяет комплект, упаковывает его в
-  `.7z`, склеивает `7zSD.sfx + config + .7z` и печатает SHA-256. Запускается
-  из `release.mjs --kits --sfx` или вручную:
+  `.7z`, склеивает `7zSD.sfx + config + .7z` и печатает SHA-256. Config
+  запускает `cmd.exe /c install.cmd`, показывает прогресс распаковки и не
+  задаёт `BeginPrompt`. Запускается из `release.mjs --kits --sfx` или вручную:
 
   ```bash
   node scripts/l2/build-windows-sfx.mjs \
@@ -42,11 +46,74 @@ SFX не подписан Authenticode (платный сертификат не
 Это release-integrity через `SHA256SUMS`/SSH-подпись stable-релиза, а не
 OS-подпись.
 
-## Проверки
+## Автоматический smoke на Windows
+
+SFX собирается на Linux, а путь установки проверяется на `windows-latest` в
+`portable.yml` (job `smoke-sfx`, `needs: build`). Job скачивает артефакт
+`portable-kits` и:
+
+1. удаляет прошлую `%LOCALAPPDATA%\DigitalCharsheets` и запускает
+   `dcs-<version>-win-x64-sfx.exe -y` с `DCS_SFX_NO_START=1`;
+2. ждёт выхода инсталлятора через `Start-Process` + `WaitForExit` с дедлайном
+   10 минут; при зависании гасит дерево процессов `taskkill /PID ... /T /F`;
+3. проверяет `%LOCALAPPDATA%\DigitalCharsheets\app`: `launcher.mjs`,
+   `runtime\node.exe`, `start.cmd`, `package.json` (версия совпадает с именем
+   `.exe`) и отсутствие `data/` — headless-хук не должен запускать лаунчер;
+4. запускает `scripts/kit-smoke.mjs` из checkout через
+   `app\runtime\node.exe` с `--app-dir <installed>` и `--node <installed>`;
+   smoke поднимает лаунчер с `--headless --no-open`, поэтому GUI и браузер не
+   открываются;
+5. при failure выгружает `smoke-logs/` артефактом `l2-sfx-smoke`, а в
+   `if: always()` удаляет `%LOCALAPPDATA%\DigitalCharsheets`.
+
+Почему это не зависает:
+
+- 7zSD — GUI-приложение: прямой вызов или `cmd /c` из PowerShell может не
+  дождаться его завершения. `Start-Process -PassThru` + `WaitForExit(ms)` даёт
+  явное ожидание и дедлайн, а `taskkill` — аварийный выход;
+- `-y` — quiet mode установщика 7zSD: без `BeginPrompt` и без MessageBox при
+  ошибке распаковки или запуска; ошибка возвращает код 1, а не ждёт клика.
+  Прогресс-бар распаковки 7zSD при этом показывается и закрывается сам;
+- 7zSD ждёт `cmd.exe /c install.cmd`, а `install.cmd` при opt-out не запускает
+  `start.cmd`, поэтому `WaitForExit` возвращается после копирования;
+- 7zSD не пробрасывает код выхода `install.cmd` (ошибка robocopy не изменит
+  код `.exe`), поэтому job проверяет файлы и версию, а не только код процесса.
+
+Таймауты: job — 30 минут, установка — 10, проверка файлов — 5, kit-smoke — 20.
+Проверить без релиза: запустить `portable.yml` через `workflow_dispatch` после
+merge (job `smoke-sfx`), либо вручную на Windows:
+
+```powershell
+$env:DCS_SFX_NO_START = '1'
+.\dcs-0.57.0-win-x64-sfx.exe -y
+$app = "$env:LOCALAPPDATA\DigitalCharsheets\app"
+& "$app\runtime\node.exe" scripts\kit-smoke.mjs --app-dir $app --node "$app\runtime\node.exe"
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\DigitalCharsheets"
+```
+
+## Точечные проверки
 
 - `tests/unit/l2-sfx.test.ts` — контракт `install.cmd`/config/сборки
-  (robocopy в `%LOCALAPPDATA%`, запуск `start.cmd`, отсутствие temp-зависимости
-  после выхода, порядок «stub + config + archive»).
-- Реальный `.exe` собирается в `dist/` и проверяется структурно: PE-заголовок,
-  `7za l` видит `install.cmd` и комплект; запуск на Windows — ручная/CI-проверка
-  (Linux-раннер не исполняет Windows GUI).
+  (robocopy в `%LOCALAPPDATA%`, запуск `start.cmd`, opt-out
+  `DCS_SFX_NO_START=1`, отсутствие temp-зависимости после выхода, порядок
+  «stub + config + archive»).
+- `tests/unit/l2-release.test.ts` — контракт сборки и CI: `.exe` в
+  `portable-kits`, job `smoke-sfx` (headless-запуск, `-y`, ожидание с
+  дедлайном, проверка файлов, kit-smoke, логи и очистка), `release.yml` `--sfx`
+  для 0.57.0+, `SHA256SUMS` до подписи, документация smoke.
+- `tests/unit/ci-portable.test.ts` и `ci-portable-mac-retry.test.ts` —
+  L1-матрица, артефакты и macOS retry.
+
+Реальный `.exe` собирается в `dist/` и проверяется структурно (PE-заголовок,
+`7za l` видит `install.cmd` и комплект). Запуск на Windows — job `smoke-sfx`
+или ручная проверка выше.
+
+## Ограничения
+
+- SFX не подписан: первое подтверждение SmartScreen остаётся ручным; CI его не
+  проверяет.
+- 7zSD показывает прогресс-бар распаковки (кликов не требует); скрыть его
+  можно только `Progress="no"` в config, что ухудшит обычный запуск.
+- Установщик не создаёт ярлыков, меню «Пуск» и деинсталлятора; удаление —
+  вручную (см. `docs/lan.md`).
+- L2 есть только для Windows x64 (0.57.0+); macOS/Linux остаются на L1-комплектах.

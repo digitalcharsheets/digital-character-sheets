@@ -822,6 +822,32 @@ installer:
    opens the browser at the LAN address. The first-administrator password is in
    `<data-dir>\.initial-admin.txt`; delete it after changing the password.
 
+The installer is a 7zSD self-extracting archive: it unpacks the payload into a
+temporary folder, runs `install.cmd` (`cmd.exe /c install.cmd`) and removes the
+temporary files when that script exits. A progress window appears during
+unpacking and closes by itself; no clicks are needed beyond the SmartScreen
+confirmation. `install.cmd` copies the app to the per-user folder and only then
+starts `start.cmd`, so the app does not depend on the temporary folder, and
+`data/` is created by the launcher on first start, not by the installer. The
+7zSD exit code reports unpacking or launch failure only; it does not propagate
+`install.cmd`'s exit code, so verify the installed files as well.
+
+For an unattended install (for example CI or remote management), set
+`DCS_SFX_NO_START=1` before running the `.exe`: the files are copied to
+`%LOCALAPPDATA%\DigitalCharsheets\app` and `start.cmd` is not run, so no
+launcher console, data directory or browser appears. The `.exe` accepts the
+7zSD `-y` switch for quiet mode (no begin prompt and no error message boxes);
+it does not hide the extraction progress window.
+
+The installer is exercised on a Windows runner before a stable release: the
+`portable.yml` job `smoke-sfx` installs the `.exe` from the `portable-kits`
+artifact headlessly with `DCS_SFX_NO_START=1`, verifies the installed files
+(`launcher.mjs`, `runtime\node.exe`, `start.cmd`, `package.json`) and runs
+`kit-smoke` against the installed app with its own runtime and
+`--headless --no-open`. That covers the path from the `.exe` to a running app;
+the SmartScreen prompt for the unsigned installer still appears only in a real
+user session and remains a manual check.
+
 **Update:** close the running app, download the new `.exe`, verify it and run
 it; the app folder is replaced while `data/` stays. **Remove:** stop the app
 and delete `%LOCALAPPDATA%\DigitalCharsheets\app`; delete

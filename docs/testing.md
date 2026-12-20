@@ -27,6 +27,7 @@ gate. None of them touch your real `./data` directory.
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
 | Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64); macOS has one retry job (`smoke-mac-retry`) and an alert | no (separate workflow) | — |
+| Windows SFX (L2) | Node + Windows runner (`.github/workflows/portable.yml`) | `dcs-<version>-win-x64-sfx.exe` installed headlessly into `%LOCALAPPDATA%\DigitalCharsheets\app` (`DCS_SFX_NO_START=1`, `-y`), then `scripts/kit-smoke.mjs` through the installed `runtime\node.exe`; `smoke-sfx` job on `windows-latest`, logs artifact `l2-sfx-smoke` on failure | no (separate workflow) | — |
 | Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log) | yes | part of the host unit run |
 
@@ -53,6 +54,14 @@ test-only 225), dedupe 117 clones / 2 135 lines, knip/format/eslint/typecheck
 clean, smoke 100/100; `test:lan` passes all checks (`/join`, `/display`, LAN
 cookies, private preset, no unhandled page errors). The pre-rebase run
 (`g4-stage2-verify5.log`) was 844/2 of 846 files and 7 356/3 of 7 359 tests.
+
+L2 Windows SFX smoke (2026-12-20, 0.57.0-rc.1 prep) adds **9 tests** to two
+existing files — `l2-sfx` (11 tests: 10 run + 1 conditional 7z integration)
+and `l2-release` (13 tests) — for the `DCS_SFX_NO_START=1` hook, the
+`smoke-sfx` workflow job and the L2 documentation. The unit set stays **851
+files**; `verify` is exit 0: **849 passed / 2 skipped of 851** files and
+**7 400 tests passed / 3 skipped of 7 403**; format, lint (0 errors / 219
+warnings), typecheck, dead code, build and smoke 100/100 clean.
 
 The visual suite lists **765 tests in 113 files** (public 404 + `connect`
 hydration tests in `connect.spec.ts`); the full visual on the integrated HEAD
@@ -1888,6 +1897,10 @@ workflow, `.github/workflows/portable.yml`.
   summary and uploads `kit-smoke-mac-arm64-retry` logs. The retry exists
   because `macos-15` runners can sit in the queue for 15+ minutes and be
   cancelled before the first step (observed on the `v0.55.0` tag run).
+- **`smoke-sfx`** (`needs: build`, `runs-on: windows-latest`, 30 min): installs
+  the L2 Windows SFX from `portable-kits` headlessly and runs `kit-smoke`
+  against the installed app; see
+  [Windows SFX runtime smoke (L2)](#windows-sfx-runtime-smoke-l2).
 - **Triggers:** `pull_request`, `push` to stable tags (`v*`, excluding
   `v*-*`), nightly `schedule` and `workflow_dispatch`;
   `permissions: contents: read`; concurrency cancels a superseded run on the
@@ -1896,6 +1909,48 @@ workflow, `.github/workflows/portable.yml`.
   `node scripts/release.mjs --kits` on a stable tag and attaches the three
   kits, `SHA256SUMS` and `SHA256SUMS.sig` to the GitHub Release; a pre-release
   tag only publishes a GitHub pre-release with the source archives.
+
+### Windows SFX runtime smoke (L2)
+
+The L2 installer `dcs-<version>-win-x64-sfx.exe` is assembled on Linux in
+`build`, but its install path is checked on Windows in the `smoke-sfx` job
+(`windows-latest`, `needs: build`, 30 min). The job downloads `portable-kits`
+and:
+
+1. removes any previous `%LOCALAPPDATA%\DigitalCharsheets`, then runs the SFX
+   with `DCS_SFX_NO_START=1` and 7zSD's `-y` switch;
+2. waits for the installer through `Start-Process -PassThru` and
+   `WaitForExit(ms)` with a 10-minute deadline; on timeout it kills the process
+   tree (`taskkill /PID <pid> /T /F`) and fails;
+3. verifies `%LOCALAPPDATA%\DigitalCharsheets\app`: `launcher.mjs`,
+   `runtime\node.exe`, `start.cmd`, `package.json` (version matches the `.exe`
+   name) and the absence of `data/` (the headless opt-out must not launch
+   `start.cmd`);
+4. runs the checkout's `scripts/kit-smoke.mjs` through the installed
+   `app\runtime\node.exe` with `--app-dir <installed>` and `--node <installed>`;
+   `kit-smoke` starts the launcher with `--headless --no-open`, so no GUI or
+   browser is opened;
+5. uploads `smoke-logs/` as `l2-sfx-smoke` on failure and removes
+   `%LOCALAPPDATA%\DigitalCharsheets` in an `if: always()` step.
+
+Why the job does not hang: 7zSD is a GUI-subsystem executable, so a direct
+invocation (or `cmd /c`) from PowerShell may not wait for it; an explicit
+`Start-Process` plus bounded `WaitForExit` gives a deadline. The `-y` switch is
+the installers' quiet mode: it suppresses `BeginPrompt` and error message
+boxes, so a failed extraction exits with a non-zero code instead of waiting
+for a click; the extraction progress window still appears and closes by
+itself. 7zSD waits for `cmd.exe /c install.cmd`, and with
+`DCS_SFX_NO_START=1` that script copies the app and exits without starting the
+launcher. 7zSD does not propagate `install.cmd`'s exit code, which is why the
+job verifies the installed files and version rather than trusting the `.exe`
+exit code alone. Step timeouts are 10 minutes (install), 5 (file checks) and 20
+(kit-smoke) under the 30-minute job timeout.
+
+Limits: the smoke runs on a clean GitHub runner and does not exercise the
+unsigned SmartScreen prompt, a real user profile or app updates over an
+existing install; those remain manual Windows checks. `l2-sfx` and
+`l2-release` unit tests pin the `DCS_SFX_NO_START` hook, the `smoke-sfx` job
+shape and these documentation contracts.
 
 ### What kit-smoke checks
 
