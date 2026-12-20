@@ -731,6 +731,26 @@ location = /api/auth {
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
+
+**Slow clients.** The application has no separate transport timeout for reading
+request headers or a request body: it relies on the reverse proxy for that
+boundary, while its own event loop keeps serving other requests. Keep
+`client_header_timeout` and `client_body_timeout` at the proxy (nginx defaults
+are 60 s; 10 s and 20 s are reasonable for HTML and JSON API traffic). The
+`proxy_read_timeout 3600s` above is for long-lived streaming responses and does
+not shorten slow reads. With Caddy the equivalent server timeouts are:
+
+```text
+servers 127.0.0.1:4101 {
+    timeouts {
+        read_header 10s
+        read_body 20s
+        write 120s
+        idle 2m
+    }
+}
+```
+
 ### Domain move (`dcs.thfree.space` → `dcsheets.space`)
 
 The app reads its own host nowhere: no canonical URL, no absolute links in HTML,

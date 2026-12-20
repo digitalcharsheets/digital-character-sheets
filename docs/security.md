@@ -115,6 +115,7 @@ src/lib (session, storage, auth) → <data-dir>
 | The archiving owner's uid reaches a player through the archive marker | `PartyView` exposes only `archivedAt`; `archivedBy` stays server-side and no party response carries a uid ([`views.ts`](../src/lib/parties/views.ts), [`record.ts`](../src/lib/parties/record.ts)) |
 | Deleting an account leaves parties ownerless or memberships pointing at a missing profile | Account deletion cascades: parties owned by the deleted uid move to `.trash/parties` with a marker, the uid's membership and grants are removed from other owners' parties, and cascade failures are logged without rolling back the deletion ([`cascade.ts`](../src/lib/parties/cascade.ts)) |
 | Operator restore overwrites a live party or escapes the data directory | `restore-party` accepts only a direct child of `.trash/parties`, validates the `p_…` id, and refuses to overwrite `parties/<id>` ([`scripts/trash.mjs`](../scripts/trash.mjs)) |
+| A slow client holding request headers or body open (slowloris) | The reverse proxy closes slow reads (`client_header_timeout`/`client_body_timeout` in nginx; `read_header`/`read_body` in Caddy); the application has no separate transport timeout and relies on that boundary, while the event loop keeps serving other requests |
 
 ## Invariants
 
@@ -328,40 +329,62 @@ The operator should treat mailbox security as part of account security.
 ## Rate limiting and anti-enumeration
 
 [`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts) is a
-sliding-window limiter keyed by `IP + login`. Storage is an interface: the
-default is in-process memory, which is correct for the single-process
-deployment and can be swapped for a file-backed store when several instances
-share a data directory.
+sliding-window limiter. Storage is an interface: the default is in-process
+memory, which is correct for the single-process deployment and can be swapped
+for a file-backed store when several instances share a data directory.
 
-Current windows (sliding, per `IP + login`; a successful attempt clears the
-window, so only failures count):
+The key is `action:IP:login` where an account is involved, `action:IP:uid` for
+authenticated mutations, and `action:IP` for anonymous IP-only endpoints. Login
+and recovery also keep a second counter per account without the IP. A
+successful attempt clears the window only for login (including the second step,
+`2fa/verify`) and `recover/verify`; the other windows count every attempt.
 
 | Endpoint | Limit | On excess |
 | --- | --- | --- |
-| `POST /api/auth` | 10 failures / 10 min | `429`, `Retry-After` |
-| `POST /api/auth/register` | 10 / 10 min | `429`, `Retry-After` |
-| `POST /api/auth/exists` | 20 / 10 min | `429`, `Retry-After` |
-| `POST /api/auth/recover/verify` | 5 failures / 15 min | `429`, `Retry-After` |
-| `POST /api/auth/recover/update` | 5 / 15 min | `429`, `Retry-After` |
-| `PUT /api/auth/profile`, `POST /api/auth/phrase` | 10 / 10 min | `429`, `Retry-After` |
-| `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min | `429`, `Retry-After` |
-| `POST /api/parties/join` | 10 / 1 min | `429`, `Retry-After` |
-| `POST /api/parties` | 10 / 1 min | `429`, `Retry-After` |
-| `POST /api/parties/{id}/invite` | 20 / 1 min | `429`, `Retry-After` |
+| `POST /api/auth` | 10 failures / 10 min per IP+login **and** per account | `429`, `Retry-After` |
+| `POST /api/auth/register` | 10 / 10 min per IP+login | `429`, `Retry-After` |
+| `POST /api/auth/exists` | 20 / 10 min per IP+login | `429`, `Retry-After` |
+| `POST /api/auth/recover/verify` | 5 failures / 15 min per IP+login **and** per account | `429`, `Retry-After` |
+| `POST /api/auth/recover/update` | 5 / 15 min per IP | `429`, `Retry-After` |
+| `PUT /api/auth/profile`, `POST /api/auth/phrase`, `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min per IP+uid | `429`, `Retry-After` |
+| `POST /api/parties/join`, `POST /api/parties` | 10 / 1 min per IP+uid | `429`, `Retry-After` |
+| `POST /api/parties/{id}/invite` | 20 / 1 min per IP+uid | `429`, `Retry-After` |
+| `POST /api/import` | 5 / 1 min per IP+uid | `429`, `Retry-After` |
+| `GET /api/search` | 30 / 1 min per IP | `429`, `Retry-After` |
+| `GET /display/{token}` | 30 / 1 min per IP (in [`proxy.ts`](../src/proxy.ts)) | `429`, `Retry-After` |
+| `GET /api/display/{token}` | 120 / 1 min per IP | `429`, `Retry-After` |
+| `POST /api/auth/2fa/verify` (TOTP and email codes) | 10 / 15 min per account **and** 30 / 15 min per IP | `429`, `Retry-After` |
+| `POST /api/auth/2fa/request` (email sign-in code) | 1 / 60 s, 5 / 15 min and 5 / 24 h per account; 20 / h per IP | `429`, `Retry-After` |
+| Email verification and reset | request 5 / 15 min + 5 / 24 h per account and 20 / h per IP (plus 1 / 60 s cooldown); confirm 10 / 15 min per IP; add/remove 10 / 10 min per account; reset request 3 / h per identifier and 10 / h per IP; reset confirm 10 / 15 min per IP | `429`, `Retry-After` |
 
-The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`, so
-a restart does not reset the windows. Logins and recovery also have a
-per-account counter without the IP: the IP bucket can be rotated, the account
-bucket cannot. When the in-memory map is full, new keys share an overflow bucket
-instead of evicting active ones (fail-closed).
+The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`
+(written at most once a second; entries older than the 60-minute TTL are
+dropped), so a restart does not reset the windows. The per-account counter
+cannot be rotated by changing the IP. When the in-memory map is full, new keys
+share an overflow bucket instead of evicting active ones (fail-closed). Every
+`429` carries `Retry-After`; login, register, exists and recovery also answer
+`reason: "rate_limited"`.
 
-The client IP is the **last** `x-forwarded-for` hop: nginx overwrites the header
-with `$remote_addr`, so the value written by the proxy is the only trusted one
-and client-supplied entries cannot rotate the bucket. `x-real-ip` is trusted at
-the same boundary. Without the headers the key is `unknown` (one shared bucket,
-fail-closed). The application listens on loopback only; a direct exposure of the
-port makes the headers forgeable. [api.md](api.md) lists the contract per
-endpoint.
+The client IP is the **last** `x-forwarded-for` hop: the reverse proxy
+overwrites the header with `$remote_addr`, so the value written by the proxy is
+the only trusted one and client-supplied entries cannot rotate the bucket.
+`x-real-ip` is trusted at the same boundary. Without the headers the key is
+`unknown` (one shared bucket, fail-closed). The application listens on loopback
+only; a direct exposure of the port makes the headers forgeable.
+
+How the boundary is checked and kept from regressing: unit tests cover the
+last-hop rule, the per-account counter and the snapshot
+([`security-client-ip.test.ts`](../tests/unit/security-client-ip.test.ts),
+[`auth-rate-limit.test.ts`](../tests/unit/api/auth-rate-limit.test.ts),
+[`rate-limit-snapshot.test.ts`](../tests/unit/rate-limit-snapshot.test.ts)).
+On the test stand the same login is sent through a reverse proxy that
+overwrites `X-Forwarded-For` and directly to the loopback port: through the
+proxy, rotating the client-supplied header still produces one bucket (`401`
+until the limit, then `429` with `Retry-After`); directly, the header can rotate
+the IP bucket, while the per-account counter still stops the login after the
+same number of failures. IP-only endpoints (`/display/{token}`,
+`/api/display/{token}`, search) show the same split. The display page and API
+limits are also exercised until the first `429`.
 
 In LAN mode (`DCS_EDGE=local`, the default with `DCS_LAN=1`) the trust boundary
 moves to the socket: `scripts/lan-edge-shim.cjs` overwrites `x-real-ip` with
