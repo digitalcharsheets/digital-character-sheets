@@ -8,6 +8,7 @@ import {
   setCharacterRevision,
 } from '@/lib/character-revision';
 import { normalizeCharacterRecord } from '@/lib/character-version';
+import { logFailure } from '@/lib/log';
 import {
   getCharactersDir,
   readThroughCache,
@@ -72,7 +73,7 @@ export async function readCharacterFile(
         readCharacterRevision(parsed),
       ) as unknown as Character;
     } catch (error) {
-      console.error(`Character file ${characterId} is corrupted:`, error);
+      logFailure('character.read.corrupted', error, { characterId });
       return null;
     }
   });
@@ -103,7 +104,7 @@ export async function loadCharacterList(
     dirStat = await fs.stat(charsDir);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error(`Error reading characters directory for ${userId}:`, error);
+      logFailure('character.list.failed', error, { userId });
     }
     return [];
   }
@@ -128,7 +129,7 @@ export async function loadCharacterList(
     // ENOENT — обычное состояние нового аккаунта, а не ошибка: каталог
     // появляется с первым листом (чтение его не создаёт).
     if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error(`Error reading characters directory for ${userId}:`, error);
+      logFailure('character.list.failed', error, { userId });
     }
     return [];
   }

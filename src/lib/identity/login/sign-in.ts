@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import { isLoginReserved } from '../../account-reservations';
@@ -81,7 +82,9 @@ async function rehashPassword(
   } catch (e) {
     // Вход не должен падать из-за оптимизации хранения: следующий вход
     // попробует миграцию снова.
-    console.error('Failed to migrate password hash:', e);
+    logFailure('auth.password_hash.migration.failed', e, {
+      uid: stored.uid,
+    });
     return stored;
   }
 }

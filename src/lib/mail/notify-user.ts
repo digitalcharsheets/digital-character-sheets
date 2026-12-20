@@ -1,4 +1,5 @@
 import { getInstanceConfig } from '../config';
+import { logFailure } from '../log';
 import { readStoredUser, type StoredUser } from '../user-schema';
 import { normalizeEmail } from './address';
 import { getMailRuntimeConfig } from './config';
@@ -35,10 +36,7 @@ export async function notifyUserSecurityEvent(
       ...options,
     });
   } catch (error) {
-    console.error(
-      '[dcs] mail: security-уведомление не поставлено —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.security_notification.enqueue.failed', error, { uid });
     return false;
   }
 }
@@ -69,10 +67,9 @@ export async function notifyLoginChange(
         publicUrl: mail.publicUrl,
       });
     } catch (error) {
-      console.error(
-        '[dcs] mail: письмо подтверждения после смены логина не поставлено —',
-        error instanceof Error ? error.message : error,
-      );
+      logFailure('mail.login_change_notify.enqueue.failed', error, {
+        uid: after.uid,
+      });
     }
   }
 

@@ -10,6 +10,7 @@ import {
 } from '@/lib/characters';
 import { buildCharacterCardSummaries } from '@/lib/characters/card-summary-server';
 import { resolveRequestLanguage } from '@/lib/language';
+import { logFailure } from '@/lib/log';
 import { getSessionUid } from '@/lib/session';
 import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
 
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
     await cleanupExpiredTrash();
   } catch (error) {
     // Очистка не должна ломать просмотр архива: показываем то, что есть.
-    console.error('Lazy trash cleanup failed:', error);
+    logFailure('trash.lazy_cleanup.failed', error);
   }
 
   const [archive, trash] = await Promise.all([

@@ -14,6 +14,7 @@ import {
   withOwnedCharacter,
   type WriteToken,
 } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import { QuotaExceededError } from '@/lib/quotas';
 import { readJsonObject } from '@/lib/security/payload';
 import { getSessionUid } from '@/lib/session';
@@ -215,7 +216,7 @@ export async function PUT(
         { status: 409 },
       );
     }
-    console.error(`Failed to write character ${id} for ${uid}:`, error);
+    logFailure('character.write.failed', error, { characterId: id, uid });
     return NextResponse.json(
       { error: 'Failed to write character' },
       { status: 500 },

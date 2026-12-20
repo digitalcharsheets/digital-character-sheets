@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { cascadeDeletedAccountParties } from '@/lib/parties';
 import { withDataLock } from '@/lib/storage';
 
@@ -116,10 +117,7 @@ export async function deleteUserAccount(
         try {
           await cascadeDeletedAccountParties(uid);
         } catch (error) {
-          console.error(
-            'Failed to cascade parties after account deletion:',
-            error,
-          );
+          logFailure('account.delete.parties_cascade.failed', error, { uid });
         }
 
         try {
@@ -127,7 +125,7 @@ export async function deleteUserAccount(
         } catch (e) {
           // Индекс производный: его можно (и нужно) пересобрать из user.json
           // оставшихся аккаунтов, чтобы удалённый логин точно не занимал uid.
-          console.error('Failed to update login index after deletion:', e);
+          logFailure('account.delete.login_index.failed', e, { uid });
           await rebuildLoginIndex();
         }
 
@@ -149,7 +147,7 @@ export async function deleteUserAccount(
         // пережил бы удаление профиля.
         await revokeEmailOtpCode(uid);
       } catch (e) {
-        console.error('Failed to revoke credentials after deletion:', e);
+        logFailure('account.delete.revoke_credentials.failed', e, { uid });
       }
 
       // Журнал принятия редакций: оставляем только след «аккаунт удалён»
@@ -159,12 +157,12 @@ export async function deleteUserAccount(
       try {
         await markConsentsErased(uid);
       } catch (e) {
-        console.error('Failed to record consent erasure:', e);
+        logFailure('account.delete.consent_erasure.failed', e, { uid });
       }
     }
     return result;
   } catch (e) {
-    console.error('Error deleting user account:', e);
+    logFailure('account.delete.failed', e, { uid });
     return {
       success: false,
       error: `Failed to delete account: ${e instanceof Error ? e.message : 'Unknown error'}`,

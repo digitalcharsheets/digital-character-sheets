@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import {
   asPayload,
   DEFAULT_BACKGROUND,
@@ -344,10 +345,10 @@ export async function createPartyScene(
       try {
         await removeSceneFile(party.id, id);
       } catch (cleanupError) {
-        console.error(
-          `Failed to remove scene ${id} in party ${party.id}:`,
-          cleanupError,
-        );
+        logFailure('parties.scene.remove.failed', cleanupError, {
+          partyId: party.id,
+          sceneId: id,
+        });
       }
       throw error;
     }
@@ -557,10 +558,10 @@ export async function updatePartyScene(
       try {
         await writeSceneFile(party.id, existing);
       } catch (restoreError) {
-        console.error(
-          `Failed to restore scene ${sceneId} in party ${party.id}:`,
-          restoreError,
-        );
+        logFailure('parties.scene.restore.failed', restoreError, {
+          partyId: party.id,
+          sceneId,
+        });
       }
       throw error;
     }
@@ -639,10 +640,10 @@ export async function deletePartyScene(
       try {
         await writeSceneFile(party.id, existing);
       } catch (restoreError) {
-        console.error(
-          `Failed to restore scene ${sceneId} in party ${party.id}:`,
-          restoreError,
-        );
+        logFailure('parties.scene.restore.failed', restoreError, {
+          partyId: party.id,
+          sceneId,
+        });
       }
       throw error;
     }

@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
+import { logFailure } from '@/lib/log';
 import {
   getMailRuntimeConfig,
   mailChannelError,
@@ -67,10 +68,7 @@ export async function POST(request: Request) {
       publicUrl: mail.publicUrl,
     });
   } catch (error) {
-    console.error(
-      '[dcs] mail: запрос сброса не обработан —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.password_reset.enqueue.failed', error);
   }
 
   // Фиксированная пауза сглаживает разницу «нашли/не нашли».

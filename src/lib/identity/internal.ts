@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { normalizeEmail, readEmailIndexForUpdate } from '@/lib/mail';
 import { withDataLock } from '@/lib/storage';
 
@@ -97,7 +98,7 @@ export async function touchLastLogin(
   try {
     return options.locked ? await write() : await withDataLock(write);
   } catch (error) {
-    console.error('Failed to update last login time:', error);
+    logFailure('auth.last_login_update.failed', error, { uid: stored.uid });
     return stored;
   }
 }
@@ -183,7 +184,7 @@ export async function persistNewAccount(
     await writeLoginIndex(index);
   } catch (e) {
     // Источник истины — user.json; индекс пересоберётся при следующем входе.
-    console.error('Failed to update login index:', e);
+    logFailure('auth.login_index.failed', e, { uid });
   }
 
   return { success: true, isNewUser: true, user: toLocalUser(user) };

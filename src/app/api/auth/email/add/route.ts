@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import {
   enqueueVerifyEmail,
   getMailRuntimeConfig,
@@ -146,10 +147,7 @@ export async function POST(request: Request) {
       publicUrl: mail.publicUrl,
     });
   } catch (error) {
-    console.error(
-      '[dcs] mail: добавление почты не поставило письмо —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.email_add.enqueue.failed', error, { uid });
     return jsonError(
       500,
       'An unexpected error occurred.',

@@ -5,6 +5,7 @@ import {
   archiveCharacterFromServer,
   unarchiveCharacterFromServer,
 } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import { QuotaExceededError } from '@/lib/quotas';
 
 /**
@@ -52,7 +53,7 @@ export async function DELETE(
           bytes: error.usage.bytes,
         });
       }
-      console.error(`Failed to unarchive character ${id}:`, error);
+      logFailure('character.unarchive.failed', error, { characterId: id });
       return jsonError(500, 'Failed to restore character.', 'restore_failed');
     }
   });

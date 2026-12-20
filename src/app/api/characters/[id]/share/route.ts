@@ -10,6 +10,7 @@ import {
   updateShareForCharacter,
   withOwnedCharacter,
 } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import { sharePath } from '@/lib/routes';
 import { readJsonObject } from '@/lib/security/payload';
 import {
@@ -123,7 +124,7 @@ export async function POST(
         { status: 201, headers: NO_STORE },
       );
     } catch (cause) {
-      console.error(`Failed to issue share link for ${uid}/${id}:`, cause);
+      logFailure('share.issue.failed', cause, { characterId: id, uid });
       return jsonError(500, 'Failed to create share link.', 'failed');
     }
   });
@@ -201,7 +202,7 @@ export async function PATCH(
         { headers: NO_STORE },
       );
     } catch (cause) {
-      console.error(`Failed to update share link for ${uid}/${id}:`, cause);
+      logFailure('share.update.failed', cause, { characterId: id, uid });
       return jsonError(500, 'Failed to update share link.', 'failed');
     }
   });
@@ -217,7 +218,7 @@ export async function DELETE(
       await revokeShareForCharacter(uid, id);
       return NextResponse.json({ success: true }, { headers: NO_STORE });
     } catch (cause) {
-      console.error(`Failed to revoke share link for ${uid}/${id}:`, cause);
+      logFailure('share.revoke.failed', cause, { characterId: id, uid });
       return jsonError(500, 'Failed to revoke share link.', 'failed');
     }
   });

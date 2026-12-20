@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import { EMAIL_OTP_TTL_MS } from '../security/email-otp-store';
@@ -230,19 +231,13 @@ export function startMailWorker(): void {
   try {
     transport = createMailTransport(config);
   } catch (error) {
-    console.error(
-      '[dcs] mail: транспорт не создан —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.transport.create.failed', error);
     return;
   }
 
   const tick = () => {
     void processMailQueue({ config, transport }).catch((error) => {
-      console.error(
-        '[dcs] mail: тик очереди не удался —',
-        error instanceof Error ? error.message : error,
-      );
+      logFailure('mail.queue.tick.failed', error);
     });
   };
 

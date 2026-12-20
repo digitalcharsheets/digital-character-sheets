@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
 import { resetCredentialsWithToken } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import { notifyUserSecurityEvent } from '@/lib/mail';
 import { passwordPolicyError } from '@/lib/security/password';
 import { readAuthJson } from '@/lib/security/payload';
@@ -90,7 +91,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Recovery update error:', error);
+    logFailure('api.auth.recover_update.failed', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
 }

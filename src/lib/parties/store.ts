@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { quarantineFile } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import {
   getPartiesDir,
   getPartyDir,
@@ -140,7 +141,7 @@ export async function listPartyRecords(): Promise<PartyRecordV1[]> {
     names = entries.filter((entry) => entry.isDirectory()).map((e) => e.name);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error('Failed to list party directory:', error);
+      logFailure('parties.list.failed', error);
     }
     return [];
   }

@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/sudo';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
+import { logError } from '@/lib/log';
 import {
   enqueueMail,
   getMailRuntimeConfig,
@@ -124,9 +125,10 @@ export async function POST(request: Request) {
       idempotencyKey: `email-removed:${uid}:${Date.now()}`,
     });
     if (!queued.queued) {
-      console.error(
-        `[dcs] mail: уведомление об удалении почты не поставлено (${queued.reason})`,
-      );
+      logError('mail.email_removed_notify.enqueue.failed', {
+        reason: queued.reason,
+        uid,
+      });
     }
   }
 

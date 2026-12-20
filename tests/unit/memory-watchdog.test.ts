@@ -44,7 +44,16 @@ describe('watchdog памяти', () => {
 
     vi.advanceTimersByTime(CHECK_MS);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toMatch(
+    const line = JSON.parse(warn.mock.calls[0][0] as string);
+    expect(line).toMatchObject({
+      severity: 'warn',
+      event: 'memory.warning',
+      thresholdMiB: 1,
+    });
+    expect(line.rssMiB).toEqual(expect.any(Number));
+    expect(line.heapUsedMiB).toEqual(expect.any(Number));
+    // Текст с прежним префиксом сохранён для существующих алертов/доков.
+    expect(line.message).toMatch(
       /^\[dcs\] memory: rss=\d+MiB heapUsed=\d+MiB threshold=1MiB$/,
     );
 
@@ -53,6 +62,25 @@ describe('watchdog памяти', () => {
 
     vi.advanceTimersByTime(COOLDOWN_MS);
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('битый порог пишет структурированную ошибку и не запускает watchdog', () => {
+    process.env.DCS_MEMORY_WARN_BYTES = 'not-a-number';
+    const error = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    startMemoryWatchdog();
+
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(error.mock.calls[0][0] as string)).toMatchObject({
+      severity: 'error',
+      event: 'memory.watchdog.invalid_threshold',
+      error: { name: 'EnvConfigError' },
+    });
+
+    vi.advanceTimersByTime(CHECK_MS);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('молчит, пока RSS ниже порога', () => {

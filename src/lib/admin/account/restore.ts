@@ -6,6 +6,7 @@ import {
   findReservedLogin,
   removeAccountReservation,
 } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import {
   clearReadCache,
   getCharactersDir,
@@ -136,10 +137,9 @@ export async function restoreUserByAdmin(
         index.logins[login] = targetUid;
         await writeLoginIndex(index);
       } catch (error) {
-        console.error(
-          'Failed to restore login index after admin restore:',
-          error,
-        );
+        logFailure('admin.users.restore.login_index.failed', error, {
+          uid: targetUid,
+        });
         await rebuildLoginIndex();
       }
 
@@ -150,10 +150,9 @@ export async function restoreUserByAdmin(
             await writeEmailIndex(emailIndex);
           }
         } catch (error) {
-          console.error(
-            'Failed to restore email index after admin restore:',
-            error,
-          );
+          logFailure('admin.users.restore.email_index.failed', error, {
+            uid: targetUid,
+          });
         }
       }
 
@@ -162,7 +161,9 @@ export async function restoreUserByAdmin(
       } catch (error) {
         // Резерв проверяет наличие каталога, поэтому после перемещения он
         // уже не блокирует логин; ошибка записи не отменяет restore.
-        console.error('Failed to remove account reservation:', error);
+        logFailure('admin.users.restore.reservation.failed', error, {
+          uid: targetUid,
+        });
       }
 
       const restored = await readStoredUser(targetUid);
@@ -183,7 +184,7 @@ export async function restoreUserByAdmin(
       };
     });
   } catch (error) {
-    console.error('Admin user restore failed:', error);
+    logFailure('admin.users.restore.failed', error, { uid: targetUid });
     return {
       success: false,
       error: 'Failed to restore the user.',

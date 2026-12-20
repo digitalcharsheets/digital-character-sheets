@@ -11,6 +11,7 @@ import { stripLegacyExportFields } from '@/lib/export-legacy';
 import { authenticateUser, deleteUserAccount } from '@/lib/identity';
 import { isConsentCurrent } from '@/lib/legal/consent-gate';
 import { latestConsent } from '@/lib/legal/consents';
+import { logFailure } from '@/lib/log';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   getAuthRateLimiter,
@@ -194,7 +195,7 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    console.error('[dcs] pre-consent: непредвиденная ошибка', error);
+    logFailure('api.auth.pre_consent.failed', error);
     return jsonError(500, 'Unexpected error.', 'server_error');
   }
 }

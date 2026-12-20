@@ -7,6 +7,7 @@ import {
   loginRestriction,
 } from '@/lib/auth/login-gates';
 import { authenticateUser } from '@/lib/identity';
+import { logWarn } from '@/lib/log';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
@@ -107,9 +108,9 @@ export async function POST(request: Request) {
 
     if ((!result.success && !twoFactorPending) || !result.user) {
       // В журнал — только причина: логин и пароль в лог не попадают.
-      console.warn(
-        `[security] login rejected: reason=${result.reason ?? 'unknown'}`,
-      );
+      logWarn('auth.login.rejected', {
+        reason: result.reason ?? 'unknown',
+      });
 
       // «Нет аккаунта» и «неверный пароль» — один статус и один текст:
       // иначе логин становится оракулом перечисления аккаунтов (SEC-9).

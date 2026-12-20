@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import { revokeEmailOtpCode } from '../../security/email-otp-store';
@@ -114,12 +115,14 @@ export async function resetCredentialsWithToken(
         await revokeAllSessionsForUser(consumed.uid);
         await revokeEmailOtpCode(consumed.uid);
       } catch (e) {
-        console.error('Failed to revoke recovery credentials:', e);
+        logFailure('recovery.reset.revoke_credentials.failed', e, {
+          uid: consumed.uid,
+        });
       }
     }
     return result;
   } catch (e) {
-    console.error('Error resetting credentials:', e);
+    logFailure('recovery.reset.failed', e, { uid: consumed.uid });
     return {
       success: false,
       reason: 'failed',

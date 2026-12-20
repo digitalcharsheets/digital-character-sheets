@@ -4,6 +4,7 @@ import { jsonError, NO_STORE, rateLimited } from '@/lib/api/respond';
 import { readSecondFactorRequest } from '@/lib/auth/second-factor-guard';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
+import { logError, logInfo } from '@/lib/log';
 import {
   enqueueMail,
   getMailRuntimeConfig,
@@ -161,9 +162,10 @@ export async function POST(request: Request) {
   if (!queued.queued) {
     // Код, который никто не получит, не должен оставаться действующим.
     await revokeEmailOtpCode(challenge.uid);
-    console.error(
-      `[security] email-otp: письмо не поставлено (${queued.reason})`,
-    );
+    logError('auth.email_otp.enqueue.failed', {
+      reason: queued.reason,
+      uid: user.uid,
+    });
     return jsonError(
       503,
       'Sign-in by email is temporarily unavailable. Use the app code or your recovery phrase.',
@@ -171,7 +173,7 @@ export async function POST(request: Request) {
     );
   }
 
-  console.info('[security] email-otp: код отправлен');
+  logInfo('auth.email_otp.sent', { uid: user.uid });
   return NextResponse.json(
     {
       success: true,

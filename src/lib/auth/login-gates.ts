@@ -7,6 +7,7 @@ import { isConsentCurrent, requiredDocuments } from '../legal/consent-gate';
 import { appendConsent, latestConsent } from '../legal/consents';
 import { PRIVACY_VERSION } from '../legal/privacy';
 import type { LocalUser } from '../local-storage';
+import { logFailure } from '../log';
 import { sessionCookieHeader } from '../session';
 import { readSiteSettingsCached } from '../site-settings';
 
@@ -107,7 +108,7 @@ export async function consentGate(
       source: 'login',
     });
   } catch (error) {
-    console.error('[dcs] consents.jsonl: запись не удалась', error);
+    logFailure('consents.write.failed', error, { source: 'login' });
   }
   return null;
 }

@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 
 import { deleteCharacterHistory } from '@/lib/character-history';
+import { logFailure } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
@@ -114,10 +115,10 @@ async function trashFromSource(
     } catch (error) {
       // Файл уже в корзине: метаданные — вспомогательные, восстановление
       // умеет опираться на mtime. Не отдаём 500 из-за них.
-      console.error(
-        `Failed to write trash metadata for ${userId}/${characterId}:`,
-        error,
-      );
+      logFailure('character.trash.metadata.failed', error, {
+        characterId,
+        userId,
+      });
     }
 
     invalidateCharacterList(userId);
@@ -125,10 +126,9 @@ async function trashFromSource(
     try {
       await revokeShareForCharacter(userId, characterId, { locked: true });
     } catch (error) {
-      console.error(
-        `Failed to revoke share link for deleted character ${characterId}:`,
-        error,
-      );
+      logFailure('character.trash.share_revoke.failed', error, {
+        characterId,
+      });
     }
     return readTrashedEntry(userId, characterId, now);
   });
@@ -271,10 +271,7 @@ async function purgeTrashEntryLocked(
     try {
       await options.onPurged(userId, characterId);
     } catch (error) {
-      console.error(
-        `Failed to run purge hooks for character ${characterId}:`,
-        error,
-      );
+      logFailure('character.purge.hooks.failed', error, { characterId });
     }
   }
   if (removed) {
@@ -289,10 +286,7 @@ async function purgeTrashEntryLocked(
         performedBy: 'system',
       });
     } catch (error) {
-      console.error(
-        `Failed to record destruction act for character ${characterId}:`,
-        error,
-      );
+      logFailure('character.destruction_act.failed', error, { characterId });
     }
   }
   return removed;

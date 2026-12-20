@@ -1,4 +1,5 @@
 import { getInstanceConfig, type InstanceConfig } from '../config';
+import { logError } from '../log';
 import { normalizeEmail } from './address';
 
 /**
@@ -97,7 +98,11 @@ const loggedReasons = new Set<MailAvailableReason>();
 function logUnavailable(reason: MailAvailableReason): void {
   if (loggedReasons.has(reason)) return;
   loggedReasons.add(reason);
-  console.error(`[dcs] mail: недоступна — ${reason}`);
+  logError('mail.unavailable', {
+    reason,
+    // Текст сохранён для существующих алертов/доков; поля — для фильтрации.
+    message: `[dcs] mail: недоступна — ${reason}`,
+  });
 }
 
 /**

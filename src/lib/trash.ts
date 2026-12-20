@@ -4,6 +4,7 @@ import type { Dirent } from 'node:fs';
 import path from 'path';
 
 import { getInstanceConfig } from '@/lib/config';
+import { logFailure } from '@/lib/log';
 import {
   appendText,
   clearReadCache,
@@ -250,7 +251,7 @@ export async function moveAccountToTrash(
   } catch (error) {
     // Каталог уже перемещён: терять его из-за метаданных нельзя. Очистка
     // такую запись пропустит до ручного разбора оператором.
-    console.error('Failed to write account trash metadata:', error);
+    logFailure('trash.account_metadata.failed', error);
   }
   return { dir: destination, meta };
 }
@@ -434,7 +435,7 @@ export async function cleanupExpiredTrash(
       report.errors.push(
         `destruction records: ${error instanceof Error ? error.message : String(error)}`,
       );
-      console.error('[dcs] чистка актов уничтожения не удалась:', error);
+      logFailure('trash.destruction_records.failed', error);
     }
     return report;
   });
@@ -684,7 +685,7 @@ async function recordCleanupDestruction(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`destruction act: ${message}`);
-    console.error('[dcs] акт уничтожения не записан:', error);
+    logFailure('trash.destruction_act.failed', error);
   }
 }
 

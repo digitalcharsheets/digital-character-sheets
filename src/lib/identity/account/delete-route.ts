@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, unauthorized } from '@/lib/api/respond';
+import { logFailure } from '@/lib/log';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   AUTH_MUTATION_RATE_LIMIT,
@@ -92,7 +93,7 @@ export async function deleteOwnAccount(
     }
     return response;
   } catch (error) {
-    console.error('Account deletion error:', error);
+    logFailure('account.delete.failed', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
 }

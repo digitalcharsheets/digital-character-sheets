@@ -7,6 +7,7 @@ import {
   sanitizeCharacterPayload,
   saveCharacterToServer,
 } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import {
   archiveParty,
   createNote,
@@ -211,7 +212,7 @@ async function importCharacters(
         break;
       }
       warnings.push({ code: 'character_storage', params });
-      console.error('Import: character save failed', error);
+      logFailure('import.character_save.failed', error);
     }
   }
 
@@ -241,7 +242,10 @@ async function restoreNotes(
         code: 'note_restore_failed',
         params: { name: party.name, title: note.title },
       });
-      console.error('Import: note restore failed', error);
+      logFailure('import.note_restore.failed', error, {
+        table: party.name,
+        title: note.title,
+      });
     }
   }
 }
@@ -270,7 +274,10 @@ async function restoreShared(
         code: 'shared_restore_failed',
         params: { name: party.name, title: doc.title },
       });
-      console.error('Import: shared doc restore failed', error);
+      logFailure('import.shared_restore.failed', error, {
+        table: party.name,
+        title: doc.title,
+      });
     }
   }
 }
@@ -298,7 +305,10 @@ async function restoreJournal(
         code: 'journal_restore_failed',
         params: { name: party.name, title: session.title },
       });
-      console.error('Import: journal restore failed', error);
+      logFailure('import.journal_restore.failed', error, {
+        table: party.name,
+        title: session.title,
+      });
     }
   }
 }
@@ -393,7 +403,9 @@ async function importTable(
       code: 'table_create_failed',
       params: { name: table.name },
     });
-    console.error('Import: party create failed', error);
+    logFailure('import.party_create.failed', error, {
+      table: table.name,
+    });
     return null;
   }
 
@@ -413,7 +425,9 @@ async function importTable(
         code: 'grants_restore_failed',
         params: { name: table.name },
       });
-      console.error('Import: grants restore failed', error);
+      logFailure('import.grants_restore.failed', error, {
+        table: table.name,
+      });
     }
   }
 

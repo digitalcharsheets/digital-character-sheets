@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import {
   isRecord,
   normalizeSceneRecord,
@@ -82,7 +83,7 @@ export async function listSceneFiles(
     entries = await fs.readdir(dir);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      console.error('Failed to list party scenes:', error);
+      logFailure('parties.scenes.list.failed', error);
     }
     return [];
   }

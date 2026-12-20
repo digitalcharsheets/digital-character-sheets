@@ -4,6 +4,7 @@ import { requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import {
   enqueueVerifyEmail,
   getMailRuntimeConfig,
@@ -49,10 +50,7 @@ export async function POST(
       expiresAt: queued.expiresAt,
     });
   } catch (error) {
-    console.error(
-      '[dcs] mail: админский resend не поставлен в очередь —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.admin_resend.enqueue.failed', error, { uid });
     return jsonError(
       500,
       'An unexpected error occurred.',

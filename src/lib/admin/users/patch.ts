@@ -1,4 +1,5 @@
 import { findReservedLogin, isEmailReserved } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import { getCharactersDir, withDataLock } from '@/lib/storage';
 
 import type {
@@ -250,10 +251,9 @@ export async function updateUserByAdmin(
           try {
             await writeLoginIndex(index);
           } catch (error) {
-            console.error(
-              'Failed to update login index after admin rename:',
-              error,
-            );
+            logFailure('admin.users.update.login_index.failed', error, {
+              uid: targetUid,
+            });
             await rebuildLoginIndex();
           }
         }
@@ -277,7 +277,9 @@ export async function updateUserByAdmin(
       try {
         await revokeEmailOtpCode(targetUid);
       } catch (e) {
-        console.error('Failed to revoke email OTP code:', e);
+        logFailure('admin.users.update.email_otp.failed', e, {
+          uid: targetUid,
+        });
       }
     }
 
@@ -287,15 +289,17 @@ export async function updateUserByAdmin(
       try {
         await revokeAllSessionsForUser(targetUid);
       } catch (e) {
-        console.error(
-          'Failed to revoke sessions after admin password change:',
-          e,
-        );
+        logFailure('admin.users.update.sessions.failed', e, {
+          uid: targetUid,
+        });
       }
     }
     return result;
   } catch (error) {
-    console.error('Admin user update failed:', error);
+    logFailure('admin.users.update.failed', error, {
+      actorUid,
+      uid: targetUid,
+    });
     return {
       success: false,
       error: 'Failed to update the user.',

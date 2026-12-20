@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 
+import { logFailure } from '@/lib/log';
 import {
   applyLoginChangeToContact,
   getMailRuntimeConfig,
@@ -232,7 +233,9 @@ export async function updateUserProfile(
         try {
           await writeLoginIndex(index);
         } catch (e) {
-          console.error('Failed to update login index after rename:', e);
+          logFailure('account.profile.login_index.failed', e, {
+            uid: currentUserId,
+          });
           await rebuildLoginIndex();
         }
       }
@@ -240,7 +243,7 @@ export async function updateUserProfile(
       return { success: true, user: toLocalUser(updated) };
     });
   } catch (e) {
-    console.error('Error updating user profile:', e);
+    logFailure('account.profile.update.failed', e, { uid: currentUserId });
     return {
       success: false,
       error: `Failed to update profile: ${e instanceof Error ? e.message : 'Unknown error'}`,

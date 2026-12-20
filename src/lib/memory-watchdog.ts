@@ -1,4 +1,5 @@
 import { getMemoryWarnBytes } from './env';
+import { logFailure, logWarn } from './log';
 
 /**
  * ─── LANDMARK: MEMORY WATCHDOG ─────────────────────────────────────────────
@@ -41,9 +42,16 @@ function checkMemory(threshold: number, state: MemoryWatchdogState): void {
   if (now - state.lastWarnedAt < WARN_COOLDOWN_MS) return;
   state.lastWarnedAt = now;
 
-  console.warn(
-    `[dcs] memory: rss=${toMiB(usage.rss)}MiB heapUsed=${toMiB(usage.heapUsed)}MiB threshold=${toMiB(threshold)}MiB`,
-  );
+  const rssMiB = toMiB(usage.rss);
+  const heapUsedMiB = toMiB(usage.heapUsed);
+  const thresholdMiB = toMiB(threshold);
+  logWarn('memory.warning', {
+    rssMiB,
+    heapUsedMiB,
+    thresholdMiB,
+    // Текст сохранён для существующих алертов/доков; поля — для фильтрации.
+    message: `[dcs] memory: rss=${rssMiB}MiB heapUsed=${heapUsedMiB}MiB threshold=${thresholdMiB}MiB`,
+  });
 }
 
 /** Запустить watchdog. Повторный вызов (Next dev/HMR) ничего не делает. */
@@ -54,10 +62,7 @@ export function startMemoryWatchdog(): void {
   try {
     threshold = getMemoryWarnBytes();
   } catch (error) {
-    console.error(
-      '[dcs] memory: порог не разобран — watchdog не запущен',
-      error,
-    );
+    logFailure('memory.watchdog.invalid_threshold', error);
     return;
   }
 

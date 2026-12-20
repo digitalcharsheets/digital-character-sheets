@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import {
   createChapter,
   createLocation,
@@ -288,7 +289,10 @@ export async function restoreTableLayout(
         code: 'chapter_restore_failed',
         params: { table: tableName, title: chapter.name },
       });
-      console.error('Import: chapter restore failed', error);
+      logFailure('import.chapter_restore.failed', error, {
+        table: tableName,
+        title: chapter.name,
+      });
     }
   }
 
@@ -322,7 +326,10 @@ export async function restoreTableLayout(
         code: 'location_restore_failed',
         params: { table: tableName, title: location.name },
       });
-      console.error('Import: location restore failed', error);
+      logFailure('import.location_restore.failed', error, {
+        table: tableName,
+        title: location.name,
+      });
     }
   }
 
@@ -390,7 +397,10 @@ export async function restoreTableLayout(
         code: 'scene_restore_failed',
         params: { table: tableName, scene: scene.name },
       });
-      console.error('Import: scene restore failed', error);
+      logFailure('import.scene_restore.failed', error, {
+        scene: scene.name,
+        table: tableName,
+      });
       continue;
     }
     createdByIndex.set(index, record);
@@ -412,7 +422,10 @@ export async function restoreTableLayout(
           code: 'scene_place_failed',
           params: { table: tableName, scene: scene.name },
         });
-        console.error('Import: scene chapter placement failed', error);
+        logFailure('import.scene_chapter_place.failed', error, {
+          scene: scene.name,
+          table: tableName,
+        });
       }
     };
 
@@ -436,7 +449,11 @@ export async function restoreTableLayout(
               location: location.name,
             },
           });
-          console.error('Import: scene location placement failed', error);
+          logFailure('import.scene_location_place.failed', error, {
+            location: location.name,
+            scene: scene.name,
+            table: tableName,
+          });
         }
       } else if (restoredLocation) {
         // Локация создана, но сетка/фон сцены с ней не совпали.
@@ -522,7 +539,10 @@ export async function restoreTableLayout(
         code: 'portal_restore_failed',
         params: { table: tableName, scene: scene.name },
       });
-      console.error('Import: portal restore failed', error);
+      logFailure('import.portal_restore.failed', error, {
+        scene: scene.name,
+        table: tableName,
+      });
     }
   }
 
@@ -536,7 +556,10 @@ export async function restoreTableLayout(
     try {
       await setPartyActiveScene(party, actorUid, active.id);
     } catch (error) {
-      console.error('Import: active scene restore failed', error);
+      logFailure('import.active_scene_restore.failed', error, {
+        sceneId: active.id,
+        table: tableName,
+      });
     }
   }
 }

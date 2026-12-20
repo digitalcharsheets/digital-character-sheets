@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
+import { logFailure } from '@/lib/log';
 import {
   getMailRuntimeConfig,
   mailChannelError,
@@ -48,10 +49,7 @@ export async function POST(request: Request) {
     ) {
       return jsonError(400, 'Campaign fields are invalid.', 'invalid_input');
     }
-    console.error(
-      '[dcs] mail: рассылка не поставлена —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.campaign.enqueue.failed', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
 }

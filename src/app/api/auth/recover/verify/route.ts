@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError } from '@/lib/api/respond';
 import { verifyRecovery } from '@/lib/identity';
+import { logFailure, logWarn } from '@/lib/log';
 import { readAuthJson } from '@/lib/security/payload';
 import {
   accountRateLimitKey,
@@ -84,9 +85,9 @@ export async function POST(request: Request) {
     const result = await verifyRecovery(username, phrase);
     if (!result.success || !result.user) {
       // В журнал — только причина, без логина и фразы.
-      console.warn(
-        `[security] recover/verify rejected: reason=${result.reason ?? 'unknown'}`,
-      );
+      logWarn('auth.recovery.verify_rejected', {
+        reason: result.reason ?? 'unknown',
+      });
       await delay(FAILURE_DELAY_MS);
       return jsonError(400, 'Recovery verification failed.', 'recovery_failed');
     }
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
     const { token, expiresAt } = await issueRecoveryToken(result.user.uid);
     return NextResponse.json({ success: true, token, expiresAt });
   } catch (error) {
-    console.error('Recovery verify error:', error);
+    logFailure('api.auth.recover_verify.failed', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
 }

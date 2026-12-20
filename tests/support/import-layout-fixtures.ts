@@ -37,7 +37,7 @@ import {
 import { PARTY_TEST_SYSTEM } from '@tests/support/party-fixtures';
 
 export interface ImportLayoutEnvOptions {
-  /** Ожидаемые сбои импорт логирует в `console.error`; тест их глушит. */
+  /** Ожидаемые сбои импорт логирует JSON-событием в `console.error`; тест их глушит. */
   muteImportErrors?: boolean;
 }
 

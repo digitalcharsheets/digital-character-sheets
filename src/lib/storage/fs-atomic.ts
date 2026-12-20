@@ -1,6 +1,8 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { logWarn } from '@/lib/log';
+
 import { invalidateCachedFile } from './read-cache';
 
 /**
@@ -69,7 +71,7 @@ async function backupPreviousVersion(filePath: string): Promise<void> {
     await fs.copyFile(filePath, `${filePath}.bak`);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return;
-    console.warn(`Failed to back up ${filePath}.bak:`, error);
+    logWarn('storage.backup.failed', { error, file: filePath });
   }
 }
 

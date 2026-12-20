@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'node:path';
 
+import { logFailure } from '@/lib/log';
 import {
   getPartyDir,
   getPartyFile,
@@ -270,10 +271,7 @@ async function recordPartyDestruction(
       performedBy: 'system',
     });
   } catch (error) {
-    console.error(
-      `Failed to record destruction act for party ${partyId}:`,
-      error,
-    );
+    logFailure('parties.destruction_act.failed', error, { partyId });
   }
 }
 

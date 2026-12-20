@@ -17,6 +17,7 @@ import {
 import { normalizeCharacterRecord } from '@/lib/character-version';
 import { diffCharacterRecords } from '@/lib/history-diff';
 import { isUid } from '@/lib/ids';
+import { logFailure, logWarn } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
@@ -171,10 +172,9 @@ export async function saveCharacterToServer(
       try {
         await appendCreateMarker(userId, character.id);
       } catch (historyError) {
-        console.error(
-          `Failed to append create marker for ${character.id}:`,
-          historyError,
-        );
+        logFailure('character.history.create_marker.failed', historyError, {
+          characterId: character.id,
+        });
       }
     }
   }
@@ -229,7 +229,7 @@ export async function updateCharacterOnServer(
         ).character;
       } catch (e) {
         // Битый файл: НЕ перезаписываем его молча — иначе потеряем остатки данных.
-        console.error(`Character file ${characterId} is corrupted:`, e);
+        logFailure('character.write.corrupted', e, { characterId });
         await quarantineBrokenCharacter(
           userId,
           characterId,
@@ -257,10 +257,12 @@ export async function updateCharacterOnServer(
       }
 
       if (isStaleWrite(userId, characterId, options.writeToken)) {
-        console.warn(
-          `Ignoring stale write for ${userId}/${characterId} ` +
-            `(page ${options.writeToken?.page}, seq ${options.writeToken?.seq})`,
-        );
+        logWarn('character.write.stale_ignored', {
+          characterId,
+          page: options.writeToken?.page,
+          seq: options.writeToken?.seq,
+          userId,
+        });
         return { character, diff: null };
       }
 
@@ -323,10 +325,10 @@ export async function updateCharacterOnServer(
     try {
       await appendHistory(userId, characterId, result.diff);
     } catch (historyError) {
-      console.error(
-        `Failed to append history for ${userId}/${characterId}:`,
-        historyError,
-      );
+      logFailure('character.history.append.failed', historyError, {
+        characterId,
+        userId,
+      });
     }
   }
   return result.character;
@@ -357,10 +359,9 @@ export async function deleteCharacterFromServer(
     try {
       await revokeShareForCharacter(userId, characterId, { locked: true });
     } catch (shareError) {
-      console.error(
-        `Failed to revoke share link for deleted character ${characterId}:`,
-        shareError,
-      );
+      logFailure('character.delete.share_revoke.failed', shareError, {
+        characterId,
+      });
     }
     await deleteCharacterHistory(userId, characterId);
     return true;

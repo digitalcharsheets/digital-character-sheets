@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'path';
 
+import { logFailure } from '@/lib/log';
 import { normalizeEmail } from '@/lib/mail';
 import {
   getAccountReservationsFile,
@@ -201,7 +202,7 @@ export async function rebuildAccountReservations(): Promise<AccountReservationsF
   try {
     await writeFile(file);
   } catch (error) {
-    console.error('Failed to write account reservations:', error);
+    logFailure('account.reservations.write.failed', error);
   }
   return file;
 }

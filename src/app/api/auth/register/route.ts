@@ -6,6 +6,7 @@ import { registerUser } from '@/lib/identity';
 import { requiredDocuments } from '@/lib/legal/consent-gate';
 import { appendConsent } from '@/lib/legal/consents';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
+import { logFailure } from '@/lib/log';
 import { passwordPolicyError } from '@/lib/security/password';
 import { readAuthJson } from '@/lib/security/payload';
 import { phrasePolicyError } from '@/lib/security/phrase-policy';
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
           source: 'register',
         });
       } catch (error) {
-        console.error('[dcs] consents.jsonl: запись не удалась', error);
+        logFailure('consents.write.failed', error, { source: 'register' });
       }
     }
 

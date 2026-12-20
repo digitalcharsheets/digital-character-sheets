@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import path from 'path';
 
 import { isLoginReserved } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import { getDataDir, writeSecretFile } from '@/lib/storage';
 
 import { createServiceAdmin } from './identity';
@@ -59,7 +60,7 @@ async function writeCredentialsFile(
     await writeSecretFile(file, content, { mode: 0o600, overwrite: true });
     return file;
   } catch (error) {
-    console.error('Failed to write initial admin credentials file:', error);
+    logFailure('admin.bootstrap.credentials_file.failed', error);
     return null;
   }
 }

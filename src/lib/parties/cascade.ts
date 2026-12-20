@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { logFailure } from '@/lib/log';
 import {
   getPartyDir,
   getPartyFile,
@@ -75,7 +76,7 @@ async function movePartyDirToTrash(
   } catch (error) {
     // Каталог уже в тени: без метки очистка его не удалит, а оператор
     // разберёт вручную. Терять из-за метки уже перенесённый стол нельзя.
-    console.error('Failed to write party trash metadata:', error);
+    logFailure('parties.trash.metadata.failed', error);
   }
   return target;
 }
@@ -127,7 +128,7 @@ export async function cascadeDeletedAccountParties(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`party list: ${message}`);
-    console.error('Failed to list parties for account cascade:', error);
+    logFailure('parties.cascade.list.failed', error);
     return report;
   }
 
@@ -144,7 +145,7 @@ export async function cascadeDeletedAccountParties(
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       report.errors.push(`party ${party.id}: ${message}`);
-      console.error(`Party cascade failed for ${party.id}:`, error);
+      logFailure('parties.cascade.failed', error, { partyId: party.id });
     }
   }
 

@@ -1,3 +1,4 @@
+import { logError, logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import { verifyPasswordAsync } from '../../security/password';
@@ -26,14 +27,17 @@ export async function setRecoveryPhrase(
   phrase: string,
 ): Promise<boolean> {
   if (normalizePhrase(phrase) === '') {
-    console.error('Failed to set recovery phrase: empty phrase');
+    logError('recovery.phrase.set.failed', { reason: 'empty_phrase', uid });
     return false;
   }
   try {
     return withDataLock(async () => {
       const stored = await getStoredUser(uid);
       if (!stored) {
-        console.error('Failed to set recovery phrase: user not found');
+        logError('recovery.phrase.set.failed', {
+          reason: 'user_not_found',
+          uid,
+        });
         return false;
       }
       await writeStoredUser(uid, {
@@ -44,7 +48,7 @@ export async function setRecoveryPhrase(
       return true;
     });
   } catch (e) {
-    console.error('Error setting recovery phrase:', e);
+    logFailure('recovery.phrase.set.failed', e, { uid });
     return false;
   }
 }
@@ -130,7 +134,7 @@ export async function changeRecoveryPhrase(
       return { success: true };
     });
   } catch (e) {
-    console.error('Error changing recovery phrase:', e);
+    logFailure('recovery.phrase.change.failed', e, { uid });
     return {
       success: false,
       reason: 'failed',

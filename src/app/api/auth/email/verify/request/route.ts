@@ -4,6 +4,7 @@ import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import {
   enqueueVerifyEmail,
   getMailRuntimeConfig,
@@ -87,10 +88,7 @@ export async function POST(request: Request) {
       expiresAt: queued.expiresAt,
     });
   } catch (error) {
-    console.error(
-      '[dcs] mail: не удалось поставить подтверждение в очередь —',
-      error instanceof Error ? error.message : error,
-    );
+    logFailure('mail.email_verify.enqueue.failed', error, { uid });
     return jsonError(
       500,
       'An unexpected error occurred.',

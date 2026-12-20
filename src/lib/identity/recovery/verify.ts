@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import type { LocalUser } from '../../local-storage';
@@ -117,7 +118,7 @@ export async function verifyRecovery(
     } catch (e) {
       // Не мешаем восстановлению: фраза совпала, миграция повторится позже
       // (в том числе стартовой проверкой `hashLegacyRecoveryPhrases`).
-      console.error('Failed to migrate recovery phrase to a hash:', e);
+      logFailure('recovery.phrase.migrate.failed', e, { uid });
     }
   }
 

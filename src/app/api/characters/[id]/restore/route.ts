@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE, withOwner } from '@/lib/api/respond';
 import { restoreCharacterFromTrash } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import { QuotaExceededError } from '@/lib/quotas';
 
 /**
@@ -36,7 +37,7 @@ export async function POST(
           bytes: error.usage.bytes,
         });
       }
-      console.error(`Failed to restore character ${id}:`, error);
+      logFailure('character.restore.failed', error, { characterId: id });
       return jsonError(500, 'Failed to restore character.', 'restore_failed');
     }
   });

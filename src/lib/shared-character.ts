@@ -13,6 +13,7 @@ import {
 } from '@/lib/characters/shared';
 
 import { getCharacterFromServer } from './characters';
+import { logFailure } from './log';
 import {
   DEFAULT_SHARE_PERMISSIONS,
   SHARE_PERMISSION_KEYS,
@@ -339,10 +340,10 @@ export async function resolveSharedSheet(
       );
     } catch (error) {
       // История не должна закрывать доступ к листу: ссылка остаётся рабочей.
-      console.error(
-        `Failed to read shared history for ${share.uid}/${share.characterId}:`,
-        error,
-      );
+      logFailure('share.history_read.failed', error, {
+        characterId: share.characterId,
+        uid: share.uid,
+      });
     }
   }
 

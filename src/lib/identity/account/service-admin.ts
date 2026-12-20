@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import { isLoginReserved } from '../../account-reservations';
@@ -76,7 +77,7 @@ export async function createServiceAdmin(
       return { success: true, user: created.user };
     });
   } catch (error) {
-    console.error('Failed to create service administrator:', error);
+    logFailure('account.service_admin.create.failed', error);
     return {
       success: false,
       error: 'Failed to create administrator.',

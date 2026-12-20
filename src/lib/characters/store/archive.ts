@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { logFailure } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
@@ -68,10 +69,9 @@ export async function archiveCharacterFromServer(
     try {
       await revokeShareForCharacter(userId, characterId, { locked: true });
     } catch (error) {
-      console.error(
-        `Failed to revoke share link for archived character ${characterId}:`,
-        error,
-      );
+      logFailure('character.archive.share_revoke.failed', error, {
+        characterId,
+      });
     }
     return summary ? { ...summary, archivedAt } : null;
   });

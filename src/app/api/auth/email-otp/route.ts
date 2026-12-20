@@ -7,6 +7,7 @@ import {
   beginSudoRequest,
 } from '@/lib/api/sudo';
 import { disableEmailOtp, enableEmailOtp } from '@/lib/email-otp-service';
+import { logInfo } from '@/lib/log';
 import { notifyUserSecurityEvent } from '@/lib/mail';
 import { revokeAllSessionsForUser } from '@/lib/security/sessions';
 import { clearSudo } from '@/lib/security/sudo';
@@ -75,9 +76,9 @@ async function mutate(
     start.session.uid,
     enabling ? 'email_otp_enabled' : 'email_otp_disabled',
   );
-  console.info(
-    `[security] ${enabling ? 'email-otp_enabled' : 'email-otp_disabled'}`,
-  );
+  logInfo(enabling ? 'auth.email_otp.enabled' : 'auth.email_otp.disabled', {
+    uid: start.session.uid,
+  });
   const response = NextResponse.json({ success: true });
   appendSudoCookie(response, start.guard.issued);
   // Набор факторов изменился: окно sudo снимаем.

@@ -36,7 +36,7 @@ vi.mock('@/lib/parties', async (importOriginal) => {
   };
 });
 
-// Сбои здесь ожидаемы: импорт логирует их в console.error.
+// Сбои здесь ожидаемы: импорт логирует их JSON-событием в console.error.
 setupImportLayoutEnv({ muteImportErrors: true });
 
 describe('POST /api/import: сбои раскладки', () => {

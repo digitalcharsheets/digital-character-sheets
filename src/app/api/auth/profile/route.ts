@@ -9,6 +9,7 @@ import {
 import { getInstanceConfig } from '@/lib/config';
 import { getStoredUser, updateUserProfile } from '@/lib/identity';
 import { normalizeLogin } from '@/lib/ids';
+import { logFailure } from '@/lib/log';
 import {
   mailLocale,
   normalizeEmail,
@@ -159,7 +160,7 @@ export async function PUT(request: Request) {
     }
     return response;
   } catch (error) {
-    console.error('Profile update error:', error);
+    logFailure('api.auth.profile.failed', error);
     return jsonError(500, 'An unexpected error occurred.');
   }
 }

@@ -2,6 +2,7 @@ import path from 'path';
 
 import { resetWriteSeqGuard, revokeSharesForUser } from '@/lib/characters';
 import { addAccountReservation } from '@/lib/identity';
+import { logFailure } from '@/lib/log';
 import { cascadeDeletedAccountParties } from '@/lib/parties';
 import { withDataLock } from '@/lib/storage';
 
@@ -80,10 +81,9 @@ export async function deleteUserByAdmin(
         try {
           await cascadeDeletedAccountParties(targetUid);
         } catch (error) {
-          console.error(
-            'Failed to cascade parties after admin account deletion:',
-            error,
-          );
+          logFailure('admin.users.delete.parties_cascade.failed', error, {
+            uid: targetUid,
+          });
         }
 
         // Пока каталог в корзине, адрес держит резерв, а не email-индекс.
@@ -94,10 +94,9 @@ export async function deleteUserByAdmin(
               await writeEmailIndex(emailIndex);
             }
           } catch (error) {
-            console.error(
-              'Failed to release email index after admin delete:',
-              error,
-            );
+            logFailure('admin.users.delete.email_index.failed', error, {
+              uid: targetUid,
+            });
           }
         }
 
@@ -108,10 +107,9 @@ export async function deleteUserByAdmin(
           }
           await writeLoginIndex(index);
         } catch (error) {
-          console.error(
-            'Failed to update login index after admin delete:',
-            error,
-          );
+          logFailure('admin.users.delete.login_index.failed', error, {
+            uid: targetUid,
+          });
           await rebuildLoginIndex();
         }
 
@@ -126,7 +124,9 @@ export async function deleteUserByAdmin(
         } catch (error) {
           // Удаление уже состоялось; резерв — производный индекс, его
           // восстановит следующий rebuild. Логин не должен потеряться молча.
-          console.error('Failed to reserve deleted account:', error);
+          logFailure('admin.users.delete.reservation.failed', error, {
+            uid: targetUid,
+          });
         }
 
         resetWriteSeqGuard(targetUid);
@@ -141,15 +141,17 @@ export async function deleteUserByAdmin(
       try {
         await revokeSharesForUser(targetUid);
       } catch (error) {
-        console.error(
-          'Failed to revoke share links after admin delete:',
-          error,
-        );
+        logFailure('admin.users.delete.share_revoke.failed', error, {
+          uid: targetUid,
+        });
       }
     }
     return result;
   } catch (error) {
-    console.error('Admin user deletion failed:', error);
+    logFailure('admin.users.delete.failed', error, {
+      actorUid,
+      uid: targetUid,
+    });
     return {
       success: false,
       error: 'Failed to delete the user.',

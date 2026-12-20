@@ -6,6 +6,7 @@
  * наружу модуль отдаётся только через `layout-service.ts`.
  */
 
+import { logFailure } from '@/lib/log';
 import {
   asPayload,
   DEFAULT_BACKGROUND,
@@ -544,10 +545,10 @@ async function restoreScenes(
     try {
       await writeSceneFile(partyId, previous);
     } catch (error) {
-      console.error(
-        `Failed to restore scene ${previous.id} in party ${partyId}:`,
-        error,
-      );
+      logFailure('parties.scene.restore.failed', error, {
+        partyId,
+        sceneId: previous.id,
+      });
     }
   }
 }

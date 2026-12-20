@@ -9,6 +9,7 @@ import {
   readSecondFactorRequest,
 } from '@/lib/auth/second-factor-guard';
 import { verifySecondFactor } from '@/lib/identity';
+import { logInfo } from '@/lib/log';
 import {
   accountRateLimitKey,
   clientIpFromRequest,
@@ -110,6 +111,6 @@ export async function POST(request: Request) {
     response.headers.append('Set-Cookie', header);
   }
   response.headers.set('Cache-Control', NO_STORE['Cache-Control']);
-  console.info('[security] two-factor sign-in completed');
+  logInfo('auth.two_factor.completed', { uid: user.uid });
   return response;
 }

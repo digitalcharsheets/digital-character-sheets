@@ -1,3 +1,4 @@
+import { logFailure } from '@/lib/log';
 import { withDataLock } from '@/lib/storage';
 
 import {
@@ -124,7 +125,7 @@ async function updateTotpState(
   } catch (e) {
     // Вход не должен падать из-за best-effort обновления anti-replay:
     // код уже проверен, но повтор в окне возможен — это лучше 500.
-    console.error('Failed to update TOTP state:', e);
+    logFailure('auth.totp.update_state.failed', e, { uid: stored.uid });
     return stored;
   }
 }

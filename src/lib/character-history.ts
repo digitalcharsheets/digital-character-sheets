@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 
+import { logFailure } from '@/lib/log';
 import {
   appendText,
   getHistoryFile,
@@ -382,7 +383,7 @@ export async function deleteCharacterHistory(
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return false;
-    console.error(`Failed to delete history for ${characterId}:`, error);
+    logFailure('character.history.delete.failed', error, { characterId });
     return false;
   }
 }

@@ -2,6 +2,7 @@ import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { logFailure, logWarn } from '@/lib/log';
 import {
   appendText,
   copyPath,
@@ -63,7 +64,7 @@ function appendReport(entry: QuarantineReportEntry): Promise<void> {
     .catch((error) => {
       // Отчёт — диагностика: его сбой не должен превращаться в необработанный
       // rejection или ронять чтение листа.
-      console.error('Failed to append quarantine report:', error);
+      logFailure('quarantine.report.failed', error);
     });
   return reportChain;
 }
@@ -106,18 +107,20 @@ export async function quarantineFile(
       file: path.relative(getDataDir(), filePath),
       reason: options.reason,
     });
-    console.warn(
-      `[dcs] карантин: ${options.group}/${options.name} скопирован в .quarantine (${options.reason})`,
-    );
+    logWarn('quarantine.copied', {
+      group: options.group,
+      name: options.name,
+      reason: options.reason,
+    });
     return true;
   } catch (error) {
     // Неудачная попытка не должна блокировать повтор: подпись забываем,
     // чтобы следующее чтение могло попробовать снова.
     copiedSignatures.delete(signature);
-    console.error(
-      `Failed to quarantine ${options.group}/${options.name}:`,
-      error,
-    );
+    logFailure('quarantine.copy.failed', error, {
+      group: options.group,
+      name: options.name,
+    });
     return false;
   }
 }

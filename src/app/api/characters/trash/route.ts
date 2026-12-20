@@ -6,6 +6,7 @@ import {
   listTrashedCharacters,
   purgeTrash,
 } from '@/lib/characters';
+import { logFailure } from '@/lib/log';
 import { revokePartyGrantsForCharacter } from '@/lib/parties';
 import { getSessionUid } from '@/lib/session';
 import { cleanupExpiredTrash, TRASH_RETENTION_DAYS } from '@/lib/trash';
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   try {
     await cleanupExpiredTrash();
   } catch (error) {
-    console.error('Lazy trash cleanup failed:', error);
+    logFailure('trash.lazy_cleanup.failed', error);
   }
 
   return NextResponse.json(
