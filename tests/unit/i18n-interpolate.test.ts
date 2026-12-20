@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { interpolate, pluralForm, splitPlaceholder } from '@/lib/i18n';
@@ -66,5 +69,34 @@ describe('формы числа в словарях', () => {
         expect(translations[language][key], `${language}: ${key}`).toBeTruthy();
       }
     }
+  });
+});
+
+describe('ручная интерполяция', () => {
+  it('в коде нет .replace/.split по плейсхолдеру {…}', () => {
+    // Плейсхолдеры — контракт словаря: подстановку делает `t(key, vars)` или
+    // `interpolate`, а не ручной `.replace('{count}', …)` в конкретном месте.
+    // Сканируем продукт: тесты и фикстуры сюда не входят.
+    const root = path.join(process.cwd(), 'src');
+    const offenders: string[] = [];
+    const files = fs
+      .readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .map((file) => path.join(root, file))
+      .filter((file) => /\.(ts|tsx)$/.test(file))
+      .filter(
+        (file) =>
+          !file.includes(`${path.sep}tests${path.sep}`) &&
+          !file.endsWith('.test.ts'),
+      );
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf8');
+      for (const match of text.matchAll(
+        /\.(?:replace|split)\(\s*['"`]\{[A-Za-z0-9_]+\}['"`]/g,
+      )) {
+        const line = text.slice(0, match.index).split('\n').length;
+        offenders.push(`${path.relative(process.cwd(), file)}:${line}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

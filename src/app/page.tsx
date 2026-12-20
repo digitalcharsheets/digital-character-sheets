@@ -209,10 +209,9 @@ export default function DashboardPage() {
                   {t('common.pendingDraftTitle')}
                 </p>
                 <p className="text-muted-foreground">
-                  {t('common.pendingDraftDesc').replace(
-                    '{name}',
-                    String(pendingDraft.name ?? '') || '—',
-                  )}
+                  {t('common.pendingDraftDesc', {
+                    name: String(pendingDraft.name ?? '') || '—',
+                  })}
                 </p>
               </div>
               <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
