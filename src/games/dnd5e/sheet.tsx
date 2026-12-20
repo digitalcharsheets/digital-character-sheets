@@ -736,6 +736,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                       <MicroButton
                         variant="ghost"
                         className="text-destructive-soft-foreground"
+                        aria-label={`${t('common.delete')}: ${it}`}
                         onClick={() =>
                           setOtherProf(
                             otherProficienciesAndLanguages.filter(

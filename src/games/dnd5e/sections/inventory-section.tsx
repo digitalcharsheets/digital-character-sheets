@@ -251,6 +251,7 @@ export function DndInventorySection({
                 {editMode ? (
                   <div className="flex flex-1 items-center gap-2">
                     <Checkbox
+                      aria-label={t('dnd.itemStatusLost')}
                       checked={it.status === 'lost'}
                       onCheckedChange={(v) =>
                         setEquipment(
@@ -281,6 +282,7 @@ export function DndInventorySection({
                         variant="ghost"
                         size="icon-xs"
                         className="text-destructive-soft-foreground"
+                        aria-label={`${t('common.delete')}: ${it.name || t('dnd.item')}`}
                         onClick={() =>
                           setEquipment(equipment.filter((i) => i.id !== it.id))
                         }

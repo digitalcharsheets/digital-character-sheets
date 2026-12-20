@@ -1395,6 +1395,7 @@ export function DndCombatSection({
                     <Button
                       size="icon-xs"
                       variant="outline"
+                      aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.decrease')}`}
                       onClick={() => handleHitDiceUse(entry.className, 1)}
                       disabled={remaining <= 0}
                     >
@@ -1408,6 +1409,7 @@ export function DndCombatSection({
                     <Button
                       size="icon-xs"
                       variant="outline"
+                      aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.increase')}`}
                       onClick={() => handleHitDiceUse(entry.className, -1)}
                       disabled={used <= 0}
                     >
@@ -1636,6 +1638,7 @@ export function DndCombatSection({
                     variant="ghost"
                     size="icon-md"
                     className="text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
+                    aria-label={`${t('common.delete')}: ${t('dnd.spellcasting')}`}
                     onClick={() => removeSpellcastingEntry(entry.id)}
                   >
                     <Trash2 className="h-3 w-3" />
@@ -1733,6 +1736,7 @@ export function DndCombatSection({
                   <div className="flex justify-center">
                     {editMode ? (
                       <Checkbox
+                        aria-label={t('dnd.proficiency')}
                         checked={atk.useProficiencyBonus}
                         onCheckedChange={(v) =>
                           handleAttackFieldChange(
@@ -1890,6 +1894,11 @@ export function DndCombatSection({
                       variant="ghost"
                       size="icon-md"
                       className="text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
+                      aria-label={
+                        atk.name
+                          ? `${t('common.delete')}: ${atk.name}`
+                          : t('common.delete')
+                      }
                       onClick={() => removeAttack(atk.id)}
                     >
                       <Trash2 className="h-3 w-3" />
@@ -2003,6 +2012,7 @@ export function DndCombatSection({
                             variant={res.notes ? 'secondary' : 'ghost'}
                             size="icon-xs"
                             className="shrink-0"
+                            aria-label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
                           >
                             <Info className="h-3 w-3" />
                           </Button>
@@ -2036,6 +2046,7 @@ export function DndCombatSection({
                         <MicroButton
                           variant={res.notes ? 'secondary' : 'ghost'}
                           className="shrink-0"
+                          aria-label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
                         >
                           <Info className="h-3 w-3" />
                         </MicroButton>
@@ -2066,6 +2077,7 @@ export function DndCombatSection({
                   <Button
                     size="icon-xs"
                     variant="outline"
+                    aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
                     onClick={() => handleResourceCurrentChange(res.id, -1)}
                     disabled={res.current <= 0}
                   >
@@ -2079,6 +2091,7 @@ export function DndCombatSection({
                   <Button
                     size="icon-xs"
                     variant="outline"
+                    aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
                     onClick={() => handleResourceCurrentChange(res.id, 1)}
                     disabled={res.current >= res.max}
                   >
@@ -2090,6 +2103,7 @@ export function DndCombatSection({
                     variant="ghost"
                     size="icon-xs-touch"
                     className="text-destructive-soft-foreground"
+                    aria-label={`${t('common.delete')}: ${res.description || t('common.resourceName')}`}
                     onClick={() => removeResource(res.id)}
                   >
                     <Trash2 className="h-3 w-3" />

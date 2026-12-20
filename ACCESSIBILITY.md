@@ -24,8 +24,8 @@ formal WCAG certification.
 - An automated axe gate (WCAG 2.0/2.1 A/AA) on the key host screens, the D&D 5e
   sheet, the Russian locale and the dark/warm dashboard. The gate fails on
   `serious` and `critical` findings — see `tests/visual/a11y.spec.ts`. The D&D
-  sheet keeps a tracked `button-name` budget (UI-1) that is lowered as the
-  remaining unnamed icon buttons are fixed.
+  sheet has no unnamed icon buttons in the gated view: its `button-name` budget
+  is zero, so any new one fails the gate.
 
 ## Known limitations
 

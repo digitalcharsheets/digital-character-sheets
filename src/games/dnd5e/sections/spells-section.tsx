@@ -310,6 +310,7 @@ export function DndSpellsSection({
                 <Button
                   size="icon-xs"
                   variant="outline"
+                  aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
                   onClick={() => {
                     updateSlot(level, {
                       ...spellSlots,
@@ -320,12 +321,14 @@ export function DndSpellsSection({
                     });
                   }}
                   disabled={slots.current <= 0}
-                  title={t('common.damage')}
                 >
                   <Minus className="h-3 w-3" />
                 </Button>
               )}
-              <div className="flex flex-wrap gap-1">
+              {/* Пипсы — только визуальная шкала: текущее значение дублирует
+                  скрытая подпись, а сами точки не должны читаться как 11
+                  безымянных чекбоксов. */}
+              <div className="flex flex-wrap gap-1" aria-hidden="true">
                 {Array.from({ length: slots.max }).map((_, i) => (
                   <Checkbox
                     key={i}
@@ -335,10 +338,14 @@ export function DndSpellsSection({
                   />
                 ))}
               </div>
+              <span className="sr-only">
+                {`${title}: ${t('dnd.slots')} ${slots.current} / ${slots.max}`}
+              </span>
               {!readOnly && (
                 <Button
                   size="icon-xs"
                   variant="outline"
+                  aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
                   onClick={() => {
                     updateSlot(level, {
                       ...spellSlots,
@@ -349,7 +356,6 @@ export function DndSpellsSection({
                     });
                   }}
                   disabled={slots.current >= slots.max}
-                  title={t('dnd.heal')}
                 >
                   <Plus className="h-3 w-3" />
                 </Button>
@@ -370,6 +376,7 @@ export function DndSpellsSection({
                       <MicroButton
                         variant={spell.notes ? 'secondary' : 'ghost'}
                         className="shrink-0"
+                        aria-label={`${t('common.notesFor')} ${spell.name || t('common.notes')}`}
                       >
                         <Info className="h-3 w-3" />
                       </MicroButton>
@@ -424,6 +431,11 @@ export function DndSpellsSection({
                         variant="ghost"
                         size="icon-sm"
                         className="text-destructive-soft-foreground"
+                        aria-label={
+                          spell.name
+                            ? `${t('common.delete')}: ${spell.name}`
+                            : t('common.delete')
+                        }
                         onClick={() =>
                           setSpells(spells.filter((s) => s.id !== spell.id))
                         }

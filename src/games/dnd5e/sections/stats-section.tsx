@@ -313,6 +313,7 @@ export function DndStatsSection({
                   <MicroButton
                     variant="ghost"
                     className="text-destructive-soft-foreground"
+                    aria-label={`${t('common.delete')}: ${it}`}
                     onClick={() =>
                       setOtherProficienciesAndLanguages(
                         otherProficienciesAndLanguages.filter(

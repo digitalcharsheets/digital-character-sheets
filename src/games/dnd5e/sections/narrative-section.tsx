@@ -176,6 +176,7 @@ const NarrativeListCard = ({
               <MicroButton
                 variant="ghost"
                 className="text-destructive-soft-foreground"
+                aria-label={`${t('common.delete')}: ${it}`}
                 onClick={() =>
                   onItemsChange(items.filter((_, idx) => idx !== i))
                 }

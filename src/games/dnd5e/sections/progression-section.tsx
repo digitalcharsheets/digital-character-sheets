@@ -399,6 +399,7 @@ export function DndProgressionSection({
                                 variant="ghost"
                                 size="icon-md"
                                 className="text-destructive-soft-foreground shrink-0"
+                                aria-label={`${t('common.delete')}: ${mc.class || t('dnd.multiclass')}`}
                                 onClick={() => handleRemoveMulticlass(idx)}
                               >
                                 <Trash2 className="h-4 w-4" />

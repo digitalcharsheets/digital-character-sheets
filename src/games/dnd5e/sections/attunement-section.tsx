@@ -236,6 +236,7 @@ export function DndAttunementSection({
                 <MicroButton
                   variant="ghost"
                   className="text-destructive-soft-foreground ml-1"
+                  aria-label={`${t('common.delete')}: ${it.description || t('dnd.item')}`}
                   onClick={() =>
                     setAttunementItems(
                       attunementItems.filter((item) => item.id !== it.id),
