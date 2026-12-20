@@ -28,6 +28,58 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.1] - 2026-12-20
+
+### Added
+
+- **Windows single-file installer (L2) is exercised end to end on Windows.**
+  `portable.yml` now has a `smoke-sfx` job on `windows-latest`: it installs
+  `dcs-<version>-win-x64-sfx.exe` into `%LOCALAPPDATA%\DigitalCharsheets\app`
+  with `DCS_SFX_NO_START=1` and the 7zSD `-y` switch, checks the installed
+  files, package version and that no `data/` was created, then runs
+  `scripts/kit-smoke.mjs` through the installed `runtime\node.exe` with
+  `--headless --no-open`. Logs are uploaded on failure and the installed app
+  is removed afterwards. The L2 installer becomes part of the stable `0.57.0`
+  release assets (including the Windows x64 SFX); pre-releases remain
+  source-only. The unsigned SmartScreen prompt is still a manual check.
+- **Actual API status in `http.request`.** The request log is now written when
+  the HTTP response finishes (`http.server.response.finish`), so it carries
+  the real status of the route handler — 401, 403, 413, 429, 5xx — instead of
+  the proxy's pass-through 200. Health probes, `/_next/*`, `favicon.ico` and
+  `/maintenance` are not logged; paths go through `safeLogPath`, and a broken
+  log event never affects the response. `x-request-id` is still issued and
+  forwarded by the proxy; the reverse-proxy access log remains the source for
+  edge-level failures and aborted connections.
+- **Go-live upgrade, backup and log-rotation guidance.** `docs/go-live.md` now
+  documents automatic `data:upgrade --auto` at launch (and
+  `DCS_AUTO_UPGRADE=0`), the `DCS_BACKUP_DIR` archive path, manual
+  `--dry-run`/`--apply`, and updating from a release archive with `tar`,
+  `SHA256SUMS` and the rollback path. `docs/deployment.md` and
+  `scripts/release/templates/RUNNING.md` describe log rotation: journald for
+  systemd, Caddy `roll_size 50mb`/`roll_keep 5`/`roll_keep_for 72h`, nginx
+  logrotate, and `copytruncate` for a standalone `server.log`.
+- **Windows SFX headless install hook.** `DCS_SFX_NO_START=1` makes
+  `install.cmd` copy the app and exit without launching `start.cmd` (no
+  launcher console, data directory or browser); this is used by CI and remote
+  management. Normal double-click behaviour is unchanged.
+
+### Changed
+
+- **Memory warning threshold calibrated to 640 MiB.** The
+  `DCS_MEMORY_WARN_BYTES` default (and both systemd templates,
+  `.env.example`, deployment docs) moved from 512 MiB to 640 MiB
+  (671088640 bytes), above the measured 549–616 MiB soak working set and
+  128 MiB below `MemoryHigh=768M`; the watchdog still only logs, and
+  `MemoryHigh`/`MemoryMax`/`--max-old-space-size=640` are unchanged. The
+  764 MiB baseline peak remains a signal to size limits; there is no alert
+  integration in this release.
+- **Test counters** updated for the L2/OPS batch: 853 unit files and 7 414
+  tests (851 passed / 2 skipped; 7 411 passed / 3 skipped), smoke 100/100;
+  the full visual on the 0.56.2 code was 761 passed / 4 skipped / 0 failed.
+- **`0.57.0` is a minor release** because Windows L2 distribution is part of
+  the release surface; no data-schema, portable-format or API-contract changes
+  are included in this candidate.
+
 ## [0.56.2-rc.1] - 2026-12-20
 
 ### Added
