@@ -18,8 +18,9 @@
 #                    импорты ядра (check-core-purity.mjs, check-core-imports.mjs),
 #                    генерация реестра/словарей из манифестов
 #                    (registry.generated.ts и др. в git не хранятся), сверка
-#                    docs/meta.json с картой docs/README.md (meta.mjs --check)
-#                    и стандарт раскладки плагинов (check-layout.mjs)
+#                    docs/meta.json с картой docs/README.md (meta.mjs --check),
+#                    сверка CHANGELOG.md (changelog.mjs --check) и стандарт
+#                    раскладки плагинов (check-layout.mjs)
 #    5/9 typecheck — tsc --noEmit отдельным шагом: падение видно до сборки и не
 #                    тонет в выводе next build
 #    6/9 мёртвый код — scripts/quality/check-dead-code.mjs: экспорты без ссылок
@@ -295,6 +296,14 @@ step "4/9 карта документации (scripts/docs/meta.mjs --check)"
 node scripts/docs/meta.mjs --check \
   || die "docs/meta.json расходится с картой docs/README.md (запустите npm run docs:generate)"
 ok "карта документации и meta.json в синхроне"
+
+# CHANGELOG: формат заголовков, секция текущей версии из package.json и
+# относительные ссылки. Релизный workflow всё равно вырезает секцию тега, но
+# гейт должен ловить пропавшую секцию или битую ссылку до пуша.
+step "4/9 CHANGELOG (scripts/changelog.mjs --check)"
+node scripts/changelog.mjs --check \
+  || die "CHANGELOG.md не прошёл проверку (см. вывод; генератор — scripts/changelog.mjs)"
+ok "CHANGELOG.md в порядке"
 
 # Каталог кита генерится из реестра примитивов: страница не должна расходиться
 # с кодом, иначе описание размеров и allowance-ов снова станет ручным.

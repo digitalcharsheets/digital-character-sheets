@@ -1,0 +1,45 @@
+# ─── CODEOWNERS ─────────────────────────────────────────────────────────────
+# Code owners for review requests. GitHub asks the matching owner to review a
+# pull request that touches the path.
+#
+# The project currently has one active maintainer: @thfree (Ruslan Komlev).
+# The bus-factor risk is accepted, and the review and release checklist lives
+# in docs/maintainers.md. @OtherSelf is the project author and co-copyright
+# holder: legal, licensing and content-boundary changes concern both authors,
+# but review ownership stays with the maintainer until a second maintainer is
+# added here and in docs/maintainers.md.
+#
+# Keep this file and the ownership table in docs/maintainers.md in sync.
+
+* @thfree
+
+# Release pipeline, signing keys and deployment
+/.github/ @thfree
+/keys/ @thfree
+/scripts/release/ @thfree
+/scripts/release.mjs @thfree
+/scripts/deploy/ @thfree
+/deploy/ @thfree
+
+# Legal, licensing and content boundaries
+/LICENSE @thfree
+/NOTICE @thfree
+/CONTENT-POLICY.md @thfree
+/SECURITY.md @thfree
+/src/lib/legal/ @thfree
+/docs/legal/ @thfree
+/docs/operator-kit/ @thfree
+
+# Documentation, changelog and process
+/README.md @thfree
+/CONTRIBUTING.md @thfree
+/CHANGELOG.md @thfree
+/docs/ @thfree
+/scripts/changelog.mjs @thfree
+
+# Game plugins: manifests, data packs and their tests
+/src/games/ @thfree
+
+# Core, API, storage, UI and tests
+/src/ @thfree
+/tests/ @thfree

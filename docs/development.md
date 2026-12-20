@@ -647,9 +647,36 @@ There are two changelog levels, and they do not mix:
 Both follow Keep a Changelog 1.1 and Semantic Versioning. `Unreleased`
 collects changes until a release; the release commit moves them to a dated
 version heading and bumps the corresponding version — `package.json` and the
-lockfile for the app, `plugin.json` for a game. Changelog text is not a test
-target: `npm run verify` still runs for the release, but no check parses these
-files.
+lockfile for the app, `plugin.json` for a game.
+
+### Drafting a changelog section
+
+Before the release commit, generate a draft from the commits since the previous
+tag:
+
+```bash
+node scripts/changelog.mjs --from v0.57.0-rc.2 --to HEAD \
+  --version 0.57.0-rc.3 --date 2026-12-21
+```
+
+The script maps Conventional Commits to Keep a Changelog sections: `feat` →
+Added; `fix` → Fixed; `perf`, `refactor`, `docs`, `build`, `chore`, `revert` →
+Changed; `feat(security)`/`fix(security)` and type `security` → Security;
+`test`, `ci` and `style` are skipped unless `--all` is passed;
+`chore(release)` is always skipped. `!` or a `BREAKING CHANGE:` footer prefixes
+the bullet with `**BREAKING:**`. `--from` defaults to the latest reachable
+tag, `--date` defaults to today (UTC) for version sections and `--out FILE`
+writes the draft instead of stdout. The script never edits the file: edit the
+draft (English prose, player/operator-facing, links) and paste it into
+`CHANGELOG.md` before the release commit. The release workflow extracts the
+`## [<version>]` section for the GitHub Release notes.
+
+`node scripts/changelog.mjs --check` validates the heading format, the section
+for the current `package.json` version, duplicate versions and relative links;
+it runs in `npm run verify` (`scripts/predeploy.sh`). The generator is only a
+drafting aid: existing history is not rewritten, and game changelogs follow the
+same format without being merged into the root file. The maintainer's full
+review and release checklist is in [maintainers.md](maintainers.md).
 
 App releases run on two channels, selected by the tag:
 

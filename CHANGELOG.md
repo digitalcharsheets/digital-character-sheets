@@ -2066,7 +2066,7 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 - **An enforced systems map.** `docs/systems.md` and `docs/system/*` describe
   fourteen systems with owners, responsibilities, public entries and allowed
-  dependencies; [ADR 0008](docs/adr/0008-systems-as-enforced-modules.md) records
+  dependencies; [ADR 0008](docs/adr/0008-systems-boundaries.md) records
   the decision. `npm run systems:check` (part of `npm run verify`) fails on a
   cross-system import outside `mayDependOn`, a deep import into another
   system's internals, a cycle among enforced systems or a file above its

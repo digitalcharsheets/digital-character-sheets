@@ -23,6 +23,7 @@
     "mail",
     "export-format",
     "development",
+    "maintainers",
     "i18n",
     "testing",
     "deployment",

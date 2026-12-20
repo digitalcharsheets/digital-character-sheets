@@ -142,7 +142,10 @@ accepted under the MIT license (see [LICENSE](LICENSE)); no CLA is required.
 
 The maintainer reviews pull requests on a best-effort basis. CI must be green
 before a merge. If a change is out of scope, it may be closed with an
-explanation and moved to the backlog.
+explanation and moved to the backlog. Code ownership, the pull-request
+checklist and the release checklist are in
+[docs/maintainers.md](docs/maintainers.md) and
+[`.github/CODEOWNERS`](.github/CODEOWNERS).
 
 Thank you for helping.
 
