@@ -409,6 +409,65 @@ is written to disk.
 See [admin.md](admin.md) for the admin invariants and
 [data-storage.md](data-storage.md) for the file layout.
 
+## Configuration layers
+
+Settings live in three layers, each with one owner and one way to change it.
+New settings go into the layer that matches how they are changed; a fourth
+"just in case" env variable for a live toggle is not added.
+
+| Layer | Source | Read by | Changes | Validation and unknown names |
+| --- | --- | --- | --- | --- |
+| Environment | `DCS_*` in the process environment; [`.env.example`](../.env.example) is the reference | [`src/lib/env.ts`](../src/lib/env.ts) and the consumer modules | restart / redeploy | `runtimeEnvSchema` parsed by `validateRuntimeEnv()` when `next.config.ts` loads and again from `src/instrumentation-node.ts`; a bad form stops the start (`EnvConfigError`); unknown `DCS_*` names log `env.unknown_dcs` |
+| Instance config | `dcs.config.json` (or the file from `DCS_CONFIG_PATH`), plus inline `DCS_CONFIG` JSON over it | [`src/lib/config.ts`](../src/lib/config.ts); cached once per process | restart | zod `instanceConfigSchema`; merge order built-in defaults → file → `DCS_CONFIG`; unknown keys on every level log `config.unknown_keys`; an invalid file or value stops the start |
+| Site settings | `<data-dir>/site-settings.json` | [`src/lib/site-settings.ts`](../src/lib/site-settings.ts), one-second cache | immediately, from `/admin` | zod `siteSettingsSchema`; a missing or corrupt file falls back to defaults |
+
+- **Environment** (`src/lib/env.ts`) holds deployment knobs and secrets that
+  belong to the process: paths (`DCS_DATA_DIR`), keys (`DCS_SESSION_SECRET`,
+  `DCS_TOTP_KEY`, `DCS_INVITE_KEY`), cookie/LAN/edge modes, limits, build
+  metadata, `DCS_CONFIG_PATH`/`DCS_CONFIG` and the boolean operator flags
+  `DCS_SERVER_DERIVE`/`DCS_QUIET_ADMIN_CREDS`. Defaults and behaviour stay in
+  the consumer modules (data-dir, session, history, mail, startup); the schema
+  validates only the form. The deployment table is in
+  [deployment.md](deployment.md#environment-variables). The schema is
+  deliberately **not `.strict()`**: `process.env` is a shared OS channel that
+  also carries variables for the launch wrappers (`DCS_AUTO_UPGRADE`,
+  `DCS_BACKUP_DIR`), build/L2/CI, the proxy, stands and tests, so rejecting
+  unknown names would break them. Unknown `DCS_*` names outside the schema and
+  the script allowlists (`KNOWN_NON_RUNTIME_ENV` and prefixes in `env.ts`) are
+  reported as `env.unknown_dcs` at boot instead of being ignored silently.
+  Adding a runtime variable means adding it to `runtimeEnvSchema`,
+  `.env.example` and the deployment schema table;
+  `tests/unit/deploy-env-docs.test.ts` keeps the last two in sync.
+- **Instance config** (`src/lib/config.ts`, `dcs.config.json`) holds static
+  per-instance values: site name and `instance.publicUrl`, `legal.*` (the
+  privacy/terms switches, operator details, `ageMinimum`), `hosting`,
+  `dev.allowedOrigins` and the optional `mail` block (the SMTP password lives
+  only here, never in env or the data directory). Precedence: built-in
+  defaults → the file from `DCS_CONFIG_PATH` (default `./dcs.config.json`) →
+  inline `DCS_CONFIG` JSON. The file is read once per process
+  (`getInstanceConfig()` caches it), so a change needs a restart. Unknown keys
+  on any level warn as `config.unknown_keys`; `$comment` is ignored. A broken
+  file or invalid value stops the start instead of silently falling back:
+  operator details and legal switches must not be replaced.
+- **Site settings** (`src/lib/site-settings.ts`, `<data-dir>/site-settings.json`)
+  are the runtime toggles an administrator changes on the live site from
+  `/admin`: `registration.open`, `access.loginRestrictedToStaff`,
+  `access.maintenance`, `mail.paused`. The whole file is written atomically and
+  read with a one-second cache, so a toggle takes effect almost immediately
+  without a restart. A missing or corrupt file falls back to defaults
+  (registration open, no maintenance, mail not paused).
+
+**Accepted debt (CFG-1).** The schema and config loader are validators, not a
+dependency-injection container: `process.env.*` is still read pointwise in
+several modules (data directory, session, history, app-info, links, invites,
+TOTP, admin bootstrap, startup/instrumentation, layout), and product constants
+stay in code — the default `./data`, the 14-day retention/session conventions,
+the `dcs_session` cookie name and port `3000`. Moving every read behind one
+typed config object is a separate refactor and is intentionally not done in
+passing. The rule for new work is to add each setting to its own layer (env for
+deployment/secret/bootstrap values, `dcs.config.json` for static instance data,
+`site-settings.json` for live toggles) instead of starting a new ad-hoc read.
+
 ## Startup
 
 `src/instrumentation.ts` runs once per Node server process (dev and production)
