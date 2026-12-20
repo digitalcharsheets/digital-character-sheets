@@ -16,6 +16,7 @@ import {
   LocalUser,
   setLocalUser,
 } from '@/lib/local-storage';
+import { logFailure } from '@/lib/log';
 import { resetNavigationTrail } from '@/lib/navigation-trail-store';
 
 /**
@@ -95,7 +96,7 @@ async function postAuth(
 
     return { ok: true, data: data as AuthResponseData & { user: LocalUser } };
   } catch (error) {
-    console.error(`[auth] ${label} failed:`, error);
+    logFailure('client.auth.request.failed', error, { action: label });
     return {
       ok: false,
       result: { success: false, error: 'Failed to connect to server.' },
@@ -322,7 +323,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
         }
         return { exists: !!data.exists };
       } catch (error) {
-        console.error('[auth] account check failed:', error);
+        logFailure('client.auth.account_check.failed', error);
         return { exists: false, error: 'Failed to connect to server.' };
       }
     },
@@ -363,7 +364,7 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
         setLastAuthKind(null);
         return { success: true };
       } catch (error) {
-        console.error('[auth] account deletion failed:', error);
+        logFailure('client.auth.account_delete.failed', error);
         return { success: false, error: 'Failed to connect to server.' };
       }
     },

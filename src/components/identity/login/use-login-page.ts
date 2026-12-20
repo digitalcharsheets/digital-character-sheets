@@ -9,6 +9,7 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { downloadJSON } from '@/lib/download';
 import type { Language } from '@/lib/language';
 import { PRIVACY_VERSION } from '@/lib/legal/privacy';
+import { logConsole } from '@/lib/log';
 import { resetNavigationTrail } from '@/lib/navigation-trail-store';
 import { PENDING_CHARACTER_KEY } from '@/lib/pending-draft';
 import { resumableReturnPath } from '@/lib/routes';
@@ -542,7 +543,12 @@ export function useLoginPage() {
       setRecoveryToken(data.token);
       setRecoveryStep('update');
     } catch (err) {
-      console.error('[recovery] verification failed:', err);
+      logConsole(
+        'error',
+        'client.recovery.verify.failed',
+        '[recovery] verification failed:',
+        err,
+      );
       setError(t('auth.connectFailed'));
     } finally {
       setIsLoading(false);
@@ -597,7 +603,12 @@ export function useLoginPage() {
       setPassword('');
       setNotice(t('auth.recoverySuccess'));
     } catch (err) {
-      console.error('[recovery] credentials update failed:', err);
+      logConsole(
+        'error',
+        'client.recovery.update.failed',
+        '[recovery] credentials update failed:',
+        err,
+      );
       setError(t('auth.connectFailed'));
     } finally {
       setIsLoading(false);

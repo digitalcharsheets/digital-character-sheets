@@ -17,6 +17,7 @@ import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import { downloadJSON } from '@/lib/download';
 import { requestExportJson } from '@/lib/export-request';
+import { logConsole } from '@/lib/log';
 import type { PartyView } from '@/lib/parties/shared';
 import type { PortableTable } from '@/lib/portable-table';
 import { buildTableExport, exportFileName } from '@/lib/table-export';
@@ -74,7 +75,12 @@ export function TableExportDialog({
         description: party.name,
       });
     } catch (error) {
-      console.error('Table export failed:', error);
+      logConsole(
+        'error',
+        'client.table_export.failed',
+        'Table export failed:',
+        error,
+      );
       toast({
         variant: 'destructive',
         title: t('common.error'),

@@ -12,6 +12,7 @@ import {
   normalizeCharacterRecord,
   toPortableCharacter,
 } from '@/lib/characters/shared';
+import { logFailure } from '@/lib/log';
 
 import { stripLegacyExportFields } from './export-legacy';
 import { validateCharacterPayload } from './export-parse';
@@ -240,7 +241,7 @@ export const exportCharacterToJSON = (
     downloadJsonFile(payload, filename);
     return { success: true, filename };
   } catch (error) {
-    console.error('Character export failed:', error);
+    logFailure('client.export.character.failed', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Export failed.',
@@ -475,7 +476,7 @@ export const exportCharacterToExcel = async (
       error: 'Excel export requires a browser worker.',
     };
   } catch (error) {
-    console.error('Excel export failed:', error);
+    logFailure('client.export.excel.failed', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Export failed.',

@@ -7,6 +7,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
+import { logConsole } from '@/lib/log';
 
 /**
  * ─── LANDMARK: SHEET ERROR BOUNDARY ────────────────────────────────────────
@@ -35,7 +36,12 @@ export class SheetBoundary extends React.Component<
   componentDidCatch(error: unknown) {
     // Не глотаем ошибку молча: она видна в консоли и в отчёте мониторинга.
     // Перезагрузку не запускаем сами: в листе может быть несохранённый ввод.
-    console.error('[sheet] plugin render failed:', error);
+    logConsole(
+      'error',
+      'client.sheet.render.failed',
+      '[sheet] plugin render failed:',
+      error,
+    );
   }
 
   render() {

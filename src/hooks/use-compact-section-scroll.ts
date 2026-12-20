@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 
+import { logWarn } from '@/lib/log';
+
 /**
  * ─── LANDMARK: SCROLL_ONLY_INSIDE_MAIN ─────────────────────────────────────
  * Прокрутка к секции компактного листа. Скроллим ТОЛЬКО контейнер контента,
@@ -34,9 +36,12 @@ export function useCompactSectionScroll(
         // Контракт плагина: id пункта CompactNav обязан совпадать с id секции.
         // Молчаливый выход делал нарушение невидимым.
         if (process.env.NODE_ENV !== 'production') {
-          console.warn(
-            `[sheet] секция «${activeSection}» из CompactNav не найдена в DOM`,
-          );
+          // Текст с префиксом `[sheet]` сохранён: по нему визуальный тест
+          // контракта CompactNav отличает это предупреждение от остальных.
+          logWarn('client.sheet.section_missing', {
+            sectionId: activeSection,
+            message: `[sheet] секция «${activeSection}» из CompactNav не найдена в DOM`,
+          });
         }
         return;
       }

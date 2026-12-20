@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { logFailure } from '@/lib/log';
 import { loginPath } from '@/lib/routes';
 
 /**
@@ -153,7 +154,7 @@ export function usePartyPolling<T>(
         if (controller.signal.aborted) return;
         // Фоновая ошибка не должна стирать уже показанные данные.
         if (initial || dataRef.current === null) setStatus('failed');
-        console.error('Party polling failed:', error);
+        logFailure('client.party_polling.failed', error);
       } finally {
         inFlightRef.current = false;
         if (abortRef.current === controller) abortRef.current = null;

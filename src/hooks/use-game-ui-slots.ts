@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { listPluginManifests } from '@/games/plugin-manifests';
 import { getLoadedGameUiSlots, loadGameUiSlots } from '@/games/registry-ui';
 import type { GameUiSlots } from '@/games/types';
+import { logFailure } from '@/lib/log';
 
 /**
  * ─── LANDMARK: USE_GAME_UI_SLOTS ───────────────────────────────────────────
@@ -38,10 +39,7 @@ export function useGameUiSlots(
         const loaded = await loadGameUiSlots(systemId);
         if (active) setSlots(loaded);
       } catch (error) {
-        console.error(
-          `[plugins] не удалось загрузить UI-слоты ${systemId}:`,
-          error,
-        );
+        logFailure('client.plugins.ui_slots.failed', error, { systemId });
       }
     })();
     return () => {
@@ -81,10 +79,7 @@ export function useAllGameUiSlots(): Record<string, GameUiSlots<any>> {
         );
         if (active) setSlots(Object.fromEntries(entries));
       } catch (error) {
-        console.error(
-          '[plugins] не удалось загрузить UI-слоты плагинов:',
-          error,
-        );
+        logFailure('client.plugins.ui_slots.failed', error);
       }
     })();
     return () => {

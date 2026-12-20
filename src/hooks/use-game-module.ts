@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import type { AnyGameModule } from '@/games/registry-meta';
+import { logFailure } from '@/lib/log';
 
 /**
  * Ленивый движок редакции для одного `systemId`: динамический импорт держит
@@ -33,10 +34,7 @@ export function useGameModule(systemId: string | undefined): {
         if (active) setState({ systemId, gameModule: loaded });
       })
       .catch((error: unknown) => {
-        console.error(
-          `[engine] не удалось загрузить движок ${systemId}:`,
-          error,
-        );
+        logFailure('client.game_module.load.failed', error, { systemId });
         if (active) setState({ systemId, gameModule: undefined });
       });
     return () => {

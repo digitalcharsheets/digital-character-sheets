@@ -14,6 +14,7 @@ import {
 } from '@/lib/freshness-channel';
 import { pollDelay } from '@/lib/freshness-poll';
 import type { LocalUser } from '@/lib/local-storage';
+import { logConsole } from '@/lib/log';
 import type { SaveQueue } from '@/lib/storage/client';
 import type { Character } from '@/lib/types';
 
@@ -141,7 +142,12 @@ export function useCharacterFreshness({
         lastCharactersLoadRef.current = Date.now();
         return 'ok';
       } catch (error) {
-        console.error('Failed to refresh characters:', error);
+        logConsole(
+          'error',
+          'client.characters.refresh.failed',
+          'Failed to refresh characters:',
+          error,
+        );
         // Не прячем уже показанные листы из-за разового сбоя — экран ошибки
         // нужен только когда показать нечего.
         if (charactersRef.current.length === 0) setLoadError(true);
@@ -231,7 +237,12 @@ export function useCharacterFreshness({
         characterLoadedAtRef.current.set(id, Date.now());
         return 'ok';
       } catch (error) {
-        console.error('Failed to refresh character:', error);
+        logConsole(
+          'error',
+          'client.character.refresh.failed',
+          'Failed to refresh character:',
+          error,
+        );
         return 'error';
       } finally {
         timeout.clear();

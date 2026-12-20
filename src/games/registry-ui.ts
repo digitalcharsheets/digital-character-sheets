@@ -1,3 +1,5 @@
+import { logFailure } from '@/lib/log';
+
 import { generatedFontLoaders, generatedUiLoaders } from './registry.generated';
 import type { GameUiSlots, PluginFont, SystemId } from './types';
 
@@ -40,7 +42,7 @@ export function loadGameUiSlots(
       return slots;
     })
     .catch((error) => {
-      console.error(`[plugins] не удалось загрузить UI-слоты ${id}:`, error);
+      logFailure('client.plugins.ui_slots.failed', error, { systemId: id });
       uiSlotsLoading.delete(id);
       return {};
     });
@@ -76,7 +78,7 @@ export function loadPluginFont(id: SystemId): Promise<PluginFont> | undefined {
       return font;
     })
     .catch((error) => {
-      console.error(`[plugins] не удалось загрузить шрифт темы ${id}:`, error);
+      logFailure('client.plugins.theme_font.failed', error, { systemId: id });
       fontLoading.delete(id);
       return {};
     });

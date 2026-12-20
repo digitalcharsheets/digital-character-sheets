@@ -246,10 +246,15 @@ describe('граница ошибок листа', () => {
     (SheetBoundary.prototype.componentDidCatch as (error: Error) => void)(
       new Error('boom'),
     );
-    expect(spy).toHaveBeenCalledWith(
-      '[sheet] plugin render failed:',
-      expect.any(Error),
-    );
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(spy.mock.calls[0][0] as string)).toMatchObject({
+      severity: 'error',
+      event: 'client.sheet.render.failed',
+      // Сообщение сохранено в `message`: консоль остаётся читаемой, а
+      // event/error — полями для фильтрации.
+      message: '[sheet] plugin render failed:',
+      error: { name: 'Error', message: 'boom' },
+    });
     spy.mockRestore();
   });
 });

@@ -12,6 +12,7 @@ import {
   readLanguageCookie,
   type Language,
 } from '@/lib/language';
+import { logConsole } from '@/lib/log';
 
 /**
  * ─── LANDMARK: GLOBAL ERROR BOUNDARY ────────────────────────────────────────
@@ -58,7 +59,12 @@ export default function GlobalError({
   const t = (key: string) => dictionary[key] ?? key;
 
   useEffect(() => {
-    console.error('[app] root layout failed:', error);
+    logConsole(
+      'error',
+      'client.root_layout.failed',
+      '[app] root layout failed:',
+      error,
+    );
   }, [error]);
 
   return (

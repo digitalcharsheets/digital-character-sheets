@@ -4,6 +4,8 @@
  * и тот же тост повторяется в двух компонентах и разъезжается по смыслу.
  */
 
+import { logFailure } from './log';
+
 export type ExportRequestFailure = 'unauthorized' | 'failed';
 
 export type ExportRequestResult =
@@ -24,7 +26,7 @@ export async function requestExportJson(
     }
     return { ok: true, data: await response.json() };
   } catch (error) {
-    console.error('Export request failed:', error);
+    logFailure('client.export.request.failed', error);
     return { ok: false, reason: 'failed' };
   }
 }

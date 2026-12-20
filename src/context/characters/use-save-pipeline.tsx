@@ -8,6 +8,7 @@ import { ifMatchHeaders } from '@/lib/character-freshness';
 import { readCharacterRevision } from '@/lib/character-revision';
 import { emitCharacterSaveResult } from '@/lib/character-save-events';
 import type { LocalUser } from '@/lib/local-storage';
+import { logConsole } from '@/lib/log';
 import {
   createSaveQueue,
   type SaveMeta,
@@ -217,7 +218,12 @@ export function useSavePipeline({
           }
           return { status: res.status, conflict: false };
         } catch (error) {
-          console.error('Failed to update character:', error);
+          logConsole(
+            'error',
+            'client.character.save.failed',
+            'Failed to update character:',
+            error,
+          );
           return { status: null, conflict: false };
         }
       };

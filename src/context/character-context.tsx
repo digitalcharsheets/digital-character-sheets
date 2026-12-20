@@ -9,6 +9,7 @@ import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
 import { characterDeleteFailure } from '@/lib/character-delete-error';
 import type { CharacterChannelMessage } from '@/lib/freshness-channel';
+import { logConsole } from '@/lib/log';
 import {
   parsePendingCharacter,
   PENDING_CHARACTER_KEY,
@@ -304,7 +305,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
         notifyChannel({ type: 'list' });
         return newCharacter;
       } catch (error) {
-        console.error('Failed to create character:', error);
+        logConsole(
+          'error',
+          'client.character.create.failed',
+          'Failed to create character:',
+          error,
+        );
         toast({
           variant: 'destructive',
           title: t('common.error'),
@@ -395,7 +401,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       const needsSetup = !user.hasRecoveryPhrase ? '?setup_phrase=true' : '';
       router.push(`${characterPath(newCharacter.id)}${needsSetup}`);
     } catch (error) {
-      console.error('Failed to create pending character:', error);
+      logConsole(
+        'error',
+        'client.character.create_pending.failed',
+        'Failed to create pending character:',
+        error,
+      );
       toast({
         variant: 'destructive',
         title: t('common.error'),
@@ -428,7 +439,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           }
         })
         .catch((err) => {
-          console.error('Failed to archive character:', err);
+          logConsole(
+            'error',
+            'client.character.archive.failed',
+            'Failed to archive character:',
+            err,
+          );
           toast({
             variant: 'destructive',
             title: t('common.error'),
@@ -512,7 +528,12 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
             description: t(failure.messageKey),
           });
         } catch (error) {
-          console.error('Failed to delete character:', error);
+          logConsole(
+            'error',
+            'client.character.delete.failed',
+            'Failed to delete character:',
+            error,
+          );
           restore();
           void refreshCharacters('retry');
           toast({

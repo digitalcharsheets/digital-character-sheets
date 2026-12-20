@@ -12,6 +12,7 @@ import type { useRouter } from 'next/navigation';
 
 import type { LastAuthKind } from '@/context/local-auth-context';
 import type { LocalUser } from '@/lib/local-storage';
+import { logConsole } from '@/lib/log';
 import {
   parsePendingCharacter,
   PENDING_CHARACTER_KEY,
@@ -185,7 +186,12 @@ export function useCharacterBootstrap({
           restoreUnsavedPatches(user.uid, data as Character[]);
         })
         .catch((err) => {
-          console.error('Failed to load characters:', err);
+          logConsole(
+            'error',
+            'client.characters.load.failed',
+            'Failed to load characters:',
+            err,
+          );
           setLoadError(true);
           setIsLoaded(true);
           lastCharactersLoadRef.current = Date.now();
@@ -223,7 +229,12 @@ export function useCharacterBootstrap({
             loadCharacters();
           })
           .catch((err) => {
-            console.error('Failed to create pending character:', err);
+            logConsole(
+              'error',
+              'client.character.create_pending.failed',
+              'Failed to create pending character:',
+              err,
+            );
             // Черновик не теряем: он остался в sessionStorage и покажется
             // плашкой на дашборде.
             creatingPendingRef.current = false;

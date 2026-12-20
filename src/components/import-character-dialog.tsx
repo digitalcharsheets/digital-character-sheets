@@ -25,6 +25,7 @@ import {
   type ExportParseErrorReason,
 } from '@/lib/export-error-keys';
 import { IMPORT_WARNING_I18N_KEYS } from '@/lib/import-warnings';
+import { logConsole } from '@/lib/log';
 import { characterPath } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -191,7 +192,7 @@ export function ImportCharacterDialog({
         }
       }, 2500);
     } catch (error) {
-      console.error('Import failed:', error);
+      logConsole('error', 'client.import.failed', 'Import failed:', error);
       setImportError(t('io.unknownError'));
     } finally {
       setIsImporting(false);

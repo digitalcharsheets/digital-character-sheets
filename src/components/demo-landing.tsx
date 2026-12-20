@@ -23,6 +23,7 @@ import { listPluginManifests } from '@/games/plugin-manifests';
 import type { AnyGameModule } from '@/games/registry-meta';
 import { type SystemId } from '@/games/types';
 import { splitPlaceholder } from '@/lib/i18n';
+import { logConsole } from '@/lib/log';
 import { type Character } from '@/lib/types';
 
 /**
@@ -52,7 +53,12 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
         if (active) setModules([...registry.listGameModules()]);
       })
       .catch((error: unknown) => {
-        console.error('[demo] не удалось загрузить движки редакций:', error);
+        logConsole(
+          'error',
+          'client.demo.engines_load.failed',
+          '[demo] не удалось загрузить движки редакций:',
+          error,
+        );
       });
     return () => {
       active = false;
