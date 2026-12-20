@@ -1,3 +1,4 @@
+import { countCharacterFiles } from '@/lib/characters';
 import { findReservedLogin, isEmailReserved } from '@/lib/identity';
 import { logFailure } from '@/lib/log';
 import { getCharactersDir, withDataLock } from '@/lib/storage';
@@ -29,7 +30,7 @@ import {
 } from '../../user-index';
 import { isUserRole } from '../../user-role';
 import { readStoredUser, writeStoredUser } from '../../user-schema';
-import { countCharacterFiles, invalid } from '../internal';
+import { invalid } from '../internal';
 import { hasOtherActiveAdmin } from '../roles';
 import { toSummary } from './summary';
 

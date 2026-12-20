@@ -41,16 +41,6 @@ export const invalid = (error: string): AdminActionResponse => ({
   reason: 'invalid_input',
 });
 
-export async function countCharacterFiles(dir: string): Promise<number> {
-  try {
-    return (await fs.readdir(dir)).filter(
-      (file) => file.endsWith('.json') && !file.endsWith('.meta.json'),
-    ).length;
-  } catch {
-    return 0;
-  }
-}
-
 async function readUserFromDir(
   uid: string,
   dir: string,

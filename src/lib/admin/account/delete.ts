@@ -1,10 +1,14 @@
 import path from 'path';
 
-import { resetWriteSeqGuard, revokeSharesForUser } from '@/lib/characters';
+import {
+  invalidateCharacterCount,
+  resetWriteSeqGuard,
+  revokeSharesForUser,
+} from '@/lib/characters';
 import { addAccountReservation } from '@/lib/identity';
 import { logFailure } from '@/lib/log';
 import { cascadeDeletedAccountParties } from '@/lib/parties';
-import { withDataLock } from '@/lib/storage';
+import { getCharactersDir, withDataLock } from '@/lib/storage';
 
 import type { AdminActionResponse } from '../../admin-types';
 import { isUid, normalizeLogin } from '../../ids';
@@ -75,6 +79,7 @@ export async function deleteUserByAdmin(
             reason: 'failed',
           };
         }
+        invalidateCharacterCount(getCharactersDir(targetUid));
 
         // Столы не лежат в каталоге аккаунта: свои — в корзину, членство в
         // чужих — убрать. Каскад не отменяет уже состоявшееся удаление.

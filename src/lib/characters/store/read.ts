@@ -17,6 +17,7 @@ import {
 import { Character } from '@/lib/types';
 
 import type { CharacterSummary } from '../shared';
+import { invalidateCharacterCount } from './count';
 import { fileExists } from './internal';
 
 /**
@@ -45,7 +46,9 @@ const characterListCache = new Map<
 >();
 
 export function invalidateCharacterList(userId: string): void {
-  characterListCache.delete(getCharactersDir(userId));
+  const charsDir = getCharactersDir(userId);
+  characterListCache.delete(charsDir);
+  invalidateCharacterCount(charsDir);
 }
 
 export async function readCharacterFile(

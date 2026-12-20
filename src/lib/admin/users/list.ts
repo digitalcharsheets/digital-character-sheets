@@ -1,9 +1,10 @@
 import path from 'path';
 
+import { countCharacterFiles } from '@/lib/characters';
 import { getCharactersDir } from '@/lib/storage';
 
 import { scanUserRecords } from '../../user-schema';
-import { countCharacterFiles, listDeletedAccounts } from '../internal';
+import { listDeletedAccounts } from '../internal';
 import { computeStats } from '../stats';
 import { filterUsers, normalizePageSize, sortUsers } from './filters';
 import { toSummary } from './summary';

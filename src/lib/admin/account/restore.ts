@@ -2,6 +2,10 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import {
+  countCharacterFiles,
+  invalidateCharacterCount,
+} from '@/lib/characters';
+import {
   findReservedEmail,
   findReservedLogin,
   removeAccountReservation,
@@ -32,7 +36,7 @@ import {
   writeLoginIndex,
 } from '../../user-index';
 import { readStoredUser } from '../../user-schema';
-import { countCharacterFiles, listDeletedAccounts } from '../internal';
+import { listDeletedAccounts } from '../internal';
 import { toSummary } from '../users/summary';
 
 /**
@@ -131,6 +135,10 @@ export async function restoreUserByAdmin(
         .unlink(path.join(getUserDir(targetUid), 'meta.json'))
         .catch(() => undefined);
       clearReadCache();
+      // Счётчик листов переехал вместе с каталогом: старые записи кэша
+      // (активный каталог до удаления и тень в корзине) больше не верны.
+      invalidateCharacterCount(getCharactersDir(targetUid));
+      invalidateCharacterCount(path.join(entry.dir, 'characters'));
 
       try {
         const index = await readLoginIndexForUpdate();
