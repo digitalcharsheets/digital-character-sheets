@@ -79,7 +79,7 @@ describe('dh2: подписи характеристик', () => {
     expect(ru['dh2.fate']).toBe('Судьба');
   });
 
-  it('DH2: пророчества по таблице 2-9', () => {
+  it('DH2: пророчества переведены', () => {
     const labels = Object.keys(ru).filter((key) =>
       /^dh2\.catalog\.divination\.d100-\d+$/.test(key),
     );

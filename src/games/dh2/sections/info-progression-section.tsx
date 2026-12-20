@@ -1474,8 +1474,8 @@ export const ProgressionSection = ({
 
   const availableElites = availableEliteAdvances(draft.eliteAdvances);
   const selectedElite = eliteToAdd ? eliteById(eliteToAdd) : undefined;
-  // Бесплатное элитное роль/фон выдаёт без требований и разрешения МИ (с. 88
-  // англ.), поэтому предупреждения для него не показываем.
+  // Бесплатное элитное роль/фон выдаёт без требований и разрешения МИ,
+  // поэтому предупреждения для него не показываем.
   const selectedEliteFree = selectedElite
     ? eliteCostFor(draftCharacter, selectedElite) === 0
     : false;

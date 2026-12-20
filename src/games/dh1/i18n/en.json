@@ -547,7 +547,7 @@
   "dh1.removeResource": "Remove resource",
   "dh1.rollHint": "The default is the minimum of the range — enter your roll at the table.",
   "dh1.run": "Run",
-  "dh1.sanctioningHint": "Sanctioning (Table 1-5): roll 1d100 and mark the effect.",
+  "dh1.sanctioningHint": "Sanctioning: roll 1d100 and mark the effect.",
   "dh1.sanctioning.skull": "Reconstructed skull: Intelligence −3, +5d10 Throne Gelt",
   "dh1.sanctioning.hunted": "Hunted: +1d10 Insanity",
   "dh1.sanctioning.memories": "Unlovely memories: +1d5 Insanity",

@@ -63,7 +63,7 @@ function sheetWithSum(index: number): DH2Character {
   });
 }
 
-describe('DH2: грузоподъёмность по таблице 7-26', () => {
+describe('DH2: грузоподъёмность по таблице SB+TB', () => {
   it('все 21 строка совпадают с книгой', () => {
     DH2_TABLE.forEach(([carry, lift, push], index) => {
       expect(carryFromCharacter(sheetWithSum(index))).toMatchObject({

@@ -80,7 +80,7 @@ import {
   type DarkHeresyHomeWorld,
 } from './types';
 
-/** Порядок характеристик в подсказке стартового профиля (Таблица 1-3). */
+/** Порядок характеристик в подсказке стартового профиля. */
 const STARTING_STAT_KEYS = [
   ['weaponSkill', 'weaponSkillAbbr'],
   ['ballisticSkill', 'ballisticSkillAbbr'],

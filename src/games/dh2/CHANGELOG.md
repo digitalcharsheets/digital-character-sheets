@@ -9,6 +9,16 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.36.1] - 2026-12-20
+
+### Changed
+
+- Creation and catalog hints no longer cite rulebook table numbers:
+  `dh2.divinationHint` asks to roll 1d100 and pick the matching row from the
+  list, and the Malignancies effects (`dh2.catalog.divination.d100-01.effect`,
+  `d100-50.effect`) refer to the table by name without a number. No mechanics,
+  data or schemas changed.
+
 ## [1.36.0] - 2026-12-20
 
 ### Changed

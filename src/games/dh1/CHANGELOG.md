@@ -9,6 +9,14 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.38.1] - 2026-12-20
+
+### Changed
+
+- Creation and catalog hints no longer cite the rulebook table number:
+  `dh1.sanctioningHint` just says to roll 1d100 and mark the effect. No
+  mechanics, data or schemas changed.
+
 ## [1.38.0] - 2026-12-20
 
 ### Changed
