@@ -348,7 +348,7 @@ jobs:
           # первом старте и в payload не входит.
           $data = Join-Path $installRoot 'data'
           if (Test-Path -LiteralPath $data) {
-            throw "установщик создал $data: data/ не входит в payload"
+            throw "установщик создал ${data}: data/ не входит в payload"
           }
           $package = Get-Content -LiteralPath (Join-Path $app 'package.json') -Raw | ConvertFrom-Json
           if (-not $package.version) { throw "в $app\package.json нет поля version" }
