@@ -2,9 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getInstanceConfig, loadInstanceConfig } from '@/lib/config';
+import {
+  getInstanceConfig,
+  loadInstanceConfig,
+  unknownConfigKeys,
+} from '@/lib/config';
 
 /**
  * ─── LANDMARK: INSTANCE CONFIG ─────────────────────────────────────────────
@@ -199,5 +203,51 @@ describe('instance config', () => {
     fs.writeFileSync(file, JSON.stringify({ legal: { ageMinimum: 21 } }));
     expect(getInstanceConfig().legal.ageMinimum).toBe(18);
     expect(getInstanceConfig({ fresh: true }).legal.ageMinimum).toBe(21);
+  });
+});
+
+describe('неизвестные ключи конфига', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('находит лишние ключи на верхнем и вложенных уровнях, кроме $comment', () => {
+    expect(
+      unknownConfigKeys({
+        $comment: 'шаблон',
+        extra: true,
+        legal: { privacy: { enabled: true }, typo: 1 },
+        mail: { smtp: { hostt: 'mail.example.org', host: 'smtp' } },
+      }),
+    ).toEqual(['extra', 'legal.typo', 'mail.smtp.hostt']);
+  });
+
+  it('шаблон с $comment не даёт предупреждений', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        $comment: 'скопированный шаблон',
+        legal: { ageMinimum: 18 },
+      }),
+    );
+    expect(loadInstanceConfig().legal.ageMinimum).toBe(18);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('лишний ключ не ломает загрузку, но попадает в предупреждение', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        legal: { ageMinimum: 18 },
+        mail: { smtp: { hostt: 'mail.example.org' } },
+      }),
+    );
+    const config = loadInstanceConfig();
+    expect(config.legal.ageMinimum).toBe(18);
+    const line = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(line).toContain('config.unknown_keys');
+    expect(line).toContain('mail.smtp.hostt');
   });
 });

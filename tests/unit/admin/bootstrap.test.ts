@@ -221,6 +221,18 @@ describe('ensureServiceAdmin: тихий вывод кредов (DCS_QUIET_ADMI
     expect(JSON.stringify(output.events)).not.toContain(password);
   });
 
+  it('DCS_QUIET_ADMIN_CREDS=true распознаётся как quiet', async () => {
+    vi.stubEnv('DCS_QUIET_ADMIN_CREDS', 'true');
+    const output = captureStartupOutput();
+    const report = await runStartupMaintenance({ force: true });
+
+    expect(report.admin?.created).toBe(true);
+    expect(report.admin?.credentialsFile).toBe(
+      path.join(dataDir, INITIAL_ADMIN_FILE),
+    );
+    expect(output.human).toBe('');
+  });
+
   it('файл не записан — пароль печатается баннером, несмотря на quiet', async () => {
     vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '1');
     // Каталог на месте файла: rename временного файла поверх каталога падает.

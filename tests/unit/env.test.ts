@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   EnvConfigError,
   getMemoryWarnBytes,
   getMinFreeBytes,
   MIN_FREE_BYTES_DEFAULT,
+  parseBooleanFlag,
   parseRuntimeEnv,
   resolveEdgeMode,
+  unknownRuntimeEnvNames,
+  validateRuntimeEnv,
 } from '@/lib/env';
 
 /**
@@ -237,5 +240,100 @@ describe('resolveEdgeMode', () => {
     // не даёт ему приоритета над LAN-умолчанием.
     expect(resolveEdgeMode({ DCS_EDGE: 'direct' })).toBe('proxy');
     expect(resolveEdgeMode({ DCS_LAN: '1', DCS_EDGE: 'direct' })).toBe('local');
+  });
+});
+
+describe('логические флаги', () => {
+  it('DCS_SERVER_DERIVE принимает boolean-формы и отвергает мусор', () => {
+    for (const value of ['1', 'true', 'TRUE', 'on', 'yes', ' true ']) {
+      expect(
+        parseRuntimeEnv({ DCS_SERVER_DERIVE: value }).DCS_SERVER_DERIVE,
+        value,
+      ).toBe(true);
+    }
+    for (const value of ['0', 'false', 'FALSE', 'off', 'no', ' off ']) {
+      expect(
+        parseRuntimeEnv({ DCS_SERVER_DERIVE: value }).DCS_SERVER_DERIVE,
+        value,
+      ).toBe(false);
+    }
+    expect(
+      parseRuntimeEnv({ DCS_SERVER_DERIVE: '   ' }).DCS_SERVER_DERIVE,
+    ).toBeUndefined();
+    for (const value of ['maybe', '2', 'enabled']) {
+      expect(
+        () => parseRuntimeEnv({ DCS_SERVER_DERIVE: value }),
+        value,
+      ).toThrow(EnvConfigError);
+    }
+  });
+
+  it('DCS_QUIET_ADMIN_CREDS и DCS_CONNECT_URL входят в схему', () => {
+    expect(
+      parseRuntimeEnv({ DCS_QUIET_ADMIN_CREDS: 'true' }).DCS_QUIET_ADMIN_CREDS,
+    ).toBe(true);
+    expect(
+      parseRuntimeEnv({ DCS_QUIET_ADMIN_CREDS: 'off' }).DCS_QUIET_ADMIN_CREDS,
+    ).toBe(false);
+    expect(() =>
+      parseRuntimeEnv({ DCS_QUIET_ADMIN_CREDS: 'sometimes' }),
+    ).toThrow(EnvConfigError);
+    expect(
+      parseRuntimeEnv({ DCS_CONNECT_URL: 'http://192.168.1.20:3000' })
+        .DCS_CONNECT_URL,
+    ).toBe('http://192.168.1.20:3000');
+  });
+
+  it('parseBooleanFlag: неизвестное значение даёт fallback', () => {
+    expect(parseBooleanFlag(undefined, true)).toBe(true);
+    expect(parseBooleanFlag('', false)).toBe(false);
+    expect(parseBooleanFlag(' off ', true)).toBe(false);
+    expect(parseBooleanFlag('YES', false)).toBe(true);
+    expect(parseBooleanFlag('maybe', true)).toBe(true);
+    expect(parseBooleanFlag('maybe', false)).toBe(false);
+  });
+});
+
+describe('неизвестные DCS_*', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('опечатка в имени не игнорируется молча: предупреждение на старте', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() =>
+      validateRuntimeEnv({
+        DCS_DATA_DIR: '/tmp/dcs',
+        DCS_DATA_DIRR: '/tmp/other',
+      }),
+    ).not.toThrow();
+
+    expect(
+      unknownRuntimeEnvNames({
+        DCS_DATA_DIR: '/x',
+        DCS_DATA_DIRR: '/y',
+        DCS_BACKUP_DIR: '/b',
+        DCS_APP_DIR: '/a',
+        DCS_STAND_URL: 'http://stand',
+      }),
+    ).toEqual(['DCS_DATA_DIRR']);
+
+    const line = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(line).toContain('env.unknown_dcs');
+    expect(line).toContain('DCS_DATA_DIRR');
+  });
+
+  it('переменные скриптов, стендов и схемы предупреждения не дают', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    validateRuntimeEnv({
+      DCS_DATA_DIR: '/tmp/dcs',
+      DCS_BACKUP_DIR: '/backups',
+      DCS_PROD_DIR: '/opt/dcs',
+      DCS_STAND_URL: 'http://stand',
+      DCS_APP_DIR: '/app',
+      DCS_7ZA: '7z',
+      DCS_CONNECT_URL: 'http://192.168.1.20:3000',
+    });
+    expect(warn).not.toHaveBeenCalled();
   });
 });

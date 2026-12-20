@@ -74,6 +74,30 @@ describe('флаг серверного пересчёта', () => {
       false,
     );
   });
+
+  it('понимает off/no и пробелы/регистр: аварийный тормоз срабатывает', () => {
+    for (const value of ['off', 'OFF', 'no', ' no ', 'false ', ' 0 ']) {
+      expect(
+        isServerDeriveEnabled({ [SERVER_DERIVE_FLAG]: value }),
+        value,
+      ).toBe(false);
+    }
+    for (const value of ['on', 'ON', 'yes', ' TRUE ', '']) {
+      expect(
+        isServerDeriveEnabled({ [SERVER_DERIVE_FLAG]: value }),
+        value,
+      ).toBe(true);
+    }
+  });
+
+  it('мусорное значение не выключает пересчёт: безопасный дефолт', () => {
+    // На старте такое значение отсекает validateRuntimeEnv; в рантайм-пути
+    // (тесты, CLI) пересчёт остаётся включённым, чтобы не пропустить мусор.
+    expect(isServerDeriveEnabled({ [SERVER_DERIVE_FLAG]: 'maybe' })).toBe(true);
+    expect(isServerDeriveEnabled({ [SERVER_DERIVE_FLAG]: 'enabled' })).toBe(
+      true,
+    );
+  });
 });
 
 describe('applyCharacterDerive', () => {

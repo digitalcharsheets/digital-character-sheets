@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { logWarn } from './log';
+
 /**
  * ─── LANDMARK: INSTANCE CONFIG ──────────────────────────────────────────────
  * Настройки инстанса, которые нельзя держать в коде: имя, юридические тексты
@@ -238,6 +240,77 @@ function configFilePath(): string {
   );
 }
 
+type SchemaWithShape = {
+  shape?: Record<string, z.ZodTypeAny>;
+  unwrap?: () => unknown;
+  removeDefault?: () => unknown;
+};
+
+/**
+ * Добраться до `shape` объекта через обёртки `default()`/`optional()`:
+ * неизвестный ключ нужно искать на каждом уровне вложенности, а не только в
+ * корне конфига.
+ */
+function objectShape(
+  schema: z.ZodTypeAny,
+): Record<string, z.ZodTypeAny> | null {
+  let current: unknown = schema;
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (typeof current !== 'object' || current === null) return null;
+    const candidate = current as SchemaWithShape;
+    if (candidate.shape) return candidate.shape;
+    if (typeof candidate.unwrap === 'function') {
+      current = candidate.unwrap();
+      continue;
+    }
+    if (typeof candidate.removeDefault === 'function') {
+      current = candidate.removeDefault();
+      continue;
+    }
+    return null;
+  }
+  return null;
+}
+
+function collectUnknownKeys(
+  schema: z.ZodTypeAny,
+  value: unknown,
+  prefix: string,
+  out: string[],
+): void {
+  const shape = objectShape(schema);
+  if (
+    !shape ||
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value)
+  ) {
+    return;
+  }
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    // `$comment` — пояснение в шаблоне и скопированном конфиге, не настройка.
+    if (key === '$comment') continue;
+    if (!(key in shape)) {
+      out.push(path);
+      continue;
+    }
+    collectUnknownKeys(shape[key]!, child, path, out);
+  }
+}
+
+/**
+ * Лишние ключи конфига (включая вложенные) — например, опечатка
+ * `mail.smtp.hostt`. Схема читает файл мягко, чтобы не ломать существующие
+ * установки, но предупреждение `config.unknown_keys` не даёт ключу исчезнуть
+ * молча.
+ */
+export function unknownConfigKeys(raw: unknown): string[] {
+  const out: string[] = [];
+  collectUnknownKeys(instanceConfigSchema, raw, '', out);
+  return out.sort();
+}
+
 /**
  * Прочитать настройки. Ошибка валидации — исключение с перечнем полей:
  * тихо подставлять значения по умолчанию там, где ошибка в реквизитах
@@ -268,6 +341,10 @@ export function loadInstanceConfig(): InstanceConfig {
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('; ');
     throw new Error(`dcs.config.json: ${issues}`);
+  }
+  const unknown = unknownConfigKeys(raw);
+  if (unknown.length > 0) {
+    logWarn('config.unknown_keys', { keys: unknown });
   }
   return result.data;
 }

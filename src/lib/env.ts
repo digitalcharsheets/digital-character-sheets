@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { logWarn } from './log';
+
 /**
  * ─── LANDMARK: RUNTIME ENV ──────────────────────────────────────────────────
  * Единая схема `DCS_*` для серверного процесса. Значения по умолчанию и
@@ -12,7 +14,46 @@ import { z } from 'zod';
  * `DCS_LIB_DIR`, `DCS_LEGAL_MARKERS`) сюда не входят: их читают shell-скрипты,
  * а не приложение. `DCS_TOTP_KEY` дополнительно проверяется
  * `validateTotpKeyConfig()` (тот же контракт 32 байта base64).
+ *
+ * Неизвестное имя `DCS_*` (типичная опечатка `DCS_DATA_DIRR`) не может
+ * проверяться zod-схемой: в `process.env` живут и переменные скриптов. Поэтому
+ * `validateRuntimeEnv` отдельно перечисляет такие имена в предупреждении
+ * `env.unknown_dcs`: опечатка больше не проходит молча.
  */
+
+/**
+ * Логические флаги оператора: `0/1`, `true/false`, `on/off`, `yes/no`.
+ * Разбор общий для схемы и рантайм-резолверов, чтобы `off`/`no`/`false `
+ * действительно выключали флаг, а не оставляли его включённым.
+ */
+const BOOLEAN_ON = new Set(['1', 'true', 'on', 'yes']);
+const BOOLEAN_OFF = new Set(['0', 'false', 'off', 'no']);
+
+/** Разобрать логический флаг; неизвестное значение даёт `fallback`. */
+export function parseBooleanFlag(
+  value: string | undefined,
+  fallback: boolean,
+): boolean {
+  if (value === undefined) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === '') return fallback;
+  if (BOOLEAN_ON.has(normalized)) return true;
+  if (BOOLEAN_OFF.has(normalized)) return false;
+  return fallback;
+}
+
+const optionalBooleanFlag = z.preprocess(
+  (value) =>
+    typeof value === 'string'
+      ? value.trim() === ''
+        ? undefined
+        : value.trim().toLowerCase()
+      : value,
+  z
+    .enum(['0', '1', 'true', 'false', 'on', 'off', 'yes', 'no'])
+    .transform((value) => BOOLEAN_ON.has(value))
+    .optional(),
+);
 
 const optionalString = z.preprocess(
   (value) =>
@@ -117,6 +158,9 @@ export const runtimeEnvSchema = z
     DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,
     DCS_MEMORY_WARN_BYTES: optionalPositiveInteger,
     DCS_MIN_FREE_BYTES: optionalPositiveInteger,
+    DCS_SERVER_DERIVE: optionalBooleanFlag,
+    DCS_QUIET_ADMIN_CREDS: optionalBooleanFlag,
+    DCS_CONNECT_URL: optionalString,
     DCS_PUBLIC_URL: publicUrl,
     DCS_ADMIN_USERNAME: optionalString,
     DCS_GIT_COMMIT: gitCommit,
@@ -147,6 +191,79 @@ export const runtimeEnvSchema = z
   });
 
 export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
+
+/**
+ * `DCS_*`, которые читают не приложение, а shell-скрипты, лаунчер, сборка,
+ * тесты и CI. Они законно могут оказаться в окружении процесса (systemd
+ * `EnvironmentFile`, адаптер verify, запуск из-под лаунчера), поэтому
+ * предупреждение `env.unknown_dcs` их не касается.
+ */
+const KNOWN_NON_RUNTIME_ENV = new Set([
+  'DCS_7ZA',
+  'DCS_ALERT_WEBHOOK',
+  'DCS_APP_DIR',
+  'DCS_AUTO_UPGRADE',
+  'DCS_BRANCH',
+  'DCS_DEV_SELF_COPY',
+  'DCS_FAKE_RENAME_CODE',
+  'DCS_HOST',
+  'DCS_LAN_EDGE_SHIM',
+  'DCS_LAN_TEST_IP',
+  'DCS_LIB_DIR',
+  'DCS_LOG_DIR',
+  'DCS_LOOP_DELAY_FILE',
+  'DCS_NODE',
+  'DCS_NPM_CACHE',
+  'DCS_PORT',
+  'DCS_PROBE_STATE_FILE',
+  'DCS_READY_TIMEOUT',
+  'DCS_REPO_URL',
+  'DCS_RESTORE_PORT',
+  'DCS_SCREEN',
+  'DCS_SCREENDIR',
+  'DCS_SECRETS_DIR',
+  'DCS_SFX_NO_START',
+  'DCS_VERIFY_LOG_DIR',
+]);
+
+/** Семейства переменных скриптов/стендов/тестов: приложению они не адресованы. */
+const KNOWN_NON_RUNTIME_ENV_PREFIXES = [
+  'DCS_BACKUP_',
+  'DCS_DEMO_',
+  'DCS_FIXTURE_',
+  'DCS_HEALTH_',
+  'DCS_LEGAL_',
+  'DCS_PERF_',
+  'DCS_PROD_',
+  'DCS_RELEASE_',
+  'DCS_REMOTE_',
+  'DCS_STAND_',
+  'DCS_VISUAL_',
+  'DCS_VLM_',
+];
+
+const RUNTIME_ENV_KEYS = new Set(Object.keys(runtimeEnvSchema.shape));
+
+/**
+ * Имена `DCS_*` из окружения, которых нет ни в схеме, ни в списке переменных
+ * скриптов. Типичный случай — опечатка (`DCS_DATA_DIRR`, `DCS_LAN_` вместо
+ * `DCS_LAN`); их перечисляет предупреждение на старте, а не тишина.
+ */
+export function unknownRuntimeEnvNames(
+  source: RuntimeEnvSource = process.env,
+): string[] {
+  return Object.keys(source)
+    .filter((name) => name.startsWith('DCS_'))
+    .filter((name) => !RUNTIME_ENV_KEYS.has(name))
+    .filter(
+      (name) =>
+        !KNOWN_NON_RUNTIME_ENV.has(name) &&
+        !KNOWN_NON_RUNTIME_ENV_PREFIXES.some((prefix) =>
+          name.startsWith(prefix),
+        ),
+    )
+    .sort();
+}
 
 /** Источник значений: `process.env`, тестовая карта или systemd-окружение. */
 export type RuntimeEnvSource = Record<string, string | undefined>;
@@ -196,11 +313,18 @@ export function parseRuntimeEnv(
   return result.data;
 }
 
-/** Стартовая проверка: бросить `EnvConfigError`, если форма env битая. */
+/**
+ * Стартовая проверка: бросить `EnvConfigError`, если форма env битая, и
+ * предупредить о неизвестных `DCS_*` (опечатка в имени иначе игнорируется
+ * молча). Предупреждение не роняет старт: в окружении бывают переменные
+ * скриптов и внешних обёрток.
+ */
 export function validateRuntimeEnv(
   source: RuntimeEnvSource = process.env,
 ): void {
   parseRuntimeEnv(source);
+  const unknown = unknownRuntimeEnvNames(source);
+  if (unknown.length > 0) logWarn('env.unknown_dcs', { names: unknown });
 }
 
 /**

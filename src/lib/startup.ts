@@ -21,6 +21,7 @@ import {
 
 import { ensureServiceAdmin, type ServiceAdminReport } from './admin-bootstrap';
 import { assertDataBaseline, DataBaselineError } from './data-baseline';
+import { parseBooleanFlag } from './env';
 import {
   hashLegacyRecoveryPhrases,
   type HashLegacyPhrasesReport,
@@ -150,9 +151,13 @@ function logAdminReport(report: ServiceAdminReport): void {
 
   // Креды уже в файле, а лаунчер показывает их сам из .initial-admin.txt:
   // пароль в stdout осел бы в <data-dir>/logs/server.log. Подавляем блок
-  // только при DCS_QUIET_ADMIN_CREDS=1 и успешной записи файла; без файла
-  // (read-only data-dir) пароль остаётся единственным путём в /admin.
-  if (process.env.DCS_QUIET_ADMIN_CREDS === '1' && report.credentialsFile) {
+  // только при включённом DCS_QUIET_ADMIN_CREDS (1/true/on/yes) и успешной
+  // записи файла; без файла (read-only data-dir) пароль остаётся
+  // единственным путём в /admin.
+  if (
+    parseBooleanFlag(process.env.DCS_QUIET_ADMIN_CREDS, false) &&
+    report.credentialsFile
+  ) {
     logInfo('startup.admin.created', created);
     return;
   }

@@ -1,5 +1,7 @@
 import { getGamePlugin } from '@/games/registry';
 
+import { parseBooleanFlag } from './env';
+
 /**
  * ─── LANDMARK: SERVER DERIVE ───────────────────────────────────────────────
  * Авторитетность сервера для производных значений: документ, попавший в
@@ -7,7 +9,9 @@ import { getGamePlugin } from '@/games/registry';
  * его прислал.
  *
  * Пересчёт управляется флагом `DCS_SERVER_DERIVE`: по умолчанию включён;
- * `0`/`false` — аварийный тормоз, а не рабочий режим.
+ * `0`/`false`/`off`/`no` — аварийный тормоз, а не рабочий режим. Форму флага
+ * на старте проверяет `validateRuntimeEnv`; резолвер не бросает из рантайм-
+ * пути и на непонятном значении оставляет пересчёт включённым.
  */
 
 /** Имя переменной окружения, включающей пересчёт при записи. */
@@ -15,14 +19,15 @@ export const SERVER_DERIVE_FLAG = 'DCS_SERVER_DERIVE';
 
 /**
  * Включён ли пересчёт. По умолчанию включён: согласованность сохранённого
- * листа — норма, а не опция. Выключают явно — `0`/`false` (аварийный тормоз);
- * `1`/`true` — то же, что и умолчание, для читаемости конфигурации.
+ * листа — норма, а не опция. Выключают явно — `0`/`false`/`off`/`no`
+ * (аварийный тормоз); `1`/`true`/`on`/`yes` — то же, что и умолчание, для
+ * читаемости конфигурации. Неизвестное значение не выключает тормоз:
+ * безопаснее пересчитать лист, чем пропустить мусор дальше.
  */
 export function isServerDeriveEnabled(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): boolean {
-  const value = env[SERVER_DERIVE_FLAG];
-  return value !== '0' && value !== 'false';
+  return parseBooleanFlag(env[SERVER_DERIVE_FLAG], true);
 }
 
 /**
