@@ -357,9 +357,13 @@ body > div:first-child {
 
 /* ==========================================================================
    LANDMARK: MOBILE_CARD_FIX
-   Make character cards responsive on mobile
+   Phone card layout: the same `< 768 px` threshold as `isPhoneView`
+   (`src/lib/viewport.ts`). The app shell is a size container
+   (`container-type: inline-size`), so the band follows the effective width
+   under UI scale instead of the untransformed viewport. The previous
+   `max-width: 640px` left 641–767 in phone markup without this layout.
 ========================================================================== */
-@media (max-width: 640px) {
+@container (max-width: 767px) {
   /*
     Правила вне `@layer`, поэтому перекрывают утилиты Tailwind v4 (они лежат
     в `@layer utilities`) по каскаду слоёв. Приоритетный флаг здесь не нужен
