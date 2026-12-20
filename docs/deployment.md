@@ -296,11 +296,20 @@ malformed `DCS_PUBLIC_URL` or both cookie flags at once aborts the boot instead
 of silently falling back to a default. Start from
 [`.env.example`](../.env.example) and keep the file out of the repository.
 
+The tables below split variables by who reads them: the **runtime schema**
+(`runtimeEnvSchema` in `src/lib/env.ts`, 22 `DCS_*` keys) and the **launch
+wrapper / process variables** read by `predev`, `start.mjs`, the archive
+`start.js`, the launcher, `data:upgrade` or Node itself. The wrapper names are
+not part of the schema, so they are accepted by the `env.unknown_dcs` allowlist
+and do not warn; `tests/unit/deploy-env-docs.test.ts` keeps the schema table
+and `.env.example` in sync with `src/lib/env.ts`.
+
+### Runtime schema
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DCS_DATA_DIR` | `./data` | Directory with users, sheets and the login index. Must be writable. |
-| `DCS_AUTO_UPGRADE` | enabled | `0` disables the launch-time `data:upgrade --auto` call (`predev`, `start.mjs`, archive `start.js`, launcher); the preflight then refuses old data and prints the manual commands. The launch wrapper reads it before Next loads `.env.local`: set it in the unit/`EnvironmentFile` or export it for a manual start. The offline `--dry-run`/`--apply` flags are unaffected. |
-| `DCS_BACKUP_DIR` | parent of `DCS_DATA_DIR` | Directory for the full tar backup that `data:upgrade --apply`/`--auto` writes before converting. Must be outside the data directory and writable by the process (for a systemd service, by its `User=`); the launcher's own backup menu uses the same variable. |
+| `DCS_CONTENT_DIR` | `./content/dh1` / `./content/dh2` (per generator) | External content catalog for the Dark Heresy data generators (`src/games/dh1/scripts/generate.mjs`, `src/games/dh2/scripts/generate.mjs`) and their freshness tests. The server process does not read it; the key is in the schema so its form is validated at boot when it is present. A normal deployment does not set it; the generators are run by hand, as described in [`docs/development.md`](development.md). |
 | `DCS_GIT_COMMIT` | local `.git` (HEAD) | Commit SHA shown by `/api/version` and the UI version line, and the source of `deploymentId` for production builds (see below). `GIT_COMMIT` / `VERCEL_GIT_COMMIT_SHA` are accepted too. Without env the local checkout is read, so a plain `next start` from a clone already reports its commit; in an image without `.git` set this explicitly at build time. |
 | `DCS_GIT_BRANCH` | `.git` HEAD branch | Branch shown in the version tooltip (`GIT_BRANCH` / `VERCEL_GIT_COMMIT_REF` are accepted). Only the tooltip displays it. |
 | `DCS_BUILD_DATE` | unset | Build date shown in the version tooltip (`null` when unset). |
@@ -308,6 +317,7 @@ of silently falling back to a default. Start from
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
 | `DCS_MEMORY_WARN_BYTES` | `671088640` (640 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs the JSON event `memory.warning` (its `message` keeps the earlier `[dcs] memory: rss=…` text for existing alerts) every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). Keep it below the unit's `MemoryHigh`. |
 | `DCS_MIN_FREE_BYTES` | `67108864` (64 MiB) | Free-space threshold for the data-directory filesystem, checked by `/api/health` with `statfs` (`bavail` × `bsize`). Below it `checks.disk` is `low` and health answers `503`/`degraded`; a `statfs` failure is reported as `checks.disk: "error"` without failing readiness. See [Health checks](#health-checks) and [Monitoring and alerts](#monitoring-and-alerts). |
+| `DCS_SERVER_DERIVE` | `1` (enabled) | Server-side recomputation of derived sheet fields (Dark Heresy rank, class and movement, carrying capacity, skill training; D&D 5e level, hit dice and bonuses) on save and export. Accepts `1`/`0`, `true`/`false`, `on`/`off`, `yes`/`no`; `0`/`false`/`off`/`no` disables the recalculation as an emergency brake and any other value fails startup. See [Derived values](data-storage.md#derived-values) and [ADR 0003](adr/0003-derived-values-authority.md). |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable and invalidates the keyed backup-code hashes — affected users need a recovery phrase or an administrator password reset (both disable TOTP); a leaked key exposes the TOTP secrets. |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
 | `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. Cannot be combined with `DCS_LAN=1`. |
@@ -315,10 +325,26 @@ of silently falling back to a default. Start from
 | `DCS_LAN` | unset | `1` enables LAN mode: plain HTTP in a trusted local network, cookies without `Secure`/`__Host-`, and a startup `lan_mode` warning. See [LAN mode](#lan-mode) and [lan.md](lan.md). Never expose it to the internet. |
 | `DCS_EDGE` | `proxy` (`local` when `DCS_LAN=1` unless set) | `proxy` trusts `X-Forwarded-For`/`X-Real-IP` from the reverse proxy; `local` trusts only the socket address injected by `lan-edge-shim.cjs` (`scripts/lan-edge-shim.cjs` in the repository) and ignores `X-Forwarded-For`. |
 | `DCS_ADMIN_USERNAME` | `admin` | Preferred login for the bootstrap administrator; `admin-2`, … if taken. |
+| `DCS_QUIET_ADMIN_CREDS` | unset (off) | `1`/`true`/`on`/`yes` suppresses the human first-administrator banner when `<data-dir>/.initial-admin.txt` was written; the launcher sets it automatically and prints the credentials file itself. If the file could not be written, the banner still prints so the first login stays possible. Accepts the same boolean forms as `DCS_SERVER_DERIVE`; garbage fails startup. See [Logs, request IDs and shutdown](#logs-request-ids-and-shutdown). |
 | `DCS_CONFIG_PATH` | `./dcs.config.json` | Path to the instance config file (see below). |
 | `DCS_CONFIG` | unset | JSON merged over the config file, e.g. `{"legal":{"privacy":{"enabled":false}}}`. Useful for containers where mounting a file is awkward; not for secrets, the value is visible in the environment. |
 | `DCS_PUBLIC_URL` | unset | Fallback canonical https URL for links in mail when `instance.publicUrl` is empty; also the public origin for invite/display/share links in public HTTPS. Without either value the mail channel is unavailable. |
 | `DCS_CONNECT_URL` | unset | Comma/space-separated LAN address(es) overriding the addresses computed from `os.networkInterfaces()` for `/connect` and the LAN/private link origin. Ignored for `/connect` gating; in public HTTPS links use `instance.publicUrl`/`DCS_PUBLIC_URL` or the request host. |
+
+### Launch wrapper and process variables
+
+These are not fields of `runtimeEnvSchema`; the launch wrappers, scripts and
+Node read them. The two `DCS_*` names are in the `KNOWN_NON_RUNTIME_ENV`
+allowlist in `src/lib/env.ts`, so an operator `EnvironmentFile` that carries
+them does not produce an `env.unknown_dcs` warning. Other tooling-only names
+(`DCS_7ZA`, `DCS_ALERT_WEBHOOK`, `DCS_PROD_*`, `DCS_RELEASE_*`, …) are accepted
+the same way and documented where they are used (for example
+[Monitoring and alerts](#monitoring-and-alerts)).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DCS_AUTO_UPGRADE` | enabled | `0` disables the launch-time `data:upgrade --auto` call (`predev`, `start.mjs`, archive `start.js`, launcher); the preflight then refuses old data and prints the manual commands. The launch wrapper reads it before Next loads `.env.local`: set it in the unit/`EnvironmentFile` or export it for a manual start. The offline `--dry-run`/`--apply` flags are unaffected. |
+| `DCS_BACKUP_DIR` | parent of `DCS_DATA_DIR` | Directory for the full tar backup that `data:upgrade --apply`/`--auto` writes before converting. Must be outside the data directory and writable by the process (for a systemd service, by its `User=`); the launcher's own backup menu uses the same variable. |
 | `UV_THREADPOOL_SIZE` | `4` (Node default) | libuv pool for async fs and scrypt. `8`–`16` measured better under load (`8` gave 71 rps on login-storm vs 66.8 at the default); set it in the service unit. |
 | `PORT` | `3000` | HTTP port. |
 
