@@ -161,6 +161,9 @@ async function main() {
               {
                 method: 'PUT',
                 cookie: auth.cookie,
+                // PUT — частичное обновление и требует If-Match (иначе 428);
+                // для синтетической гонки версия не важна.
+                headers: { 'if-match': '*' },
                 body: {
                   __page: 'race',
                   __seq: index + 1,
@@ -185,15 +188,40 @@ async function main() {
           statuses.every((status) => status === 200),
           `статусы: ${statuses.join(', ')}`,
         );
+        // Порядок захвата лока недетерминирован, а write-order guard отбрасывает
+        // PUT с меньшим __seq, пришедший после большего (штатная защита от
+        // устаревшей вкладки): поэтому победитель — max __seq, а не «последний
+        // по времени», и записей в истории может быть меньше writes.
         assert(
           stored.name === `race-${writes}`,
-          `последняя запись: ${stored.name}, ожидалась race-${writes}`,
+          `имя после гонки: ${stored.name}, ожидалось race-${writes} (max __seq)`,
         );
-        assert(parsed.length > 0, 'история пуста');
+        const creates = parsed.filter((entry) => entry.source === 'create');
+        assert(creates.length === 1, `записей create: ${creates.length}`);
+        const applied = parsed.filter((entry) => entry.source === 'save');
+        const appliedNums = applied.map((entry) => {
+          const change = entry.changes?.find((item) => item.path === 'name');
+          const m = /^race-(\d+)$/.exec(change?.after?.value ?? '');
+          return m ? Number(m[1]) : NaN;
+        });
+        assert(
+          appliedNums.every((n) => Number.isFinite(n)),
+          `в истории не race-*: ${JSON.stringify(appliedNums)}`,
+        );
+        assert(
+          appliedNums.every((n, i) => i === 0 || n > appliedNums[i - 1]),
+          `порядок истории не возрастает: ${appliedNums.join(',')}`,
+        );
+        assert(
+          appliedNums[appliedNums.length - 1] === writes,
+          `последняя запись истории: ${appliedNums[appliedNums.length - 1]}, ожидалось ${writes}`,
+        );
         return {
           writes,
           finalName: stored.name,
           historyRevisions: parsed.length,
+          appliedWrites: appliedNums.length,
+          droppedBySeqGuard: writes - appliedNums.length,
         };
       }),
     );
@@ -215,6 +243,7 @@ async function main() {
             {
               method: 'PUT',
               cookie: auth.cookie,
+              headers: { 'if-match': '*' },
               body: {
                 __page: 'race-logout',
                 __seq: index + 1,
@@ -256,6 +285,7 @@ async function main() {
             {
               method: 'PUT',
               cookie: auth.cookie,
+              headers: { 'if-match': '*' },
               body: {
                 __page: 'race-delete',
                 __seq: index + 1,
@@ -279,6 +309,15 @@ async function main() {
           'characters',
           `${characterId}.json`,
         );
+        // DELETE с 0.52 — «в корзину»: лист и журнал сохраняются для restore,
+        // share отзывается; окончательно журнал удаляется только purge'ом.
+        const trashFile = path.join(
+          dataDir,
+          'users',
+          auth.uid,
+          'trash',
+          `${characterId}.json`,
+        );
         const history = historyLines(dataDir, auth.uid, characterId);
         const sharesFile = path.join(dataDir, 'shares.json');
         let shareEntries = [];
@@ -297,12 +336,20 @@ async function main() {
           !fs.existsSync(characterFile),
           'файл листа остался после DELETE',
         );
-        assert(history.lines.length === 0, 'журнал остался после DELETE');
+        assert(fs.existsSync(trashFile), 'лист не попал в корзину');
+        // Журнал после DELETE допустим только вместе с записью корзины:
+        // осиротевший журнал без корзины — потерянный restore/утечка.
+        assert(
+          history.lines.length === 0 || fs.existsSync(trashFile),
+          'журнал остался без записи в корзине',
+        );
+        for (const line of history.lines) JSON.parse(line);
         assert(shareEntries.length === 0, 'share-запись осталась после DELETE');
         assert(health.status === 200, `health: ${health.status}`);
         return {
           deleteStatus: deletion.status,
           characterFileExists: fs.existsSync(characterFile),
+          trashed: fs.existsSync(trashFile),
           historyLines: history.lines.length,
           shareEntries: shareEntries.length,
           health: health.status,
