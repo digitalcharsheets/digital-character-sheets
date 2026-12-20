@@ -59,8 +59,8 @@ jobs:
         working-directory: dist
         run: sha256sum -c SHA256SUMS
 
-      # L2 Windows SFX собирается из комплекта win-x64 и проверяется на этапе
-      # сборки; реальный запуск .exe — отдельная Windows-проверка.
+      # L2 Windows SFX собирается из комплекта win-x64; установку и запуск
+      # проверяет job smoke-sfx на windows-latest ниже.
       - name: Build L2 Windows SFX
         run: |
           if ! command -v 7z >/dev/null && ! command -v 7za >/dev/null; then
@@ -258,3 +258,142 @@ jobs:
           name: kit-smoke-mac-arm64-retry
           path: smoke-logs/
           if-no-files-found: ignore
+
+  # L2 Windows SFX: .exe собирается на Linux, а установка и запуск проверяются
+  # на Windows. 7zSD — GUI-приложение, поэтому запускать его напрямую из
+  # PowerShell нельзя: Start-Process + WaitForExit с дедлайном, иначе ошибка
+  # 7zSD или его диалог могут повиснуть до timeout job. Флаг -y переводит 7zSD
+  # в quiet mode (без BeginPrompt и MessageBox ошибок); прогресс-бар
+  # распаковки закрывается сам и кликов не ждёт. DCS_SFX_NO_START=1 оставляет
+  # только копирование: start.cmd не запускается, браузер и GUI не открываются;
+  # kit-smoke сам стартует лаунчер с --headless --no-open.
+  smoke-sfx:
+    name: smoke (win-x64 SFX)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download portable kits
+        uses: actions/download-artifact@v4
+        with:
+          name: portable-kits
+          path: portable-kits
+
+      - name: Install Windows SFX (headless)
+        shell: pwsh
+        timeout-minutes: 10
+        env:
+          DCS_SFX_NO_START: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path smoke-logs | Out-Null
+          if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
+          $sfx = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-sfx.exe' | Select-Object -First 1
+          if (-not $sfx) { throw 'в артефакте portable-kits нет win-x64 SFX' }
+          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
+          # Чистим прошлую установку: проверка файлов не должна проходить на
+          # остатках от предыдущего запуска.
+          if (Test-Path -LiteralPath $installRoot) {
+            Remove-Item -LiteralPath $installRoot -Recurse -Force
+          }
+          $startedAt = Get-Date
+          $sha256 = (Get-FileHash -LiteralPath $sfx.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "SFX: $($sfx.FullName) ($([math]::Round($sfx.Length / 1MB, 1)) MiB, SHA-256 $sha256)"
+          $proc = Start-Process -FilePath $sfx.FullName -ArgumentList '-y' -PassThru
+          $waitMs = 10 * 60 * 1000
+          if (-not $proc.WaitForExit($waitMs)) {
+            & taskkill /PID $proc.Id /T /F | Out-Null
+            $null = $proc.WaitForExit(15000)
+            throw "SFX не завершился за $([math]::Round($waitMs / 60000)) мин (PID $($proc.Id))"
+          }
+          $elapsed = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
+          $installLog = @(
+            "sfx=$($sfx.Name)"
+            "sha256=$sha256"
+            "exit_code=$($proc.ExitCode)"
+            "elapsed_seconds=$elapsed"
+            "install_root=$installRoot"
+          )
+          $installLog | Set-Content -Path 'smoke-logs\sfx-install.log' -Encoding utf8
+          $installLog | ForEach-Object { Write-Host $_ }
+          if ($proc.ExitCode -ne 0) {
+            throw "SFX завершился с кодом $($proc.ExitCode) (см. smoke-logs\sfx-install.log)"
+          }
+
+      - name: Verify installed app files
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
+          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
+          $app = Join-Path $installRoot 'app'
+          $required = @('launcher.mjs', 'runtime\node.exe', 'start.cmd', 'package.json')
+          $missing = @()
+          foreach ($relative in $required) {
+            $path = Join-Path $app $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $missing += $relative }
+          }
+          if ($missing.Count -gt 0) {
+            throw "в $app нет обязательных файлов: $($missing -join ', ')"
+          }
+          # DCS_SFX_NO_START=1 обязан оставить только копию: если start.cmd
+          # всё-таки запустился, лаунчер создал бы data/ и открыл браузер.
+          $data = Join-Path $installRoot 'data'
+          if (Test-Path -LiteralPath $data) {
+            throw "DCS_SFX_NO_START=1 не сработал: установщик создал $data"
+          }
+          $package = Get-Content -LiteralPath (Join-Path $app 'package.json') -Raw | ConvertFrom-Json
+          if (-not $package.version) { throw "в $app\package.json нет поля version" }
+          $sfx = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-sfx.exe' | Select-Object -First 1
+          if (-not $sfx) { throw 'в артефакте portable-kits нет win-x64 SFX' }
+          $expectedVersion = $sfx.BaseName -replace '^dcs-(.+)-win-x64-sfx$', '$1'
+          if ($package.version -ne $expectedVersion) {
+            throw "версия установленного package.json ($($package.version)) не совпадает с SFX ($expectedVersion)"
+          }
+          $listing = Get-ChildItem -LiteralPath $app -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($app.Length + 1) + ' ' + $_.Length
+          }
+          $listing | Set-Content -Path 'smoke-logs\installed-files.txt' -Encoding utf8
+          Write-Host "Установлено: $app (версия $($package.version), файлов $($listing.Count))"
+
+      - name: Run kit-smoke against installed app
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
+          $app = Join-Path (Join-Path $env:LOCALAPPDATA 'DigitalCharsheets') 'app'
+          $node = Join-Path $app 'runtime\node.exe'
+          if (-not (Test-Path -LiteralPath $node -PathType Leaf)) { throw "нет $node" }
+          # Native stderr не должен становиться terminating error: решение по коду.
+          $ErrorActionPreference = 'Continue'
+          & $node 'scripts\kit-smoke.mjs' --app-dir $app --node $node 2>&1 | Tee-Object -FilePath 'smoke-logs\kit-smoke-sfx.log'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload SFX smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: l2-sfx-smoke
+          path: smoke-logs/
+          if-no-files-found: ignore
+
+      - name: Cleanup installed app
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if (-not $env:LOCALAPPDATA) { return }
+          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
+          if (Test-Path -LiteralPath $installRoot) {
+            Remove-Item -LiteralPath $installRoot -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          if (Test-Path -LiteralPath $installRoot) {
+            Write-Host "::warning::не удалось очистить $installRoot"
+          } else {
+            Write-Host "Очищено: $installRoot"
+          }
