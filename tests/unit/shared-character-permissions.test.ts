@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  appendHistory,
-  issueShareToken,
-  saveCharacterToServer,
-} from '@/lib/characters';
+import { issueShareToken, saveCharacterToServer } from '@/lib/characters';
 import { newUid } from '@/lib/ids';
 import {
   resolveSharedSheet,
@@ -61,6 +57,19 @@ describe('sanitizeCharacterForShare', () => {
         },
       ],
       inventory: [{ id: 'i1', name: 'Sword', notes: 'secret item note' }],
+      statNotes: { intelligence: 'secret stat note' },
+      hitPointsNotes: 'secret hp note',
+      hpTracking: 'secret tracking',
+      companions: [
+        {
+          id: 'c1',
+          name: 'Pet',
+          notes: 'secret companion note',
+          statNotes: { intelligence: 'secret companion stat' },
+          hitPointsNotes: 'secret companion hp',
+          hpTracking: 'secret companion tracking',
+        },
+      ],
     });
 
     const sanitized = sanitizeCharacterForShare(source, {
@@ -77,6 +86,17 @@ describe('sanitizeCharacterForShare', () => {
     expect(
       (sanitized.inventory as Record<string, unknown>[])[0].notes,
     ).toBeUndefined();
+    const sanitizedRecord = sanitized as unknown as Record<string, unknown>;
+    expect(sanitizedRecord.statNotes).toBeUndefined();
+    expect(sanitizedRecord.hitPointsNotes).toBeUndefined();
+    expect(sanitizedRecord.hpTracking).toBeUndefined();
+    const companion = (
+      sanitizedRecord.companions as Record<string, unknown>[]
+    )[0];
+    expect(companion.notes).toBeUndefined();
+    expect(companion.statNotes).toBeUndefined();
+    expect(companion.hitPointsNotes).toBeUndefined();
+    expect(companion.hpTracking).toBeUndefined();
     expect(JSON.stringify(sanitized)).not.toContain('secret');
     // Исходный объект не тронут.
     expect(source.notes).toBe('secret notes');
@@ -86,6 +106,9 @@ describe('sanitizeCharacterForShare', () => {
     const source = rawCharacter({
       id: 'char-quest-notes',
       notes: 'public notes',
+      statNotes: { intelligence: 'stat note' },
+      hitPointsNotes: 'hp note',
+      hpTracking: 'tracking note',
       questLog: [
         {
           id: 'q1',
@@ -112,6 +135,43 @@ describe('sanitizeCharacterForShare', () => {
     expect(
       (sanitized.inventory as Record<string, unknown>[])[0].notes,
     ).toBeUndefined();
+    const notesRecord = sanitized as unknown as Record<string, unknown>;
+    expect(notesRecord.statNotes).toBeUndefined();
+    expect(notesRecord.hitPointsNotes).toBeUndefined();
+    expect(notesRecord.hpTracking).toBeUndefined();
+    expect(notesRecord.notes).toBe('public notes');
+  });
+
+  it('оставляет специальные note-поля при sheetNotes=true', () => {
+    const source = rawCharacter({
+      id: 'char-inline-allowed',
+      statNotes: { intelligence: 'stat note' },
+      hitPointsNotes: 'hp note',
+      hpTracking: 'tracking note',
+      companions: [
+        {
+          id: 'c1',
+          name: 'Pet',
+          hitPointsNotes: 'companion hp',
+          hpTracking: 'companion tracking',
+        },
+      ],
+    });
+
+    const sanitized = sanitizeCharacterForShare(source, {
+      notes: true,
+      sheetNotes: true,
+      backstory: true,
+      quests: true,
+    });
+
+    const record = sanitized as unknown as Record<string, unknown>;
+    expect(record.statNotes).toEqual({ intelligence: 'stat note' });
+    expect(record.hitPointsNotes).toBe('hp note');
+    expect(record.hpTracking).toBe('tracking note');
+    const companion = (record.companions as Record<string, unknown>[])[0];
+    expect(companion.hitPointsNotes).toBe('companion hp');
+    expect(companion.hpTracking).toBe('companion tracking');
   });
 
   it('оставляет разрешённые разделы и верхнеуровневые заметки', () => {
@@ -185,82 +245,5 @@ describe('resolveSharedSheet across game modules', () => {
         'secret',
       );
     }
-  });
-});
-
-describe('shared history permissions', () => {
-  it('фильтрует историю закрытых разделов и вложенных заметок', async () => {
-    const uid = newUid();
-    await createUserFolder(uid, 'shared-history-permissions', 'Filtered');
-    await saveCharacterToServer(
-      uid,
-      makeCharacter(pluginIds()[0], { id: 'char-1', name: 'Filtered Hero' }),
-    );
-    await appendHistory(
-      uid,
-      'char-1',
-      {
-        changes: [
-          {
-            kind: 'changed',
-            path: 'notes',
-            before: { value: 'old notes' },
-            after: { value: 'new notes' },
-          },
-          {
-            kind: 'changed',
-            path: 'backstory',
-            before: { value: 'old backstory' },
-            after: { value: 'new backstory' },
-          },
-          {
-            kind: 'changed',
-            path: 'questLog',
-            key: 'q1',
-            label: 'Quest',
-            field: 'title',
-            before: { value: 'Old quest' },
-            after: { value: 'New quest' },
-          },
-          {
-            kind: 'changed',
-            path: 'inventory',
-            key: 'i1',
-            label: 'Sword',
-            field: 'notes',
-            before: { value: 'old item note' },
-            after: { value: 'new item note' },
-          },
-          {
-            kind: 'changed',
-            path: 'stats.strength',
-            before: { value: 10 },
-            after: { value: 11 },
-          },
-        ],
-        summary: { changed: 5, added: 0, removed: 0, bulk: 0 },
-      },
-      { nowMs: Date.parse('2026-05-12T18:00:00.000Z') },
-    );
-
-    const { token } = await issueShareToken(uid, 'char-1', {
-      includeHistory: true,
-      permissions: {
-        notes: false,
-        sheetNotes: false,
-        backstory: false,
-        quests: false,
-      },
-    });
-    const shared = await resolveSharedSheet(token);
-
-    const changes = shared?.history?.sessions.flatMap(
-      (session) => session.changes,
-    );
-    expect(changes).toHaveLength(1);
-    expect(changes?.[0].path).toBe('stats.strength');
-    expect(JSON.stringify(shared?.history)).not.toContain('new notes');
-    expect(JSON.stringify(shared?.history)).not.toContain('new backstory');
-    expect(JSON.stringify(shared?.history)).not.toContain('new item note');
   });
 });

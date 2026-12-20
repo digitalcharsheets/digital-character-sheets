@@ -1114,18 +1114,20 @@ export function DndCombatSection({
             </div>
           </div>
 
-          <div className="border-t pt-4">
-            <MicroTitle className="text-card-foreground mb-2 block tracking-normal">
-              {t('dnd.hpTracking')}
-            </MicroTitle>
-            <Textarea
-              value={combatStats.hpTracking || ''}
-              readOnly={readOnly}
-              onChange={(e) => handleHpTracking(e.target.value)}
-              placeholder={t('dnd.trackConditions')}
-              className="min-h-[80px] resize-none text-xs"
-            />
-          </div>
+          {!hideNotes && (
+            <div className="border-t pt-4">
+              <MicroTitle className="text-card-foreground mb-2 block tracking-normal">
+                {t('dnd.hpTracking')}
+              </MicroTitle>
+              <Textarea
+                value={combatStats.hpTracking || ''}
+                readOnly={readOnly}
+                onChange={(e) => handleHpTracking(e.target.value)}
+                placeholder={t('dnd.trackConditions')}
+                className="min-h-[80px] resize-none text-xs"
+              />
+            </div>
+          )}
         </CardContent>
       </Card>
 

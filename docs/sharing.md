@@ -39,7 +39,7 @@ Each link stores a `permissions` object:
 | Key | What it controls |
 | --- | --- |
 | `notes` | The Notes dialog: the main notes field and every extra note tab. |
-| `sheetNotes` | Inline notes inside sheet entries: items, resources, stats, conditions and similar fields. Quest notes are not part of this switch. |
+| `sheetNotes` | Inline notes inside sheet entries: `notes` in items, resources, stats, conditions and similar fields, plus the dedicated `statNotes`, `hitPointsNotes` and `hpTracking` fields. Quest notes are not part of this switch. |
 | `backstory` | The backstory text and the control that opens it (DH button, D&D accordion). |
 | `quests` | The read-only quest journal with objectives, rewards, locations, NPCs and the notes inside each quest. |
 
@@ -48,12 +48,14 @@ existed. The base sheet (characteristics, combat, inventory, spells, skills and
 other edition fields) is not optional: the link is still a sheet link.
 
 The server filters the sheet in one pass: top-level `notes`/`noteTabs`,
-`backstory` and `questLog` are dropped when their permission is off, and nested
-`notes` fields are dropped when `sheetNotes` is off. Game modules then hide the
-matching controls through the `shareAccess` field of the character context, so a
-guest does not see a button that would open an empty section. The rules are
-game-agnostic: a plugin opts in by reading `shareAccess`, the core never checks
-a concrete edition id.
+`backstory` and `questLog` are dropped when their permission is off, and inline
+note fields are dropped when `sheetNotes` is off — nested `notes`, plus
+`statNotes`, `hitPointsNotes` and `hpTracking` at the root and inside nested
+entities (for example a D&D companion). Quest notes stay while `quests` is on.
+Game modules then hide the matching controls through the `shareAccess` field of
+the character context, so a guest does not see a button that would open an
+empty section. The rules are game-agnostic: a plugin opts in by reading
+`shareAccess`, the core never checks a concrete edition id.
 
 ## Owner flow
 
@@ -131,7 +133,9 @@ never receives the owner's uid.
 
 History is filtered by the same content permissions: changes to notes,
 `noteTabs`, backstory or the quest journal are dropped when that section is off,
-and inline `notes` values are stripped when `sheetNotes` is off. Enabling the
+and inline note values (`notes`, `statNotes`, `hitPointsNotes`, `hpTracking`)
+are stripped when `sheetNotes` is off. Inline note fields are also redacted in
+truncated JSON previews of added/removed entries. Enabling the
 flag still exposes **old values** of the sections that remain allowed,
 including text removed from the current sheet. Revoking the link or deleting the
 sheet removes access; the owner still controls the log from

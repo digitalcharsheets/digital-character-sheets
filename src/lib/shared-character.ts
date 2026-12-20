@@ -36,6 +36,20 @@ import type { Character } from './types';
 const SHARE_HISTORY_MAX_SESSIONS = 20;
 const SHARE_HISTORY_MAX_CHANGES = 500;
 
+/**
+ * Поля-заметки внутри листа (не диалог «Заметки»): их закрывает право
+ * `sheetNotes`. Кроме вложенных `notes` это специальные поля редакций:
+ * `statNotes` (заметки характеристик), `hitPointsNotes` и `hpTracking`
+ * (заметки/трекинг HP). Список общий для payload и истории, чтобы сервер и
+ * журнал не расходились в том, что считается заметкой на листе.
+ */
+const INLINE_NOTE_FIELDS = new Set([
+  'notes',
+  'statNotes',
+  'hitPointsNotes',
+  'hpTracking',
+]);
+
 function permissionsCacheKey(permissions: SharePermissions): string {
   return SHARE_PERMISSION_KEYS.map((key) =>
     permissions[key] ? '1' : '0',
@@ -70,11 +84,25 @@ function copyForShare(
       // квестов.
       const childInsideQuests = insideQuests || key === 'questLog';
 
-      if (depth === 0) {
-        if (!permissions.notes && (key === 'notes' || key === 'noteTabs')) {
-          continue;
-        }
-      } else if (!permissions.sheetNotes && key === 'notes' && !insideQuests) {
+      if (depth === 0 && !permissions.notes) {
+        if (key === 'notes' || key === 'noteTabs') continue;
+      } else if (
+        key === 'notes' &&
+        depth > 0 &&
+        !permissions.sheetNotes &&
+        !insideQuests
+      ) {
+        // Заметки внутри элементов листа; заметки квеста остаются, пока
+        // разрешён журнал заданий.
+        continue;
+      }
+      // Специальные поля-заметки встречаются и в корне, и во вложенных
+      // сущностях (например, у спутников D&D): закрываем их на любой глубине.
+      if (
+        key !== 'notes' &&
+        INLINE_NOTE_FIELDS.has(key) &&
+        !permissions.sheetNotes
+      ) {
         continue;
       }
       if (!permissions.backstory && key === 'backstory') continue;
@@ -120,16 +148,25 @@ export function sanitizeCharacterForShare(
   return sanitized;
 }
 
-/** Заменить значение поля в обрезанном preview: распарсить его нельзя. */
+/**
+ * Заменить значение поля в обрезанном preview: распарсить его нельзя.
+ * Кроме примитивов поддерживаем плоские объекты (`statNotes` — карта строка →
+ * строка) и режем незакрытый объект до конца preview: лучше потерять хвост
+ * превью, чем показать гостю заметку.
+ */
 function redactPreviewKey(preview: string, key: string): string {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return preview.replace(
-    new RegExp(
-      `"${escaped}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*"|null|true|false|-?\\d+(?:\\.\\d+)?)`,
-      'g',
-    ),
+  const valuePattern =
+    '("(?:[^"\\\\]|\\\\.)*"|null|true|false|-?\\d+(?:\\.\\d+)?|\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\[[^\\]]*\\])';
+  let result = preview.replace(
+    new RegExp(`"${escaped}"\\s*:\\s*${valuePattern}`, 'g'),
     `"${key}":"[redacted]"`,
   );
+  result = result.replace(
+    new RegExp(`"${escaped}"\\s*:\\s*\\{[\\s\\S]*$`),
+    `"${key}":"[redacted]"`,
+  );
+  return result;
 }
 
 function stripPrivatePreview(
@@ -153,7 +190,11 @@ function stripPrivatePreview(
   if (!permissions.notes) result = redactPreviewKey(result, 'noteTabs');
   if (!permissions.backstory) result = redactPreviewKey(result, 'backstory');
   if (!permissions.quests) result = redactPreviewKey(result, 'questLog');
-  if (inlineNotes) result = redactPreviewKey(result, 'notes');
+  if (inlineNotes) {
+    for (const key of INLINE_NOTE_FIELDS) {
+      result = redactPreviewKey(result, key);
+    }
+  }
   return result;
 }
 
@@ -193,16 +234,20 @@ function isDeniedChange(
   const root = changeRoot(change);
   const path = change.path ?? '';
   const lastSegment = path.split('.').pop() ?? '';
+  const field = change.field ?? '';
 
   if (root === 'notes' || root === 'noteTabs') return !permissions.notes;
   if (root === 'backstory') return !permissions.backstory;
+  // questLog закрывается правом quests целиком; при включённом праве заметки
+  // квеста остаются, даже если sheetNotes выключен.
   if (root === 'questLog') return !permissions.quests;
   if (permissions.sheetNotes) return false;
 
-  if (root === 'statNotes') return true;
-  return (
-    change.field === 'notes' || (path.includes('.') && lastSegment === 'notes')
-  );
+  // Заметки на листе: statNotes/hitPointsNotes/hpTracking на корне или в
+  // элементах (поле/последний сегмент пути), плюс вложенные notes.
+  if (INLINE_NOTE_FIELDS.has(root)) return true;
+  if (INLINE_NOTE_FIELDS.has(field)) return true;
+  return path.includes('.') && INLINE_NOTE_FIELDS.has(lastSegment);
 }
 
 /**

@@ -169,6 +169,24 @@ test.describe('гостевая ссылка', () => {
       await page.keyboard.press('Escape');
       await expect(statPopover).toHaveCount(0);
 
+      // HP-заметки и трекинг — тоже заметки на листе: при sheetNotes=true
+      // они читаются, поля остаются readOnly.
+      await sheet
+        .locator('#hit-points-card button[title="Health Notes"]')
+        .click();
+      const hpPopover = page.locator('[data-radix-popper-content-wrapper]');
+      await expect(hpPopover).toBeVisible();
+      const hpNote = hpPopover.locator('textarea');
+      await expect(hpNote).toHaveValue('Concentration: Haste');
+      await expect(hpNote).toHaveAttribute('data-readonly-locked', '');
+      await expect(hpNote).not.toBeEditable();
+      await page.keyboard.press('Escape');
+      await expect(hpPopover).toHaveCount(0);
+      const hpTracking = sheet.locator('#hit-points-card textarea');
+      await expect(hpTracking).toHaveValue('45 → 38 after the ambush');
+      await expect(hpTracking).toHaveAttribute('readonly', '');
+      await expect(hpTracking).toHaveAttribute('data-readonly-locked', '');
+
       // Редактирующие действия D&D в гостевом листе скрыты или disabled.
       await expect(
         sheet.getByRole('button', { name: /^(Damage|Heal|Long rest)$/ }),
@@ -505,6 +523,26 @@ test.describe('гостевая ссылка', () => {
       await expect(
         dndSheet.getByRole('button', { name: 'Notes for Wisdom' }),
       ).toHaveCount(0);
+      await expect(dndSheet.getByText('HP Tracking')).toHaveCount(0);
+      await expect(
+        dndSheet.locator('button[title="Health Notes"]'),
+      ).toHaveCount(0);
+      // Закрытые заметки не должны попадать даже в RSC-payload страницы.
+      const dndHtml = await page.content();
+      for (const secret of [
+        'Archivist of the Emerald Spire',
+        'Owes a favour to the Lantern Guild',
+        'Concentration: Haste',
+        'Headband of Intellect',
+        'Observant feat bonus',
+        'after the ambush',
+        'The ink reacts to moonlight',
+      ]) {
+        expect(
+          dndHtml,
+          `закрытая заметка не уходит гостю: ${secret}`,
+        ).not.toContain(secret);
+      }
       const spellList = dndSheet.getByRole('button', {
         name: 'Spell List',
         exact: true,
@@ -538,6 +576,9 @@ test.describe('гостевая ссылка', () => {
       await expect(
         page.getByRole('button', { name: 'WP - Notes' }),
       ).toHaveCount(0);
+      const dhRestrictedHtml = await page.content();
+      expect(dhRestrictedHtml).not.toContain('Iron resolve');
+      expect(dhRestrictedHtml).not.toContain('Cortex implant');
       const xpLog = page.getByRole('button', { name: 'XP log' });
       await expect(xpLog).toBeEnabled();
       await xpLog.click();
@@ -582,6 +623,21 @@ test.describe('гостевая ссылка', () => {
       await expect(
         page.getByRole('button', { name: 'WP - Notes' }),
       ).toHaveCount(0);
+      // Разрешённые заметки (notes=true) читаются, а закрытые statNotes
+      // (sheetNotes=false) не попадают в payload.
+      await page
+        .locator('header')
+        .getByRole('button', { name: 'Notes', exact: true })
+        .click();
+      const partialNotesDialog = page.getByRole('dialog');
+      await expect(partialNotesDialog).toBeVisible();
+      await expect(
+        partialNotesDialog.getByText(/Keep the sealed dossier/),
+      ).toBeVisible();
+      await page.getByTestId('sheet-close').click();
+      const partialHtml = await page.content();
+      expect(partialHtml).not.toContain('Iron resolve');
+      expect(partialHtml).not.toContain('Cortex implant');
 
       expect(writes, 'гостевые клики не отправляют запись').toEqual([]);
     },
