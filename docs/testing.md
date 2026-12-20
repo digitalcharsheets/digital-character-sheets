@@ -77,6 +77,17 @@ OpenAPI and launcher contracts) — and moves the runtime to structured JSON
 **7 463 tests passed / 3 skipped of 7 466**; `test:layout` 750; format, lint
 (0 errors / 219 warnings), typecheck, dead code, build and smoke 100/100 clean.
 
+The PERF/docs/legal batch (2026-12-20, `0.57.0-rc.3` prep) adds **13 tests**
+and **1 unit file** — `changelog` (11), `cache-bounds` (+1 for an in-place list
+edit), `next-config` (+1 for the immutable vendor rules) — and extends `@perf`
+with the Scalar bundle and a 60-row Excel export long-task budget (11 cases in
+the full run; the PR subset stays 5). The unit set is **859 files**; `verify`
+is exit 0: **857 passed / 2 skipped of 859** files and **7 476 tests passed /
+3 skipped of 7 479**; `test:layout` 751; format, lint (0 errors / 219
+warnings), typecheck, dead code, build and smoke 100/100 clean. Full `@perf`
+on the build stand is **11/11** (30.1 s): the 60-row export produced no
+main-thread long task, and the Scalar bundle is served immutable.
+
 The visual suite lists **765 tests in 113 files** (public 404 + `connect`
 hydration tests in `connect.spec.ts`); the full visual on the integrated HEAD
 is **761 passed / 4 skipped / 0 failed (8.5m)** with the LAN `/connect` server
@@ -1587,9 +1598,10 @@ These run by hand against a built server and are not part of `npm run verify`:
 
 - `npm run test:perf` — Playwright with `playwright.perf.config.ts`: LCP 4 s,
   CLS 0.1, first input 500 ms, per-route JS budgets (`/login` 2,3 MB,
-  `/demo` 2,76 MB = факт + 10 %), INP листа ≤ 200 мс, immutable-вендор и
-  Excel worker; артефакты в `.perf-results/<stamp>/` (`perf-web.json`,
-  `summary.json`, `perf-web.log`), `--assert` для гейта;
+  `/demo` 2,76 MB = факт + 10 %), INP листа ≤ 200 мс, immutable-вендор,
+  Excel worker и long task экспорта 60 строк; артефакты в
+  `.perf-results/<stamp>/` (`perf-web.json`, `summary.json`,
+  `perf-web.log`), `--assert` для гейта;
 - `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage and the dense diorama (`tests/bench/diorama.bench.ts`);
 - `npm run test:load` — autocannon scenarios (read list, save, parallel save,
   mixed, login storm, share page); report-only unless `--assert` is passed;
@@ -1634,9 +1646,10 @@ These run by hand against a built server and are not part of `npm run verify`:
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
    (`scripts/ui/kit-doc.mjs --check`); check that `docs/meta.json` matches the
-   map in `docs/README.md`; test layout (`npm run test:layout` — 731 files at
-   the D85 close, with the parked VLM test as the only over-400
-   exception) and plugin
+   map in `docs/README.md`; validate `CHANGELOG.md` headings, the current
+   version section and relative links (`scripts/changelog.mjs --check`); test
+   layout (`npm run test:layout` — 731 files at the D85 close, with the parked
+   VLM test as the only over-400 exception) and plugin
    layout (`npm run plugins:layout`); legal scan (`scripts/legal/scan.mjs`) —
    skipped unless `DCS_LEGAL_MARKERS` points to a private list of phrases;
    similarity scan against a private index (`scripts/legal/shingles.mjs`) —
@@ -2062,6 +2075,7 @@ _Сгенерировано из `perf/budgets.json` (v1, стенд `p4-4vcpu-2
 | boot-screen снят | — | < **10000 мс** |
 | `/character/<id>` INP ввода | — | < **200 мс** |
 | `/character/<id>` коммитов на keystroke | — | ≤ **2** |
+| Excel-экспорт 60 строк: long task главного потока | — | < **50 мс** |
 | SheetJS mini-бандл | — | **200 000…400 000 B**; full → **404** |
 
 **Нагрузка `test:load`** (baseline 2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1); PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2); профиль 50 VU × 10 листов, 10 с, warmup 3 с).
@@ -2118,19 +2132,33 @@ prints a saved summary, `report --trend` lists recent runs.
 `test:perf` runs against a throwaway production server, like `test:load`. It
 uses the local `.playwright-browsers` bundle when present, measures LCP/CLS and
 first-input on `/demo` and `/login`, sums initial JS chunks, checks that the
-boot screen is removed, INP and React commits on `/character/<id>`, the
-immutable SheetJS vendor bundle and the built Excel worker. Budgets are read
-from `perf/budgets.json`. Failures already return non-zero (the Playwright exit
-code); `--assert` keeps the CI intent explicit and only removes the "add
---assert" hint. Artifacts: `.perf-results/<stamp>/` (`perf-web.json`,
-`summary.json`, `perf-web.log`); a failed gate prints the failed tests and the
-log path. `.github/workflows/perf.yml` is the only source of the nightly
-`@perf` schedule.
+boot screen is removed, INP and React commits on `/character/<id>` with a
+60-row inventory, the immutable SheetJS and Scalar vendor bundles, the built
+Excel worker, and that exporting a 60-row sheet produces no main-thread long
+task above the budget. Budgets are read from `perf/budgets.json`. Failures
+already return non-zero (the Playwright exit code); `--assert` keeps the CI
+intent explicit and only removes the "add --assert" hint. Artifacts:
+`.perf-results/<stamp>/` (`perf-web.json`, `summary.json`, `perf-web.log`); a
+failed gate prints the failed tests and the log path.
+`.github/workflows/perf.yml` is the only source of the nightly `@perf`
+schedule.
+
+The `/character` gate is the measurement behind the sheet input path: typing in
+the 60-row inventory produces one React commit and stays well under the 200 ms
+INP budget, so sections are not wrapped in `React.memo` and the inventory is
+not virtualized. The large section components are structural debt: split a
+section when it is changed, not as a standalone refactor. CLS is gated on
+`/demo` and `/login`; the sheet route's CLS is not gated — theme fonts use
+`font-display: swap` and the residual shift is an accepted risk. For Excel,
+`XLSX.write` runs in the worker while row assembly and translations stay on the
+main thread; the export long-task budget covers that remaining main-thread work
+and the first import of the export module (the test warms the chunk with a JSON
+export first).
 
 The PR gate (`perf-pr` in the same workflow) runs a fast browser subset on
 `pull_request`: `npm run test:perf:pr` — the `/login`, `/character` and
 `/share` tests (5 cases; ≤5–7 min including build and Chromium). Full `@perf`
-(10 tests) stays nightly/dispatch; `test:load` and `bench` are never run on
+(11 tests) stays nightly/dispatch; `test:load` and `bench` are never run on
 PRs. `ci.yml` has no perf job, so the nightly schedule is not duplicated.
 
 ### `test:load`

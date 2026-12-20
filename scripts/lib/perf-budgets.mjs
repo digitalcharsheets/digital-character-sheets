@@ -144,6 +144,12 @@ export function validateBudgets(budgets) {
         push('web.character.commitsMax должен быть целым >= 0');
       }
     }
+    const excel = web.excel;
+    if (!excel || typeof excel !== 'object') {
+      push('нет web.excel');
+    } else if (!isPositiveNumber(excel.longTaskMs)) {
+      push('web.excel.longTaskMs должен быть > 0');
+    }
     const vendor = web.vendor;
     if (!vendor || typeof vendor !== 'object') {
       push('нет web.vendor');
@@ -319,6 +325,9 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
   );
   lines.push(
     `| \`/character/<id>\` коммитов на keystroke | — | ≤ **${web.character.commitsMax}** |`,
+  );
+  lines.push(
+    `| Excel-экспорт 60 строк: long task главного потока | — | < **${web.excel.longTaskMs} мс** |`,
   );
   lines.push(
     `| SheetJS mini-бандл | — | **${formatNumber(web.vendor.miniMinBytes)}…${formatNumber(web.vendor.miniMaxBytes)} B**; full → **${web.vendor.fullStatus}** |`,

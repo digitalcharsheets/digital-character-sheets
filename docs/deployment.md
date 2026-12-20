@@ -1146,8 +1146,16 @@ differently (`LANDMARK: HTML_MUST_REVALIDATE`):
 
 - `/_next/static/*` has a content hash in the file name and is served as
   `public, max-age=31536000, immutable`;
-- everything else, including prerendered HTML (`/`, `/login`, `/demo`), is
-  served as `no-store`.
+- the vendored assets whose names carry a version are immutable too:
+  `/vendor/xlsx/*` (the generated mini SheetJS bundle) and
+  `/vendor/scalar/api-reference-<version>.js` (the API reference bundle, about
+  5 MB); `favicon*` and `brand-mark.svg` are immutable as well. The unversioned
+  README/LICENSE files next to the vendor bundles stay under `no-store`;
+- `GET /api/characters` and `GET /api/characters/<id>` carry their own `ETag`
+  and `private, no-cache`, so the browser revalidates them instead of
+  re-downloading;
+- everything else, including prerendered HTML (`/`, `/login`, `/demo`), other
+  API routes and `/share/*`, is served as `no-store`.
 
 The HTML must not be cached. It references the hashed chunks above, and a
 rebuild replaces them; a cached HTML document then asks for files that no longer

@@ -28,6 +28,7 @@ export interface PerfBudgets {
     };
     routes: Record<string, PerfRouteBudget>;
     character: { inpMs: number; commitsMax: number };
+    excel: { longTaskMs: number };
     vendor: {
       miniMinBytes: number;
       miniMaxBytes: number;
@@ -54,8 +55,10 @@ export function readBudgets(): PerfBudgets {
   if (budgets?.version !== 1 || !budgets.web?.vitals || !budgets.web?.routes) {
     throw new Error(`[perf] ${file}: нет обязательных полей web/vitals/routes`);
   }
-  if (!budgets.web.character || !budgets.web.vendor) {
-    throw new Error(`[perf] ${file}: нет обязательных полей character/vendor`);
+  if (!budgets.web.character || !budgets.web.excel || !budgets.web.vendor) {
+    throw new Error(
+      `[perf] ${file}: нет обязательных полей character/excel/vendor`,
+    );
   }
   return budgets as PerfBudgets;
 }

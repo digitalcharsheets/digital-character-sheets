@@ -106,6 +106,7 @@ describe('perf/budgets.json: схема и полнота', () => {
     }
     expect(web.character.inpMs).toBe(200);
     expect(web.character.commitsMax).toBe(2);
+    expect(web.excel.longTaskMs).toBe(50);
     expect(web.vendor.miniMinBytes).toBeLessThan(web.vendor.miniMaxBytes);
   });
 

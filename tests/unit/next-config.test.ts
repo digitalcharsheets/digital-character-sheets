@@ -142,6 +142,41 @@ describe('next.config: приватность гостевой ссылки', ()
   });
 });
 
+describe('next.config: immutable-вендор', () => {
+  it('SheetJS и Scalar отдаются immutable после общего no-store', async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const cacheOf = (source: string) => {
+      const entry = rules.find((item) => item.source === source);
+      expect(entry, `нет правила для ${source}`).toBeTruthy();
+      return new Map(
+        entry!.headers.map((header) => [header.key, header.value]),
+      ).get('Cache-Control');
+    };
+
+    expect(cacheOf('/vendor/xlsx/:path*')).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    // Scalar версионирован в имени файла; README/LICENSE рядом с бандлом —
+    // нет, поэтому immutable только для `api-reference-<version>.js`.
+    expect(cacheOf('/vendor/scalar/api-reference-:version.js')).toBe(
+      'public, max-age=31536000, immutable',
+    );
+
+    const broad = rules.findIndex(
+      (item) => item.source === '/((?!_next/static|api/characters).*)',
+    );
+    const xlsx = rules.findIndex(
+      (item) => item.source === '/vendor/xlsx/:path*',
+    );
+    const scalar = rules.findIndex(
+      (item) => item.source === '/vendor/scalar/api-reference-:version.js',
+    );
+    expect(broad).toBeGreaterThanOrEqual(0);
+    expect(xlsx).toBeGreaterThan(broad);
+    expect(scalar).toBeGreaterThan(broad);
+  });
+});
+
 describe('next.config: кэш API списка', () => {
   const getRule = async (source: string) => {
     const headers = await nextConfig.headers?.();

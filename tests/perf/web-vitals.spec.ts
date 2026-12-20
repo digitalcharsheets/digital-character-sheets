@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 import {
@@ -36,6 +39,7 @@ const CLS_BUDGET = BUDGETS.web.vitals.cls;
 const INPUT_BUDGET_MS = BUDGETS.web.vitals.firstInputMs;
 const CHARACTER_INP_BUDGET_MS = BUDGETS.web.character.inpMs;
 const CHARACTER_COMMITS_MAX = BUDGETS.web.character.commitsMax;
+const EXCEL_LONG_TASK_BUDGET_MS = BUDGETS.web.excel.longTaskMs;
 const JS_BUDGETS: Readonly<Record<string, number>> = Object.fromEntries(
   Object.entries(BUDGETS.web.routes).map(([route, entry]) => [
     route,
@@ -503,7 +507,61 @@ test('@perf Excel: vendor mini immutable и без второй копии', asy
   console.log(`[perf] excel vendor: ${line}`);
 });
 
-/** Этап 6: классы кэша — HTML no-store, статические иконки immutable. */
+/**
+ * Экспорт 60 строк: `XLSX.write` уходит в воркер, но сборка строк и переводы
+ * остаются на главном потоке. Гейт ловит регрессию, когда эта работа (или
+ * первый импорт модуля) блокирует кадр дольше бюджета: long task после клика
+ * по кнопке Excel-экспорта.
+ */
+test('@perf Excel: экспорт 60 строк не блокирует главный поток дольше бюджета', async ({
+  page,
+}, testInfo) => {
+  const { username } = await registerPerfUser(page, 'perf-excel-export');
+  await signInPerfUser(page, username);
+  await seedPerfCharacter(page, {
+    name: 'Perf Excel Export',
+    equipment: PERF_EQUIPMENT,
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+
+  // Прогреваем динамический чанк export-utils JSON-экспортом, чтобы мерить
+  // именно Excel-путь, а не загрузку и разбор модуля при первом клике.
+  const warmDownload = page.waitForEvent('download');
+  await page.getByTestId('export-json').first().click();
+  await warmDownload;
+
+  await page.evaluate(() => {
+    const durations: number[] = [];
+    (window as unknown as { __excelLongTasks?: number[] }).__excelLongTasks =
+      durations;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) durations.push(entry.duration);
+    }).observe({ type: 'longtask', buffered: false });
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('export-excel').first().click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
+  await page.waitForTimeout(200);
+
+  const longTasks = await page.evaluate(
+    () =>
+      (window as unknown as { __excelLongTasks?: number[] }).__excelLongTasks ??
+      [],
+  );
+  const maxLongTask = longTasks.reduce(
+    (max, duration) => Math.max(max, duration),
+    0,
+  );
+  const line = `экспорт 60 строк: long task ${Math.round(maxLongTask)} мс (${longTasks.length} шт.), файл ${download.suggestedFilename()}`;
+  testInfo.annotations.push({ type: 'excel-export', description: line });
+  console.log(`[perf] excel export: ${line}`);
+
+  expect(maxLongTask).toBeLessThan(EXCEL_LONG_TASK_BUDGET_MS);
+});
+
+/** Этап 6: классы кэша — HTML no-store, статические иконки и вендор immutable. */
 test('@perf cache headers: HTML no-store, favicon/вендор immutable', async ({
   request,
 }, testInfo) => {
@@ -518,7 +576,18 @@ test('@perf cache headers: HTML no-store, favicon/вендор immutable', async
   const vendor = await request.get('/vendor/xlsx/xlsx.mini.min.js');
   expect(vendor.headers()['cache-control']).toContain('immutable');
 
-  const line = 'HTML no-store; favicon/vendor immutable';
+  // Scalar версионирован в имени файла: 5 МБ API-справочника не должны
+  // скачиваться заново при каждом открытии `/api/docs`.
+  const scalarDir = path.join(process.cwd(), 'public', 'vendor', 'scalar');
+  const scalarFile = fs
+    .readdirSync(scalarDir)
+    .find((file) => /^api-reference-.+\.js$/.test(file));
+  expect(scalarFile, 'нет vendored Scalar бандла').toBeTruthy();
+  const scalar = await request.get(`/vendor/scalar/${scalarFile}`);
+  expect(scalar.status()).toBe(200);
+  expect(scalar.headers()['cache-control']).toContain('immutable');
+
+  const line = 'HTML no-store; favicon/vendor immutable; Scalar immutable';
   testInfo.annotations.push({ type: 'cache-headers', description: line });
   console.log(`[perf] cache: ${line}`);
 });

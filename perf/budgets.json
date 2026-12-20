@@ -43,6 +43,9 @@
       "inpMs": 200,
       "commitsMax": 2
     },
+    "excel": {
+      "longTaskMs": 50
+    },
     "vendor": {
       "miniMinBytes": 200000,
       "miniMaxBytes": 400000,

@@ -171,6 +171,21 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        /*
+          Вендор Scalar (`api-reference-<version>.js`, ~5 МБ) версионирован в
+          имени файла: повторное открытие `/api/docs` не должно тянуть его из
+          сети. Правило сужено до версионированного бандла — README и LICENSE
+          рядом с ним не версионируются и остаются под общим no-store.
+        */
+        source: '/vendor/scalar/api-reference-:version.js',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
         /* Версия контракта API — одним заголовком на всех ответах /api. */
         source: '/api/:path*',
         headers: [{ key: 'X-API-Version', value: API_VERSION }],
