@@ -211,6 +211,29 @@ function appendRevision(
   if (Number.isFinite(at)) session.lastAt = at;
 }
 
+/** Публичная форма сессии: свернуть изменения и отдать маркеры. */
+function finalizeSession(session: MutableSession): HistorySession {
+  return {
+    id: session.id,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    revisionCount: session.revisionCount,
+    changes: collapseSessionChanges(session.changes),
+    markers: session.markers,
+    truncated: false,
+  };
+}
+
+/** Сессия из ревизий в хронологическом порядке (старые сверху). */
+function sessionFromChronological(
+  revisions: readonly HistoryRevision[],
+): HistorySession {
+  const first = revisions[0];
+  const session = newSession(first, Date.parse(first.at));
+  for (const revision of revisions) appendRevision(session, revision);
+  return finalizeSession(session);
+}
+
 /**
  * Сгруппировать ревизии в сессии. Возвращает **новые сверху**: API и экран
  * показывают свежие изменения первыми.
@@ -256,15 +279,157 @@ export function groupHistorySessions(
     appendRevision(target, revision);
   }
 
-  return sessions
-    .map((session) => ({
-      id: session.id,
-      startedAt: session.startedAt,
-      endedAt: session.endedAt,
-      revisionCount: session.revisionCount,
-      changes: collapseSessionChanges(session.changes),
-      markers: session.markers,
-      truncated: false,
-    }))
-    .reverse();
+  return sessions.map(finalizeSession).reverse();
+}
+
+export interface HistoryPageOptions {
+  /** Максимум сессий в ответе. */
+  limit: number;
+  /** Курсор: только сессии, начавшиеся раньше этого момента; `null` — с начала. */
+  beforeMs: number | null;
+  /** Потолок изменений на страницу (кроме первой сессии). */
+  maxChanges: number;
+  /** Пауза между сессиями; по умолчанию 30 минут. */
+  gapMs?: number;
+}
+
+export interface HistoryPageSelection {
+  sessions: HistorySession[];
+  nextCursor: string | null;
+}
+
+function startedBefore(session: HistorySession, beforeMs: number | null) {
+  if (beforeMs === null) return true;
+  const started = Date.parse(session.startedAt);
+  return Number.isFinite(started) && started < beforeMs;
+}
+
+function nextCursorAfter(
+  selected: readonly HistorySession[],
+  filteredLength: number,
+): string | null {
+  return selected.length < filteredLength
+    ? (selected[selected.length - 1]?.startedAt ?? null)
+    : null;
+}
+
+/**
+ * Выбрать страницу из уже сгруппированных сессий (новые сверху). Нужна для
+ * полного пути, когда файл не отсортирован по времени и ленивый хвост
+ * неприменим.
+ */
+export function selectHistorySessions(
+  sessions: readonly HistorySession[],
+  options: Pick<HistoryPageOptions, 'limit' | 'beforeMs' | 'maxChanges'>,
+): HistoryPageSelection {
+  const filtered =
+    options.beforeMs === null
+      ? sessions
+      : sessions.filter((session) => startedBefore(session, options.beforeMs));
+
+  const selected: HistorySession[] = [];
+  let changeCount = 0;
+  for (const session of filtered) {
+    if (selected.length >= options.limit) break;
+    if (
+      selected.length > 0 &&
+      changeCount + session.changes.length > options.maxChanges
+    ) {
+      break;
+    }
+    selected.push(session);
+    changeCount += session.changes.length;
+  }
+
+  return {
+    sessions: selected,
+    nextCursor: nextCursorAfter(selected, filtered.length),
+  };
+}
+
+/**
+ * ─── LANDMARK: HISTORY LAZY PAGE ───────────────────────────────────────────
+ * Страница истории из ревизий, которые приходят **от новых к старым**
+ * (хвост журнала читается с конца файла). Сессии собираются по мере чтения и
+ * сворачиваются только для выбранного окна: старые ревизии за пределами
+ * страницы не разбираются и не группируются.
+ *
+ * Поток обязан быть отсортирован по `at` (файл append-only; неотсортированный
+ * случай обрабатывает вызывающий полным путём). Останавливает чтение, как
+ * только страница собрана и известно, есть ли более старые сессии, поэтому
+ * источник должен поддерживать ранний `break` (генератор закрывает файл).
+ */
+export async function collectHistoryPageFromNewest(
+  revisionsNewestFirst:
+    AsyncIterable<HistoryRevision> | Iterable<HistoryRevision>,
+  options: HistoryPageOptions,
+): Promise<HistoryPageSelection> {
+  const gapMs = options.gapMs ?? HISTORY_SESSION_GAP_MS;
+  const selected: HistorySession[] = [];
+  let changeCount = 0;
+  let nextCursor: string | null = null;
+
+  /** Открытая (самая старая из прочитанных) сессия: ревизии от новых к старым. */
+  let open: HistoryRevision[] = [];
+  /** `at` последней прочитанной ревизии — она моложе следующей. */
+  let youngerAt: number | null = null;
+  let stopped = false;
+
+  /**
+   * Учесть готовую сессию. Возвращает `false`, когда чтение пора прекратить:
+   * страница набрана или очередная сессия не влезает в потолок изменений.
+   * `olderExists` — за текущей сессией уже есть более старая ревизия (сессия
+   * закрылась по паузе, а не по концу файла).
+   */
+  const accept = (session: HistorySession, olderExists: boolean): boolean => {
+    if (!startedBefore(session, options.beforeMs)) return true;
+    if (
+      selected.length > 0 &&
+      changeCount + session.changes.length > options.maxChanges
+    ) {
+      nextCursor = selected[selected.length - 1]?.startedAt ?? null;
+      stopped = true;
+      return false;
+    }
+    selected.push(session);
+    changeCount += session.changes.length;
+    if (selected.length >= options.limit) {
+      nextCursor = olderExists ? session.startedAt : null;
+      stopped = true;
+      return false;
+    }
+    return true;
+  };
+
+  for await (const revision of revisionsNewestFirst) {
+    if (stopped) break;
+    const at = Date.parse(revision.at);
+    if (open.length > 0 && youngerAt !== null && youngerAt - at > gapMs) {
+      const finished = sessionFromChronological([...open].reverse());
+      // Новая (более старая) ревизия уже прочитана — значит, за закрытой
+      // сессией точно есть ещё одна, даже если она не попадёт на страницу.
+      if (!accept(finished, true)) break;
+      open = [revision];
+    } else {
+      open.push(revision);
+    }
+    youngerAt = at;
+  }
+
+  if (!stopped && open.length > 0) {
+    const finished = sessionFromChronological([...open].reverse());
+    // Конец файла: более старых сессий нет, курсор не нужен.
+    if (startedBefore(finished, options.beforeMs)) {
+      if (
+        selected.length > 0 &&
+        changeCount + finished.changes.length > options.maxChanges
+      ) {
+        nextCursor = selected[selected.length - 1]?.startedAt ?? null;
+      } else {
+        selected.push(finished);
+      }
+    }
+  }
+
+  return { sessions: selected, nextCursor };
 }

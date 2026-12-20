@@ -13,15 +13,23 @@ import {
 } from '@/lib/storage';
 
 import {
+  collectHistoryPageFromNewest,
+  groupHistorySessions,
+  selectHistorySessions,
+} from './history-session';
+import {
   emptyHistorySummary,
   HISTORY_DEFAULT_MAX_BYTES,
   HISTORY_FORMAT_VERSION,
   HISTORY_MAX_BYTES_CEILING,
   HISTORY_MAX_BYTES_FLOOR,
+  HISTORY_SESSION_GAP_MS,
   type HistoryChange,
   type HistoryReadResult,
   type HistoryRevision,
+  type HistorySession,
   type HistorySource,
+  type HistoryStorageInfo,
   type HistorySummary,
   type HistoryTruncationMarker,
 } from './history-types';
@@ -97,6 +105,38 @@ function isHistoryRevision(value: unknown): value is HistoryRevision {
   return true;
 }
 
+/**
+ * Разобрать одну строку JSONL. Общий классификатор для компакции, полного
+ * чтения, индекса и хвоста: битая/пустая строка, маркер обрезки или ревизия.
+ * Возвращает `null` для пустой строки; `raw` — исходный trimmed-текст, чтобы
+ * компакция сохраняла строки байт-в-байт.
+ */
+type ParsedHistoryLine =
+  | { kind: 'truncated'; dropped: number }
+  | { kind: 'revision'; revision: HistoryRevision; raw: string }
+  | { kind: 'error' };
+
+function parseHistoryLine(line: string): ParsedHistoryLine | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (
+      isRecord(parsed) &&
+      parsed.kind === 'truncated' &&
+      typeof parsed.dropped === 'number'
+    ) {
+      return { kind: 'truncated', dropped: parsed.dropped };
+    }
+    if (isHistoryRevision(parsed)) {
+      return { kind: 'revision', revision: parsed, raw: trimmed };
+    }
+    return { kind: 'error' };
+  } catch {
+    return { kind: 'error' };
+  }
+}
+
 /** Лимит из env/опции с зажимом в безопасный диапазон. */
 export function getHistoryMaxBytes(override?: number): number {
   const raw =
@@ -162,22 +202,14 @@ async function compactHistory(
     let existingDropped = 0;
     const validLines: string[] = [];
     for (const line of raw.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const parsed = JSON.parse(trimmed) as unknown;
-        if (
-          isRecord(parsed) &&
-          parsed.kind === 'truncated' &&
-          typeof parsed.dropped === 'number'
-        ) {
-          existingDropped += parsed.dropped;
-          continue;
-        }
-        if (isHistoryRevision(parsed)) validLines.push(trimmed);
-      } catch {
-        // Битая/обрезанная строка не должна пережить компакцию.
+      const parsed = parseHistoryLine(line);
+      if (!parsed) continue;
+      if (parsed.kind === 'truncated') {
+        existingDropped += parsed.dropped;
+      } else if (parsed.kind === 'revision') {
+        validLines.push(parsed.raw);
       }
+      // Битая/обрезанная строка не должна пережить компакцию.
     }
 
     const keepTarget = Math.max(
@@ -320,26 +352,15 @@ function parseHistory(raw: string, bytes: number): HistoryReadResult {
   let parseErrors = 0;
 
   for (const line of raw.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    try {
-      const parsed = JSON.parse(trimmed) as unknown;
-      if (
-        isRecord(parsed) &&
-        parsed.kind === 'truncated' &&
-        typeof parsed.dropped === 'number'
-      ) {
-        truncated = true;
-        dropped += parsed.dropped;
-        continue;
-      }
-      if (isHistoryRevision(parsed)) {
-        revisions.push(parsed);
-      } else {
-        parseErrors += 1;
-      }
-    } catch {
+    const parsed = parseHistoryLine(line);
+    if (!parsed) continue;
+    if (parsed.kind === 'truncated') {
+      truncated = true;
+      dropped += parsed.dropped;
+    } else if (parsed.kind === 'error') {
       parseErrors += 1;
+    } else {
+      revisions.push(parsed.revision);
     }
   }
 
@@ -362,12 +383,347 @@ export async function readHistory(
   if (!file) return emptyReadResult();
 
   // Журнал ограничен 2 MiB на лист; разбор кэшируется по подписи файла.
-  // Хвостовое чтение не даёт контракту API: ответу нужны totalSessions и
-  // totalRevisions по всему файлу. Кэш убирает повторный parse страниц.
   const result = await readThroughCache<HistoryReadResult>(file, (raw, stat) =>
     parseHistory(raw, stat.size),
   );
   return result ?? emptyReadResult();
+}
+
+/**
+ * ─── LANDMARK: HISTORY PAGE (LAZY) ──────────────────────────────────────────
+ * Страница истории читает хвост журнала с конца и группирует только нужные
+ * сессии; полный `readHistory` с разбором всех изменений на страницу не
+ * вызывается. `totalSessions`/`totalRevisions`/`storage` — из индекса журнала:
+ * он строится один раз по подписи файла и хранит только метаданные (без
+ * ревизий и без группировки), поэтому повторные страницы и рефреши не читают
+ * журнал целиком.
+ *
+ * Файл, записанный не по порядку времени (ручная правка, склейка), индексу
+ * виден как неотсортированный — для него остаётся полный путь: сортировка и
+ * границы сессий важнее ленивости.
+ */
+interface HistoryIndex {
+  bytes: number;
+  truncated: boolean;
+  dropped: number;
+  parseErrors: number;
+  revisionCount: number;
+  sessionCount: number;
+  oldestAt: string | null;
+  sorted: boolean;
+}
+
+interface HistoryIndexCacheEntry {
+  signature: string;
+  index: HistoryIndex;
+  storedAt: number;
+}
+
+const HISTORY_INDEX_CACHE_MAX = 512;
+const HISTORY_INDEX_TTL_MS = 5 * 60_000;
+const historyIndexCache = new Map<string, HistoryIndexCacheEntry>();
+
+function fileSignature(stat: {
+  ino: number;
+  mtimeMs: number;
+  size: number;
+}): string {
+  return `${stat.ino}:${stat.mtimeMs}:${stat.size}`;
+}
+
+function rememberHistoryIndex(
+  file: string,
+  entry: HistoryIndexCacheEntry,
+): void {
+  historyIndexCache.delete(file);
+  historyIndexCache.set(file, entry);
+  while (historyIndexCache.size > HISTORY_INDEX_CACHE_MAX) {
+    const oldest = historyIndexCache.keys().next().value;
+    if (oldest === undefined) break;
+    historyIndexCache.delete(oldest);
+  }
+}
+
+/**
+ * Метаданные журнала: сколько ревизий/сессий и границы, без хранения самих
+ * ревизий. `sessionCount` считается по разрывам `at` (та же пауза 30 минут),
+ * а `sorted` — признак того, что порядок строк в файле не нарушен.
+ */
+function buildHistoryIndex(raw: string): HistoryIndex {
+  let truncated = false;
+  let dropped = 0;
+  let parseErrors = 0;
+  let revisionCount = 0;
+  let oldestAt: string | null = null;
+  let previousAt: number | null = null;
+  let sorted = true;
+  const ats: number[] = [];
+
+  for (const line of raw.split('\n')) {
+    const parsed = parseHistoryLine(line);
+    if (!parsed) continue;
+    if (parsed.kind === 'truncated') {
+      truncated = true;
+      dropped += parsed.dropped;
+      continue;
+    }
+    if (parsed.kind === 'error') {
+      parseErrors += 1;
+      continue;
+    }
+    const revision = parsed.revision;
+    const at = Date.parse(revision.at);
+    if (oldestAt === null) oldestAt = revision.at;
+    if (previousAt !== null && at < previousAt) sorted = false;
+    previousAt = at;
+    ats.push(at);
+    revisionCount += 1;
+  }
+
+  ats.sort((left, right) => left - right);
+  let sessionCount = ats.length > 0 ? 1 : 0;
+  for (let index = 1; index < ats.length; index += 1) {
+    if (ats[index] - ats[index - 1] > HISTORY_SESSION_GAP_MS) {
+      sessionCount += 1;
+    }
+  }
+
+  return {
+    bytes: Buffer.byteLength(raw, 'utf8'),
+    truncated,
+    dropped,
+    parseErrors,
+    revisionCount,
+    sessionCount,
+    oldestAt,
+    sorted,
+  };
+}
+
+/** Индекс журнала по подписи файла; `null` — файла нет или он не читается. */
+async function loadHistoryIndex(
+  file: string,
+): Promise<{ index: HistoryIndex; ino: number } | null> {
+  let before: Awaited<ReturnType<typeof fs.stat>>;
+  try {
+    before = await fs.stat(file);
+  } catch {
+    historyIndexCache.delete(file);
+    return null;
+  }
+  const signature = fileSignature(before);
+  const cached = historyIndexCache.get(file);
+  if (
+    cached &&
+    cached.signature === signature &&
+    Date.now() - cached.storedAt <= HISTORY_INDEX_TTL_MS
+  ) {
+    rememberHistoryIndex(file, cached);
+    return { index: cached.index, ino: before.ino };
+  }
+
+  let raw: string;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch {
+    historyIndexCache.delete(file);
+    return null;
+  }
+  const index = buildHistoryIndex(raw);
+  let after: Awaited<ReturnType<typeof fs.stat>> | null = null;
+  try {
+    after = await fs.stat(file);
+  } catch {
+    after = null;
+  }
+  // Пока читали, файл мог измениться: индекс относится к прочитанному
+  // тексту, поэтому кэшируем его только при совпавшей подписи.
+  if (after && fileSignature(after) === signature) {
+    rememberHistoryIndex(file, {
+      signature,
+      index,
+      storedAt: Date.now(),
+    });
+  } else {
+    historyIndexCache.delete(file);
+  }
+  return { index, ino: before.ino };
+}
+
+/** Файл изменился между индексом и хвостовым чтением — нужен повтор. */
+class HistorySnapshotChangedError extends Error {
+  constructor() {
+    super('history snapshot changed');
+  }
+}
+
+const HISTORY_TAIL_CHUNK_BYTES = 64 * 1024;
+
+/** Одна строка журнала как ревизия; битые/служебные строки — `null`. */
+function parseRevisionLine(line: string): HistoryRevision | null {
+  const parsed = parseHistoryLine(line);
+  return parsed?.kind === 'revision' ? parsed.revision : null;
+}
+
+/**
+ * Прочитать валидные ревизии с конца файла (от новых к старым), не дальше
+ * снимка `snapshotBytes`. Потребитель может остановиться досрочно (`break`),
+ * тогда файл закрывается без чтения остатка.
+ */
+async function* iterateHistoryRevisionsFromEnd(
+  file: string,
+  snapshotBytes: number,
+  expectedIno: number,
+): AsyncGenerator<HistoryRevision> {
+  let handle: Awaited<ReturnType<typeof fs.open>>;
+  try {
+    handle = await fs.open(file, 'r');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return;
+    throw error;
+  }
+  try {
+    const stat = await handle.stat();
+    // Файл подменили (компакция/перезапись) или он стал короче снимка —
+    // хвост уже не соответствует индексу, пусть вызывающий перечитает.
+    if (stat.ino !== expectedIno || stat.size < snapshotBytes) {
+      throw new HistorySnapshotChangedError();
+    }
+
+    // Читаем кусками с конца; `carry` — начало строки, разрезанное границей
+    // куска. Декодируем только целые строки, поэтому UTF-8 не рвётся.
+    let position = snapshotBytes;
+    let carry = Buffer.alloc(0);
+    while (position > 0) {
+      const length = Math.min(HISTORY_TAIL_CHUNK_BYTES, position);
+      position -= length;
+      const chunk = Buffer.allocUnsafe(length);
+      let filled = 0;
+      while (filled < length) {
+        const { bytesRead } = await handle.read(
+          chunk,
+          filled,
+          length - filled,
+          position + filled,
+        );
+        if (bytesRead === 0) break;
+        filled += bytesRead;
+      }
+      const data = chunk.subarray(0, filled);
+      const buffer = carry.length > 0 ? Buffer.concat([data, carry]) : data;
+      let end = buffer.length;
+      while (end > 0) {
+        const newline = buffer.lastIndexOf(0x0a, end - 1);
+        if (newline === -1) break;
+        const line = buffer.subarray(newline + 1, end);
+        if (line.length > 0) {
+          const revision = parseRevisionLine(line.toString('utf8'));
+          if (revision) yield revision;
+        }
+        end = newline;
+      }
+      carry = buffer.subarray(0, end);
+    }
+    if (carry.length > 0) {
+      const revision = parseRevisionLine(carry.toString('utf8'));
+      if (revision) yield revision;
+    }
+  } finally {
+    await handle.close();
+  }
+}
+
+function emptyHistoryPage(): HistoryPageResult {
+  return {
+    sessions: [],
+    nextCursor: null,
+    totalSessions: 0,
+    totalRevisions: 0,
+    storage: { bytes: 0, truncated: false, oldestAt: null },
+  };
+}
+
+export interface HistoryPageQuery {
+  limit: number;
+  beforeMs: number | null;
+  maxChanges: number;
+}
+
+export interface HistoryPageResult {
+  sessions: HistorySession[];
+  nextCursor: string | null;
+  totalSessions: number;
+  totalRevisions: number;
+  storage: HistoryStorageInfo;
+}
+
+/** Полный путь: разобрать и сгруппировать весь журнал (неотсортированный файл). */
+async function readFullHistoryPage(
+  userId: string,
+  characterId: string,
+  query: HistoryPageQuery,
+): Promise<HistoryPageResult> {
+  const stored = await readHistory(userId, characterId);
+  const sessions = groupHistorySessions(stored.revisions);
+  const page = selectHistorySessions(sessions, query);
+  return {
+    sessions: page.sessions,
+    nextCursor: page.nextCursor,
+    totalSessions: sessions.length,
+    totalRevisions: stored.revisions.length,
+    storage: {
+      bytes: stored.bytes,
+      truncated: stored.truncated,
+      oldestAt: stored.oldestAt,
+    },
+  };
+}
+
+/**
+ * Страница истории для API: хвост журнала + индекс метаданных. Контракт
+ * ответа (`sessions`/`nextCursor`/`totalSessions`/`totalRevisions`/`storage`)
+ * и семантика `before`/потолка изменений совпадают с полной группировкой.
+ */
+export async function readHistoryPage(
+  userId: string,
+  characterId: string,
+  query: HistoryPageQuery,
+): Promise<HistoryPageResult> {
+  const file = getHistoryFile(userId, characterId);
+  if (!file) return emptyHistoryPage();
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const loaded = await loadHistoryIndex(file);
+    if (!loaded) return emptyHistoryPage();
+    const { index, ino } = loaded;
+    if (!index.sorted) return readFullHistoryPage(userId, characterId, query);
+    try {
+      const page = await collectHistoryPageFromNewest(
+        iterateHistoryRevisionsFromEnd(file, index.bytes, ino),
+        {
+          limit: query.limit,
+          beforeMs: query.beforeMs,
+          maxChanges: query.maxChanges,
+        },
+      );
+      return {
+        sessions: page.sessions,
+        nextCursor: page.nextCursor,
+        totalSessions: index.sessionCount,
+        totalRevisions: index.revisionCount,
+        storage: {
+          bytes: index.bytes,
+          truncated: index.truncated,
+          oldestAt: index.oldestAt,
+        },
+      };
+    } catch (error) {
+      if (!(error instanceof HistorySnapshotChangedError)) throw error;
+    }
+  }
+
+  // Файл менялся под руками оба раза — полный путь корректен всегда.
+  return readFullHistoryPage(userId, characterId, query);
 }
 
 /** Удалить журнал вместе с листом; ошибки не должны ломать удаление. */
@@ -377,6 +733,7 @@ export async function deleteCharacterHistory(
 ): Promise<boolean> {
   const file = getHistoryFile(userId, characterId);
   if (!file) return false;
+  historyIndexCache.delete(file);
   try {
     await fs.unlink(file);
     invalidateCachedFile(file);

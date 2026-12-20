@@ -9,7 +9,9 @@ import {
   appendMigrationMarker,
   deleteCharacterHistory,
   getHistoryMaxBytes,
+  groupHistorySessions,
   readHistory,
+  readHistoryPage,
 } from '@/lib/characters';
 import type { HistoryChange, HistorySummary } from '@/lib/characters/shared';
 import { newUid } from '@/lib/ids';
@@ -182,6 +184,28 @@ describe('appendHistory/readHistory', () => {
     expect(read.dropped).toBeGreaterThan(0);
     expect(read.revisions.length).toBeLessThan(12);
     expect(fs.statSync(historyFile()).size).toBeLessThanOrEqual(maxBytes * 1.2);
+
+    // Битый хвост после последней валидной строки: ленивая страница (индекс +
+    // хвост) должна дать те же totals/storage/сессии, что и полный разбор.
+    fs.appendFileSync(historyFile(), '{"broken"', 'utf8');
+    const stored = await readHistory(uid, CHARACTER_ID);
+    const page = await readHistoryPage(uid, CHARACTER_ID, {
+      limit: 50,
+      beforeMs: null,
+      maxChanges: 2000,
+    });
+    expect(stored.parseErrors).toBe(1);
+    expect(page.totalRevisions).toBe(stored.revisions.length);
+    expect(page.totalSessions).toBe(
+      groupHistorySessions(stored.revisions).length,
+    );
+    expect(page.storage).toEqual({
+      bytes: stored.bytes,
+      truncated: stored.truncated,
+      oldestAt: stored.oldestAt,
+    });
+    expect(page.sessions).toEqual(groupHistorySessions(stored.revisions));
+    expect(page.nextCursor).toBeNull();
   });
 
   it('зажимает DCS_HISTORY_MAX_BYTES в безопасный диапазон', () => {

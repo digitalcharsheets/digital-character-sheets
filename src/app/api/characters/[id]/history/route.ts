@@ -3,8 +3,7 @@ import { NextResponse } from 'next/server';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import {
   deleteCharacterHistory,
-  groupHistorySessions,
-  readHistory,
+  readHistoryPage,
   withOwnedCharacter,
 } from '@/lib/characters';
 
@@ -15,7 +14,9 @@ import {
  *
  * GET отдаёт уже сгруппированные сессии (30-минутные окна) и курсор для
  * следующей страницы. На страницу — не больше 50 сессий и ~2000 изменений,
- * чтобы ответ не разрастался до мегабайт.
+ * чтобы ответ не разрастался до мегабайт. Сессии читаются лениво с конца
+ * журнала: первая страница не разбирает и не группирует старые ревизии;
+ * счётчики — из кэша метаданных (`readHistoryPage`).
  *
  * DELETE необратим: удаляет journal-файл, но не сам лист.
  */
@@ -53,46 +54,19 @@ export async function GET(
       beforeMs = parsed;
     }
 
-    const stored = await readHistory(uid, id);
-    const sessions = groupHistorySessions(stored.revisions);
-    const filtered =
-      beforeMs === null
-        ? sessions
-        : sessions.filter((session) => {
-            const started = Date.parse(session.startedAt);
-            return Number.isFinite(started) && started < beforeMs;
-          });
-
-    const selected: typeof filtered = [];
-    let changeCount = 0;
-    for (const session of filtered) {
-      if (selected.length >= limit) break;
-      if (
-        selected.length > 0 &&
-        changeCount + session.changes.length > MAX_CHANGES_PER_PAGE
-      ) {
-        break;
-      }
-      selected.push(session);
-      changeCount += session.changes.length;
-    }
-
-    const nextCursor =
-      selected.length < filtered.length
-        ? (selected[selected.length - 1]?.startedAt ?? null)
-        : null;
+    const page = await readHistoryPage(uid, id, {
+      limit,
+      beforeMs,
+      maxChanges: MAX_CHANGES_PER_PAGE,
+    });
 
     return NextResponse.json(
       {
-        sessions: selected,
-        nextCursor,
-        totalSessions: sessions.length,
-        totalRevisions: stored.revisions.length,
-        storage: {
-          bytes: stored.bytes,
-          truncated: stored.truncated,
-          oldestAt: stored.oldestAt,
-        },
+        sessions: page.sessions,
+        nextCursor: page.nextCursor,
+        totalSessions: page.totalSessions,
+        totalRevisions: page.totalRevisions,
+        storage: page.storage,
       },
       { headers: NO_STORE },
     );
