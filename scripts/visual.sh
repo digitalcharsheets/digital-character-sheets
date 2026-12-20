@@ -142,7 +142,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-have node || die "Не найден node. Нужен Node.js 18.18+."
+have node || die "Не найден node. Нужен Node.js 22.12+."
 have npm  || die "Не найден npm."
 [ -d node_modules ] || die "Нет node_modules. Сначала: npm ci"
 [ -x ./node_modules/.bin/playwright ] || die "Нет Playwright. Установите: npm i -D @playwright/test && npx playwright install chromium"
