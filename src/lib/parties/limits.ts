@@ -44,6 +44,8 @@ export const PARTY_LIMITS = {
   inviteMaxDays: 30,
   /** Активных именных приглашений на стол. */
   namedInvitesPerParty: 20,
+  /** Сколько дней хранить терминальные именные приглашения до авточистки. */
+  namedInviteRetentionDays: 7,
   /** Метка именного приглашения в символах. */
   inviteLabelChars: 40,
 } as const;

@@ -127,9 +127,10 @@ function scheduleMaintenanceSweep(): void {
     void import('./lib/parties/sweep')
       .then(({ sweepPartyRecords }) => sweepPartyRecords())
       .then((report) => {
-        if (report.expiredInvites > 0) {
+        if (report.expiredInvites > 0 || report.prunedNamedInvites > 0) {
           logInfo('maintenance.parties.swept', {
             expiredInvites: report.expiredInvites,
+            prunedNamedInvites: report.prunedNamedInvites,
           });
         }
         for (const issue of report.issues) {

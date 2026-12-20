@@ -255,9 +255,14 @@ export async function runStartupMaintenance(
   // инвайты. Шаг идемпотентен и версию стола не двигает.
   try {
     report.parties = await sweepPartyRecords();
-    if (report.parties.expiredInvites > 0 || report.parties.issues.length > 0) {
+    if (
+      report.parties.expiredInvites > 0 ||
+      report.parties.prunedNamedInvites > 0 ||
+      report.parties.issues.length > 0
+    ) {
       logInfo('startup.parties.checked', {
         expiredInvites: report.parties.expiredInvites,
+        prunedNamedInvites: report.parties.prunedNamedInvites,
         total: report.parties.parties,
       });
       for (const issue of report.parties.issues) {

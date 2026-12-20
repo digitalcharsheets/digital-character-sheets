@@ -418,13 +418,22 @@ are `true`), so older clients stay valid.
 Named invites live in `parties/<id>/invites.json` (v1), separate from
 `party.json` so its schema does not change. The GM creates one with a label
 (1–40 characters) and a one-time code; the code is shown once and only its HMAC
-is stored. The list shows `pending`, `accepted`, `expired` or `revoked` without
-the code; a pending invite can be revoked. A party holds at most 20 active named
-invites; creation and revocation are GM-only, rate-limited and refused on an
-archived table. Joining accepts both sources: the common code in `party.json`
-and any pending named code. A named join marks the invite accepted in the same
-critical section as the membership write and does not increase the common
-code's `uses`.
+is stored. The list shows only active (`pending`) invites, without the code;
+a pending invite can be revoked, and the row disappears from the list
+immediately. Accepted, expired and revoked invites are not listed there — the
+people who joined are in **Already joined** — while the API keeps returning
+their terminal statuses (`accepted`, `expired`, `revoked`) for as long as the
+record is kept. Terminal records are retained for 7 days counted from
+`revokedAt`, `acceptedAt` or `expiresAt` (`PARTY_LIMITS.namedInviteRetentionDays`)
+and are then pruned automatically on list/create/revoke and by the startup and
+daily party sweep; `pending` records are never pruned, and the file is rewritten
+only when something was actually removed. A party holds at most 20 active named
+invites; the limit counts only `pending` records and does not change. Creation
+and revocation are GM-only, rate-limited and refused on an archived table.
+Joining accepts both sources: the common code in `party.json` and any pending
+named code; a revoked or expired named code answers `404`. A named join marks
+the invite accepted in the same critical section as the membership write and
+does not increase the common code's `uses`.
 
 `/join/[code]` is a confirmation screen: `GET` renders it and never mutates.
 Membership is created by `POST /api/parties/join` with the code in the body, so

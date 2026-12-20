@@ -1,3 +1,4 @@
+import { pruneNamedInvites } from './named-invites';
 import type { PartyRecordV1 } from './record';
 import { listPartyRecords, updateParty } from './store';
 
@@ -8,6 +9,10 @@ import { listPartyRecords, updateParty } from './store';
  * снять, не дожидаясь запроса. Висячие гранты отсекает нормализация записи
  * при каждом чтении/записи, поэтому здесь их нет.
  *
+ * Заодно чистятся терминальные именные приглашения старше retention
+ * (`pruneNamedInvites`): они не должны копиться в `invites.json` у столов,
+ * которые давно не открывали.
+ *
  * Шаг не бросает наружу: сервер должен подняться с частично битым data-dir,
  * а проблемы попадают в отчёт и лог. Версия стола не двигается
  * (`keepRevision`): уборка — не активность партии.
@@ -15,8 +20,10 @@ import { listPartyRecords, updateParty } from './store';
 
 export interface PartySweepReport {
   parties: number;
-  /** Истёкшие инвайты, снятые с записи. */
+  /** Истёкшие общие инвайты, снятые с записи. */
   expiredInvites: number;
+  /** Терминальные именные приглашения, удалённые по retention. */
+  prunedNamedInvites: number;
   issues: string[];
 }
 
@@ -26,6 +33,7 @@ export async function sweepPartyRecords(
   const report: PartySweepReport = {
     parties: 0,
     expiredInvites: 0,
+    prunedNamedInvites: 0,
     issues: [],
   };
 
@@ -43,17 +51,25 @@ export async function sweepPartyRecords(
     // Висячие гранты/членства снимает уже `normalizePartyRecord` при чтении
     // и записи (грант с неизвестным `memberId` просто не попадает в запись),
     // поэтому на старте остаётся то, что нормализация сохраняет: истёкший
-    // инвайт, который иначе живёт в `party.json` до перевыпуска.
-    if (party.invite === null || Date.parse(party.invite.expiresAt) > nowMs) {
-      continue;
+    // общий инвайт в `party.json` и старые терминальные именные приглашения.
+    if (party.invite !== null && Date.parse(party.invite.expiresAt) <= nowMs) {
+      try {
+        await updateParty(
+          party.id,
+          (current) => ({ ...current, invite: null }),
+          { locked: true, keepRevision: true },
+        );
+        report.expiredInvites += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        report.issues.push(`party ${party.id}: ${message}`);
+      }
     }
 
     try {
-      await updateParty(party.id, (current) => ({ ...current, invite: null }), {
-        locked: true,
-        keepRevision: true,
+      report.prunedNamedInvites += await pruneNamedInvites(party.id, {
+        nowMs,
       });
-      report.expiredInvites += 1;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       report.issues.push(`party ${party.id}: ${message}`);

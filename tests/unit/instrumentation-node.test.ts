@@ -18,7 +18,11 @@ const mocks = vi.hoisted(() => ({
   pruneErasedConsents: vi.fn(async () => 0),
   pruneEmailTokens: vi.fn(async () => 0),
   cleanupMailStorage: vi.fn(async () => ({})),
-  sweepPartyRecords: vi.fn(async () => ({ expiredInvites: 0, issues: [] })),
+  sweepPartyRecords: vi.fn(async () => ({
+    expiredInvites: 0,
+    prunedNamedInvites: 0,
+    issues: [],
+  })),
   pruneExpiredQuarantine: vi.fn(async () => ({ removed: 0, errors: [] })),
 }));
 

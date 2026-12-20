@@ -34,6 +34,11 @@ import { listPartyRecords } from './store';
  * больше не восстанавливается. Статус считается из полей записи:
  * `revoked` → `accepted` (uses/maxUses) → `expired` → `pending`.
  *
+ * Терминальные записи (revoked/accepted/expired) не копятся вечно: они
+ * хранятся `namedInviteRetentionDays` дней от момента смены статуса и
+ * вычищаются при чтении списка, выпуске/отзыве и стартовой уборке. Лимит
+ * активных по-прежнему считает только `pending`.
+ *
  * Запись идёт под тем же `party:<id>`, что и правка стола; join уже держит
  * глобальный `withDataLock`, поэтому `markNamedInviteAccepted` не берёт лок
  * сам (иначе был бы deadlock).
@@ -180,14 +185,78 @@ export function toNamedInviteView(
   };
 }
 
+/**
+ * Момент смены терминального статуса — от него считается retention.
+ * `pending` не чистится; у `accepted` без `acceptedAt` (битая/старая запись с
+ * `uses >= maxUses`) отсчёт идёт от `expiresAt`, иначе она не удалилась бы
+ * никогда.
+ */
+function namedInviteTerminalAt(
+  invite: NamedInviteRecord,
+  nowMs: number,
+): number | null {
+  const status = namedInviteStatus(invite, nowMs);
+  if (status === 'pending') return null;
+  if (status === 'revoked') {
+    return Date.parse(invite.revokedAt ?? invite.expiresAt);
+  }
+  if (status === 'accepted') {
+    return Date.parse(invite.acceptedAt ?? invite.expiresAt);
+  }
+  return Date.parse(invite.expiresAt);
+}
+
+function retainNamedInvites(
+  invites: NamedInviteRecord[],
+  nowMs: number,
+): { retained: NamedInviteRecord[]; pruned: number } {
+  const retentionMs = inviteDaysMs(PARTY_LIMITS.namedInviteRetentionDays);
+  const retained = invites.filter((invite) => {
+    const terminalAt = namedInviteTerminalAt(invite, nowMs);
+    return terminalAt === null || nowMs - terminalAt < retentionMs;
+  });
+  return { retained, pruned: invites.length - retained.length };
+}
+
+/**
+ * Чистка под уже взятым `party:<id>`: переписывает файл только если реально
+ * удалили хотя бы одну запись.
+ */
+async function pruneNamedInvitesLocked(
+  partyId: string,
+  nowMs: number,
+): Promise<{ retained: NamedInviteRecord[]; pruned: number }> {
+  const result = retainNamedInvites(await readNamedInvites(partyId), nowMs);
+  if (result.pruned > 0) {
+    await writeNamedInvites(partyId, result.retained);
+  }
+  return result;
+}
+
+/**
+ * Авточистка терминальных именных приглашений старше retention. `pending` не
+ * трогает; возвращает число удалённых записей.
+ */
+export async function pruneNamedInvites(
+  partyId: string,
+  options: { nowMs?: number } = {},
+): Promise<number> {
+  const nowMs = options.nowMs ?? Date.now();
+  return withSheetLock(`party:${partyId}`, async () => {
+    const { pruned } = await pruneNamedInvitesLocked(partyId, nowMs);
+    return pruned;
+  });
+}
+
 export async function listNamedInvites(
   partyId: string,
   options: { nowMs?: number } = {},
 ): Promise<NamedInviteView[]> {
   const nowMs = options.nowMs ?? Date.now();
-  return (await readNamedInvites(partyId)).map((invite) =>
-    toNamedInviteView(invite, nowMs),
-  );
+  return withSheetLock(`party:${partyId}`, async () => {
+    const { retained } = await pruneNamedInvitesLocked(partyId, nowMs);
+    return retained.map((invite) => toNamedInviteView(invite, nowMs));
+  });
 }
 
 export type NamedInviteFailure = {
@@ -212,7 +281,8 @@ export type CreateNamedInviteOutcome =
 /**
  * Выпустить именное приглашение. Код возвращается один раз; в файле остаётся
  * HMAC. Лимит активных считается по ещё живым приглашениям: отозванные и
- * принятые не мешают выпускать новые.
+ * принятые не мешают выпускать новые. Перед проверкой лимита снимаются
+ * терминальные записи старше retention.
  */
 export async function createNamedInvite(
   input: CreateNamedInviteInput,
@@ -254,8 +324,11 @@ export async function createNamedInvite(
   }
 
   return withSheetLock(`party:${input.partyId}`, async () => {
-    const invites = await readNamedInvites(input.partyId);
     const nowMs = input.nowMs ?? Date.now();
+    const { retained: invites } = await pruneNamedInvitesLocked(
+      input.partyId,
+      nowMs,
+    );
     const active = invites.filter(
       (invite) => namedInviteStatus(invite, nowMs) === 'pending',
     ).length;
@@ -293,14 +366,15 @@ export async function revokeNamedInvite(
   if (!isInviteId(inviteId)) return { ok: false, status: 400 };
 
   return withSheetLock(`party:${partyId}`, async () => {
-    const invites = await readNamedInvites(partyId);
+    const nowMs = options.nowMs ?? Date.now();
+    const { retained: invites } = await pruneNamedInvitesLocked(partyId, nowMs);
     const index = invites.findIndex((invite) => invite.id === inviteId);
     if (index === -1 || invites[index].revokedAt) {
       return { ok: true, revoked: index !== -1 };
     }
     invites[index] = {
       ...invites[index],
-      revokedAt: new Date(options.nowMs ?? Date.now()).toISOString(),
+      revokedAt: new Date(nowMs).toISOString(),
     };
     await writeNamedInvites(partyId, invites);
     return { ok: true, revoked: true };

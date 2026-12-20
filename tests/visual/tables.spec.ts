@@ -596,6 +596,13 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await openApp(page, `/tables/${parties!.gmId}`);
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('named-invites')).toBeVisible();
+      // Вступившие участники — отдельный блок, а не строки именных приглашений.
+      await expect(page.getByTestId('invite-dialog')).toContainText(
+        'Already joined',
+      );
+      await expect(page.getByTestId('invite-dialog')).toContainText(
+        'Anya Petrova',
+      );
 
       await page.getByTestId('named-invite-label').fill('Аня');
       await page.getByTestId('named-invite-create').click();
@@ -609,7 +616,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(page.getByTestId('named-invite-copy')).toBeVisible();
 
       // Код показывается один раз: после закрытия и открытия диалога его нет,
-      // а статус приглашения остался в списке.
+      // а активное приглашение осталось в списке.
       await page.getByRole('button', { name: 'Close' }).click();
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('named-invite-code')).toHaveCount(0);
@@ -618,13 +625,29 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         .filter({ hasText: 'Аня' });
       await expect(reopened).toContainText('Waiting');
 
-      // Отзыв: код больше не вступает (API 404), строка меняет статус.
+      // Отзыв: код больше не вступает (API 404), а терминальная строка
+      // исчезает из UI сразу и не возвращается после переоткрытия диалога.
+      // API при этом ещё отдаёт запись со статусом revoked (retention 7 дней).
       await reopened.getByTestId('named-invite-revoke').click();
-      await expect(reopened).toContainText('Revoked');
+      await expect(page.getByTestId('named-invite-row')).toHaveCount(0);
+      await expect(page.getByTestId('named-invite-list')).toHaveCount(0);
       const join = await page.request.post('/api/parties/join', {
         data: { code },
       });
       expect(join.status()).toBe(404);
+
+      const listed = await page.request.get(
+        `/api/parties/${parties!.gmId}/invites`,
+      );
+      expect(listed.ok()).toBe(true);
+      expect(await listed.json()).toMatchObject({
+        invites: [{ label: 'Аня', status: 'revoked' }],
+      });
+
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.getByTestId('table-invite').click();
+      await expect(page.getByTestId('named-invite-row')).toHaveCount(0);
+      await expect(page.getByTestId('named-invite-list')).toHaveCount(0);
       await page.getByRole('button', { name: 'Close' }).click();
     },
   );
