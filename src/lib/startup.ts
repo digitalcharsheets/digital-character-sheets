@@ -6,6 +6,7 @@ import {
   pruneAccountReservations,
   rebuildAccountReservations,
 } from '@/lib/identity';
+import { logError, logFailure, logInfo, logWarn, writeHuman } from '@/lib/log';
 import {
   cleanupMailStorage,
   pruneEmailTokens,
@@ -50,7 +51,9 @@ import {
  *      старые DH-пророчества sentence → стабильные ID (character-schema.ts);
  *   3. пересобрать производный индекс `index/logins.json`;
  *   4. если активного администратора нет — создать служебный аккаунт и
- *      вывести сгенерированный пароль в консоль + файл;
+ *      вывести сгенерированный пароль в консоль + файл; это единственный
+ *      не-JSON вывод приложения (человекочитаемый баннер, см. `writeAdminBanner`),
+ *      остальные отчёты — структурированные события `startup.*`;
  *   5. перевести открытые recovery-фразы в хэши: копия `user.json` не должна
  *      выдавать фразу восстановления (см. security/phrase.ts);
  *   6. удалить просроченные записи корзины и тени аккаунтов (trash.ts).
@@ -81,69 +84,83 @@ let cachedDataDir = '';
 let cachedReport: StartupReport | null = null;
 
 function logProfileReport(report: NormalizeProfilesReport): void {
-  console.info(
-    `[dcs] startup: профили проверены — всего ${report.total}, обновлено ${report.updated}`,
-  );
+  logInfo('startup.profiles.checked', {
+    total: report.total,
+    updated: report.updated,
+  });
   for (const issue of report.issues) {
-    console.warn(`[dcs] startup: ${issue}`);
+    logWarn('startup.profiles.issue', { issue });
   }
 }
 
 function logCharacterReport(report: NormalizeCharactersReport): void {
-  console.info(
-    `[dcs] startup: листы проверены — всего ${report.total}, обновлено ${report.updated}`,
-  );
+  logInfo('startup.characters.checked', {
+    total: report.total,
+    updated: report.updated,
+  });
   for (const issue of report.issues) {
-    console.warn(`[dcs] startup: ${issue}`);
+    logWarn('startup.characters.issue', { issue });
   }
+}
+
+/**
+ * Одноразовый баннер учётных данных первого администратора — единственный
+ * не-JSON вывод приложения. Пароль нельзя передавать в `logEvent`: он попал бы
+ * в journald/агрегатор полем и мог быть отредактирован. Поэтому баннер пишется
+ * напрямую в stdout (`writeHuman`), а JSON-событие `startup.admin.created`
+ * получает только логин и путь к файлу.
+ */
+function writeAdminBanner(report: ServiceAdminReport): void {
+  const lines = [
+    '',
+    '┌──────────────────────────────────────────────────────────────┐',
+    '│ Создан служебный администратор Digital Character Sheets      │',
+    '├──────────────────────────────────────────────────────────────┤',
+    `│ Логин:    ${report.username}`,
+    `│ Пароль:   ${report.password}`,
+    '│ Админка:  /admin',
+  ];
+  if (report.credentialsFile) {
+    lines.push(`│ Файл:     ${report.credentialsFile}`);
+  }
+  lines.push(
+    '│ Смените пароль после первого входа.                          │',
+    '└──────────────────────────────────────────────────────────────┘',
+    '',
+  );
+  writeHuman(`${lines.join('\n')}\n`);
 }
 
 function logAdminReport(report: ServiceAdminReport): void {
   if (!report.created) {
     if (report.error) {
-      console.error(`[dcs] startup: ${report.error}`);
+      logError('startup.admin.failed', { error: report.error });
     } else {
-      console.info('[dcs] startup: активный администратор уже есть');
+      logInfo('startup.admin.ready');
     }
     return;
   }
+
+  const created = {
+    username: report.username,
+    ...(report.credentialsFile
+      ? { credentialsFile: report.credentialsFile }
+      : {}),
+  };
 
   // Креды уже в файле, а лаунчер показывает их сам из .initial-admin.txt:
   // пароль в stdout осел бы в <data-dir>/logs/server.log. Подавляем блок
   // только при DCS_QUIET_ADMIN_CREDS=1 и успешной записи файла; без файла
   // (read-only data-dir) пароль остаётся единственным путём в /admin.
   if (process.env.DCS_QUIET_ADMIN_CREDS === '1' && report.credentialsFile) {
-    console.info(
-      `[dcs] startup: создан служебный администратор; логин и пароль записаны в ${report.credentialsFile}`,
-    );
+    logInfo('startup.admin.created', created);
     return;
   }
 
   // Пароль печатаем в консоль: файл мог не записаться (read-only data-dir),
   // а без пароля первый вход в /admin невозможен.
-  console.info('');
-  console.info(
-    '┌──────────────────────────────────────────────────────────────┐',
-  );
-  console.info(
-    '│ Создан служебный администратор Digital Character Sheets      │',
-  );
-  console.info(
-    '├──────────────────────────────────────────────────────────────┤',
-  );
-  console.info(`│ Логин:    ${report.username}`);
-  console.info(`│ Пароль:   ${report.password}`);
-  console.info('│ Админка:  /admin');
-  if (report.credentialsFile) {
-    console.info(`│ Файл:     ${report.credentialsFile}`);
-  }
-  console.info(
-    '│ Смените пароль после первого входа.                          │',
-  );
-  console.info(
-    '└──────────────────────────────────────────────────────────────┘',
-  );
-  console.info('');
+  logInfo('startup.admin.created', created);
+  writeAdminBanner(report);
 }
 
 /**
@@ -161,7 +178,7 @@ export async function runStartupMaintenance(
     lock = await holdInstanceLock();
   } catch (error) {
     if (error instanceof InstanceLockError) {
-      console.error(`[dcs] ${error.message}`);
+      logFailure('startup.instance_lock.failed', error);
       process.exit(1);
     }
     throw error;
@@ -187,9 +204,11 @@ export async function runStartupMaintenance(
       /* лок уже снят или чужой — важнее исходная ошибка preflight */
     }
     if (error instanceof DataBaselineError) {
-      console.error(error.message);
+      // Полный текст с путями и командами data:upgrade остаётся в
+      // `error.message`; поле `dataDir` помогает фильтровать журнал.
+      logFailure('startup.preflight.blocked', error, { dataDir });
     } else {
-      console.error('[dcs] startup: data baseline preflight failed:', error);
+      logFailure('startup.preflight.failed', error, { dataDir });
     }
     throw error;
   }
@@ -214,7 +233,7 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`profile normalization failed: ${message}`);
-    console.error('[dcs] startup: profile normalization failed:', error);
+    logFailure('startup.profiles.failed', error);
   }
 
   try {
@@ -223,7 +242,7 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`character normalization failed: ${message}`);
-    console.error('[dcs] startup: character normalization failed:', error);
+    logFailure('startup.characters.failed', error);
   }
 
   // Столы: каскады могли не дойти до конца (сбой посреди удаления листа,
@@ -232,18 +251,18 @@ export async function runStartupMaintenance(
   try {
     report.parties = await sweepPartyRecords();
     if (report.parties.expiredInvites > 0 || report.parties.issues.length > 0) {
-      console.info(
-        `[dcs] startup: столы проверены — всего ${report.parties.parties}, ` +
-          `истёкших инвайтов ${report.parties.expiredInvites}`,
-      );
+      logInfo('startup.parties.checked', {
+        expiredInvites: report.parties.expiredInvites,
+        total: report.parties.parties,
+      });
       for (const issue of report.parties.issues) {
-        console.warn(`[dcs] startup: ${issue}`);
+        logWarn('startup.parties.issue', { issue });
       }
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`party sweep failed: ${message}`);
-    console.error('[dcs] startup: party sweep failed:', error);
+    logFailure('startup.parties.failed', error);
   }
 
   try {
@@ -251,17 +270,17 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`login index rebuild failed: ${message}`);
-    console.error('[dcs] startup: login index rebuild failed:', error);
+    logFailure('startup.login_index.failed', error);
   }
 
   try {
     const { index, issues } = await rebuildEmailIndex();
     report.emails = Object.keys(index.emails).length;
-    for (const issue of issues) console.warn(`[dcs] startup: ${issue}`);
+    for (const issue of issues) logWarn('startup.email_index.issue', { issue });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`email index rebuild failed: ${message}`);
-    console.error('[dcs] startup: email index rebuild failed:', error);
+    logFailure('startup.email_index.failed', error);
   }
 
   // Резервы логинов/почты нужны до создания служебного админа: занятый
@@ -271,7 +290,7 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`account reservations rebuild failed: ${message}`);
-    console.error('[dcs] startup: account reservations rebuild failed:', error);
+    logFailure('startup.reservations.failed', error);
   }
 
   try {
@@ -279,20 +298,21 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`email token prune failed: ${message}`);
-    console.error('[dcs] startup: email token prune failed:', error);
+    logFailure('startup.mail_tokens.failed', error);
   }
 
   try {
     report.mailCleanup = await cleanupMailStorage();
     if (report.mailCleanup.removed > 0 || report.mailCleanup.events > 0) {
-      console.info(
-        `[dcs] startup: почтовый retention — файлов ${report.mailCleanup.removed}, событий ${report.mailCleanup.events}`,
-      );
+      logInfo('startup.mail_retention', {
+        events: report.mailCleanup.events,
+        files: report.mailCleanup.removed,
+      });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`mail cleanup failed: ${message}`);
-    console.error('[dcs] startup: mail cleanup failed:', error);
+    logFailure('startup.mail_cleanup.failed', error);
   }
 
   try {
@@ -301,39 +321,40 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`admin bootstrap failed: ${message}`);
-    console.error('[dcs] startup: admin bootstrap failed:', error);
+    logFailure('startup.admin_bootstrap.failed', error);
   }
 
   try {
     report.phrases = await hashLegacyRecoveryPhrases();
     if (report.phrases.updated > 0) {
-      console.info(
-        `[dcs] startup: recovery-фразы переведены в хэши — ${report.phrases.updated}`,
-      );
+      logInfo('startup.recovery_phrases.migrated', {
+        updated: report.phrases.updated,
+      });
     }
     for (const issue of report.phrases.issues) {
-      console.warn(`[dcs] startup: ${issue}`);
+      logWarn('startup.recovery_phrases.issue', { issue });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`recovery phrase migration failed: ${message}`);
-    console.error('[dcs] startup: recovery phrase migration failed:', error);
+    logFailure('startup.recovery_phrases.failed', error);
   }
 
   try {
     report.trash = await cleanupExpiredTrash({ force: true });
     if (report.trash.characters > 0 || report.trash.accounts > 0) {
-      console.info(
-        `[dcs] startup: очищено просроченное — листов ${report.trash.characters}, аккаунтов ${report.trash.accounts}`,
-      );
+      logInfo('startup.trash.cleaned', {
+        accounts: report.trash.accounts,
+        characters: report.trash.characters,
+      });
     }
     for (const issue of report.trash.errors) {
-      console.warn(`[dcs] startup: trash cleanup: ${issue}`);
+      logWarn('startup.trash.issue', { issue });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`trash cleanup failed: ${message}`);
-    console.error('[dcs] startup: trash cleanup failed:', error);
+    logFailure('startup.trash.failed', error);
   }
 
   // Очистка корзины могла удалить каталоги — убираем мёртвые резервы.
@@ -342,7 +363,7 @@ export async function runStartupMaintenance(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     report.errors.push(`account reservations prune failed: ${message}`);
-    console.error('[dcs] startup: account reservations prune failed:', error);
+    logFailure('startup.reservations_prune.failed', error);
   }
 
   cachedDataDir = dataDir;

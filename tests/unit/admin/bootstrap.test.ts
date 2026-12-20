@@ -17,6 +17,7 @@ import { resolveLogin } from '@/lib/user-index';
 import { readStoredUser, USER_SCHEMA_VERSION } from '@/lib/user-schema';
 
 import {
+  captureStartupOutput,
   makeCharacter,
   readJson,
   removeDir,
@@ -167,6 +168,7 @@ describe('ensureServiceAdmin', () => {
     delete profile.isBlocked;
     fs.writeFileSync(paths.userFile, JSON.stringify(profile));
 
+    const output = captureStartupOutput();
     const report = await runStartupMaintenance({ force: true });
     expect(report.profiles).toMatchObject({ total: 1, updated: 1 });
     expect(report.admin?.created).toBe(true);
@@ -175,18 +177,29 @@ describe('ensureServiceAdmin', () => {
       role: 'user',
       isBlocked: false,
     });
+    expect(output.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          severity: 'info',
+          event: 'startup.profiles.checked',
+          total: 1,
+          updated: 1,
+        }),
+        expect.objectContaining({
+          severity: 'info',
+          event: 'startup.admin.created',
+          username: report.admin!.username,
+        }),
+      ]),
+    );
+    expect(output.human).toContain('Создан служебный администратор');
   });
 });
 
 describe('ensureServiceAdmin: тихий вывод кредов (DCS_QUIET_ADMIN_CREDS)', () => {
-  const printedInfo = (spy: { mock: { calls: unknown[][] } }): string =>
-    spy.mock.calls
-      .map((call) => call.map((part) => String(part)).join(' '))
-      .join('\n');
-
   it('DCS_QUIET_ADMIN_CREDS=1: пароль не печатается, если .initial-admin.txt записан', async () => {
     vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '1');
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const output = captureStartupOutput();
     const report = await runStartupMaintenance({ force: true });
 
     expect(report.admin?.created).toBe(true);
@@ -195,38 +208,68 @@ describe('ensureServiceAdmin: тихий вывод кредов (DCS_QUIET_ADMI
     expect(report.admin?.credentialsFile).toBe(file);
     expect(fs.readFileSync(file, 'utf8')).toContain(password);
 
-    const printed = printedInfo(info);
-    expect(printed).not.toContain(password);
-    expect(printed).toContain(file);
-    expect(printed).toContain('создан служебный администратор');
+    // Баннер подавлен; JSON-событие сообщает путь к файлу и не содержит пароль.
+    expect(output.human).toBe('');
+    expect(output.events).toContainEqual(
+      expect.objectContaining({
+        severity: 'info',
+        event: 'startup.admin.created',
+        username: report.admin!.username,
+        credentialsFile: file,
+      }),
+    );
+    expect(JSON.stringify(output.events)).not.toContain(password);
   });
 
-  it('файл не записан — пароль печатается как раньше, несмотря на quiet', async () => {
+  it('файл не записан — пароль печатается баннером, несмотря на quiet', async () => {
     vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '1');
     // Каталог на месте файла: rename временного файла поверх каталога падает.
     fs.mkdirSync(path.join(dataDir, INITIAL_ADMIN_FILE));
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const output = captureStartupOutput();
     const report = await runStartupMaintenance({ force: true });
 
     expect(report.admin?.created).toBe(true);
     expect(report.admin?.credentialsFile).toBeUndefined();
     const password = report.admin!.password!;
-    const printed = printedInfo(info);
-    expect(printed).toContain('Пароль:');
-    expect(printed).toContain(password);
-    expect(printed).toContain('Создан служебный администратор');
+    expect(output.human).toContain('Создан служебный администратор');
+    expect(output.human).toContain('Пароль:');
+    expect(output.human).toContain(password);
+    // Пароль остаётся только в человекочитаемом баннере, не в JSON.
+    expect(JSON.stringify(output.events)).not.toContain(password);
+    expect(output.events).toContainEqual(
+      expect.objectContaining({
+        severity: 'error',
+        event: 'admin.bootstrap.credentials_file.failed',
+      }),
+    );
+    expect(output.events).toContainEqual(
+      expect.objectContaining({
+        severity: 'info',
+        event: 'startup.admin.created',
+        username: report.admin!.username,
+      }),
+    );
   });
 
-  it('без quiet-режима (DCS_QUIET_ADMIN_CREDS=0) блок пароля печатается как раньше', async () => {
+  it('без quiet-режима (DCS_QUIET_ADMIN_CREDS=0) баннер пароля печатается как раньше', async () => {
     vi.stubEnv('DCS_QUIET_ADMIN_CREDS', '0');
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const output = captureStartupOutput();
     const report = await runStartupMaintenance({ force: true });
 
     expect(report.admin?.created).toBe(true);
-    const printed = printedInfo(info);
-    expect(printed).toContain('Пароль:');
-    expect(printed).toContain(report.admin!.password!);
+    const password = report.admin!.password!;
+    expect(output.human).toContain('Создан служебный администратор');
+    expect(output.human).toContain('Пароль:');
+    expect(output.human).toContain(password);
+    expect(output.events).toContainEqual(
+      expect.objectContaining({
+        severity: 'info',
+        event: 'startup.admin.created',
+        username: report.admin!.username,
+        credentialsFile: report.admin!.credentialsFile,
+      }),
+    );
+    expect(JSON.stringify(output.events)).not.toContain(password);
   });
 });
 

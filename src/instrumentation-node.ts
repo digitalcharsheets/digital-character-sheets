@@ -23,6 +23,8 @@
  * Модуль держится отдельно от `instrumentation.ts`, чтобы Turbopack не тянул
  * Node-only граф (`fs`/`path`/`process.*`) в Edge-компиляцию instrumentation.
  */
+import { logFailure, logInfo, logWarn } from './lib/log';
+
 export async function registerNode(): Promise<void> {
   // Форма всех `DCS_*` проверяется до файловых операций: опечатка в
   // `DCS_HISTORY_MAX_BYTES` или `DCS_PUBLIC_URL` должна падать на старте, а
@@ -43,8 +45,7 @@ export async function registerNode(): Promise<void> {
   // cookie в полях нет.
   if (process.env.DCS_LAN === '1' && !lanModeWarningLogged) {
     lanModeWarningLogged = true;
-    const { logEvent } = await import('./lib/log');
-    logEvent('warn', 'lan_mode', {
+    logWarn('lan_mode', {
       edge: resolveEdgeMode(),
       tls: 'none',
       trust: 'trusted-network-only',
@@ -100,26 +101,26 @@ function scheduleMaintenanceSweep(): void {
     void import('./lib/trash')
       .then(({ cleanupExpiredTrash }) => cleanupExpiredTrash({ force: true }))
       .catch((error) => {
-        console.error('[dcs] очистка корзины не удалась', error);
+        logFailure('maintenance.trash.failed', error);
       });
     // Тот же такт: строки журнала согласий удалённых аккаунтов живут три
     // года, потом исчезают — без внешнего cron и без рестарта.
     void import('./lib/legal/consents')
       .then(({ pruneErasedConsents }) => pruneErasedConsents())
       .catch((error) => {
-        console.error('[dcs] чистка журнала согласий не удалась', error);
+        logFailure('maintenance.consents.failed', error);
       });
     // Почтовый retention: очередь не должна расти вечно, а токены — жить
     // после TTL, даже если процесс не перезапускали.
     void import('./lib/mail/tokens')
       .then(({ pruneEmailTokens }) => pruneEmailTokens())
       .catch((error) => {
-        console.error('[dcs] чистка email-токенов не удалась', error);
+        logFailure('maintenance.mail_tokens.failed', error);
       });
     void import('./lib/mail/outbox')
       .then(({ cleanupMailStorage }) => cleanupMailStorage())
       .catch((error) => {
-        console.error('[dcs] чистка почтового каталога не удалась', error);
+        logFailure('maintenance.mail_cleanup.failed', error);
       });
     // Истёкший инвайт стола на старте уже снимается, но процесс живёт
     // месяцами: без суточного такта он оставался бы в party.json до рестарта.
@@ -127,16 +128,16 @@ function scheduleMaintenanceSweep(): void {
       .then(({ sweepPartyRecords }) => sweepPartyRecords())
       .then((report) => {
         if (report.expiredInvites > 0) {
-          console.info(
-            `[dcs] столы: снято истёкших инвайтов — ${report.expiredInvites}`,
-          );
+          logInfo('maintenance.parties.swept', {
+            expiredInvites: report.expiredInvites,
+          });
         }
         for (const issue of report.issues) {
-          console.warn(`[dcs] столы: ${issue}`);
+          logWarn('maintenance.parties.issue', { issue });
         }
       })
       .catch((error) => {
-        console.error('[dcs] чистка инвайтов столов не удалась', error);
+        logFailure('maintenance.parties.failed', error);
       });
     // Копии битых файлов — диагностика, а не вечное хранилище; report.jsonl
     // остаётся историей, удаляются только старые копии.
@@ -144,14 +145,16 @@ function scheduleMaintenanceSweep(): void {
       .then((module) => module.pruneExpiredQuarantine())
       .then((report) => {
         if (report.removed > 0) {
-          console.info(`[dcs] карантин: удалено копий — ${report.removed}`);
+          logInfo('maintenance.quarantine.cleaned', {
+            removed: report.removed,
+          });
         }
         for (const issue of report.errors) {
-          console.warn(`[dcs] карантин: ${issue}`);
+          logWarn('maintenance.quarantine.issue', { issue });
         }
       })
       .catch((error) => {
-        console.error('[dcs] чистка карантина не удалась', error);
+        logFailure('maintenance.quarantine.failed', error);
       });
   };
 

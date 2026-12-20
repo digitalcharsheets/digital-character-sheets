@@ -11,7 +11,11 @@ import {
 import { getDataBaselineVersions } from '@/lib/data-baseline/versions';
 import { runStartupMaintenance } from '@/lib/startup';
 
-import { removeDir, useTempDataDir } from '@tests/support';
+import {
+  captureStartupOutput,
+  removeDir,
+  useTempDataDir,
+} from '@tests/support';
 import { preflightReport as preflight } from '@tests/support/data-baseline';
 import {
   snapshotDataDir,
@@ -141,11 +145,13 @@ describe('preflight в старте', () => {
   it('runStartupMaintenance отказывает до maintenance, не меняя файлы и карантин', async () => {
     seedOldData();
     const before = snapshotDataDir(dataDir);
-    const errors: string[] = [];
+    const errors: Array<Record<string, unknown>> = [];
     const errorSpy = vi
       .spyOn(console, 'error')
       .mockImplementation((...args: unknown[]) => {
-        errors.push(args.map((value) => String(value)).join(' '));
+        for (const arg of args) {
+          errors.push(JSON.parse(String(arg)) as Record<string, unknown>);
+        }
       });
 
     let caught: unknown;
@@ -180,7 +186,18 @@ describe('preflight в старте', () => {
     expect(message).toContain('в архиве:');
     expect(message).not.toContain('secret-password-hash-value');
     expect(message).not.toContain('secret-session-value');
-    expect(errors.join('\n')).toContain('npm run data:upgrade -- --dry-run');
+
+    // В журнал уходит одно структурированное событие, а не плоский текст;
+    // полный текст с путями и командами остаётся в error.message.
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      severity: 'error',
+      event: 'startup.preflight.blocked',
+      dataDir,
+      error: { name: 'DataBaselineError' },
+    });
+    const loggedMessage = (errors[0].error as { message: string }).message;
+    expect(loggedMessage).toContain('npm run data:upgrade -- --dry-run');
 
     // Лок взят до preflight и снят после отказа: maintenance (индексы,
     // карантин, .bak) не начат, а data-dir остался ровно таким же.
@@ -247,18 +264,27 @@ describe('preflight в старте', () => {
   });
 
   it('чистый data-dir проходит preflight и обычный старт', async () => {
-    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
-    let report;
-    try {
-      report = await runStartupMaintenance({ force: true });
-    } finally {
-      infoSpy.mockRestore();
-    }
+    const output = captureStartupOutput();
+    const report = await runStartupMaintenance({ force: true });
     expect(report.dataDir).toBe(dataDir);
     expect(report.errors).toEqual([]);
     expect(report.profiles).toMatchObject({ total: 0, updated: 0 });
     expect(report.admin?.created).toBe(true);
     expect(fs.existsSync(path.join(dataDir, 'users'))).toBe(true);
+
+    // Отчёты старта — структурированные события; пароль остаётся только в
+    // человекочитаемом баннере и не попадает в JSON.
+    expect(output.events.map((entry) => entry.event)).toEqual(
+      expect.arrayContaining([
+        'startup.profiles.checked',
+        'startup.characters.checked',
+        'startup.admin.created',
+      ]),
+    );
+    expect(JSON.stringify(output.events)).not.toContain(
+      report.admin!.password!,
+    );
+    expect(output.human).toContain('Создан служебный администратор');
   });
 
   it('register() завершает процесс, если preflight не прошёл', async () => {
@@ -272,22 +298,24 @@ describe('preflight в старте', () => {
       exitCodes.push(code);
       throw exitError;
     }) as never);
-    const errors: string[] = [];
-    const errorSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation((...args: unknown[]) => {
-        errors.push(args.map((value) => String(value)).join(' '));
-      });
+    const output = captureStartupOutput();
 
     try {
       const { register } = await import('@/instrumentation');
       await expect(register()).rejects.toBe(exitError);
       expect(exitCodes).toEqual([1]);
-      expect(errors.join('\n')).toContain('npm run data:upgrade -- --dry-run');
-      expect(errors.join('\n')).toContain(`users/${TEST_UID}/user.json`);
+      const preflight = output.events.find(
+        (entry) => entry.event === 'startup.preflight.blocked',
+      );
+      expect(preflight).toMatchObject({
+        severity: 'error',
+        error: { name: 'DataBaselineError' },
+      });
+      const message = (preflight?.error as { message?: string })?.message ?? '';
+      expect(message).toContain('npm run data:upgrade -- --dry-run');
+      expect(message).toContain(`users/${TEST_UID}/user.json`);
     } finally {
       exitSpy.mockRestore();
-      errorSpy.mockRestore();
     }
   });
 });

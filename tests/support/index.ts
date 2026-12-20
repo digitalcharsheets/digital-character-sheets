@@ -10,3 +10,4 @@ export * from './auth';
 export * from './data-dir';
 export * from './fixtures';
 export * from './server-storage';
+export * from './startup-output';
