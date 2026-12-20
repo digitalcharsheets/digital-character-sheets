@@ -14,6 +14,7 @@ import { buildSandboxPortableJson } from './export';
 import { sandboxHistory } from './history';
 import sandboxEn from './i18n/en.json';
 import sandboxRu from './i18n/ru.json';
+import { validateSandbox } from './invariants';
 import { mergeSandboxData } from './merge';
 import { normalizeSandbox } from './normalize';
 import { sandboxPartySummary } from './party-summary';
@@ -82,6 +83,7 @@ export const sandboxModule: GameModule<SandboxCharacter> = {
       import('./sheet').then((module) => ({ default: module.SandboxSheet })),
   },
   export: { toPortableJson, buildExcelSections },
+  validate: validateSandbox,
   normalize: normalizeSandbox,
   merge: mergeSandboxData,
   history: sandboxHistory,

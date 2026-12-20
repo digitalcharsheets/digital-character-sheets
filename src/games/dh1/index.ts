@@ -7,6 +7,7 @@ import { buildDh1PortableJson } from './export';
 import { dh1History } from './history';
 import dh1En from './i18n/en.json';
 import dh1Ru from './i18n/ru.json';
+import { validateDh1 } from './invariants';
 import { mergeDh1Data } from './merge';
 import { normalizeDh1 } from './normalize';
 import { dh1PartySummary } from './party-summary';
@@ -72,6 +73,7 @@ export const dh1Module: GameModule<DH1Character> = {
   createDefaults,
   createDemo,
   partySummary: dh1PartySummary,
+  validate: validateDh1,
   normalize: normalizeDh1,
   merge: mergeDh1Data,
   components: {
