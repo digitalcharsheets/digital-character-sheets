@@ -43,6 +43,7 @@ import { moveItem } from '@/games/shared/collection';
 import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
+import { ARMOR_TYPES, normalizeArmorType } from '../armor-types';
 import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
 import { readQuantity, readStatus, readWeight } from '../inventory';
@@ -71,28 +72,6 @@ const defaultEquipment = {
   },
   weapons: { melee: [], ranged: [] },
 };
-
-const ARMOR_TYPES = [
-  'Primitive',
-  'Advanced',
-  'Flak',
-  'Mesh',
-  'Carapace',
-  'Power',
-  'Force',
-];
-
-/**
- * В сохранённых листах мог остаться `Flack` (значение прежнего селекта):
- * сравниваем и показываем его как `Flak`, иначе селект не находил опцию, а
- * лист рисовал сырую строку вместо перевода.
- */
-const ARMOR_TYPE_ALIASES: Readonly<Record<string, string>> = { Flack: 'Flak' };
-
-function normalizeArmorType(type: string | null | undefined): string {
-  if (!type) return '';
-  return ARMOR_TYPE_ALIASES[type] ?? type;
-}
 
 /** Разбор чисел инвентаря: пустое поле — «не задано», отрицательное — 0. */
 function parseQuantity(value: string): number | undefined {

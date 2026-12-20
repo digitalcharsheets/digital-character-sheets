@@ -17,6 +17,14 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   `dh1.sanctioningHint` just says to roll 1d100 and mark the effect. No
   mechanics, data or schemas changed.
 
+### Fixed
+
+- The armor-by-hit-location block translates the canonical `Flak` value with
+  the plugin's `dh1.armorType*` keys and normalizes the legacy `Flack` value
+  from saved sheets, so a Russian sheet shows «Флак» instead of the raw `Flak`.
+  The normalization lives in `armor-types.ts` and is shared with the equipment
+  section, which keeps the select in sync with the stored value.
+
 ## [1.38.0] - 2026-12-20
 
 ### Changed

@@ -3,6 +3,7 @@
 import { useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { normalizeArmorType } from '../armor-types';
 import type { Armor, BodyPart, DH1Character } from '../types';
 
 /**
@@ -41,10 +42,11 @@ export const ArmorDisplay = ({
     'Left leg': '86-00',
   };
   const displayArmorType = (type: string | undefined | null) => {
-    if (!type) return '—';
-    const translationKey = `common.armorType${type}`;
+    const normalized = normalizeArmorType(type);
+    if (!normalized) return '—';
+    const translationKey = `dh1.armorType${normalized}`;
     const translated = t(translationKey);
-    return translated === translationKey ? type : translated;
+    return translated === translationKey ? normalized : translated;
   };
   const ArmorBox = ({
     part,

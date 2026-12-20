@@ -49,6 +49,7 @@ import { moveItem } from '@/games/shared/collection';
 import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
+import { ARMOR_TYPES, normalizeArmorType } from '../armor-types';
 import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
 import {
@@ -109,28 +110,6 @@ type EquipmentSectionDraft = {
 /** Одинаковые ли элементы по ссылкам — признак того, что патч ничего не меняет. */
 function sameRefs<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
-}
-
-const ARMOR_TYPES = [
-  'Primitive',
-  'Advanced',
-  'Flak',
-  'Mesh',
-  'Carapace',
-  'Power',
-  'Force',
-];
-
-/**
- * В сохранённых листах мог остаться `Flack` (значение прежнего селекта):
- * сравниваем и показываем его как `Flak`, иначе селект не находил опцию, а
- * лист рисовал сырую строку вместо перевода.
- */
-const ARMOR_TYPE_ALIASES: Readonly<Record<string, string>> = { Flack: 'Flak' };
-
-function normalizeArmorType(type: string | null | undefined): string {
-  if (!type) return '';
-  return ARMOR_TYPE_ALIASES[type] ?? type;
 }
 
 /** Разбор чисел инвентаря: пустое поле — «не задано», отрицательное — 0. */
