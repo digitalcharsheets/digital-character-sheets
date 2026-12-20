@@ -28,6 +28,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.56.2-rc.1] - 2026-12-20
+
 ### Added
 
 - **Automatic data conversion at launch.** `data:upgrade --auto` scans once,
@@ -42,6 +44,82 @@ the scene fixes it announced were not actually applied; they are corrected in
   Next.js runtime still never migrates data on read or at startup; the startup
   preflight remains the guard for direct starts and disabled/failed automatic
   runs. Documentation and ADR 0013/D86 updated.
+- **Privacy: destruction acts and a destruction journal.** Purging the trash
+  (manual purge, expired trash, scheduled cleanup) now records an act and a
+  journal entry under `<data-dir>/destruction/` — account or object id, data
+  categories, reason, method and operator details, without names, e-mails or
+  sheet contents. The policy (revision **2026-12-20**) adds the destruction
+  act category and the three-year retention period; existing accounts accept
+  the new revision on their next sign-in. Operator commands:
+  `npm run trash -- acts [--json]` and `npm run trash -- journal`.
+- **Operator kit.** `docs/operator-kit/README.md` describes the responsibility
+  boundary for self-hosters, the legal disclaimer and links to LAN, go-live,
+  deployment, security and data-storage guides; templates for operator legal
+  documents are planned separately.
+- **LAN connection page and links.** `/connect` is now available only in LAN
+  mode (`DCS_LAN=1` or a private preset): on public HTTPS it answers 404 and
+  exposes no LAN addresses. Invite, TV/display and share links use the
+  server/LAN origin (`DCS_CONNECT_URL`, `DCS_PUBLIC_URL`) instead of
+  `window.location.origin`, so they work from phones and LAN clients. The
+  browser-side `test:lan` check covers login, `/join`, `/display`, cookies and
+  the public/LAN gate.
+- **Windows x64 SFX packaging.** `npm run release -- --kits --sfx` can build a
+  self-extracting Windows installer from the win-x64 L1 kit, including an ASCII
+  `install.cmd`; release CI adds it for `0.57.0+` stable tags, while `0.56.x`
+  stable keeps the seven base assets. The Windows runtime flow still needs a
+  manual check on Windows; the existing L1 kits are unchanged.
+- **Perf gates and reports.** `perf/budgets.json` is the single source for
+  route budgets and load thresholds; `@perf` now covers `/share/<token>` and
+  `/character/<id>` JS in addition to `/login`, `/demo` and `/character`.
+  `npm run test:perf:pr` is a fast browser subset for pull requests;
+  `npm run test:load` and `scripts/perf/run.mjs` collect artifacts and compare
+  against the baseline; the nightly load job runs on the perf stand (cron
+  `30 4 * * *`, retention 30 days, manual archive). `perf.yml` is the only
+  schedule source; the duplicate nightly perf job was removed from `ci.yml`.
+- **Security documentation and tests.** `docs/security.md` describes all 28
+  rate-limit windows, their reset rules, the X-Forwarded-For boundary and
+  slowloris timeouts; `docs/deployment.md` documents slow-client timeouts. The
+  HTTP race scenarios now follow the `If-Match` contract, trash/restore/purge
+  and the write-order guard; `test:race --assert` passes 4/4.
+- **Perf/security docs and test counters** updated: 851 unit files / 7394
+  tests, 761 visual tests, full visual green, `test:lan`, `test:race`, `@perf`
+  10/10, soak 4×15 PASS.
+
+### Changed
+
+- **Privacy policy revision 2026-12-20** — new "Destruction act" category and
+  three-year retention for destruction acts and journal exports; the policy is
+  shown in both locales and the data map hash is updated. `/terms` remains
+  revision 2026-12-12.
+- **`/connect` exposure:** on public HTTPS the page is no longer reachable;
+  LAN/private starts keep it. The admin card follows the same rule.
+- **Perf load thresholds on 0.56.1** recalibrated from three stand runs:
+  `login-storm` p95 2600 ms, `share-page` 42 rps / 2600 ms / 260 ms loop
+  (documented fact/date/reason); `@perf` budgets were not raised.
+- **Demo and client bundles:** `/login` and `/demo` no longer pull the game
+  registry and full locale graph; `/character` input commit count is back to
+  one. Full visual after the changes: 761 passed, 0 failed (4 skipped).
+- **macOS portable smoke** retries on the macOS runner and reports an alert;
+  L2 Windows SFX is built by portable CI on stable/pre-release paths where
+  enabled.
+
+### Fixed
+
+- **`/connect` guest hydration in the visual harness:** build and runtime now
+  share the same `deploymentId` (`DCS_GIT_COMMIT=0000000` exported before
+  `next build` and both `next start`); `--skip-build` refuses a `.next` built
+  for another id. Not an app runtime bug — production already aligns build and
+  start — but it made all force-dynamic pages (`/connect`, `/share`,
+  `/display`) silently not hydrate for guests in local visual runs.
+- **`player-scenes` visual expectation** now checks the absolute display link
+  from the server origin (matching the LAN-origin link fix).
+- **`share-page` threshold duplication** removed; `registerOrLogin` in the
+  perf harness creates its own privacy-off server config, so `test:load` no
+  longer depends on `DCS_CONFIG_PATH`.
+- **L2 `install.cmd`** is ASCII/CRLF-safe for `cmd.exe`; Windows SFX uses the
+  win-x64 L1 kit and does not include macOS/Linux runtimes.
+- **Docs build:** `docs/deployment.md` Caddy example uses a generic text fence
+  so the docs build no longer fails on an unknown `caddyfile` language.
 
 ## [0.56.1-rc.1] - 2026-12-19
 
