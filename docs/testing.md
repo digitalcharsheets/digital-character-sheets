@@ -103,6 +103,34 @@ was updated in `c495f439` and the spec passed 1/1 in isolation. The harness
 `deploymentId` fix and the LAN-server startup are described under
 [Connect baselines](#connect-baselines).
 
+The PERF-8 remainder batch (2026-12-20, `0.57.0-rc.3` prep) adds **20 tests**
+in **4 new unit files** — `tests/unit/history-lazy.test.ts` (4),
+`tests/unit/api/history-lazy.test.ts` (7),
+`tests/unit/admin/users-count-cache.test.ts` (3),
+`tests/unit/dashboard-summary.test.ts` (4) — and extends
+`characters-summary` with the localized `cardSummary`/ETag/`Vary` contract.
+The dashboard loads cards via `GET /api/characters?view=summary`: the server
+builds the plugin `CardSummary` from the raw sheet (no normalize/heal), puts
+the request language in the ETag and sends `Vary: Cookie, Accept-Language`;
+export from a card lazy-loads the full sheet (`GET /api/characters/:id`) and
+shows a toast on failure instead of exporting a fragment. History reads the
+journal tail with a cached metadata index (totals/storage from the index, no
+full grouping; unsorted files keep the full path; the `before`/cursor and
+2000-change cap are preserved). `/api/admin/users` caches per-user sheet counts
+for 30 s with invalidation on sheet writes and admin delete/restore (200 users:
+the first GET reads `characters/` once per profile, a repeated GET — 0). The
+unit set is **866 files**; `verify` is exit 0: **864 passed / 2 skipped of
+866** files and **7 528 tests passed / 3 skipped of 7 531**; `test:layout`
+**756**; format, lint (0 errors / 219 warnings), typecheck, dead code (3 982
+exports; test-only 225/225), dedupe (115 clones / 2 105 lines), build and
+smoke 100/100 clean. Full `@perf` on the build stand is **11/11** (30.0 s; the
+60-row Excel export long task is 0 ms). Targeted visual on the
+dashboard/card/robustness/freshness/smart-back scenarios is **42 passed**
+(desktop + mobile) with no baseline changes; the full visual was not rerun
+(markup unchanged). The `robustness.spec.ts` list-failure route now matches
+`url.pathname === '/api/characters'`, so it covers `?view=summary` as well.
+
+
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
 `tests/unit/data-upgrade-scenes-v11.test.ts`,
@@ -2158,7 +2186,11 @@ section when it is changed, not as a standalone refactor. CLS is gated on
 `XLSX.write` runs in the worker while row assembly and translations stay on the
 main thread; the export long-task budget covers that remaining main-thread work
 and the first import of the export module (the test warms the chunk with a JSON
-export first).
+export first). The dashboard loads its cards through
+`GET /api/characters?view=summary` (the server builds the localized `CardSummary`
+subtitle; the language is part of the ETag and `Vary: Cookie, Accept-Language`),
+so the 60-row export scenario also covers the card's lazy full-sheet fetch
+(`GET /api/characters/:id`) before both JSON and Excel export.
 
 The PR gate (`perf-pr` in the same workflow) runs a fast browser subset on
 `pull_request`: `npm run test:perf:pr` — the `/login`, `/character` and
