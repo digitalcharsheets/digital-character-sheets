@@ -172,6 +172,15 @@ locally built `dcs-0.57.0-rc.5-win-x64-setup.exe` is 30 753 863 bytes
 listed in `SHA256SUMS` (`sha256sum -c` 6/6 OK); it is unsigned, which the
 builder logs.
 
+The rc.8 fix (2026-12-21, found by the manual Windows L2 after rc.7) removes
+`GetFullPathName` from the installer's `$INSTDIR` normalization — NSIS returns
+an empty string for a not-yet-existing folder, so a fresh install wrote to the
+drive root; it also deletes the hidden manifest explicitly before clean/
+uninstall loops and moves the uninstaller's working directory to `$TEMP`, so
+`app/` is removed completely while `data/` is kept. Unit counts are unchanged
+(874 files / 7 572 tests); the installer is rebuilt and checked by
+`smoke-installer` and the manual Windows L2 run.
+
 The rc.7 fix (2026-12-21) makes the per-user default folder resolve in
 `.onInit` after `SetShellVarContext current` (`InstallDir ""` +
 `InstallDirRegKey`, matching the official NSIS per-user example), so silent

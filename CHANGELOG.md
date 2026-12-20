@@ -28,6 +28,37 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.8] - 2026-12-21
+
+### Fixed
+
+- **Windows installer on a fresh install.** Removed `GetFullPathName` from the
+  `$INSTDIR` normalization: NSIS returns an empty string for a folder that does
+  not exist yet, so on a first install `$INSTDIR` became empty and the payload
+  was written to the drive root (\CHANGELOG.md → «Cannot open file for
+  writing»); silent installs copied nothing. Paths are now normalized with pure
+  string trimming. The `.onInit` default-folder resolution from rc.7 is kept
+  (`InstallDir ""` + `InstallDirRegKey` + `SetShellVarContext current`).
+- **Installer/uninstaller cleanup.** The hidden `.dcs-installed-files.txt`
+  manifest is deleted explicitly before the default-folder clean loop and in
+  the uninstaller (`FindFirst "$INSTDIR\*"` skips hidden files, so the empty
+  app folder could not be removed); the uninstaller also switches its working
+  directory to `$TEMP` before `RMDir`. Uninstall now removes the app folder,
+  shortcuts and HKCU entries and keeps `data/`.
+- rc.7 was a pre-release with this installer defect (no release assets); rc.8
+  supersedes it. Validated manually on Windows: RU wizard, default folder,
+  desktop ON / autostart OFF, Start Menu + LAN helper shortcuts, HKCU Apps &
+  Features entry, in-place update with data preserved, silent `/S` install and
+  `uninstall.exe /S`, LAN helper UAC only when chosen and firewall rule
+  added/removed.
+
+### Tests
+
+- Unit set **874 files** / **7 572 tests** (872 passed / 2 skipped; 7 569
+  passed / 3 skipped), `test:layout` 762, smoke 100/100; `smoke-installer` on
+  `windows-latest` validates silent install, shortcuts, uninstall entry,
+  update and uninstall with `data/` preserved.
+
 ## [0.57.0-rc.7] - 2026-12-21
 
 ### Fixed
