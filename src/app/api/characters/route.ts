@@ -63,10 +63,10 @@ export async function GET(request: Request) {
   const profile = await getStoredUser(uid);
   const order = profile?.characterOrder;
   // ETag — по дешёвой подписи (readdir+stat) и порядку, а не по телу:
-  // совпавший If-None-Match отдаёт 304 до чтения/parse/derive листов.
-  const signature = `${await getCharacterListSignature(uid)}:${JSON.stringify(
-    order ?? null,
-  )}`;
+  // совпавший If-None-Match отдаёт 304 до чтения/parse/derive листов. Ту же
+  // подпись получает кэш списка, чтобы не считать readdir+stat второй раз.
+  const listSignature = await getCharacterListSignature(uid);
+  const signature = `${listSignature}:${JSON.stringify(order ?? null)}`;
   const etag = entityTag(signature);
   if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
     return new NextResponse(null, {
@@ -76,8 +76,14 @@ export async function GET(request: Request) {
   }
 
   const data = summaryView
-    ? applyCharacterOrder(await getCharacterSummariesFromServer(uid), order)
-    : applyCharacterOrder(await getCharactersFromServer(uid), order);
+    ? applyCharacterOrder(
+        await getCharacterSummariesFromServer(uid, listSignature),
+        order,
+      )
+    : applyCharacterOrder(
+        await getCharactersFromServer(uid, listSignature),
+        order,
+      );
   return respondWithEntityTag(
     request,
     JSON.stringify(data),

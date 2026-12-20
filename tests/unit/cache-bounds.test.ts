@@ -16,7 +16,11 @@ import {
   saveCharacterToServer,
 } from '@/lib/characters';
 import { newUid } from '@/lib/ids';
-import { clearReadCache, readJsonThroughCache } from '@/lib/storage';
+import {
+  clearReadCache,
+  getCharactersDir,
+  readJsonThroughCache,
+} from '@/lib/storage';
 
 import { makeCharacter, removeDir, useTempDataDir } from '@tests/support';
 
@@ -99,5 +103,30 @@ describe('кэш списка листов', () => {
     const list = await getCharactersFromServer(uids[0]);
     expect(list).toHaveLength(1);
     expect(readdirSpy).toHaveBeenCalled();
+  });
+
+  it('видит правку файла на месте, не дожидаясь TTL', async () => {
+    const uid = newUid();
+    await saveCharacterToServer(
+      uid,
+      makeCharacter(pluginId, { id: 'in-place', name: 'Old Name' }),
+    );
+    const charsDir = getCharactersDir(uid);
+    const file = path.join(charsDir, 'in-place.json');
+    expect((await getCharactersFromServer(uid))[0]?.name).toBe('Old Name');
+    const dirMtimeBefore = (await fsp.stat(charsDir)).mtimeMs;
+
+    // Запись на месте (без rename): mtime каталога не меняется, размер тот
+    // же, сдвигаем только mtime файла. Старая подпись каталога этого не
+    // видела и отдавала список из кэша до истечения TTL.
+    const raw = await fsp.readFile(file, 'utf8');
+    const next = raw.replace('Old Name', 'New Name');
+    expect(next).not.toBe(raw);
+    await fsp.writeFile(file, next, 'utf8');
+    const future = new Date(Date.now() + 5_000);
+    await fsp.utimes(file, future, future);
+    expect((await fsp.stat(charsDir)).mtimeMs).toBe(dirMtimeBefore);
+
+    expect((await getCharactersFromServer(uid))[0]?.name).toBe('New Name');
   });
 });

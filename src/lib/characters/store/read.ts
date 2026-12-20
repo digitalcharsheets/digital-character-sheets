@@ -20,10 +20,11 @@ import type { CharacterSummary } from '../shared';
 import { fileExists } from './internal';
 
 /**
- * Кэш списка листов на каталог. Подпись — inode+mtime каталога: атомарная
- * запись заменяет файл через rename и меняет mtime каталога, поэтому список
- * перечитывается после любой записи. Дополнительно инвалидируем явно из
- * save/update/delete, не полагаясь на гранулярность mtime.
+ * Кэш списка листов на каталог. Подпись — readdir плюс `(имя, размер, mtime)`
+ * каждого файла: правка существующего листа на месте (EXDEV-fallback или
+ * внешний редактор) не меняет mtime каталога, а подпись файла меняет.
+ * Дополнительно инвалидируем явно из save/update/delete, не полагаясь на
+ * гранулярность mtime.
  */
 interface CharacterListEntry {
   character: Character;
@@ -92,23 +93,59 @@ export async function readCharacterFile(
   return null;
 }
 
+/** JSON-файлы листов в каталоге; порядок readdir не гарантирован. */
+async function characterListFiles(charsDir: string): Promise<string[]> {
+  return (await fs.readdir(charsDir)).filter((file) => file.endsWith('.json'));
+}
+
+/**
+ * Дешёвая подпись списка: имена файлов и `(size, mtime)` каждого. Это тот же
+ * набор данных, что читает ETag, поэтому кэш списка и HTTP-валидатор видят
+ * правку одного и того же файла одинаково — включая запись на месте без
+ * rename, которая не трогает mtime каталога.
+ */
+async function characterListSignature(
+  charsDir: string,
+  files: readonly string[],
+): Promise<string> {
+  const parts = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const stat = await fs.stat(path.join(charsDir, file));
+        return `${file}:${stat.size}:${Math.floor(stat.mtimeMs)}`;
+      } catch {
+        return `${file}:missing`;
+      }
+    }),
+  );
+  return parts.sort().join('|');
+}
+
 // ЧТЕНИЕ: все листы пользователя; битый файл пропускается, а не роняет список.
 // Каталог здесь не создаётся: у нового аккаунта листов ещё нет.
 export async function loadCharacterList(
   userId: string,
+  precomputedSignature?: string,
 ): Promise<CharacterListEntry[]> {
   const charsDir = getCharactersDir(userId);
 
-  let dirStat;
+  let files: string[];
   try {
-    dirStat = await fs.stat(charsDir);
+    files = await characterListFiles(charsDir);
   } catch (error) {
+    // ENOENT — обычное состояние нового аккаунта, а не ошибка: каталог
+    // появляется с первым листом (чтение его не создаёт).
     if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
       logFailure('character.list.failed', error, { userId });
     }
     return [];
   }
-  const signature = `${dirStat.ino}:${dirStat.mtimeMs}`;
+
+  // Подпись считается до чтения: если файл изменится между подписью и
+  // разбором, запись ляжет под старую подпись и следующее чтение её
+  // перечитает. Обратный порядок закэшировал бы старые данные как свежие.
+  const signature =
+    precomputedSignature ?? (await characterListSignature(charsDir, files));
   const cachedList = characterListCache.get(charsDir);
   if (cachedList && cachedList.signature === signature) {
     if (Date.now() - cachedList.storedAt <= CHARACTER_LIST_CACHE_TTL_MS) {
@@ -118,20 +155,6 @@ export async function loadCharacterList(
       return cachedList.entries;
     }
     characterListCache.delete(charsDir);
-  }
-
-  let files: string[];
-  try {
-    files = (await fs.readdir(charsDir)).filter((file) =>
-      file.endsWith('.json'),
-    );
-  } catch (error) {
-    // ENOENT — обычное состояние нового аккаунта, а не ошибка: каталог
-    // появляется с первым листом (чтение его не создаёт).
-    if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
-      logFailure('character.list.failed', error, { userId });
-    }
-    return [];
   }
 
   const loaded = await Promise.all(
@@ -172,10 +195,17 @@ export async function loadCharacterList(
   return entries;
 }
 
+/**
+ * Все листы пользователя. `listSignature` — уже посчитанная подпись для
+ * HTTP-валидатора: роут отдаёт её, чтобы не делать readdir+stat дважды.
+ */
 export async function getCharactersFromServer(
   userId: string,
+  listSignature?: string,
 ): Promise<Character[]> {
-  return (await loadCharacterList(userId)).map((entry) => entry.character);
+  return (await loadCharacterList(userId, listSignature)).map(
+    (entry) => entry.character,
+  );
 }
 
 /** Наблюдаемость кэша списков листов (health/verbose, этап 6). */
@@ -193,6 +223,7 @@ export function characterListCacheStats(): {
  * Дешёвая подпись списка листов для ETag: readdir + stat, без чтения и
  * разбора файлов. Меняется при создании/удалении/правке листа, поэтому
  * `If-None-Match` можно проверить до полного `parse+derive` (этап 6).
+ * Та же подпись валидирует кэш списка, так что 304 и кэш не расходятся.
  */
 export async function getCharacterListSignature(
   userId: string,
@@ -200,37 +231,28 @@ export async function getCharacterListSignature(
   const charsDir = getCharactersDir(userId);
   let files: string[];
   try {
-    files = (await fs.readdir(charsDir)).filter((file) =>
-      file.endsWith('.json'),
-    );
+    files = await characterListFiles(charsDir);
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return 'empty';
     throw error;
   }
-  const parts = await Promise.all(
-    files.map(async (file) => {
-      try {
-        const stat = await fs.stat(path.join(charsDir, file));
-        return `${file}:${stat.size}:${Math.floor(stat.mtimeMs)}`;
-      } catch {
-        return `${file}:missing`;
-      }
-    }),
-  );
-  return parts.sort().join('|');
+  return characterListSignature(charsDir, files);
 }
 
 /** Карточки для `?view=summary`: без полного листа, с mtime файла. */
 export async function getCharacterSummariesFromServer(
   userId: string,
+  listSignature?: string,
 ): Promise<CharacterSummary[]> {
-  return (await loadCharacterList(userId)).map(({ character, updatedAt }) => ({
-    id: character.id,
-    name: character.name,
-    systemId:
-      typeof character.systemId === 'string' ? character.systemId : null,
-    updatedAt,
-  }));
+  return (await loadCharacterList(userId, listSignature)).map(
+    ({ character, updatedAt }) => ({
+      id: character.id,
+      name: character.name,
+      systemId:
+        typeof character.systemId === 'string' ? character.systemId : null,
+      updatedAt,
+    }),
+  );
 }
 
 /**

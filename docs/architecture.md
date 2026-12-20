@@ -356,6 +356,14 @@ Bounds are explicit: the parsed-JSON cache keeps at most **512** entries with a
 TTL. `/api/health` exposes only their sizes (`cache.read.entries`,
 `cache.lists.entries`) plus the maxima — no paths or keys.
 
+The list cache validates itself with the same cheap signature the list `ETag`
+uses: a `readdir` plus `(name, size, mtimeMs)` for every sheet file, not the
+directory's inode/mtime. An in-place edit (the `EXDEV` fallback or an external
+editor) does not change the directory mtime, but it does change the file's
+signature, so the list is re-read on the next request instead of waiting for
+the TTL. A request with a matching `If-None-Match` compares the signature and
+answers `304` before any sheet is read, parsed or derived.
+
 The cache assumes **one Node process per data directory**. Write-through
 invalidation only knows this process's writes; a second process could still
 serve its own copy between edits. Session revocation and account blocking stay
