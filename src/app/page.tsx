@@ -91,6 +91,9 @@ export default function DashboardPage() {
     }),
   );
   const orderedIds = characters.map((character) => character.id);
+  // Дашборд рисует карточки-сводки: подпись `CardSummary` уже с сервера,
+  // а экспорт с карточки лениво догружает полный лист.
+  const summaryMode = true;
 
   // Акцент редакции: один `<style>` на страницу, только для видимых редакций,
   // у которых админ не включил «стили ядра» и игрок не отказался от
@@ -337,6 +340,7 @@ export default function DashboardPage() {
                             <SortableCharacterCard
                               key={character.id}
                               character={character}
+                              summaryMode={summaryMode}
                               accent={Boolean(
                                 themeFlags &&
                                 gameThemeEnabled &&

@@ -8,6 +8,7 @@ import {
   setCharacterRevision,
 } from '@/lib/character-revision';
 import { normalizeCharacterRecord } from '@/lib/character-version';
+import type { Language } from '@/lib/language';
 import { logFailure } from '@/lib/log';
 import {
   getCharactersDir,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/storage';
 import { Character } from '@/lib/types';
 
+import { buildCharacterCardSummaries } from '../card-summary-server';
 import type { CharacterSummary } from '../shared';
 import { invalidateCharacterCount } from './count';
 import { fileExists } from './internal';
@@ -45,10 +47,48 @@ const characterListCache = new Map<
   { signature: string; entries: CharacterListEntry[]; storedAt: number }
 >();
 
+/**
+ * Кэш карточек для `?view=summary`: ключ — каталог листов плюс язык (подпись
+ * `CardSummary` локализована). Подпись файлов та же, что у списка и ETag;
+ * явная инвалидация — из `invalidateCharacterList`.
+ */
+const CHARACTER_SUMMARY_CACHE_MAX = 64;
+const CHARACTER_SUMMARY_CACHE_TTL_MS = 60_000;
+
+const characterSummaryCache = new Map<
+  string,
+  {
+    signature: string;
+    summaries: CharacterSummary[];
+    storedAt: number;
+  }
+>();
+
+function summaryCacheKey(charsDir: string, language: Language): string {
+  return `${charsDir}\u0000${language}`;
+}
+
+function rememberSummary(
+  key: string,
+  entry: { signature: string; summaries: CharacterSummary[]; storedAt: number },
+): void {
+  characterSummaryCache.delete(key);
+  characterSummaryCache.set(key, entry);
+  while (characterSummaryCache.size > CHARACTER_SUMMARY_CACHE_MAX) {
+    const oldest = characterSummaryCache.keys().next().value;
+    if (oldest === undefined) break;
+    characterSummaryCache.delete(oldest);
+  }
+}
+
 export function invalidateCharacterList(userId: string): void {
   const charsDir = getCharactersDir(userId);
   characterListCache.delete(charsDir);
   invalidateCharacterCount(charsDir);
+  const prefix = `${charsDir}\u0000`;
+  for (const key of [...characterSummaryCache.keys()]) {
+    if (key.startsWith(prefix)) characterSummaryCache.delete(key);
+  }
 }
 
 export async function readCharacterFile(
@@ -222,40 +262,171 @@ export function characterListCacheStats(): {
   };
 }
 
+export interface CharacterListSnapshot {
+  /** JSON-файлы листов на момент подписи (порядок readdir не гарантирован). */
+  files: string[];
+  /** Подпись для ETag и кэшей: readdir + `(имя, размер, mtime)` файлов. */
+  signature: string;
+}
+
 /**
- * Дешёвая подпись списка листов для ETag: readdir + stat, без чтения и
- * разбора файлов. Меняется при создании/удалении/правке листа, поэтому
- * `If-None-Match` можно проверить до полного `parse+derive` (этап 6).
- * Та же подпись валидирует кэш списка, так что 304 и кэш не расходятся.
+ * Дешёвый снимок списка: readdir + stat, без чтения и разбора файлов.
+ * Роут берёт его один раз на запрос: по подписи отвечает 304, а `files`
+ * передаёт summary-пути, чтобы не делать readdir второй раз.
  */
-export async function getCharacterListSignature(
+export async function getCharacterListSnapshot(
   userId: string,
-): Promise<string> {
+): Promise<CharacterListSnapshot> {
   const charsDir = getCharactersDir(userId);
   let files: string[];
   try {
     files = await characterListFiles(charsDir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return 'empty';
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      return { files: [], signature: 'empty' };
+    }
     throw error;
   }
-  return characterListSignature(charsDir, files);
+  return { files, signature: await characterListSignature(charsDir, files) };
 }
 
-/** Карточки для `?view=summary`: без полного листа, с mtime файла. */
+interface RawSummaryEntry {
+  summary: CharacterSummary;
+  raw: Record<string, unknown>;
+}
+
+/**
+ * Сырая запись для карточки: разбираем JSON, но не нормализуем и не лечим
+ * производные — дашборду нужны только подпись, имя, система и mtime. Битый
+ * файл, как и в полном списке, уходит в карантин и не попадает в карточки.
+ */
+async function readRawSummaryEntry(
+  userId: string,
+  filePath: string,
+  characterId: string,
+): Promise<RawSummaryEntry | null> {
+  let rawText: string;
+  try {
+    rawText = await fs.readFile(filePath, 'utf8');
+  } catch {
+    // Файл исчез между readdir и чтением — как и в полном списке, пропускаем.
+    return null;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (error) {
+    logFailure('character.read.corrupted', error, { characterId });
+    await quarantineBrokenCharacter(
+      userId,
+      characterId,
+      filePath,
+      'файл не разобрался как JSON-лист',
+    );
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const error = new Error('character file is not a JSON object');
+    logFailure('character.read.corrupted', error, { characterId });
+    await quarantineBrokenCharacter(
+      userId,
+      characterId,
+      filePath,
+      'файл листа не является JSON-объектом',
+    );
+    return null;
+  }
+  const raw = parsed as Record<string, unknown>;
+
+  let updatedAt: string | null = null;
+  try {
+    updatedAt = (await fs.stat(filePath)).mtime.toISOString();
+  } catch {
+    /* файл удалили между чтением и stat */
+  }
+
+  return {
+    summary: {
+      id:
+        typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : characterId,
+      name: typeof raw.name === 'string' ? raw.name : '',
+      systemId: typeof raw.systemId === 'string' ? raw.systemId : null,
+      updatedAt,
+    },
+    raw,
+  };
+}
+
+/**
+ * Карточки для `?view=summary`: id/имя/система/mtime плюс готовая подпись
+ * `CardSummary`, посчитанная слотом плагина по сырому листу (без
+ * `normalizeCharacterRecord` и `healCharacterDerive`). Повторный запрос с той
+ * же подписью и языком не читает файлы; смена языка меняет ключ кэша, а
+ * ETag в роуте учитывает язык.
+ */
 export async function getCharacterSummariesFromServer(
   userId: string,
-  listSignature?: string,
+  listSignature: string | undefined,
+  language: Language,
+  files?: readonly string[],
 ): Promise<CharacterSummary[]> {
-  return (await loadCharacterList(userId, listSignature)).map(
-    ({ character, updatedAt }) => ({
-      id: character.id,
-      name: character.name,
-      systemId:
-        typeof character.systemId === 'string' ? character.systemId : null,
-      updatedAt,
-    }),
+  const charsDir = getCharactersDir(userId);
+  let fileNames: readonly string[];
+  if (files) {
+    fileNames = files;
+  } else {
+    try {
+      fileNames = await characterListFiles(charsDir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return [];
+      throw error;
+    }
+  }
+  const signature =
+    listSignature ?? (await characterListSignature(charsDir, fileNames));
+  const cacheKey = summaryCacheKey(charsDir, language);
+  const cached = characterSummaryCache.get(cacheKey);
+  if (
+    cached &&
+    cached.signature === signature &&
+    Date.now() - cached.storedAt <= CHARACTER_SUMMARY_CACHE_TTL_MS
+  ) {
+    rememberSummary(cacheKey, cached);
+    return cached.summaries;
+  }
+
+  const entries = (
+    await Promise.all(
+      fileNames.map((file) =>
+        readRawSummaryEntry(
+          userId,
+          path.join(charsDir, file),
+          file.slice(0, -5),
+        ),
+      ),
+    )
+  )
+    .filter((entry): entry is RawSummaryEntry => entry !== null)
+    // Тот же порядок по умолчанию, что у полного списка: свежие сверху.
+    .sort((a, b) =>
+      (b.summary.updatedAt ?? '').localeCompare(a.summary.updatedAt ?? ''),
+    );
+
+  const cardSummaries = await buildCharacterCardSummaries(
+    entries.map((entry) => entry.raw as unknown as Character),
+    language,
   );
+  const summaries = entries.map((entry, index) => ({
+    ...entry.summary,
+    cardSummary: cardSummaries[index] ?? null,
+  }));
+  rememberSummary(cacheKey, {
+    signature,
+    summaries,
+    storedAt: Date.now(),
+  });
+  return summaries;
 }
 
 /**

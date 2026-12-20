@@ -149,7 +149,7 @@ Accounts already over a limit keep read/save-without-growth access.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/characters` | cookie | List the current user's sheets; `?view=summary` returns cards (`id`, `name`, `systemId`, `updatedAt`). Without the parameter each sheet carries the server-owned `rev`. The order follows `PUT /api/characters/order`, otherwise the most recently modified sheet comes first. |
+| `GET` | `/api/characters` | cookie | List the current user's sheets; `?view=summary` returns cards (`id`, `name`, `systemId`, `updatedAt`, and a localized `cardSummary` from the plugin `CardSummary` slot) without the sheet body. Without the parameter each sheet carries the server-owned `rev`. The order follows `PUT /api/characters/order`, otherwise the most recently modified sheet comes first. Summary `ETag` includes the request language (`dcs_language` cookie, then `Accept-Language`) and the response carries `Vary: Cookie, Accept-Language`. |
 | `POST` | `/api/characters` | cookie | Create a sheet; the server assigns `id`/`userId`, fills missing fields from the edition defaults and validates the payload by the edition schema. |
 | `PUT` | `/api/characters/order` | cookie | Save the dashboard order: `{ "order": ["id", …] }` (≤500). Unknown ids are ignored, omitted sheets go last; stored in `user.json#characterOrder`. |
 | `GET` | `/api/characters/{id}` | cookie | One stored sheet, including `rev` (a sheet written by the current version always carries it; a file without `rev` reads as `0`). `ETag` hashes the body without `rev`; a matching `If-None-Match` answers `304`. `Cache-Control: private, no-cache`. |
@@ -187,7 +187,11 @@ Account deletion keeps a shadow copy under
 `If-None-Match` answers `304` without a body, so the dashboard does not
 re-download an unchanged list and the sheet page does not re-download an
 unchanged sheet. The full response is the default; `?view=summary` is additive
-and returns one card per sheet, without the sheet body. HTML and `/share/*` keep
+and returns one card per sheet, without the sheet body: `cardSummary` is built
+by the plugin slot from the raw sheet (no normalize/heal) and depends on the
+request language, so the language is part of the summary `ETag` and the
+response carries `Vary: Cookie, Accept-Language`; a different language gets a
+new `200`, not a `304` with the old subtitle. HTML and `/share/*` keep
 `no-store`, and the sub-paths of a sheet (`/history`, `/share`, `/archive`,
 `/restore`) stay `no-store` too.
 

@@ -1,13 +1,21 @@
 // src/context/character-context.tsx
 'use client';
 
-import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 
 import { SheetSaveRegistryProvider } from '@/components/sheets/sheet-save-registry';
 import { useSheetView } from '@/hooks/use-sheet-view';
 import { useToast } from '@/hooks/use-toast';
 import { characterDeleteFailure } from '@/lib/character-delete-error';
+import type { CharacterListMode } from '@/lib/characters/shared';
 import type { CharacterChannelMessage } from '@/lib/freshness-channel';
 import { logConsole } from '@/lib/log';
 import {
@@ -31,6 +39,7 @@ import { CharacterContext, type CompanionEngine } from './characters/context';
 import {
   readSession,
   removeSession,
+  type LoadedCharactersMode,
   type RemotePending,
 } from './characters/internal';
 import { useCharacterBootstrap } from './characters/use-character-bootstrap';
@@ -53,7 +62,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, isUserLoading, lastAuthKind, logout } = useLocalAuth();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const {
     isSmallScreen,
     isTabletScreen,
@@ -66,6 +75,20 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DraftCharacter | null>(null);
+  /**
+   * ─── LANDMARK: DASHBOARD SUMMARY MODE ─────────────────────────────────────
+   * На дашборде список грузится лёгкими карточками (`?view=summary` с готовой
+   * подписью `CardSummary`), а на листе/в массовом редакторе — полными
+   * листами. Режим определяется маршрутом; пока он переключается, наружу
+   * отдаётся пустой список и `isLoaded: false`, чтобы лист не открылся
+   * обрывком, а карточки не рисовались из чужого режима.
+   */
+  const [loadedListMode, setLoadedListMode] =
+    useState<LoadedCharactersMode>(null);
+  const loadedListModeRef = useRef<LoadedCharactersMode>(null);
+  useEffect(() => {
+    loadedListModeRef.current = loadedListMode;
+  }, [loadedListMode]);
 
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [hideNotes, setHideNotes] = useState(false);
@@ -122,6 +145,31 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     hasUnsavedChangesRef.current = hasUnsavedChanges;
   }, [hasUnsavedChanges]);
+
+  const listMode: CharacterListMode = useMemo(() => {
+    if (pathname === '/') return 'summary';
+    if (pathname.startsWith('/character/') || pathname === '/stats-editor') {
+      return 'full';
+    }
+    // Остальные страницы список листов не рисуют: не перезагружаем его без
+    // нужды, сохраняя уже загруженный режим (по умолчанию — лёгкие карточки).
+    return loadedListMode === 'full' ? 'full' : 'summary';
+  }, [pathname, loadedListMode]);
+  const charactersMode: CharacterListMode | null =
+    loadedListMode === 'summary' || loadedListMode === 'full'
+      ? loadedListMode
+      : null;
+  const ready =
+    isLoaded &&
+    (user ? loadedListMode === listMode : loadedListMode === 'guest');
+  const visibleCharacters = useMemo(
+    () =>
+      loadedListMode === 'guest' ||
+      (user !== null && loadedListMode === listMode)
+        ? characters
+        : [],
+    [characters, loadedListMode, listMode, user],
+  );
 
   // Единая точка изменения списка: ref обновляется синхронно, поэтому
   // следующие вызовы в том же тике видят актуальные данные.
@@ -241,6 +289,8 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     characterEtagsRef,
     remotePendingRef,
     lastCharactersLoadRef,
+    listMode,
+    setLoadedMode: setLoadedListMode,
   });
 
   const { refreshCharacters, refreshCharacter } = useCharacterFreshness({
@@ -258,7 +308,29 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
     listEtagRef,
     characterEtagsRef,
     lastCharactersLoadRef,
+    listMode,
+    ready,
   });
+
+  /**
+   * Смена языка при уже загруженном summary-списке: подпись карточки
+   * локализована на сервере, поэтому её нужно перечитать (ETag учитывает
+   * язык и вернёт 200, а не 304). Полный список от языка не зависит.
+   */
+  const summaryLanguageRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || charactersMode !== 'summary') {
+      summaryLanguageRef.current = null;
+      return;
+    }
+    if (summaryLanguageRef.current === null) {
+      summaryLanguageRef.current = language;
+      return;
+    }
+    if (summaryLanguageRef.current === language) return;
+    summaryLanguageRef.current = language;
+    void refreshCharacters('language');
+  }, [language, user, charactersMode, refreshCharacters]);
 
   const quotaToast = useCallback(
     async (res: Response): Promise<boolean> => {
@@ -580,15 +652,15 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   const getCharacter = useCallback(
     (id: string) => {
       if (id.startsWith('companion-')) {
-        for (const char of characters) {
+        for (const char of visibleCharacters) {
           const embedded = companionEngineRef.current?.findEmbedded?.(char, id);
           if (embedded) return { ...char, ...embedded } as any;
         }
         return undefined;
       }
-      return characters.find((c) => c.id === id);
+      return visibleCharacters.find((c) => c.id === id);
     },
-    [characters],
+    [visibleCharacters],
   );
 
   const applyRestoredPatches = useCallback(() => {
@@ -627,7 +699,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   }, [user?.uid]);
 
   const value = {
-    characters,
+    characters: visibleCharacters,
     reorderCharacters,
     getCharacter,
     registerCompanionEngine,

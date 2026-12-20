@@ -14,6 +14,8 @@ export type RefreshReason =
   | 'cross-tab'
   | 'retry'
   | 'poll'
+  // Смена языка: summary-подпись карточки локализована на сервере.
+  | 'language'
   // Импорт создаёт листы на сервере мимо контекста: без перечитывания новый
   // id не найдётся в кэше, и страница ответит «Character not found».
   | 'import';
@@ -44,6 +46,11 @@ export interface CompanionEngine {
 }
 
 export interface CharacterContextType {
+  /**
+   * Загруженный список: на дашборде карточки-сводки (лёгкие записи с готовой
+   * подписью `CardSummary`), на страницах листа и в массовом редакторе —
+   * полные листы. Пока режим переключается, список пуст, а `isLoaded` false.
+   */
   characters: Character[];
   getCharacter: (id: string) => Character | undefined;
   /**

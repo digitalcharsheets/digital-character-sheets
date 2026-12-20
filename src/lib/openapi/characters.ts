@@ -16,7 +16,7 @@ export const charactersPaths = {
       operationId: 'listCharacters',
       summary: 'List own character sheets',
       description:
-        'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`); without it the full sheets are returned, including the server-owned `rev` (`0` for a file without the field). The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body.',
+        'With `view=summary` returns only card fields (`id`, `name`, `systemId`, `updatedAt`, `cardSummary`); without it the full sheets are returned, including the server-owned `rev` (`0` for a file without the field). The list follows the order saved by `PUT /api/characters/order`; with no saved order, the most recently modified sheet comes first. The response carries an `ETag` and `Cache-Control: private, no-cache`: a repeated GET with a matching `If-None-Match` answers `304` without a body. The summary `cardSummary` subtitle is localized from the request language (`dcs_language` cookie or `Accept-Language`), so for `view=summary` the language is part of the `ETag` and the response carries `Vary: Cookie, Accept-Language`.',
       parameters: [
         {
           name: 'view',
@@ -685,7 +685,7 @@ export const charactersSchemas = {
         type: 'object',
         nullable: true,
         description:
-          'Localized card subtitle built by the plugin `CardSummary` slot; present in the archive/trash lists of `GET /api/characters/archive` so the card matches the dashboard.',
+          'Localized card subtitle built by the plugin `CardSummary` slot; present in `GET /api/characters?view=summary` and in the archive/trash lists of `GET /api/characters/archive` so the card matches the dashboard without loading the full sheet.',
         required: ['text'],
         properties: {
           text: { type: 'string' },

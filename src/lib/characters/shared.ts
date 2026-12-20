@@ -12,12 +12,26 @@ export interface CharacterSummary {
   name: string;
   systemId: string | null;
   updatedAt: string | null;
+  /**
+   * Локализованная подпись карточки из слота плагина `CardSummary`. Есть в
+   * `?view=summary` (дашборд), архиве и корзине — карточка рисует её без
+   * загрузки полного листа. `null` — слота/плагина нет или подпись не
+   * сложилась.
+   */
+  cardSummary?: CharacterCardSummary | null;
 }
 
 /**
+ * Режим списка листов в `CharacterProvider`: `summary` — карточки дашборда
+ * (лёгкие записи с готовой подписью), `full` — полные листы для страниц
+ * листа и массового редактора.
+ */
+export type CharacterListMode = 'summary' | 'full';
+
+/**
  * Локализованная подпись карточки из слота плагина `CardSummary`. Список
- * архива/корзины отдаёт её готовой, чтобы карточка выглядела как на главной:
- * ядро не знает полей листа конкретной игры.
+ * архива/корзины и `?view=summary` отдают её готовой, чтобы карточка
+ * выглядела как на главной: ядро не знает полей листа конкретной игры.
  */
 export interface CharacterCardSummary {
   text: string;
@@ -31,13 +45,11 @@ export interface WriteToken {
 
 export interface ArchivedCharacterSummary extends CharacterSummary {
   archivedAt: string;
-  cardSummary?: CharacterCardSummary | null;
 }
 
 export interface TrashedCharacterSummary extends CharacterSummary {
   deletedAt: string;
   expiresAt: string;
-  cardSummary?: CharacterCardSummary | null;
 }
 
 export * from '@/lib/history-types';

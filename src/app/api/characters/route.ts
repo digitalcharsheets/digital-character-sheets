@@ -9,7 +9,7 @@ import {
 import { jsonError, unauthorized } from '@/lib/api/respond';
 import {
   applyCharacterOrder,
-  getCharacterListSignature,
+  getCharacterListSnapshot,
   getCharactersFromServer,
   getCharacterSummariesFromServer,
   newCharacterId,
@@ -18,6 +18,7 @@ import {
   saveCharacterToServer,
 } from '@/lib/characters';
 import { getStoredUser } from '@/lib/identity';
+import { resolveRequestLanguage } from '@/lib/language';
 import {
   requireModuleAccess,
   resolveRequestedSystemId,
@@ -42,11 +43,14 @@ import { Character } from '@/lib/types';
 /**
  * Список листов текущего пользователя; uid — только из сессии.
  *
- * `?view=summary` — аддитивный режим для карточек: только id/name/systemId/
- * updatedAt, без полного листа. Без параметра ответ прежний.
+ * `?view=summary` — аддитивный режим для карточек: id/name/systemId/updatedAt
+ * и локализованная подпись `CardSummary` от плагина, без полного листа. Подпись
+ * зависит от языка запроса (`dcs_language`/`Accept-Language`), поэтому язык
+ * входит в ETag, а ответ помечается `Vary: Cookie, Accept-Language` — иначе
+ * RU/EN-подпись залипла бы на 304. Без параметра ответ прежний (полные листы).
  *
- * ETag считается по тем же байтам, что уходят клиенту, поэтому повторный GET
- * с `If-None-Match` получает 304 и не скачивает список. `private, no-cache`
+ * ETag считается по подписи файлов и порядку, поэтому повторный GET с
+ * `If-None-Match` получает 304 до чтения/parse листов. `private, no-cache`
  * разрешает браузеру хранить копию, но требует ревалидации; HTML и /share
  * остаются `no-store` (LANDMARK: HTML_MUST_REVALIDATE).
  */
@@ -58,6 +62,12 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const summaryView = searchParams.get('view') === 'summary';
+  // Язык нужен только summary-подписи; полный список от языка не зависит и
+  // остаётся прежним контрактом.
+  const language = resolveRequestLanguage(
+    request.headers.get('cookie'),
+    request.headers.get('accept-language'),
+  );
   // Порядок карточек — из профиля: неизвестные id игнорируются, новые листы
   // идут после заданных. Для `?view=summary` действует то же правило.
   const profile = await getStoredUser(uid);
@@ -65,31 +75,46 @@ export async function GET(request: Request) {
   // ETag — по дешёвой подписи (readdir+stat) и порядку, а не по телу:
   // совпавший If-None-Match отдаёт 304 до чтения/parse/derive листов. Ту же
   // подпись получает кэш списка, чтобы не считать readdir+stat второй раз.
-  const listSignature = await getCharacterListSignature(uid);
-  const signature = `${listSignature}:${JSON.stringify(order ?? null)}`;
+  // Summary-ответ локализован, поэтому язык входит в подпись: смена языка
+  // обязана дать новый ETag и 200, а не 304 со старой подписью.
+  const snapshot = await getCharacterListSnapshot(uid);
+  const baseSignature = `${snapshot.signature}:${JSON.stringify(order ?? null)}`;
+  const signature = summaryView
+    ? `${baseSignature}:summary:${language}`
+    : baseSignature;
   const etag = entityTag(signature);
+  const vary = summaryView ? 'Cookie, Accept-Language' : null;
+  const headers = {
+    'Cache-Control': 'private, no-cache',
+    ETag: etag,
+    ...(vary ? { Vary: vary } : {}),
+  };
   if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
-    return new NextResponse(null, {
-      status: 304,
-      headers: { 'Cache-Control': 'private, no-cache', ETag: etag },
-    });
+    return new NextResponse(null, { status: 304, headers });
   }
 
   const data = summaryView
     ? applyCharacterOrder(
-        await getCharacterSummariesFromServer(uid, listSignature),
+        await getCharacterSummariesFromServer(
+          uid,
+          snapshot.signature,
+          language,
+          snapshot.files,
+        ),
         order,
       )
     : applyCharacterOrder(
-        await getCharactersFromServer(uid, listSignature),
+        await getCharactersFromServer(uid, snapshot.signature),
         order,
       );
-  return respondWithEntityTag(
+  const response = respondWithEntityTag(
     request,
     JSON.stringify(data),
     etag,
     'private, no-cache',
   );
+  if (vary) response.headers.set('Vary', vary);
+  return response;
 }
 
 // Создание листа: владелец — из сессии, доступ к редакции — по роли.

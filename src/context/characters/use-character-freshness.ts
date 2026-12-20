@@ -8,6 +8,7 @@ import {
   mergeServerCharacters,
   shouldApplyServerCharacter,
 } from '@/lib/character-freshness';
+import type { CharacterListMode } from '@/lib/characters/shared';
 import {
   CHARACTERS_CHANNEL,
   parseCharacterChannelMessage,
@@ -20,6 +21,7 @@ import type { Character } from '@/lib/types';
 
 import type { RefreshReason, RefreshResult } from './context';
 import {
+  characterListUrl,
   CHARACTERS_LOAD_TIMEOUT_MS,
   createFetchTimeout,
   type ApplyCharacters,
@@ -41,6 +43,10 @@ interface CharacterFreshnessDeps {
   listEtagRef: RefObject<string | null>;
   characterEtagsRef: RefObject<Map<string, string>>;
   lastCharactersLoadRef: RefObject<number>;
+  /** Какой список нужен текущему маршруту: карточки или полные листы. */
+  listMode: CharacterListMode;
+  /** Список текущего режима уже загружен: до этого свежесть не трогает сеть. */
+  ready: boolean;
 }
 
 export function useCharacterFreshness({
@@ -58,7 +64,15 @@ export function useCharacterFreshness({
   listEtagRef,
   characterEtagsRef,
   lastCharactersLoadRef,
+  listMode,
+  ready,
 }: CharacterFreshnessDeps) {
+  // Режим на момент старта запроса: ответ, пришедший после переключения
+  // «карточки ↔ полные листы», не должен лечь в чужое состояние.
+  const listModeRef = useRef(listMode);
+  useEffect(() => {
+    listModeRef.current = listMode;
+  }, [listMode]);
   /**
    * LANDMARK: CHARACTERS_REFRESH_STATE
    * Не идёт ли запрос списка сейчас. Нужно, чтобы «освежение» на дашборде
@@ -96,7 +110,7 @@ export function useCharacterFreshness({
    */
   const refreshCharacters = useCallback(
     async (reason: RefreshReason = 'focus'): Promise<RefreshResult> => {
-      if (!userRef.current) return 'skipped';
+      if (!userRef.current || !ready) return 'skipped';
       // Чужое обновление при грязной форме или непустой очереди не применяем
       // и не показываем баннер: оно применится одно, после сохранения.
       if (hasUnsavedChangesRef.current || saveQueueRef.current?.hasPending()) {
@@ -109,7 +123,9 @@ export function useCharacterFreshness({
       if (refreshInFlightRef.current) return 'skipped';
       // Повторный GET в пределах 300 мс после загрузки не нужен; возврат на
       // дашборд и явный retry передают причину, которая это окно обходит.
-      const bypassDedupe = reason === 'dashboard' || reason === 'retry';
+      const modeAtStart = listModeRef.current;
+      const bypassDedupe =
+        reason === 'dashboard' || reason === 'retry' || reason === 'language';
       if (!bypassDedupe && Date.now() - lastCharactersLoadRef.current < 300) {
         return 'skipped';
       }
@@ -117,7 +133,7 @@ export function useCharacterFreshness({
       refreshInFlightRef.current = true;
       const timeout = createFetchTimeout(CHARACTERS_LOAD_TIMEOUT_MS);
       try {
-        const res = await fetch('/api/characters', {
+        const res = await fetch(characterListUrl(modeAtStart), {
           cache: 'no-store',
           headers: ifNoneMatchHeaders(listEtagRef.current),
           signal: timeout.signal,
@@ -135,6 +151,8 @@ export function useCharacterFreshness({
         }
         const data = (await res.json()) as Character[];
         if (!Array.isArray(data)) return 'error';
+        // Пока шёл запрос, маршрут сменил режим — ответ уже не в тот список.
+        if (listModeRef.current !== modeAtStart) return 'skipped';
         listEtagRef.current = res.headers.get('etag');
         // Запоздавший GET не должен откатить уже показанную версию листа.
         applyCharacters((prev) => mergeServerCharacters(data, prev));
@@ -164,6 +182,7 @@ export function useCharacterFreshness({
       hasUnsavedChangesRef,
       lastCharactersLoadRef,
       listEtagRef,
+      ready,
       remotePendingRef,
       saveQueueRef,
       setLoadError,
@@ -186,7 +205,7 @@ export function useCharacterFreshness({
       id: string,
       reason: RefreshReason = 'focus',
     ): Promise<RefreshResult> => {
-      if (!userRef.current) return 'skipped';
+      if (!userRef.current || !ready || listMode !== 'full') return 'skipped';
       if (hasUnsavedChangesRef.current || saveQueueRef.current?.hasPending()) {
         remotePendingRef.current = { kind: 'character', id };
         void saveQueueRef.current
@@ -223,6 +242,8 @@ export function useCharacterFreshness({
         if (res.status === 401) return 'unauthorized';
         if (!res.ok) return 'error';
         const incoming = (await res.json()) as Character;
+        // Пока шёл GET, ушли с листа/сменили режим — не применяем в чужой список.
+        if (listModeRef.current !== 'full') return 'skipped';
         const etag = res.headers.get('etag');
         if (etag) characterEtagsRef.current.set(id, etag);
         else characterEtagsRef.current.delete(id);
@@ -255,6 +276,8 @@ export function useCharacterFreshness({
       characterEtagsRef,
       charactersRef,
       hasUnsavedChangesRef,
+      listMode,
+      ready,
       remotePendingRef,
       saveQueueRef,
       userRef,
@@ -274,7 +297,9 @@ export function useCharacterFreshness({
     if (hasUnsavedChangesRef.current) return;
     if (saveQueueRef.current?.hasPending()) return;
     remotePendingRef.current = null;
-    if (pending.kind === 'list') {
+    // На дашборде (summary) отдельный лист не перечитываем: обновляем список
+    // карточек — он и так лёгкий, а полный лист здесь не нужен.
+    if (pending.kind === 'list' || listModeRef.current === 'summary') {
       void refreshCharactersRef.current?.('focus');
     } else {
       void refreshCharacterRef.current?.(pending.id, 'focus');
@@ -309,8 +334,14 @@ export function useCharacterFreshness({
     const channel = new BroadcastChannel(CHARACTERS_CHANNEL);
     channel.onmessage = (event: MessageEvent) => {
       const message = parseCharacterChannelMessage(event.data);
-      if (!message || !userRef.current) return;
+      if (!message || !userRef.current || !ready) return;
       if (message.type === 'list') {
+        void refreshCharactersRef.current?.('cross-tab');
+        return;
+      }
+      // В summary-режиме на дашборде полный лист не нужен: карточка могла
+      // измениться (имя/mtime/подпись), поэтому обновляем весь список.
+      if (listMode === 'summary') {
         void refreshCharactersRef.current?.('cross-tab');
         return;
       }
@@ -337,7 +368,7 @@ export function useCharacterFreshness({
       channelRef.current = null;
       channel.close();
     };
-  }, [channelRef, charactersRef, userRef]);
+  }, [channelRef, charactersRef, listMode, ready, userRef]);
 
   /**
    * ─── LANDMARK: DASHBOARD_REFRESH_ON_VISIT ─────────────────────────────────
@@ -349,9 +380,18 @@ export function useCharacterFreshness({
    * и `refreshCharacters` сам пропустит повторный GET сразу после неё.
    */
   useEffect(() => {
-    if (!user || pathname !== '/') return;
+    if (!user || pathname !== '/' || !ready || listMode !== 'summary') return;
+    // Bootstrap только что загрузил список — не дублируем GET в том же тике.
+    if (Date.now() - lastCharactersLoadRef.current < 300) return;
     void refreshCharacters('dashboard');
-  }, [pathname, user, refreshCharacters]);
+  }, [
+    pathname,
+    user,
+    ready,
+    listMode,
+    refreshCharacters,
+    lastCharactersLoadRef,
+  ]);
 
   /**
    * LANDMARK: FRESHNESS_TRIGGERS
@@ -362,7 +402,7 @@ export function useCharacterFreshness({
    * затирает правки.
    */
   useEffect(() => {
-    if (!user) return;
+    if (!user || !ready) return;
     const sheetId = /^\/character\/([^/]+)/.exec(pathname ?? '')?.[1];
     const isDashboard = pathname === '/';
     if (!isDashboard && !sheetId) return;
@@ -390,7 +430,7 @@ export function useCharacterFreshness({
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('online', refresh);
     };
-  }, [pathname, user, refreshCharacters, refreshCharacter]);
+  }, [pathname, user, ready, refreshCharacters, refreshCharacter]);
 
   /**
    * LANDMARK: CHARACTERS_POLLING
@@ -402,7 +442,7 @@ export function useCharacterFreshness({
    * останавливает опрос до следующего монтирования.
    */
   useEffect(() => {
-    if (!user || typeof window === 'undefined') return;
+    if (!user || typeof window === 'undefined' || !ready) return;
     const sheetId = /^\/character\/([^/]+)/.exec(pathname ?? '')?.[1];
     const isDashboard = pathname === '/';
     if (!isDashboard && !sheetId) return;
@@ -467,7 +507,7 @@ export function useCharacterFreshness({
       clear();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [pathname, user, refreshCharacters, refreshCharacter]);
+  }, [pathname, user, ready, refreshCharacters, refreshCharacter]);
 
   return { refreshCharacters, refreshCharacter };
 }

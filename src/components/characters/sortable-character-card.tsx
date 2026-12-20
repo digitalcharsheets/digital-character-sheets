@@ -8,6 +8,7 @@ import { GripVertical } from 'lucide-react';
 
 import { CharacterCard } from '@/components/characters/character-card';
 import { useTranslation } from '@/context/language-context';
+import type { CharacterSummary } from '@/lib/characters/shared';
 import { type Character } from '@/lib/types';
 
 /**
@@ -22,10 +23,13 @@ import { type Character } from '@/lib/types';
 export function SortableCharacterCard({
   character,
   accent,
+  summaryMode,
 }: {
-  character: Character;
+  character: Character | CharacterSummary;
   /** Красить карточку акцентом редакции (см. `gameAccentCss`). */
   accent?: boolean;
+  /** Карточка-сводка с дашборда: подпись с сервера, экспорт догружает лист. */
+  summaryMode?: boolean;
 }) {
   const { t } = useTranslation();
   const {
@@ -56,6 +60,7 @@ export function SortableCharacterCard({
       <CharacterCard
         character={character}
         accent={accent}
+        summaryMode={summaryMode}
         dragHandle={
           <button
             ref={setActivatorNodeRef}

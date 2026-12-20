@@ -10,6 +10,7 @@
 
 import type { useTranslation } from '@/context/language-context';
 import type { useToast } from '@/hooks/use-toast';
+import type { CharacterListMode } from '@/lib/characters/shared';
 import type { CharacterChannelMessage } from '@/lib/freshness-channel';
 import type { Character } from '@/lib/types';
 
@@ -21,6 +22,22 @@ import type { Character } from '@/lib/types';
  * с кнопкой «Повторить».
  */
 export const CHARACTERS_LOAD_TIMEOUT_MS = 15_000;
+
+/**
+ * Режим загруженного списка: `summary` — карточки дашборда, `full` — полные
+ * листы. `guest` — гость без сессии (список пуст). `null` — ещё не грузили.
+ */
+export type LoadedCharactersMode = CharacterListMode | 'guest' | null;
+
+/**
+ * URL списка для режима. Summary — отдельный запрос карточек с готовой
+ * подписью `CardSummary`; полный список остаётся прежним `/api/characters`.
+ */
+export function characterListUrl(mode: CharacterListMode): string {
+  return mode === 'summary'
+    ? '/api/characters?view=summary'
+    : '/api/characters';
+}
 
 export function createFetchTimeout(ms: number): {
   signal: AbortSignal;

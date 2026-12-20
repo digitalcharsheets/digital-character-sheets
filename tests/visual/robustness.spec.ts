@@ -126,17 +126,20 @@ test.describe('устойчивость загрузки', () => {
     context,
   }) => {
     await prepare(context);
-    // Рвём ВСЕ загрузки списка, пока не нажали «Повторить»: иначе фоновое
-    // освежение (фокус/возврат на страницу) успеет загрузить данные и
-    // экран ошибки схлопнется раньше проверки.
+    // Рвём ВСЕ загрузки списка (дашборд просит `?view=summary`), пока не
+    // нажали «Повторить»: иначе фоновое освежение (фокус/возврат на страницу)
+    // успеет загрузить данные и экран ошибки схлопнется раньше проверки.
     let allowLoad = false;
-    await page.route('**/api/characters', async (route) => {
-      if (!allowLoad) {
-        await route.abort('failed');
-        return;
-      }
-      await route.continue();
-    });
+    await page.route(
+      (url) => url.pathname === '/api/characters',
+      async (route) => {
+        if (!allowLoad) {
+          await route.abort('failed');
+          return;
+        }
+        await route.continue();
+      },
+    );
 
     await openApp(page, '/');
     const errorState = page.getByTestId('characters-load-error');
@@ -158,13 +161,16 @@ test.describe('устойчивость загрузки', () => {
   }) => {
     await prepare(context);
     let allowLoad = false;
-    await page.route('**/api/characters', async (route) => {
-      if (!allowLoad) {
-        await route.abort('failed');
-        return;
-      }
-      await route.continue();
-    });
+    await page.route(
+      (url) => url.pathname === '/api/characters',
+      async (route) => {
+        if (!allowLoad) {
+          await route.abort('failed');
+          return;
+        }
+        await route.continue();
+      },
+    );
 
     await openApp(page, sheetPath(getState().dndId));
     const errorState = page.getByTestId('sheet-load-error');

@@ -11,6 +11,7 @@ import {
 import type { useRouter } from 'next/navigation';
 
 import type { LastAuthKind } from '@/context/local-auth-context';
+import type { CharacterListMode } from '@/lib/characters/shared';
 import type { LocalUser } from '@/lib/local-storage';
 import { logConsole } from '@/lib/log';
 import {
@@ -22,13 +23,16 @@ import {
 } from '@/lib/pending-draft';
 import { characterPath, currentPathname, loginPath } from '@/lib/routes';
 import type { Character } from '@/lib/types';
+import { readUnsaved } from '@/lib/unsaved-store';
 
 import {
+  characterListUrl,
   CHARACTERS_LOAD_TIMEOUT_MS,
   createFetchTimeout,
   readSession,
   removeSession,
   type ApplyCharacters,
+  type LoadedCharactersMode,
   type RemotePending,
 } from './internal';
 
@@ -48,6 +52,10 @@ interface CharacterBootstrapDeps {
   characterEtagsRef: RefObject<Map<string, string>>;
   remotePendingRef: RefObject<RemotePending | null>;
   lastCharactersLoadRef: RefObject<number>;
+  /** Какой список нужен текущему маршруту: карточки или полные листы. */
+  listMode: CharacterListMode;
+  /** Сообщить провайдеру, в каком режиме список реально загружен. */
+  setLoadedMode: Dispatch<SetStateAction<LoadedCharactersMode>>;
 }
 
 export function useCharacterBootstrap({
@@ -66,9 +74,15 @@ export function useCharacterBootstrap({
   characterEtagsRef,
   remotePendingRef,
   lastCharactersLoadRef,
+  listMode,
+  setLoadedMode,
 }: CharacterBootstrapDeps) {
   /** Чей ETag сохранён: после смены аккаунта условные запросы сбрасываются. */
   const etagOwnerRef = useRef<string | null>(null);
+  /** Режим, для которого уже загружен/запрошен список: смена чистит ETag. */
+  const loadedModeRef = useRef<LoadedCharactersMode>(null);
+  /** Номер последней загрузки: ответы устаревших запросов игнорируются. */
+  const loadSeqRef = useRef(0);
   // Защита от повторного POST черновика при перезапуске эффекта
   // (например, после установки recovery-фразы меняется объект user).
   const creatingPendingRef = useRef(false);
@@ -93,25 +107,33 @@ export function useCharacterBootstrap({
     if (isUserLoading) return;
 
     if (!user) {
+      loadSeqRef.current += 1;
       applyCharacters(() => []);
       listEtagRef.current = null;
       characterEtagsRef.current.clear();
       etagOwnerRef.current = null;
+      loadedModeRef.current = 'guest';
       remotePendingRef.current = null;
       setPendingDraft(null);
       // После выхода черновик может появиться заново (новая гостевая сессия) —
       // защита от повторного POST не должна переживать logout.
       creatingPendingRef.current = false;
       setLoadError(false);
+      setLoadedMode('guest');
       setIsLoaded(true);
       return;
     }
 
-    // ETag относится к аккаунту: при смене uid условные запросы негодны.
-    if (etagOwnerRef.current !== user.uid) {
+    // ETag относится к аккаунту и режиму списка: при смене uid или переходе
+    // «карточки ↔ полные листы» условные запросы негодны. Старый список не
+    // показываем под видом нового режима — иначе лист открылся бы обрывком.
+    const modeChanged = loadedModeRef.current !== listMode;
+    if (etagOwnerRef.current !== user.uid || modeChanged) {
       listEtagRef.current = null;
       characterEtagsRef.current.clear();
       etagOwnerRef.current = user.uid;
+      loadedModeRef.current = listMode;
+      applyCharacters(() => []);
     }
 
     const pendingUpdateRaw = readSession(PENDING_UPDATE_KEY);
@@ -144,8 +166,20 @@ export function useCharacterBootstrap({
     const loadCharacters = () => {
       setIsLoaded(false);
       setLoadError(false);
+      const sequence = ++loadSeqRef.current;
       const timeout = createFetchTimeout(CHARACTERS_LOAD_TIMEOUT_MS);
-      fetch('/api/characters', {
+      /*
+        Дашборду нужны только карточки: `?view=summary` не тянет полные листы.
+        Исключение — несохранённые правки/гостевой черновик: для них нужна
+        полная версия, иначе классификация конфликта и применение патча шли бы
+        по обрывку. Тогда грузим полный список, даже оставаясь в summary-режиме.
+      */
+      const needsFullData =
+        listMode === 'full' ||
+        readUnsaved(user.uid).length > 0 ||
+        pendingUpdateRaw !== null;
+      const requestMode: CharacterListMode = needsFullData ? 'full' : 'summary';
+      fetch(characterListUrl(requestMode), {
         cache: 'no-store',
         signal: timeout.signal,
       })
@@ -173,19 +207,25 @@ export function useCharacterBootstrap({
           return res.json();
         })
         .then((data) => {
+          if (sequence !== loadSeqRef.current) return;
           if (!data) {
             setIsLoaded(true);
+            setLoadedMode(listMode);
             lastCharactersLoadRef.current = Date.now();
             return;
           }
-          applyCharacters(() => data);
+          applyCharacters(() => data as Character[]);
           setIsLoaded(true);
+          setLoadedMode(listMode);
           lastCharactersLoadRef.current = Date.now();
           refreshPendingDraft();
-          applyPendingUpdate(data as Character[]);
-          restoreUnsavedPatches(user.uid, data as Character[]);
+          if (requestMode === 'full') {
+            applyPendingUpdate(data as Character[]);
+            restoreUnsavedPatches(user.uid, data as Character[]);
+          }
         })
         .catch((err) => {
+          if (sequence !== loadSeqRef.current) return;
           logConsole(
             'error',
             'client.characters.load.failed',
@@ -194,6 +234,7 @@ export function useCharacterBootstrap({
           );
           setLoadError(true);
           setIsLoaded(true);
+          setLoadedMode(listMode);
           lastCharactersLoadRef.current = Date.now();
         })
         .finally(() => {
@@ -254,6 +295,7 @@ export function useCharacterBootstrap({
     user,
     isUserLoading,
     lastAuthKind,
+    listMode,
     applyCharacters,
     enqueueSave,
     restoreUnsavedPatches,
@@ -265,6 +307,7 @@ export function useCharacterBootstrap({
     remotePendingRef,
     setIsLoaded,
     setLoadError,
+    setLoadedMode,
     setPendingDraft,
   ]);
 }

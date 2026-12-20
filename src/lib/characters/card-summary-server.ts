@@ -4,15 +4,18 @@ import type { CardSummary } from '@/games/types';
 import { interpolate, type TranslationVars } from '@/lib/i18n';
 import { loadTranslations } from '@/lib/i18n/load';
 import type { Language } from '@/lib/language';
+import { logFailure } from '@/lib/log';
 import type { Character } from '@/lib/types';
 
 /**
  * ─── LANDMARK: CHARACTER CARD SUMMARY (SERVER) ──────────────────────────────
- * Список архива и корзины отдаёт готовую подпись карточки, а не только имя и
- * даты: карточка должна выглядеть как на главной, но полные листы в список
- * не попадают. Подпись строит тот же слот плагина `CardSummary`, что и
- * дашборд, поэтому язык берётся из запроса, а данные — из полного листа
- * только на время этого вычисления.
+ * Список архива/корзины и `?view=summary` дашборда отдают готовую подпись
+ * карточки, а не только имя и даты: карточка должна выглядеть как на главной,
+ * но полные листы в список не попадают. Подпись строит тот же слот плагина
+ * `CardSummary`, что и дашборд, поэтому язык берётся из запроса. Для summary
+ * сюда приходит сырой JSON без `normalizeCharacterRecord`/`healCharacterDerive`;
+ * ошибка слота на неполном/чужом документе не должна ронять весь список —
+ * карточка остаётся без подписи.
  *
  * Модуль серверный: его нельзя импортировать из клиентского бандла.
  */
@@ -34,8 +37,13 @@ export async function buildCharacterCardSummaries(
       const systemId = resolveCharacterSystemId(character);
       if (!systemId) return null;
       const slots = await loadGameUiSlots(systemId);
-      const summary = slots?.CardSummary?.(character, t);
-      return summary ?? null;
+      try {
+        const summary = slots?.CardSummary?.(character, t);
+        return summary ?? null;
+      } catch (error) {
+        logFailure('character.card_summary.failed', error, { systemId });
+        return null;
+      }
     }),
   );
 }
