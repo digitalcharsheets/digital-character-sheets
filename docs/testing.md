@@ -133,6 +133,14 @@ build and smoke 100/100 clean. Full `@perf` on the build stand is **11/11**
 tree is **779 passed / 4 skipped / 0 failed** (8.7m, **783 tests in 115
 files**), with only the intended baselines; `visual-naming` 12/12.
 
+The rc.5 fix (2026-12-20, found in the manual Windows L2 run) restores plugin
+dictionaries after core-only routes: `LanguageProvider` now tracks the scope
+actually loaded, so `/login` → `/new`/dashboard reloads the plugin slice
+instead of showing raw `games.*` keys until a full refresh. It adds one host
+file (`tests/unit/language-scope.test.ts`, 1 test). The unit set is **872
+files**; `verify` is exit 0: **870 passed / 2 skipped of 872** files and
+**7 548 tests passed / 3 skipped of 7 551**; `test:layout` **760**.
+
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
 `tests/unit/data-upgrade-scenes-v11.test.ts`,
