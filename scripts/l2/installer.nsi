@@ -69,7 +69,9 @@ ManifestDPIAware true
 Name "${APP_NAME} ${VERSION}"
 Caption "${APP_NAME} ${VERSION} Setup"
 OutFile "${OUT_FILE}"
-InstallDir "${APP_TARGET}"
+; Leave the default empty so /D=, InstallDirRegKey and the per-user default
+; below are resolved in that order at runtime (see .onInit).
+InstallDir ""
 InstallDirRegKey HKCU "${APP_KEY}" "InstallDir"
 RequestExecutionLevel user
 
@@ -346,6 +348,13 @@ SectionEnd
 ; Main section is mandatory and read-only on the components page.
 Function .onInit
   SetShellVarContext current
+  ; $LOCALAPPDATA is only the current user's folder after the context switch;
+  ; the default must be resolved here, not in the compile-time InstallDir
+  ; attribute (otherwise a silent/admin run can resolve it before the switch).
+  ; /D= and InstallDirRegKey (a previous custom folder) are already in $INSTDIR.
+  ${If} $INSTDIR == ""
+    StrCpy $INSTDIR "${APP_TARGET}"
+  ${EndIf}
   IntOp $0 ${SF_SELECTED} | ${SF_RO}
   SectionSetFlags ${SEC_APP} $0
 FunctionEnd

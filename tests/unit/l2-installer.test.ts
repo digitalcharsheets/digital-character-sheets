@@ -49,8 +49,11 @@ describe('L2 installer: per-user установка и сохранность da
     expect(template).toContain(
       '!define APP_TARGET "$LOCALAPPDATA\\DigitalCharsheets\\app"',
     );
-    expect(template).toContain('InstallDir "${APP_TARGET}"');
+    expect(template).toContain('InstallDir ""');
     expect(template).toContain('InstallDirRegKey HKCU');
+    expect(template).toMatch(
+      /SetShellVarContext current[\s\S]*?StrCpy \$INSTDIR "\$\{APP_TARGET\}"/,
+    );
     expect(template).toContain('!insertmacro MUI_PAGE_DIRECTORY');
   });
 
