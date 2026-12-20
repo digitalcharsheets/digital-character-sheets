@@ -364,9 +364,8 @@ Dark Heresy editions `movement` follows the effective Agility (base + 5 per
 advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
 can be fractional. JSON and Excel recompute it from the sheet's characteristics,
 so an export cannot carry a creation-time snapshot. Carrying capacity is derived too: `carry` follows the SB+TB table
-(DH1 Table 7-31, DH2 Table 7-26) and `totalCarriedWeight` is the sum of the
-inventory, worn armour and equipped weapons; `carry.notes` is the only
-free-text part. The same recomputation runs on save
+and `totalCarriedWeight` is the sum of the inventory, worn armour and equipped
+weapons; `carry.notes` is the only free-text part. The same recomputation runs on save
 and at export. The read path does not heal a current-version sheet: a stale
 derived value is recomputed and persisted by the startup scan (with `.bak` and
 a `rev` bump) and by the next save. For D&D 5e the same step derives the
@@ -450,9 +449,8 @@ of the other edition:
 
 - `aptitudes: { profile, chosen, extra }` — profile is derived from home
   world/background/role; `chosen` resolves background/role choices and
-  duplicate replacements (book p. 79). The sheet rebuilds the profile with
-  `deriveAptitudes`; a sheet without `chosen` keeps the deterministic
-  fallback.
+  duplicate replacements. The sheet rebuilds the profile with `deriveAptitudes`;
+  a sheet without `chosen` keeps the deterministic fallback.
 - `startingChoices: { roleTalent?, skills: string[], talents: string[] }` —
   the player's choices from the starting package ("one of two"); the package
   remains a hint and is entered on the sheet manually. Empty strings mark an
@@ -460,7 +458,7 @@ of the other edition:
 - `psy: { rating, disciplines: string[], powers: string[] }` — only characters
   with the Psyker elite advance have psy rating; purchases go through the
   manual XP journal (`psy-rating`, 200 × new rating, steps 1→10). The
-  discipline/power lists are free text from the book.
+  discipline/power lists are free text entered by the player.
 - `eliteAdvances: string[]` — purchased elite advances (`elite-advance`
   journal entries). Instant changes are shown as a memo and are not applied to
   the sheet automatically, except the Psyker's psy rating 1 (the Psychic block

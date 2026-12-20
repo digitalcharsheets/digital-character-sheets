@@ -162,8 +162,8 @@ describe('DH1: выбор развилки в rankChoices', () => {
       options: expect.any(Array),
       required: false,
     });
-    // Встроенная альтернатива Chirurgeon — часть core-8; альтернативы из
-    // Таблицы 2-3 проверяет alternatives.test.ts.
+    // Встроенная альтернатива Chirurgeon — часть core-8; остальные
+    // альтернативные ранги проверяет alternatives.test.ts.
     expect(
       state.fork?.options
         .filter((node) => !node.gmApproval)

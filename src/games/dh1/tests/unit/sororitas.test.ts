@@ -14,9 +14,9 @@ import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: ADEPTA SORORITAS ──────────────────────────────────────────
- * Девятая карьера — опциональная (Инквизиторский справочник, с. 42–43):
- * три ветки на 2000, сходимость на Superior 8000, Legatine 10000.
- * Ограничения книги проверяются здесь, а не только в форме создания.
+ * Девятая карьера — опциональная: три ветки на 2000, сходимость на
+ * Superior 8000, Legatine 10000. Ограничения проверяются здесь, а не только
+ * в форме создания.
  */
 
 const CAREER = 'Adepta Sororitas';
@@ -38,7 +38,7 @@ function node(name: string) {
   return found!;
 }
 
-describe('Адепта Сороритас: карьера и данные книги', () => {
+describe('Адепта Сороритас: карьера и данные', () => {
   it('карьера есть в списке и переведена в обеих локалях', () => {
     expect(DarkHeresyCareerPaths).toContain(CAREER);
     expect(CAREER_KEYS[CAREER]).toBe('dh1.careerAdeptaSororitas');
@@ -47,7 +47,7 @@ describe('Адепта Сороритас: карьера и данные кни
     }
   });
 
-  it('стартовый пакет и богатство — из книги', () => {
+  it('стартовый пакет и богатство заданы', () => {
     expect(STARTING_WEALTH[CAREER]).toBe('70+2d10');
     const pkg = STARTING_PACKAGES[CAREER];
     expect(pkg.skills.flat()).toHaveLength(5);

@@ -295,7 +295,7 @@ export const QUIRKS_BY_HOMEWORLD: Record<string, string[]> = {
   'Hive World': HIVE_WORLD_QUIRKS,
   'Imperial World': IMPERIAL_WORLD_QUIRKS,
   'Void Born': VOID_BORN_QUIRKS,
-  // В базовой книге (табл. 1-13) таблицы примет для Мира-кузницы нет.
+  // Для Мира-кузницы отдельной таблицы примет нет.
   'Forge World': [],
 };
 
@@ -330,7 +330,7 @@ export const WORLD_VARIANTS_BY_HOMEWORLD: Record<string, string[]> = {
     'Hive Noble',
   ],
   'Void Born': ['Space Hulk', 'Orbital', 'Chartist Vessel', 'Rogue Trader'],
-  // Таблица И-1-2 «Место Рождения» (стр. 27).
+  // «Место Рождения»: варианты для Мира-кузницы.
   'Forge World': [
     'Great Forge World',
     'Minor Forge World',
@@ -339,7 +339,7 @@ export const WORLD_VARIANTS_BY_HOMEWORLD: Record<string, string[]> = {
     'Research Outpost',
     'Explorator Fleet',
   ],
-  // Таблица И-1-4 «Путь к Величию» (стр. 33).
+  // «Путь к Величию»: дворянское происхождение.
   'Noble Born': [
     'Mercantile Magnates',
     'Military Tradition',
@@ -350,7 +350,7 @@ export const WORLD_VARIANTS_BY_HOMEWORLD: Record<string, string[]> = {
     "Rogue's Fortune",
     'Tainted Blood',
   ],
-  // Таблица И-1-5 «Судьба Семьи» (стр. 35).
+  // «Судьба Семьи»: происхождение из Схолы Прогениум.
   'Schola Progenium': [
     'War Martyrs',
     'Rebellion Victims',
@@ -360,7 +360,7 @@ export const WORLD_VARIANTS_BY_HOMEWORLD: Record<string, string[]> = {
     'No Return',
     'Halo of Silence',
   ],
-  // Таблица И-1-3 «Осколки Памяти» (стр. 29–30).
+  // «Осколки Памяти»: варианты для очищенного разума.
   'Mind-Cleared': [
     'Broken Mirror',
     'Cold Grave',
@@ -466,10 +466,10 @@ export const ALL_QUIRKS = [
 ].sort();
 
 /**
- * Особенности родных миров (core + «Книга Инквизитора»).
+ * Особенности родных миров.
  *
- * Здесь хранится только имя и короткая механика; полные описания остаются
- * в книге. Ключи словаря — обязательные для обеих локалей.
+ * Здесь хранится только имя и короткая механика; полные описания в
+ * приложение не входят. Ключи словаря — обязательные для обеих локалей.
  */
 export interface WorldFeatureRef {
   /** EN-имя из каталога `content/dh1` (стабильный ключ данных). */
@@ -653,12 +653,12 @@ export const WORLD_FEATURES: Record<string, WorldFeatureRef[]> = {
 };
 
 /**
- * Приметы для родного мира (табл. 1-13).
+ * Приметы для родного мира.
  *
- * Таблица примет в книге есть только для четырёх классических миров.
- * У Мира-кузницы (как и у остальных миров из «Книги Инквизитора») своей
- * таблицы нет — отдаём общий список, чтобы поле «Особенность» не пустовало.
- * Возвращается копия: `.sort()` не должен мутировать исходные константы.
+ * Свой набор примет есть только у четырёх классических миров. У Мира-кузницы
+ * (как и у остальных миров вне этой четвёрки) своего набора нет — отдаём
+ * общий список, чтобы поле «Особенность» не пустовало. Возвращается копия:
+ * `.sort()` не должен мутировать исходные константы.
  */
 export function getQuirksForHomeWorld(homeWorld: string): string[] {
   const specific = QUIRKS_BY_HOMEWORLD[homeWorld];
@@ -848,12 +848,12 @@ export const RANK_KEYS: Record<string, string> = {
 /**
  * Стартовые данные создания персонажа 1e.
  *
- * Значения — из Таблиц 1-3 (напыление характеристик), 1-6 (раны), 1-7
- * (судьба) и 1-9 (богатство). Приложение показывает их как подсказку:
- * бросок делает игрок, автогенерации нет.
+ * Значения — из стартовых таблиц: напыление характеристик, раны, судьба и
+ * богатство. Приложение показывает их как подсказку: бросок делает игрок,
+ * автогенерации нет.
  */
 export interface WorldStartingProfile {
-  /** База характеристик из Таблицы 1-3. */
+  /** База характеристик стартового профиля. */
   characteristics: {
     weaponSkill: number;
     ballisticSkill: number;
@@ -865,9 +865,9 @@ export interface WorldStartingProfile {
     willpower: number;
     fellowship: number;
   };
-  /** Формула ран из Таблицы 1-6. */
+  /** Формула ран стартового профиля. */
   wounds: string;
-  /** Диапазоны Очков Судьбы из Таблицы 1-7. */
+  /** Диапазоны Очков Судьбы стартового профиля. */
   fate: string;
 }
 
@@ -1016,7 +1016,7 @@ export function woundsRangeFromFormula(
 }
 
 /**
- * Минимум и максимум Очков Судьбы 1e из текста таблицы 1-7:
+ * Минимум и максимум Очков Судьбы 1e из текста диапазонов:
  * `1–4: 1, 5–8: 2, 9–10: 3` → 1–3.
  */
 export function fateRangeFromText(text: string): StartingRange | undefined {
@@ -1027,10 +1027,10 @@ export function fateRangeFromText(text: string): StartingRange | undefined {
   return { min: Math.min(...values), max: Math.max(...values) };
 }
 
-/** Стартовый опыт всех персонажей 1e (Таблица 1-9, стр. 43). */
+/** Стартовый опыт всех персонажей 1e. */
 export const STARTING_EXPERIENCE = 400;
 
-/** Стартовое богатство по профессии (Таблица 1-9, стр. 43). */
+/** Стартовое богатство по профессии. */
 export const STARTING_WEALTH: Record<string, string> = {
   Adept: '100+1d10',
   Arbitrator: '50+2d10',
@@ -1043,7 +1043,7 @@ export const STARTING_WEALTH: Record<string, string> = {
   'Adepta Sororitas': '70+2d10',
 };
 
-/** Побочные эффекты санкционирования (таблица 1-5, стр. 26): бросок 1d100. */
+/** Побочные эффекты санкционирования: бросок 1d100. */
 export const SANCTIONING_SIDE_EFFECTS = [
   { id: 'skull', roll: '01–08', labelKey: 'dh1.sanctioning.skull' },
   { id: 'hunted', roll: '09–14', labelKey: 'dh1.sanctioning.hunted' },

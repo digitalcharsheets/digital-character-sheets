@@ -316,7 +316,7 @@ test.describe(
       await expect(page.getByText(/Starting traits: one of:/)).toBeVisible();
       await expect(page.getByText(/Starting Corruption: 10/)).toBeVisible();
 
-      // Выборы из книги — обычные селекты: пустое значение не подсвечивается
+      // Выборы из правил — обычные селекты: пустое значение не подсвечивается
       // (решение владельца), ошибку показывает общая валидация при отправке.
       const backgroundAptitude = page.getByLabel(
         'Background aptitude: Mutant',

@@ -90,7 +90,7 @@ export const DH2E_TALENT_TIERS: readonly Dh2eTalentTier[] = [
 ];
 
 /**
- * Таблицы 2-2 (характеристики), 2-4 (навыки), 2-6 (таланты).
+ * Стоимость опыта: характеристики, навыки и таланты.
  * Строка — число совпавших аптитюд, колонки — ступени/ранги/уровни.
  */
 export const DH2E_XP_COST_TABLES: Readonly<{
@@ -117,10 +117,10 @@ export const DH2E_XP_COST_TABLES: Readonly<{
 
 export const DH2E_STARTING_XP = 1000;
 
-/** Стоимость повышения пси-рейтинга: 200 × новый рейтинг (с. 90). */
+/** Стоимость повышения пси-рейтинга: 200 × новый рейтинг. */
 export const DH2E_PSY_RATING_MULTIPLIER = 200;
 
-/** Таблица 5-1: ступени доступности и модификатор Реквизиции. */
+/** Ступени доступности и модификатор Реквизиции. */
 export const DH2E_AVAILABILITY: readonly Dh2eAvailabilityModifier[] = [
   {
     id: 'ubiquitous',
@@ -190,7 +190,7 @@ export const DH2E_AVAILABILITY: readonly Dh2eAvailabilityModifier[] = [
   },
 ];
 
-/** Таблица 5-2: качество предмета и модификатор Реквизиции/ремонта. */
+/** Качество предмета и модификатор Реквизиции/ремонта. */
 export const DH2E_CRAFTSMANSHIP: readonly Dh2eCraftsmanshipModifier[] = [
   {
     id: 'poor',

@@ -7,7 +7,7 @@ import type { DarkHeresyStatUpgrade } from './types';
 /**
  * Демо-персонаж Dark Heresy 2-й редакции: мир, бэкграунд и роль 2e,
  * выведенные аптитюды, десять характеристик (включая `influence`),
- * пророчество таблицы 2-9 и `fatigue2nd`.
+ * пророчество и `fatigue2nd`.
  */
 export function createDh2Demo(): DH2CharacterDraft {
   return {

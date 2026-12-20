@@ -32,7 +32,7 @@ const CAREERS = [
   'Tech-Priest',
 ] as const;
 
-/** Стандартные пороги из книги: 5 рангов у всех, кроме Psykера (3). */
+/** Стандартные пороги: 5 рангов у всех, кроме Psykера (3). */
 const LADDERS: Record<(typeof CAREERS)[number], number[]> = {
   Adept: [0, 500, 1000, 2000, 3000],
   Arbitrator: [0, 500, 1000, 2000, 3000],
@@ -57,8 +57,8 @@ function nodeByName(career: string, name: string) {
 }
 
 /**
- * Рёбра без альтернативных рангов из Таблицы 2-3 (у них `gmApproval`);
- * встроенная альтернатива Adept Chirurgeon остаётся — она часть core-8.
+ * Рёбра без альтернативных рангов (у них `gmApproval`); встроенная
+ * альтернатива Adept Chirurgeon остаётся — она часть core-8.
  */
 function baseNext(node: { next: readonly string[] }, career: string) {
   const graph = careerRankGraph(career);
@@ -128,7 +128,7 @@ describe('DH1: граф рангов core-8', () => {
     }
   });
 
-  it('Psyker выбирает ветку уже на 2000 (стр. 100)', () => {
+  it('Psyker выбирает ветку уже на 2000', () => {
     const aspirant = nodeByName('Imperial Psyker', 'Aspirant');
     expect(baseNext(aspirant, 'Imperial Psyker')).toHaveLength(2);
     for (const child of baseNext(aspirant, 'Imperial Psyker')) {

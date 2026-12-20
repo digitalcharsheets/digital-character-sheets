@@ -5,6 +5,10 @@ character sheets, a GM table and a shared TV screen.**
 D&D 5e and Dark Heresy 1e/2e in your browser, on your own server: JSON files on
 disk, no database, no cloud account. English and Russian UI.
 
+Unofficial fan project: D&D, Dungeons & Dragons, Dark Heresy and Warhammer
+40,000 are trademarks of their respective owners; see [NOTICE](NOTICE) and
+[CONTENT-POLICY.md](CONTENT-POLICY.md).
+
 A campaign hub for a real table: each player keeps their own sheet, the GM runs
 one table with grants, invites, notes and a session journal, and the TV shows
 the active scene, party vitals and visible enemies.
@@ -114,7 +118,8 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   [docs/mail.md](docs/mail.md).
 - **Games and editions are plugins:** a folder with a `plugin.json` and a
   custom React sheet/form, discovered at build time. Adding one needs no core
-  edits — see [docs/plugin-sdk.md](docs/plugin-sdk.md).
+  edits — see [docs/plugin-sdk.md](docs/plugin-sdk.md). Game names are
+  trademarks of their owners; the project is unofficial ([NOTICE](NOTICE)).
 
 ## Download for Windows/macOS/Linux
 
@@ -245,10 +250,12 @@ rules for adding documentation. The same pages are rendered by the app at
 Bug reports, feature requests and pull requests are welcome. Start with
 [CONTRIBUTING.md](CONTRIBUTING.md); adding a game or edition has its own
 checklist in
-[Adding a new game](CONTRIBUTING.md#adding-a-new-game). Participation is covered
-by the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately
-as described in [SECURITY.md](SECURITY.md). Content and licensing boundaries
-are in [CONTENT-POLICY.md](CONTENT-POLICY.md) and [NOTICE](NOTICE).
+[Adding a new game](CONTRIBUTING.md#adding-a-new-game). Ownership, review and
+the release checklist are in [docs/maintainers.md](docs/maintainers.md).
+Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md). Report
+security issues privately as described in [SECURITY.md](SECURITY.md). Content
+and licensing boundaries are in [CONTENT-POLICY.md](CONTENT-POLICY.md) and
+[NOTICE](NOTICE).
 
 ## Tech stack
 

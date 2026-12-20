@@ -161,7 +161,7 @@ export interface Dh2eEliteAdvance {
   readonly labelKey: string;
   readonly cost: number;
   readonly changeKeys: readonly string[];
-  /** Полные пререквизиты из книги: показываются рядом с выбором. */
+  /** Полные пререквизиты: показываются рядом с выбором. */
   readonly prereqText?: string;
   /** Требования, которые лист может проверить сам. */
   readonly requirements?: readonly Dh2eEliteRequirement[];
@@ -192,7 +192,7 @@ export interface Dh2eTalentTier {
   readonly labelKey: string;
 }
 
-/** Ступень доступности и её модификатор к Реквизиции (таблица 5-1). */
+/** Ступень доступности и её модификатор к Реквизиции. */
 export interface Dh2eAvailabilityModifier {
   readonly id: string;
   readonly labelKey: string;
@@ -201,7 +201,7 @@ export interface Dh2eAvailabilityModifier {
   readonly automatic: boolean;
 }
 
-/** Качество предмета и его модификатор к Реквизиции (таблица 5-2). */
+/** Качество предмета и его модификатор к Реквизиции. */
 export interface Dh2eCraftsmanshipModifier {
   readonly id: string;
   readonly labelKey: string;

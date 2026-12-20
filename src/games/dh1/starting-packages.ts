@@ -266,8 +266,8 @@ export const STARTING_PACKAGES: Record<string, CareerStartingPackage> = {
     ],
     traits: [['dh1.startItemMechanicusImplants']],
   },
-  // Инквизиторский справочник, с. 42: опциональная карьера с разрешения
-  // Мастера. Набор — из книги, подписи общие с другими карьерами.
+  // Опциональная карьера с разрешения Мастера. Набор — из её стартового
+  // комплекта, подписи общие с другими карьерами.
   'Adepta Sororitas': {
     skills: [
       ['dh1.startItemCommonLoreImperialCreedInt'],

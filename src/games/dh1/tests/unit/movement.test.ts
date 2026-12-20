@@ -14,9 +14,9 @@ import type { GameExportConfig } from '@/games/types';
 
 /**
  * ─── LANDMARK: DH1 MOVEMENT TESTS ─────────────────────────────────────────
- * Таблица 7-28: AgB 2 → 2/4/6/12, AgB 0 → ½/1/2/3. Движение считается от
- * эффективной Ловкости и обязано совпадать на листе, в JSON и Excel после
- * покупки ступени, а не оставаться снимком создания.
+ * AgB 2 → 2/4/6/12, AgB 0 → ½/1/2/3. Движение считается от эффективной
+ * Ловкости и обязано совпадать на листе, в JSON и Excel после покупки
+ * ступени, а не оставаться снимком создания.
  */
 
 const EXPORT_ALL: GameExportConfig = {
@@ -53,7 +53,7 @@ describe('DH1: движение по бонусу Ловкости', () => {
     expect(formatMovementValue(0.5)).toBe('½');
   });
 
-  it('AgB 2 совпадает с таблицей 7-28', () => {
+  it('AgB 2 совпадает с таблицей движения', () => {
     expect(movementFromAgility(2)).toEqual({
       walkHalf: 2,
       walkFull: 4,
@@ -62,7 +62,7 @@ describe('DH1: движение по бонусу Ловкости', () => {
     });
   });
 
-  it('AgB 10 — верхняя строка книги', () => {
+  it('AgB 10 — верхняя строка таблицы', () => {
     expect(movementFromAgility(10)).toEqual({
       walkHalf: 10,
       walkFull: 20,

@@ -10,6 +10,10 @@ How a game or an edition is plugged into the app. Everything game-specific
 export fields, Excel sections, UI) lives in one module under
 `src/games/<systemId>/`; the core only talks to the registry.
 
+Game names and trademarks belong to their owners; this project is unofficial.
+The content and attribution boundaries are in [NOTICE](../NOTICE) and
+[CONTENT-POLICY.md](../CONTENT-POLICY.md).
+
 ## Layout
 
 ```text
@@ -155,7 +159,7 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
   "defaultStatus": "published",
   "name": { "en": "Dark Heresy — 1st Edition", "ru": "Dark Heresy — 1-я редакция" },
   "description": { "en": "…", "ru": "…" },
-  "tags": ["warhammer40k", "d100"],
+  "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
   "schemaVersion": 11,

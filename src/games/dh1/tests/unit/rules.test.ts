@@ -28,21 +28,20 @@ import { translations } from '@/lib/i18n/translations';
 import type { Language } from '@/lib/language';
 
 /**
- * Сверка справочных данных Dark Heresy с базовой книгой правил
- * (rus.1.7, файл books/Базовая Книга Правил ... .pdf).
+ * Сверка справочных данных Dark Heresy с ожидаемым составом.
  *
- * Здесь зафиксированы факты из книги, чтобы регрессии в данных приложения
- * (пропавший родной мир, перепутанный эффект пророчества, лишний вариант
- * мира) падали тестом, а не обнаруживались вручную на листе персонажа.
+ * Здесь зафиксированы факты, чтобы регрессии в данных приложения (пропавший
+ * родной мир, перепутанный эффект пророчества, лишний вариант мира) падали
+ * тестом, а не обнаруживались вручную на листе персонажа.
  *
- * Источники (номера страниц — по колонцифре книги):
- *   • родные миры — Таблица 1-1, стр. 10;
- *   • приметы — Таблица 1-13, стр. 58;
- *   • «прошлое» (табу/касты/планеты/традиции) — Таблицы 1-14…1-17, стр. 58–60,
- *     для Мира-кузницы — Таблица И-1-2 «Место Рождения», стр. 27;
- *   • пророчества — Таблица 1-18, стр. 60–61;
- *   • профессии — Таблица 2-1, стр. 66 (Сороритас — опциональная, вне
- *     стандартной генерации, поэтому в списке профессий её нет).
+ * Покрытие:
+ *   • родные миры — восемь;
+ *   • приметы — по 16 у четырёх классических миров;
+ *   • «прошлое» (табу/касты/планеты/традиции) — наборы вариантов, включая
+ *     «Место Рождения» для Мира-кузницы;
+ *   • пророчества — 28;
+ *   • профессии — восемь стандартных и опциональная Сороритас вне
+ *     стандартной генерации.
  */
 
 const CORE_HOME_WORLDS = [
@@ -71,7 +70,7 @@ const t = (lang: Language, key: string) => translations[lang][key];
 
 function expectTranslation(key: string, label: string) {
   // Ключи DH1 проверяются как есть: у dh1 есть собственные данные
-  // (миры «Книги Инквизитора», особенности), которых нет в dh2.
+  // (миры вне базовой четвёрки, особенности), которых нет в dh2.
   for (const lang of ['en', 'ru'] as const) {
     const value = t(lang, key);
     expect(value, `${label}: нет перевода «${key}» (${lang})`).toBeTruthy();
@@ -82,14 +81,14 @@ function expectTranslation(key: string, label: string) {
   }
 }
 
-describe('Dark Heresy: справочные данные против базовой книги', () => {
-  it('содержит все восемь родных миров из Таблицы 1-1', () => {
+describe('Dark Heresy: справочные данные', () => {
+  it('содержит все восемь родных миров', () => {
     expect([...DarkHeresyHomeWorlds].sort()).toEqual(
       [...CORE_HOME_WORLDS].sort(),
     );
   });
 
-  it('содержит восемь профессий Таблицы 2-1 и опциональную Сороритас', () => {
+  it('содержит восемь профессий и опциональную Сороритас', () => {
     expect([...DarkHeresyCareerPaths].sort()).toEqual(
       [...CORE_CAREERS, 'Adepta Sororitas'].sort(),
     );
@@ -111,7 +110,7 @@ describe('Dark Heresy: справочные данные против базов
     }
   });
 
-  it('в Таблице 1-18 ровно 28 пророчеств, у каждого есть стабильный id и эффект', () => {
+  it('ровно 28 пророчеств, у каждого есть стабильный id и эффект', () => {
     expect(DIVINATIONS).toHaveLength(28);
     const ids = new Set<string>();
     for (const { id, divination, effectId, effect } of DIVINATIONS) {
@@ -145,13 +144,13 @@ describe('Dark Heresy: справочные данные против базов
     expect(effectOf('boonToBrothers')).toBe('+3 Fellowship.');
   });
 
-  it('варианты «прошлого» совпадают по количеству с Таблицами 1-14…1-17 и И-1-2…И-1-5', () => {
+  it('варианты «прошлого» совпадают по количеству с ожидаемыми наборами', () => {
     // Дикий Мир — 10, Мир-улей — 6, Имперский Мир — 7, Рождённый в Пустоте — 4.
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Feral World']).toHaveLength(10);
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Hive World']).toHaveLength(6);
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Imperial World']).toHaveLength(7);
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Void Born']).toHaveLength(4);
-    // Мир-кузница — 6 мест рождения из Таблицы И-1-2 (стр. 27).
+    // Мир-кузница — 6 мест рождения.
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Forge World']).toEqual([
       'Great Forge World',
       'Minor Forge World',
@@ -160,7 +159,7 @@ describe('Dark Heresy: справочные данные против базов
       'Research Outpost',
       'Explorator Fleet',
     ]);
-    // «Книга Инквизитора»: аристократ — 8 путей, схола — 7 судеб, очищенный — 9 осколков.
+    // Вне базовой четвёрки: аристократ — 8 путей, схола — 7 судеб, очищенный — 9 осколков.
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Noble Born']).toHaveLength(8);
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Schola Progenium']).toHaveLength(7);
     expect(WORLD_VARIANTS_BY_HOMEWORLD['Mind-Cleared']).toHaveLength(9);
@@ -250,7 +249,7 @@ describe('Dark Heresy: справочные данные против базов
     }
   });
 
-  it('у каждого из четырёх миров Таблицы 1-13 по 16 примет', () => {
+  it('у каждого из четырёх классических миров по 16 примет', () => {
     const quirkWorlds = [
       'Feral World',
       'Hive World',
@@ -298,7 +297,7 @@ describe('Dark Heresy: справочные данные против базов
     expect(assassin?.expFrom).toBe(3000);
   });
 
-  it('у Техножреца 5-й ранг «Техножрец» уже на 3000 ОО (стр. 114)', () => {
+  it('у Техножреца 5-й ранг «Техножрец» уже на 3000 ОО', () => {
     const graph = careerRankGraph('Tech-Priest');
     const nodes = Object.values(graph?.nodes ?? {});
     const ladder = nodes

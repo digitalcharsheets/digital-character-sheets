@@ -1,5 +1,10 @@
 # Dark Heresy — 1st Edition (`dh1`)
 
+> Unofficial fan-made plugin. Dark Heresy, Warhammer 40,000 and related marks
+> belong to Games Workshop Limited; this project is not affiliated with or
+> endorsed by Games Workshop. See [NOTICE](../../../NOTICE) and
+> [CONTENT-POLICY.md](../../../CONTENT-POLICY.md).
+
 The 1e edition as an independent game plugin: `systemId` `dh1`, `shortCode`
 `dh1e`, sheet schema v11 (baseline: `manifestVersion: 3`, `pluginApi: ^2.0.0`,
 `migrations: []`). The folder owns its types, schema, defaults, demo,
@@ -60,19 +65,19 @@ a third at 6000, convergence at `Superior` 8000 and `Legatine` 10000. The
 career's catalog `props.restrictions` (gender, four native worlds, zero
 Corruption, GM approval) are emitted as `CAREER_RESTRICTIONS`. Only the gender
 and the home-world list are hard rules in the creation form: the gender is
-locked to female and the world select is filtered. The book's ban on Corruption
+locked to female and the world select is filtered. The rule banning Corruption
 and the GM permission are shown as small hints; they are not checkboxes and do
 not disable the inputs, because the table may allow an exception. Insanity is
-not restricted by the book and is not modelled as a restriction.
+not restricted by the rules and is not modelled as a restriction.
 
-Table 2-3 of the Inquisitor's Handbook adds **15 alternate career ranks**. The
+The expansion adds **15 alternate career ranks**. The
 catalog marks them with `props.alternative`, `props.careerIds` and
 `props.minRank`; the generator inserts a node for every allowed career (and per
 branch, when the rank sits inside a branch) as an optional `next` of the
 previous tier. The standard rank stays the default, the dialog labels the option
 "Requires GM approval", and the choice goes to `rankChoices` like any other
 fork. After the replaced tier the alternative is no longer offered and the
-normal ladder continues. The book's prerequisites, unique advances and the
+normal ladder continues. The prerequisites, unique advances and the
 "later than the minimum rank" case are deliberately not modelled.
 
 The sheet walks the graph with `rankStateForCharacter`

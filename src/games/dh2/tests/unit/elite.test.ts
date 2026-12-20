@@ -97,7 +97,7 @@ describe('памятки элитных', () => {
       }
     }
 
-    // Книга: у «Неприкасаемого» 5 пунктов, у Сестры Битвы — 4 + снаряжение.
+    // У «Неприкасаемого» 5 пунктов, у Сестры Битвы — 4 + снаряжение.
     expect(eliteMemoKeys(eliteById('untouchable')!)).toHaveLength(5);
     expect(eliteMemoKeys(eliteById('sister-of-battle')!)).toHaveLength(5);
     expect(eliteMemoKeys(eliteById('astropath')!)).toHaveLength(2);

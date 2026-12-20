@@ -90,7 +90,7 @@ export type DH2ExperienceKind =
   /** Начисление или штраф опыта; удаление снимает его с `experience`. */
   | 'award';
 
-/** Строка журнала покупок: цена по таблицам 2-2/2-4/2-6 и ссылка на покупку. */
+/** Строка журнала покупок: цена по таблицам стоимости опыта и ссылка на покупку. */
 export interface DH2ExperienceEntry {
   id: string;
   kind: DH2ExperienceKind;
@@ -203,7 +203,7 @@ export interface InventoryItem {
   weight?: number;
 }
 
-/** Переносимый вес 2e: лимиты по таблице 7-26 и заметка к модификаторам. */
+/** Переносимый вес 2e: лимиты грузоподъёмности и заметка к модификаторам. */
 export interface DH2Carry {
   totalCarriedWeight?: string;
   carry?: string;
@@ -236,7 +236,7 @@ export interface DarkHeresyBase extends CharacterBase {
   psy: DH2PsyProfile;
   /** Выборы стартового пакета при создании. */
   startingChoices?: DH2StartingChoices;
-  /** Пророчество 2e: id строки таблицы 2-9 (`d100-10`), не текст. */
+  /** Пророчество 2e: id строки пророчеств (`d100-10`), не текст. */
   divination: string;
   /** Замороженный текст пророчества (обе локали), бэкфилл 0.22.0. */
   divinationText?: LocalizedText;

@@ -1,5 +1,10 @@
 # Dungeons & Dragons — 5th Edition (`dnd5e`)
 
+> Unofficial fan-made plugin. D&D, Dungeons & Dragons and related marks belong
+> to Wizards of the Coast LLC; this project is not affiliated with or endorsed
+> by Wizards of the Coast. See [NOTICE](../../../NOTICE) and
+> [CONTENT-POLICY.md](../../../CONTENT-POLICY.md).
+
 The D&D 5e game plugin: `systemId` `dnd5e`, `shortCode` `dnd5e`, sheet schema
 v4, `defaultStatus` `published`. The folder owns its types, schema, defaults,
 demo, normalization, export/Excel, sheet, creation form and dictionaries; the

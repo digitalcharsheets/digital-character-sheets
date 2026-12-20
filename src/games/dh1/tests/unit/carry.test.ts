@@ -12,7 +12,7 @@ import type { DH1Character } from '@/games/dh1/types';
 
 /**
  * ─── LANDMARK: DH1 CARRY TESTS ────────────────────────────────────────────
- * Таблица 7-31 (p. 215): колонка «Перенос» и округлённые вверх подъём и
+ * Грузоподъёмность: колонка «Перенос» и округлённые вверх подъём и
  * толкание. Проверяем через публичный `carryFromCharacter`: сумма бонусов
  * задаётся характеристиками, поэтому тест не дублирует внутреннюю таблицу
  * как единственный источник.
@@ -64,8 +64,8 @@ function sheetWithSum(index: number): DH1Character {
   });
 }
 
-describe('DH1: грузоподъёмность по таблице 7-31', () => {
-  it('все 21 строка совпадают с книгой', () => {
+describe('DH1: грузоподъёмность', () => {
+  it('все 21 строка совпадают с таблицей', () => {
     DH1_TABLE.forEach(([carry, lift, push], index) => {
       expect(carryFromCharacter(sheetWithSum(index))).toMatchObject({
         carry: format(carry),

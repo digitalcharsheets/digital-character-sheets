@@ -13,7 +13,7 @@ import { STARTING_PACKAGES } from './starting-packages';
 
 type Translate = (key: string) => string;
 
-/** Порядок характеристик в подсказке стартового профиля (Таблица 1-3). */
+/** Порядок характеристик в подсказке стартового профиля. */
 const PROFILE_STATS = [
   'weaponSkill',
   'ballisticSkill',

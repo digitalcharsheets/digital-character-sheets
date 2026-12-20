@@ -444,7 +444,7 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
   "defaultStatus": "published",
   "name": { "en": "Dark Heresy — 1st Edition", "ru": "Dark Heresy — 1-я редакция" },
   "description": { "en": "…", "ru": "…" },
-  "tags": ["warhammer40k", "d100"],
+  "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
   "license": "MIT",
   "schemaVersion": 11,

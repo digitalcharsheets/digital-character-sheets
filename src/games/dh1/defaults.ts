@@ -161,7 +161,7 @@ export function createDh1Defaults(
     statNotes: {},
     carry: carryFromCharacter({ stats, statUpgrades, inventory: [] }),
     fatigue1st: { current: readNumber(input, 'fatigue1st', 0) },
-    // Псайкер начинает с Пси-рейтингом 1 (Таблица 1-18/Глава VI).
+    // Псайкер начинает с Пси-рейтингом 1.
     ...(base.careerPath === 'Imperial Psyker'
       ? {
           psy: {

@@ -1,5 +1,10 @@
 # Dark Heresy — 2nd Edition (`dh2`)
 
+> Unofficial fan-made plugin. Dark Heresy, Warhammer 40,000 and related marks
+> belong to Games Workshop Limited; this project is not affiliated with or
+> endorsed by Games Workshop. See [NOTICE](../../../NOTICE) and
+> [CONTENT-POLICY.md](../../../CONTENT-POLICY.md).
+
 The 2e edition as an independent game plugin: `systemId` `dh2`, `shortCode`
 `dh2e`, sheet schema v9 (baseline: `manifestVersion: 3`, `pluginApi: ^2.0.0`,
 `migrations: []`). The folder owns its types, schema, defaults, demo,
@@ -78,7 +83,7 @@ The 2e module owns the rules that only exist in that edition:
   (`CreateFormCompletion.openNotes`).
 - **Influence / Requisition** — [`influence.ts`](influence.ts) caps creation
   acquisitions at the Influence bonus (Scarce −10 or better) and computes the
-  Requisition target from the availability/craftsmanship tables (book p. 141).
+  Requisition target from the availability/craftsmanship tables.
   Influence has no advancement steps: it changes through play and GM decisions,
   so the sheet edits it with a `−/+` stepper (the edit mode also accepts a typed
   value). The baseline v9 stores the value directly; there is no runtime
