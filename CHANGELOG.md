@@ -28,6 +28,85 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.4] - 2026-12-20
+
+### Added
+
+- **Dashboard summary and lazy history (PERF-8).** The dashboard now loads
+  cards via `GET /api/characters?view=summary`: the server builds the plugin
+  `CardSummary` from the raw sheet (no normalize/heal), includes the request
+  language in the ETag and sends `Vary: Cookie, Accept-Language`. Exporting
+  JSON/Excel from a card lazy-loads the full sheet (`GET /api/characters/:id`)
+  and shows a toast on failure instead of exporting a fragment. History reads
+  the journal tail with a cached metadata index — the first page needs no
+  full grouping; `before`/cursor and the 2000-change cap are preserved.
+  `/api/admin/users` caches per-user sheet counts for 30 s with invalidation
+  on sheet writes and admin delete/restore (200 users: first GET reads
+  `characters/` once per profile, repeated GET — none).
+- **Axe gate for DH1/DH2 and edit mode.** All 12 sheet × mode × project
+  combinations are checked (**40 axe tests**; 0 serious/critical). Unnamed
+  icon buttons and unlabeled fields in DH1/DH2 and D&D edit mode are labelled
+  using existing i18n keys; `PhoneSectionToggle` is a real button on phones;
+  DH fields/selects (armor, resources, XP, steps, notes, deletes) have names.
+- **641–767 phone band.** The card layout switches at the same `< 768 px`
+  threshold as `isPhoneView` (container query; was `max-width: 640px`).
+  `mid-band.spec.ts` covers 641/767 with two new baselines
+  (`dashboard-641-en.png`, `dashboard-767-en.png`); 390/768/1024/1440 are
+  unchanged. Tailwind `sm:` utilities stay at 640, so "My Tables" still uses
+  two columns in 641–767.
+- **Share read-only contract.** Reading controls now work in `/share` and
+  party read-only views: DH1/DH2 Backstory, XP log and Skills/Equipment
+  expand/collapse; sandbox notes tabs and Journal. The rule lives in
+  `src/lib/share-readonly.ts` (`data-readonly-block` > `data-readonly-allow` >
+  combobox > tab > `aria-expanded`/`aria-haspopup`; default block); selects
+  are blocked, locked fields are styled as read-only, and guest writes remain
+  impossible (401/no-op). `docs/parties.md` and `docs/sharing.md` describe the
+  contract.
+- **Configuration documentation (CFG-1).** `docs/architecture.md` documents
+  the three layers — runtime `DCS_*` schema (`env.unknown_dcs`), instance
+  `dcs.config.json` (`config.unknown_keys`) and `<data-dir>/site-settings.json`
+  — why `.strict()` is impossible for `process.env`, and the accepted debt of
+  point reads and product constants.
+- **RU render check and fonts (I18N-2).** `ru-render.spec.ts` checks the RU
+  public pages for untranslated English phrases and verifies the cyrillic
+  Inter/Manrope subsets; `docs/i18n.md` records the local-font decision
+  (PERF-10) and its residual CLS risk. Legacy armor `Flack` maps to canonical
+  `Flak` in both DH editions, so saved sheets render and select correctly in
+  RU and EN.
+- **Env table contract (DOC-9).** `docs/deployment.md` separates the 22-field
+  runtime schema (`DCS_CONTENT_DIR`, `DCS_SERVER_DERIVE`,
+  `DCS_QUIET_ADMIN_CREDS` added) from launch-wrapper variables, enforced by
+  `tests/unit/deploy-env-docs.test.ts`. Plugin versions: `dh1` **1.38.1**,
+  `dh2` **1.36.1** (text and armor-display fixes).
+
+### Changed
+
+- **Guest data minimisation:** with `sheetNotes=false`, `statNotes`,
+  `hitPointsNotes` and `hpTracking` are stripped from the share payload,
+  history and preview at any depth (including companions); quest notes stay
+  available when `quests` is allowed. `hpTracking` is treated as inline sheet
+  notes, so it is also hidden by the owner's "Hide Notes" toggle; the D&D
+  combat HP Tracking block follows `hideNotes`.
+- **Share tests and UI tests:** `share.spec.ts` steps were factored into
+  helpers (dedupe 114 clones / 2 095 lines); axe/visual specs refactored for
+  the DH and edit-mode matrix.
+- **DH hints/effects:** table numbers were removed from
+  `dh1.sanctioningHint`, `dh2.divinationHint` and divination effects (LEGAL-4);
+  remaining page-cites in DH create/requisition/info files were cleaned up.
+
+### Fixed
+
+- **Share buttons blocked:** Backstory, XP log, expand/collapse and sandbox
+  notes/journal were disabled by the read-only DOM guard; reading controls
+  now work and editing controls stay blocked.
+- **Share notes leak:** hidden sheet notes were still present in the RSC
+  payload and history when `sheetNotes=false`; now removed (history/preview
+  filter included).
+- **Armor display:** RU armor type showed raw `Flak`/`Flack`; both editions
+  now translate via plugin keys, with legacy alias support.
+- **Accessibility/CSS:** unnamed DH/D&D buttons and unlabeled edit fields;
+  phone card layout gap at 641–767; table references in player-facing text.
+
 ## [0.57.0-rc.3] - 2026-12-20
 
 ### Added
