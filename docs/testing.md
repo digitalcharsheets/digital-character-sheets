@@ -55,13 +55,18 @@ clean, smoke 100/100; `test:lan` passes all checks (`/join`, `/display`, LAN
 cookies, private preset, no unhandled page errors). The pre-rebase run
 (`g4-stage2-verify5.log`) was 844/2 of 846 files and 7 356/3 of 7 359 tests.
 
-L2 Windows SFX smoke (2026-12-20, 0.57.0-rc.1 prep) adds **9 tests** to two
-existing files — `l2-sfx` (11 tests: 10 run + 1 conditional 7z integration)
-and `l2-release` (13 tests) — for the `DCS_SFX_NO_START=1` hook, the
-`smoke-sfx` workflow job and the L2 documentation. The unit set stays **851
-files**; `verify` is exit 0: **849 passed / 2 skipped of 851** files and
-**7 400 tests passed / 3 skipped of 7 403**; format, lint (0 errors / 219
-warnings), typecheck, dead code, build and smoke 100/100 clean.
+L2 Windows SFX smoke and the OPS batch (2026-12-20, `0.57.0-rc.1` prep) add
+**20 tests** and **2 unit files** (`http-request-log`, 6 tests;
+`deploy-memory-calibration`) — `l2-sfx` (11 tests: 10 run + 1 conditional 7z
+integration), `l2-release` (13 tests), plus updated log/proxy/instrumentation/
+env/memory/release tests — for the `DCS_SFX_NO_START=1` hook, the `smoke-sfx`
+workflow job, actual-status `http.request` logging and the memory warning
+calibration. The unit set is **853 files**; `verify` is exit 0: **851 passed /
+2 skipped of 853** files and **7 411 tests passed / 3 skipped of 7 414**;
+format, lint (0 errors / 219 warnings), typecheck, dead code, build and smoke
+100/100 clean. The `smoke-sfx` Windows job runs in `portable.yml` (dispatched
+or stable tags); `0.57.0-rc.1` itself is a pre-release tag and skips the
+portable workflow, so its Windows run is a separate dispatch.
 
 The visual suite lists **765 tests in 113 files** (public 404 + `connect`
 hydration tests in `connect.spec.ts`); the full visual on the integrated HEAD
