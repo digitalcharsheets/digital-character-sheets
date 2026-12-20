@@ -759,23 +759,66 @@ does not see individual failed requests. For those use the existing logs:
 
 ## Logs, request IDs and shutdown
 
-Application logs are one JSON object per line (`src/lib/log.ts`). The proxy adds
-`x-request-id` to the responses it handles and preserves an incoming
-`x-request-id` from the reverse proxy. The `http.request` line is emitted when
-the HTTP response finishes (`src/lib/http-request-log.ts`), so its `status` is
-the **actual** final status — API `401`, `403`, `413`, `429` and `5xx` included —
-not the proxy's pass-through `200`. Health probes, `/_next/*` assets and
-`/favicon.ico` are excluded so polling and chunk requests do not flood journald.
-The reverse-proxy access log remains an independent second source for requests
-that never reach the app (TLS, proxy `limit_req`, aborted connections) and for
-edge-level status; see [Log rotation](#log-rotation).
+Application logs are one JSON object per line (`src/lib/log.ts`). Runtime code
+logs through `logEvent` or its wrappers (`logInfo`, `logWarn`, `logError`,
+`logFailure`, `logConsole`); every line carries `ts`, `severity` (`info`, `warn`
+or `error`), `event` and the event's own fields. Errors are written as an
+`error` object `{ "name", "message", "code"? }` without a stack, and event data
+is serialized defensively: circular references become `[circular]`, non-JSON
+values are stringified, and a failed serialization falls back to a minimal
+valid JSON line instead of breaking the request. Fields cannot override `ts`,
+`severity` or `event`. The only non-JSON output is the one-time bootstrap
+administrator banner described below.
+
+The proxy adds `x-request-id` to the responses it handles and preserves an
+incoming `x-request-id` from the reverse proxy. The `http.request` line is
+emitted when the HTTP response finishes (`src/lib/http-request-log.ts`), so its
+`status` is the **actual** final status — API `401`, `403`, `413`, `429` and
+`5xx` included — not the proxy's pass-through `200`. Health probes, `/_next/*`
+assets and `/favicon.ico` are excluded so polling and chunk requests do not
+flood journald. The reverse-proxy access log remains an independent second
+source for requests that never reach the app (TLS, proxy `limit_req`, aborted
+connections) and for edge-level status; see [Log rotation](#log-rotation).
 
 ```text
 {"ts":"2026-12-05T01:02:03.004Z","severity":"info","event":"http.request","requestId":"...","method":"GET","path":"/character/abc","status":200}
+{"ts":"2026-12-05T01:02:03.004Z","severity":"info","event":"startup.profiles.checked","total":3,"updated":1}
+{"ts":"2026-12-05T01:02:03.004Z","severity":"warn","event":"memory.warning","rssMiB":655,"heapUsedMiB":210,"thresholdMiB":640,"message":"[dcs] memory: rss=655MiB heapUsed=210MiB threshold=640MiB"}
 ```
 
 Passwords, cookies, tokens and email fields are replaced with `[redacted]`
-(including nested objects). Do not add request bodies to logs.
+(including nested objects and arrays). Do not add request bodies to logs.
+
+Startup maintenance reports structured events: `startup.profiles.checked`,
+`startup.characters.checked`, `startup.parties.checked`,
+`startup.mail_retention`, `startup.recovery_phrases.migrated`,
+`startup.trash.cleaned`, `startup.admin.ready` / `startup.admin.created`,
+warnings as `*.issue` with an `issue` field, and failures as `*.failed` with an
+`error` object; `startup.preflight.blocked` carries the operator message with
+the offending paths and `data:upgrade` commands. The daily maintenance sweep
+uses the same shape under `maintenance.*`. Other events use dot-separated names
+(with underscores inside a segment when needed), for example
+`auth.login.rejected` (`reason`), `auth.recovery.verify_rejected`,
+`character.write.failed`, `admin.users.delete.failed`, `mail.unavailable`
+(`reason`), `lan_mode`, `http.request` and the `shutdown.*` events from the
+launchers. `memory.warning` and `mail.unavailable` keep a `message` field with
+the earlier `[dcs] memory: …` / `[dcs] mail: …` text so existing alerts and
+greps keep working. Browser-side diagnostics are JSON as well, with the
+`client.*` event prefix in the browser console.
+
+The one exception is the **first-administrator banner**: when startup creates
+the bootstrap admin, `src/lib/startup.ts` writes a human-readable box with the
+login, one-time password, `/admin` and the credentials file path directly to
+stdout via `writeHuman()`. It is the only non-JSON output; if stdout is
+captured (journald, `server.log`), the box appears there as plain text, and the
+password is intentionally never passed through `logEvent` (no JSON field and no
+reliance on field redaction). The structured `startup.admin.created` event
+carries only `username` and, when written, `credentialsFile`. With
+`DCS_QUIET_ADMIN_CREDS=1` the banner is suppressed when `.initial-admin.txt`
+was written (the launcher shows the file); if the file could not be written
+(for example a read-only data directory), the banner still prints even in quiet
+mode so the first login remains possible. Treat the banner as a secret when
+choosing log retention and access.
 
 `npm start` runs `scripts/start.mjs` (from the repository), which preloads
 `graceful-shim.cjs` (and `lan-edge-shim.cjs` in `local` edge mode) into Next:

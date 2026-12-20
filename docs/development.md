@@ -65,8 +65,8 @@ the Node-branch import lets Turbopack fold the condition and skip it; the same
 dev run now prints none.
 
 To check it locally: `DCS_DATA_DIR=$(mktemp -d) PORT=3199 npx next dev --turbopack`
-— the server reports Ready, prints the usual `[dcs] startup: …` lines and the
-bootstrap-admin block, `/api/health` and `/` answer 200, and no `not supported
+— the server reports Ready, prints the usual `startup.*` JSON events and the
+human bootstrap-admin banner, `/api/health` and `/` answer 200, and no `not supported
 in the Edge Runtime` warnings appear (the `Custom Cache-Control` and `Slow
 filesystem` notices are unrelated). The runtime routing is pinned by
 `tests/unit/instrumentation-runtime.test.ts` (4) and the Node startup order and
