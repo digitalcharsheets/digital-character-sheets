@@ -256,6 +256,9 @@ Section "$(SecApp)" SecApp
     ; Default app folder: replace the old application (including an SFX
     ; install or a different version). data/ inside the folder is kept.
     DetailPrint "Replacing the previous application in $INSTDIR (data/ is kept)"
+    ; The manifest is hidden (HIDDEN attribute), so FindFirst can miss it and
+    ; RMDir would then fail on a leftover file.
+    Delete "$INSTDIR\${MANIFEST_NAME}"
     FindFirst $0 $1 "$INSTDIR\*"
     dcs_clean_loop:
       StrCmp $1 "" dcs_clean_done
@@ -390,6 +393,9 @@ Section "Uninstall"
     ; Default app folder: remove everything except data/ (a --portable run
     ; may keep data inside the folder; user data must survive uninstall).
     DetailPrint "Removing the application from $INSTDIR (data/ is kept)"
+    ; Hidden manifest is not matched by the wildcard loop below; delete it
+    ; explicitly so RMDir can remove the empty app folder.
+    Delete "$INSTDIR\${MANIFEST_NAME}"
     FindFirst $0 $1 "$INSTDIR\*"
     dcs_un_loop:
       StrCmp $1 "" dcs_un_done

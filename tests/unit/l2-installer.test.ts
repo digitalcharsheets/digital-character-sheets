@@ -54,6 +54,11 @@ describe('L2 installer: per-user установка и сохранность da
     // GetFullPathName blanked a not-yet-existing folder on fresh installs.
     expect(template).not.toContain('GetFullPathName $R0 "$INSTDIR"');
     expect(template).toContain('!insertmacro DCS_NORMALIZE_DIR $INSTDIR');
+    // Hidden manifest must be deleted explicitly: FindFirst skips hidden files,
+    // so the default-dir clean/uninstall loops would leave it behind.
+    expect(
+      template.match(/Delete "\$INSTDIR\\\$\{MANIFEST_NAME\}"/g)?.length,
+    ).toBeGreaterThanOrEqual(2);
     expect(template).toMatch(
       /SetShellVarContext current[\s\S]*?StrCpy \$INSTDIR "\$\{APP_TARGET\}"/,
     );
