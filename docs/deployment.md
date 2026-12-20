@@ -179,6 +179,12 @@ module graph. Only `.next` is removed — `data/` and `node_modules/` stay. The
 first page after such a restart compiles from scratch, so it is slower than a
 plain `start`.
 
+`scripts/dcs-health-probe.sh` is the external `/api/health` probe; its systemd
+service and timer templates live in `scripts/deploy/` next to
+`dcs-prod.service` (from the repository). They are not part of `dcs-prod.sh`:
+the timer keeps probing on its own schedule. See
+[Monitoring and alerts](#monitoring-and-alerts).
+
 Neither script runs on Windows. For a local test bench there,
 `scripts/dcs-dev.bat` starts the same dev server without `screen` or WSL — see
 [development.md](development.md#windows-dev-server). Production has no Windows
@@ -301,6 +307,7 @@ of silently falling back to a default. Start from
 | `DCS_SESSION_SECRET` | `<data-dir>/.session-secret` | HMAC key for session cookies. Set explicitly if several instances/processes share one data dir or if the data dir is ephemeral. |
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
 | `DCS_MEMORY_WARN_BYTES` | `671088640` (640 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs `[dcs] memory: rss=…` every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). Keep it below the unit's `MemoryHigh`. |
+| `DCS_MIN_FREE_BYTES` | `67108864` (64 MiB) | Free-space threshold for the data-directory filesystem, checked by `/api/health` with `statfs` (`bavail` × `bsize`). Below it `checks.disk` is `low` and health answers `503`/`degraded`; a `statfs` failure is reported as `checks.disk: "error"` without failing readiness. See [Health checks](#health-checks) and [Monitoring and alerts](#monitoring-and-alerts). |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable and invalidates the keyed backup-code hashes — affected users need a recovery phrase or an administrator password reset (both disable TOTP); a leaked key exposes the TOTP secrets. |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
 | `DCS_COOKIE_SECURE` | unset | `1` forces the `Secure` flag on the session cookie. It is already on by default in production; this variable is a compatible way to enable it in development. Cannot be combined with `DCS_LAN=1`. |
@@ -530,9 +537,27 @@ back; see [security.md](security.md).
 `GET /api/health` is meant for Docker `HEALTHCHECK`, reverse proxies and
 monitoring:
 
-- `200` with `status: "ok"` — process is up and the data directory is writable;
-- `503` with `status: "degraded"` — the data directory is missing/read-only;
-- no authentication, no filesystem paths, `Cache-Control: no-store`.
+- `200` with `status: "ok"` — the process is up, the data directory is writable
+  and free space on its filesystem is at or above `DCS_MIN_FREE_BYTES` (default
+  64 MiB);
+- `200` with `status: "ok"` and `checks.disk: "error"` — the data directory is
+  writable, but `statfs` is unavailable on this platform/filesystem, so free
+  space could not be measured (`disk.freeBytes`/`totalBytes` are `null`). This
+  does not fail readiness; monitor the disk externally on such a platform;
+- `503` with `status: "degraded"` — the data directory is missing/read-only
+  (`checks.dataDir: "error"`) or free space is below the threshold
+  (`checks.disk: "low"`); both can be true at once;
+- no authentication, no filesystem paths, no error texts,
+  `Cache-Control: no-store`.
+
+The body carries `status`, `version`, `uptime` (seconds since process start),
+`timestamp`, `checks.dataDir`, `checks.disk` (`ok`/`low`/`error`),
+`disk.freeBytes`, `disk.totalBytes`, `disk.minFreeBytes`, and process-local
+cache sizes (`cache.read`/`cache.lists`). `freeBytes` is `bavail × bsize` —
+space available to the service user, without the root reserve — and
+`totalBytes` is `blocks × bsize`. `statfs` is called on every request, so the
+check reflects the current filesystem state. Paths, filesystem names and error
+texts never leave the process.
 
 `GET /api/version` returns the application version and build metadata (see
 `DCS_GIT_COMMIT` / `DCS_BUILD_DATE` above), including the `buildId` that the
@@ -559,7 +584,178 @@ Example:
 
 ```bash
 curl -fsS http://127.0.0.1:3000/api/health
+# 503 (low disk or data-directory problem) makes curl -f fail; inspect checks:
+curl -sS -i http://127.0.0.1:3000/api/health
 ```
+
+## Monitoring and alerts
+
+`/api/health` is the readiness signal; the repository ships the probe, its
+systemd timer and the alert hook, so disk and uptime monitoring is
+configuration rather than a manual `curl`. Request errors (5xx), restarts and
+memory warnings are alerted from the logs described in
+[5xx, restart and memory alerts](#5xx-restart-and-memory-alerts).
+
+### What the probe checks
+
+`scripts/dcs-health-probe.sh` (from the repository) requests the health URL
+(`DCS_HEALTH_URL`, default `http://127.0.0.1:3000/api/health`; a positional
+argument or `--url` overrides it) and counts the check as successful only when:
+
+- the request finishes within `DCS_HEALTH_TIMEOUT` (default 5 s);
+- the HTTP status is exactly `200`;
+- the JSON body has `status: "ok"` and `checks.dataDir: "ok"` (the second check
+  keeps a foreign JSON server from satisfying the probe);
+- `checks.disk` is `ok` or `error`. `low` fails: `/api/health` already answers
+  `503`, and the probe also rejects a contradictory `200`/`ok` with `low`.
+  `error` means free space could not be measured — the probe logs
+  `WARN ... checks.disk=error` and still counts the check as healthy, because
+  `/api/health` does not fail readiness on a `statfs` limitation. On such a
+  platform monitor the disk with `df` or a filesystem exporter.
+
+`checks.disk: "low"` and a missing/read-only data directory both answer `503`,
+so a filling disk fails the probe before `ENOSPC` breaks sheet and log writes.
+The probe logs `uptime` from the response with every result.
+
+The failure counter lives in a state file and survives the oneshot runs:
+`DCS_PROBE_STATE_FILE`, by default
+`${XDG_STATE_HOME:-$HOME/.local/state}/dcs-health-probe/consecutive-failures`
+(the systemd unit sets `/var/lib/dcs-health-probe/consecutive-failures`). The
+default threshold is **three consecutive failures**
+(`DCS_HEALTH_FAILURE_THRESHOLD`):
+
+- failures 1–2: logged as `FAIL ...`, exit code `0` — a single blip is not an
+  alert;
+- failure 3: logged as `ALERT consecutive=3/3`, exit code `1`, and a JSON alert
+  is POSTed to `DCS_ALERT_WEBHOOK` when it is set;
+- after that the probe keeps exiting `1`; the webhook is called again on every
+  threshold multiple (6, 9, …), so a lost delivery is retried without a
+  per-minute flood;
+- the next success resets the counter to `0` and logs
+  `OK ... recoveredAfter=N`; recovery has no webhook call, only the log line.
+
+The script needs only `bash`, `curl` and `node` (`jq` is not required; `node`
+parses the JSON). Exit codes: `0` healthy or below the threshold, `1` threshold
+reached, `2` configuration/environment error. Logs go to stdout/stderr, so
+under systemd they land in journald; each line starts with
+`dcs-health-probe:` and carries `key=value` fields (`status`, `dataDir`,
+`disk`, `freeBytes`, `totalBytes`, `uptime`, `http`, `curlExit`,
+`consecutive`).
+
+```bash
+# Manual run against a running server (prints the log line, exit code is 0/1/2):
+bash scripts/dcs-health-probe.sh
+# Another URL (the bench listens on 3001 by default):
+bash scripts/dcs-health-probe.sh --url http://127.0.0.1:3001/api/health
+# One-shot with a webhook and a temporary state file:
+DCS_ALERT_WEBHOOK=https://alerts.example/hook \
+DCS_PROBE_STATE_FILE=/tmp/dcs-probe-failures \
+  bash scripts/dcs-health-probe.sh
+```
+
+### Webhook payload and secrets
+
+`DCS_ALERT_WEBHOOK` is optional: without it the probe only logs `ALERT ...` and
+exits `1` (alert on the failed `dcs-health-probe.service` in journald, or point
+the webhook at your chat/alerting bridge). With it, the probe sends a `POST`
+with `Content-Type: application/json` and a body like:
+
+```json
+{
+  "source": "dcs-health-probe",
+  "event": "health_alert",
+  "service": "Digital Character Sheets",
+  "url": "http://127.0.0.1:3000/api/health",
+  "httpStatus": 503,
+  "health": {
+    "status": "degraded",
+    "dataDir": "ok",
+    "disk": "low",
+    "freeBytes": 1048576,
+    "totalBytes": 1073741824,
+    "uptime": 3600
+  },
+  "consecutiveFailures": 3,
+  "threshold": 3,
+  "checkedAt": "2026-12-20T12:00:00.000Z"
+}
+```
+
+`freeBytes`/`totalBytes` are `null` when `checks.disk` is `error` (`-` in the
+log). The webhook URL often contains a bearer token: keep it in
+`/etc/dcs/health-probe.env` with mode `0600`, outside the repository, and never
+in the unit file. The script never writes the webhook URL or its query to the
+log or the payload; the `url` in the payload is the health URL with userinfo
+and query stripped. The probe does not send the response body or any paths.
+
+### systemd timer
+
+`scripts/deploy/dcs-health-probe.service` (oneshot) and
+`scripts/deploy/dcs-health-probe.timer` (from the repository) run the probe on
+the server once a minute, with the failure counter in
+`/var/lib/dcs-health-probe`:
+
+```bash
+sudo install -m 0644 scripts/deploy/dcs-health-probe.service /etc/systemd/system/
+sudo install -m 0644 scripts/deploy/dcs-health-probe.timer   /etc/systemd/system/
+sudo install -d /etc/dcs
+sudoedit /etc/dcs/health-probe.env     # optional: DCS_HEALTH_URL, DCS_ALERT_WEBHOOK
+sudo systemctl daemon-reload
+sudo systemctl enable --now dcs-health-probe.timer
+systemctl list-timers 'dcs-health-probe*'
+journalctl -u dcs-health-probe -n 20
+```
+
+`OnBootSec=1min` starts the first probe a minute after boot;
+`OnUnitActiveSec=1min` schedules the next one a minute after the previous
+activation. Adjust `User`/`Group` and the `ExecStart` path to the instance: the
+template assumes the checkout at `/opt/dcs/current`. The release archive does
+not ship `scripts/`; for an archive installation, copy
+`scripts/dcs-health-probe.sh` from the repository to a stable path such as
+`/opt/dcs/bin/` and point `ExecStart` there, or run the probe from a separate
+monitoring host against the public URL. `TimeoutStartSec=30s` covers the health
+request plus the webhook; raise it if `DCS_HEALTH_TIMEOUT` is above 10 s. A
+unit exit `1` is the alert state (`systemctl --failed`,
+`journalctl -u dcs-health-probe`), not a reason to stop the timer: it keeps
+running and logs recovery.
+
+`docker` and orchestrator `HEALTHCHECK`s can point at `/api/health` directly: a
+`503` when the data directory is unavailable or free space is low is the
+intended non-zero exit.
+
+### 5xx, restart and memory alerts
+
+The health probe covers the data directory, free space and process uptime; it
+does not see individual failed requests. For those use the existing logs:
+
+- **5xx and other request statuses.** The app emits one JSON `http.request`
+  line per completed request with the **actual** final status
+  (`src/lib/http-request-log.ts`); `/api/health`, `/_next/*` and
+  `/favicon.ico` are excluded, so probes never flood the signal. Alert on
+  `http.request` lines with `status >= 500` in journald (or your log collector)
+  and/or on nginx access-log `5xx` entries, which also catch requests rejected
+  before the app (TLS, `limit_req`, aborted connections). The two sources are
+  complementary: the app line carries the real route status and `requestId`,
+  nginx sees the edge. Example filter for a journald reader:
+
+  ```bash
+  journalctl -u dcs-prod -o cat --since '5 minutes ago' |
+    grep -E '"event":"http\.request".*"status":5[0-9][0-9]'
+  ```
+
+- **Uptime and restarts.** `/api/health` returns the process `uptime`; the
+  probe logs it. A dropped uptime across probe runs,
+  `systemctl show dcs-prod -p NRestarts --value`, or a fresh
+  `Starting Digital Character Sheets` journal entry means the service
+  restarted (deploy, crash, OOM). `Restart=always` in the unit brings it back;
+  alert on repeated restarts and check the journal for `[dcs] memory:` lines.
+- **Memory.** Repeated `[dcs] memory:` warnings are the early signal; the
+  thresholds and tuning guidance are in
+  [Memory and the process ceiling](#memory-and-the-process-ceiling). Alert on
+  repeated warnings — the watchdog logs at most once per 15 minutes.
+- **Retention.** Keep the journald and access-log retention at 14 days
+  (see [Retention the policy promises](#retention-the-policy-promises) and
+  [Log rotation](#log-rotation)).
 
 ## Logs, request IDs and shutdown
 
@@ -742,7 +938,7 @@ The app does not terminate TLS itself. Run it behind a reverse proxy (nginx,
 Caddy, Traefik, …); LAN mode (`DCS_LAN=1`) is the only supported exception and
 is limited to a trusted local network. In the default public setup:
 
-- forward `Host` and `X-Forwarded-Proto`;
+- forward `Host`, `X-Forwarded-Host` and `X-Forwarded-Proto`;
 - keep `NODE_ENV=production` so the session cookie is `Secure` and uses the
   `__Host-` prefix (`DCS_COOKIE_INSECURE=1` is for local development only);
 - set `DCS_TOTP_KEY` if two-factor authentication is used and the key must
@@ -753,14 +949,29 @@ is limited to a trusted local network. In the default public setup:
 Security headers (CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
 `Permissions-Policy`) are set by the application (`next.config.ts`). Do not add
 conflicting copies in nginx: a second `Content-Security-Policy` header is
-intersected by browsers and can silently break the UI.
+intersected by browsers and can silently break the UI. HSTS is the one browser
+header the app does not set; the reference config adds it only on the canonical
+name.
+
+The reference configs are versioned in this repository:
+[`deploy/nginx/dcs.conf`](../deploy/nginx/dcs.conf) for production HTTPS and
+[`deploy/nginx/dcs-dev.conf`](../deploy/nginx/dcs-dev.conf) for the plain-HTTP
+dev bench (both from the repository; they are not packed into the release
+archive). Copy the one you need to `/etc/nginx/conf.d/`, adjust the domains,
+certificate paths and upstream port, then run `sudo nginx -t` and reload nginx.
+Change the files in the repository when the proxy setup changes, not a private
+copy. Production serves `dcsheets.space`, the bench serves
+`dev.dcsheets.space`, and the old `*.thfree.space` names only redirect (the
+redirect blocks for both old names are in `deploy/nginx/dcs.conf`;
+`dcs-dev.conf` proxies to the bench on `127.0.0.1:3001`).
 
 ### nginx (Next 16)
 
 Next serves pages as a stream (RSC/HTML + client chunks). With the default
 upstream protocol (`HTTP/1.0`) and no upgrade handling, the browser can receive
 the page shell and stay on the loading indicator **forever**, even though `/api/*`
-answers `200` — the page never hydrates. Working `location /`:
+answers `200` — the page never hydrates. The working `location /` below is an
+excerpt from `deploy/nginx/dcs.conf`:
 
 ```nginx
 map $http_upgrade $connection_upgrade {
@@ -781,6 +992,9 @@ location / {
     # hop, so a client-supplied value must not survive. `$proxy_add_x_forwarded_for`
     # appends the client header and would let it choose its own rate-limit bucket.
     proxy_set_header X-Forwarded-For $remote_addr;
+    # Overwrite the client-supplied value too: the app falls back to
+    # X-Forwarded-Host before Host when building its own origin links.
+    proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
 
     proxy_connect_timeout 10s;
@@ -791,32 +1005,62 @@ location / {
 
 `map` must live in the `http {}` context (an included `conf.d/*.conf` file is
 fine). If nginx already defines `$connection_upgrade`, drop the `map` block and
-keep only the `proxy_set_header` lines.
+keep only the `proxy_set_header` lines. `dcs-dev.conf` uses its own
+`$dcs_dev_connection_upgrade` variable, so both files can be loaded by one
+nginx without a duplicate `map` error. The production file also redirects the
+old names with `return 301` and `$request_uri`, sends HSTS only on the
+canonical name, and enables HTTP/2 with `listen 443 ssl http2;` (supported by
+current LTS nginx; on nginx 1.25.1+ you can switch to `listen 443 ssl;` plus
+`http2 on;` to silence the deprecation warning). A stale proxy config can look
+exactly like an application crash — check it before suspecting data versions.
 
 The application has its own sliding-window limiter, but a second echelon at the
-edge keeps the Node process out of a flood entirely. Declare the zone in `http {}`
-and apply it to auth mutations (tune the rate to your traffic):
+edge keeps the Node process out of a flood entirely. The reference config
+declares the zone in `http {}` and applies it to auth mutations — login,
+registration, recovery and existence checks; read-only session/profile/logout
+requests keep only the app's limits. Tune the rate to your traffic:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=dcs_auth:10m rate=20r/m;
 
-location = /api/auth {
+location ~ ^/api/auth(?:/(?:register|recover(?:/.*)?|pre-consent|exists))?$ {
     limit_req zone=dcs_auth burst=5 nodelay;
+    limit_req_status 429;
+
     proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_connect_timeout 10s;
+    proxy_send_timeout 3600s;
+    proxy_read_timeout 3600s;
 }
 ```
 
-**Slow clients.** The application has no separate transport timeout for reading
-request headers or a request body: it relies on the reverse proxy for that
-boundary, while its own event loop keeps serving other requests. Keep
-`client_header_timeout` and `client_body_timeout` at the proxy (nginx defaults
-are 60 s; 10 s and 20 s are reasonable for HTML and JSON API traffic). The
+**Slow clients and body size.** The application has no separate transport
+timeout for reading request headers or a request body: it relies on the reverse
+proxy for that boundary, while its own event loop keeps serving other requests.
+Keep `client_header_timeout` and `client_body_timeout` at the proxy (nginx
+defaults are 60 s; 10 s and 20 s are reasonable for HTML and JSON API traffic).
+The reference config also sets `client_max_body_size 21m`: the largest request
+the app accepts is a 20 MiB backup import, so 21m lets the app return its JSON
+`413 payload_too_large` for an over-limit upload while nginx still cuts off
+anything absurd; a request larger than 21m gets nginx's own 413. The
 `proxy_read_timeout 3600s` above is for long-lived streaming responses and does
-not shorten slow reads. With Caddy the equivalent server timeouts are:
+not shorten slow reads.
+
+```nginx
+client_header_timeout 10s;
+client_body_timeout   20s;
+client_max_body_size  21m;
+```
+
+With Caddy the equivalent server timeouts are:
 
 ```text
 servers 127.0.0.1:4101 {
@@ -834,57 +1078,20 @@ servers 127.0.0.1:4101 {
 The app reads its own host nowhere: no canonical URL, no absolute links in HTML,
 so a domain move is a proxy-and-DNS change. Keep the old names as permanent
 redirects — bookmarks, share links and search results live years longer than a
-migration window.
-
-```nginx
-# Old names: redirect everything, keep path and query.
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name dcs.thfree.space;
-    ssl_certificate     /etc/letsencrypt/live/dcs.thfree.space/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/dcs.thfree.space/privkey.pem;
-
-    return 301 https://dcsheets.space$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name dcs-dev.thfree.space;
-    ssl_certificate     /etc/letsencrypt/live/dcs-dev.thfree.space/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/dcs-dev.thfree.space/privkey.pem;
-
-    return 301 https://dev.dcsheets.space$request_uri;
-}
-
-# HTTP on the old names: straight to the new HTTPS host.
-server {
-    listen 80;
-    server_name dcs.thfree.space dcs-dev.thfree.space;
-    return 301 https://dcsheets.space$request_uri;
-}
-```
-
-Rules that make the move boring:
+migration window. The redirect blocks for `dcs.thfree.space` and
+`dcs-dev.thfree.space` (HTTP → HTTPS and old HTTPS → the new host) are in
+[`deploy/nginx/dcs.conf`](../deploy/nginx/dcs.conf); they return `301` to the
+new host with `$request_uri`. Rules that make the move boring:
 
 - `return 301` (not a page asking to click) and `$request_uri` — path, query and
   fragment survive, so `/character/<id>` and guest links keep working;
 - keep the old certificates until the last redirect is removed; `certbot` renews
   by `server_name`, and removing a name too early breaks renewal silently;
-- HSTS (`Strict-Transport-Security`) set only on the new names: the old ones
+- HSTS (`Strict-Transport-Security`) is set only on the new names: the old ones
   only redirect, and HSTS on a name you plan to retire pins visitors to it;
 - sessions are cookie-scoped by host, so after the move everyone signs in once
   on the new domain — acceptable, and the login form returns people to the sheet
   they opened (`?next=`).
-
- A stale proxy config can look exactly
-like an application crash — check it before suspecting data versions.
-
-The reference configs live outside this repository (an operator directory)
-(`dcs.conf` for production, `dcs-dev.conf` for the dev bench); update both when
-the proxy setup changes. Production serves `dcsheets.space`, the bench serves
-`dev.dcsheets.space`; the old `*.thfree.space` names only redirect.
 
 ### Caching
 

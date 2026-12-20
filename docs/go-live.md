@@ -24,6 +24,11 @@ Details for every item live in [deployment.md](deployment.md),
       send HSTS (see [deployment.md](deployment.md#https-and-reverse-proxy)).
 - [ ] `limit_req` protects login and recovery endpoints; the app's own
       rate-limit remains the second layer.
+- [ ] nginx is adapted from [`deploy/nginx/dcs.conf`](../deploy/nginx/dcs.conf)
+      (from the repository), `nginx -t` passes, `X-Forwarded-For` and
+      `X-Forwarded-Host` are overwritten rather than appended, and the proxy
+      adds only HSTS among browser security headers (CSP and the rest stay with
+      the app).
 - [ ] `DCS_DATA_DIR` points at a persistent, writable directory outside the
       checkout; files are owned by the service user.
 - [ ] If `DCS_DATA_DIR` already holds data from an older build, the first start
@@ -51,8 +56,20 @@ bash scripts/dcs-restore-test.sh \
 
 - [ ] The backup has an offsite copy; retention is at most the period promised
       by `/privacy`.
-- [ ] An external probe checks `/api/health` every minute and alerts after
-      three consecutive non-200 answers.
+- [ ] The health probe is installed and armed:
+      `scripts/deploy/dcs-health-probe.service` and `.timer` (from the
+      repository) run `scripts/dcs-health-probe.sh` every minute; a webhook
+      (`DCS_ALERT_WEBHOOK` in a `0600` env file) or a journald alert on
+      `ALERT consecutive=` reaches the operator after three consecutive
+      failures. See [deployment.md](deployment.md#monitoring-and-alerts).
+- [ ] Disk space is monitored: `/api/health` reports `checks.disk: "ok"` and
+      `disk.freeBytes`; `DCS_MIN_FREE_BYTES` (default 64 MiB) is accepted or
+      tuned, and a low disk answers `503` and fails the probe. A
+      `checks.disk: "error"` means `statfs` is unavailable and the disk must be
+      monitored externally.
+- [ ] Alerting on `http.request` 5xx lines, repeated restarts and
+      `[dcs] memory:` warnings is configured (journald or the access log; see
+      [deployment.md](deployment.md#5xx-restart-and-memory-alerts)).
 
 ## Data baseline and upgrades
 
@@ -149,7 +166,13 @@ operator. To move a public instance to a new release:
 
 - [ ] `/api/version` reports the expected `version`, `commit`/`commitShort` and
       a **new** `buildId`.
-- [ ] `/api/health` returns `200` with `status: "ok"`.
+- [ ] `/api/health` returns `200` with `status: "ok"`, `checks.dataDir: "ok"`
+      and `checks.disk: "ok"` (a `checks.disk: "error"` is acceptable only on a
+      platform without `statfs`, with the disk monitored externally); a `low`
+      disk answers `503`.
+- [ ] The health probe is green: `systemctl list-timers 'dcs-health-probe*'`
+      shows the next run and `journalctl -u dcs-health-probe -n 5` shows
+      `OK ...`; no `ALERT` lines appeared since the deploy.
 - [ ] A tab opened before the deploy shows the stale-build banner once the new
       build is live; it does not silently keep old client code.
 - [ ] The startup log shows no data-upgrade or preflight refusal; if the release
