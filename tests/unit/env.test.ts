@@ -24,7 +24,7 @@ describe('runtime env', () => {
     const env = parseRuntimeEnv({
       DCS_DATA_DIR: '/var/lib/dcs',
       DCS_HISTORY_MAX_BYTES: '1048576',
-      DCS_MEMORY_WARN_BYTES: '536870912',
+      DCS_MEMORY_WARN_BYTES: '671088640',
       DCS_COOKIE_SECURE: '1',
       DCS_PUBLIC_URL: 'https://dcs.example.org',
       DCS_ADMIN_USERNAME: 'admin',
@@ -88,8 +88,10 @@ describe('runtime env', () => {
     );
   });
 
-  it('порог watchdog по умолчанию 512 MiB', () => {
-    expect(getMemoryWarnBytes({})).toBe(512 * 1024 * 1024);
+  it('порог watchdog по умолчанию 640 MiB и ниже MemoryHigh юнита', () => {
+    const warning = getMemoryWarnBytes({});
+    expect(warning).toBe(640 * 1024 * 1024);
+    expect(warning).toBeLessThan(768 * 1024 * 1024);
     expect(getMemoryWarnBytes({ DCS_MEMORY_WARN_BYTES: '1048576' })).toBe(
       1048576,
     );

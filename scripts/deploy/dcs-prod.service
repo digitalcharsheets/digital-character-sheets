@@ -6,7 +6,9 @@
 #
 # Memory values are an example for a small instance. Keep
 # --max-old-space-size below MemoryMax so V8 collects before the cgroup kills
-# the process; the application watchdog only logs and never restarts.
+# the process; the application watchdog only logs and never restarts. The warn
+# threshold sits above the observed soak working set (550–620 MiB) and below
+# MemoryHigh, so it fires before throttling; see docs/deployment.md.
 
 [Unit]
 Description=Digital Character Sheets
@@ -21,7 +23,7 @@ Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOSTNAME=127.0.0.1
 Environment=NODE_OPTIONS=--max-old-space-size=640
-Environment=DCS_MEMORY_WARN_BYTES=536870912
+Environment=DCS_MEMORY_WARN_BYTES=671088640
 # Adjust or remove: data and instance config usually live outside the checkout.
 # Environment=DCS_DATA_DIR=/var/lib/dcs
 # The launch-time `data:upgrade --auto` takes a full tar backup outside

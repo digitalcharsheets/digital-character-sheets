@@ -18,6 +18,8 @@
 # Память — пример для небольшого инстанса. Держите --max-old-space-size ниже
 # MemoryMax, чтобы V8 собирал мусор раньше, чем cgroup убьёт процесс:
 # приложение только пишет предупреждение в лог и само не перезапускается.
+# Порог предупреждения выше рабочего набора soak-прогона (550–620 МиБ) и ниже
+# MemoryHigh, поэтому срабатывает до троттлинга; см. docs/deployment.md.
 
 [Unit]
 Description=Digital Character Sheets (release archive)
@@ -40,7 +42,7 @@ Environment=DCS_DATA_DIR=/var/lib/dcs
 # DCS_DATA_DIR, обычно недоступный для записи сервису).
 # Environment=DCS_BACKUP_DIR=/var/backups/dcs
 Environment=DCS_CONFIG_PATH=/opt/dcs/current/dcs.config.private.example.json
-Environment=DCS_MEMORY_WARN_BYTES=536870912
+Environment=DCS_MEMORY_WARN_BYTES=671088640
 Environment=NODE_OPTIONS=--max-old-space-size=640
 # Необязательный файл переменных рядом с start.js; в systemd он перекрывает
 # Environment=, поэтому не дублируйте значения в двух местах. Для сервиса

@@ -62,7 +62,7 @@ describe('архивный systemd unit: запуск из архива', () => 
       'Environment=DCS_EDGE=local',
       'Environment=DCS_DATA_DIR=/var/lib/dcs',
       'Environment=DCS_CONFIG_PATH=/opt/dcs/current/dcs.config.private.example.json',
-      'Environment=DCS_MEMORY_WARN_BYTES=536870912',
+      'Environment=DCS_MEMORY_WARN_BYTES=671088640',
       'Environment=NODE_OPTIONS=--max-old-space-size=640',
       'EnvironmentFile=-/opt/dcs/current/.env.local',
     ];
@@ -84,6 +84,13 @@ describe('архивный systemd unit: запуск из архива', () => 
     expect(heap, 'NODE_OPTIONS=--max-old-space-size').not.toBeNull();
     expect(Number(heap?.[1])).toBeGreaterThanOrEqual(256);
     expect(Number(heap?.[1])).toBeLessThan(1024);
+    const warning = /^Environment=DCS_MEMORY_WARN_BYTES=(\d+)$/.exec(
+      directives.find((line) =>
+        line.startsWith('Environment=DCS_MEMORY_WARN_BYTES='),
+      ) ?? '',
+    );
+    expect(warning, 'DCS_MEMORY_WARN_BYTES').not.toBeNull();
+    expect(Number(warning?.[1])).toBeLessThan(768 * 1024 * 1024);
   });
 
   it('указывает на файлы архива, а не пользовательские', () => {

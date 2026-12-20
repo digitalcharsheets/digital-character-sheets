@@ -48,8 +48,14 @@ const optionalPositiveInteger = z.preprocess(
  * Порог watchdog'а памяти по умолчанию. Он только логирует: жёсткий предел
  * задаёт cgroup/systemd, а не приложение — при OOM-kill процесс перезапускает
  * супервизор.
+ *
+ * 640 MiB откалибровано по soak-прогону: рабочий набор держится в 550–620 MiB,
+ * поэтому прежние 512 MiB давали ложные предупреждения в штатной нагрузке.
+ * Порог остаётся ниже `MemoryHigh=768M` шаблона юнита: сигнал приходит до
+ * троттлинга cgroup, а не одновременно с ним. Меняя шаблон юнита, держите
+ * `DCS_MEMORY_WARN_BYTES` ниже `MemoryHigh`.
  */
-const MEMORY_WARN_BYTES_DEFAULT = 512 * 1024 * 1024;
+const MEMORY_WARN_BYTES_DEFAULT = 640 * 1024 * 1024;
 
 const gitCommit = optionalString.refine(
   (value) => value === undefined || /^[0-9a-f]{7,64}$/i.test(value),
