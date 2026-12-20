@@ -28,6 +28,7 @@ import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { userInitials } from '@/lib/user-initials';
+import { cn } from '@/lib/utils';
 
 import { Skeleton } from '../ui/skeleton';
 import { DisplaySettingsModal } from './display-settings-modal';
@@ -65,6 +66,12 @@ export function UserNav() {
     pathname && pathname !== '/' && pathname !== '/settings'
       ? `/settings?from=${pathname}`
       : '/settings';
+  // Пункты меню ведут в разделы, а не в текущий URL вкладки: активный пункт
+  // помечаем и на вложенных страницах раздела (`/admin/users` и т. п.).
+  const onSettings =
+    pathname === '/settings' || (pathname?.startsWith('/settings/') ?? false);
+  const onAdmin =
+    pathname === '/admin' || (pathname?.startsWith('/admin/') ?? false);
   const displayName = user.displayName?.trim();
   const initials = userInitials(displayName);
   const profileLabel = displayName
@@ -155,7 +162,11 @@ export function UserNav() {
           <DropdownMenuItem asChild>
             <Link
               href={settingsHref}
-              className="flex w-full cursor-pointer items-center"
+              aria-current={onSettings ? 'page' : undefined}
+              className={cn(
+                'flex w-full cursor-pointer items-center',
+                onSettings && 'bg-accent text-accent-foreground',
+              )}
             >
               <Settings className="mr-2 h-4 w-4" />
               <span>{t('settings.title')}</span>
@@ -172,7 +183,11 @@ export function UserNav() {
             <DropdownMenuItem asChild>
               <Link
                 href="/admin"
-                className="flex w-full cursor-pointer items-center"
+                aria-current={onAdmin ? 'page' : undefined}
+                className={cn(
+                  'flex w-full cursor-pointer items-center',
+                  onAdmin && 'bg-accent text-accent-foreground',
+                )}
               >
                 <Shield className="mr-2 h-4 w-4" />
                 <span>{t('admin.panel')}</span>

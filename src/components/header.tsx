@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 
 import {
   ArrowLeft,
@@ -162,6 +162,7 @@ export function Header({
   const siteTitle = useSiteTitle();
   const { user } = useLocalAuth();
   const params = useParams<{ id: string }>();
+  const pathname = usePathname();
   const [character, setCharacter] = useState<Character | undefined>(undefined);
 
   useEffect(() => {
@@ -285,6 +286,7 @@ export function Header({
               href="/"
               className="flex min-w-0 items-center gap-2"
               aria-label={t('common.backToDashboard')}
+              aria-current={pathname === '/' ? 'page' : undefined}
             >
               {/* На листе игры — знак этой игры: текст бренда там скрыт, и знак
                 остаётся единственной опорой узнаваемости. На остальных

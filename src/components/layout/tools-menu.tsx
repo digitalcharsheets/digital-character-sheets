@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import { FileDown, Settings2, Wrench } from 'lucide-react';
 
@@ -43,7 +44,9 @@ export function ToolsMenu({ className }: { className?: string }) {
   const { t } = useTranslation();
   const { user } = useLocalAuth();
   const { toast } = useToast();
+  const pathname = usePathname();
   const [backupConfirmOpen, setBackupConfirmOpen] = useState(false);
+  const onStatsEditor = pathname === '/stats-editor';
 
   // Оба инструмента требуют сессии: редактор уводит на логин, резервная копия
   // без владельца бессмысленна. У гостя меню обещало бы действия, которых нет.
@@ -126,7 +129,11 @@ export function ToolsMenu({ className }: { className?: string }) {
         <DropdownMenuItem asChild>
           <Link
             href="/stats-editor"
-            className="flex cursor-pointer items-center"
+            aria-current={onStatsEditor ? 'page' : undefined}
+            className={cn(
+              'flex cursor-pointer items-center',
+              onStatsEditor && 'bg-accent text-accent-foreground',
+            )}
           >
             <Settings2 className="mr-2 h-4 w-4" />
             <span>{t('common.statsEditor')}</span>

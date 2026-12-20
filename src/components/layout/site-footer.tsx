@@ -2,6 +2,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
@@ -39,6 +40,7 @@ export function SiteFooter({
   const { t } = useTranslation();
   const instance = useInstanceConfig();
   const info = useAppVersion();
+  const pathname = usePathname();
 
   const details = info
     ? [formatVersionLabel(info), info.branch, info.commit, info.buildDate]
@@ -121,16 +123,28 @@ export function SiteFooter({
             {/* Приватный пресет выключает /privacy (404), поэтому и ссылку
                 на неё не показываем; в публичном режиме она на месте. */}
             {instance.privacy.enabled && (
-              <Link className={linkClass} href="/privacy">
+              <Link
+                className={linkClass}
+                href="/privacy"
+                aria-current={pathname === '/privacy' ? 'page' : undefined}
+              >
                 {t('footer.privacy')}
               </Link>
             )}
             {instance.terms.enabled && (
-              <Link className={linkClass} href="/terms">
+              <Link
+                className={linkClass}
+                href="/terms"
+                aria-current={pathname === '/terms' ? 'page' : undefined}
+              >
                 {t('footer.terms')}
               </Link>
             )}
-            <Link className={linkClass} href="/about">
+            <Link
+              className={linkClass}
+              href="/about"
+              aria-current={pathname === '/about' ? 'page' : undefined}
+            >
               {t('footer.about')}
             </Link>
           </span>

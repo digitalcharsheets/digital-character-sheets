@@ -364,6 +364,16 @@ test.describe('адаптивность', () => {
     await expect(
       page.getByRole('heading', { name: 'Profile Settings' }),
     ).toBeVisible();
+
+    // На /settings пункт меню профиля помечен как текущая страница (UI-4),
+    // а бренд-ссылка на дашборд — уже нет.
+    await expect(
+      header.getByRole('link', { name: 'Back to Dashboard' }),
+    ).not.toHaveAttribute('aria-current', 'page');
+    await header.getByRole('button', { name: /Open user menu/i }).click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Settings', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   test(
@@ -544,6 +554,13 @@ test.describe('адаптивность', () => {
       ] as const) {
         await openMobileSection(page, label, sectionId);
         await expect(page.locator(selector + ':visible').first()).toBeVisible();
+        // Активный пункт рейла — ровно один и с aria-current (UI-4).
+        await expect(
+          page.locator('nav button[data-section-id][aria-current="true"]'),
+        ).toHaveCount(1);
+        await expect(
+          page.locator(`nav button[data-section-id="${sectionId}"]`),
+        ).toHaveAttribute('aria-current', 'true');
         await expectNoHorizontalOverflow(page);
       }
     },
@@ -564,6 +581,12 @@ test.describe('адаптивность', () => {
       ] as const) {
         await openMobileSection(page, label, sectionId);
         await expect(page.locator(selector + ':visible').first()).toBeVisible();
+        await expect(
+          page.locator('nav button[data-section-id][aria-current="true"]'),
+        ).toHaveCount(1);
+        await expect(
+          page.locator(`nav button[data-section-id="${sectionId}"]`),
+        ).toHaveAttribute('aria-current', 'true');
         await expectNoHorizontalOverflow(page);
       }
     },
@@ -833,6 +856,15 @@ test.describe('адаптивность', () => {
       ]) {
         await openApp(page, path);
         await expectFooter(path);
+        // Ссылка подвала на текущую страницу помечена aria-current, остальные — нет.
+        const current = page
+          .getByTestId('site-footer')
+          .locator('a[aria-current="page"]');
+        if (path === '/about') {
+          await expect(current).toHaveText('About');
+        } else {
+          await expect(current).toHaveCount(0);
+        }
       }
 
       await openApp(page, '/new');

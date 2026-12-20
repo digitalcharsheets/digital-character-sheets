@@ -134,6 +134,7 @@ export function CompactSidebar({
                 variant={activeSection === item.id ? 'secondary' : 'ghost'}
                 onClick={() => onSectionChange(item.id)}
                 aria-label={tUnsafe(item.labelKey)}
+                aria-current={activeSection === item.id ? 'true' : undefined}
                 data-section-id={item.id}
                 className="w-full"
                 size="icon"
