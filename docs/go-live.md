@@ -26,6 +26,11 @@ Details for every item live in [deployment.md](deployment.md),
       rate-limit remains the second layer.
 - [ ] `DCS_DATA_DIR` points at a persistent, writable directory outside the
       checkout; files are owned by the service user.
+- [ ] If `DCS_DATA_DIR` already holds data from an older build, the first start
+      converts it automatically: `tar` is on `PATH`, `DCS_BACKUP_DIR` (default:
+      the parent of `DCS_DATA_DIR`) is outside the data directory and writable
+      by the service user, and the operator backup below exists before the
+      switch. See [Data baseline and upgrades](#data-baseline-and-upgrades).
 - [ ] `DCS_SESSION_SECRET` and `DCS_TOTP_KEY` are either explicitly set or
       their generated files (`.session-secret`, `.totp-key`) are `0600` and
       included in the data-directory backup decision.
@@ -49,6 +54,87 @@ bash scripts/dcs-restore-test.sh \
 - [ ] An external probe checks `/api/health` every minute and alerts after
       three consecutive non-200 answers.
 
+## Data baseline and upgrades
+
+The runtime reads only the current data baseline and never migrates on read.
+The launch points convert old data before the server starts: `scripts/start.mjs`
+(`npm start` and the systemd `ExecStart`), the archive `start.js`, the launcher
+and `predev` all run the offline `data:upgrade --auto`. If automatic mode is
+disabled, skipped or fails, the in-process preflight refuses old data and prints
+the manual command instead of serving it. Details:
+[deployment.md](deployment.md#upgrades) and
+[data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
+
+- **What automatic mode needs.** `tar` on `PATH` and a backup directory outside
+  the data directory, writable by the service user: `DCS_BACKUP_DIR`, or the
+  parent of `DCS_DATA_DIR` by default (`--backup-dir` on the command line).
+  Before writing, it creates a full `<data-dir-name>.upgrade-backup-<UTC>.tar.gz`
+  (mode `0600`) and verifies it with `tar -tzf`. Data with invite or display
+  records also needs the invite key (`DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or
+  the read-only `<data-dir>/.session-secret`).
+- **When it refuses.** If the data needs conversion, a live `.instance.lock`,
+  missing `tar`, an unwritable backup directory, an unknown or newer file, or
+  an invite-key problem stops the start (exit `1`) without touching the data.
+  Current data is a quiet no-op. Keep the operator backup from the checklist
+  above as the rollback point: the automatic tar backup only covers the
+  conversion.
+- **Review read-only first.** Exit `0` means nothing to convert, `2` means
+  changes were found, `1` means a refusal or error:
+
+```bash
+# checkout (repository scripts)
+npm run data:upgrade -- --data-dir /var/lib/dcs --dry-run
+# archive (operator set)
+node ops/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
+```
+
+- **Disable and convert manually.** Set `DCS_AUTO_UPGRADE=0` in the service
+  environment (`Environment=`/`EnvironmentFile=` in the unit, or exported in
+  the shell for a manual start) when you want a reviewed conversion; the launch
+  wrapper reads it before Next loads `.env.local`. The preflight then refuses
+  old data, and `--dry-run`/`--apply` still work. Stop the server and apply:
+
+```bash
+npm run data:upgrade -- --data-dir /var/lib/dcs --apply   # checkout
+node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply  # archive
+```
+
+  `--apply` takes the same full tar backup outside the data directory before
+  writing, and a live `.instance.lock` makes it refuse. For a checkout,
+  `bash scripts/dcs-prod.sh deploy --backup` takes an operator backup, pulls and
+  builds while the old server runs, and restarts the service; the automatic
+  conversion then runs on start.
+
+## Updating from a release archive
+
+The archive is self-contained (`node start.js`, `ops/`, no `npm install` and no
+repository `scripts/`); its `RUNNING.md` is the single entry point for the
+operator. To move a public instance to a new release:
+
+1. Back up the data directory with the archive's `node ops/dcs-backup.mjs`
+   (for example `DCS_DATA_DIR=/var/lib/dcs node ops/dcs-backup.mjs --out
+   /var/backups/dcs --keep 14`), and keep the current archive folder for
+   rollback.
+2. Verify the downloaded files before unpacking: `sha256sum -c SHA256SUMS` (or
+   the OS equivalent) and, when `SHA256SUMS.sig` is shipped, the SSH signature
+   check from [lan.md](lan.md#updating-and-rolling-back). Keep `SHA256SUMS`
+   with the release.
+3. Unpack the new `.tar.gz`/`.zip` beside the current version, for example
+   `/opt/dcs/releases/dcs-X.Y.Z/`; `DCS_DATA_DIR`, `dcs.config.json` and
+   `.env.local` stay outside and are not touched.
+4. Stop the service, switch `/opt/dcs/current` (or the systemd
+   `WorkingDirectory`) to the new folder and start it. The new `start.js` runs
+   `ops/data-upgrade.mjs --auto` before the server, with the tar backup and
+   requirements above; with `DCS_AUTO_UPGRADE=0` convert manually first.
+5. Check `/api/version` (new version, commit, `buildId`), `/api/health`, the
+   startup log and a real sign-in. If the release changed the data baseline,
+   the pre-upgrade backup from step 1 is the rollback point.
+6. Roll back by stopping the new server, starting the previous archive folder
+   **and** restoring the data backup from step 1: after a baseline change an
+   older binary cannot read the new data. Full procedure:
+   [deployment.md](deployment.md#updating-an-archive-installation-no-git) and
+   [lan.md](lan.md#updating-and-rolling-back).
+
 ## Privacy and terms
 
 - [ ] `/privacy` and `/terms` (when enabled) match the code: no field is
@@ -66,8 +152,17 @@ bash scripts/dcs-restore-test.sh \
 - [ ] `/api/health` returns `200` with `status: "ok"`.
 - [ ] A tab opened before the deploy shows the stale-build banner once the new
       build is live; it does not silently keep old client code.
+- [ ] The startup log shows no data-upgrade or preflight refusal; if the release
+      changed the data baseline, the automatic tar backup exists in
+      `DCS_BACKUP_DIR` (or `--backup-dir`) and the operator backup was taken
+      first.
 - [ ] `journalctl -u dcs-prod -o cat` contains JSON `http.request` lines with
-      `x-request-id`; `/api/health` probes are not flooding the log.
+      `x-request-id` and the **actual** response status: a bad login shows `401`
+      on `/api/auth`, rate limiting `429`, an oversized body `413`. `/api/health`
+      probes are not logged.
+- [ ] The log has no repeated `[dcs] memory:` warnings under normal load, or
+      they are explained by the budget in
+      [deployment.md](deployment.md#memory-and-the-process-ceiling).
 - [ ] A fresh backup archive exists and `sha256sum -c` passes.
 - [ ] The rollback path from `_RELEASE_RULES.md` §10.8 is known for this
       release.
@@ -77,3 +172,10 @@ bash scripts/dcs-restore-test.sh \
 Use the previous signed tag from `_RELEASE_RULES.md` §10.8; do not rewrite the
 tag or force-push `main`. If the failure is in the data directory, restore the
 last verified archive first and only then restart the app.
+
+After a data-baseline change the automatic `data:upgrade --auto` backup in
+`DCS_BACKUP_DIR` is a second line of defence, not a replacement for the operator
+backup: an older binary cannot read the converted data, so stop the service,
+restore the data directory from the backup taken before the upgrade, and only
+then start the previous release (see [deployment.md](deployment.md#upgrades) and
+[Updating from a release archive](#updating-from-a-release-archive)).
