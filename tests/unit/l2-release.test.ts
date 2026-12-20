@@ -125,7 +125,8 @@ describe('portable.yml: job smoke-installer проверяет установщ�
     expect(job).toContain('$env:LOCALAPPDATA');
     expect(job).toContain('DigitalCharsheets');
     expect(job).toContain('ConvertFrom-Json');
-    expect(job).toContain('throw "установщик создал $data');
+    expect(job).toContain('throw "установщик создал ${data}');
+    expect(job).not.toContain('создал $data:');
     expect(job).toContain('win-x64-setup$');
   });
 
