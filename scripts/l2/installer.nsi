@@ -380,6 +380,9 @@ FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  ; The uninstaller runs with its working directory inside $INSTDIR; leave it
+  ; first, otherwise RMDir cannot remove the now-empty app folder.
+  SetOutPath "$TEMP"
 
   ; Remove the application first, so a failure caused by the running app
   ; leaves the Apps & Features entry and the shortcuts in place for a retry.

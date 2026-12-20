@@ -202,6 +202,7 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
   it('удаляет app, ярлыки и реестр, data/ не трогает и не спрашивает про данные', () => {
     const uninstall = section(template, 'Section "Uninstall"');
     expect(uninstall).toContain('SetShellVarContext current');
+    expect(uninstall).toContain('SetOutPath "$TEMP"');
     expect(uninstall).toContain('DeleteRegKey HKCU "${UNINST_KEY}"');
     expect(uninstall).toContain('DeleteRegKey HKCU "${APP_KEY}"');
     expect(uninstall).toContain('Delete "$DESKTOP\\${APP_NAME}.lnk"');
