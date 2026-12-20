@@ -15,6 +15,11 @@ Details for every item live in [deployment.md](deployment.md),
 [data-storage.md](data-storage.md), [security.md](security.md) and
 [legal](#privacy-and-terms); for LAN mode see [lan.md](lan.md).
 
+The project's security policy — private vulnerability reporting, supported
+versions, scope and the copyright/takedown procedure — is
+[SECURITY.md](../SECURITY.md). Report vulnerabilities privately, not in a
+public issue.
+
 ## Before the first public start
 
 - [ ] DNS points at the reverse proxy; TLS certificate is valid and renews.
@@ -29,6 +34,18 @@ Details for every item live in [deployment.md](deployment.md),
       `X-Forwarded-Host` are overwritten rather than appended, and the proxy
       adds only HSTS among browser security headers (CSP and the rest stay with
       the app).
+- [ ] The proxy caps request bodies: the reference nginx config sets
+      `client_max_body_size 21m`, just above the 20 MiB backup-import limit, so
+      an oversized upload normally gets the app's JSON
+      `413 payload_too_large` while anything larger is cut at the proxy. Most
+      JSON endpoints accept at most 1 MiB and table imports 8 MiB. For another
+      proxy set the equivalent limit and test an oversized upload. See
+      [deployment.md](deployment.md#nginx-next-16) and
+      [export-format.md](export-format.md).
+- [ ] The security contact in [SECURITY.md](../SECURITY.md) is current and the
+      copyright/takedown route is known: a rights holder writes to the address
+      there with `COPYRIGHT` in the subject; the material is removed or changed
+      and repeated infringement is recorded.
 - [ ] `DCS_DATA_DIR` points at a persistent, writable directory outside the
       checkout; files are owned by the service user.
 - [ ] If `DCS_DATA_DIR` already holds data from an older build, the first start
@@ -162,6 +179,15 @@ operator. To move a public instance to a new release:
 - [ ] The privacy version is bumped only when the text changes.
 - [ ] The data-directory backup is treated as personal data, not as an ordinary
       file copy.
+- [ ] A test account can register, export its data and delete itself from
+      Settings: deletion needs the current password and, when two-factor is
+      enabled, a second-factor code (it deliberately does not accept the sudo
+      window). The account moves to `.trash` for 14 days, the daily sweep then
+      destroys it and writes a destruction act, and backups keep a 30-day cap,
+      so deletion reaches copies within the period promised by `/privacy`. The
+      operator can run `node scripts/trash.mjs purge`, `acts` and `journal`.
+      See [system/identity.md](system/identity.md) and
+      [deployment.md](deployment.md#retention-the-policy-promises).
 
 ## After every deploy
 
