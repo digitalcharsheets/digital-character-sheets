@@ -6,7 +6,7 @@ import {
   listPluginManifests,
 } from '@/games/plugin-manifests';
 import { getGameModuleAsync, type AnyGameModule } from '@/games/registry-meta';
-import type { ModuleStatus, SystemId } from '@/games/types';
+import type { SystemId } from '@/games/types';
 import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import {
