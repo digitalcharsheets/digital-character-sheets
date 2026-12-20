@@ -28,6 +28,29 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.7] - 2026-12-21
+
+### Fixed
+
+- **Installer default folder in silent/first-run installs.** The per-user
+  default `%LOCALAPPDATA%\DigitalCharsheets\app` is now resolved in `.onInit`
+  after `SetShellVarContext current` (`InstallDir ""` + `InstallDirRegKey`, as
+  in the official NSIS per-user example), so `/S`, first interactive installs
+  and `/D=`/saved custom folders all land in the expected directory. Previously
+  a silent/admin run could resolve `$LOCALAPPDATA` before the context switch
+  and copy files elsewhere; the Windows CI `smoke-installer` caught it.
+- **CI smoke-installer script:** escaped `${data}` in a PowerShell message
+  (`$data:` was parsed as a scope/drive) so the Windows installer smoke now
+  runs its actual install/shortcut/update/uninstall checks instead of failing
+  during parsing.
+
+### Tests
+
+- Unit set **874 files** / **7 572 tests** (872 passed / 2 skipped; 7 569
+  passed / 3 skipped), `test:layout` 762, smoke 100/100; the NSIS installer is
+  rebuilt for `0.57.0-rc.7` and validated by `smoke-installer` on
+  `windows-latest` and the manual Windows L2 run.
+
 ## [0.57.0-rc.6] - 2026-12-21
 
 ### Added

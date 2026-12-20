@@ -172,6 +172,15 @@ locally built `dcs-0.57.0-rc.5-win-x64-setup.exe` is 30 753 863 bytes
 listed in `SHA256SUMS` (`sha256sum -c` 6/6 OK); it is unsigned, which the
 builder logs.
 
+The rc.7 fix (2026-12-21) makes the per-user default folder resolve in
+`.onInit` after `SetShellVarContext current` (`InstallDir ""` +
+`InstallDirRegKey`, matching the official NSIS per-user example), so silent
+installs, `/D=` and saved custom folders land in
+`%LOCALAPPDATA%\DigitalCharsheets\app`; it also escapes `${data}` in the
+Windows smoke PowerShell script. The unit counts are unchanged (874 files /
+7 572 tests); the installer is rebuilt and checked by `smoke-installer` and
+the manual Windows L2 run.
+
 The rc.6 batch (2026-12-21) combines the NSIS installer with two fixes from the
 owner's manual checks: `src/lib/clipboard.ts` adds a Clipboard-API →
 `textarea`/`execCommand` fallback for the HTTP/LAN context (6 tests; used by
