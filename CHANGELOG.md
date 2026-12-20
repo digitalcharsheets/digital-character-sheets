@@ -28,6 +28,75 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-21
+
+**Stable release.** Consolidates the `0.57.0-rc.1`–`rc.8` line and the
+`0.56.x` pre-releases since `v0.49.0`; detailed per-change notes are in the
+sections below. Release assets: **8** — the seven base files (node
+`tar.gz`/`zip`, `win-x64` zip, `mac-arm64` zip, `linux-x64` `tar.gz`,
+`SHA256SUMS`, `SHA256SUMS.sig`) plus the new Windows per-user
+`dcs-0.57.0-win-x64-setup.exe`.
+
+### Highlights since 0.49.0
+
+- **Windows: NSIS per-user installer instead of SFX.** `setup.exe` installs
+  without administrator rights or UAC, offers a directory page (default
+  `%LOCALAPPDATA%\DigitalCharsheets\app`), keeps user data in
+  `%LOCALAPPDATA%\DigitalCharsheets\data` across updates and uninstall,
+  creates Start Menu (app + «Allow LAN access» helper) and optional desktop /
+  autostart shortcuts, registers an Apps & Features entry (HKCU), supports
+  silent `/S` and `uninstall.exe /S`, and updates an existing SFX/custom
+  install in place. The LAN helper adds a private-profile firewall rule for
+  `runtime\node.exe`; UAC is requested only when the helper is chosen. Code
+  signing is deferred (`DCS_SIGN_CMD` hook; SmartScreen may warn once for a
+  downloaded unsigned setup). CI got a Windows `smoke-installer` job covering
+  silent install, shortcuts, uninstall entry, `kit-smoke`, update and
+  uninstall with `data/` preserved.
+- **HTTP/LAN copy fix (UI-7).** `src/lib/clipboard.ts` falls back to a
+  temporary `textarea` + `execCommand('copy')` when the Clipboard API is
+  unavailable outside a secure context; invite, share, display, TOTP, admin
+  and unknown-sheet copy actions now work on `http://<LAN-IP>:3000`.
+- **Named invites (SEC-29).** The UI lists only active (`pending`) invites;
+  revoked/accepted/expired records are hidden immediately and pruned from
+  `invites.json` after 7 days (`prunedNamedInvites` in the startup sweep). The
+  20-active limit and join semantics are unchanged.
+- **Privacy, data durability and operations.** Privacy policy 2026-12-20 and
+  re-consent gate, destruction acts/journal, automatic data conversion at
+  launch (`data:upgrade --auto`, backup-then-write, opt-out), structured JSON
+  logs with redaction, disk-space readiness in `/api/health`, actual HTTP
+  status logging, monitoring/health probe docs, backup/restore and Caddy
+  rotation runbooks, security hardening and load/soak runs (SEC3), perf gates,
+  nightly load and trend (PERF3).
+- **Sheet UI and accessibility.** Dashboard summary (`?view=summary` /
+  `CardSummary`), lazy history, per-user admin count cache, axe gate for
+  DH1/DH2/D&D in view and edit mode (40 tests), phone card layout 641–767,
+  `!important` removed from app/game CSS (79 → 0), share read-only rule and
+  note-leak fix, I18N-6 dictionary reload, and the 0.56 scene-engine line
+  (parametric curves, CSG, affine transforms, surface textures, TV viewer,
+  GM run) — see the 0.50–0.56 sections for the full scene/locations history.
+- **Audit and tests.** G6 audit: **184 findings** — 1 open (`PROC-9`, closed
+  by this stable release), 3 partial (`SEC-18` owner decision; `ARCH-11` →
+  `0.58.0-rc.1`; `PROD-2` → `0.58`), 23 accepted, 155 done, 2 wontfix. Unit
+  set **874 files / 7 572 tests**, `test:layout` 762, full visual 779/4/0
+  (783 tests / 115 files), axe 40, share 11/11, `@perf` 11/11, smoke 100/100;
+  manual Windows L2 on rc.4 (SFX) and rc.8 (NSIS installer, copy link on
+  HTTP, named-invite revoke/retention).
+
+### Known limitations
+
+- The installer is unsigned: SmartScreen may warn once; UAC is not requested
+  for install/uninstall. A code-signing certificate (OV/EV/Azure Trusted
+  Signing) remains a separate decision; `DCS_SIGN_CMD` is already wired in.
+- The firewall rule added by `lan-access.cmd` can only be removed without
+  elevation on a best-effort basis; if it stays, remove it in Windows
+  Security → Firewall. The ordinary Windows firewall prompt still works
+  without the helper.
+- Uninstalling while the app (or a `start.cmd` wrapper window) is running may
+  leave the empty `app/` folder locked until those processes close; user data
+  is never touched.
+- Manual owner checks for phone/LAN/two devices, TV viewing and offline/PWA
+  remain in the checklist; the TV DIORAMA measurement remains a follow-up.
+
 ## [0.57.0-rc.8] - 2026-12-21
 
 ### Fixed
