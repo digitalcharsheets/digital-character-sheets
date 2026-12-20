@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
+import {
+  characterNotFound,
+  jsonError,
+  NO_STORE,
+  unauthorized,
+} from '@/lib/api/respond';
 import {
   getArchivedCharacterFromServer,
   getCharacterFromServer,
@@ -99,10 +104,7 @@ export async function GET(request: Request) {
     // Читаем только его, а не весь список (этап 6).
     const character = await getCharacterFromServer(uid, characterId);
     if (!character) {
-      return NextResponse.json(
-        { error: 'Character not found' },
-        { status: 404 },
-      );
+      return characterNotFound();
     }
     return NextResponse.json(
       portableExportCharacter(character as unknown as Record<string, unknown>),

@@ -78,6 +78,12 @@ describe('/api/export', () => {
       ),
     );
     expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('no-store');
+    expect(await missing.json()).toMatchObject({
+      success: false,
+      error: 'Character not found.',
+      reason: 'not_found',
+    });
   });
 
   it('не отдаёт служебные и legacy-поля, но сохраняет данные', async () => {

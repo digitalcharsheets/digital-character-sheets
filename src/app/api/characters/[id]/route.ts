@@ -3,7 +3,12 @@ import { NextResponse } from 'next/server';
 import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { getGameModuleAsync } from '@/games/registry-meta';
 import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { characterNotFound, jsonError, unauthorized } from '@/lib/api/respond';
+import {
+  characterNotFound,
+  invalidCharacterId,
+  jsonError,
+  unauthorized,
+} from '@/lib/api/respond';
 import {
   getCharacterFromServer,
   RevisionMismatchError,
@@ -99,10 +104,7 @@ export async function PUT(
   }
 
   if (!isSafeId(id)) {
-    return NextResponse.json(
-      { error: 'Invalid character id', reason: 'invalid_id' },
-      { status: 400 },
-    );
+    return invalidCharacterId();
   }
 
   // `If-Match` — версия, на которой клиент сделал правку. Без неё патч
@@ -128,13 +130,7 @@ export async function PUT(
   // это не повод для 500 со стектрейсом, отвечаем понятным 400.
   const parsedBody = await readJsonObject(request);
   if (!parsedBody.ok) {
-    return NextResponse.json(
-      {
-        error: parsedBody.error,
-        reason: parsedBody.reason,
-      },
-      { status: parsedBody.status },
-    );
+    return jsonError(parsedBody.status, parsedBody.error, parsedBody.reason);
   }
   const body = parsedBody.body;
 
@@ -161,9 +157,10 @@ export async function PUT(
   );
   const gameModule = systemId ? await getGameModuleAsync(systemId) : undefined;
   if (!gameModule) {
-    return NextResponse.json(
-      { error: 'Unknown game module for this sheet', reason: 'unknown_system' },
-      { status: 400 },
+    return jsonError(
+      400,
+      'Unknown game module for this sheet',
+      'unknown_system',
     );
   }
 
@@ -205,22 +202,14 @@ export async function PUT(
       );
     }
     if (error instanceof QuotaExceededError) {
-      return NextResponse.json(
-        {
-          error: error.message,
-          reason: 'quota_exceeded',
-          limit: error.reason,
-          sheets: error.usage.sheets,
-          bytes: error.usage.bytes,
-        },
-        { status: 409 },
-      );
+      return jsonError(409, error.message, 'quota_exceeded', undefined, {
+        limit: error.reason,
+        sheets: error.usage.sheets,
+        bytes: error.usage.bytes,
+      });
     }
     logFailure('character.write.failed', error, { characterId: id, uid });
-    return NextResponse.json(
-      { error: 'Failed to write character' },
-      { status: 500 },
-    );
+    return jsonError(500, 'Failed to write character', 'write_failed');
   }
 
   if (!updated) {
@@ -243,10 +232,7 @@ export async function DELETE(
   }
 
   if (!isSafeId(id)) {
-    return NextResponse.json(
-      { error: 'Invalid character id', reason: 'invalid_id' },
-      { status: 400 },
-    );
+    return invalidCharacterId();
   }
 
   const trashed =

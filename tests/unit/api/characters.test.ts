@@ -291,7 +291,11 @@ describe('path traversal в /api/characters/[id] (SEC-3, SEC-3b)', () => {
     );
 
     expect(res.status).toBe(400);
-    expect((await res.json()).reason).toBe('invalid_id');
+    expect(await res.json()).toMatchObject({
+      success: false,
+      error: 'Invalid character id.',
+      reason: 'invalid_id',
+    });
     expect(profileOf(uid)).toEqual(before);
     // Ни одной записи не произошло: в каталоге только созданный лист.
     expect(fs.readdirSync(userPaths(dataDir, uid).charactersDir)).toEqual([

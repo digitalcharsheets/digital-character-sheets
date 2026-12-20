@@ -42,6 +42,24 @@ export function unauthorized(): NextResponse {
   return jsonError(401, 'Unauthorized.', 'unauthorized');
 }
 
+/**
+ * 200-ответ «нужен второй фактор»: пароль верный, но сессии ещё нет. Это не
+ * ошибка запроса, поэтому без `error`; `success:false` и `reason` отличают
+ * challenge от успешного входа. Cookie challenge ставит вызывающий роут:
+ * заголовок зависит от типа challenge, а не от конверта.
+ */
+export function twoFactorChallenge(methods: readonly string[]): NextResponse {
+  return NextResponse.json(
+    {
+      success: false,
+      reason: 'two_factor_required',
+      twoFactorRequired: true,
+      methods: [...methods],
+    },
+    { headers: NO_STORE },
+  );
+}
+
 export function invalidCharacterId(): NextResponse {
   return jsonError(400, 'Invalid character id.', 'invalid_id');
 }

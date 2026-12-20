@@ -1,6 +1,4 @@
-import { NextResponse } from 'next/server';
-
-import { jsonError, NO_STORE } from '@/lib/api/respond';
+import { jsonError, twoFactorChallenge } from '@/lib/api/respond';
 import {
   completeLoginResponse,
   consentGate,
@@ -157,15 +155,7 @@ export async function POST(request: Request) {
       // Challenge живёт 5 минут, одноразовый, и новый гасит предыдущий
       // challenge того же аккаунта.
       const challenge = await createTwoFactorChallenge(result.user.uid);
-      const response = NextResponse.json(
-        {
-          success: false,
-          reason: 'two_factor_required',
-          twoFactorRequired: true,
-          methods: result.methods ?? [],
-        },
-        { headers: NO_STORE },
-      );
+      const response = twoFactorChallenge(result.methods ?? []);
       response.headers.append('Set-Cookie', challenge.cookieHeader);
       return response;
     }

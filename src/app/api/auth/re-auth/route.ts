@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { jsonError, unauthorized } from '@/lib/api/respond';
+import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import { appendSudoCookie } from '@/lib/api/sudo';
 import { readAuthJson } from '@/lib/security/payload';
 import {
@@ -23,8 +23,6 @@ import { getActiveSession } from '@/lib/session';
  * окно без пароля, а явное подтверждение должно проверять пароль каждый раз.
  * Авто-sudo после логина нет: cookie ставит только этот endpoint.
  */
-
-const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 export async function POST(request: Request) {
   const session = await getActiveSession(request);
