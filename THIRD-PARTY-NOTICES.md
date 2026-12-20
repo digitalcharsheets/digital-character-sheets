@@ -132,7 +132,7 @@ Digital Character Sheets распространяется по лицензии 
 | @img/sharp-win32-arm64 | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | production, optional |
 | @img/sharp-win32-ia32 | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | production, optional |
 | @img/sharp-win32-x64 | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | production, optional |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | development |
+| @isaacs/nonrecursive-glob-match | 1.1.9 | BlueOak-1.0.0 | development |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | development |
 | @jridgewell/remapping | 2.3.5 | MIT | development |
 | @jridgewell/resolve-uri | 3.1.2 | MIT | development |
@@ -425,7 +425,7 @@ Digital Character Sheets распространяется по лицензии 
 | constantinople | 4.0.1 | MIT | development |
 | convert-source-map | 2.0.0 | MIT | development |
 | cross-argv | 2.0.0 | MIT | development |
-| cross-spawn | 7.1.0 | MIT | development |
+| cross-spawn | 7.1.1 | MIT | development |
 | css-tree | 3.2.1 | MIT | development |
 | css.escape | 1.5.1 | MIT | development |
 | cssstyle | 5.3.7 | MIT | development |
@@ -732,7 +732,7 @@ Digital Character Sheets распространяется по лицензии 
 | mime-types | 2.1.35 | MIT | development |
 | mimic-fn | 2.1.0 | MIT | development |
 | min-indent | 1.0.1 | MIT | development |
-| minimatch | 11.0.8 | BlueOak-1.0.0 | development |
+| minimatch | 11.0.19 | BlueOak-1.0.0 | development |
 | minimatch | 3.1.5 | ISC | development |
 | minimist | 1.2.8 | MIT | development |
 | ms | 2.1.3 | MIT | production |
