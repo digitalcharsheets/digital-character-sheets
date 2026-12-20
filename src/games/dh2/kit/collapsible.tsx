@@ -37,7 +37,7 @@ export function SectionTrigger({
     );
   }
   return (
-    <CollapsibleTrigger className="hover:bg-accent hover:text-accent-foreground -ml-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors focus:outline-none">
+    <CollapsibleTrigger className="hover:bg-accent hover:text-accent-foreground ring-offset-background focus-visible:ring-ring -ml-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none">
       {open ? (
         <ChevronDown className="h-5 w-5" />
       ) : (
