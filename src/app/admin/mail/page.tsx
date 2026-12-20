@@ -149,9 +149,7 @@ export default function AdminMailPage() {
         setError(t('admin.saveFailed'));
         return;
       }
-      setMessage(
-        t('admin.mailCleared').replace('{count}', String(data.removed ?? 0)),
-      );
+      setMessage(t('admin.mailCleared', { count: data.removed ?? 0 }));
       await load();
     } catch {
       setError(t('admin.saveFailed'));
@@ -176,9 +174,10 @@ export default function AdminMailPage() {
         return;
       }
       setMessage(
-        `${t('admin.mailResult')
-          .replace('{recipients}', String(data.recipients ?? 0))
-          .replace('{queued}', String(data.queued ?? 0))}`,
+        t('admin.mailResult', {
+          recipients: data.recipients ?? 0,
+          queued: data.queued ?? 0,
+        }),
       );
       setConfirmed(false);
       await load();
