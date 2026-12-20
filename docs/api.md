@@ -56,7 +56,7 @@ Adding an endpoint without documenting it fails the unit tests.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | — | Liveness/readiness for Docker, reverse proxies and monitoring. `200` when the data directory is writable, `503` with `status: degraded` otherwise. No paths or secrets; `Cache-Control: no-store`. |
+| `GET` | `/api/health` | — | Liveness/readiness for Docker, reverse proxies and monitoring. `200` when the data directory is writable and free space on its filesystem is at or above `DCS_MIN_FREE_BYTES` (default 64 MiB); `503` with `status: degraded` when the data directory is missing/read-only or free space is below the threshold (`checks.disk: "low"`). A failed `statfs` is reported as `checks.disk: "error"` with `freeBytes`/`totalBytes: null` and does not fail readiness. The body carries `version`, `uptime`, `timestamp`, `checks.dataDir`, `checks.disk`, `disk.{freeBytes,totalBytes,minFreeBytes}` and process-local cache sizes (`cache.read`/`cache.lists`, entries and maxima). No paths or secrets; `Cache-Control: no-store`. |
 | `GET` | `/api/version` | — | Application name, version, commit/branch/build date (from env, otherwise `null`), 7-character `commitShort`, deployment `buildId` and Node runtime. No dependency list. |
 
 `commit`/`branch` on `/api/version` come from `DCS_GIT_COMMIT` /

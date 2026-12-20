@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   EnvConfigError,
   getMemoryWarnBytes,
+  getMinFreeBytes,
+  MIN_FREE_BYTES_DEFAULT,
   parseRuntimeEnv,
   resolveEdgeMode,
 } from '@/lib/env';
@@ -25,6 +27,7 @@ describe('runtime env', () => {
       DCS_DATA_DIR: '/var/lib/dcs',
       DCS_HISTORY_MAX_BYTES: '1048576',
       DCS_MEMORY_WARN_BYTES: '671088640',
+      DCS_MIN_FREE_BYTES: '134217728',
       DCS_COOKIE_SECURE: '1',
       DCS_PUBLIC_URL: 'https://dcs.example.org',
       DCS_ADMIN_USERNAME: 'admin',
@@ -94,6 +97,23 @@ describe('runtime env', () => {
     expect(warning).toBeLessThan(768 * 1024 * 1024);
     expect(getMemoryWarnBytes({ DCS_MEMORY_WARN_BYTES: '1048576' })).toBe(
       1048576,
+    );
+  });
+
+  it('порог свободного места: дефолт 64 MiB, override и отказ на опечатке', () => {
+    expect(MIN_FREE_BYTES_DEFAULT).toBe(64 * 1024 * 1024);
+    expect(getMinFreeBytes({})).toBe(64 * 1024 * 1024);
+    expect(getMinFreeBytes({ DCS_MIN_FREE_BYTES: '134217728' })).toBe(
+      134217728,
+    );
+    expect(() => parseRuntimeEnv({ DCS_MIN_FREE_BYTES: '64MB' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() => parseRuntimeEnv({ DCS_MIN_FREE_BYTES: '0' })).toThrow(
+      EnvConfigError,
+    );
+    expect(() => getMinFreeBytes({ DCS_MIN_FREE_BYTES: '-1' })).toThrow(
+      EnvConfigError,
     );
   });
 

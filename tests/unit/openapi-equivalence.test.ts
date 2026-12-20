@@ -57,8 +57,12 @@ describe('openapi: документ не изменился после split п�
     // `SceneGroupId` для примитивов и токенов, `v: 10` в SceneView/PATCH) и
     // portable 5.8; 1.16.0 — сцена v11 (`width` 0.1–2 у rect/ellipse/polygon/
     // polyline/arc/path, описания и `v: 11` в SceneView/PATCH) и portable 5.9.
+    // 1.16.0 без бампа: в HealthResponse описаны операционные `checks.disk`,
+    // `disk` и `cache` (наблюдаемость `/api/health`; `cache` уже отдавался,
+    // теперь он в схеме). Health — операционный эндпоинт, и его additive-поля
+    // диагностики, как и прежний `cache`, API_VERSION не поднимают.
     expect(hash).toBe(
-      'd236506db358da4d5a3e18390e75ff20d8310be07a2e2083a1539c37c52b98da',
+      '4e74c584920531be6bfdbdb85f7c2d979584ca23e8182367129a67054a4c8232',
     );
   });
 });

@@ -1027,6 +1027,13 @@ lock, at most about once per second.
   party is on the baseline version; a below-baseline, newer or unreadable file
   stops the start. See
   [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade).
+- **Free space** — atomic writes and fsync protect a file from a torn write, not
+  from a full filesystem: once the disk is full, sheet and log writes fail with
+  `ENOSPC`. `/api/health` therefore checks the data-directory filesystem with
+  `statfs` and reports `checks.disk` (`ok`/`low`/`error`), `disk.freeBytes`,
+  `disk.totalBytes` and `disk.minFreeBytes`; below `DCS_MIN_FREE_BYTES` (default
+  64 MiB) it answers `503`/`degraded`. The external probe and alerting are in
+  [deployment.md](deployment.md#monitoring-and-alerts).
 
 ## Broken sheets and quarantine
 

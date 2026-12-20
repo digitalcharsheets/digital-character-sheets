@@ -8,12 +8,15 @@ export const commonPaths = {
       operationId: 'health',
       summary: 'Service health',
       description:
-        'Liveness/readiness probe for Docker, reverse proxies and monitoring. No authentication. Returns 200 when the data directory is writable, otherwise 503 with `status: degraded`. Does not expose paths or secrets.',
+        'Liveness/readiness probe for Docker, reverse proxies and monitoring. No authentication. Returns 200 when the data directory is writable and free space is at or above `DCS_MIN_FREE_BYTES` (default 64 MiB); returns 503 with `status: degraded` when the data directory is missing or read-only, or when free space is below the threshold (`checks.disk: "low"`). A failed `statfs` (platform or filesystem without free-space reporting) is reported as `checks.disk: "error"` with `freeBytes`/`totalBytes: null` and does not fail readiness. Does not expose paths or secrets; `Cache-Control: no-store`.',
       security: [],
       responses: {
-        200: jsonResponse('Healthy.', ref('HealthResponse')),
+        200: jsonResponse(
+          'Healthy: the data directory is writable and free space is sufficient (or could not be measured: `checks.disk: "error"`).',
+          ref('HealthResponse'),
+        ),
         503: jsonResponse(
-          'Degraded: the data directory is missing or not writable.',
+          'Degraded: the data directory is missing or not writable, or free space is below `DCS_MIN_FREE_BYTES`.',
           ref('HealthResponse'),
         ),
       },
@@ -208,12 +211,21 @@ export const commonSchemas = {
   },
   HealthResponse: {
     type: 'object',
-    required: ['status', 'version', 'uptime', 'timestamp', 'checks'],
+    required: [
+      'status',
+      'version',
+      'uptime',
+      'timestamp',
+      'checks',
+      'disk',
+      'cache',
+    ],
     properties: {
       status: {
         type: 'string',
         enum: ['ok', 'degraded'],
-        description: '`degraded` is returned with HTTP 503.',
+        description:
+          '`degraded` is returned with HTTP 503 when the data directory is unavailable or free space is below the minimum; `checks.disk: "error"` alone does not degrade the response.',
       },
       version: { type: 'string', description: 'Application version.' },
       uptime: {
@@ -223,7 +235,7 @@ export const commonSchemas = {
       timestamp: { type: 'string', format: 'date-time' },
       checks: {
         type: 'object',
-        required: ['dataDir'],
+        required: ['dataDir', 'disk'],
         additionalProperties: false,
         properties: {
           dataDir: {
@@ -231,6 +243,63 @@ export const commonSchemas = {
             enum: ['ok', 'error'],
             description:
               'Whether the data directory exists and is writable. No path is exposed.',
+          },
+          disk: {
+            type: 'string',
+            enum: ['ok', 'low', 'error'],
+            description:
+              '`low` means fewer bytes are available to the process than `disk.minFreeBytes` (HTTP 503); `error` means free space could not be measured (`statfs` unsupported or failed) and does not fail readiness.',
+          },
+        },
+      },
+      disk: {
+        type: 'object',
+        required: ['freeBytes', 'totalBytes', 'minFreeBytes'],
+        additionalProperties: false,
+        description:
+          'Free-space check of the data directory filesystem. Bytes only: no paths or filesystem names.',
+        properties: {
+          freeBytes: {
+            type: ['integer', 'null'],
+            description:
+              'Bytes available to the process (`bavail × bsize`), or `null` when `checks.disk` is `error`.',
+          },
+          totalBytes: {
+            type: ['integer', 'null'],
+            description:
+              'Filesystem size (`blocks × bsize`), or `null` when `checks.disk` is `error`.',
+          },
+          minFreeBytes: {
+            type: 'integer',
+            description:
+              'Effective threshold from `DCS_MIN_FREE_BYTES` (default 64 MiB).',
+          },
+        },
+      },
+      cache: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['read', 'lists'],
+        description:
+          'Process-local read cache sizes; diagnostics for logs and monitoring, not a contract between instances.',
+        properties: {
+          read: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['entries', 'max'],
+            properties: {
+              entries: { type: 'integer' },
+              max: { type: 'integer' },
+            },
+          },
+          lists: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['entries', 'max'],
+            properties: {
+              entries: { type: 'integer' },
+              max: { type: 'integer' },
+            },
           },
         },
       },

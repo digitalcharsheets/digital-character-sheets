@@ -57,6 +57,17 @@ const optionalPositiveInteger = z.preprocess(
  */
 const MEMORY_WARN_BYTES_DEFAULT = 640 * 1024 * 1024;
 
+/**
+ * Порог свободного места для `/api/health`, по умолчанию 64 MiB. Ниже него
+ * health отвечает `503` с `checks.disk: "low"`, чтобы пробник успел
+ * предупредить до ENOSPC: запись листа и журналов падает уже после того, как
+ * место кончилось. Порог намеренно небольшой — это сигнал «пора чистить
+ * диск/бэкапы», а не квота; оператор может поднять его через
+ * `DCS_MIN_FREE_BYTES`. Считаем `bavail` (доступно процессу), а не `bfree`
+ * (включает резерв root), — иначе на tiny-ФС порог врёт.
+ */
+export const MIN_FREE_BYTES_DEFAULT = 64 * 1024 * 1024;
+
 const gitCommit = optionalString.refine(
   (value) => value === undefined || /^[0-9a-f]{7,64}$/i.test(value),
   'DCS_GIT_COMMIT: ожидается hex-коммит длиной 7–64 символа',
@@ -105,6 +116,7 @@ export const runtimeEnvSchema = z
     DCS_EDGE: optionalEdgeMode,
     DCS_HISTORY_MAX_BYTES: optionalPositiveInteger,
     DCS_MEMORY_WARN_BYTES: optionalPositiveInteger,
+    DCS_MIN_FREE_BYTES: optionalPositiveInteger,
     DCS_PUBLIC_URL: publicUrl,
     DCS_ADMIN_USERNAME: optionalString,
     DCS_GIT_COMMIT: gitCommit,
@@ -202,5 +214,21 @@ export function getMemoryWarnBytes(
   return (
     parseRuntimeEnv({ DCS_MEMORY_WARN_BYTES: source.DCS_MEMORY_WARN_BYTES })
       .DCS_MEMORY_WARN_BYTES ?? MEMORY_WARN_BYTES_DEFAULT
+  );
+}
+
+/**
+ * Порог свободного места для `/api/health`. Как и watchdog памяти, разбираем
+ * одну переменную: health не должен зависеть от того, вызывали ли
+ * `validateRuntimeEnv` в этом процессе; опечатку всё равно ловит старт сервера.
+ * Ошибку разбора health обрабатывает сам и откатывается к дефолту, чтобы
+ * проба не превращалась в 500.
+ */
+export function getMinFreeBytes(
+  source: RuntimeEnvSource = process.env,
+): number {
+  return (
+    parseRuntimeEnv({ DCS_MIN_FREE_BYTES: source.DCS_MIN_FREE_BYTES })
+      .DCS_MIN_FREE_BYTES ?? MIN_FREE_BYTES_DEFAULT
   );
 }
