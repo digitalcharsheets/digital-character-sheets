@@ -72,6 +72,12 @@ const GAME_MENTION_ALLOWANCE = {
       'host-страница на поставляемом наборе (D13/D24): снимается страница, лист — фикстура',
     removeBy: 'остаётся: host-страница',
   },
+  'tests/visual/a11y.spec.ts': {
+    max: 1,
+    reason:
+      'host-гейт доступности проверяет листы всех поставляемых редакций через фикстуры (D24): сценарий общий (axe), сегмент dh2 лишь выбирает лист DH2',
+    removeBy: 'остаётся: host-гейт a11y',
+  },
   'tests/visual/i18n-raw.spec.ts': {
     max: 6,
     reason:

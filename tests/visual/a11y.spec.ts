@@ -2,14 +2,23 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations, seriousViolations } from './axe';
-import { getState, openApp, prepare, sheetPath } from './helpers';
+import {
+  expectViewMode,
+  gameCharacterId,
+  getState,
+  openApp,
+  prepare,
+  sheetPath,
+  startEditing,
+} from './helpers';
 import { fixtureInvite } from './invite-fixture';
 
 /**
  * ─── LANDMARK: A11Y GATE (axe) ─────────────────────────────────────────────
- * Автоматический прогон ключевых экранов: падаем на `serious`/`critical`,
- * остальное печатаем в отчёт. Это не замена ручной проверке фокуса и
- * скринридера, а регрессионный гейт (UI-5).
+ * Автоматический прогон ключевых экранов и листов плагинов (D&D 5e, DH1,
+ * DH2 — просмотр и правка): падаем на `serious`/`critical`, остальное
+ * печатаем в отчёт. Это не замена ручной проверке фокуса и скринридера, а
+ * регрессионный гейт (UI-5, UI-1).
  *
  * Разрешённые нарушения — только через `ALLOWLIST` с причиной и ссылкой на
  * находку аудита: «известный долг», а не «правило неудобное».
@@ -25,15 +34,48 @@ interface AxeAllowEntry {
 const ALLOWLIST: AxeAllowEntry[] = [];
 
 /**
- * Безымянных иконных кнопок на листе быть не должно (UI-1): потолок — ноль.
- * Поднимать его нельзя: новая иконочная кнопка обязана получить доступное
- * имя. Карта по проектам остаётся, потому что мобильный и десктопный лист
- * рендерят разные наборы кнопок.
+ * Безымянных иконных кнопок на листе быть не должно (UI-1): потолок — ноль
+ * для всех листов и обеих ширин. Поднимать его нельзя: новая иконочная
+ * кнопка обязана получить доступное имя; мобильный и десктопный лист
+ * рендерят разные наборы кнопок, поэтому гейт гоняется в обоих проектах.
  */
-const SHEET_BUTTON_NAME_BUDGET: Record<string, number> = {
-  desktop: 0,
-  mobile: 0,
-};
+const SHEET_BUTTON_NAME_BUDGET = 0;
+
+/** Листы плагинов, которые входят в axe-гейт: сегмент — как в фикстуре. */
+const SHEETS = [
+  { name: 'D&D 5e', segment: 'dnd' },
+  { name: 'Dark Heresy 1e', segment: 'dh' },
+  { name: 'Dark Heresy 2e', segment: 'dh2' },
+] as const;
+
+/**
+ * Общий гейт листа: ни одного безымянного иконного действия и ни одного
+ * serious/critical в остальных правилах. `button-name` проверяется отдельно
+ * от остальных правил, чтобы отчёт показывал точные цели, а не общий список.
+ */
+async function expectSheetAxe(
+  page: import('@playwright/test').Page,
+  label: string,
+) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa'])
+    .analyze();
+
+  const buttonName = results.violations.find(
+    (violation) => violation.id === 'button-name',
+  );
+  const unnamed = buttonName?.nodes.length ?? 0;
+  const targets = buttonName?.nodes.map((node) => node.target.join(' '));
+  expect(
+    unnamed,
+    `${label}: безымянных иконочных кнопок ${unnamed} (потолок ${SHEET_BUTTON_NAME_BUDGET}, UI-1): ${JSON.stringify(targets)}`,
+  ).toBeLessThanOrEqual(SHEET_BUTTON_NAME_BUDGET);
+
+  expect(
+    seriousViolations(results, 'button-name'),
+    `${label}: axe serious/critical`,
+  ).toEqual([]);
+}
 
 const PAGES: {
   name: string;
@@ -115,38 +157,34 @@ test.describe('axe: ключевые экраны', { tag: '@fast' }, () => {
   }
 
   /**
-   * Листы плагинов — известный долг: счётчики хитов/ячеек/патронов и поповеры
-   * рисуются иконочными кнопками без имени (UI-1). Вместо «разрешаем правило
-   * везде» держим потолок: он падает, если таких кнопок станет больше, и его
-   * опускают по мере починки. Остальные serious/critical на листе — гейт.
+   * Листы плагинов: D&D 5e и обе редакции Dark Heresy, просмотр и правка.
+   * Правка проверяется отдельно: в ней появляются поля, удаления и
+   * перетаскивание, которых нет в просмотре; на десктопе видны все секции,
+   * на телефоне — активная секция и закреплённая полоса характеристик.
    */
-  test('лист персонажа: гейт serious/critical с потолком button-name', async ({
-    page,
-    context,
-  }) => {
-    await prepare(context);
-    await openApp(page, sheetPath(getState().dndId));
+  for (const sheet of SHEETS) {
+    test(`${sheet.name}: просмотр — нет serious/critical`, async ({
+      page,
+      context,
+    }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId(sheet.segment)));
+      await expectViewMode(page);
+      await expectSheetAxe(page, `${sheet.name} (просмотр)`);
+    });
 
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa'])
-      .analyze();
-
-    const buttonName = results.violations.find(
-      (violation) => violation.id === 'button-name',
-    );
-    const unnamed = buttonName?.nodes.length ?? 0;
-    const budget = SHEET_BUTTON_NAME_BUDGET[test.info().project.name] ?? 0;
-    const targets = buttonName?.nodes.map((node) => node.target.join(' '));
-    expect(
-      unnamed,
-      `лист: безымянных иконочных кнопок ${unnamed} (потолок ${budget}, UI-1): ${JSON.stringify(targets)}`,
-    ).toBeLessThanOrEqual(budget);
-
-    expect(
-      seriousViolations(results, 'button-name'),
-      'лист: axe serious/critical',
-    ).toEqual([]);
-  });
+    test(`${sheet.name}: правка — нет serious/critical`, async ({
+      page,
+      context,
+    }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId(sheet.segment)));
+      await startEditing(page);
+      // Поля правки появляются после переключения состояния React.
+      await expect(page.locator('input:visible').first()).toBeVisible();
+      await expectSheetAxe(page, `${sheet.name} (правка)`);
+    });
+  }
 });
 
 test.describe('axe: русская локаль', { tag: '@fast' }, () => {
