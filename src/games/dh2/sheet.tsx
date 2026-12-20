@@ -44,7 +44,7 @@ import {
   type CharacteristicsDraft,
 } from './characteristics-draft';
 import { CreationReviewBanner } from './creation-review-banner';
-import { statBonus, upgradeBonus } from './dh-stats';
+import { STAT_UPGRADE_STEP, statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
 import { MicroButton, TinyIcon } from './kit';
 import { formatMovementValue, movementFromCharacter } from './movement';
@@ -635,6 +635,7 @@ export const Dh2Sheet = React.forwardRef<
                     const upgrades = statUpgrades[char.key] as boolean[];
                     const bonus = upgradeBonus(upgrades);
                     const notes = statNotes[char.key] || '';
+                    const statName = t(`dh2.${char.key}`);
                     return (
                       <div
                         key={char.key}
@@ -739,6 +740,7 @@ export const Dh2Sheet = React.forwardRef<
                             <>
                               {editMode ? (
                                 <Input
+                                  aria-label={statName}
                                   type="number"
                                   value={val === 0 ? '' : val}
                                   onChange={(e) =>
@@ -761,6 +763,7 @@ export const Dh2Sheet = React.forwardRef<
                               <div className="grid grid-cols-2 justify-items-center gap-1">
                                 {upgrades.map((checked, upgradeIdx) => (
                                   <Checkbox
+                                    aria-label={`${statName}: ${t('dh2.statUpgrades')} +${(upgradeIdx + 1) * STAT_UPGRADE_STEP}`}
                                     key={upgradeIdx}
                                     checked={checked}
                                     disabled={
@@ -801,6 +804,7 @@ export const Dh2Sheet = React.forwardRef<
                       <>
                         <Input
                           type="number"
+                          aria-label={`${t('dh2.wounds')}: ${t('common.current')}`}
                           value={points.wounds.current}
                           onChange={(e) =>
                             setPointField('wounds', 'current', e.target.value)
@@ -812,6 +816,7 @@ export const Dh2Sheet = React.forwardRef<
                         </span>
                         <Input
                           type="number"
+                          aria-label={`${t('dh2.wounds')}: ${t('common.max')}`}
                           value={points.wounds.max}
                           onChange={(e) =>
                             setPointField('wounds', 'max', e.target.value)
@@ -823,6 +828,7 @@ export const Dh2Sheet = React.forwardRef<
                       <div className="flex items-center justify-center gap-1">
                         <MicroButton
                           variant="outline"
+                          aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
                           onClick={() => handlePointChange('wounds', -1)}
                         >
                           <Minus className="h-3 w-3" />
@@ -832,6 +838,7 @@ export const Dh2Sheet = React.forwardRef<
                         </span>
                         <MicroButton
                           variant="outline"
+                          aria-label={`${t('dh2.wounds')}: ${t('common.increase')}`}
                           onClick={() => handlePointChange('wounds', 1)}
                         >
                           <Plus className="h-3 w-3" />
@@ -856,6 +863,7 @@ export const Dh2Sheet = React.forwardRef<
                       <>
                         <Input
                           type="number"
+                          aria-label={`${t('dh2.fatePoints')}: ${t('common.current')}`}
                           value={points.fatePoints.current}
                           onChange={(e) =>
                             setPointField(
@@ -871,6 +879,7 @@ export const Dh2Sheet = React.forwardRef<
                         </span>
                         <Input
                           type="number"
+                          aria-label={`${t('dh2.fatePoints')}: ${t('common.max')}`}
                           value={points.fatePoints.max}
                           onChange={(e) =>
                             setPointField('fatePoints', 'max', e.target.value)
@@ -882,6 +891,7 @@ export const Dh2Sheet = React.forwardRef<
                       <div className="flex items-center justify-center gap-1">
                         <MicroButton
                           variant="outline"
+                          aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
                           onClick={() => handlePointChange('fatePoints', -1)}
                         >
                           <Minus className="h-3 w-3" />
@@ -891,6 +901,7 @@ export const Dh2Sheet = React.forwardRef<
                         </span>
                         <MicroButton
                           variant="outline"
+                          aria-label={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
                           onClick={() => handlePointChange('fatePoints', 1)}
                         >
                           <Plus className="h-3 w-3" />
@@ -918,6 +929,7 @@ export const Dh2Sheet = React.forwardRef<
                     <>
                       <Input
                         type="number"
+                        aria-label={`${t('dh2.fatigue')}: ${t('common.current')}`}
                         value={points.fatigue.current}
                         onChange={(e) => setFatigueInput(e.target.value)}
                         className="h-6 w-10 px-1 text-center text-xs"
@@ -929,6 +941,7 @@ export const Dh2Sheet = React.forwardRef<
                     <div className="flex items-center justify-center gap-1">
                       <MicroButton
                         variant="outline"
+                        aria-label={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
                         onClick={() => handleFatigueChange(-1)}
                       >
                         <Minus className="h-3 w-3" />
@@ -938,6 +951,7 @@ export const Dh2Sheet = React.forwardRef<
                       </span>
                       <MicroButton
                         variant="outline"
+                        aria-label={`${t('dh2.fatigue')}: ${t('common.increase')}`}
                         onClick={() => handleFatigueChange(1)}
                       >
                         <Plus className="h-3 w-3" />
@@ -984,6 +998,11 @@ export const Dh2Sheet = React.forwardRef<
                           size="icon-xs"
                           variant="ghost"
                           className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
+                          aria-label={
+                            condition.name
+                              ? `${t('common.delete')}: ${condition.name}`
+                              : t('common.delete')
+                          }
                           onClick={() => removeCriticalCondition(condition.id)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1014,6 +1033,7 @@ export const Dh2Sheet = React.forwardRef<
                     {editMode ? (
                       <Input
                         type="number"
+                        aria-label={t('dh2.insanity')}
                         value={points.insanity.total}
                         onChange={(e) =>
                           setSimpleInput('insanity', e.target.value)
@@ -1045,6 +1065,7 @@ export const Dh2Sheet = React.forwardRef<
                     {editMode ? (
                       <Input
                         type="number"
+                        aria-label={t('dh2.corruption')}
                         value={points.corruption.total}
                         onChange={(e) =>
                           setSimpleInput('corruption', e.target.value)
@@ -1267,6 +1288,7 @@ export const Dh2Sheet = React.forwardRef<
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
+                              aria-label={`${t('dh2.wounds')}: ${t('common.current')}`}
                               value={points.wounds.current}
                               onChange={(e) =>
                                 setPointField(
@@ -1280,6 +1302,7 @@ export const Dh2Sheet = React.forwardRef<
                             <span className="text-muted-foreground">/</span>
                             <Input
                               type="number"
+                              aria-label={`${t('dh2.wounds')}: ${t('common.max')}`}
                               value={points.wounds.max}
                               onChange={(e) =>
                                 setPointField('wounds', 'max', e.target.value)
@@ -1292,6 +1315,7 @@ export const Dh2Sheet = React.forwardRef<
                             <Button
                               size="icon-xs"
                               variant="outline"
+                              aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
                               onClick={() => handlePointChange('wounds', -1)}
                             >
                               <Minus className="h-4 w-4" />
@@ -1302,6 +1326,7 @@ export const Dh2Sheet = React.forwardRef<
                             <Button
                               size="icon-xs"
                               variant="outline"
+                              aria-label={`${t('dh2.wounds')}: ${t('common.increase')}`}
                               onClick={() => handlePointChange('wounds', 1)}
                             >
                               <Plus className="h-4 w-4" />
@@ -1327,6 +1352,7 @@ export const Dh2Sheet = React.forwardRef<
                           <div className="flex items-center justify-center gap-2">
                             <Input
                               type="number"
+                              aria-label={`${t('dh2.fatePoints')}: ${t('common.current')}`}
                               value={points.fatePoints.current}
                               onChange={(e) =>
                                 setPointField(
@@ -1340,6 +1366,7 @@ export const Dh2Sheet = React.forwardRef<
                             <span className="text-muted-foreground">/</span>
                             <Input
                               type="number"
+                              aria-label={`${t('dh2.fatePoints')}: ${t('common.max')}`}
                               value={points.fatePoints.max}
                               onChange={(e) =>
                                 setPointField(
@@ -1356,6 +1383,7 @@ export const Dh2Sheet = React.forwardRef<
                             <Button
                               size="icon-xs"
                               variant="outline"
+                              aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
                               onClick={() =>
                                 handlePointChange('fatePoints', -1)
                               }
@@ -1368,6 +1396,7 @@ export const Dh2Sheet = React.forwardRef<
                             <Button
                               size="icon-xs"
                               variant="outline"
+                              aria-label={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
                               onClick={() => handlePointChange('fatePoints', 1)}
                             >
                               <Plus className="h-4 w-4" />
@@ -1406,6 +1435,7 @@ export const Dh2Sheet = React.forwardRef<
                                 <div className="flex items-center justify-center gap-2">
                                   <Input
                                     type="number"
+                                    aria-label={`${t('dh2.fatigue')}: ${t('common.current')}`}
                                     value={points.fatigue.current}
                                     onChange={(e) =>
                                       setFatigueInput(e.target.value)
@@ -1424,6 +1454,7 @@ export const Dh2Sheet = React.forwardRef<
                                   <Button
                                     size="icon-xs"
                                     variant="outline"
+                                    aria-label={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
                                     onClick={() => handleFatigueChange(-1)}
                                   >
                                     <Minus className="h-4 w-4" />
@@ -1434,6 +1465,7 @@ export const Dh2Sheet = React.forwardRef<
                                   <Button
                                     size="icon-xs"
                                     variant="outline"
+                                    aria-label={`${t('dh2.fatigue')}: ${t('common.increase')}`}
                                     onClick={() => handleFatigueChange(1)}
                                   >
                                     <Plus className="h-4 w-4" />
@@ -1481,6 +1513,11 @@ export const Dh2Sheet = React.forwardRef<
                                   size="icon-xs"
                                   variant="ghost"
                                   className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
+                                  aria-label={
+                                    condition.name
+                                      ? `${t('common.delete')}: ${condition.name}`
+                                      : t('common.delete')
+                                  }
                                   onClick={() =>
                                     removeCriticalCondition(condition.id)
                                   }
@@ -1586,6 +1623,7 @@ export const Dh2Sheet = React.forwardRef<
                         const upgrades = statUpgrades[char.key] as boolean[];
                         const bonus = upgradeBonus(upgrades);
                         const notes = statNotes[char.key] || '';
+                        const statName = t(`dh2.${char.key}`);
                         return (
                           <div
                             key={char.key}
@@ -1686,6 +1724,7 @@ export const Dh2Sheet = React.forwardRef<
                                 <>
                                   {editMode ? (
                                     <Input
+                                      aria-label={statName}
                                       type="number"
                                       value={val === 0 ? '' : val}
                                       onChange={(e) =>
@@ -1708,6 +1747,7 @@ export const Dh2Sheet = React.forwardRef<
                                   <div className="grid grid-cols-2 justify-items-center gap-1">
                                     {upgrades.map((checked, upgradeIdx) => (
                                       <Checkbox
+                                        aria-label={`${statName}: ${t('dh2.statUpgrades')} +${(upgradeIdx + 1) * STAT_UPGRADE_STEP}`}
                                         key={upgradeIdx}
                                         checked={checked}
                                         disabled={
@@ -1863,6 +1903,7 @@ export const Dh2Sheet = React.forwardRef<
                       {editMode ? (
                         <Input
                           type="number"
+                          aria-label={t('dh2.insanity')}
                           value={points.insanity.total}
                           onChange={(e) =>
                             setSimpleInput('insanity', e.target.value)
@@ -1895,6 +1936,7 @@ export const Dh2Sheet = React.forwardRef<
                       {editMode ? (
                         <Input
                           type="number"
+                          aria-label={t('dh2.corruption')}
                           value={points.corruption.total}
                           onChange={(e) =>
                             setSimpleInput('corruption', e.target.value)

@@ -288,6 +288,7 @@ const CreationField = ({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span
+                  role="img"
                   tabIndex={0}
                   aria-label={lockHint}
                   data-testid="creation-lock"

@@ -282,6 +282,7 @@ const CreationField = ({
             <Tooltip>
               <TooltipTrigger asChild>
                 <span
+                  role="img"
                   tabIndex={0}
                   aria-label={lockHint}
                   data-testid="creation-lock"
@@ -1588,6 +1589,7 @@ export const ProgressionSection = ({
             {editMode ? (
               <Input
                 type="number"
+                aria-label={t('dh2.currentExp')}
                 value={draft.experience === 0 ? '' : draft.experience}
                 onChange={(e) =>
                   setDraft((prev) => ({
@@ -1613,6 +1615,7 @@ export const ProgressionSection = ({
             {editMode ? (
               <Input
                 type="number"
+                aria-label={t('dh2.totalExpSpent')}
                 value={draft.totalExpSpent === 0 ? '' : draft.totalExpSpent}
                 onChange={(e) =>
                   setDraft((prev) => ({

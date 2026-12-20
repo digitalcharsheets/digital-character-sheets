@@ -770,6 +770,7 @@ export function EquipmentInventorySection({
                                   <div className="space-y-1">
                                     <Label>{t('dh2.armorAp')}</Label>
                                     <Input
+                                      aria-label={`${translatedName}: ${t('dh2.armorAp')}`}
                                       type="number"
                                       className="h-7 text-xs"
                                       value={
@@ -796,7 +797,10 @@ export function EquipmentInventorySection({
                                         handleArmorChange(part, 'type', value)
                                       }
                                     >
-                                      <SelectTrigger className="h-7 text-xs">
+                                      <SelectTrigger
+                                        aria-label={`${translatedName}: ${t('dh2.armorType')}`}
+                                        className="h-7 text-xs"
+                                      >
                                         <SelectValue
                                           placeholder={t('dh2.armorType')}
                                         />
@@ -816,6 +820,7 @@ export function EquipmentInventorySection({
                                   <div className="col-span-2 space-y-1">
                                     <Label>{t('dh2.armorMods')}</Label>
                                     <Input
+                                      aria-label={`${translatedName}: ${t('dh2.armorMods')}`}
                                       className="h-7 text-xs"
                                       value={armorPiece?.mods ?? ''}
                                       onChange={(e) =>
@@ -843,7 +848,10 @@ export function EquipmentInventorySection({
                                         )
                                       }
                                     >
-                                      <SelectTrigger className="h-7 text-xs">
+                                      <SelectTrigger
+                                        aria-label={`${translatedName}: ${t('dh2.armorQuality')}`}
+                                        className="h-7 text-xs"
+                                      >
                                         <SelectValue
                                           placeholder={t('dh2.armorQuality')}
                                         />
@@ -961,6 +969,7 @@ export function EquipmentInventorySection({
                                 {handle}
                                 {editMode ? (
                                   <Input
+                                    aria-label={t('common.name')}
                                     value={weapon.name}
                                     placeholder={t('dh2.newMeleeWeapon')}
                                     onChange={(e) =>
@@ -986,6 +995,7 @@ export function EquipmentInventorySection({
                                             weapon.notes ? 'secondary' : 'ghost'
                                           }
                                           size="icon-sm-touch"
+                                          aria-label={`${t('common.notesFor')} ${weapon.name}`}
                                         >
                                           <InfoIcon className="h-4 w-4" />
                                         </Button>
@@ -1025,6 +1035,11 @@ export function EquipmentInventorySection({
                                     <Button
                                       variant="ghost"
                                       size="icon-sm-touch"
+                                      aria-label={
+                                        weapon.name
+                                          ? `${t('common.delete')}: ${weapon.name}`
+                                          : t('common.delete')
+                                      }
                                       onClick={() =>
                                         removeMeleeWeapon(weapon.id)
                                       }
@@ -1041,6 +1056,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponType')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponType')}
                                         value={weapon.type}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
@@ -1056,6 +1072,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponRange')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponRange')}
                                         value={weapon.range}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
@@ -1073,6 +1090,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponDamage')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponDamage')}
                                         value={weapon.damage}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
@@ -1090,6 +1108,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponPenetration')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponPenetration')}
                                         value={weapon.penetration}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
@@ -1107,6 +1126,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponTraits')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponTraits')}
                                         value={weapon.traits}
                                         onChange={(e) =>
                                           handleMeleeWeaponChange(
@@ -1182,6 +1202,7 @@ export function EquipmentInventorySection({
                               <div className="flex items-center space-x-2 pt-2">
                                 <Checkbox
                                   checked={!!weapon.equipped}
+                                  aria-label={t('dh2.equipped')}
                                   onCheckedChange={(c) =>
                                     handleMeleeWeaponChange(
                                       weapon.id,
@@ -1254,6 +1275,7 @@ export function EquipmentInventorySection({
                                     {handle}
                                     {editMode ? (
                                       <Input
+                                        aria-label={t('common.name')}
                                         value={weapon.name}
                                         placeholder={t('dh2.newMeleeWeapon')}
                                         onChange={(e) =>
@@ -1281,6 +1303,7 @@ export function EquipmentInventorySection({
                                                   : 'ghost'
                                               }
                                               size="icon-sm-touch"
+                                              aria-label={`${t('common.notesFor')} ${weapon.name}`}
                                             >
                                               <InfoIcon className="h-4 w-4" />
                                             </Button>
@@ -1321,6 +1344,11 @@ export function EquipmentInventorySection({
                                         <Button
                                           variant="ghost"
                                           size="icon-sm-touch"
+                                          aria-label={
+                                            weapon.name
+                                              ? `${t('common.delete')}: ${weapon.name}`
+                                              : t('common.delete')
+                                          }
                                           onClick={() =>
                                             removeMeleeWeapon(weapon.id)
                                           }
@@ -1339,6 +1367,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponType')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponType')}
                                             value={weapon.type}
                                             onChange={(e) =>
                                               handleMeleeWeaponChange(
@@ -1356,6 +1385,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponRange')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponRange')}
                                             value={weapon.range}
                                             onChange={(e) =>
                                               handleMeleeWeaponChange(
@@ -1373,6 +1403,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponDamage')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponDamage')}
                                             value={weapon.damage}
                                             onChange={(e) =>
                                               handleMeleeWeaponChange(
@@ -1390,6 +1421,9 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponPenetration')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t(
+                                              'dh2.weaponPenetration',
+                                            )}
                                             value={weapon.penetration}
                                             onChange={(e) =>
                                               handleMeleeWeaponChange(
@@ -1407,6 +1441,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponTraits')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponTraits')}
                                             value={weapon.traits}
                                             onChange={(e) =>
                                               handleMeleeWeaponChange(
@@ -1484,6 +1519,7 @@ export function EquipmentInventorySection({
                                   <div className="flex items-center space-x-2 pt-2">
                                     <Checkbox
                                       checked={!!weapon.equipped}
+                                      aria-label={t('dh2.equipped')}
                                       onCheckedChange={(c) =>
                                         handleMeleeWeaponChange(
                                           weapon.id,
@@ -1561,6 +1597,7 @@ export function EquipmentInventorySection({
                                 {handle}
                                 {editMode ? (
                                   <Input
+                                    aria-label={t('common.name')}
                                     value={weapon.name}
                                     placeholder={t('dh2.newRangedWeapon')}
                                     onChange={(e) =>
@@ -1586,6 +1623,7 @@ export function EquipmentInventorySection({
                                             weapon.notes ? 'secondary' : 'ghost'
                                           }
                                           size="icon-sm-touch"
+                                          aria-label={`${t('common.notesFor')} ${weapon.name}`}
                                         >
                                           <InfoIcon className="h-4 w-4" />
                                         </Button>
@@ -1625,6 +1663,11 @@ export function EquipmentInventorySection({
                                     <Button
                                       variant="ghost"
                                       size="icon-sm-touch"
+                                      aria-label={
+                                        weapon.name
+                                          ? `${t('common.delete')}: ${weapon.name}`
+                                          : t('common.delete')
+                                      }
                                       onClick={() =>
                                         removeRangedWeapon(weapon.id)
                                       }
@@ -1641,6 +1684,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponType')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponType')}
                                         value={weapon.type}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1656,6 +1700,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponRange')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponRange')}
                                         value={weapon.range}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1673,6 +1718,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponPenetration')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponPenetration')}
                                         value={weapon.penetration ?? ''}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1688,6 +1734,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponRof')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponRof')}
                                         value={weapon.rof}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1705,6 +1752,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponDamage')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponDamage')}
                                         value={weapon.damage}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1720,6 +1768,7 @@ export function EquipmentInventorySection({
                                       {' '}
                                       <Label>{t('dh2.weaponClip')}</Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponClip')}
                                         type="number"
                                         value={
                                           weapon.clip === 0 ? '' : weapon.clip
@@ -1740,6 +1789,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponClipSize')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponClipSize')}
                                         type="number"
                                         value={
                                           weapon.clipSize === 0
@@ -1762,6 +1812,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponReload')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponReload')}
                                         value={weapon.reload}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1779,6 +1830,7 @@ export function EquipmentInventorySection({
                                         {t('dh2.weaponTraits')}
                                       </Label>{' '}
                                       <Input
+                                        aria-label={t('dh2.weaponTraits')}
                                         value={weapon.traits}
                                         onChange={(e) =>
                                           handleRangedWeaponChange(
@@ -1872,6 +1924,7 @@ export function EquipmentInventorySection({
                               <div className="flex items-center space-x-2 pt-2">
                                 <Checkbox
                                   checked={!!weapon.equipped}
+                                  aria-label={t('dh2.equipped')}
                                   onCheckedChange={(c) =>
                                     handleRangedWeaponChange(
                                       weapon.id,
@@ -1946,6 +1999,7 @@ export function EquipmentInventorySection({
                                     {handle}
                                     {editMode ? (
                                       <Input
+                                        aria-label={t('common.name')}
                                         value={weapon.name}
                                         placeholder={t('dh2.newRangedWeapon')}
                                         onChange={(e) =>
@@ -1973,6 +2027,7 @@ export function EquipmentInventorySection({
                                                   : 'ghost'
                                               }
                                               size="icon-sm-touch"
+                                              aria-label={`${t('common.notesFor')} ${weapon.name}`}
                                             >
                                               <InfoIcon className="h-4 w-4" />
                                             </Button>
@@ -2013,6 +2068,11 @@ export function EquipmentInventorySection({
                                         <Button
                                           variant="ghost"
                                           size="icon-sm-touch"
+                                          aria-label={
+                                            weapon.name
+                                              ? `${t('common.delete')}: ${weapon.name}`
+                                              : t('common.delete')
+                                          }
                                           onClick={() =>
                                             removeRangedWeapon(weapon.id)
                                           }
@@ -2031,6 +2091,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponType')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponType')}
                                             value={weapon.type}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2048,6 +2109,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponRange')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponRange')}
                                             value={weapon.range}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2065,6 +2127,9 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponPenetration')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t(
+                                              'dh2.weaponPenetration',
+                                            )}
                                             defaultValue={
                                               weapon.penetration ?? ''
                                             }
@@ -2084,6 +2149,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponRof')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponRof')}
                                             value={weapon.rof}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2101,6 +2167,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponDamage')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponDamage')}
                                             value={weapon.damage}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2118,6 +2185,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponClip')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponClip')}
                                             type="number"
                                             defaultValue={
                                               weapon.clip === 0
@@ -2140,6 +2208,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponClipSize')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponClipSize')}
                                             type="number"
                                             defaultValue={
                                               weapon.clipSize === 0
@@ -2162,6 +2231,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponReload')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponReload')}
                                             value={weapon.reload}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2179,6 +2249,7 @@ export function EquipmentInventorySection({
                                             {t('dh2.weaponTraits')}
                                           </Label>{' '}
                                           <Input
+                                            aria-label={t('dh2.weaponTraits')}
                                             value={weapon.traits}
                                             onChange={(e) =>
                                               handleRangedWeaponChange(
@@ -2274,6 +2345,7 @@ export function EquipmentInventorySection({
                                   <div className="flex items-center space-x-2 pt-2">
                                     <Checkbox
                                       checked={!!weapon.equipped}
+                                      aria-label={t('dh2.equipped')}
                                       onCheckedChange={(c) =>
                                         handleRangedWeaponChange(
                                           weapon.id,
@@ -2431,6 +2503,7 @@ export function EquipmentInventorySection({
                                         }
                                         size="icon-sm"
                                         className="shrink-0"
+                                        aria-label={`${t('common.notesFor')} ${item.name}`}
                                       >
                                         <InfoIcon className="h-4 w-4" />
                                       </Button>
@@ -2458,6 +2531,11 @@ export function EquipmentInventorySection({
                                   variant="ghost"
                                   size="icon-sm"
                                   className="shrink-0"
+                                  aria-label={
+                                    item.name
+                                      ? `${t('common.delete')}: ${item.name}`
+                                      : t('common.delete')
+                                  }
                                   onClick={() => removeInventoryItem(item.id)}
                                 >
                                   <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
@@ -2541,6 +2619,7 @@ export function EquipmentInventorySection({
                                             }
                                             size="icon-xs"
                                             className="shrink-0"
+                                            aria-label={`${t('common.notesFor')} ${item.name}`}
                                           >
                                             <InfoIcon className="h-3.5 w-3.5" />
                                           </Button>

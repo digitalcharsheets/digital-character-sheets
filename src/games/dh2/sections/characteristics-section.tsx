@@ -111,6 +111,7 @@ const CharacteristicStat = ({
             <Textarea
               defaultValue={notes || ''}
               onBlur={(e) => onNoteChange(e.target.value)}
+              aria-label={`${notesForText} ${fullName}`}
               placeholder={addNotesText}
               className="min-h-[100px] text-sm"
             />
@@ -166,6 +167,7 @@ const CharacteristicStat = ({
           {editing ? (
             <Input
               type="number"
+              aria-label={fullName}
               value={value === 0 ? '' : value}
               onChange={onValueChange}
               className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"

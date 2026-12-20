@@ -21,18 +21,27 @@ export function PhoneSectionToggle({
   label: ReactNode;
   disabled?: boolean;
 }) {
+  // На широком экране секция раскрыта всегда: триггер отключён, и Radix не
+  // должен вешать aria-expanded на `div` — у него нет роли кнопки. На
+  // телефоне это настоящая кнопка: она фокусируется и работает с клавиатуры.
+  if (disabled) {
+    return (
+      <div className="flex items-center gap-2">
+        <h4 className="text-lg font-semibold">{label}</h4>
+      </div>
+    );
+  }
   return (
-    <CollapsibleTrigger asChild disabled={disabled}>
-      <div
-        className={cn('flex items-center gap-2', !disabled && 'cursor-pointer')}
+    <CollapsibleTrigger asChild>
+      <button
+        type="button"
+        className="flex cursor-pointer items-center gap-2 text-left"
       >
         <h4 className="text-lg font-semibold">{label}</h4>
-        {!disabled && (
-          <ChevronDown
-            className={cn('h-4 w-4 transition-transform', open && 'rotate-180')}
-          />
-        )}
-      </div>
+        <ChevronDown
+          className={cn('h-4 w-4 transition-transform', open && 'rotate-180')}
+        />
+      </button>
     </CollapsibleTrigger>
   );
 }

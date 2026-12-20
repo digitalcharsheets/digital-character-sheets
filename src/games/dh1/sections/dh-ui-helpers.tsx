@@ -55,6 +55,7 @@ export const MetricBox = ({
                   variant={notes ? 'secondary' : 'ghost'}
                   size="icon-xs"
                   className="shrink-0"
+                  aria-label={`${t('common.notesFor')} ${title}`}
                 >
                   <Info className="h-3 w-3" />
                 </Button>

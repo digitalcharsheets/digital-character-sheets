@@ -200,6 +200,7 @@ export function CustomResourceCounter({
                       <div className="mr-2 flex flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
+                            aria-label={t('common.resourceName')}
                             value={res.description}
                             onChange={(e) =>
                               handleFieldChange(
@@ -217,6 +218,7 @@ export function CustomResourceCounter({
                                 <Button
                                   variant={res.notes ? 'secondary' : 'ghost'}
                                   size="icon-xs"
+                                  aria-label={`${t('common.notesFor')} ${res.description}`}
                                   className="shrink-0"
                                 >
                                   <Info className="h-3 w-3" />
@@ -248,6 +250,7 @@ export function CustomResourceCounter({
                           </span>
                           <Input
                             type="number"
+                            aria-label={`${res.description || t('common.resourceName')}: ${t('common.max')}`}
                             value={res.max === 0 ? '' : res.max}
                             onChange={(e) =>
                               handleFieldChange(res.id, 'max', e.target.value)
@@ -264,6 +267,7 @@ export function CustomResourceCounter({
                             <PopoverTrigger asChild>
                               <MicroButton
                                 variant={res.notes ? 'secondary' : 'ghost'}
+                                aria-label={`${t('common.notesFor')} ${res.description}`}
                               >
                                 <Info className="h-3 w-3" />
                               </MicroButton>
@@ -296,6 +300,7 @@ export function CustomResourceCounter({
                       <Button
                         size="icon-xs"
                         variant="outline"
+                        aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
                         onClick={() => handleChangeCurrent(res.id, -1)}
                         disabled={res.current <= 0}
                       >
@@ -307,6 +312,7 @@ export function CustomResourceCounter({
                       <Button
                         size="icon-xs"
                         variant="outline"
+                        aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
                         onClick={() => handleChangeCurrent(res.id, 1)}
                         disabled={res.current >= res.max}
                       >
@@ -332,6 +338,7 @@ export function CustomResourceCounter({
           {editMode ? (
             <div className="flex items-center gap-2 border-t pt-2">
               <Input
+                aria-label={t('common.resourceName')}
                 placeholder={t('common.resourceName')}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
@@ -339,6 +346,7 @@ export function CustomResourceCounter({
               />
               <Input
                 type="number"
+                aria-label={t('common.max')}
                 value={newMax === 0 ? '' : newMax}
                 onChange={(e) => setNewMax(parseInt(e.target.value) || 1)}
                 className="h-8 w-16 text-center text-xs"
@@ -406,6 +414,7 @@ export function CustomResourceCounter({
                       <div className="flex min-w-0 flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
+                            aria-label={t('common.resourceName')}
                             value={res.description}
                             onChange={(e) =>
                               handleFieldChange(
@@ -455,6 +464,7 @@ export function CustomResourceCounter({
                           </span>
                           <Input
                             type="number"
+                            aria-label={`${res.description || t('common.resourceName')}: ${t('common.max')}`}
                             value={res.max === 0 ? '' : res.max}
                             onChange={(e) =>
                               handleFieldChange(res.id, 'max', e.target.value)
@@ -471,6 +481,7 @@ export function CustomResourceCounter({
                             <PopoverTrigger asChild>
                               <TinyIcon
                                 variant={res.notes ? 'secondary' : 'ghost'}
+                                aria-label={`${t('common.notesFor')} ${res.description}`}
                               >
                                 <Info className="h-2.5 w-2.5" />
                               </TinyIcon>
@@ -502,6 +513,7 @@ export function CustomResourceCounter({
                     <div className="flex items-center gap-1">
                       <MicroButton
                         variant="outline"
+                        aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
                         onClick={() => handleChangeCurrent(res.id, -1)}
                         disabled={res.current <= 0}
                       >
@@ -512,6 +524,7 @@ export function CustomResourceCounter({
                       </span>
                       <MicroButton
                         variant="outline"
+                        aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
                         onClick={() => handleChangeCurrent(res.id, 1)}
                         disabled={res.current >= res.max}
                       >
@@ -536,6 +549,7 @@ export function CustomResourceCounter({
           {editMode ? (
             <div className="flex items-center gap-1 border-t pt-1">
               <Input
+                aria-label={t('common.resourceName')}
                 placeholder={t('common.name')}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
@@ -543,6 +557,7 @@ export function CustomResourceCounter({
               />
               <Input
                 type="number"
+                aria-label={t('common.max')}
                 value={newMax === 0 ? '' : newMax}
                 onChange={(e) => setNewMax(parseInt(e.target.value) || 1)}
                 className="text-10px h-7 w-12 text-center"

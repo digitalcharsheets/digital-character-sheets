@@ -22,7 +22,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { upgradeBonus } from '../dh-stats';
+import { STAT_UPGRADE_STEP, upgradeBonus } from '../dh-stats';
 import { MicroButton } from '../kit';
 import { formatMovementValue, movementFromCharacter } from '../movement';
 import {
@@ -129,6 +129,7 @@ const CharacteristicStat = ({
             <Textarea
               defaultValue={notes || ''}
               onBlur={(e) => onNoteChange(e.target.value)}
+              aria-label={`${notesForText} ${fullName}`}
               placeholder={addNotesText}
               className="min-h-[100px] text-sm"
             />
@@ -139,6 +140,7 @@ const CharacteristicStat = ({
         {editing ? (
           <Input
             type="number"
+            aria-label={fullName}
             value={value === 0 ? '' : value}
             onChange={onValueChange}
             className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -152,6 +154,7 @@ const CharacteristicStat = ({
           {currentUpgrades.map((checked, index) => (
             <Checkbox
               key={index}
+              aria-label={`${fullName}: ${t('dh1.statUpgrades')} +${(index + 1) * STAT_UPGRADE_STEP}`}
               checked={checked}
               disabled={isCheckboxDisabled(index)}
               onCheckedChange={(c) => onUpgradeChange(index, !!c)}

@@ -973,6 +973,7 @@ export function SkillsTalentsSection({
                                       <Button
                                         variant="ghost"
                                         size="icon-md"
+                                        aria-label={`${t('common.notesFor')} ${talent.name}`}
                                         className={cn(
                                           'shrink-0',
                                           talent.notes && 'text-primary',
@@ -1011,6 +1012,11 @@ export function SkillsTalentsSection({
                                   variant="ghost"
                                   size="icon-sm"
                                   className="shrink-0"
+                                  aria-label={
+                                    talent.name
+                                      ? `${t('common.delete')}: ${talent.name}`
+                                      : t('common.delete')
+                                  }
                                   onClick={() => removeTalent(talent.id)}
                                 >
                                   <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
@@ -1084,6 +1090,7 @@ export function SkillsTalentsSection({
                                       <Button
                                         variant="ghost"
                                         size="icon-xs"
+                                        aria-label={`${t('common.notesFor')} ${talent.name}`}
                                         className={cn(
                                           'mt-0.5 shrink-0',
                                           talent.notes && 'text-primary',
