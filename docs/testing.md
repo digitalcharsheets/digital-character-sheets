@@ -68,6 +68,15 @@ format, lint (0 errors / 219 warnings), typecheck, dead code, build and smoke
 or stable tags); `0.57.0-rc.1` itself is a pre-release tag and skips the
 portable workflow, so its Windows run is a separate dispatch.
 
+The observability/dependency batch (2026-12-20, `0.57.0-rc.2` prep) adds
+**52 tests** and **5 unit files** — `deps-advisories` (9), `health-disk` (7),
+`health-probe` (10), `deploy-nginx` (9), `deploy-monitoring` (7, plus the env,
+OpenAPI and launcher contracts) — and moves the runtime to structured JSON
+(`log.*` helpers, `startup.*` events, `memory.warning`). The unit set is
+**858 files**; `verify` is exit 0: **856 passed / 2 skipped of 858** files and
+**7 463 tests passed / 3 skipped of 7 466**; `test:layout` 750; format, lint
+(0 errors / 219 warnings), typecheck, dead code, build and smoke 100/100 clean.
+
 The visual suite lists **765 tests in 113 files** (public 404 + `connect`
 hydration tests in `connect.spec.ts`); the full visual on the integrated HEAD
 is **761 passed / 4 skipped / 0 failed (8.5m)** with the LAN `/connect` server

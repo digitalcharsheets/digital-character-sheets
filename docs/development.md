@@ -55,7 +55,7 @@ than `NEXT_RUNTIME === 'nodejs'` it returns immediately, otherwise it
 dynamically imports `./instrumentation-node` and awaits `registerNode()`. All
 Node-only work — env validation, the LAN warning, TOTP key check, startup
 maintenance/preflight, mail worker, memory watchdog and the daily maintenance
-sweep — lives unchanged in `src/instrumentation-node.ts` (152 lines). The split
+sweep — lives unchanged in `src/instrumentation-node.ts` (164 lines). The split
 exists because Turbopack compiles `instrumentation.ts` for Edge as well: with
 the Node-only imports in that file it pulled `node:fs`/`node:path`,
 `BroadcastChannel` and `process.*` into the Edge graph even after the early

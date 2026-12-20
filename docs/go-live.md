@@ -68,8 +68,9 @@ bash scripts/dcs-restore-test.sh \
       `checks.disk: "error"` means `statfs` is unavailable and the disk must be
       monitored externally.
 - [ ] Alerting on `http.request` 5xx lines, repeated restarts and
-      `[dcs] memory:` warnings is configured (journald or the access log; see
-      [deployment.md](deployment.md#5xx-restart-and-memory-alerts)).
+      `memory.warning` events (their `message` keeps `[dcs] memory:`) is
+      configured in journald or the access log; see
+      [deployment.md](deployment.md#5xx-restart-and-memory-alerts).
 
 ## Data baseline and upgrades
 
@@ -183,8 +184,8 @@ operator. To move a public instance to a new release:
       `x-request-id` and the **actual** response status: a bad login shows `401`
       on `/api/auth`, rate limiting `429`, an oversized body `413`. `/api/health`
       probes are not logged.
-- [ ] The log has no repeated `[dcs] memory:` warnings under normal load, or
-      they are explained by the budget in
+- [ ] The log has no repeated `memory.warning` events (`[dcs] memory:` in
+      `message`) under normal load, or they are explained by the budget in
       [deployment.md](deployment.md#memory-and-the-process-ceiling).
 - [ ] A fresh backup archive exists and `sha256sum -c` passes.
 - [ ] The rollback path from `_RELEASE_RULES.md` §10.8 is known for this

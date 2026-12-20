@@ -1228,13 +1228,15 @@ export function classifyHealth(status, body) {
       : null;
   const dataDirCheck =
     checks && typeof checks.dataDir === 'string' ? checks.dataDir : null;
+  const diskCheck =
+    checks && typeof checks.disk === 'string' ? checks.disk : null;
   const version = typeof payload.version === 'string' ? payload.version : null;
 
   if (
     dataDirCheck === 'ok' &&
     (statusField === 'ok' || (statusField === null && status === 200))
   ) {
-    return { kind: 'healthy', status: 'ok', dataDirCheck, version };
+    return { kind: 'healthy', status: 'ok', dataDirCheck, diskCheck, version };
   }
   if (
     statusField === 'degraded' ||
@@ -1244,10 +1246,24 @@ export function classifyHealth(status, body) {
       kind: 'degraded',
       status: statusField ?? 'degraded',
       dataDirCheck: dataDirCheck ?? 'error',
+      diskCheck,
       version,
     };
   }
   return { kind: 'foreign' };
+}
+
+/** Человеческая причина `degraded`: data-dir, место на диске или оба. */
+function degradedHealthReason(health) {
+  const data = health.dataDirCheck ?? 'error';
+  const disk = health.diskCheck;
+  if (disk === 'low' && data === 'ok') {
+    return 'свободное место на диске ниже порога (checks.disk=low)';
+  }
+  if (disk === 'low') {
+    return `data-dir=${data}, свободное место ниже порога (checks.disk=low)`;
+  }
+  return `data-dir=${data}`;
 }
 
 /** GET /api/health на loopback; сетевые ошибки и таймаут — `absent`. */
@@ -2612,7 +2628,7 @@ async function runConnect(ctx) {
     console.log(
       `  Сервер:   запущен на порту ${port}` +
         (degraded
-          ? ` (health 503: checks.dataDir=${existing.health.dataDirCheck ?? 'error'})`
+          ? ` (health 503: ${degradedHealthReason(existing.health)})`
           : ' (health 200 ok)'),
     );
   } else {
@@ -2636,8 +2652,13 @@ async function runConnect(ctx) {
     '  Только доверенная сеть: HTTP, пароли и cookie идут открытым текстом.',
   );
   if (existing?.health.kind === 'degraded') {
+    const diskLow =
+      existing.health.diskCheck === 'low' &&
+      existing.health.dataDirCheck === 'ok';
     console.error(
-      `launcher: health 503, checks.dataDir=${existing.health.dataDirCheck ?? 'error'} — каталог данных недоступен; сервер не сможет работать с данными.`,
+      diskLow
+        ? 'launcher: health 503, checks.disk=low — свободное место на диске ниже порога; сервер не сможет надёжно записывать данные.'
+        : `launcher: health 503, checks.dataDir=${existing.health.dataDirCheck ?? 'error'}${existing.health.diskCheck === 'low' ? ', checks.disk=low' : ''} — каталог данных недоступен; сервер не сможет работать с данными.`,
     );
   }
   console.log('');

@@ -111,6 +111,33 @@ describe('launcher: health и поиск запущенного экземпля
         JSON.stringify({ status: 'degraded', checks: { dataDir: 'error' } }),
       ).kind,
     ).toBe('degraded');
+    // Место на диске ниже порога — тоже degraded, даже если data-dir доступен.
+    expect(
+      launcher.classifyHealth(
+        503,
+        JSON.stringify({
+          status: 'degraded',
+          checks: { dataDir: 'ok', disk: 'low' },
+        }),
+      ),
+    ).toMatchObject({
+      kind: 'degraded',
+      dataDirCheck: 'ok',
+      diskCheck: 'low',
+    });
+    expect(
+      launcher.classifyHealth(
+        200,
+        JSON.stringify({
+          status: 'ok',
+          checks: { dataDir: 'ok', disk: 'ok' },
+        }),
+      ),
+    ).toMatchObject({
+      kind: 'healthy',
+      dataDirCheck: 'ok',
+      diskCheck: 'ok',
+    });
   });
 
   it('probeHealth: сетевые ошибки — absent, 200 — healthy; URL всегда loopback', async () => {

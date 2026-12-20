@@ -306,7 +306,7 @@ of silently falling back to a default. Start from
 | `DCS_BUILD_DATE` | unset | Build date shown in the version tooltip (`null` when unset). |
 | `DCS_SESSION_SECRET` | `<data-dir>/.session-secret` | HMAC key for session cookies. Set explicitly if several instances/processes share one data dir or if the data dir is ephemeral. |
 | `DCS_HISTORY_MAX_BYTES` | `2097152` (2 MiB) | Per-sheet history limit, clamped to 64 KiB … 64 MiB. Older revisions are dropped with a truncation marker. |
-| `DCS_MEMORY_WARN_BYTES` | `671088640` (640 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs `[dcs] memory: rss=…` every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). Keep it below the unit's `MemoryHigh`. |
+| `DCS_MEMORY_WARN_BYTES` | `671088640` (640 MiB) | Process RSS threshold for the memory watchdog. When RSS is above it, the app logs the JSON event `memory.warning` (its `message` keeps the earlier `[dcs] memory: rss=…` text for existing alerts) every 5 minutes, at most once per 15 minutes. It never restarts or blocks anything; the real limit is the supervisor's (see [Memory and the process ceiling](#memory-and-the-process-ceiling)). Keep it below the unit's `MemoryHigh`. |
 | `DCS_MIN_FREE_BYTES` | `67108864` (64 MiB) | Free-space threshold for the data-directory filesystem, checked by `/api/health` with `statfs` (`bavail` × `bsize`). Below it `checks.disk` is `low` and health answers `503`/`degraded`; a `statfs` failure is reported as `checks.disk: "error"` without failing readiness. See [Health checks](#health-checks) and [Monitoring and alerts](#monitoring-and-alerts). |
 | `DCS_TOTP_KEY` | `<data-dir>/.totp-key` | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts TOTP secrets and keys the backup-code hashes. When unset, a key is generated once into `<data-dir>/.totp-key` (0600), so TOTP works out of the box; that file is part of the data-directory backup. Set the variable to keep the key separate from the data. Losing/changing it makes existing TOTP secrets unreadable and invalidates the keyed backup-code hashes — affected users need a recovery phrase or an administrator password reset (both disable TOTP); a leaked key exposes the TOTP secrets. |
 | `DCS_INVITE_KEY` | none (derived from the session secret) | 32 random bytes, base64 (`openssl rand -base64 32`). HMAC key for party invite codes and the base for the TV display-link key (`display:key` domain); `data:upgrade` accepts the same key as `--invite-key` to re-derive stored invite/display records. When unset, both are derived from `DCS_SESSION_SECRET`/`.session-secret` with domain separation, so no extra file is needed; set it explicitly to rotate invites and display links independently of sessions. Changing it invalidates outstanding invite codes and makes existing display links non-reproducible (`stale`: they still resolve by hash until reissued or revoked; members already in a party keep access). **Risk of the fallback:** a copy of the data directory (backup, sync, stolen disk) contains `.session-secret`, so the derived invite key travels with it and an attacker can brute-force 8-character invite codes offline; on a multi-user instance set `DCS_INVITE_KEY` explicitly and keep it outside the data directory. |
@@ -496,7 +496,8 @@ Mail is off by default and is switched on by the instance config
 restart. When enabled, `instance.publicUrl` (or `DCS_PUBLIC_URL`) must be set:
 it is the base for every link in a letter. `mail.from`, `mail.bounceTo` and the
 SMTP host are validated on use; an incomplete configuration does not crash the
-process — the app starts, logs `[dcs] mail: недоступна — <reason>`, and mail
+process — the app starts, logs the JSON event `mail.unavailable` (`reason`, and
+the earlier `[dcs] mail: недоступна — <reason>` text in `message`), and mail
 routes answer `503 mail_unavailable`.
 
 SMTP goes to the owner's submission server on port 587 with STARTTLS, TLS 1.2
@@ -748,10 +749,11 @@ does not see individual failed requests. For those use the existing logs:
   `systemctl show dcs-prod -p NRestarts --value`, or a fresh
   `Starting Digital Character Sheets` journal entry means the service
   restarted (deploy, crash, OOM). `Restart=always` in the unit brings it back;
-  alert on repeated restarts and check the journal for `[dcs] memory:` lines.
-- **Memory.** Repeated `[dcs] memory:` warnings are the early signal; the
-  thresholds and tuning guidance are in
-  [Memory and the process ceiling](#memory-and-the-process-ceiling). Alert on
+  alert on repeated restarts and check the journal for `memory.warning` lines
+  (their `message` keeps the earlier `[dcs] memory:` text).
+- **Memory.** Repeated `memory.warning` events (`message` starts with
+  `[dcs] memory:`) are the early signal; the thresholds and tuning guidance are
+  in [Memory and the process ceiling](#memory-and-the-process-ceiling). Alert on
   repeated warnings — the watchdog logs at most once per 15 minutes.
 - **Retention.** Keep the journald and access-log retention at 14 days
   (see [Retention the policy promises](#retention-the-policy-promises) and
@@ -902,7 +904,8 @@ file. Rotation belongs to whichever component captures the stream:
 
 Alert on `/api/health`: a probe should require `200` with `status: "ok"` for
 three consecutive checks; `503`/`degraded` means the data directory is missing
-or read-only. Keep the access-log and journald retention at 14 days
+or read-only, or free disk space is below `DCS_MIN_FREE_BYTES`. Keep the
+access-log and journald retention at 14 days
 (see [Retention](#retention-the-policy-promises)).
 
 ## New build and stale tabs
@@ -1434,7 +1437,7 @@ crosses `DCS_MEMORY_WARN_BYTES` (default 640 MiB, checked every 5 minutes,
 one warning per 15 minutes):
 
 ```text
-[dcs] memory: rss=612MiB heapUsed=214MiB threshold=640MiB
+{"ts":"…","severity":"warn","event":"memory.warning","rssMiB":612,"heapUsedMiB":214,"thresholdMiB":640,"message":"[dcs] memory: rss=612MiB heapUsed=214MiB threshold=640MiB"}
 ```
 
 The default is calibrated from the 4-vCPU load stand: the steady soak working
@@ -1447,8 +1450,8 @@ cgroup throttling, not a routine event. If warnings are regular under your
 normal load, raise the threshold together with `MemoryHigh`/`MemoryMax` and
 `--max-old-space-size` (for example warn 896 MiB, `MemoryHigh=1G`,
 `MemoryMax=1.5G`, heap 1024) or reduce the working set; do not set the warning
-above `MemoryHigh`. Alert on repeated `[dcs] memory:` lines and on RSS
-approaching the threshold.
+above `MemoryHigh`. Alert on repeated `memory.warning` events (their `message`
+starts with `[dcs] memory:`) and on RSS approaching the threshold.
 
 The line is a signal, not a brake. The ceiling comes from the supervisor, for
 example the systemd template
@@ -1475,7 +1478,8 @@ container set `--memory=1g` and the same `NODE_OPTIONS` inside it.
 When `MemoryMax` is reached the kernel sends `SIGKILL`; systemd restarts the
 service. Sheet writes use a temporary file and a rename, so an in-flight save
 may be lost but a sheet file cannot be left half-written. After such a restart
-check the journal for `[dcs] memory:` lines, inspect `.quarantine/` and compare
+check the journal for `memory.warning` events (`[dcs] memory:` in `message`),
+inspect `.quarantine/` and compare
 the RSS with the cache counters from `/api/health` (read cache 512, list cache
 64): if the caches sit at their maxima the limit is simply too small for the
 working set; if RSS keeps rising while the counters stay low, look for a

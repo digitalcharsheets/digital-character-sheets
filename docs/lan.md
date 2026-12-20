@@ -372,11 +372,15 @@ of this release.
 curl -fsS http://<ip>:3000/api/health
 ```
 
-- `200` with `{"status":"ok", ...}` means the process is up and the data
-  directory is writable;
+- `200` with `{"status":"ok", ...}` means the process is up, the data
+  directory is writable and free space is at or above `DCS_MIN_FREE_BYTES`
+  (default 64 MiB); `checks.disk: "error"` means `statfs` is unavailable and
+  the disk must be watched externally;
 - `503` with `{"status":"degraded", "checks":{"dataDir":"error"}}` means the
   data directory is missing or read-only — fix permissions or `DCS_DATA_DIR`,
-  do not expect the app to create a writable directory on its own.
+  do not expect the app to create a writable directory on its own;
+- `503` with `"checks":{"disk":"low"}` means free space on the data-dir
+  filesystem is below `DCS_MIN_FREE_BYTES` — free space or lower the threshold.
 
 `GET /api/version` returns the app version, commit/build metadata and `buildId`:
 
@@ -659,7 +663,7 @@ the repository.
 | Server starts, but only `127.0.0.1` is reachable | `next start` ignores `HOSTNAME`: use `-H 0.0.0.0` (checkout) or run the archive's `node start.js` with `HOSTNAME=0.0.0.0`. |
 | Startup fails with an environment error | `DCS_LAN=1` with `DCS_COOKIE_SECURE=1`, or `DCS_COOKIE_SECURE=1` with `DCS_COOKIE_INSECURE=1`; remove one. Check that `DCS_EDGE` is `proxy` or `local` and `DCS_LAN` is `0`/`1`. |
 | Login succeeds but the session is lost or the API answers `401` | The page was opened over HTTPS on a host where the LAN cookie is expected, or old `__Host-`/`Secure` cookies from another mode are present; use `http://<ip>:<port>`, clear cookies for that host, and check `DCS_LAN=1` in the server log (`lan_mode` warning). |
-| `/api/health` answers `503` `degraded` | Data directory missing or not writable for the service user; check `DCS_DATA_DIR` and permissions; the app does not create a writable directory itself. |
+| `/api/health` answers `503` `degraded` | Data directory missing/not writable for the service user, or free disk space below `DCS_MIN_FREE_BYTES`; check `DCS_DATA_DIR`, permissions and `checks.disk`/`df`; the app does not create a writable directory itself. |
 | A page or request answers `503` | Data directory unavailable or maintenance mode; check `/api/health` and the server log. |
 | Server exits with `Data directory is already in use` | Another process holds `.instance.lock` on the same data directory; stop it. A stale lock from a crashed process is cleared on the next start. |
 | Server refuses to start after copying an old data directory | Baseline preflight found old files and automatic conversion was disabled, failed or skipped (for example a direct `server.js` start); stop the server, run `node ops/data-upgrade.mjs --dry-run` (archive) or `npm run data:upgrade -- --dry-run` (checkout), then `--apply`, or start through `start.js`/the launcher with `DCS_AUTO_UPGRADE` unset. |
