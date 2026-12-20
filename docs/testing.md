@@ -77,16 +77,21 @@ OpenAPI and launcher contracts) — and moves the runtime to structured JSON
 **7 463 tests passed / 3 skipped of 7 466**; `test:layout` 750; format, lint
 (0 errors / 219 warnings), typecheck, dead code, build and smoke 100/100 clean.
 
-The PERF/docs/legal batch (2026-12-20, `0.57.0-rc.3` prep) adds **13 tests**
-and **1 unit file** — `changelog` (11), `cache-bounds` (+1 for an in-place list
-edit), `next-config` (+1 for the immutable vendor rules) — and extends `@perf`
-with the Scalar bundle and a 60-row Excel export long-task budget (11 cases in
-the full run; the PR subset stays 5). The unit set is **859 files**; `verify`
-is exit 0: **857 passed / 2 skipped of 859** files and **7 476 tests passed /
-3 skipped of 7 479**; `test:layout` 751; format, lint (0 errors / 219
-warnings), typecheck, dead code, build and smoke 100/100 clean. Full `@perf`
-on the build stand is **11/11** (30.1 s): the 60-row export produced no
-main-thread long task, and the Scalar bundle is served immutable.
+The API/config/i18n, UI/a11y and PERF/docs batch (2026-12-20, `0.57.0-rc.3`
+prep) adds **45 tests** and **4 unit files** — `dh1`/`sandbox` invariants,
+`error-envelope`, `changelog` — plus updates to i18n/config/API/admin, cache
+signature, `next-config`, accessibility and visual specs; it removes all
+`!important` declarations (79 → 0) and the D&D unnamed-button axe budget (52 →
+0), and adds `@perf` coverage for the Scalar bundle and a 60-row Excel export
+long-task budget (11 cases in the full run; the PR subset stays 5). The unit
+set is **862 files**; `verify` is exit 0: **860 passed / 2 skipped of 862**
+files and **7 508 tests passed / 3 skipped of 7 511**; `test:layout` 752;
+format, lint (0 errors / 219 warnings), typecheck, dead code, build and smoke
+100/100 clean. Full `@perf` on the build stand is **11/11** (30.1 s): the
+60-row export produced no main-thread long task, and the Scalar bundle is
+served immutable. Full visual on the UI batch is **761 passed / 4 skipped /
+0 failed** (8.4m) with no baseline changes; the merged tree keeps the same UI
+code.
 
 The visual suite lists **765 tests in 113 files** (public 404 + `connect`
 hydration tests in `connect.spec.ts`); the full visual on the integrated HEAD
