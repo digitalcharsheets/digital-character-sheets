@@ -163,6 +163,7 @@ export function DndAttunementSection({
               />
               {editMode ? (
                 <Input
+                  aria-label={t('dnd.attunement')}
                   value={it.description}
                   onChange={(e) =>
                     setAttunementItems(
@@ -197,6 +198,7 @@ export function DndAttunementSection({
                     <MicroButton
                       variant={it.notes ? 'secondary' : 'ghost'}
                       className="shrink-0"
+                      aria-label={`${t('common.notesFor')} ${it.description || t('dnd.item')}`}
                       title={t('common.notes')}
                     >
                       <Info className="h-3 w-3" />

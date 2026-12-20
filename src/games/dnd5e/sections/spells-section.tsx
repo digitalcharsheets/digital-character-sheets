@@ -414,6 +414,7 @@ export function DndSpellsSection({
                       />
                     )}
                     <Input
+                      aria-label={t('dnd.spellNamePlaceholder')}
                       value={spell.name}
                       onChange={(e) =>
                         setSpells(

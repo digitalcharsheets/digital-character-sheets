@@ -570,6 +570,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                     {editMode ? (
                       <Input
                         type="number"
+                        aria-label={t(`common.${key}`)}
                         min={1}
                         max={30}
                         value={val}
@@ -719,6 +720,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                   >
                     {editMode ? (
                       <Input
+                        aria-label={t('dnd.otherProficienciesAndLanguages')}
                         value={it}
                         onChange={(e) => {
                           const n = [...otherProficienciesAndLanguages];

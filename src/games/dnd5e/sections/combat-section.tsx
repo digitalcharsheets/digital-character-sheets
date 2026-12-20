@@ -1374,7 +1374,10 @@ export function DndCombatSection({
                         value={`1d${entry.dieSize}`}
                         onValueChange={(v) => onManualHitDiceChange(v)}
                       >
-                        <SelectTrigger className="h-8 w-20 text-xs font-bold">
+                        <SelectTrigger
+                          className="h-8 w-20 text-xs font-bold"
+                          aria-label={t('dnd.hitDice')}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1482,7 +1485,10 @@ export function DndCombatSection({
                       handleSpellcastingFieldChange(entry.id, 'ability', v)
                     }
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger
+                      className="h-8 text-xs"
+                      aria-label={t('dnd.ability')}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1566,7 +1572,10 @@ export function DndCombatSection({
                       )
                     }
                   >
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger
+                      className="h-8 text-xs"
+                      aria-label={t('dnd.spellcastingClass')}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1590,6 +1599,7 @@ export function DndCombatSection({
                 </Label>
                 {editMode ? (
                   <Input
+                    aria-label={t('dnd.atkBonus')}
                     value={entry.attackBonus}
                     onChange={(e) =>
                       handleSpellcastingFieldChange(
@@ -1696,7 +1706,10 @@ export function DndCombatSection({
                         handleAttackFieldChange(atk.id, 'ability', v)
                       }
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger
+                        className="h-8 text-xs"
+                        aria-label={t('dnd.ability')}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1830,7 +1843,10 @@ export function DndCombatSection({
                         handleAttackFieldChange(atk.id, 'damageDice', v)
                       }
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger
+                        className="h-8 text-xs"
+                        aria-label={t('dnd.dice')}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1923,7 +1939,10 @@ export function DndCombatSection({
                           )
                         }
                       >
-                        <SelectTrigger className="h-8 text-xs">
+                        <SelectTrigger
+                          className="h-8 text-xs"
+                          aria-label={t('dnd.damageType')}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

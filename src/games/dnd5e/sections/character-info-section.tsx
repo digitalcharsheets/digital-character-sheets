@@ -181,6 +181,7 @@ const DetailField = ({
     <MicroTitle className="tracking-normal">{label}</MicroTitle>
     {editing ? (
       <Input
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="h-7 p-1 text-xs"
@@ -213,7 +214,7 @@ const DetailSelectField = ({
     <MicroTitle className="tracking-normal">{label}</MicroTitle>
     {editing ? (
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-7 text-xs">
+        <SelectTrigger aria-label={label} className="h-7 text-xs">
           <SelectValue placeholder="-" />
         </SelectTrigger>
         <SelectContent className="max-h-[300px]">
@@ -439,6 +440,7 @@ export function DndCharacterInfoSection({
                                   backstory: e.target.value,
                                 })
                               }
+                              aria-label={t('common.backstory')}
                               placeholder={t('dnd.backstoryPlaceholder')}
                               className="min-h-[150px] text-sm"
                             />
@@ -465,6 +467,7 @@ export function DndCharacterInfoSection({
                                   notes: e.target.value,
                                 })
                               }
+                              aria-label={t('common.notes')}
                               placeholder={t('dnd.generalNotesPlaceholder')}
                               className="min-h-[100px] text-sm"
                             />

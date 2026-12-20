@@ -161,6 +161,7 @@ const NarrativeListCard = ({
           >
             {editMode ? (
               <Input
+                aria-label={t(titleKey)}
                 value={it}
                 onChange={(e) => {
                   const n = [...items];

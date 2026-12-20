@@ -298,6 +298,7 @@ export function DndStatsSection({
               >
                 {editMode ? (
                   <Input
+                    aria-label={t('dnd.otherProficienciesAndLanguages')}
                     value={it}
                     onChange={(e) => {
                       const n = [...otherProficienciesAndLanguages];

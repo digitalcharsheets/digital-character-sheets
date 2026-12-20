@@ -264,6 +264,7 @@ export function DndInventorySection({
                       }
                     />
                     <Input
+                      aria-label={`${t('common.items')}: ${t('common.name')}`}
                       value={it.name}
                       onChange={(e) =>
                         setEquipment(

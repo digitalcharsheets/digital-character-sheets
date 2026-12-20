@@ -281,7 +281,10 @@ export function DndProgressionSection({
                       value={data.characterClass}
                       onValueChange={handleClassChange}
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger
+                        className="h-8 text-xs"
+                        aria-label={t('common.class')}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>{renderClassSelectItems()}</SelectContent>
@@ -374,7 +377,10 @@ export function DndProgressionSection({
                                   handleMulticlassClassChange(idx, v)
                                 }
                               >
-                                <SelectTrigger className="h-8 flex-1 text-xs">
+                                <SelectTrigger
+                                  className="h-8 flex-1 text-xs"
+                                  aria-label={t('dnd.multiclass')}
+                                >
                                   <SelectValue
                                     placeholder={t('dnd.selectClass')}
                                   />
@@ -452,6 +458,7 @@ export function DndProgressionSection({
                   </MicroTitle>
                   {editMode ? (
                     <Input
+                      aria-label={t('dnd.experiencePoints')}
                       value={data.experiencePoints}
                       onChange={(v) => handleExperienceChange(v.target.value)}
                       className="h-7 p-1 text-xs"
