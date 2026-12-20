@@ -145,7 +145,7 @@ file (`tests/unit/language-scope.test.ts`, 1 test). The unit set is **872
 files**; `verify` is exit 0: **870 passed / 2 skipped of 872** files and
 **7 548 tests passed / 3 skipped of 7 551**; `test:layout` **760**.
 
-The NSIS installer batch (2026-12-21, `0.57.0-rc.5` prep) replaces the Windows
+The NSIS installer batch (branch, 2026-12-21; integrated into `0.57.0-rc.6`) replaces the Windows
 SFX with a per-user NSIS installer: `scripts/l2/installer.nsi` +
 `lan-access.cmd` + `build-windows-installer.mjs`, `release.mjs --installer`
 (builds `dcs-<version>-win-x64-setup.exe` before `SHA256SUMS`; `--sfx` and
@@ -171,6 +171,22 @@ locally built `dcs-0.57.0-rc.5-win-x64-setup.exe` is 30 753 863 bytes
 `e4fce297df5cc50fe9bbb1ffef60edd560799c75327073fdbc341afc139e59ab`, and is
 listed in `SHA256SUMS` (`sha256sum -c` 6/6 OK); it is unsigned, which the
 builder logs.
+
+The rc.6 batch (2026-12-21) combines the NSIS installer with two fixes from the
+owner's manual checks: `src/lib/clipboard.ts` adds a Clipboard-API →
+`textarea`/`execCommand` fallback for the HTTP/LAN context (6 tests; used by
+invite/share/display/TOTP/admin copy buttons), and named invites keep only
+`pending` entries in the UI while terminal records are pruned from
+`invites.json` after 7 days (`PARTY_LIMITS.namedInviteRetentionDays`; prune on
+list/create/revoke and the startup sweep, whose report gains
+`prunedNamedInvites`; `tables.spec.ts` checks that a revoked row disappears and
+still returns 404 on join). Combined unit set **874 files**; `verify` on
+`840ac51e` is exit 0: **872 passed / 2 skipped of 874** files and **7 569 tests
+passed / 3 skipped of 7 572**; `test:layout` **762**; format, lint (0 errors /
+218 warnings), typecheck, dead code (3 993 exports; test-only 224/225), dedupe
+(114 clones / 2 095 lines), build and smoke 100/100 clean. `tables.spec.ts`
+desktop+mobile is **38 passed** with no baseline changes; the full visual was
+not rerun (no visual markup changed outside that scenario).
 
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
