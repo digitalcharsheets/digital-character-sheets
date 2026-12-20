@@ -117,6 +117,43 @@ describe('/api/admin/games', () => {
     expect(fs.existsSync(`${dataDir}/settings/game-catalog.json`)).toBe(true);
   });
 
+  it('один PUT применяет все настройки каталога', async () => {
+    const admin = await createUser('games-table-admin', 'admin');
+    const res = await adminGamesPut(
+      await jsonRequest(
+        '/api/admin/games',
+        'PUT',
+        {
+          systemId: FIRST_MODULE.id,
+          siteTitle: 'Общий стол',
+          enabled: false,
+          useHostTheme: true,
+          showOnDemo: true,
+          status: 'test',
+        },
+        admin,
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.siteTitle).toBe('Общий стол');
+    expect(
+      body.games.find((game: { id: string }) => game.id === FIRST_MODULE.id),
+    ).toMatchObject({
+      enabled: false,
+      useHostTheme: true,
+      showOnDemo: true,
+      status: 'test',
+    });
+    const stored = readJson(`${dataDir}/settings/game-catalog.json`);
+    expect(stored.plugins[FIRST_MODULE.id]).toEqual({
+      enabled: false,
+      visibility: 'test',
+      useHostTheme: true,
+      demo: true,
+    });
+  });
+
   it('валидирует статус и систему', async () => {
     const admin = await createUser('validate-admin', 'admin');
 

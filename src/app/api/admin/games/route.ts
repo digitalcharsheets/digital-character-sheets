@@ -6,7 +6,7 @@ import {
   listPluginManifests,
 } from '@/games/plugin-manifests';
 import { getGameModuleAsync, type AnyGameModule } from '@/games/registry-meta';
-import type { SystemId } from '@/games/types';
+import type { ModuleStatus, SystemId } from '@/games/types';
 import { requireAdmin, requireAdminSudo } from '@/lib/admin-auth';
 import { jsonError } from '@/lib/api/respond';
 import {
@@ -80,6 +80,101 @@ export async function GET(request: Request) {
   return NextResponse.json(await catalogResponse());
 }
 
+/**
+ * ─── LANDMARK: CATALOG UPDATE TABLE ────────────────────────────────────────
+ * Одна настройка каталога — одна запись таблицы: `apply` проверяет значение
+ * и пишет его. Новая настройка добавляется строкой, а не ещё одной копией
+ * `if` с проверкой `systemId` и конвертом `400`.
+ *
+ * Поля `needsSystem` (enabled, useHostTheme, showOnDemo, status) требуют
+ * `systemId`; `siteTitle` общий для сайта. Порядок записей задаёт порядок
+ * применения: как и раньше, ошибка следующего поля не откатывает уже
+ * применённые (проверка идёт в том же порядке, что и запись).
+ */
+type CatalogUpdateFailure = {
+  message: string;
+  reason: 'bad_request' | 'bad_status' | 'unknown_system';
+};
+
+type CatalogUpdate = {
+  readonly key:
+    'siteTitle' | 'enabled' | 'useHostTheme' | 'showOnDemo' | 'status';
+  readonly needsSystem: boolean;
+  /** `null` — значение применено; иначе причина отказа до записи. */
+  readonly apply: (
+    systemId: SystemId | undefined,
+    value: unknown,
+  ) => Promise<CatalogUpdateFailure | null>;
+};
+
+const SYSTEM_MISSING: CatalogUpdateFailure = {
+  message: 'Unknown game module.',
+  reason: 'unknown_system',
+};
+
+function booleanUpdate(
+  key: 'enabled' | 'useHostTheme' | 'showOnDemo',
+  apply: (systemId: SystemId, value: boolean) => Promise<unknown>,
+): CatalogUpdate {
+  return {
+    key,
+    needsSystem: true,
+    apply: async (systemId, value) => {
+      if (typeof value !== 'boolean') {
+        return {
+          message: `${key} must be a boolean.`,
+          reason: 'bad_request',
+        };
+      }
+      // systemId уже проверен в PUT для любой записи с needsSystem.
+      if (!systemId) return SYSTEM_MISSING;
+      await apply(systemId, value);
+      return null;
+    },
+  };
+}
+
+const CATALOG_UPDATES: readonly CatalogUpdate[] = [
+  {
+    key: 'siteTitle',
+    needsSystem: false,
+    apply: async (_systemId, value) => {
+      if (value !== null && typeof value !== 'string') {
+        return {
+          message: 'siteTitle must be a string or null.',
+          reason: 'bad_request',
+        };
+      }
+      await setSiteTitle(value);
+      return null;
+    },
+  },
+  booleanUpdate('enabled', (systemId, value) =>
+    setModuleEnabled(systemId, value),
+  ),
+  booleanUpdate('useHostTheme', (systemId, value) =>
+    setModuleHostTheme(systemId, value),
+  ),
+  booleanUpdate('showOnDemo', (systemId, value) =>
+    setModuleDemo(systemId, value),
+  ),
+  {
+    key: 'status',
+    needsSystem: true,
+    apply: async (systemId, value) => {
+      if (!isModuleStatus(value)) {
+        return {
+          message: 'status must be published, test or hidden.',
+          reason: 'bad_status',
+        };
+      }
+      if (!systemId) return SYSTEM_MISSING;
+      await setModuleStatus(systemId, value);
+      return null;
+    },
+  },
+];
+
 export async function PUT(request: Request) {
   const auth = await requireAdminSudo(request);
   if (!auth.ok) return auth.response;
@@ -93,13 +188,11 @@ export async function PUT(request: Request) {
   }
 
   try {
-    const usesSystem =
-      body.enabled !== undefined ||
-      body.useHostTheme !== undefined ||
-      body.status !== undefined ||
-      body.showOnDemo !== undefined;
+    const updates = CATALOG_UPDATES.filter(
+      (update) => body[update.key] !== undefined,
+    );
     let systemId: SystemId | undefined;
-    if (usesSystem) {
+    if (updates.some((update) => update.needsSystem)) {
       const raw = body.systemId;
       if (
         typeof raw !== 'string' ||
@@ -110,47 +203,9 @@ export async function PUT(request: Request) {
       systemId = raw as SystemId;
     }
 
-    if (body.siteTitle !== undefined) {
-      if (body.siteTitle !== null && typeof body.siteTitle !== 'string') {
-        return jsonError(
-          400,
-          'siteTitle must be a string or null.',
-          'bad_request',
-        );
-      }
-      await setSiteTitle(body.siteTitle as string | null);
-    }
-
-    if (body.enabled !== undefined) {
-      if (typeof body.enabled !== 'boolean') {
-        return jsonError(400, 'enabled must be a boolean.', 'bad_request');
-      }
-      await setModuleEnabled(systemId!, body.enabled);
-    }
-
-    if (body.useHostTheme !== undefined) {
-      if (typeof body.useHostTheme !== 'boolean') {
-        return jsonError(400, 'useHostTheme must be a boolean.', 'bad_request');
-      }
-      await setModuleHostTheme(systemId!, body.useHostTheme);
-    }
-
-    if (body.showOnDemo !== undefined) {
-      if (typeof body.showOnDemo !== 'boolean') {
-        return jsonError(400, 'showOnDemo must be a boolean.', 'bad_request');
-      }
-      await setModuleDemo(systemId!, body.showOnDemo);
-    }
-
-    if (body.status !== undefined) {
-      if (!isModuleStatus(body.status)) {
-        return jsonError(
-          400,
-          'status must be published, test or hidden.',
-          'bad_status',
-        );
-      }
-      await setModuleStatus(systemId!, body.status);
+    for (const update of updates) {
+      const failure = await update.apply(systemId, body[update.key]);
+      if (failure) return jsonError(400, failure.message, failure.reason);
     }
   } catch (error) {
     return jsonError(
