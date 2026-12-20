@@ -103,45 +103,35 @@ was updated in `c495f439` and the spec passed 1/1 in isolation. The harness
 `deploymentId` fix and the LAN-server startup are described under
 [Connect baselines](#connect-baselines).
 
-The PERF-8 remainder batch (2026-12-20, `0.57.0-rc.3` prep) adds **20 tests**
-in **4 new unit files** — `tests/unit/history-lazy.test.ts` (4),
-`tests/unit/api/history-lazy.test.ts` (7),
-`tests/unit/admin/users-count-cache.test.ts` (3),
-`tests/unit/dashboard-summary.test.ts` (4) — and extends
-`characters-summary` with the localized `cardSummary`/ETag/`Vary` contract.
-The dashboard loads cards via `GET /api/characters?view=summary`: the server
-builds the plugin `CardSummary` from the raw sheet (no normalize/heal), puts
-the request language in the ETag and sends `Vary: Cookie, Accept-Language`;
-export from a card lazy-loads the full sheet (`GET /api/characters/:id`) and
-shows a toast on failure instead of exporting a fragment. History reads the
-journal tail with a cached metadata index (totals/storage from the index, no
-full grouping; unsorted files keep the full path; the `before`/cursor and
-2000-change cap are preserved). `/api/admin/users` caches per-user sheet counts
-for 30 s with invalidation on sheet writes and admin delete/restore (200 users:
-the first GET reads `characters/` once per profile, a repeated GET — 0). The
-unit set is **866 files**; `verify` is exit 0: **864 passed / 2 skipped of
-866** files and **7 528 tests passed / 3 skipped of 7 531**; `test:layout`
-**756**; format, lint (0 errors / 219 warnings), typecheck, dead code (3 982
-exports; test-only 225/225), dedupe (115 clones / 2 105 lines), build and
-smoke 100/100 clean. Full `@perf` on the build stand is **11/11** (30.0 s; the
-60-row Excel export long task is 0 ms). Targeted visual on the
-dashboard/card/robustness/freshness/smart-back scenarios is **42 passed**
-(desktop + mobile) with no baseline changes; the full visual was not rerun
-(markup unchanged). The `robustness.spec.ts` list-failure route now matches
-`url.pathname === '/api/characters'`, so it covers `?view=summary` as well.
-
-The UI-1 residual batch (2026-12-20, `plan/g17-ui1rem`, base `2e887f77`) adds
-one host spec (`mid-band.spec.ts`, 2 tests) with two new baselines
-(`dashboard-641-en.png`, `dashboard-767-en.png`) and extends the axe gate to
-the DH1/DH2 sheets and edit mode (6 sheet scenarios × 2 projects, +10 tests).
-It also fixes unnamed icon buttons and unlabeled fields in D&D/DH1/DH2 and
-moves the phone card layout from 640 to the same `< 768 px` threshold as
-`isPhoneView` (container query). The visual suite lists **777 tests in 114
-files**; the full visual on the build stand is **773 passed / 4 skipped /
-0 failed** (8.5m), with only the two new baselines and no re-shot existing
-PNGs. Axe: 0 `serious`/`critical` on all 12 sheet × mode × project
-combinations (40 axe tests green). `test:layout` 752, `visual-naming` 12/12,
-EOL/Prettier and dead-code checks clean.
+The rc.4 batch (2026-12-20, `0.57.0-rc.4` prep) — UI-1 residual, PERF-8
+remainder, DOC-9/LEGAL-4/I18N-2/CFG-1 and the share read-only fix — adds
+**9 unit files** (`history-lazy`, `api/history-lazy`, `admin/users-count-cache`,
+`dashboard-summary`, `deploy-env-docs`, `share-readonly`,
+`shared-history-permissions`, and two plugin `armor-display` specs) and
+extends the dashboard/card, history, admin-users, share, env-docs and armor
+contracts. Highlights: the dashboard loads cards via
+`GET /api/characters?view=summary` (server `CardSummary` from the raw sheet,
+language in the ETag, `Vary: Cookie, Accept-Language`; card export lazy-loads
+the full sheet); history reads the journal tail with a cached metadata index
+(first page without full grouping; `before`/cursor and the 2000-change cap
+preserved); `/api/admin/users` caches per-user sheet counts for 30 s with
+invalidation on writes/delete/restore. The axe gate now covers DH1/DH2 and
+edit mode (3 sheets × view/edit × desktop/mobile; **40 axe tests**, 0
+`serious`/`critical`); the phone card layout uses the `< 768 px` threshold
+(container query) with two new baselines (`dashboard-641-en.png`,
+`dashboard-767-en.png`) and two re-shot RU DH top baselines after the `Flak`
+translation fix. The share read-only rule is explicit
+(`src/lib/share-readonly.ts`: block > allow > combobox > tab >
+aria-expanded/haspopup; default block), and `sheetNotes=false` now strips
+`statNotes`/`hitPointsNotes`/`hpTracking` from the guest payload, history and
+preview. The unit set is **871 files**; `verify` is exit 0: **869 passed / 2
+skipped of 871** files and **7 547 tests passed / 3 skipped of 7 550**;
+`test:layout` **759**; format, lint (0 errors / 219 warnings), typecheck, dead
+code (3 991 exports; test-only 224/225), dedupe (114 clones / 2 095 lines),
+build and smoke 100/100 clean. Full `@perf` on the build stand is **11/11**
+(30.0 s; 60-row Excel export long task 0 ms). Full visual on the integrated
+tree is **779 passed / 4 skipped / 0 failed** (8.7m, **783 tests in 115
+files**), with only the intended baselines; `visual-naming` 12/12.
 
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
