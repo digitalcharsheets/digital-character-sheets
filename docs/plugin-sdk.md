@@ -178,7 +178,7 @@ state from a plugin component:
 | `useSectionSave(active, save)` | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true (for example several drafts combined into one patch); the callback always sees the latest closure |
 | `useSheetSaveRegistry()` | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `saveAll()` runs registered saves in mount order and stops on `false`; `discardAll()` resets every draft; `hasDirty()` is true when at least one draft is unsent; requires `SheetSaveRegistryProvider` and throws without it |
 | `SheetSaveRegistryProvider` | the host provider around a sheet (`CharacterProvider` for the owner, `SharedCharacterProvider` for a guest; also passed `onDirtyChange` for `hasUnsavedChanges`); listens to document `focusout` and flushes dirty drafts, and suspends autosave while the exit dialog is open |
-| `useTranslation()` | `t(key)` for the current language (always full `ns.key`) |
+| `useTranslation()` | `t(key, vars?)` for the current language (always full `ns.key`; keys are plugin-owned and untyped on purpose, literal keys are checked by `translations.test.ts`; `vars` interpolates `{name}`/`{count}`) |
 | `useToast()` | host toasts |
 | `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet (a modal editor, outside the sheet edit mode) |
 | `useSheetCollapse(blockId, defaultOpen?)` | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount |

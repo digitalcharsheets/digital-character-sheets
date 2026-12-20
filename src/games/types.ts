@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, Ref } from 'react';
 
 import type { ZodType } from 'zod';
 
+import type { TranslationVars } from '@/lib/i18n';
 import type { Language } from '@/lib/language';
 
 /**
@@ -133,7 +134,13 @@ export interface GameExportConfig {
 }
 
 /** Перевод подписи Excel (ключ → строка) для текущего языка сайта. */
-export type ExportTranslate = (key: string) => string;
+/**
+ * Перевод для плагина: ключ не типизирован `TranslationKey`, потому что
+ * плагин собирает его из своих данных (`dh1.${kind}Abbr`, `dh2.talent.${id}`);
+ * литералы стережёт `tests/unit/translations.test.ts`. `vars` — та же
+ * подстановка `{name}`, что у хостового `t`.
+ */
+export type ExportTranslate = (key: string, vars?: TranslationVars) => string;
 
 /** Ячейка Excel: строка/число/булево/пусто. */
 export type ExcelCell = string | number | boolean | null | undefined;
@@ -374,14 +381,14 @@ export interface GameUiSlots<
   }>;
   readonly HeaderSubtitle?: (
     character: TCharacter,
-    t: (key: string) => string,
+    t: (key: string, vars?: TranslationVars) => string,
   ) => string;
   readonly CompactNav?: (character: TCharacter) => readonly PluginNavItem[];
   /** Таблицы массового редактора `/stats-editor` (слот `BulkEditor`). */
   readonly BulkEditor?: readonly BulkEditorTable<TCharacter>[];
   readonly CardSummary?: (
     character: TCharacter,
-    t: (key: string) => string,
+    t: (key: string, vars?: TranslationVars) => string,
   ) => CardSummary;
   readonly HouseRulesDialog?: ComponentType<GameHouseRulesDialogProps>;
 }
@@ -448,7 +455,7 @@ export interface GameTheme {
  * путь поля → i18n-ключ отдаёт плагин, а при отсутствии записи UI показывает
  * человекочитаемый путь. Ключи обязаны существовать в словарях плагина.
  */
-export type HistoryTranslate = (key: string) => string;
+export type HistoryTranslate = (key: string, vars?: TranslationVars) => string;
 
 /**
  * Тексты общих механизмов истории. Ключи принадлежат словарю плагина; ядро

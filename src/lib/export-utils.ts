@@ -26,6 +26,7 @@ import {
   type ExportConfig,
   type ExportData,
 } from './export-shared';
+import { interpolate } from './i18n';
 import { translations } from './i18n/translations';
 import type { PortableTable } from './portable-table';
 import { assertPortableTables, exportFileName } from './table-export';
@@ -293,8 +294,8 @@ export const mergeImportedData = (
 
 // LANDMARK: EXCEL_LEDGER
 /** Английский словарь по умолчанию: тесты и вызовы без контекста языка. */
-const defaultExcelTranslate: ExportTranslate = (key) =>
-  translations.en[key] ?? key;
+const defaultExcelTranslate: ExportTranslate = (key, vars) =>
+  interpolate(translations.en[key] ?? key, vars);
 
 /**
  * ─── LANDMARK: EXCEL SHEET ASSEMBLY ───────────────────────────────────────

@@ -1,6 +1,7 @@
 import { resolveCharacterSystemId } from '@/games/character-system-meta';
 import { loadGameUiSlots } from '@/games/registry-ui';
 import type { CardSummary } from '@/games/types';
+import { interpolate, type TranslationVars } from '@/lib/i18n';
 import { loadTranslations } from '@/lib/i18n/load';
 import type { Language } from '@/lib/language';
 import type { Character } from '@/lib/types';
@@ -24,7 +25,8 @@ export async function buildCharacterCardSummaries(
   }
 
   const messages = await loadTranslations(language);
-  const t = (key: string) => messages[key] ?? key;
+  const t = (key: string, vars?: TranslationVars) =>
+    interpolate(messages[key] ?? key, vars);
 
   return Promise.all(
     characters.map(async (character) => {
