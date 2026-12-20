@@ -90,6 +90,12 @@ describe('portable.yml: job build собирает комплекты на Linux
     expect(build).toContain('if-no-files-found: error');
   });
 
+  it('собирает Windows installer тем же release --kits --installer (nsis)', () => {
+    expect(build).toContain('apt-get install -y nsis');
+    expect(build).toContain('npm run release -- --kits --installer');
+    expect(build).toContain('dist/dcs-*-win-x64-setup.exe');
+  });
+
   it('кэширует рантайм в .cache/runtime и ограничивает время', () => {
     expect(build).toContain(
       'RUNTIME_CACHE: ${{ github.workspace }}/.cache/runtime',

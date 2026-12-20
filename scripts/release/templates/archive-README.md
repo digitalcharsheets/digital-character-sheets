@@ -44,7 +44,12 @@ L1: распакуйте свой комплект — `dcs-<version>-win-x64.zi
 `dcs-<version>-mac-arm64.zip` (macOS Apple Silicon; `mac-x64` — вторая волна)
 или `dcs-<version>-linux-x64.tar.gz` (Linux) — и запустите `start.cmd`
 (Windows), `start.command` (macOS) или `start.sh` (Linux); обёртки предпочтут
-встроенный `runtime/node`. Подробности, флаги (`--headless`, `--portable`,
+встроенный `runtime/node`. На Windows 10/11 x64 вместо zip можно взять
+установщик `dcs-<version>-win-x64-setup.exe` (0.57.0+): он ставит то же
+приложение в `%LOCALAPPDATA%\DigitalCharsheets\app`, создаёт ярлыки в «Пуск»
+(и на рабочем столе) и деинсталлятор в «Параметры → Приложения», а данные
+оставляет в `%LOCALAPPDATA%\DigitalCharsheets\data` — они переживают
+обновление и удаление. Подробности, флаги (`--headless`, `--portable`,
 `--connect`) и меню — в [RUNNING.md](RUNNING.md).
 
 Для публичного HTTPS-деплоя за обратным прокси не используйте LAN-режим:

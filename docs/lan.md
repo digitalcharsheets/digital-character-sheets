@@ -207,15 +207,27 @@ sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address
 sudo firewall-cmd --reload
 ```
 
-On Windows, allow the app or TCP port 3000 on **Private** networks only, for
-example from an elevated PowerShell:
+On Windows, allow the app or TCP port 3000 on **Private** networks only. The
+installed app ships a helper for this: run the Start Menu shortcut **Allow LAN
+access** (or `lan-access.cmd` in the app folder); it asks for administrator
+confirmation once and adds an inbound rule for the bundled
+`runtime\node.exe` on the Private profile only:
+
+```powershell
+# What lan-access.cmd runs (elevated):
+netsh advfirewall firewall add rule name="Digital Character Sheets (LAN)" dir=in action=allow program="<app>\runtime\node.exe" profile=private enable=yes
+```
+
+You can also create a rule manually from an elevated PowerShell:
 
 ```powershell
 New-NetFirewallRule -DisplayName "Digital Character Sheets (LAN)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 3000 -Profile Private -RemoteAddress LocalSubnet
 ```
 
 or allow it through Windows Security → Firewall & network protection → Allow an
-app through firewall, with only the Private network checked. On macOS, open
+app through firewall, with only the Private network checked. The installer's
+**Allow access from the local network** checkbox runs the same helper right
+after installation (off by default). On macOS, open
 System Settings → Network → Firewall → Options and allow incoming connections
 for the process that runs the server (`node` or the L1 launcher) when the
 system asks or in the list. Do not add the rule to a public profile and do not
@@ -688,11 +700,13 @@ wrappers prefer `runtime/node` and need no installed Node.
 
 ### Kits, archives and contents
 
-A release that ships L1 publishes the Node archive (L0) and three kits:
+A release that ships L1 publishes the Node archive (L0) and three kits; stable
+releases from 0.57.0 also publish a per-user Windows installer:
 
 | Kit | Archive | Platform | Runtime in the kit |
 | --- | --- | --- | --- |
 | Windows | `dcs-<version>-win-x64.zip` | Windows 10/11 x64 | `runtime/node.exe` |
+| Windows installer | `dcs-<version>-win-x64-setup.exe` | Windows 10/11 x64 | `runtime/node.exe` (installed from the win-x64 kit) |
 | macOS | `dcs-<version>-mac-arm64.zip` | macOS arm64 (Apple silicon) | `runtime/node` |
 | Linux | `dcs-<version>-linux-x64.tar.gz` | Linux x64, glibc (not musl/Alpine) | `runtime/node` |
 
@@ -725,7 +739,10 @@ signs that file when the release key is configured.
 Unpack the kit and start it with the wrapper — no commands and no Node.js
 install are required:
 
-- **Windows:** unpack the zip, then double-click `start.cmd`;
+- **Windows:** unpack the zip, then double-click `start.cmd`; or use the
+  installer `dcs-<version>-win-x64-setup.exe`, which unpacks the same payload
+  into `%LOCALAPPDATA%\DigitalCharsheets\app` and adds shortcuts and an
+  uninstaller (see [Windows installer (L2)](#windows-installer-l2-0570));
 - **macOS:** unpack the zip, then right-click `start.command` → **Open** on the
   first launch (after the confirmation, a double-click works);
 - **Linux:** unpack the tarball, then run `start.sh` (`./start.sh`, or
@@ -786,9 +803,12 @@ out before the folder is replaced on an update.
 
 ### Updating a kit
 
-There is no in-place updater: an update is a new kit folder unpacked beside the
-old one. Data and config stay outside the application folder (unless you chose
-`--portable`), so the new kit does not touch them.
+There is no in-place updater for the kits: an update is a new kit folder
+unpacked beside the old one. Data and config stay outside the application
+folder (unless you chose `--portable`), so the new kit does not touch them. On
+Windows the L2 installer is the exception: running a newer `setup.exe` replaces
+the application folder in place and keeps `data/` (see
+[Windows installer (L2)](#windows-installer-l2-0570)).
 
 1. **Back up** the data directory (launcher menu → Backup, or
    `node ops/dcs-backup.mjs`). With `--portable`, copy the backups out of the
@@ -810,54 +830,81 @@ old one. Data and config stay outside the application folder (unless you chose
    If the baseline was converted, restore the backup taken in step 1 first.
    Keep the old folder until the new one has been checked.
 
-### Windows single-file SFX (L2, 0.57.0+)
+### Windows installer (L2, 0.57.0+)
 
-Windows x64 also has a **single-file** L2 installer:
-`dcs-<version>-win-x64-sfx.exe` (built from the win-x64 kit, see
-[deployment.md](deployment.md#release-archive)). It is an unsigned 7zSD
-installer:
+Windows x64 also has a **per-user installer**:
+`dcs-<version>-win-x64-setup.exe` (built from the win-x64 kit, see
+[deployment.md](deployment.md#release-archive)). It is an unsigned NSIS
+installer (OS signing is deferred; the build hook is described in
+[deployment.md](deployment.md#release-archive)):
 
-1. Download the `.exe` and verify it against `SHA256SUMS` (and
+1. Download `setup.exe` and verify it against `SHA256SUMS` (and
    `SHA256SUMS.sig` when shipped), as for any other release file.
 2. Double-click it. Windows SmartScreen asks once (**More info → Run anyway**);
-   the installer copies the app to `%LOCALAPPDATA%\DigitalCharsheets\app` and
-   starts the launcher. No admin rights are needed.
-3. The launcher stores data in `%LOCALAPPDATA%\DigitalCharsheets\data` and
+   there is no UAC prompt for the installation itself: it runs as the current
+   user (`RequestExecutionLevel user`).
+3. Choose the folder on the directory page (default
+   `%LOCALAPPDATA%\DigitalCharsheets\app`) and the options on the next page.
+   The installer copies the same payload as the win-x64 kit, adds
+   `lan-access.cmd` and `uninstall.exe`, writes the HKCU uninstall entry and
+   creates the shortcuts. `data/` is not part of the payload.
+4. On the finish page the application starts (the checkbox is on by default):
+   the launcher stores data in `%LOCALAPPDATA%\DigitalCharsheets\data` and
    opens the browser at the LAN address. The first-administrator password is in
    `<data-dir>\.initial-admin.txt`; delete it after changing the password.
 
-The installer is a 7zSD self-extracting archive: it unpacks the payload into a
-temporary folder, runs `install.cmd` (`cmd.exe /c install.cmd`) and removes the
-temporary files when that script exits. A progress window appears during
-unpacking and closes by itself; no clicks are needed beyond the SmartScreen
-confirmation. `install.cmd` copies the app to the per-user folder and only then
-starts `start.cmd`, so the app does not depend on the temporary folder, and
-`data/` is created by the launcher on first start, not by the installer. The
-7zSD exit code reports unpacking or launch failure only; it does not propagate
-`install.cmd`'s exit code, so verify the installed files as well.
+**Shortcuts and options.**
 
-For an unattended install (for example CI or remote management), set
-`DCS_SFX_NO_START=1` before running the `.exe`: the files are copied to
-`%LOCALAPPDATA%\DigitalCharsheets\app` and `start.cmd` is not run, so no
-launcher console, data directory or browser appears. The `.exe` accepts the
-7zSD `-y` switch for quiet mode (no begin prompt and no error message boxes);
-it does not hide the extraction progress window.
+- The Start Menu always gets the folder **Digital Character Sheets** with the
+  application shortcut (`start.cmd`) and the **Allow LAN access** helper
+  shortcut (`lan-access.cmd`).
+- **Desktop shortcut** is checked by default.
+- **Start automatically when I sign in to Windows** is unchecked by default; it
+  puts a Startup shortcut that runs `start.cmd --headless` minimized. Starting
+  the app from the Start Menu later finds the running server and opens it in
+  the browser instead of starting a second one.
+- **Allow access from the local network** is unchecked by default. When
+  checked, the installer runs `lan-access.cmd` elevated (`ExecShell "runas"`):
+  Windows asks for administrator confirmation once, and the helper adds a
+  private-profile firewall rule for `runtime\node.exe` (not a fixed port).
+  Cancelling the prompt does not fail the installation; run the Start Menu
+  helper later instead. The helper also elevates itself when double-clicked.
+- The application is installed under `%LOCALAPPDATA%\DigitalCharsheets\app`
+  by default; another folder can be chosen on the directory page. The data
+  folder is always `%LOCALAPPDATA%\DigitalCharsheets\data` and is never
+  touched by the installer, an update or the uninstaller.
+
+**Update:** stop the running application, download and verify the new
+`setup.exe` and run it. The installer uses the same folder (it remembers a
+custom one); the default app folder is replaced completely, while a custom
+folder only loses the files listed in the previous install manifest. `data/` is
+kept. **Uninstall:** use Settings → Apps → Installed apps → Digital Character
+Sheets (or `uninstall.exe` in the app folder, or `uninstall.exe /S` for a silent
+uninstall). It removes the app folder, shortcuts, autostart entry and the HKCU
+registry entries and keeps `data/`; the interactive uninstaller does not ask
+about the data. The uninstaller tries to remove the firewall rule without
+elevation; if it cannot (no administrator rights), delete the rule **Digital
+Character Sheets (LAN)** in Windows Security → Firewall manually.
+
+**Silent install:** `setup.exe /S` uses the defaults (desktop shortcut on,
+autostart and LAN access off) and does not start the application; add
+`/D=<folder>` (last parameter, unquoted) to install elsewhere. `uninstall.exe
+/S` removes the app and keeps `data/`. The build-time hook `DCS_SIGN_CMD` is
+described in [deployment.md](deployment.md#release-archive); without a
+certificate the setup remains unsigned and SmartScreen asks once.
 
 The installer is exercised on a Windows runner before a stable release: the
-`portable.yml` job `smoke-sfx` installs the `.exe` from the `portable-kits`
-artifact headlessly with `DCS_SFX_NO_START=1`, verifies the installed files
-(`launcher.mjs`, `runtime\node.exe`, `start.cmd`, `package.json`) and runs
-`kit-smoke` against the installed app with its own runtime and
-`--headless --no-open`. That covers the path from the `.exe` to a running app;
-the SmartScreen prompt for the unsigned installer still appears only in a real
-user session and remains a manual check.
-
-**Update:** close the running app, download the new `.exe`, verify it and run
-it; the app folder is replaced while `data/` stays. **Remove:** stop the app
-and delete `%LOCALAPPDATA%\DigitalCharsheets\app`; delete
-`%LOCALAPPDATA%\DigitalCharsheets\data` only if you also want to remove the
-data (keep a backup first). The single-file installer is Windows-only; macOS
-and Linux L2 are later, and the L1 kits remain the other platforms' path.
+`portable.yml` job `smoke-installer` installs the `setup.exe` from the
+`portable-kits` artifact silently (`/S`), verifies the files, version, shortcuts
+and HKCU uninstall entry, runs `kit-smoke` against the installed app with its
+own runtime and `--headless --no-open`, reinstalls over the install to check
+that `data/` survives, then runs `uninstall.exe /S` and checks that the app,
+shortcuts and registry entry are gone while `data/` stays. That covers the path
+from `setup.exe` to a running app, an update and a silent uninstall; the
+SmartScreen prompt for the unsigned installer, the GUI pages, autostart, the
+LAN `runas` option and a custom folder remain manual Windows checks. The
+installer is Windows-only; macOS and Linux L2 are later, and the L1 kits remain
+the other platforms' path.
 
 ### Size, permissions and OS prompts
 

@@ -30,7 +30,7 @@ builds the app and writes a self-contained archive to `dist/`:
 - `dcs-<version>-node.tar.gz`
 - `dcs-<version>-node.zip`
 - `SHA256SUMS` (the two L0 files; with `--kits` — two L0 + three kits; with
-  `--kits --sfx` — plus the Windows SFX)
+  `--kits --installer` — plus the Windows installer)
 - `SHA256SUMS.sig` (when `DCS_RELEASE_SIGNING_KEY` is set)
 
 With `--kits` (`npm run release -- --kits` or `node scripts/release.mjs
@@ -40,6 +40,9 @@ without Node.js:
 - `dcs-<version>-win-x64.zip` — Windows x64, `runtime/node.exe`;
 - `dcs-<version>-mac-arm64.zip` — macOS on Apple silicon, `runtime/node`;
 - `dcs-<version>-linux-x64.tar.gz` — Linux x64 (glibc), `runtime/node`.
+
+Stable releases from 0.57.0 also add the per-user Windows installer
+`dcs-<version>-win-x64-setup.exe` (built from the win-x64 kit, see below).
 
 Each kit is the same payload as the Node archive plus `runtime/` (the pinned
 Node.js 24.x runtime from `scripts/runtime.json`, with `runtime/LICENSE` and
@@ -51,25 +54,38 @@ not built by this release. The runtime is downloaded from nodejs.org into
 packaging a kit needs `python3` (or `zip`) and `tar` on the build host, not
 on the user's machine.
 
-`--sfx` (Windows L2, 0.57.0+; requires `--kits`) additionally builds
-`dcs-<version>-win-x64-sfx.exe` from the win-x64 kit: a 7zSD self-extracting
-installer that copies the app to `%LOCALAPPDATA%\DigitalCharsheets\app` and
-runs the launcher; its data stays in `%LOCALAPPDATA%\DigitalCharsheets\data`.
-The build host needs `7z`/`7za` (`DCS_7ZA` overrides the path). The `.exe` is
-included in `SHA256SUMS`/`SHA256SUMS.sig` and is not Authenticode-signed
-(Windows SmartScreen asks once). The stable release workflow passes `--sfx`
-only for 0.57.0 and later; 0.56.x stable releases keep the seven base assets.
-Pre-release tags still build nothing and publish source archives only.
+`--installer` (Windows L2, 0.57.0+; requires `--kits`) additionally builds
+`dcs-<version>-win-x64-setup.exe` from the win-x64 kit: a per-user NSIS
+installer (`scripts/l2/installer.nsi`) that installs the same payload into
+`%LOCALAPPDATA%\DigitalCharsheets\app` (with a directory page), writes the
+HKCU uninstall entry and creates the Start Menu, desktop and optional autostart
+shortcuts plus the LAN helper `lan-access.cmd`; user data stays in
+`%LOCALAPPDATA%\DigitalCharsheets\data` and survives updates and uninstall.
+The build host needs `makensis` from NSIS 3 (`apt-get install -y nsis` on
+Ubuntu/Debian; `DCS_MAKENSIS` overrides the path); `7z`/`p7zip-full` is no
+longer needed. `setup.exe` is built before `SHA256SUMS`, so it is covered by
+`SHA256SUMS`/`SHA256SUMS.sig` in both the portable workflow and the release.
+The installer is not Authenticode-signed by default (Windows SmartScreen asks
+once; UAC is not shown because the installer is per-user). Signing is deferred:
+if `DCS_SIGN_CMD` is set, the builder runs that command with the setup.exe path
+(replacing `{file}` or appending it as the last argument) and hashes the file
+after signing; without it the build logs that setup.exe is unsigned.
+
+The stable release workflow passes `--installer` only for 0.57.0 and later;
+0.56.x stable releases keep the seven base assets. Pre-release tags still
+build nothing and publish source archives only.
 
 For a stable tag the release workflow attaches the Node archive, the three
-kits, the Windows SFX (0.57.0+), and `SHA256SUMS`/`SHA256SUMS.sig` to the
-GitHub Release; a pre-release tag (`vX.Y.Z-rc.N`) is published as a GitHub
+kits, the Windows installer (0.57.0+) and `SHA256SUMS`/`SHA256SUMS.sig` to the
+GitHub Release — eight assets in total from 0.57.0; a pre-release tag
+(`vX.Y.Z-rc.N`) is published as a GitHub
 pre-release with the source archives only, without building or signing. Without
 `--kits` the output is the Node pair only, as before. Unpacking, starting and
 updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the Windows
-single-file SFX is in
-[lan.md](lan.md#windows-single-file-sfx-l2-0570); the CI matrix that runs each
-kit on its own OS is in [testing.md](testing.md#portable-kits-ci-and-kit-smoke).
+installer (shortcuts, autostart, LAN helper, uninstall, silent `/S`) is in
+[lan.md](lan.md#windows-installer-l2-0570); the CI matrix that runs each kit on
+its own OS and the Windows installer smoke are in
+[testing.md](testing.md#portable-kits-ci-and-kit-smoke).
 
 The archive contains `server.js`, `start.js`, `lan-edge-shim.cjs`, the traced
 `node_modules`, `.next/server`, `.next/static`, `public/`,
@@ -337,7 +353,8 @@ These are not fields of `runtimeEnvSchema`; the launch wrappers, scripts and
 Node read them. The two `DCS_*` names are in the `KNOWN_NON_RUNTIME_ENV`
 allowlist in `src/lib/env.ts`, so an operator `EnvironmentFile` that carries
 them does not produce an `env.unknown_dcs` warning. Other tooling-only names
-(`DCS_7ZA`, `DCS_ALERT_WEBHOOK`, `DCS_PROD_*`, `DCS_RELEASE_*`, …) are accepted
+(`DCS_MAKENSIS`, `DCS_SIGN_CMD`, `DCS_ALERT_WEBHOOK`, `DCS_PROD_*`,
+`DCS_RELEASE_*`, …) are accepted
 the same way and documented where they are used (for example
 [Monitoring and alerts](#monitoring-and-alerts)).
 

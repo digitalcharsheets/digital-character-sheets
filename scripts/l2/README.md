@@ -1,119 +1,249 @@
-# L2 Windows SFX
+# L2 Windows installer
 
-`scripts/l2/build-windows-sfx.mjs` собирает один исполняемый файл
-`dcs-<version>-win-x64-sfx.exe` из L1-комплекта `win-x64` (L0-stage + Node.js
-runtime). Это L2 для Windows x64: пользователь скачивает один `.exe`, запускает
-его двойным кликом, приложение распаковывается в
-`%LOCALAPPDATA%\DigitalCharsheets\app` и запускается лаунчер; данные лежат в
-`%LOCALAPPDATA%\DigitalCharsheets\data` и переживают обновление/удаление
-приложения.
+`scripts/l2/build-windows-installer.mjs` собирает per-user NSIS-установщик
+`dcs-<version>-win-x64-setup.exe` из L1-комплекта `win-x64` (L0-stage + Node.js
+runtime). Пользователь скачивает один `setup.exe`, запускает его и получает
+приложение в `%LOCALAPPDATA%\DigitalCharsheets\app` с ярлыками, автозапуском
+(по желанию) и деинсталлятором в «Параметры → Приложения». Права
+администратора и UAC при установке и удалении не нужны.
+
+Данные лаунчер держит отдельно — в `%LOCALAPPDATA%\DigitalCharsheets\data`; ни
+установщик, ни обновление, ни деинсталлятор не создают, не меняют и не удаляют
+этот каталог. `data/` не входит в payload: его создаёт приложение при первом
+старте.
 
 ## Состав
 
-- **`install.cmd`** — шаблон (LF в git; сборщик переводит в CRLF). SFX
-  распаковывает архив во временный каталог, `install.cmd` копирует файлы в
-  `%LOCALAPPDATA%\DigitalCharsheets\app` (`robocopy /MIR`) и запускает
-  `start.cmd`; после выхода скрипта 7zSD удаляет временный каталог. При
-  `DCS_SFX_NO_START=1` скрипт копирует файлы и выходит, не запуская
-  `start.cmd` — это headless-режим для CI и автоматизированной установки;
-  обычный запуск двойным кликом не меняется.
-- **`build-windows-sfx.mjs`** — сборщик: проверяет комплект, упаковывает его в
-  `.7z`, склеивает `7zSD.sfx + config + .7z` и печатает SHA-256. Config
-  запускает `cmd.exe /c install.cmd`, показывает прогресс распаковки и не
-  задаёт `BeginPrompt`. Запускается из `release.mjs --kits --sfx` или вручную:
+- **`installer.nsi`** — шаблон NSIS (MUI2, `Unicode true`,
+  `RequestExecutionLevel user`). Сборщик подставляет в него версию, издателя,
+  пути, манифест и аварийный список; вручную шаблон не компилируется.
+- **`lan-access.cmd`** — LAN-помощник (ASCII-исходник, сборщик переводит в
+  CRLF). Кладётся в каталог установки и получает ярлык в «Пуск». Добавляет
+  входящее правило брандмауэра только для частной сети:
+  `netsh advfirewall firewall add rule name="Digital Character Sheets (LAN)"
+  dir=in action=allow program="%~dp0runtime\node.exe" profile=private
+  enable=yes`; перед этим удаляет одноимённое старое правило, чтобы повторный
+  запуск был идемпотентным. Запущенный без прав помощник сам перезапускается
+  через `powershell Start-Process -Verb RunAs` — UAC появляется только в этот
+  момент. Без помощника Windows спросит про сеть при первом запуске сервера.
+- **`build-windows-installer.mjs`** — сборщик: проверяет комплект, строит
+  манифест и аварийный список, рендерит `installer.nsi`, запускает `makensis`
+  (NSIS 3), при необходимости подписывает setup.exe и печатает размер/SHA-256.
+  Запускается из `release.mjs --kits --installer` или вручную:
 
   ```bash
-  node scripts/l2/build-windows-sfx.mjs \
+  node scripts/l2/build-windows-installer.mjs \
     --kit-dir dist/dcs-0.57.0-win-x64 \
-    --out dist/dcs-0.57.0-win-x64-sfx.exe
+    --out dist/dcs-0.57.0-win-x64-setup.exe
   ```
 
-  Для упаковки нужен `7z`/`7za` в `PATH` или `DCS_7ZA=/path/to/7za`
-  (на GitHub `ubuntu-latest` `7z` предустановлен; локально подойдёт `7za` из
-  пакета `7zip-bin`).
-- **`vendor/7zSD.sfx`** — SFX-модуль установщика из 7-Zip Extra 9.20
-  (`https://www.7-zip.org/a/7z920_extra.7z`, SHA-256 архива
-  `d65a1d1a050e4fd7912c18468954f64db824a1e1b621235a153d010beae14757`,
-  SHA-256 файла `d8849be5b6f5fbe1362a4f464ee10955ce4c58db8b1da84e7c9135e1afc68d78`).
-  Лицензия — `vendor/License-7-Zip.txt` (GNU LGPL 2.1; 7-Zip Extra).
-- **`vendor/License-7-Zip.txt`** — текст лицензии 7-Zip Extra.
+  Нужен `makensis`: на Linux — пакет `nsis` (`sudo apt-get install -y nsis`), на
+  Windows — установленный NSIS 3. `DCS_MAKENSIS=/path/to/makensis` важнее
+  `PATH`; `7z`/`p7zip-full` для сборки больше не нужен. Флаги `--keep` и
+  `--verbose` оставляют временный каталог с манифестом и печатают лог
+  `makensis`.
+
+## Что делает установщик
+
+Страницы: приветствие → выбор каталога → компоненты → установка → финиш
+(«Запустить Digital Character Sheets», включено по умолчанию). На странице
+компонентов:
+
+| Компонент | По умолчанию | Что делает |
+| --- | --- | --- |
+| `Digital Character Sheets` | включён, только для чтения | payload, `lan-access.cmd`, скрытый манифест установки, `uninstall.exe`, записи HKCU, ярлыки «Пуск» |
+| `Ярлык на рабочем столе` | **включён** | `%USERPROFILE%\Desktop\Digital Character Sheets.lnk` → `start.cmd` |
+| `Запускать при входе в Windows` | **выключен** | ярлык в `Startup` → `start.cmd --headless`, окно свёрнуто (`SW_SHOWMINIMIZED`) |
+| `Разрешить доступ из локальной сети` | **выключен** | `ExecShell "runas" "$INSTDIR\lan-access.cmd"`: один UAC, затем правило private для `runtime\node.exe` |
+
+- **Пуск:** всегда создаётся папка `Digital Character Sheets` с ярлыком
+  приложения (`start.cmd`) и ярлыком «Разрешить доступ из локальной сети»
+  (`lan-access.cmd`). Название LAN-ярлыка локализовано (EN/RU).
+- **Автозапуск** запускает `start.cmd --headless` свёрнутым: сервер работает в
+  фоне без меню и браузера. Повторный запуск из «Пуск» обычный: лаунчер находит
+  уже работающий сервер (`/api/health` на сохранённом порту), открывает его
+  адрес в браузере и выходит — второй экземпляр не стартует (штатное поведение
+  лаунчера).
+- **Снятая галочка** «Рабочий стол» или «Автозапуск» удаляет старый ярлык,
+  поставленный прошлой установкой, — состояние галочки совпадает с
+  результатом.
+- **Каталог установки:** по умолчанию
+  `%LOCALAPPDATA%\DigitalCharsheets\app`; на странице выбора его можно
+  изменить. Путь запоминается в `HKCU\Software\DigitalCharsheets\InstallDir`,
+  и следующее обновление предлагает его же. `%LOCALAPPDATA%\DigitalCharsheets\data`
+  остаётся каталогом данных при любом выборе.
+- **Отмена UAC** для LAN-помощника не отменяет установку: показывается
+  сообщение, а ярлык в «Пуск» остаётся, чтобы запустить помощник позже.
+- **Финиш:** приложение запускается через `ExecShell "open" "$INSTDIR\start.cmd"`
+  (обычный ярлык, с меню и браузером). В тихом режиме `/S` страницы нет, и
+  приложение не запускается.
+
+### Обновление
+
+Закройте запущенное приложение и запустите новый `setup.exe` (проверив
+`SHA256SUMS`/подпись) — каталог установки выбирается тот же, что в реестре.
+
+- **Дефолтная папка** (`...\DigitalCharsheets\app`): старый app удаляется
+  целиком (включая установку поверх SFX и прошлую версию) и заменяется новым
+  payload; `data/` внутри папки (режим `--portable`) сохраняется. Соседний
+  `...\DigitalCharsheets\data` не затрагивается.
+- **Кастомная папка**: сначала удаляются только файлы из манифеста прошлой
+  установки (`.dcs-installed-files.txt`, скрытый), затем копируется новый
+  payload. Чужие файлы и `data/` не трогаются; без манифеста (первая установка
+  в чужую папку) ничего не удаляется.
+- Если приложение было запущено, Windows не даст перезаписать
+  `runtime\node.exe`; NSIS покажет «повторить/отмена» — закройте приложение и
+  нажмите «Повторить». Данные при этом не меняются.
+
+## Деинсталлятор
+
+Запись в «Параметры → Приложения» (HKCU, без прав администратора):
+`DisplayName`, `DisplayVersion`, `Publisher`, `DisplayIcon`,
+`InstallLocation`, `UninstallString` (`"$INSTDIR\uninstall.exe"`),
+`QuietUninstallString` (`"$INSTDIR\uninstall.exe" /S`), `NoModify=1`,
+`NoRepair=1`, `EstimatedSize`. `uninstall.exe` лежит в каталоге установки.
+
+- Удаляет каталог приложения (дефолтный — всё, кроме `data/`; кастомный — файлы
+  из манифеста, а без манифеста — известные имена payload; чужие файлы и
+  `data/` остаются), ярлыки «Пуск»/рабочий стол/автозапуск, папку «Пуск» (если
+  пуста), `HKCU\...\Uninstall\DigitalCharsheets` и
+  `HKCU\Software\DigitalCharsheets`.
+- **Правило брандмауэра** удаляется best-effort через
+  `nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Digital
+  Character Sheets (LAN)"'` — без UAC. Если деинсталлятор запущен без прав,
+  `netsh` не сработает; правило (если оно есть) остаётся, и его можно удалить в
+  «Безопасность Windows → Брандмауэр». Ошибка не валит удаление.
+- **`data/` не трогается** и в интерактивном, и в тихом режиме.
+  Интерактивное удаление не спрашивает про данные: на странице подтверждения
+  написано, что данные остаются, и как удалить их вручную (сначала бэкап).
+- **Тихий режим:** `uninstall.exe /S`; установщик — `setup.exe /S`. NSIS
+  поддерживает `/D=путь` для выбора каталога при тихой установке (последний
+  параметр, без кавычек).
+- Деинсталлятор запускается непривилегированно; если удалять app при
+  запущенном приложении, часть файлов может остаться — закройте приложение и
+  повторите (запись в «Приложениях» и ярлыки удаляются в конце, поэтому повтор
+  доступен).
 
 ## Подпись и предупреждения ОС
 
-SFX не подписан Authenticode (платный сертификат не покупается): при первом
-запуске Windows SmartScreen показывает «Unknown publisher»; инструкция —
-«More info → Run anyway». Managed self-signed (GPO) в старт L2 не входит.
-Это release-integrity через `SHA256SUMS`/SSH-подпись stable-релиза, а не
-OS-подпись.
+OS-подпись (Authenticode) отложена: сертификата сейчас нет. Сборщик всё равно
+поддерживает хук `DCS_SIGN_CMD`: если переменная задана, после `makensis`
+выполняется команда с путём к setup.exe — вместо `{file}` или последним
+аргументом; SHA-256 и размер считаются после подписи. Команда в лог не
+печатается (в ней может быть пароль сертификата). Примеры:
+
+```bash
+# signtool (Windows) — путь к setup.exe добавится последним аргументом
+DCS_SIGN_CMD='signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx /p "$DCS_CERT_PASS"'
+
+# osslsigncode (Linux) — {file} подставляется в команду
+DCS_SIGN_CMD='osslsigncode sign -certs cert.pem -key key.pem -in {file} -out signed-setup.exe'
+```
+
+Без `DCS_SIGN_CMD` сборщик пишет в лог
+`L2: подпись: DCS_SIGN_CMD не задан — setup.exe не подписан`; release-контур
+передаёт необязательный секрет `DCS_SIGN_CMD` (пустой — не подписан). Пока
+setup.exe не подписан, Windows SmartScreen при первом запуске скачанного файла
+показывает «Unknown publisher»: **More info → Run anyway**. UAC при этом не
+появляется: установщик per-user (`RequestExecutionLevel user`). Release
+integrity — `SHA256SUMS` и SSH-подпись `SHA256SUMS.sig`, а не OS-подпись.
 
 ## Автоматический smoke на Windows
 
-SFX собирается на Linux, а путь установки проверяется на `windows-latest` в
-`portable.yml` (job `smoke-sfx`, `needs: build`). Job скачивает артефакт
-`portable-kits` и:
+`setup.exe` собирается на Linux, а путь установки проверяется на
+`windows-latest` в `portable.yml` (job `smoke-installer`, `needs: build`,
+30 минут). Job скачивает `portable-kits` и:
 
-1. удаляет прошлую `%LOCALAPPDATA%\DigitalCharsheets` и запускает
-   `dcs-<version>-win-x64-sfx.exe -y` с `DCS_SFX_NO_START=1`;
-2. ждёт выхода инсталлятора через `Start-Process` + `WaitForExit` с дедлайном
-   10 минут; при зависании гасит дерево процессов `taskkill /PID ... /T /F`;
-3. проверяет `%LOCALAPPDATA%\DigitalCharsheets\app`: `launcher.mjs`,
-   `runtime\node.exe`, `start.cmd`, `package.json` (версия совпадает с именем
-   `.exe`) и отсутствие `data/` — headless-хук не должен запускать лаунчер;
-4. запускает `scripts/kit-smoke.mjs` из checkout через
+1. **Тихая установка:** чистит прошлые `%LOCALAPPDATA%\DigitalCharsheets`,
+   ярлыки и записи реестра, запускает `setup.exe /S` через `Start-Process` +
+   `WaitForExit` с дедлайном 10 минут (при зависании — `taskkill /T /F`), пишет
+   `smoke-logs/installer-install.log` (имя setup, SHA-256, код выхода, время).
+2. **Проверка установки:** в `%LOCALAPPDATA%\DigitalCharsheets\app` есть
+   `server.js`, `start.js`, `launcher.mjs`, `runtime\node.exe`, `start.cmd`,
+   `package.json` (версия совпадает с именем setup.exe), `lan-access.cmd` и
+   `uninstall.exe`; `data/` нет (установщик не запускает лаунчер). Ярлыки
+   читаются через `WScript.Shell`: в папке «Пуск» есть ярлыки на `start.cmd` и
+   `lan-access.cmd`, на рабочем столе — ярлык на `start.cmd`, автозапуска по
+   умолчанию нет. Запись
+   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets`
+   содержит `DisplayName`, `DisplayVersion`, `Publisher`, `DisplayIcon`,
+   `InstallLocation`, `UninstallString`, `NoModify=1`, `NoRepair=1`.
+3. **kit-smoke** из checkout запускается через
    `app\runtime\node.exe` с `--app-dir <installed>` и `--node <installed>`;
-   smoke поднимает лаунчер с `--headless --no-open`, поэтому GUI и браузер не
-   открываются;
-5. при failure выгружает `smoke-logs/` артефактом `l2-sfx-smoke`, а в
-   `if: always()` удаляет `%LOCALAPPDATA%\DigitalCharsheets`.
+   `kit-smoke` поднимает лаунчер с `--headless --no-open`, поэтому GUI и
+   браузер не открываются.
+4. **Обновление поверх установки:** создаётся `data\smoke-keep.txt`, затем
+   `setup.exe /S` запускается ещё раз; проверяются код выхода, сохранность
+   метки `data/`, `launcher.mjs` и `uninstall.exe`.
+5. **Тихая деинсталляция:** создаётся `data\smoke-keep.txt` (если ещё нет),
+   запускается `uninstall.exe /S`. NSIS-деинсталлятор копирует себя в `%TEMP%`
+   и запускается оттуда, поэтому job ждёт (до 5 минут) исчезновения `app/`,
+   ярлыков и записи реестра, а не только кода выхода; проверяет, что ничего не
+   осталось, а `data\smoke-keep.txt` на месте.
+6. **Логи/очистка:** при failure выгружается `smoke-logs/` артефактом
+   `l2-installer-smoke`; в `if: always()` удаляются
+   `%LOCALAPPDATA%\DigitalCharsheets`, ярлыки, записи реестра и (best-effort)
+   зависшие процессы установленного runtime.
 
-Почему это не зависает:
-
-- 7zSD — GUI-приложение: прямой вызов или `cmd /c` из PowerShell может не
-  дождаться его завершения. `Start-Process -PassThru` + `WaitForExit(ms)` даёт
-  явное ожидание и дедлайн, а `taskkill` — аварийный выход;
-- `-y` — quiet mode установщика 7zSD: без `BeginPrompt` и без MessageBox при
-  ошибке распаковки или запуска; ошибка возвращает код 1, а не ждёт клика.
-  Прогресс-бар распаковки 7zSD при этом показывается и закрывается сам;
-- 7zSD ждёт `cmd.exe /c install.cmd`, а `install.cmd` при opt-out не запускает
-  `start.cmd`, поэтому `WaitForExit` возвращается после копирования;
-- 7zSD не пробрасывает код выхода `install.cmd` (ошибка robocopy не изменит
-  код `.exe`), поэтому job проверяет файлы и версию, а не только код процесса.
-
-Таймауты: job — 30 минут, установка — 10, проверка файлов — 5, kit-smoke — 20.
-Проверить без релиза: запустить `portable.yml` через `workflow_dispatch` после
-merge (job `smoke-sfx`), либо вручную на Windows:
+Таймауты: job — 30 минут; установка — 10, проверка — 5, kit-smoke — 20,
+обновление — 10, удаление — 10. Проверить без релиза: `portable.yml` через
+`workflow_dispatch` после merge (job `smoke-installer`) или вручную на Windows:
 
 ```powershell
-$env:DCS_SFX_NO_START = '1'
-.\dcs-0.57.0-win-x64-sfx.exe -y
+# Установка и проверка файлов
+.\dcs-0.57.0-win-x64-setup.exe /S
 $app = "$env:LOCALAPPDATA\DigitalCharsheets\app"
+Get-ChildItem $app -Force | Select-Object Name
 & "$app\runtime\node.exe" scripts\kit-smoke.mjs --app-dir $app --node "$app\runtime\node.exe"
+# Метка данных, тихое удаление и проверка, что data остался
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\DigitalCharsheets\data" | Out-Null
+'keep me' | Set-Content "$env:LOCALAPPDATA\DigitalCharsheets\data\smoke-keep.txt"
+& "$app\uninstall.exe" /S
+Start-Sleep -Seconds 10
+Test-Path $app                                       # False
+Test-Path "$env:LOCALAPPDATA\DigitalCharsheets\data\smoke-keep.txt"  # True
 Remove-Item -Recurse -Force "$env:LOCALAPPDATA\DigitalCharsheets"
 ```
 
 ## Точечные проверки
 
-- `tests/unit/l2-sfx.test.ts` — контракт `install.cmd`/config/сборки
-  (robocopy в `%LOCALAPPDATA%`, запуск `start.cmd`, opt-out
-  `DCS_SFX_NO_START=1`, отсутствие temp-зависимости после выхода, порядок
-  «stub + config + archive»).
-- `tests/unit/l2-release.test.ts` — контракт сборки и CI: `.exe` в
-  `portable-kits`, job `smoke-sfx` (headless-запуск, `-y`, ожидание с
-  дедлайном, проверка файлов, kit-smoke, логи и очистка), `release.yml` `--sfx`
-  для 0.57.0+, `SHA256SUMS` до подписи, документация smoke.
+- `tests/unit/l2-installer.test.ts` — контракт `installer.nsi` и
+  `lan-access.cmd`: per-user/UAC, каталог и данные, ярлыки/автозапуск/LAN,
+  HKCU Uninstall, тихий `/S`, удаление без вопроса про данные, best-effort
+  правило брандмауэра, двуязычный UI.
+- `tests/unit/l2-installer-build.test.ts` — сборщик: `validateKitDir`, манифест
+  `F|`/`D|` и аварийный список, подстановка шаблона, `findMakensis`,
+  `signInstaller` (без команды и с командой), интеграционная сборка PE-setup с
+  `makensis` (и 7z-листинг состава, если `7z` есть; иначе условный skip
+  makensis-теста в окружении без NSIS).
+- `tests/unit/l2-release.test.ts` — `portable.yml`/`release.yml`/`release.mjs`,
+  job `smoke-installer`, `SHA256SUMS` и документация.
 - `tests/unit/ci-portable.test.ts` и `ci-portable-mac-retry.test.ts` —
   L1-матрица, артефакты и macOS retry.
 
-Реальный `.exe` собирается в `dist/` и проверяется структурно (PE-заголовок,
-`7za l` видит `install.cmd` и комплект). Запуск на Windows — job `smoke-sfx`
+Реальный `setup.exe` собирается в `dist/` и проверяется структурно (PE-заголовок,
+`7z l` видит payload, `lan-access.cmd`, `.dcs-installed-files.txt`,
+`uninstall.exe` и не видит `data/`). Запуск на Windows — job `smoke-installer`
 или ручная проверка выше.
 
 ## Ограничения
 
-- SFX не подписан: первое подтверждение SmartScreen остаётся ручным; CI его не
-  проверяет.
-- 7zSD показывает прогресс-бар распаковки (кликов не требует); скрыть его
-  можно только `Progress="no"` в config, что ухудшит обычный запуск.
-- Установщик не создаёт ярлыков, меню «Пуск» и деинсталлятора; удаление —
-  вручную (см. `docs/lan.md`).
-- L2 есть только для Windows x64 (0.57.0+); macOS/Linux остаются на L1-комплектах.
+- **Проверено на Linux только структурно:** `makensis` компилирует скрипт и
+  собирает PE, но сам запуск установщика/деинсталлятора, страницы MUI,
+  `runas`, `start.cmd --headless` и ярлыки проверяются на Windows (job
+  `smoke-installer` и ручные проверки L2).
+- **Не подписан:** первое подтверждение SmartScreen для скачанного setup.exe
+  остаётся ручным; CI его не проверяет. UAC для установки не появляется.
+- **Автозапуск, LAN-помощник и кастомный каталог** в CI не переключаются:
+  job проверяет дефолты (рабочий стол вкл, автозапуск и LAN выкл). Включение
+  автозапуска/LAN, `runas`-UAC, установка в кастомную папку с чужими файлами,
+  обновление поверх SFX и удаление в кастомной папке — ручные проверки на
+  Windows; обновление поверх установки и сохранность `data/` покрыты
+  `smoke-installer`.
+- **Запущенное приложение:** обновление/удаление при работающем сервере может
+  не перезаписать `runtime\node.exe` или оставить часть файлов — закройте
+  приложение; данные не пострадают.
+- **Правило брандмауэра при удалении** без прав администратора не удаляется
+  (UAC на удалении не показываем); его можно удалить вручную.
+- L2 есть только для Windows x64 (0.57.0+); macOS/Linux остаются на
+  L1-комплектах. SFX/7zSD удалены: установщик один — NSIS `setup.exe`.

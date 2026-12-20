@@ -52,21 +52,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build portable kits
-        run: npm run release -- --kits
+      # L2 Windows: per-user NSIS setup.exe собирается из комплекта win-x64 тем
+      # же release.mjs до SHA256SUMS, поэтому setup.exe входит в контрольную
+      # сумму. makensis ставится из пакета nsis (7z для сборки больше не нужен).
+      - name: Build portable kits and Windows installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          npm run release -- --kits --installer
 
       - name: Verify SHA256SUMS
         working-directory: dist
         run: sha256sum -c SHA256SUMS
-
-      # L2 Windows SFX собирается из комплекта win-x64; установку и запуск
-      # проверяет job smoke-sfx на windows-latest ниже.
-      - name: Build L2 Windows SFX
-        run: |
-          if ! command -v 7z >/dev/null && ! command -v 7za >/dev/null; then
-            sudo apt-get update && sudo apt-get install -y p7zip-full
-          fi
-          node scripts/l2/build-windows-sfx.mjs
 
       # .sig появится, только если сборка подписана; в portable-контуре ключа
       # нет, подпись делает release.yml по тегу.
@@ -80,7 +77,7 @@ jobs:
             dist/dcs-*-linux-x64.tar.gz
             dist/dcs-*-node.tar.gz
             dist/dcs-*-node.zip
-            dist/dcs-*-win-x64-sfx.exe
+            dist/dcs-*-win-x64-setup.exe
             dist/SHA256SUMS
             dist/SHA256SUMS.sig
           if-no-files-found: error
@@ -259,16 +256,17 @@ jobs:
           path: smoke-logs/
           if-no-files-found: ignore
 
-  # L2 Windows SFX: .exe собирается на Linux, а установка и запуск проверяются
-  # на Windows. 7zSD — GUI-приложение, поэтому запускать его напрямую из
-  # PowerShell нельзя: Start-Process + WaitForExit с дедлайном, иначе ошибка
-  # 7zSD или его диалог могут повиснуть до timeout job. Флаг -y переводит 7zSD
-  # в quiet mode (без BeginPrompt и MessageBox ошибок); прогресс-бар
-  # распаковки закрывается сам и кликов не ждёт. DCS_SFX_NO_START=1 оставляет
-  # только копирование: start.cmd не запускается, браузер и GUI не открываются;
-  # kit-smoke сам стартует лаунчер с --headless --no-open.
-  smoke-sfx:
-    name: smoke (win-x64 SFX)
+  # L2 Windows: per-user NSIS setup.exe собирается на Linux, а установка,
+  # ярлыки, деинсталлятор и сохранность data/ проверяются на Windows.
+  # /S — тихий режим NSIS: страницы пропускаются, приложение не запускается
+  # (finish-страница не показывается), поэтому браузер и GUI не открываются;
+  # kit-smoke сам стартует лаунчер с --headless --no-open. Start-Process +
+  # WaitForExit(ms) с дедлайном страхует от зависшего установщика, taskkill —
+  # аварийный выход. Деинсталлятор NSIS копирует себя в %TEMP% и запускается
+  # оттуда, поэтому его исходный процесс может выйти раньше работы: job ждёт
+  # исчезновения app/, ярлыков и записи реестра, а не только кода выхода.
+  smoke-installer:
+    name: smoke (win-x64 installer)
     needs: build
     runs-on: windows-latest
     timeout-minutes: 30
@@ -282,48 +280,54 @@ jobs:
           name: portable-kits
           path: portable-kits
 
-      - name: Install Windows SFX (headless)
+      - name: Install Windows installer silently
         shell: pwsh
         timeout-minutes: 10
-        env:
-          DCS_SFX_NO_START: '1'
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force -Path smoke-logs | Out-Null
           if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
-          $sfx = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-sfx.exe' | Select-Object -First 1
-          if (-not $sfx) { throw 'в артефакте portable-kits нет win-x64 SFX' }
+          $setup = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'в артефакте portable-kits нет win-x64 setup.exe' }
           $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
-          # Чистим прошлую установку: проверка файлов не должна проходить на
-          # остатках от предыдущего запуска.
+          # Чистим прошлую установку, ярлыки и реестр: проверки не должны
+          # проходить на остатках от предыдущего запуска.
           if (Test-Path -LiteralPath $installRoot) {
             Remove-Item -LiteralPath $installRoot -Recurse -Force
           }
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Digital Character Sheets'
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Digital Character Sheets.lnk'
+          $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Digital Character Sheets.lnk'
+          foreach ($path in @($startMenu, $desktopLnk, $startupLnk)) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+          }
+          Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets' -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path 'HKCU:\Software\DigitalCharsheets' -Recurse -Force -ErrorAction SilentlyContinue
           $startedAt = Get-Date
-          $sha256 = (Get-FileHash -LiteralPath $sfx.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "SFX: $($sfx.FullName) ($([math]::Round($sfx.Length / 1MB, 1)) MiB, SHA-256 $sha256)"
-          $proc = Start-Process -FilePath $sfx.FullName -ArgumentList '-y' -PassThru
+          $sha256 = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Installer: $($setup.FullName) ($([math]::Round($setup.Length / 1MB, 1)) MiB, SHA-256 $sha256)"
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
           $waitMs = 10 * 60 * 1000
           if (-not $proc.WaitForExit($waitMs)) {
             & taskkill /PID $proc.Id /T /F | Out-Null
             $null = $proc.WaitForExit(15000)
-            throw "SFX не завершился за $([math]::Round($waitMs / 60000)) мин (PID $($proc.Id))"
+            throw "Установщик не завершился за $([math]::Round($waitMs / 60000)) мин (PID $($proc.Id))"
           }
           $elapsed = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
           $installLog = @(
-            "sfx=$($sfx.Name)"
+            "setup=$($setup.Name)"
             "sha256=$sha256"
             "exit_code=$($proc.ExitCode)"
             "elapsed_seconds=$elapsed"
             "install_root=$installRoot"
           )
-          $installLog | Set-Content -Path 'smoke-logs\sfx-install.log' -Encoding utf8
+          $installLog | Set-Content -Path 'smoke-logs\installer-install.log' -Encoding utf8
           $installLog | ForEach-Object { Write-Host $_ }
           if ($proc.ExitCode -ne 0) {
-            throw "SFX завершился с кодом $($proc.ExitCode) (см. smoke-logs\sfx-install.log)"
+            throw "Установщик завершился с кодом $($proc.ExitCode) (см. smoke-logs\installer-install.log)"
           }
 
-      - name: Verify installed app files
+      - name: Verify installed app, shortcuts and uninstall entry
         shell: pwsh
         timeout-minutes: 5
         run: |
@@ -331,7 +335,7 @@ jobs:
           if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
           $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
           $app = Join-Path $installRoot 'app'
-          $required = @('launcher.mjs', 'runtime\node.exe', 'start.cmd', 'package.json')
+          $required = @('server.js', 'start.js', 'launcher.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd', 'uninstall.exe')
           $missing = @()
           foreach ($relative in $required) {
             $path = Join-Path $app $relative
@@ -340,25 +344,82 @@ jobs:
           if ($missing.Count -gt 0) {
             throw "в $app нет обязательных файлов: $($missing -join ', ')"
           }
-          # DCS_SFX_NO_START=1 обязан оставить только копию: если start.cmd
-          # всё-таки запустился, лаунчер создал бы data/ и открыл браузер.
+          # Установщик не запускает лаунчер: data/ создаётся приложением при
+          # первом старте и в payload не входит.
           $data = Join-Path $installRoot 'data'
           if (Test-Path -LiteralPath $data) {
-            throw "DCS_SFX_NO_START=1 не сработал: установщик создал $data"
+            throw "установщик создал $data: data/ не входит в payload"
           }
           $package = Get-Content -LiteralPath (Join-Path $app 'package.json') -Raw | ConvertFrom-Json
           if (-not $package.version) { throw "в $app\package.json нет поля version" }
-          $sfx = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-sfx.exe' | Select-Object -First 1
-          if (-not $sfx) { throw 'в артефакте portable-kits нет win-x64 SFX' }
-          $expectedVersion = $sfx.BaseName -replace '^dcs-(.+)-win-x64-sfx$', '$1'
+          $setup = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'в артефакте portable-kits нет win-x64 setup.exe' }
+          $expectedVersion = $setup.BaseName -replace '^dcs-(.+)-win-x64-setup$', '$1'
           if ($package.version -ne $expectedVersion) {
-            throw "версия установленного package.json ($($package.version)) не совпадает с SFX ($expectedVersion)"
+            throw "версия установленного package.json ($($package.version)) не совпадает с setup.exe ($expectedVersion)"
           }
-          $listing = Get-ChildItem -LiteralPath $app -Recurse -File | ForEach-Object {
+          # Ярлыки: папка «Пуск» с ярлыком приложения и LAN-помощника, ярлык на
+          # рабочем столе; автозапуск по умолчанию выключен. Цели .lnk читаем
+          # через WScript.Shell, чтобы локализованное имя LAN-ярлыка не мешало.
+          $shell = New-Object -ComObject WScript.Shell
+          function Get-ShortcutTarget([string]$Path) {
+            if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+            return $shell.CreateShortcut($Path).TargetPath
+          }
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Digital Character Sheets'
+          if (-not (Test-Path -LiteralPath $startMenu -PathType Container)) {
+            throw "нет папки в меню «Пуск»: $startMenu"
+          }
+          $startLinks = @(Get-ChildItem -LiteralPath $startMenu -Filter '*.lnk' -File)
+          if ($startLinks.Count -lt 2) {
+            throw "в $startMenu меньше двух ярлыков: $($startLinks.Count)"
+          }
+          $targets = @($startLinks | ForEach-Object { Get-ShortcutTarget $_.FullName })
+          $expectedStart = Join-Path $app 'start.cmd'
+          $expectedLan = Join-Path $app 'lan-access.cmd'
+          if (-not ($targets -contains $expectedStart)) {
+            throw "в меню «Пуск» нет ярлыка на $expectedStart (цели: $($targets -join ', '))"
+          }
+          if (-not ($targets -contains $expectedLan)) {
+            throw "в меню «Пуск» нет ярлыка на $expectedLan (цели: $($targets -join ', '))"
+          }
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Digital Character Sheets.lnk'
+          $desktopTarget = Get-ShortcutTarget $desktopLnk
+          if ($desktopTarget -ne $expectedStart) {
+            throw "ярлык на рабочем столе не создан или ведёт не на $expectedStart (цель: $desktopTarget)"
+          }
+          $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Digital Character Sheets.lnk'
+          if (Test-Path -LiteralPath $startupLnk) {
+            throw "автозапуск создан по умолчанию: $startupLnk (должен быть выключен)"
+          }
+          # Запись в «Параметры → Приложения» (HKCU).
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets'
+          if (-not (Test-Path -LiteralPath $uninstallKey)) {
+            throw "нет записи деинсталлятора в HKCU: $uninstallKey"
+          }
+          $entry = Get-ItemProperty -LiteralPath $uninstallKey
+          if ($entry.DisplayName -ne 'Digital Character Sheets') { throw "DisplayName=$($entry.DisplayName)" }
+          if ($entry.DisplayVersion -ne $expectedVersion) {
+            throw "DisplayVersion=$($entry.DisplayVersion), ожидалась $expectedVersion"
+          }
+          if (-not $entry.Publisher) { throw 'Publisher пуст' }
+          if ($entry.InstallLocation -ne $app) {
+            throw "InstallLocation=$($entry.InstallLocation), ожидалась $app"
+          }
+          if ($entry.UninstallString -notlike "*$app\uninstall.exe*") {
+            throw "UninstallString=$($entry.UninstallString)"
+          }
+          if ($entry.DisplayIcon -notlike "*$app\uninstall.exe*") {
+            throw "DisplayIcon=$($entry.DisplayIcon)"
+          }
+          if ($entry.NoModify -ne 1 -or $entry.NoRepair -ne 1) {
+            throw "NoModify=$($entry.NoModify), NoRepair=$($entry.NoRepair)"
+          }
+          $listing = Get-ChildItem -LiteralPath $app -Recurse -Force -File | ForEach-Object {
             $_.FullName.Substring($app.Length + 1) + ' ' + $_.Length
           }
           $listing | Set-Content -Path 'smoke-logs\installed-files.txt' -Encoding utf8
-          Write-Host "Установлено: $app (версия $($package.version), файлов $($listing.Count))"
+          Write-Host "Установлено: $app (версия $($package.version), файлов $($listing.Count)); ярлыки, автозапуск и запись деинсталлятора проверены"
 
       - name: Run kit-smoke against installed app
         shell: pwsh
@@ -371,28 +432,143 @@ jobs:
           if (-not (Test-Path -LiteralPath $node -PathType Leaf)) { throw "нет $node" }
           # Native stderr не должен становиться terminating error: решение по коду.
           $ErrorActionPreference = 'Continue'
-          & $node 'scripts\kit-smoke.mjs' --app-dir $app --node $node 2>&1 | Tee-Object -FilePath 'smoke-logs\kit-smoke-sfx.log'
+          & $node 'scripts\kit-smoke.mjs' --app-dir $app --node $node 2>&1 | Tee-Object -FilePath 'smoke-logs\kit-smoke-installer.log'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Upload SFX smoke logs
+      - name: Verify update over the existing install keeps data
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
+          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
+          $app = Join-Path $installRoot 'app'
+          $data = Join-Path $installRoot 'data'
+          # Создаём data/ с меткой сами: kit-smoke работает на временном
+          # каталоге, а сохранность данных при обновлении и удалении нужно
+          # проверить на штатном пути.
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          $sentinel = Join-Path $data 'smoke-keep.txt'
+          Set-Content -LiteralPath $sentinel -Value 'keep me' -Encoding utf8
+          $setup = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'в артефакте portable-kits нет win-x64 setup.exe' }
+          $startedAt = Get-Date
+          $proc = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -PassThru
+          $waitMs = 10 * 60 * 1000
+          if (-not $proc.WaitForExit($waitMs)) {
+            & taskkill /PID $proc.Id /T /F | Out-Null
+            $null = $proc.WaitForExit(15000)
+            throw "Повторный установщик не завершился за $([math]::Round($waitMs / 60000)) мин (PID $($proc.Id))"
+          }
+          $elapsed = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
+          $updateLog = @(
+            "exit_code=$($proc.ExitCode)"
+            "elapsed_seconds=$elapsed"
+            "data_sentinel_exists=$(Test-Path -LiteralPath $sentinel -PathType Leaf)"
+            "app_launcher_exists=$(Test-Path -LiteralPath (Join-Path $app 'launcher.mjs') -PathType Leaf)"
+            "uninstaller_exists=$(Test-Path -LiteralPath (Join-Path $app 'uninstall.exe') -PathType Leaf)"
+          )
+          $updateLog | Set-Content -Path 'smoke-logs\installer-update.log' -Encoding utf8
+          $updateLog | ForEach-Object { Write-Host $_ }
+          if ($proc.ExitCode -ne 0) {
+            throw "Повторный установщик завершился с кодом $($proc.ExitCode) (см. smoke-logs\installer-update.log)"
+          }
+          if (-not (Test-Path -LiteralPath $sentinel -PathType Leaf)) {
+            throw "обновление поверх установки удалило data/: нет $sentinel"
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $app 'launcher.mjs') -PathType Leaf)) {
+            throw "после обновления нет launcher.mjs в $app"
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $app 'uninstall.exe') -PathType Leaf)) {
+            throw "после обновления нет uninstall.exe в $app"
+          }
+
+      - name: Uninstall silently and verify app and shortcuts removed, data kept
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
+          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
+          $app = Join-Path $installRoot 'app'
+          $data = Join-Path $installRoot 'data'
+          $sentinel = Join-Path $data 'smoke-keep.txt'
+          $uninstaller = Join-Path $app 'uninstall.exe'
+          if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw "нет $uninstaller" }
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Digital Character Sheets'
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Digital Character Sheets.lnk'
+          $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Digital Character Sheets.lnk'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets'
+          $startedAt = Get-Date
+          # NSIS-деинсталлятор копирует себя в %TEMP% и запускается оттуда:
+          # исходный процесс может выйти раньше окончания работы, поэтому ждём,
+          # пока исчезнут app/, ярлыки и запись реестра.
+          Start-Process -FilePath $uninstaller -ArgumentList '/S' | Out-Null
+          $deadline = (Get-Date).AddMinutes(5)
+          $done = $false
+          do {
+            $done = (-not (Test-Path -LiteralPath $app)) -and (-not (Test-Path -LiteralPath $startMenu)) -and (-not (Test-Path -LiteralPath $desktopLnk)) -and (-not (Test-Path -LiteralPath $startupLnk)) -and (-not (Test-Path -LiteralPath $uninstallKey))
+            if ($done) { break }
+            Start-Sleep -Milliseconds 500
+          } while ((Get-Date) -lt $deadline)
+          $elapsed = [math]::Round(((Get-Date) - $startedAt).TotalSeconds, 1)
+          $uninstallLog = @(
+            "app_exists=$(Test-Path -LiteralPath $app)"
+            "start_menu_exists=$(Test-Path -LiteralPath $startMenu)"
+            "desktop_shortcut_exists=$(Test-Path -LiteralPath $desktopLnk)"
+            "startup_shortcut_exists=$(Test-Path -LiteralPath $startupLnk)"
+            "registry_key_exists=$(Test-Path -LiteralPath $uninstallKey)"
+            "data_exists=$(Test-Path -LiteralPath $data)"
+            "data_sentinel_exists=$(Test-Path -LiteralPath $sentinel -PathType Leaf)"
+            "elapsed_seconds=$elapsed"
+          )
+          $uninstallLog | Set-Content -Path 'smoke-logs\installer-uninstall.log' -Encoding utf8
+          $uninstallLog | ForEach-Object { Write-Host $_ }
+          if (-not $done) {
+            throw "деинсталлятор не завершился за 5 мин (см. smoke-logs\installer-uninstall.log)"
+          }
+          if (-not (Test-Path -LiteralPath $sentinel -PathType Leaf)) {
+            throw "деинсталлятор удалил data/: нет $sentinel"
+          }
+          $leftover = @()
+          foreach ($path in @($app, $startMenu, $desktopLnk, $startupLnk, $uninstallKey)) {
+            if (Test-Path -LiteralPath $path) { $leftover += $path }
+          }
+          if ($leftover.Count -gt 0) {
+            throw "после деинсталляции осталось: $($leftover -join ', ')"
+          }
+          Write-Host "Удалено: $app, ярлыки и запись деинсталлятора; data/ сохранён"
+
+      - name: Upload installer smoke logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: l2-sfx-smoke
+          name: l2-installer-smoke
           path: smoke-logs/
           if-no-files-found: ignore
 
-      - name: Cleanup installed app
+      - name: Cleanup installed app, shortcuts and registry
         if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          if (-not $env:LOCALAPPDATA) { return }
-          $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
-          if (Test-Path -LiteralPath $installRoot) {
+          $installRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'DigitalCharsheets' } else { $null }
+          if ($installRoot) {
+            Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$installRoot*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+          Get-Process -Name 'Au_' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Digital Character Sheets'
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Digital Character Sheets.lnk'
+          $startupLnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'Digital Character Sheets.lnk'
+          foreach ($path in @($startMenu, $desktopLnk, $startupLnk)) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue }
+          }
+          Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets' -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path 'HKCU:\Software\DigitalCharsheets' -Recurse -Force -ErrorAction SilentlyContinue
+          if ($installRoot -and (Test-Path -LiteralPath $installRoot)) {
             Remove-Item -LiteralPath $installRoot -Recurse -Force -ErrorAction SilentlyContinue
           }
-          if (Test-Path -LiteralPath $installRoot) {
+          if ($installRoot -and (Test-Path -LiteralPath $installRoot)) {
             Write-Host "::warning::не удалось очистить $installRoot"
           } else {
             Write-Host "Очищено: $installRoot"

@@ -4,11 +4,13 @@ import { jobBlock, readRepoFile as read } from '@tests/support/ci-workflow';
 
 /**
  * ─── LANDMARK: L2 RELEASE INTEGRATION TESTS ────────────────────────────────
- * L2 Windows SFX в контурах сборки: `portable.yml` собирает `.exe` из
- * win-x64-комплекта, кладёт его в артефакт и запускает `smoke-sfx` на
- * windows-latest (headless-установка + kit-smoke против установленного app);
- * `release.yml` включает `--sfx` только для stable 0.57.0+ и прикладывает
- * `.exe` к Release; `release.mjs` добавляет SFX в SHA256SUMS до подписи.
+ * L2 Windows в контурах сборки: `portable.yml` ставит `nsis`, собирает
+ * `setup.exe` тем же `release --kits --installer` до `SHA256SUMS`, кладёт его
+ * в `portable-kits` и запускает `smoke-installer` на windows-latest (тихая
+ * установка `/S`, файлы/ярлыки/реестр, kit-smoke, обновление, тихое удаление
+ * `/S`, сохранность data/). `release.yml` включает `--installer` только для
+ * stable 0.57.0+, прикладывает setup.exe к Release и передаёт необязательный
+ * `DCS_SIGN_CMD`; `release.mjs` добавляет setup.exe в SHA256SUMS до подписи.
  */
 
 const portable = read('.github/workflows/portable.yml');
@@ -16,136 +18,240 @@ const release = read('.github/workflows/release.yml');
 const releaseScript = read('scripts/release.mjs');
 const testing = read('docs/testing.md');
 const lan = read('docs/lan.md');
+const deployment = read('docs/deployment.md');
+const readme = read('README.md');
 const l2Readme = read('scripts/l2/README.md');
 
-describe('portable.yml: L2 Windows SFX собирается в build', () => {
+describe('portable.yml: L2 Windows installer собирается в build', () => {
   const build = jobBlock(portable, 'build');
 
-  it('запускает сборщик SFX после проверки SHA256SUMS и до выгрузки', () => {
-    expect(build).toContain('node scripts/l2/build-windows-sfx.mjs');
-    expect(
-      build.indexOf('node scripts/l2/build-windows-sfx.mjs'),
-    ).toBeGreaterThan(build.indexOf('sha256sum -c SHA256SUMS'));
-    expect(build.indexOf('node scripts/l2/build-windows-sfx.mjs')).toBeLessThan(
-      build.indexOf('actions/upload-artifact@'),
+  it('ставит nsis и запускает release --kits --installer до SHA256SUMS', () => {
+    expect(build).toContain('apt-get install -y nsis');
+    expect(build).toContain('npm run release -- --kits --installer');
+    expect(build.indexOf('apt-get install -y nsis')).toBeLessThan(
+      build.indexOf('npm run release -- --kits --installer'),
     );
+    expect(build.indexOf('npm run release -- --kits --installer')).toBeLessThan(
+      build.indexOf('sha256sum -c SHA256SUMS'),
+    );
+    expect(build).not.toContain('build-windows-sfx');
+    expect(build).not.toContain('p7zip-full');
   });
 
-  it('кладёт .exe в артефакт portable-kits', () => {
-    expect(build).toContain('dist/dcs-*-win-x64-sfx.exe');
+  it('кладёт setup.exe в артефакт portable-kits', () => {
+    expect(build).toContain('dist/dcs-*-win-x64-setup.exe');
+    expect(build).not.toContain('win-x64-sfx.exe');
     expect(build).toContain('if-no-files-found: error');
   });
 });
 
-describe('release.yml: L2 SFX только в stable 0.57.0+', () => {
+describe('release.yml: L2 installer только в stable 0.57.0+', () => {
   const releaseJob = jobBlock(release, 'release');
 
-  it('передаёт --sfx для 0.57+ и не передаёт его для 0.56.x', () => {
-    expect(releaseJob).toContain('sfx_flag="--sfx"');
-    expect(releaseJob).toContain('node scripts/release.mjs --kits $sfx_flag');
+  it('передаёт --installer для 0.57+ и не передаёт его для 0.56.x', () => {
+    expect(releaseJob).toContain('installer_flag="--installer"');
+    expect(releaseJob).toContain(
+      'node scripts/release.mjs --kits $installer_flag',
+    );
     expect(releaseJob).toMatch(/0\.57\.\*\|0\.58\.\*\|0\.59\.\*/);
     expect(releaseJob).toContain('0.56');
-    expect(releaseJob).not.toContain('node scripts/release.mjs --kits --sfx');
+    expect(releaseJob).not.toContain('--sfx');
+    expect(releaseJob).not.toContain('p7zip-full');
   });
 
-  it('прикладывает .exe к Release, если он собран', () => {
-    expect(releaseJob).toContain('dcs-*-win-x64-sfx.exe');
+  it('ставит nsis только при --installer и передаёт необязательный DCS_SIGN_CMD', () => {
+    expect(releaseJob).toContain('sudo apt-get install -y nsis');
+    expect(releaseJob).toContain('DCS_SIGN_CMD: ${{ secrets.DCS_SIGN_CMD }}');
+    expect(releaseJob.indexOf('DCS_SIGN_CMD')).toBeLessThan(
+      releaseJob.indexOf('node scripts/release.mjs --kits $installer_flag'),
+    );
+  });
+
+  it('прикладывает setup.exe к Release, если он собран', () => {
+    expect(releaseJob).toContain('dcs-*-win-x64-setup.exe');
     expect(releaseJob).toContain('compgen -G');
-    expect(releaseJob).toContain('assets+=(dist/dcs-*-win-x64-sfx.exe)');
+    expect(releaseJob).toContain('assets+=(dist/dcs-*-win-x64-setup.exe)');
   });
 });
 
-describe('release.mjs: --sfx входит в SHA256SUMS до подписи', () => {
-  it('требует --kits, собирает SFX и добавляет путь в artifactPaths', () => {
-    expect(releaseScript).toContain("process.argv.includes('--sfx')");
-    expect(releaseScript).toContain('--sfx требует --kits');
-    expect(releaseScript).toContain('buildWindowsSfx(');
-    expect(releaseScript).toContain('artifactPaths.push(sfxReport.path)');
-    expect(releaseScript.indexOf('buildWindowsSfx(')).toBeLessThan(
+describe('release.mjs: setup.exe входит в SHA256SUMS до подписи', () => {
+  it('требует --kits, собирает установщик и добавляет путь в artifactPaths', () => {
+    expect(releaseScript).toContain("process.argv.includes('--installer')");
+    expect(releaseScript).toContain('--installer требует --kits');
+    expect(releaseScript).toContain('--sfx удалён');
+    expect(releaseScript).not.toContain('buildWindowsSfx');
+    expect(releaseScript).toContain('buildWindowsInstaller(');
+    expect(releaseScript).toContain('artifactPaths.push(installerReport.path)');
+    expect(releaseScript).toContain('win-x64-setup.exe');
+    expect(releaseScript.indexOf('buildWindowsInstaller(')).toBeLessThan(
       releaseScript.indexOf('const sums = formatSha256Sums(artifactPaths)'),
     );
   });
 });
 
-describe('portable.yml: job smoke-sfx проверяет установленный L2 на Windows', () => {
-  const sfx = jobBlock(portable, 'smoke-sfx');
+describe('portable.yml: job smoke-installer проверяет установщик на Windows', () => {
+  const job = jobBlock(portable, 'smoke-installer');
 
-  it('windows-latest, зависит от build и укладывается в 25–30 минут', () => {
-    expect(sfx).toContain('runs-on: windows-latest');
-    expect(sfx).toContain('needs: build');
-    expect(sfx).toMatch(/timeout-minutes: (?:2[5-9]|30)\b/);
+  it('windows-latest, зависит от build и укладывается в 30 минут', () => {
+    expect(job).toContain('runs-on: windows-latest');
+    expect(job).toContain('needs: build');
+    expect(job).toMatch(/timeout-minutes: 30\b/);
   });
 
-  it('скачивает portable-kits и запускает SFX через -y с ожиданием и дедлайном', () => {
-    expect(sfx).toContain('actions/checkout@');
-    expect(sfx).toContain('actions/download-artifact@');
-    expect(sfx).toContain('name: portable-kits');
-    expect(sfx).toContain('dcs-*-win-x64-sfx.exe');
-    expect(sfx).toMatch(/DCS_SFX_NO_START:\s*'1'/);
-    // 7zSD — GUI-приложение: Start-Process + WaitForExit с дедлайном, иначе
-    // ошибка/диалог инсталлятора может повиснуть до timeout job.
-    expect(sfx).toContain('Start-Process');
-    expect(sfx).toContain("'-y'");
-    expect(sfx).toContain('WaitForExit');
-    expect(sfx).toMatch(/taskkill.*\/T.*\/F|Stop-Process/);
+  it('скачивает setup.exe и ставит его тихо через /S с ожиданием и дедлайном', () => {
+    expect(job).toContain('actions/checkout@');
+    expect(job).toContain('actions/download-artifact@');
+    expect(job).toContain('name: portable-kits');
+    expect(job).toContain('dcs-*-win-x64-setup.exe');
+    expect(job).toContain("-Filter 'dcs-*-win-x64-setup.exe'");
+    expect(job).toContain("ArgumentList '/S'");
+    expect(job).toContain('Start-Process');
+    expect(job).toContain('WaitForExit');
+    expect(job).toMatch(/taskkill.*\/T.*\/F/);
   });
 
-  it('проверяет файлы установленного app, версию и отсутствие data/', () => {
+  it('проверяет установленный app, версию, отсутствие data/ и uninstall.exe', () => {
     for (const file of [
+      'server.js',
       'launcher.mjs',
       'runtime\\node.exe',
       'start.cmd',
       'package.json',
+      'lan-access.cmd',
+      'uninstall.exe',
     ]) {
-      expect(sfx, file).toContain(file);
+      expect(job, file).toContain(file);
     }
-    expect(sfx).toContain('$env:LOCALAPPDATA');
-    expect(sfx).toContain('DigitalCharsheets');
-    expect(sfx).toContain('ConvertFrom-Json');
-    expect(sfx).toContain('version');
-    expect(sfx).toContain("'data'");
+    expect(job).toContain('$env:LOCALAPPDATA');
+    expect(job).toContain('DigitalCharsheets');
+    expect(job).toContain('ConvertFrom-Json');
+    expect(job).toContain('throw "установщик создал $data');
+    expect(job).toContain('win-x64-setup$');
+  });
+
+  it('проверяет ярлыки «Пуск»/рабочий стол, автозапуск выкл и запись HKCU Uninstall', () => {
+    expect(job).toContain('WScript.Shell');
+    expect(job).toContain('CreateShortcut');
+    expect(job).toContain('Digital Character Sheets.lnk');
+    expect(job).toContain("GetFolderPath('Programs')");
+    expect(job).toContain("GetFolderPath('Desktop')");
+    expect(job).toContain("GetFolderPath('Startup')");
+    expect(job).toContain('lan-access.cmd');
+    expect(job).toContain('автозапуск создан по умолчанию');
+    for (const field of [
+      'DisplayName',
+      'DisplayVersion',
+      'Publisher',
+      'DisplayIcon',
+      'InstallLocation',
+      'UninstallString',
+      'NoModify',
+      'NoRepair',
+    ]) {
+      expect(job, field).toContain(field);
+    }
+    expect(job).toContain(
+      'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DigitalCharsheets',
+    );
   });
 
   it('гоняет kit-smoke из checkout через runtime установленного app', () => {
-    expect(sfx).toContain('scripts\\kit-smoke.mjs');
-    expect(sfx).toContain('--app-dir');
-    expect(sfx).toContain('--node');
-    expect(sfx).toContain('runtime\\node.exe');
-    expect(sfx).toContain('$LASTEXITCODE');
-    expect(sfx).not.toMatch(/\bnpm\b/);
+    expect(job).toContain('scripts\\kit-smoke.mjs');
+    expect(job).toContain('--app-dir');
+    expect(job).toContain('--node');
+    expect(job).toContain('runtime\\node.exe');
+    expect(job).toContain('$LASTEXITCODE');
+    expect(job).not.toMatch(/\bnpm\b/);
   });
 
-  it('грузит логи при failure и чистит %LOCALAPPDATA% в любом случае', () => {
-    expect(sfx).toMatch(/if: failure\(\)/);
-    expect(sfx).toContain('l2-sfx-smoke');
-    expect(sfx).toContain('smoke-logs/');
-    expect(sfx).toMatch(/if: always\(\)/);
-    expect(sfx).toContain('Remove-Item');
-    expect(sfx).toContain('DigitalCharsheets');
+  it('проверяет обновление поверх установки, тихое удаление /S и сохранность data/', () => {
+    expect(job).toContain('Verify update over the existing install keeps data');
+    expect(job).toContain('smoke-keep.txt');
+    expect(job).toContain(
+      'Uninstall silently and verify app and shortcuts removed, data kept',
+    );
+    expect(job).toContain('NSIS-деинсталлятор копирует себя');
+    expect(job).toContain('$sentinel');
+    expect(job).toContain('деинсталлятор удалил data/');
+    expect(job).toContain('после деинсталляции осталось');
+  });
+
+  it('грузит логи при failure и чистит app/ярлыки/реестр в любом случае', () => {
+    expect(job).toMatch(/if: failure\(\)/);
+    expect(job).toContain('l2-installer-smoke');
+    expect(job).toContain('smoke-logs/');
+    expect(job).toMatch(/if: always\(\)/);
+    expect(job).toContain('Remove-Item');
+    expect(job).toContain('DigitalCharsheets');
+    expect(job).toContain('Cleanup installed app, shortcuts and registry');
+  });
+
+  it('не содержит устаревших SFX-хуков', () => {
+    expect(portable).not.toContain('smoke-sfx');
+    expect(portable).not.toContain('DCS_SFX_NO_START');
+    expect(portable).not.toContain('7zSD');
+    expect(releaseScript).not.toContain('DCS_7ZA');
   });
 });
 
-describe('docs: L2 SFX smoke и headless-установка описаны', () => {
-  it('docs/testing.md описывает job smoke-sfx, -y и headless-хук', () => {
+describe('docs: L2 installer и его проверки описаны', () => {
+  it('docs/testing.md описывает smoke-installer, /S, uninstall.exe и data', () => {
     for (const token of [
-      'smoke-sfx',
+      'smoke-installer',
       'windows-latest',
-      'DCS_SFX_NO_START',
-      'Start-Process',
-      'l2-sfx-smoke',
+      'setup.exe',
+      '/S',
+      'uninstall.exe',
+      'data/',
+      'l2-installer-smoke',
+      'lan-access.cmd',
+      '--installer',
+      'DCS_SIGN_CMD',
     ]) {
       expect(testing, token).toContain(token);
     }
   });
 
-  it('docs/lan.md описывает headless-установку и CI-проверку SFX', () => {
-    for (const token of ['DCS_SFX_NO_START', 'smoke-sfx']) {
+  it('docs/lan.md описывает установщик, ярлыки, удаление и LAN-помощник', () => {
+    for (const token of [
+      'dcs-<version>-win-x64-setup.exe',
+      'Windows installer',
+      'Start Menu',
+      'uninstall.exe',
+      'lan-access.cmd',
+      '%LOCALAPPDATA%\\DigitalCharsheets\\data',
+      'smoke-installer',
+    ]) {
       expect(lan, token).toContain(token);
     }
   });
 
-  it('scripts/l2/README.md описывает smoke-sfx, -y и DCS_SFX_NO_START', () => {
-    for (const token of ['smoke-sfx', 'DCS_SFX_NO_START', '-y']) {
+  it('docs/deployment.md описывает --installer, setup.exe и DCS_SIGN_CMD', () => {
+    for (const token of [
+      '--installer',
+      'dcs-<version>-win-x64-setup.exe',
+      'DCS_SIGN_CMD',
+      'nsis',
+      'mac-x64',
+      'SHA256SUMS',
+    ]) {
+      expect(deployment, token).toContain(token);
+    }
+  });
+
+  it('README и scripts/l2/README.md описывают Windows installer', () => {
+    for (const token of ['setup.exe', 'Windows']) {
+      expect(readme, token).toContain(token);
+    }
+    for (const token of [
+      'build-windows-installer.mjs',
+      '--installer',
+      'lan-access.cmd',
+      'DCS_SIGN_CMD',
+      'uninstall.exe',
+      'smoke-installer',
+      'nsis',
+    ]) {
       expect(l2Readme, token).toContain(token);
     }
   });

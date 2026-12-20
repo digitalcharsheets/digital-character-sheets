@@ -27,7 +27,7 @@ gate. None of them touch your real `./data` directory.
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
 | Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64); macOS has one retry job (`smoke-mac-retry`) and an alert | no (separate workflow) | — |
-| Windows SFX (L2) | Node + Windows runner (`.github/workflows/portable.yml`) | `dcs-<version>-win-x64-sfx.exe` installed headlessly into `%LOCALAPPDATA%\DigitalCharsheets\app` (`DCS_SFX_NO_START=1`, `-y`), then `scripts/kit-smoke.mjs` through the installed `runtime\node.exe`; `smoke-sfx` job on `windows-latest`, logs artifact `l2-sfx-smoke` on failure | no (separate workflow) | — |
+| Windows installer (L2) | Node + Windows runner (`.github/workflows/portable.yml`) | `dcs-<version>-win-x64-setup.exe` installed silently (`/S`) into `%LOCALAPPDATA%\DigitalCharsheets\app`; checks files, version, no `data/`, Start Menu/desktop shortcuts and the HKCU uninstall entry, then `scripts/kit-smoke.mjs` through the installed `runtime\node.exe`, update over the install, and `uninstall.exe /S` (app/shortcuts removed, `data/` kept); `smoke-installer` job on `windows-latest`, logs artifact `l2-installer-smoke` on failure | no (separate workflow) | — |
 | Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log) | yes | part of the host unit run |
 
@@ -38,7 +38,8 @@ and for the subsets (`test:host`, `test:games`, `test:integration`,
 
 G4 (2026-12-20) adds **6 host unit files** — `link-origin` (14 tests),
 `link-components` (2), `ci-portable-mac-retry` (4), `l2-sfx` (9 + 1 conditional
-integration), `l2-release` (4) and `visual-deployment-id` (5) — plus support
+integration; replaced by `l2-installer` + `l2-installer-build` when the NSIS
+installer replaced SFX), `l2-release` (4) and `visual-deployment-id` (5) — plus support
 `ci-workflow`; PERF3 adds `ci-perf` and `perf-budgets`; the PRIVACY merge adds
 `destruction-act` and `scripts-trash-purge` (and support
 `destruction-fixtures`). The unit set is **851 files** at the G4 close
@@ -66,7 +67,10 @@ calibration. The unit set is **853 files**; `verify` is exit 0: **851 passed /
 format, lint (0 errors / 219 warnings), typecheck, dead code, build and smoke
 100/100 clean. The `smoke-sfx` Windows job runs in `portable.yml` (dispatched
 or stable tags); `0.57.0-rc.1` itself is a pre-release tag and skips the
-portable workflow, so its Windows run is a separate dispatch.
+portable workflow, so its Windows run is a separate dispatch. The SFX/7zSD
+installer and `smoke-sfx` were later replaced by the NSIS `setup.exe` and
+`smoke-installer`; the current contracts are `l2-installer`,
+`l2-installer-build` and the L2 installer section below.
 
 The observability/dependency batch (2026-12-20, `0.57.0-rc.2` prep) adds
 **52 tests** and **5 unit files** — `deps-advisories` (9), `health-disk` (7),
@@ -140,6 +144,33 @@ instead of showing raw `games.*` keys until a full refresh. It adds one host
 file (`tests/unit/language-scope.test.ts`, 1 test). The unit set is **872
 files**; `verify` is exit 0: **870 passed / 2 skipped of 872** files and
 **7 548 tests passed / 3 skipped of 7 551**; `test:layout` **760**.
+
+The NSIS installer batch (2026-12-21, `0.57.0-rc.5` prep) replaces the Windows
+SFX with a per-user NSIS installer: `scripts/l2/installer.nsi` +
+`lan-access.cmd` + `build-windows-installer.mjs`, `release.mjs --installer`
+(builds `dcs-<version>-win-x64-setup.exe` before `SHA256SUMS`; `--sfx` and
+`DCS_7ZA` are removed), `nsis` in `portable.yml`/`release.yml`,
+`smoke-installer` on `windows-latest` (silent `/S` install, files/version/no
+`data/`, Start Menu/desktop shortcuts via `WScript.Shell`, HKCU uninstall
+entry, `kit-smoke`, update over the install, `uninstall.exe /S` with `data/`
+kept) and the optional `DCS_SIGN_CMD` hook. `l2-sfx` (11 tests: 10 run + 1
+conditional 7z) is replaced by `l2-installer` (11 tests) and
+`l2-installer-build` (6 tests: 5 run + 1 conditional `makensis` integration);
+`l2-release` grows from 13 to 18 tests and `ci-portable` from 27 to 28; the
+`l2-installer`/`l2-installer-build` contracts pin the `CreateShortcut`
+argument order (NSIS: `link target parameters icon.file icon.index
+start_options keyboard_shortcut description`). The unit set is **873 files**;
+`verify` (`verify-20261220T213507.log`, build-stand) is exit 0: **871 passed /
+2 skipped of 873** files and **7 560 tests passed / 3 skipped of 7 563** (the
+two file-level skips plus the conditional `makensis` integration: the stand has
+no NSIS; locally with `nsis` installed both installer files run, 17/17).
+`test:layout` **761**; format, lint (0 errors / 218 warnings), typecheck, dead
+code (test-only 224/225), dedupe, build and smoke 100/100 are clean. The
+locally built `dcs-0.57.0-rc.5-win-x64-setup.exe` is 30 753 863 bytes
+(29.3 MiB; 3 410 entries in `7z l`, no `data/`), SHA-256
+`e4fce297df5cc50fe9bbb1ffef60edd560799c75327073fdbc341afc139e59ab`, and is
+listed in `SHA256SUMS` (`sha256sum -c` 6/6 OK); it is unsigned, which the
+builder logs.
 
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
@@ -1948,17 +1979,19 @@ workflow, `.github/workflows/portable.yml`.
 ### CI matrix
 
 - **`build`** (`ubuntu-latest`): checkout, Node from `.nvmrc`, `npm ci`,
-  `npm run release -- --kits`, `sha256sum -c dist/SHA256SUMS`, then
-  `node scripts/l2/build-windows-sfx.mjs` (builds `dcs-<version>-win-x64-sfx.exe`
-  from the win-x64 kit; `7z`/`p7zip-full` is installed if missing), then upload
-  of the `portable-kits` artifact with the three kit archives
+  `sudo apt-get install -y nsis` (NSIS 3 for the Windows `setup.exe`), then
+  `npm run release -- --kits --installer`. `release.mjs` builds the three kits
+  and `dcs-<version>-win-x64-setup.exe` before `SHA256SUMS`, so
+  `sha256sum -c dist/SHA256SUMS` verifies the installer too. The
+  `portable-kits` artifact then carries the three kit archives
   (`dcs-<version>-win-x64.zip`, `dcs-<version>-mac-arm64.zip`,
   `dcs-<version>-linux-x64.tar.gz`), the L0 archives
-  (`dcs-<version>-node.tar.gz`, `dcs-<version>-node.zip`), the Windows SFX
-  (`dcs-<version>-win-x64-sfx.exe`), `SHA256SUMS` and `SHA256SUMS.sig` when the
-  build produced one. The portable workflow does
+  (`dcs-<version>-node.tar.gz`, `dcs-<version>-node.zip`), the Windows
+  installer (`dcs-<version>-win-x64-setup.exe`), `SHA256SUMS` and
+  `SHA256SUMS.sig` when the build produced one. The portable workflow does
   not configure the signing secret, so its `SHA256SUMS` is unsigned; the
-  signed path is the tag release in `release.yml`. The runtime cache lives in
+  signed path is the tag release in `release.yml` (which passes `--installer`
+  and the optional `DCS_SIGN_CMD` for OS signing). The runtime cache lives in
   `.cache/runtime` and is restored by `actions/cache` keyed on
   `scripts/runtime.json`.
 - **`smoke`** (`needs: build`, matrix `include`): `ubuntu-latest` →
@@ -1987,60 +2020,72 @@ workflow, `.github/workflows/portable.yml`.
   summary and uploads `kit-smoke-mac-arm64-retry` logs. The retry exists
   because `macos-15` runners can sit in the queue for 15+ minutes and be
   cancelled before the first step (observed on the `v0.55.0` tag run).
-- **`smoke-sfx`** (`needs: build`, `runs-on: windows-latest`, 30 min): installs
-  the L2 Windows SFX from `portable-kits` headlessly and runs `kit-smoke`
-  against the installed app; see
-  [Windows SFX runtime smoke (L2)](#windows-sfx-runtime-smoke-l2).
+- **`smoke-installer`** (`needs: build`, `runs-on: windows-latest`, 30 min):
+  installs the L2 Windows `setup.exe` from `portable-kits` silently and checks
+  shortcuts, the uninstaller, `kit-smoke`, an update and data preservation; see
+  [Windows installer runtime smoke (L2)](#windows-installer-runtime-smoke-l2).
 - **Triggers:** `pull_request`, `push` to stable tags (`v*`, excluding
   `v*-*`), nightly `schedule` and `workflow_dispatch`;
   `permissions: contents: read`; concurrency cancels a superseded run on the
   same ref. Pre-release tags (`vX.Y.Z-rc.N`) and branch pushes do not run this
   workflow. `release.yml` separately rebuilds with
-  `node scripts/release.mjs --kits` on a stable tag and attaches the three
-  kits, `SHA256SUMS` and `SHA256SUMS.sig` to the GitHub Release; a pre-release
-  tag only publishes a GitHub pre-release with the source archives.
+  `node scripts/release.mjs --kits --installer` on a stable 0.57.0+ tag and
+  attaches the three kits, the Windows installer, `SHA256SUMS` and
+  `SHA256SUMS.sig` to the GitHub Release; a pre-release tag only publishes a
+  GitHub pre-release with the source archives.
 
-### Windows SFX runtime smoke (L2)
+### Windows installer runtime smoke (L2)
 
-The L2 installer `dcs-<version>-win-x64-sfx.exe` is assembled on Linux in
-`build`, but its install path is checked on Windows in the `smoke-sfx` job
+The L2 installer `dcs-<version>-win-x64-setup.exe` is assembled on Linux in
+`build`, but its install path is checked on Windows in the `smoke-installer` job
 (`windows-latest`, `needs: build`, 30 min). The job downloads `portable-kits`
 and:
 
-1. removes any previous `%LOCALAPPDATA%\DigitalCharsheets`, then runs the SFX
-   with `DCS_SFX_NO_START=1` and 7zSD's `-y` switch;
-2. waits for the installer through `Start-Process -PassThru` and
+1. removes any previous `%LOCALAPPDATA%\DigitalCharsheets`, shortcuts and HKCU
+   entries, then runs `setup.exe /S` through `Start-Process -PassThru` and
    `WaitForExit(ms)` with a 10-minute deadline; on timeout it kills the process
-   tree (`taskkill /PID <pid> /T /F`) and fails;
-3. verifies `%LOCALAPPDATA%\DigitalCharsheets\app`: `launcher.mjs`,
-   `runtime\node.exe`, `start.cmd`, `package.json` (version matches the `.exe`
-   name) and the absence of `data/` (the headless opt-out must not launch
-   `start.cmd`);
+   tree (`taskkill /PID <pid> /T /F`) and fails; the setup SHA-256, exit code and
+   elapsed time go to `smoke-logs/installer-install.log`;
+2. verifies `%LOCALAPPDATA%\DigitalCharsheets\app`: `server.js`, `start.js`,
+   `launcher.mjs`, `runtime\node.exe`, `start.cmd`, `package.json` (version
+   matches the setup.exe name), `lan-access.cmd` and `uninstall.exe`; `data/`
+   must be absent (a silent install does not start the launcher);
+3. reads the shortcuts through `WScript.Shell`: the Start Menu folder
+   `Digital Character Sheets` has links to `start.cmd` and `lan-access.cmd`, the
+   desktop has a link to `start.cmd`, and there is no Startup link by default
+   (autostart is off); the HKCU
+   `Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets`
+   entry has `DisplayName`, `DisplayVersion`, `Publisher`, `DisplayIcon`,
+   `InstallLocation`, `UninstallString`, `NoModify` and `NoRepair`;
 4. runs the checkout's `scripts/kit-smoke.mjs` through the installed
    `app\runtime\node.exe` with `--app-dir <installed>` and `--node <installed>`;
    `kit-smoke` starts the launcher with `--headless --no-open`, so no GUI or
    browser is opened;
-5. uploads `smoke-logs/` as `l2-sfx-smoke` on failure and removes
-   `%LOCALAPPDATA%\DigitalCharsheets` in an `if: always()` step.
+5. creates `data\smoke-keep.txt`, runs `setup.exe /S` again (update over the
+   existing install) and checks the exit code, the marker in `data/`, and
+   `launcher.mjs`/`uninstall.exe` in `app/`;
+6. runs `uninstall.exe /S`. The NSIS uninstaller copies itself to `%TEMP%` and
+   runs from there, so the original process may exit before the work is done;
+   the job waits (up to 5 minutes) until `app/`, the shortcuts and the HKCU
+   uninstall key are gone, then checks they are absent and that
+   `data\smoke-keep.txt` still exists;
+7. uploads `smoke-logs/` as `l2-installer-smoke` on failure and removes
+   `%LOCALAPPDATA%\DigitalCharsheets`, test shortcuts and registry keys in an
+   `if: always()` step.
 
-Why the job does not hang: 7zSD is a GUI-subsystem executable, so a direct
-invocation (or `cmd /c`) from PowerShell may not wait for it; an explicit
-`Start-Process` plus bounded `WaitForExit` gives a deadline. The `-y` switch is
-the installers' quiet mode: it suppresses `BeginPrompt` and error message
-boxes, so a failed extraction exits with a non-zero code instead of waiting
-for a click; the extraction progress window still appears and closes by
-itself. 7zSD waits for `cmd.exe /c install.cmd`, and with
-`DCS_SFX_NO_START=1` that script copies the app and exits without starting the
-launcher. 7zSD does not propagate `install.cmd`'s exit code, which is why the
-job verifies the installed files and version rather than trusting the `.exe`
-exit code alone. Step timeouts are 10 minutes (install), 5 (file checks) and 20
-(kit-smoke) under the 30-minute job timeout.
+Why the job waits instead of trusting exit codes: NSIS silent installers return
+the installer's exit code, but the uninstaller re-launches itself from `%TEMP%`
+and the launcher starts a child server, so the job polls for the observable
+state (files, shortcuts, registry, data marker) with deadlines. Step timeouts
+are 10 minutes (install), 5 (checks), 20 (kit-smoke), 10 (update) and 10
+(uninstall) under the 30-minute job timeout.
 
 Limits: the smoke runs on a clean GitHub runner and does not exercise the
-unsigned SmartScreen prompt, a real user profile or app updates over an
-existing install; those remain manual Windows checks. `l2-sfx` and
-`l2-release` unit tests pin the `DCS_SFX_NO_START` hook, the `smoke-sfx` job
-shape and these documentation contracts.
+unsigned SmartScreen prompt, the MUI pages, a custom install folder, the LAN
+`runas` option or the autostart shortcut; those remain manual Windows checks.
+`l2-installer`, `l2-installer-build` and `l2-release` unit tests pin the
+template/helper contract, the builder/manifest/signing hook, the
+`smoke-installer` job shape and these documentation contracts.
 
 ### What kit-smoke checks
 

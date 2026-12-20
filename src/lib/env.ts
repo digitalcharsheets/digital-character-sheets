@@ -199,7 +199,6 @@ export type RuntimeEnv = z.infer<typeof runtimeEnvSchema>;
  * предупреждение `env.unknown_dcs` их не касается.
  */
 const KNOWN_NON_RUNTIME_ENV = new Set([
-  'DCS_7ZA',
   'DCS_ALERT_WEBHOOK',
   'DCS_APP_DIR',
   'DCS_AUTO_UPGRADE',
@@ -212,6 +211,7 @@ const KNOWN_NON_RUNTIME_ENV = new Set([
   'DCS_LIB_DIR',
   'DCS_LOG_DIR',
   'DCS_LOOP_DELAY_FILE',
+  'DCS_MAKENSIS',
   'DCS_NODE',
   'DCS_NPM_CACHE',
   'DCS_PORT',
@@ -222,7 +222,7 @@ const KNOWN_NON_RUNTIME_ENV = new Set([
   'DCS_SCREEN',
   'DCS_SCREENDIR',
   'DCS_SECRETS_DIR',
-  'DCS_SFX_NO_START',
+  'DCS_SIGN_CMD',
   'DCS_VERIFY_LOG_DIR',
 ]);
 

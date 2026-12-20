@@ -127,9 +127,14 @@ assumes the branch rules above and the version rules in
    `release@digitalcharsheets` SSH key (see [keys/README.md](../keys/README.md))
    and pushes it.
 3. The release workflow builds the archives, portable kits and (0.57.0+) the
-   Windows SFX, signs `SHA256SUMS`, publishes the GitHub Release and marks it
-   Latest. Verify the run, all assets, `sha256sum -c SHA256SUMS` and the
-   signature as described in [deployment.md](deployment.md#release-archive).
+   Windows installer `dcs-<version>-win-x64-setup.exe` (NSIS, per-user;
+   `DCS_SIGN_CMD` optionally signs it, otherwise SmartScreen asks once), signs
+   `SHA256SUMS`, publishes the GitHub Release and marks it Latest. Verify the
+   run, all eight assets (seven base assets plus the installer), `sha256sum -c
+   SHA256SUMS` and the signature as described in
+   [deployment.md](deployment.md#release-archive). On Windows, check the
+   installer smoke job `smoke-installer` in the portable workflow or run the
+   manual checks in [lan.md](lan.md#windows-installer-l2-0570).
 4. Fast-forward `stable` to the release commit. Deploy production only from
    `stable`, with a verified backup first, following the
    [go-live checklist](go-live.md) and [deployment.md](deployment.md).

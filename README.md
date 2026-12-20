@@ -125,39 +125,50 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
 
 Download the latest release from
 [GitHub Releases](https://github.com/digitalcharsheets/digital-character-sheets/releases).
-No terminal, no Node.js install and no npm are needed: unpack one archive and
-start the app — on Windows and macOS with a double-click.
+No terminal, no Node.js install and no npm are needed: on Windows run the
+installer (or unpack the zip), on macOS and Linux unpack one archive and start
+the app with a double-click.
 
-| Your computer | Download this file | Unpack and start |
+| Your computer | Download this file | Start |
 | --- | --- | --- |
-| Windows 10/11 x64 | `dcs-<version>-win-x64.zip` | Unpack, then double-click `start.cmd` |
+| Windows 10/11 x64 | `dcs-<version>-win-x64-setup.exe` (installer) or `dcs-<version>-win-x64.zip` (portable kit) | Double-click the installer — it installs for the current user, creates Start Menu (and desktop) shortcuts and an uninstaller in Settings → Apps; or unpack the zip and double-click `start.cmd` |
 | macOS on Apple silicon (M-series) | `dcs-<version>-mac-arm64.zip` | Unpack, then right-click `start.command` → **Open** |
 | Linux x64 (glibc) | `dcs-<version>-linux-x64.tar.gz` | Unpack, then run `start.sh` |
 
-These are the **L1 bundled kits**: each archive contains the pinned Node.js
-runtime under `runtime/` (with its license), the launcher, the `start.*`
-wrappers, the built server and the operator documentation (`RUNNING.md`,
-`docs/lan.md`, `docs/deployment.md`, `ops/`). Nothing is installed system-wide
-and no internet connection is needed after the download. On the first start the
-launcher picks a free port and a per-user data folder, opens the app at its LAN
-address and prints the first-administrator login; players on the same Wi-Fi
-open `http://<ip>:<port>` from their phones, or scan the QR on the `/connect`
-page (the launcher opens it with `--open-connect`, and `/admin` links to it in
-LAN mode). The data folder, `--portable` mode, backups, firewall and limits are
-described in [docs/lan.md](docs/lan.md);
-`RUNNING.md` inside the archive is the operator guide for backup, updates and
-troubleshooting.
+The zip/tarball downloads are the **L1 bundled kits**: each archive contains the
+pinned Node.js runtime under `runtime/` (with its license), the launcher, the
+`start.*` wrappers, the built server and the operator documentation
+(`RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, `ops/`). The Windows
+installer wraps the same win-x64 kit: it installs the app under
+`%LOCALAPPDATA%\DigitalCharsheetspp` (the folder can be changed), no
+administrator rights or UAC are needed, and user data stays in
+`%LOCALAPPDATA%\DigitalCharsheets\data` — updates and uninstalling keep it. The
+Start Menu folder always has the app shortcut and an **Allow LAN access** helper
+(optionally enabled during setup with one administrator confirmation); the
+desktop shortcut is on by default and starting with Windows (minimized) is off
+by default. Nothing is installed system-wide and no internet connection is
+needed after the download. On the first start the launcher picks a free port and
+a per-user data folder, opens the app at its LAN address and prints the
+first-administrator login; players on the same Wi-Fi open `http://<ip>:<port>`
+from their phones, or scan the QR on the `/connect` page (the launcher opens it
+with `--open-connect`, and `/admin` links to it in LAN mode). The data folder,
+`--portable` mode, installer details, backups, firewall and limits are described
+in [docs/lan.md](docs/lan.md); `RUNNING.md` inside the archive is the operator
+guide for backup, updates and troubleshooting.
 
-**One confirmation from the operating system.** The kits are not signed with a
-paid Windows/macOS code-signing certificate, so the system may ask once:
+**One confirmation from the operating system.** The setup and the kits are not
+signed with a paid Windows/macOS code-signing certificate, so the system may ask
+once:
 
-- **Windows SmartScreen:** click **More info → Run anyway**.
+- **Windows SmartScreen:** click **More info → Run anyway** (the installer still
+  shows no UAC prompt: it is per-user).
 - **macOS Gatekeeper:** right-click `start.command` → **Open** → **Open** (or
   allow it in System Settings → Privacy & Security → **Open Anyway**).
 
-Do not disable SmartScreen or Gatekeeper. After that one confirmation the kit
-starts normally. `SHA256SUMS` (and `SHA256SUMS.sig` when the release is signed)
-verifies the downloaded files; that is release integrity, not an OS signature.
+Do not disable SmartScreen or Gatekeeper. After that one confirmation the setup
+or kit starts normally. `SHA256SUMS` (and `SHA256SUMS.sig` when the release is
+signed) verifies the downloaded files; that is release integrity, not an OS
+signature.
 
 **Intel Macs are the second wave.** `dcs-<version>-mac-x64.zip` is planned for
 the second wave and is not part of this release; the macOS kit here is Apple

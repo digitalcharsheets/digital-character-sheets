@@ -328,7 +328,8 @@ describe('неизвестные DCS_*', () => {
       DCS_PROD_DIR: '/opt/dcs',
       DCS_STAND_URL: 'http://stand',
       DCS_APP_DIR: '/app',
-      DCS_7ZA: '7z',
+      DCS_MAKENSIS: '/usr/bin/makensis',
+      DCS_SIGN_CMD: 'signtool sign',
       DCS_CONNECT_URL: 'http://192.168.1.20:3000',
     });
     expect(warn).not.toHaveBeenCalled();
