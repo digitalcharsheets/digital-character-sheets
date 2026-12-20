@@ -5,40 +5,40 @@
   плагину. Копия живёт и в dh2 — редакции независимы (D10): расходятся они
   правкой в своей папке, а не общим файлом.
 
-  Tailwind-утилиты внутри (`md:flex-row`, `lg:grid-cols-12`) на этой ширине
-  перебивают желаемое, поэтому нужен `!important`. Модуль скоупит правила
-  хэшем: классы разметки листа — глобальные утилиты Tailwind, их достаём
-  через `:global`.
+  CSS-модуль лежит вне `@layer`, поэтому перекрывает утилиты Tailwind v4
+  (`@layer utilities`) по каскаду слоёв, даже если в разметке стоят
+  `md:flex-row`/`lg:grid-cols-12`. Модуль скоупит правила хэшем: классы
+  разметки листа — глобальные утилиты Tailwind, их достаём через `:global`.
 */
 @container (min-width: 768px) and (max-width: 1299px) {
   .sheet :global(.sheet-info-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sheet :global(.sheet-info-grid) > * {
-    grid-column: span 1 / span 1 !important;
-    min-width: 0 !important;
+    grid-column: span 1 / span 1;
+    min-width: 0;
   }
 
   .sheet :global(.sheet-panels) {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
   .sheet:global(:not(.is-compact)) :global(.sheet-panels) > * {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
   }
 
   .sheet :global(.sheet-panels) > :global(.w-12) {
-    min-height: 3rem !important;
+    min-height: 3rem;
   }
   .sheet
     :global(.sheet-panels)
     > :global(.w-12)
     :global([class*='writing-mode']) {
-    writing-mode: horizontal-tb !important;
-    transform: none !important;
+    writing-mode: horizontal-tb;
+    transform: none;
   }
 
   /*
@@ -57,41 +57,42 @@
 */
 @container (min-width: 768px) {
   .sheet:global(.is-compact) :global(.sheet-info-grid) {
-    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sheet:global(.is-compact) :global(.sheet-info-grid) > * {
-    grid-column: 1 / -1 !important;
-    min-width: 0 !important;
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .sheet:global(.is-compact) :global(.sheet-panels) {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
   .sheet:global(.is-compact) :global(.sheet-panels) > * {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
   }
 }
 
 /*
   Гостевая ссылка на телефоне (/share/<token>) — полный лист без компактного
   режима: рейла секций там нет, поэтому панели складываются в колонку CSS-ом.
-  `!important` нужен, потому что разметка несёт `flex-row` утилитами.
+  Утилиты `flex-row` в разметке лежат в `@layer utilities`, а модуль — вне
+  слоёв, поэтому правило перекрывает их по каскаду слоёв.
 */
 @container (max-width: 767px) {
   /* Только некомпактный лист: в компакте панели и так скрыты по одной. */
   .sheet:global(:not(.is-compact)) :global(.sheet-panels) {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
   .sheet:global(:not(.is-compact)) :global(.sheet-panels) > * {
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    min-width: 0 !important;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
   }
 }
 
