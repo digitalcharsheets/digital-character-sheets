@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 const mocks = vi.hoisted(() => ({
   validateRuntimeEnv: vi.fn(),
+  startHttpRequestLogging: vi.fn(),
   validateTotpKeyConfig: vi.fn(),
   runStartupMaintenance: vi.fn(async () => ({})),
   startMailWorker: vi.fn(),
@@ -24,6 +25,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/env', () => ({
   validateRuntimeEnv: mocks.validateRuntimeEnv,
   resolveEdgeMode: () => 'local',
+}));
+vi.mock('@/lib/http-request-log', () => ({
+  startHttpRequestLogging: mocks.startHttpRequestLogging,
 }));
 vi.mock('@/lib/security/totp', () => ({
   validateTotpKeyConfig: mocks.validateTotpKeyConfig,
@@ -84,10 +88,12 @@ describe('registerNode(): startup и суточный таймер', () => {
     try {
       await runRegister();
 
-      // Окружение и TOTP проверяются до файловых операций; worker и watchdog —
-      // после startup; таймер — последним шагом.
+      // Окружение проверяется до файловых операций, журнал запросов ставится
+      // сразу после него; TOTP — тоже на старте; worker и watchdog — после
+      // startup; таймер — последним шагом.
       const order = [
         mocks.validateRuntimeEnv,
+        mocks.startHttpRequestLogging,
         mocks.validateTotpKeyConfig,
         mocks.runStartupMaintenance,
         mocks.startMailWorker,
@@ -96,6 +102,7 @@ describe('registerNode(): startup и суточный таймер', () => {
       expect(order).toEqual([...order].sort((a, b) => a - b));
       for (const mock of [
         mocks.validateRuntimeEnv,
+        mocks.startHttpRequestLogging,
         mocks.validateTotpKeyConfig,
         mocks.runStartupMaintenance,
         mocks.startMailWorker,

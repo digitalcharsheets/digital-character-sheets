@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { createRequestId, logEvent, safeLogPath } from '@/lib/log';
+import { createRequestId } from '@/lib/log';
 import { csrfOriginRejected } from '@/lib/security/csrf';
 import {
   DISPLAY_PAGE_RATE_LIMIT,
@@ -24,6 +24,12 @@ import { readStoredUser } from '@/lib/user-schema';
  *
  * GET/HEAD/OPTIONS не проверяются на CSRF: это чтение, CSRF для него
  * бессмыслен.
+ *
+ * Журнал `http.request` живёт не здесь: proxy видит только pass-through
+ * `NextResponse.next()` со статусом 200, а фактические 401/403/413/429/5xx
+ * выставляет route handler уже после него. Строка пишется по завершении ответа
+ * в `src/lib/http-request-log.ts`; proxy только выдаёт и пробрасывает
+ * `x-request-id`.
  */
 const MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -43,16 +49,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const response = await handleRequest(request, requestId);
 
   response.headers.set('x-request-id', requestId);
-  // Health-пробники ходят каждые несколько секунд; их шум не нужен в журнале
-  // запросов, но заголовок для корреляции всё равно отдаём.
-  if (request.nextUrl.pathname !== '/api/health') {
-    logEvent('info', 'http.request', {
-      requestId,
-      method: request.method,
-      path: safeLogPath(request.nextUrl.pathname),
-      status: response.status,
-    });
-  }
   return response;
 }
 

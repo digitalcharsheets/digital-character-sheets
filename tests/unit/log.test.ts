@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRequestId, logEvent, safeLogPath } from '@/lib/log';
+import {
+  createRequestId,
+  isValidRequestId,
+  logEvent,
+  safeLogPath,
+} from '@/lib/log';
 
 /**
  * ─── LANDMARK: STRUCTURED LOG ──────────────────────────────────────────────
@@ -34,6 +39,14 @@ describe('structured log', () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
     expect(createRequestId(null)).not.toBe(createRequestId(null));
+  });
+
+  it('валидирует request id для журнала ответа без подмены', () => {
+    expect(isValidRequestId('req-12345678')).toBe(true);
+    expect(isValidRequestId('  req-12345678  ')).toBe(true);
+    expect(isValidRequestId('short')).toBe(false);
+    expect(isValidRequestId('bad id!')).toBe(false);
+    expect(isValidRequestId(undefined)).toBe(false);
   });
 
   it('пишет JSON и редактирует секреты и email', () => {

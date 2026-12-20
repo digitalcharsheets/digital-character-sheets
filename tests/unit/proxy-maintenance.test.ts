@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { NextRequest } from 'next/server';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetWriteSeqGuard } from '@/lib/characters';
 import {
@@ -127,6 +127,22 @@ describe('proxy: режим обслуживания', () => {
     expect(response.headers.get('x-middleware-rewrite') ?? '').toContain(
       '/maintenance',
     );
+  });
+});
+
+describe('proxy: журнал запросов', () => {
+  it('не пишет http.request до завершения ответа роута', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const response = await proxy(request('/api/characters'));
+      expect(response.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/i);
+      const requestLogs = log.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes('"event":"http.request"'));
+      expect(requestLogs).toEqual([]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

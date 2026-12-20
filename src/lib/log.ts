@@ -38,10 +38,14 @@ export function safeLogPath(pathname: string): string {
   );
 }
 
+/** Проверить форму request id: длинные и «мусорные» значения в журнал не идут. */
+export function isValidRequestId(value: unknown): value is string {
+  return typeof value === 'string' && REQUEST_ID_RE.test(value.trim());
+}
+
 /** Принять входящий request id только в безопасной форме, иначе создать новый. */
 export function createRequestId(value?: string | null): string {
-  const candidate = value?.trim();
-  if (candidate && REQUEST_ID_RE.test(candidate)) return candidate;
+  if (isValidRequestId(value)) return value.trim();
 
   const cryptoApi = globalThis.crypto;
   if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
