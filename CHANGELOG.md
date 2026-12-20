@@ -28,6 +28,25 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.5] - 2026-12-20
+
+### Fixed
+
+- **Plugin dictionaries after core-only routes.** After `/` → `/login` →
+  registration → `/new?game=…` (or the dashboard), game names/descriptions and
+  plugin labels could stay as raw `games.*` keys until a full page reload.
+  `LanguageProvider` now tracks the dictionary scope it actually loaded and
+  reloads the plugin slice when returning from core-only pages (`/login`,
+  `/reset-password`, `/verify-email`, `/docs`, `/connect`, …); switching the
+  language on a core-only page loads only that route's scope. Adds the
+  `language-scope` regression test. Found during the manual Windows L2 run of
+  `0.57.0-rc.4`; the installer/update/uninstall path itself passed.
+
+### Tests
+
+- Unit set **872 files** / **7 551 tests** (870 passed / 2 skipped; 7 548
+  passed / 3 skipped), `test:layout` 760, smoke 100/100.
+
 ## [0.57.0-rc.4] - 2026-12-20
 
 ### Added
