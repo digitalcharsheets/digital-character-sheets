@@ -29,9 +29,10 @@ import {
 /**
  * ─── LANDMARK: L2 WINDOWS SFX TESTS ────────────────────────────────────────
  * Контракт сборщика одного Windows `.exe`: install.cmd копирует приложение в
- * `%LOCALAPPDATA%\DigitalCharsheets\app` и запускает start.cmd; config
- * запускает install.cmd через cmd.exe; SFX = stub + config + 7z; данные
- * пользователя (data/) в архив не попадают.
+ * `%LOCALAPPDATA%\DigitalCharsheets\app` и запускает start.cmd (или выходит
+ * после копирования при DCS_SFX_NO_START=1); config запускает install.cmd
+ * через cmd.exe; SFX = stub + config + 7z; данные пользователя (data/) в
+ * архив не попадают.
  */
 
 const tempDirs: string[] = [];
@@ -78,6 +79,23 @@ describe('L2 Windows SFX: install.cmd и config', () => {
     expect(cmd).not.toContain('start "" "%~dp0start.cmd"');
     expect(cmd).not.toContain('start "" "start.cmd"');
     expect(cmd).toContain('start "" "%TARGET%\\start.cmd"');
+  });
+
+  it('install.cmd поддерживает headless-установку DCS_SFX_NO_START=1 без запуска start.cmd', () => {
+    const cmd = renderInstallCmd();
+    expect(cmd).toContain('if "%DCS_SFX_NO_START%"=="1"');
+    const copy = cmd.indexOf('robocopy "%~dp0." "%TARGET%" /MIR');
+    const hook = cmd.indexOf('if "%DCS_SFX_NO_START%"=="1"');
+    const start = cmd.indexOf('start "" "%TARGET%\\start.cmd"');
+    // Opt-out срабатывает после успешного копирования и до штатного запуска:
+    // иначе CI проверял бы пустой каталог или поднял бы лаунчер с браузером.
+    expect(copy).toBeGreaterThanOrEqual(0);
+    expect(hook).toBeGreaterThan(copy);
+    expect(start).toBeGreaterThan(hook);
+    expect(cmd.slice(hook, start)).toMatch(/exit \/b 0/);
+    // Обычный путь для пользователя остаётся прежним.
+    expect(cmd.slice(start)).toContain('start "" "%TARGET%\\start.cmd"');
+    expect(cmd).toContain('exit /b 0');
   });
 
   it('config запускает cmd.exe /c install.cmd без интерактивного BeginPrompt', () => {
