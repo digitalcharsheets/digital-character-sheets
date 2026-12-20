@@ -249,7 +249,7 @@ const RUNTIME_ENV_KEYS = new Set(Object.keys(runtimeEnvSchema.shape));
  * скриптов. Типичный случай — опечатка (`DCS_DATA_DIRR`, `DCS_LAN_` вместо
  * `DCS_LAN`); их перечисляет предупреждение на старте, а не тишина.
  */
-export function unknownRuntimeEnvNames(
+function unknownRuntimeEnvNames(
   source: RuntimeEnvSource = process.env,
 ): string[] {
   return Object.keys(source)

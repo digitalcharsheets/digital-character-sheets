@@ -4,11 +4,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  getInstanceConfig,
-  loadInstanceConfig,
-  unknownConfigKeys,
-} from '@/lib/config';
+import { getInstanceConfig, loadInstanceConfig } from '@/lib/config';
 
 /**
  * ─── LANDMARK: INSTANCE CONFIG ─────────────────────────────────────────────
@@ -212,14 +208,24 @@ describe('неизвестные ключи конфига', () => {
   });
 
   it('находит лишние ключи на верхнем и вложенных уровнях, кроме $comment', () => {
-    expect(
-      unknownConfigKeys({
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
         $comment: 'шаблон',
         extra: true,
         legal: { privacy: { enabled: true }, typo: 1 },
         mail: { smtp: { hostt: 'mail.example.org', host: 'smtp' } },
       }),
-    ).toEqual(['extra', 'legal.typo', 'mail.smtp.hostt']);
+    );
+    expect(loadInstanceConfig().legal.privacy.enabled).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const entry = JSON.parse(String(warn.mock.calls[0]?.[0])) as {
+      event?: string;
+      keys?: string[];
+    };
+    expect(entry.event).toBe('config.unknown_keys');
+    expect(entry.keys).toEqual(['extra', 'legal.typo', 'mail.smtp.hostt']);
   });
 
   it('шаблон с $comment не даёт предупреждений', () => {

@@ -305,7 +305,7 @@ function collectUnknownKeys(
  * установки, но предупреждение `config.unknown_keys` не даёт ключу исчезнуть
  * молча.
  */
-export function unknownConfigKeys(raw: unknown): string[] {
+function unknownConfigKeys(raw: unknown): string[] {
   const out: string[] = [];
   collectUnknownKeys(instanceConfigSchema, raw, '', out);
   return out.sort();

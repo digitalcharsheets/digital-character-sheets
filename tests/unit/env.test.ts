@@ -8,7 +8,6 @@ import {
   parseBooleanFlag,
   parseRuntimeEnv,
   resolveEdgeMode,
-  unknownRuntimeEnvNames,
   validateRuntimeEnv,
 } from '@/lib/env';
 
@@ -305,22 +304,20 @@ describe('неизвестные DCS_*', () => {
       validateRuntimeEnv({
         DCS_DATA_DIR: '/tmp/dcs',
         DCS_DATA_DIRR: '/tmp/other',
+        DCS_BACKUP_DIR: '/backup',
+        DCS_APP_DIR: '/app',
+        DCS_STAND_URL: 'http://stand',
       }),
     ).not.toThrow();
 
-    expect(
-      unknownRuntimeEnvNames({
-        DCS_DATA_DIR: '/x',
-        DCS_DATA_DIRR: '/y',
-        DCS_BACKUP_DIR: '/b',
-        DCS_APP_DIR: '/a',
-        DCS_STAND_URL: 'http://stand',
-      }),
-    ).toEqual(['DCS_DATA_DIRR']);
-
-    const line = warn.mock.calls.map((call) => String(call[0])).join('\n');
-    expect(line).toContain('env.unknown_dcs');
-    expect(line).toContain('DCS_DATA_DIRR');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const entry = JSON.parse(String(warn.mock.calls[0]?.[0])) as {
+      event?: string;
+      names?: string[];
+    };
+    expect(entry.event).toBe('env.unknown_dcs');
+    // Известные переменные схемы, скриптов и стендов в список не попадают.
+    expect(entry.names).toEqual(['DCS_DATA_DIRR']);
   });
 
   it('переменные скриптов, стендов и схемы предупреждения не дают', () => {
