@@ -172,6 +172,17 @@ locally built `dcs-0.57.0-rc.5-win-x64-setup.exe` is 30 753 863 bytes
 listed in `SHA256SUMS` (`sha256sum -c` 6/6 OK); it is unsigned, which the
 builder logs.
 
+The **0.57.0 stable** release (2026-12-21) consolidates `0.57.0-rc.1`–`rc.8`
+and the `0.56.x` pre-releases; its release commit keeps the same unit counts
+(**874 files / 7 572 tests**; 872/2 and 7 569/3) and `verify` is exit 0. Stable
+assets are **8** (seven base files + `dcs-0.57.0-win-x64-setup.exe`), produced
+by `release.yml` (`--installer`); `smoke-installer` on `windows-latest` and
+the manual Windows L2 runs on rc.4/rc.8 cover the installer path. The audit
+after the stable release is **184 findings** (1 open `PROC-9` closed by the
+stable release; 3 partial; 23 accepted; 155 done; 2 wontfix). `docs/parties.md`,
+`docs/lan.md` and the 0.57 CHANGELOG describe the install, copy and invite
+contracts.
+
 The rc.8 fix (2026-12-21, found by the manual Windows L2 after rc.7) removes
 `GetFullPathName` from the installer's `$INSTDIR` normalization — NSIS returns
 an empty string for a not-yet-existing folder, so a fresh install wrote to the
