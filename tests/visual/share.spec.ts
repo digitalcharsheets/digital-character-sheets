@@ -1,4 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
   expectNoHorizontalOverflow,
@@ -47,6 +53,99 @@ async function expectGuestCannotWrite(
  * закрыт, но свёртки и история живые; недействительный токен — один экран.
  * Диалог владельца снимается отдельно: у воркера уже есть активная ссылка.
  */
+
+/** Открыть гостевую ссылку без сессии и вернуть корень листа. */
+async function openGuestShare(
+  page: Page,
+  context: BrowserContext,
+  token: string,
+): Promise<Locator> {
+  await prepare(context, { authenticated: false, language: 'en' });
+  await openApp(page, `/share/${token}`);
+  const sheet = page.getByTestId('shared-sheet');
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** «Предыстория» открывает NarrativeSheet только для чтения. */
+async function expectBackstoryReadOnly(
+  page: Page,
+  text: RegExp,
+): Promise<void> {
+  const backstory = page.getByRole('button', {
+    name: 'Backstory',
+    exact: true,
+  });
+  await expect(backstory).toBeEnabled();
+  await expect(backstory).toHaveAttribute('data-readonly-allow', '');
+  await backstory.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(text)).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Edit', exact: true }),
+  ).toHaveCount(0);
+  await page.getByTestId('sheet-close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** XP log открывает ExperienceLogSheet без кнопок правки. */
+async function expectXpLogReadOnly(
+  page: Page,
+  options: {
+    empty?: string;
+    rows?: number;
+    verify?: (dialog: Locator) => Promise<void>;
+  } = {},
+): Promise<void> {
+  const xpLog = page.getByRole('button', { name: 'XP log' });
+  await expect(xpLog).toBeEnabled();
+  await expect(xpLog).toHaveAttribute('data-readonly-allow', '');
+  await xpLog.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  if (options.empty !== undefined) {
+    await expect(dialog.getByText(options.empty)).toBeVisible();
+  }
+  if (options.rows !== undefined) {
+    await expect(dialog.getByTestId('experience-row')).toHaveCount(
+      options.rows,
+    );
+  }
+  await expect(
+    dialog.getByRole('button', { name: /^(Edit|Delete)/ }),
+  ).toHaveCount(0);
+  if (options.verify) await options.verify(dialog);
+  await page.getByTestId('sheet-close').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Переключить мобильный рейл на секцию опыта. */
+async function openProgressionRail(page: Page): Promise<void> {
+  await page
+    .locator('nav button[data-section-id="progression-section"]')
+    .click();
+  await expect(page.locator('#progression-section')).toBeVisible();
+}
+
+/** У ссылки с закрытыми правами нет заметок/журнала в шапке и Backstory. */
+async function expectRestrictedHeader(
+  page: Page,
+  sheet: Locator,
+): Promise<void> {
+  await expect(
+    page.locator('header').getByRole('button', { name: 'Notes', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .locator('header')
+      .getByRole('button', { name: 'Quest Journal', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    sheet.getByRole('button', { name: 'Backstory', exact: true }),
+  ).toHaveCount(0);
+}
+
 test.describe('гостевая ссылка', () => {
   test(
     'desktop: лист открыт без логина и не редактируется (en)',
@@ -56,12 +155,8 @@ test.describe('гостевая ссылка', () => {
       test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.token}`);
-
+      const sheet = await openGuestShare(page, context, share!.token);
       await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
       await expect(page.getByTestId('shared-sheet-inert')).toHaveCount(0);
       await expect(
         page.getByRole('heading', { name: 'Seraphina Vael' }),
@@ -243,44 +338,15 @@ test.describe('гостевая ссылка', () => {
       test.skip(!share?.dhToken, 'нет DH-ссылки: данные не засеяны');
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.dhToken}`);
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
+      const sheet = await openGuestShare(page, context, share!.dhToken!);
 
       // «Предыстория» открывает NarrativeSheet в просмотре: редактора и
       // кнопок правки внутри нет.
-      const backstory = page.getByRole('button', {
-        name: 'Backstory',
-        exact: true,
-      });
-      await expect(backstory).toBeEnabled();
-      await expect(backstory).toHaveAttribute('data-readonly-allow', '');
-      await backstory.click();
-      const backstoryDialog = page.getByRole('dialog');
-      await expect(backstoryDialog).toBeVisible();
-      await expect(
-        backstoryDialog.getByText(/junior savant of the Ordo Calixis/),
-      ).toBeVisible();
-      await expect(
-        backstoryDialog.getByRole('button', { name: 'Edit', exact: true }),
-      ).toHaveCount(0);
-      await page.getByTestId('sheet-close').click();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectBackstoryReadOnly(page, /junior savant of the Ordo Calixis/);
 
       // Иконка журнала опыта открывает ExperienceLogSheet: у DH1 записей нет,
       // но пустое состояние читается, а кнопок правки нет.
-      const xpLog = page.getByRole('button', { name: 'XP log' });
-      await expect(xpLog).toBeEnabled();
-      await expect(xpLog).toHaveAttribute('data-readonly-allow', '');
-      await xpLog.click();
-      const logDialog = page.getByRole('dialog');
-      await expect(logDialog).toBeVisible();
-      await expect(logDialog.getByText('No purchases yet.')).toBeVisible();
-      await expect(
-        logDialog.getByRole('button', { name: /^(Edit|Delete)/ }),
-      ).toHaveCount(0);
-      await page.getByTestId('sheet-close').click();
+      await expectXpLogReadOnly(page, { empty: 'No purchases yet.' });
 
       // Свёрнутая панель раскрывается обратно: обе кнопки читающие.
       await page.getByTestId('collapse-skills-panel').click();
@@ -336,49 +402,23 @@ test.describe('гостевая ссылка', () => {
       test.skip(!share?.dh2Token, 'нет DH2-ссылки: данные не засеяны');
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.dh2Token}`);
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
-
-      const backstory = page.getByRole('button', {
-        name: 'Backstory',
-        exact: true,
-      });
-      await expect(backstory).toBeEnabled();
-      await backstory.click();
-      const backstoryDialog = page.getByRole('dialog');
-      await expect(backstoryDialog).toBeVisible();
-      await expect(
-        backstoryDialog.getByText(/dedicate of the Ordo Hereticus/),
-      ).toBeVisible();
-      await expect(
-        backstoryDialog.getByRole('button', { name: 'Edit', exact: true }),
-      ).toHaveCount(0);
-      await page.getByTestId('sheet-close').click();
+      const sheet = await openGuestShare(page, context, share!.dh2Token!);
+      await expectBackstoryReadOnly(page, /dedicate of the Ordo Hereticus/);
 
       // Журнал опыта DH2: записи видны, сортировка работает, правки нет.
-      const xpLog = page.getByRole('button', { name: 'XP log' });
-      await expect(xpLog).toBeEnabled();
-      await xpLog.click();
-      const logDialog = page.getByRole('dialog');
-      await expect(logDialog).toBeVisible();
-      await expect(logDialog.getByTestId('experience-row')).toHaveCount(4);
-      await expect(
-        logDialog.getByRole('button', { name: 'Delete entry' }),
-      ).toHaveCount(0);
-      await expect(
-        logDialog.getByRole('button', { name: 'Edit', exact: true }),
-      ).toHaveCount(0);
-      const sortButton = logDialog.getByRole('button', {
-        name: 'Oldest first',
+      await expectXpLogReadOnly(page, {
+        rows: 4,
+        verify: async (dialog) => {
+          const sortButton = dialog.getByRole('button', {
+            name: 'Oldest first',
+          });
+          await expect(sortButton).toBeEnabled();
+          await sortButton.click();
+          await expect(
+            dialog.getByRole('button', { name: 'Newest first' }),
+          ).toBeVisible();
+        },
       });
-      await expect(sortButton).toBeEnabled();
-      await sortButton.click();
-      await expect(
-        logDialog.getByRole('button', { name: 'Newest first' }),
-      ).toBeVisible();
-      await page.getByTestId('sheet-close').click();
 
       // Свёрнутая панель навыков раскрывается обратно.
       await page.getByTestId('collapse-skills-panel').click();
@@ -438,10 +478,7 @@ test.describe('гостевая ссылка', () => {
       );
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${sandboxShare!.token}`);
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
+      const sheet = await openGuestShare(page, context, sandboxShare!.token);
 
       // Вкладка заметки открывает NarrativeSheet только для чтения.
       const notesTab = page.getByTestId('sandbox-note-tab-notes');
@@ -497,26 +534,15 @@ test.describe('гостевая ссылка', () => {
         'нет ссылок с ограниченными правами: данные не засеяны',
       );
       const writes = trackApiWrites(page);
-      await prepare(context, { authenticated: false, language: 'en' });
 
       // D&D: все разделы закрыты — нет заметок, предыстории и журнала заданий,
       // но базовый лист читается (Spell List сворачивается/раскрывается).
-      await openApp(page, `/share/${share!.restrictedToken}`);
-      const dndSheet = page.getByTestId('shared-sheet');
-      await expect(dndSheet).toBeVisible();
-      await expect(
-        page
-          .locator('header')
-          .getByRole('button', { name: 'Notes', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        page
-          .locator('header')
-          .getByRole('button', { name: 'Quest Journal', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        dndSheet.getByRole('button', { name: 'Backstory', exact: true }),
-      ).toHaveCount(0);
+      const dndSheet = await openGuestShare(
+        page,
+        context,
+        share!.restrictedToken!,
+      );
+      await expectRestrictedHeader(page, dndSheet);
       await expect(
         dndSheet.getByRole('button', { name: 'Notes', exact: true }),
       ).toHaveCount(0);
@@ -557,34 +583,19 @@ test.describe('гостевая ссылка', () => {
 
       // DH1: все разделы закрыты — Backstory и заметки на листе скрыты,
       // журнал заданий в шапке скрыт, а XP log — данные листа, он остаётся.
-      await openApp(page, `/share/${share!.dhRestrictedToken}`);
-      const dhRestricted = page.getByTestId('shared-sheet');
-      await expect(dhRestricted).toBeVisible();
-      await expect(
-        page
-          .locator('header')
-          .getByRole('button', { name: 'Notes', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        page
-          .locator('header')
-          .getByRole('button', { name: 'Quest Journal', exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        dhRestricted.getByRole('button', { name: 'Backstory', exact: true }),
-      ).toHaveCount(0);
+      const dhRestricted = await openGuestShare(
+        page,
+        context,
+        share!.dhRestrictedToken!,
+      );
+      await expectRestrictedHeader(page, dhRestricted);
       await expect(
         page.getByRole('button', { name: 'WP - Notes' }),
       ).toHaveCount(0);
       const dhRestrictedHtml = await page.content();
       expect(dhRestrictedHtml).not.toContain('Iron resolve');
       expect(dhRestrictedHtml).not.toContain('Cortex implant');
-      const xpLog = page.getByRole('button', { name: 'XP log' });
-      await expect(xpLog).toBeEnabled();
-      await xpLog.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(page.getByText('No purchases yet.')).toBeVisible();
-      await page.getByTestId('sheet-close').click();
+      await expectXpLogReadOnly(page, { empty: 'No purchases yet.' });
       await page.getByTestId('collapse-skills-panel').click();
       await expect(
         dhRestricted.getByRole('button', { name: /Skills, Talents & Traits/ }),
@@ -596,9 +607,7 @@ test.describe('гостевая ссылка', () => {
 
       // DH1 с частичными правами: заметки и предыстория открыты, заметки на
       // листе и журнал заданий закрыты.
-      await openApp(page, `/share/${share!.dhPartialToken}`);
-      const dhPartial = page.getByTestId('shared-sheet');
-      await expect(dhPartial).toBeVisible();
+      await openGuestShare(page, context, share!.dhPartialToken!);
       await expect(
         page
           .locator('header')
@@ -609,17 +618,7 @@ test.describe('гостевая ссылка', () => {
           .locator('header')
           .getByRole('button', { name: 'Quest Journal', exact: true }),
       ).toHaveCount(0);
-      const partialBackstory = dhPartial.getByRole('button', {
-        name: 'Backstory',
-        exact: true,
-      });
-      await expect(partialBackstory).toBeEnabled();
-      await partialBackstory.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(
-        page.getByText(/junior savant of the Ordo Calixis/),
-      ).toBeVisible();
-      await page.getByTestId('sheet-close').click();
+      await expectBackstoryReadOnly(page, /junior savant of the Ordo Calixis/);
       await expect(
         page.getByRole('button', { name: 'WP - Notes' }),
       ).toHaveCount(0);
@@ -650,8 +649,7 @@ test.describe('гостевая ссылка', () => {
       const share = readGuestShare();
       test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.token}`);
+      await openGuestShare(page, context, share!.token);
 
       await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
@@ -690,10 +688,7 @@ test.describe('гостевая ссылка', () => {
       test.skip(!share?.dhToken, 'нет DH-ссылки: данные не засеяны');
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.dhToken}`);
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
+      await openGuestShare(page, context, share!.dhToken!);
 
       await expect(page.getByTestId('shared-read-only-banner')).toBeVisible();
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
@@ -727,34 +722,10 @@ test.describe('гостевая ссылка', () => {
       await screenshotPage(page, 'share-dh-mobile-en.png');
 
       // Читающие кнопки DH работают и на телефоне: предыстория в info-секции...
-      const backstory = page.getByRole('button', {
-        name: 'Backstory',
-        exact: true,
-      });
-      await expect(backstory).toBeEnabled();
-      await backstory.click();
-      const backstoryDialog = page.getByRole('dialog');
-      await expect(backstoryDialog).toBeVisible();
-      await expect(
-        backstoryDialog.getByText(/junior savant of the Ordo Calixis/),
-      ).toBeVisible();
-      await page.getByTestId('sheet-close').click();
-
+      await expectBackstoryReadOnly(page, /junior savant of the Ordo Calixis/);
       // ...и журнал опыта в секции опыта, куда переключает рейл.
-      await page
-        .locator('nav button[data-section-id="progression-section"]')
-        .click();
-      await expect(page.locator('#progression-section')).toBeVisible();
-      const xpLog = page.getByRole('button', { name: 'XP log' });
-      await expect(xpLog).toBeEnabled();
-      await xpLog.click();
-      const logDialog = page.getByRole('dialog');
-      await expect(logDialog).toBeVisible();
-      await expect(logDialog.getByText('No purchases yet.')).toBeVisible();
-      await expect(
-        logDialog.getByRole('button', { name: /^(Edit|Delete)/ }),
-      ).toHaveCount(0);
-      await page.getByTestId('sheet-close').click();
+      await openProgressionRail(page);
+      await expectXpLogReadOnly(page, { empty: 'No purchases yet.' });
 
       await expectGuestCannotWrite(page, share!.dhCharacterId!);
       expect(writes, 'гостевые клики не отправляют запись').toEqual([]);
@@ -769,37 +740,10 @@ test.describe('гостевая ссылка', () => {
       test.skip(!share?.dh2Token, 'нет DH2-ссылки: данные не засеяны');
       const writes = trackApiWrites(page);
 
-      await prepare(context, { authenticated: false, language: 'en' });
-      await openApp(page, `/share/${share!.dh2Token}`);
-      const sheet = page.getByTestId('shared-sheet');
-      await expect(sheet).toBeVisible();
-
-      const backstory = page.getByRole('button', {
-        name: 'Backstory',
-        exact: true,
-      });
-      await expect(backstory).toBeEnabled();
-      await backstory.click();
-      const backstoryDialog = page.getByRole('dialog');
-      await expect(backstoryDialog).toBeVisible();
-      await expect(
-        backstoryDialog.getByText(/dedicate of the Ordo Hereticus/),
-      ).toBeVisible();
-      await page.getByTestId('sheet-close').click();
-
-      await page
-        .locator('nav button[data-section-id="progression-section"]')
-        .click();
-      await expect(page.locator('#progression-section')).toBeVisible();
-      const xpLog = page.getByRole('button', { name: 'XP log' });
-      await expect(xpLog).toBeEnabled();
-      await xpLog.click();
-      const logDialog = page.getByRole('dialog');
-      await expect(logDialog.getByTestId('experience-row')).toHaveCount(4);
-      await expect(
-        logDialog.getByRole('button', { name: 'Delete entry' }),
-      ).toHaveCount(0);
-      await page.getByTestId('sheet-close').click();
+      await openGuestShare(page, context, share!.dh2Token!);
+      await expectBackstoryReadOnly(page, /dedicate of the Ordo Hereticus/);
+      await openProgressionRail(page);
+      await expectXpLogReadOnly(page, { rows: 4 });
 
       expect(writes, 'гостевые клики не отправляют запись').toEqual([]);
     },
