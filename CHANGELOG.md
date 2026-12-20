@@ -28,6 +28,63 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.0-rc.2] - 2026-12-20
+
+### Added
+
+- **Structured JSON logs everywhere.** Runtime `console.*` calls are replaced
+  with the helpers in `src/lib/log.ts` (`logInfo`, `logWarn`, `logError`,
+  `logFailure`, `logConsole`, `writeHuman`): startup reports are `startup.*`
+  events, the daily sweep uses `maintenance.*`, API/auth/security failures use
+  `<area>.<action>.failed` (with `reason`/`error`/ids), and browser diagnostics
+  use `client.*`. Redaction of `password|secret|token|authorization|cookie|email`
+  now covers nested objects/arrays, `Date`/`BigInt`/cycles are serialized
+  safely, and metadata (`ts`/`severity`/`event`) cannot be overwritten by
+  fields. `console.*` remains only in `src/lib/log.ts`; the one non-JSON output
+  is the first-administrator banner (written directly to stdout, so the
+  one-time password never enters JSON logs or redaction).
+- **Disk-space readiness and monitoring.** `/api/health` now reports
+  `checks.disk` (`ok`, `low`, `error`) with `disk.freeBytes`, `totalBytes` and
+  `minFreeBytes`; `DCS_MIN_FREE_BYTES` (default 64 MiB) sets the threshold.
+  Low space answers `503`/`degraded`; a `statfs` failure is reported as
+  `checks.disk: "error"` without failing readiness. `scripts/dcs-health-probe.sh`
+  checks `200` + `status: "ok"` every minute, alerts after three consecutive
+  failures and optionally posts JSON to `DCS_ALERT_WEBHOOK`; the systemd
+  service/timer and a monitoring section are included, and the launcher now
+  distinguishes "data-dir unavailable" from "disk low".
+- **Versioned nginx configurations.** `deploy/nginx/dcs.conf` (public HTTPS,
+  proxy headers, rate limits, timeouts) and `deploy/nginx/dcs-dev.conf` (dev
+  HTTP) are now in the repository and referenced from `docs/deployment.md`;
+  the inline examples there match the files.
+- **Dev-dependency security update.** `cross-spawn` 7.1.1 and `minimatch`
+  11.0.19 (dev/ESLint chain) replace the vulnerable 7.1.0/11.0.8 overrides;
+  `npm audit` is 0 (production and development), third-party notices are
+  regenerated. No production dependency changes.
+
+### Changed
+
+- **Health response and docs:** `checks.disk` and `disk` are additive fields in
+  `/api/health`; `docs/api.md`, `docs/data-storage.md`, `docs/deployment.md`,
+  `docs/lan.md` and the operator guide describe the disk threshold and the
+  `503`/`degraded` reasons. The Node prerequisite message in `predeploy.sh` and
+  `visual.sh` now matches `engines.node >=22.12.0`.
+- **Test counters** updated for this batch: 858 unit files and 7 466 tests
+  (856 passed / 2 skipped; 7 463 passed / 3 skipped), `test:layout` 750,
+  smoke 100/100; the suite remains green.
+- **Docker/compose and `cross-env` are not added** in this candidate: the
+  archive/systemd path stays primary, and the npm scripts contain no POSIX
+  environment prefixes, so `cross-env` would be an unused dependency.
+
+### Fixed
+
+- **Logs:** flat `[dcs] startup: …` / `[dcs] memory:` / `[dcs] mail:` text is
+  replaced by JSON events; the old `[dcs] memory: …` and `[dcs] mail: …` wording
+  is kept in the event `message` field so existing greps and alerts keep
+  working. `logEvent` metadata and nested redaction are hardened.
+- **Monitoring:** the health probe and alert path now exist instead of being
+  only a documentation requirement; `503` docs no longer claim the data
+  directory is the only degraded reason.
+
 ## [0.57.0-rc.1] - 2026-12-20
 
 ### Added
