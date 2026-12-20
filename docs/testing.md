@@ -20,7 +20,7 @@ gate. None of them touch your real `./data` directory.
 | Data upgrade and preflight | Vitest, Node, temporary data dirs | `tests/unit/data-upgrade-*.test.ts`, `data-baseline.test.ts`, `preflight.test.ts` | yes | part of the host unit run |
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
-| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (82 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-stroke-width`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*`, `scene-templates*` and `scene-token-groups*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
+| Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (83 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-stroke-width`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*`, `scene-templates*` and `scene-token-groups*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -130,6 +130,18 @@ dashboard/card/robustness/freshness/smart-back scenarios is **42 passed**
 (markup unchanged). The `robustness.spec.ts` list-failure route now matches
 `url.pathname === '/api/characters'`, so it covers `?view=summary` as well.
 
+The UI-1 residual batch (2026-12-20, `plan/g17-ui1rem`, base `2e887f77`) adds
+one host spec (`mid-band.spec.ts`, 2 tests) with two new baselines
+(`dashboard-641-en.png`, `dashboard-767-en.png`) and extends the axe gate to
+the DH1/DH2 sheets and edit mode (6 sheet scenarios × 2 projects, +10 tests).
+It also fixes unnamed icon buttons and unlabeled fields in D&D/DH1/DH2 and
+moves the phone card layout from 640 to the same `< 768 px` threshold as
+`isPhoneView` (container query). The visual suite lists **777 tests in 114
+files**; the full visual on the build stand is **773 passed / 4 skipped /
+0 failed** (8.5m), with only the two new baselines and no re-shot existing
+PNGs. Axe: 0 `serious`/`critical` on all 12 sheet × mode × project
+combinations (40 axe tests green). `test:layout` 752, `visual-naming` 12/12,
+EOL/Prettier and dead-code checks clean.
 
 SCENE_ADVANCED D85 adds **7 host unit files** — 5 core ones
 (`scene-v11-width`, `scene-v11-width-ops`, `scene-v11-migration`,
@@ -1048,6 +1060,25 @@ plugin keeps its own inside the plugin folder, next to the spec:
   through `playwright --grep`. A new game adds
   `src/games/<id>/tests/visual/*.visual.spec.ts` and `tests/visual.json`
   (name segment, required languages/sections) — no host edits.
+
+The axe gate (`a11y.spec.ts`) runs in the host `desktop` and `mobile` projects
+and covers the key host screens, the D&D 5e sheet and both Dark Heresy sheets
+(`dh1`/`dh2`) in view and edit modes. `button-name` has a zero budget for every
+sheet, and any other `serious`/`critical` WCAG 2.0/2.1 A/AA finding fails the
+gate. On a phone the edit-mode pass covers the active section and the pinned
+characteristics bar; on desktop it opens every section.
+
+The 641–767 phone band has its own spec (`mid-band.spec.ts`). Phone card layout
+now starts at the same `< 768 px` threshold as `isPhoneView`, and the
+`.compact-mobile-card` rules use a container query over the app shell so the
+band follows the effective width under UI scale. The spec asserts the card
+actions row (`space-between`, 8 px gap, no overflow), captures the dashboard
+character cards at 641 and 767 (`dashboard-641-en.png`, `dashboard-767-en.png`),
+and guards 390 (unchanged phone layout) as well as 768/1024/1440 (the regular
+card without `compact-mobile-card`); no existing baseline changes for this
+band. Tailwind `sm:` utilities (640 px) keep their typography/grid step; the
+641–767 change is the phone card layout, not a global breakpoint move.
+
 - Data is isolated per **project and worker**: `workerIndex` is unique only
   within a project, so the same index in `desktop` and `mobile` would share one
   account and parallel scenarios would clear each other's history or add sheets.
@@ -1596,8 +1627,9 @@ stay current; if a later edit touches the map, re-shoot with `--grep docs`:
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
 | `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share, connect |
-| `a11y.spec.ts` | axe gate on the key host screens (including `/connect`) and the D&D sheet, plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
+| `a11y.spec.ts` | axe gate on the key host screens (including `/connect`), the D&D 5e and both Dark Heresy sheets in view and edit modes (desktop and mobile; zero unnamed icon buttons), plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
 | `layout-width.spec.ts` | Content cap (1760px, centered) and card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 |
+| `mid-band.spec.ts` | The 641–767 phone band: dashboard cards use the phone layout (actions row `space-between`, 8 px gap, no overflow) at 641 and 767 with new baselines `dashboard-641-en.png` and `dashboard-767-en.png`; 390 stays on the phone layout and 768/1024/1440 render the regular card without `compact-mobile-card` |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
 | `a11y-touch.spec.ts` | Touch target sizes of the compact shell, the `/connect` address link/home button and sheets below 768 px |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |

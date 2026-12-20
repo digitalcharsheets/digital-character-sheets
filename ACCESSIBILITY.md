@@ -21,18 +21,22 @@ formal WCAG certification.
   80–150% UI scale.
 - Semantic landmarks, form labels, a `lang` attribute per locale, and live
   regions for errors.
-- An automated axe gate (WCAG 2.0/2.1 A/AA) on the key host screens, the D&D 5e
-  sheet, the Russian locale and the dark/warm dashboard. The gate fails on
-  `serious` and `critical` findings — see `tests/visual/a11y.spec.ts`. The D&D
-  sheet has no unnamed icon buttons in the gated view: its `button-name` budget
-  is zero, so any new one fails the gate.
+- An automated axe gate (WCAG 2.0/2.1 A/AA) on the key host screens, the D&D
+  5e and both Dark Heresy sheets (view and edit modes, desktop and mobile), the
+  Russian locale and the dark/warm dashboard. The gate fails on `serious` and
+  `critical` findings — see `tests/visual/a11y.spec.ts`. All three game sheets
+  have no unnamed icon buttons in the gated view or edit mode: their
+  `button-name` budget is zero, so any new one fails the gate.
 
 ## Known limitations
 
 - This is not a full manual audit. Screen-reader flows (NVDA, JAWS, VoiceOver)
   are not certified for every screen, especially game-specific dialogs.
-- The Dark Heresy sheets and plugin dialogs are not part of the host axe gate;
-  game plugins are responsible for their own accessibility tests.
+- Plugin dialogs (quest journal, house rules, notes, divine boons and similar
+  game-specific overlays) are not part of the host axe gate; game plugins are
+  responsible for their own accessibility tests.
+- On a phone the edit-mode axe pass covers the active section and the pinned
+  characteristics bar; the desktop pass opens every section of the sheet.
 - High-contrast OS modes and reduced-motion preferences are not separately
   tested.
 - The Excel export and the printed sheet layout have not been audited with
