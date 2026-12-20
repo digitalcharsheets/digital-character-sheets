@@ -170,6 +170,14 @@ export function LanguageProvider({
   const scopeKey = Array.isArray(pluginScope)
     ? pluginScope.join(',')
     : pluginScope;
+  /*
+   * Срез, реально загруженный в `messages`, а не тот, что пришёл из layout:
+   * после клиентского перехода на core-only маршрут (`/login`) словарь
+   * сужается до ядра, и возврат в приложение обязан снова догрузить плагины.
+   * Сравнение с `scopeKey` пропа пропускало этот возврат и оставляло ключи
+   * плагинов сырыми до полной перезагрузки.
+   */
+  const loadedScopeRef = useRef(scopeKey);
   // Root layout живёт между клиентскими переходами, а срез словаря зависит от
   // маршрута (Q14). При смене пути догружаем нужный срез: публичные страницы —
   // ядро, приложение — все плагины. Это не первый кадр: SSR уже отдал HTML,
@@ -179,10 +187,11 @@ export function LanguageProvider({
     const desiredKey = Array.isArray(desiredScope)
       ? desiredScope.join(',')
       : desiredScope;
-    if (desiredKey === scopeKey) return;
+    if (desiredKey === loadedScopeRef.current) return;
     let active = true;
     void loadTranslations(language, desiredScope).then((loaded) => {
       if (!active) return;
+      loadedScopeRef.current = desiredKey;
       messagesRef.current = loaded;
       setMessages(loaded);
     });
@@ -191,21 +200,29 @@ export function LanguageProvider({
     };
   }, [language, pathname, pluginScope, scopeKey]);
 
-  const setLanguage = useCallback((lang: Language) => {
-    if (!isLanguage(lang)) return;
-    setLanguageState(lang);
-    document.documentElement.lang = lang;
-    persistLanguageCookie(lang);
-    try {
-      localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
-    } catch {
-      // Хранилище недоступно — cookie остаётся источником истины.
-    }
-    void loadTranslations(lang, pluginScope).then((loaded) => {
-      messagesRef.current = loaded;
-      setMessages(loaded);
-    });
-  }, []);
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      if (!isLanguage(lang)) return;
+      setLanguageState(lang);
+      document.documentElement.lang = lang;
+      persistLanguageCookie(lang);
+      try {
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+      } catch {
+        // Хранилище недоступно — cookie остаётся источником истины.
+      }
+      const desiredScope = clientScopeFor(pathname, pluginScope);
+      const desiredKey = Array.isArray(desiredScope)
+        ? desiredScope.join(',')
+        : desiredScope;
+      void loadTranslations(lang, desiredScope).then((loaded) => {
+        loadedScopeRef.current = desiredKey;
+        messagesRef.current = loaded;
+        setMessages(loaded);
+      });
+    },
+    [pathname, pluginScope],
+  );
 
   // Пока словарь не пришёл, t() возвращает ключи: первый кадр без мигания
   // обеспечивает сервер, передавая activeMessages синхронно.
