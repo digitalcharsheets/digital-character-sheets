@@ -20,6 +20,7 @@ import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { usePartyPolling } from '@/hooks/use-party-polling';
 import { useToast } from '@/hooks/use-toast';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildDisplayLink } from '@/lib/links/origin';
 import type { DisplayLinkState } from '@/lib/parties/shared';
 
@@ -139,12 +140,11 @@ export function DisplayLinkBox({
   const copy = async () => {
     if (!status?.path) return;
     const url = buildDisplayLink(linkOrigin, status.path);
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyTextToClipboard(url)) {
       toast({ title: t('scenes.screenCopied') });
-    } catch {
-      toast({ variant: 'destructive', title: t('scenes.screenCopyFailed') });
+      return;
     }
+    toast({ variant: 'destructive', title: t('scenes.screenCopyFailed') });
   };
 
   const active = Boolean(status?.active);

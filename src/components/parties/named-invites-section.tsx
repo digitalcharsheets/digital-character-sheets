@@ -1,7 +1,7 @@
 // src/components/parties/named-invites-section.tsx
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Copy, Plus } from 'lucide-react';
 
@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildInviteLink } from '@/lib/links/origin';
 import {
   formatInviteCode,
@@ -60,6 +61,7 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
   const [issued, setIssued] = useState<{ code: string; label: string } | null>(
     null,
   );
+  const codeRef = useRef<HTMLInputElement>(null);
 
   const items = invites.data?.invites ?? [];
 
@@ -121,18 +123,20 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
 
   const copyIssued = async () => {
     if (!issued) return;
-    try {
-      await navigator.clipboard.writeText(
-        buildInviteLink(instance.links.origin, issued.code),
-      );
+    const link = buildInviteLink(instance.links.origin, issued.code);
+    if (await copyTextToClipboard(link)) {
       toast({ title: t('tables.inviteCopied') });
-    } catch {
-      toast({
-        title: t('common.error'),
-        description: t('tables.inviteCopyFailed'),
-        variant: 'destructive',
-      });
+      return;
     }
+    // Ссылку собрать вручную нельзя, поэтому выделяем показанный код —
+    // его можно переслать или открыть вручную.
+    codeRef.current?.focus();
+    codeRef.current?.select();
+    toast({
+      title: t('common.error'),
+      description: t('tables.inviteCopyFailed'),
+      variant: 'destructive',
+    });
   };
 
   return (
@@ -191,6 +195,7 @@ export function NamedInvitesSection({ partyId }: { partyId: string }) {
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
+              ref={codeRef}
               readOnly
               value={formatInviteCode(issued.code)}
               data-testid="named-invite-code"

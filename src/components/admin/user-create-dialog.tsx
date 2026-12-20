@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Check, Copy, RefreshCw, UserPlus } from 'lucide-react';
 
@@ -20,6 +20,7 @@ import { useTranslation } from '@/context/language-context';
 import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
 import type { AdminUserSummary } from '@/lib/admin-types';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import {
   generateAdminPassword,
   generateAdminRecoveryPhrase,
@@ -68,6 +69,8 @@ export function UserCreateDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState<'password' | 'phrase' | null>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const phraseRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -89,12 +92,15 @@ export function UserCreateDialog({
   };
 
   const copy = async (value: string, kind: 'password' | 'phrase') => {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyTextToClipboard(value)) {
       setCopied(kind);
-    } catch {
-      // Буфер обмена может быть недоступен: значение остаётся в поле.
+      return;
     }
+    // Буфер обмена недоступен даже через fallback: значение остаётся в поле,
+    // выделяем его для ручного копирования.
+    const field = kind === 'password' ? passwordRef.current : phraseRef.current;
+    field?.focus();
+    field?.select();
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -201,6 +207,7 @@ export function UserCreateDialog({
               </Label>
               <div className="flex gap-2">
                 <Input
+                  ref={passwordRef}
                   id="admin-created-password"
                   value={password}
                   readOnly
@@ -229,6 +236,7 @@ export function UserCreateDialog({
               </Label>
               <div className="flex gap-2">
                 <Input
+                  ref={phraseRef}
                   id="admin-created-phrase"
                   value={phrase}
                   readOnly

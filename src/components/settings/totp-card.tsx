@@ -7,6 +7,7 @@ import { MailCheck, MailX, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { useSudo } from '@/context/sudo-context';
+import { copyTextToClipboard } from '@/lib/clipboard';
 
 import {
   Alert,
@@ -167,12 +168,11 @@ export function TotpCard() {
 
   const copyValue = async (value: string, kind: 'secret' | 'uri') => {
     setCopyError('');
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyTextToClipboard(value)) {
       setCopied(kind);
-    } catch {
-      setCopyError(t('settings.twoFactorCopyFailed'));
+      return;
     }
+    setCopyError(t('settings.twoFactorCopyFailed'));
   };
 
   const regenerate = () =>

@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select';
 import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildShareLink } from '@/lib/links/origin';
 import { sharePath } from '@/lib/routes';
 import {
@@ -281,11 +282,12 @@ export function ShareDialog({
         permissions: createdPermissions,
       });
 
-      try {
-        await navigator.clipboard.writeText(result.url);
+      if (await copyTextToClipboard(result.url)) {
         setCopied(true);
-      } catch {
-        // Буфер обмена может быть недоступен: ссылка остаётся в input.
+      } else {
+        // Буфер обмена недоступен даже через fallback: ссылка остаётся в
+        // input, а ошибка подсказывает выделить её вручную.
+        setError(t('share.copyFailed'));
       }
     } catch {
       setError(t('share.createError'));
@@ -355,14 +357,14 @@ export function ShareDialog({
 
   const copyLink = async (): Promise<void> => {
     if (!created) return;
-    try {
-      await navigator.clipboard.writeText(created.url);
+    if (await copyTextToClipboard(created.url)) {
       setCopied(true);
-    } catch {
-      setError(t('share.copyFailed'));
-      linkRef.current?.focus();
-      linkRef.current?.select();
+      setError(null);
+      return;
     }
+    setError(t('share.copyFailed'));
+    linkRef.current?.focus();
+    linkRef.current?.select();
   };
 
   const revokeLink = async (): Promise<void> => {

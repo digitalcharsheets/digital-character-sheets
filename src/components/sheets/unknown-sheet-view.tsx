@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { type Character } from '@/lib/types';
 
 /**
@@ -39,13 +40,11 @@ export function UnknownSheetView({
   const json = JSON.stringify(character, null, 2);
 
   const copyJson = async () => {
-    try {
-      await navigator.clipboard.writeText(json);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard может быть недоступен — остаётся экспорт файла */
-    }
+    // Если не сработал ни Clipboard API, ни legacy-fallback, остаётся экспорт
+    // файла: JSON и так виден на странице.
+    if (!(await copyTextToClipboard(json))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (

@@ -1,7 +1,7 @@
 // src/components/parties/invite-dialog.tsx
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 
 import { Copy, QrCode, RefreshCw } from 'lucide-react';
@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildInviteLink } from '@/lib/links/origin';
 import {
   formatInviteCode,
@@ -182,6 +183,7 @@ export function InvitePanel({
   const [copied, setCopied] = useState(false);
   const [presetBusy, setPresetBusy] = useState<GrantPresetId | null>(null);
   const [presetFailed, setPresetFailed] = useState(false);
+  const linkRef = useRef<HTMLInputElement>(null);
 
   const joinUrl = useMemo(() => {
     if (!invite) return '';
@@ -191,17 +193,20 @@ export function InvitePanel({
   const qr = useMemo(() => (joinUrl ? qrSvgDataUrl(joinUrl) : ''), [joinUrl]);
 
   const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(joinUrl);
+    if (await copyTextToClipboard(joinUrl)) {
       setCopied(true);
       toast({ title: t('tables.inviteCopied') });
-    } catch {
-      toast({
-        title: t('common.error'),
-        description: t('tables.inviteCopyFailed'),
-        variant: 'destructive',
-      });
+      return;
     }
+    // Копирование не удалось: выделяем ссылку, чтобы её можно было забрать
+    // вручную, и объясняем это тостом.
+    linkRef.current?.focus();
+    linkRef.current?.select();
+    toast({
+      title: t('common.error'),
+      description: t('tables.inviteCopyFailed'),
+      variant: 'destructive',
+    });
   };
 
   const access = party.settings.defaultGrant;
@@ -260,6 +265,7 @@ export function InvitePanel({
             <Label htmlFor="invite-link">{t('tables.inviteLinkLabel')}</Label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
+                ref={linkRef}
                 id="invite-link"
                 data-testid="invite-link"
                 readOnly
