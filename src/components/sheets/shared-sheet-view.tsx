@@ -22,6 +22,13 @@ import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SharedHistoryPage } from '@/lib/history-types';
 import type { SharePermissions } from '@/lib/share-permissions';
+import {
+  isReadOnlySafeButton,
+  READONLY_ALLOW_ATTR,
+  READONLY_BLOCK_ATTR,
+  READONLY_DISABLED_ATTR,
+  READONLY_LOCKED_ATTR,
+} from '@/lib/share-readonly';
 import type { Character } from '@/lib/types';
 
 /**
@@ -82,25 +89,23 @@ export function SharedSheetView({
   //
   // Быстрые действия («Damage», «Long rest», шаг очков DH2 и т.п.) секции
   // рисуют и в просмотре, поэтому одного `editMode: false`/`readOnly` на полях
-  // мало.
-  // Блокируем их по DOM, но оставляем рабочими чтение: вкладки, свёртки и
-  // поповеры помечены `aria-expanded`/`aria-haspopup`, а собственные
-  // «Collapse»-кнопки DH — `data-testid="collapse-…"`. Явное исключение —
-  // `data-readonly-allow`; так новая читающая кнопка не станет жертвой
-  // эвристики, если у неё нет ARIA-маркера.
+  // мало. Читающая кнопка помечает себя `data-readonly-allow` (если у неё нет
+  // ARIA-раскрытия/поповера); всё остальное внутри листа блокируется, а
+  // `data-readonly-block` сильнее любого разрешения. Правило одно на все игры
+  // и проверяется юнитом (`isReadOnlySafeButton`).
   useEffect(() => {
-    const isReadOnlySafe = (button: HTMLButtonElement): boolean => {
-      const role = button.getAttribute('role');
-      if (role === 'tab') return true;
-      // Select-триггер тоже `aria-expanded`, но это редактор значения, а не
-      // раскрытие текста: в гостевом листе он обязан быть недоступен.
-      if (role === 'combobox') return false;
-      if (button.hasAttribute('aria-expanded')) return true;
-      if (button.hasAttribute('aria-haspopup')) return true;
-      const testId = button.getAttribute('data-testid') ?? '';
-      if (testId.startsWith('collapse-')) return true;
-      return button.hasAttribute('data-readonly-allow');
-    };
+    const isReadOnlySafe = (button: HTMLButtonElement): boolean =>
+      isReadOnlySafeButton({
+        role: button.getAttribute('role'),
+        isExpanded: button.hasAttribute('aria-expanded'),
+        hasPopup: button.hasAttribute('aria-haspopup'),
+        allow: button.hasAttribute(READONLY_ALLOW_ATTR),
+        block: button.hasAttribute(READONLY_BLOCK_ATTR),
+      });
+
+    // Кнопки, которые страж выключил сам: их можно вернуть, если разметка
+    // позже получила читающий маркер (например, после гидратации Radix).
+    const disabledByGuard = new WeakSet<HTMLButtonElement>();
 
     const lock = () => {
       document
@@ -113,6 +118,9 @@ export function SharedSheetView({
               element.type !== 'radio')
           ) {
             if (!element.readOnly) element.readOnly = true;
+            if (!element.hasAttribute(READONLY_LOCKED_ATTR)) {
+              element.setAttribute(READONLY_LOCKED_ATTR, '');
+            }
             return;
           }
           if (!element.hasAttribute('disabled')) {
@@ -121,15 +129,15 @@ export function SharedSheetView({
         });
 
       // Переключатели значений блокируем и в порталах: диалог заметок гостя
-      // живёт вне листа, но редактируемых чекбоксов там быть не должно.
+      // живёт вне листа, но редактируемых чекбоксов/радио там быть не должно.
       document
         .querySelectorAll<HTMLButtonElement>(
-          'button[role="checkbox"], button[role="switch"]',
+          'button[role="checkbox"], button[role="switch"], button[role="radio"]',
         )
         .forEach((button) => {
           if (button.disabled) return;
           button.disabled = true;
-          button.setAttribute('data-readonly-disabled', '');
+          button.setAttribute(READONLY_DISABLED_ATTR, '');
         });
 
       // Остальные кнопки — только внутри листа: шапка, вкладки и диалоги
@@ -137,9 +145,20 @@ export function SharedSheetView({
       // должно быть можно.
       const root = sheetRef.current;
       root?.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
-        if (isReadOnlySafe(button) || button.disabled) return;
-        button.disabled = true;
-        button.setAttribute('data-readonly-disabled', '');
+        if (isReadOnlySafe(button)) {
+          if (disabledByGuard.has(button)) {
+            button.disabled = false;
+            button.removeAttribute(READONLY_DISABLED_ATTR);
+            disabledByGuard.delete(button);
+          }
+          return;
+        }
+        if (button.disabled && !disabledByGuard.has(button)) return;
+        if (!button.disabled) button.disabled = true;
+        if (!button.hasAttribute(READONLY_DISABLED_ATTR)) {
+          button.setAttribute(READONLY_DISABLED_ATTR, '');
+        }
+        disabledByGuard.add(button);
       });
     };
 
@@ -149,7 +168,15 @@ export function SharedSheetView({
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['readonly', 'disabled'],
+      attributeFilter: [
+        'readonly',
+        'disabled',
+        'role',
+        'aria-expanded',
+        'aria-haspopup',
+        READONLY_ALLOW_ATTR,
+        READONLY_BLOCK_ATTR,
+      ],
     });
     return () => observer.disconnect();
   }, []);

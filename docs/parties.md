@@ -534,9 +534,15 @@ polling and show the access error. Edits use `If-Match` with the document
 revision (`428` without it, `409` on a mismatch).
 
 Archived tables open read-only; see [Archived tables](#archived-tables). The
-read-only sheet is shared by the table view and a guest link: action buttons
+read-only sheet is shared by the table view and a guest link: editing controls
 (damage, rest, experience, point steppers, spell slots, select triggers) are
-disabled, while tabs, collapsible sections, popovers and dialogs stay usable.
+disabled or hidden, while reading controls — tabs, collapsible sections,
+popovers, dialogs, and buttons that open read-only content (backstory, the XP
+log, sandbox note tabs and journal) — stay usable. A reading button without
+ARIA disclosure semantics is marked `data-readonly-allow`; an editing trigger
+that Radix exposes as a disclosure (Select) is marked `data-readonly-block`.
+The rule lives in `src/lib/share-readonly.ts` and is enforced by
+`SharedSheetView`; guest writes are rejected by the server (no session).
 
 ## Table settings
 

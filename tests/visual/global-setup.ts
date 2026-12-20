@@ -965,7 +965,10 @@ async function seedAdminFixtures(
  * PNG от прогона к прогону. В `shares.json` лежит только SHA-256, как в
  * приложении.
  */
-function seedShareFixtures(workers: VisualAccount[]): void {
+function seedShareFixtures(
+  workers: VisualAccount[],
+  sandboxAdmin: VisualAccount | null,
+): void {
   const dataDir = process.env.DCS_VISUAL_DATA_DIR;
   if (!dataDir) {
     console.log(
@@ -982,53 +985,108 @@ function seedShareFixtures(workers: VisualAccount[]): void {
       createdAt: string;
       expiresAt: null;
       includeHistory: boolean;
+      permissions?: {
+        notes: boolean;
+        sheetNotes: boolean;
+        backstory: boolean;
+        quests: boolean;
+      };
     }
   > = {};
 
-  workers.forEach((worker, index) => {
-    const dndId = worker.characters.dnd;
-    const dhId = worker.characters.dh;
-    if (!dndId) return;
-    const token = shareTokenFor(index, 'plain');
-    const historyToken = shareTokenFor(index, 'history');
+  const register = (
+    worker: VisualAccount,
+    token: string,
+    characterId: string,
+    createdAt: string,
+    options: {
+      includeHistory?: boolean;
+      allPermissions?: boolean;
+      permissions?: {
+        notes: boolean;
+        sheetNotes: boolean;
+        backstory: boolean;
+        quests: boolean;
+      };
+    } = {},
+  ): void => {
     const hash = crypto
       .createHash('sha256')
       .update(token, 'utf8')
       .digest('hex');
-    const historyHash = crypto
-      .createHash('sha256')
-      .update(historyToken, 'utf8')
-      .digest('hex');
+    let permissions = options.permissions;
+    if (options.allPermissions === false) {
+      permissions = {
+        notes: false,
+        sheetNotes: false,
+        backstory: false,
+        quests: false,
+      };
+    }
     shares[hash] = {
       uid: worker.user.uid,
-      characterId: dndId,
-      createdAt: '2026-01-10T10:00:00.000Z',
+      characterId,
+      createdAt,
       expiresAt: null,
-      includeHistory: false,
+      includeHistory: options.includeHistory === true,
+      ...(permissions ? { permissions } : {}),
     };
-    shares[historyHash] = {
-      uid: worker.user.uid,
-      characterId: dndId,
-      createdAt: '2026-01-10T10:01:00.000Z',
-      expiresAt: null,
+  };
+
+  workers.forEach((worker, index) => {
+    const dndId = worker.characters.dnd;
+    const dhId = worker.characters.dh;
+    // Вторая редакция DH: сегмент-сосед по семейству, без литерала id игры
+    // в хосте, чтобы сценарий оставался общим (D24).
+    const dh2Segment = Object.keys(worker.characters).find(
+      (segment) => segment.startsWith('dh') && segment !== 'dh',
+    );
+    const dh2Id = dh2Segment ? worker.characters[dh2Segment] : undefined;
+    if (!dndId) return;
+    const token = shareTokenFor(index, 'plain');
+    const historyToken = shareTokenFor(index, 'history');
+    register(worker, token, dndId, '2026-01-10T10:00:00.000Z');
+    register(worker, historyToken, dndId, '2026-01-10T10:01:00.000Z', {
       includeHistory: true,
-    };
+    });
     // Второй токен — на второй лист набора: мобильная гостевая проверяется на
     // двух раскладках, а лист второй редакции трёхпанельный и ломался по ширине.
     let dhToken: string | undefined;
     if (dhId) {
       dhToken = shareTokenFor(index, 'dh');
-      const dhHash = crypto
-        .createHash('sha256')
-        .update(dhToken, 'utf8')
-        .digest('hex');
-      shares[dhHash] = {
-        uid: worker.user.uid,
-        characterId: dhId,
-        createdAt: '2026-01-10T10:02:00.000Z',
-        expiresAt: null,
-        includeHistory: false,
-      };
+      register(worker, dhToken, dhId, '2026-01-10T10:02:00.000Z');
+    }
+    // DH2 — вторая редакция: у неё свои читающие кнопки (Backstory, XP log,
+    // сворачивание панелей), их и проверяем в гостевой ссылке.
+    let dh2Token: string | undefined;
+    if (dh2Id) {
+      dh2Token = shareTokenFor(index, 'second');
+      register(worker, dh2Token, dh2Id, '2026-01-10T10:03:00.000Z');
+    }
+    // Ссылки с закрытыми разделами: чтение остаётся на месте, а скрытые
+    // разделы исчезают из разметки.
+    const restrictedToken = shareTokenFor(index, 'restricted');
+    register(worker, restrictedToken, dndId, '2026-01-10T10:04:00.000Z', {
+      allPermissions: false,
+    });
+    let dhRestrictedToken: string | undefined;
+    let dhPartialToken: string | undefined;
+    if (dhId) {
+      dhRestrictedToken = shareTokenFor(index, 'dhrestricted');
+      register(worker, dhRestrictedToken, dhId, '2026-01-10T10:05:00.000Z', {
+        allPermissions: false,
+      });
+      // Частичные права: заметки и предыстория открыты, заметки на листе и
+      // журнал закрыты. Проверяем, что разделы не зависят друг от друга.
+      dhPartialToken = shareTokenFor(index, 'partial');
+      register(worker, dhPartialToken, dhId, '2026-01-10T10:06:00.000Z', {
+        permissions: {
+          notes: true,
+          sheetNotes: false,
+          backstory: true,
+          quests: false,
+        },
+      });
     }
 
     worker.share = {
@@ -1036,8 +1094,38 @@ function seedShareFixtures(workers: VisualAccount[]): void {
       historyToken,
       characterId: dndId,
       ...(dhToken && dhId ? { dhToken, dhCharacterId: dhId } : {}),
+      ...(dh2Token && dh2Id ? { dh2Token, dh2CharacterId: dh2Id } : {}),
+      restrictedToken,
+      restrictedCharacterId: dndId,
+      ...(dhRestrictedToken && dhId
+        ? {
+            dhRestrictedToken,
+            dhRestrictedCharacterId: dhId,
+          }
+        : {}),
+      ...(dhPartialToken && dhId
+        ? { dhPartialToken, dhPartialCharacterId: dhId }
+        : {}),
     };
   });
+
+  // Песочница есть только у служебного админа: сеем ссылку детерминированным
+  // токеном, иначе гостевой сценарий выдавал бы ссылку через API и ротировал
+  // её параллельно с игровым visual-сценарием.
+  const sandboxCharacterId = sandboxAdmin?.characters.sandbox;
+  if (sandboxAdmin && sandboxCharacterId) {
+    const sandboxToken = shareTokenFor(0, 'sandbox');
+    register(
+      sandboxAdmin,
+      sandboxToken,
+      sandboxCharacterId,
+      '2026-01-10T10:07:00.000Z',
+    );
+    sandboxAdmin.share = {
+      token: sandboxToken,
+      characterId: sandboxCharacterId,
+    };
+  }
 
   fs.writeFileSync(
     path.join(dataDir, 'shares.json'),
@@ -1049,7 +1137,15 @@ function seedShareFixtures(workers: VisualAccount[]): void {
 /** 43 символа base64url, уникальные на воркера. */
 function shareTokenFor(
   index: number,
-  variant: 'plain' | 'history' | 'dh',
+  variant:
+    | 'plain'
+    | 'history'
+    | 'dh'
+    | 'second'
+    | 'restricted'
+    | 'dhrestricted'
+    | 'partial'
+    | 'sandbox',
 ): string {
   const prefix = `visual${variant}${index.toString(36)}`;
   return (prefix + 'A'.repeat(43)).slice(0, 43);
@@ -2485,7 +2581,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     fixtures,
   });
 
-  seedShareFixtures([...workers, guest]);
+  const adminFixtures = await seedAdminFixtures(baseURL, fixtures);
+  seedShareFixtures([...workers, guest], adminFixtures?.sandboxAdmin ?? null);
   seedHistoryFixtures([...workers, guest]);
   const partiesSeeded = seedPartyFixtures(
     workers,
@@ -2495,8 +2592,6 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   );
   const displayFixtures = await seedDisplayFixtures(baseURL, fixtures);
   const runFixtures = await seedRunFixtures(baseURL, fixtures, projects);
-
-  const adminFixtures = await seedAdminFixtures(baseURL, fixtures);
 
   const state: VisualStateFile = {
     baseURL,

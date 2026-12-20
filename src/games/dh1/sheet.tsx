@@ -1192,6 +1192,7 @@ export const Dh1Sheet = React.forwardRef<
                 variant="ghost"
                 className="h-full w-full py-4"
                 onClick={() => setIsSkillsPanelCollapsed(false)}
+                data-readonly-allow=""
               >
                 <span className="text-muted-foreground rotate-180 transform text-center text-sm font-semibold tracking-widest whitespace-nowrap uppercase [writing-mode:vertical-rl]">
                   {t('common.skills')}, {t('dh1.talentsAndTraits')},{' '}
@@ -1208,6 +1209,7 @@ export const Dh1Sheet = React.forwardRef<
                   onClick={() => setIsSkillsPanelCollapsed(true)}
                   aria-label={t('dh1.collapsePanel')}
                   data-testid="collapse-skills-panel"
+                  data-readonly-allow=""
                   className={cn('shrink-0', isPhoneView && 'hidden')}
                 >
                   <ChevronLeft className="h-5 w-5" />
@@ -1746,6 +1748,7 @@ export const Dh1Sheet = React.forwardRef<
                 variant="ghost"
                 className="h-full w-full py-4"
                 onClick={() => setIsEquipmentPanelCollapsed(false)}
+                data-readonly-allow=""
               >
                 <span className="text-muted-foreground rotate-180 transform text-center text-sm font-semibold tracking-widest whitespace-nowrap uppercase [writing-mode:vertical-rl]">
                   {t('dh1.equipment')}, {t('common.inventory')} &amp;{' '}
@@ -1766,6 +1769,7 @@ export const Dh1Sheet = React.forwardRef<
                   onClick={() => setIsEquipmentPanelCollapsed(true)}
                   aria-label={t('dh1.collapsePanel')}
                   data-testid="collapse-equipment-panel"
+                  data-readonly-allow=""
                   className="shrink-0"
                 >
                   <ChevronRight className="h-5 w-5" />

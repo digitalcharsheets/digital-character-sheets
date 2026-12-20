@@ -464,6 +464,16 @@ body > div:first-child {
   pointer-events: none;
 }
 
+/* Поле ввода read-only листа (заметки в поповерах, трекинг) страж помечает
+   `data-readonly-locked`: приглушённая поверхность и обычный курсор
+   отличают его от активного поля, не пряча текст от чтения и копирования.
+   Фокус-кольцо не убираем: поле остаётся доступным с клавиатуры. */
+[data-readonly-locked] {
+  background-color: hsl(var(--muted) / 0.45);
+  cursor: default;
+  resize: none;
+}
+
 [data-card-surface='muted'] {
   background-color: hsl(var(--muted));
 }

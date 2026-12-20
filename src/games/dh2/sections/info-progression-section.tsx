@@ -1137,6 +1137,7 @@ export const InfoSection = ({
                 size="sm"
                 className="gap-1.5"
                 onClick={() => setIsBackstoryOpen(true)}
+                data-readonly-allow=""
               >
                 <BookOpen className="h-4 w-4" />
                 {t('common.backstory')}
@@ -1569,6 +1570,7 @@ export const ProgressionSection = ({
                   className="shrink-0"
                   aria-label={t('dh2.experienceLog')}
                   onClick={() => setIsJournalOpen(true)}
+                  data-readonly-allow=""
                 >
                   <ScrollText className="h-4 w-4" />
                 </Button>

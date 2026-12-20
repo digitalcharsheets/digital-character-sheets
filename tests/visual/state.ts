@@ -49,8 +49,12 @@ export interface VisualAccount {
   dhId: string;
   /**
    * Гостевые ссылки, если global-setup имел доступ к data-dir: основная — на
-   * лист `characters.dnd`, `dhToken` — на лист `characters.dh` (публичная
-   * страница /share/<token> не требует логина).
+   * лист `characters.dnd`, `dhToken` — на лист `characters.dh`, `dh2Token` — на
+   * лист второй редакции DH (публичная страница /share/<token> не требует
+   * логина). `restrictedToken` и `dhRestrictedToken` — ссылки с закрытыми
+   * правами (все разделы выключены), чтобы визуальные сценарии проверяли
+   * скрытие контролов, а не только полный доступ. У `sandboxAdmin` в этом же
+   * поле лежит ссылка на лист песочницы (`token`/`characterId`).
    */
   share?: {
     token: string;
@@ -58,6 +62,15 @@ export interface VisualAccount {
     characterId: string;
     dhToken?: string;
     dhCharacterId?: string;
+    dh2Token?: string;
+    dh2CharacterId?: string;
+    restrictedToken?: string;
+    restrictedCharacterId?: string;
+    dhRestrictedToken?: string;
+    dhRestrictedCharacterId?: string;
+    /** DH1: заметки и предыстория открыты, заметки на листе и журнал закрыты. */
+    dhPartialToken?: string;
+    dhPartialCharacterId?: string;
   };
   /**
    * Столы, посеянные для дашборда: свой (роль мастера) и чужой (роль игрока),

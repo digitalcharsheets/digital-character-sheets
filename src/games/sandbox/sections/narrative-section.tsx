@@ -91,6 +91,7 @@ export function NarrativeSection({ character }: SandboxSectionProps) {
               className="h-auto w-full justify-start gap-2 py-2 text-left"
               onClick={() => setActiveTab(tab.id)}
               data-testid={`sandbox-note-tab-${tab.id}`}
+              data-readonly-allow=""
             >
               <FileText className="h-4 w-4 shrink-0" />
               <span className="flex min-w-0 flex-col">

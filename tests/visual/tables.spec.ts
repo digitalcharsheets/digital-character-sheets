@@ -831,7 +831,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       // атрибут не завязываемся, проверяем отсутствие активных контролов.
       const enabledActions = await sheet
         .locator(
-          'button:not([disabled]):not([aria-expanded]):not([aria-haspopup]):not([role="tab"])',
+          'button:not([disabled]):not([aria-expanded]):not([aria-haspopup]):not([role="tab"]):not([data-readonly-allow])',
         )
         .count();
       expect(enabledActions, 'кнопки действий только для чтения').toBe(0);
@@ -856,6 +856,18 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         ).toBe(0);
       }
       await screenshotPage(page, 'table-sheet-en.png');
+
+      // Читающие кнопки в столовом read-only листе работают так же, как в
+      // гостевой ссылке: аккордеон предыстории раскрывается и закрывается.
+      const partyBackstory = sheet.getByRole('button', {
+        name: 'Backstory',
+        exact: true,
+      });
+      await expect(partyBackstory).toBeEnabled();
+      await partyBackstory.click();
+      await expect(partyBackstory).toHaveAttribute('aria-expanded', 'true');
+      await partyBackstory.click();
+      await expect(partyBackstory).toHaveAttribute('aria-expanded', 'false');
     },
   );
 });

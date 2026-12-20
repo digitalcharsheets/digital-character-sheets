@@ -198,6 +198,8 @@ export function ProgressionSection({ character }: SandboxSectionProps) {
           variant="ghost"
           size="sm"
           onClick={() => setJournalOpen(true)}
+          data-testid="sandbox-journal"
+          data-readonly-allow=""
         >
           <BookOpen className="mr-1 h-4 w-4" />
           {t('sandbox.journal')} ({currentPurchases.length})
