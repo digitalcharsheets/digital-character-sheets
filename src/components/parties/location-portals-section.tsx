@@ -159,7 +159,7 @@ export function LocationPortalsSection({
                     })}
                   </span>
                   <span
-                    className="text-muted-foreground block truncate text-[11px]"
+                    className="text-muted-foreground text-11px block truncate"
                     data-testid="location-portal-caption"
                   >
                     {entry.portal.label?.trim() ||

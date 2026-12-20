@@ -481,7 +481,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
               {!readOnly ? (
                 <p
                   data-testid="gm-run-canvas-hint"
-                  className="text-muted-foreground hidden px-1 text-[11px] sm:block"
+                  className="text-muted-foreground text-11px hidden px-1 sm:block"
                 >
                   {t('scenes.runCanvasHint')}
                 </p>
@@ -521,13 +521,13 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                             <span className="min-w-0 flex-1 truncate">
                               {token.label}
                             </span>
-                            <span className="text-muted-foreground shrink-0 text-[11px]">
+                            <span className="text-muted-foreground text-11px shrink-0">
                               {t(KIND_LABEL[token.kind])}
                             </span>
                             {token.groupId ? (
                               <Badge
                                 variant="secondary"
-                                className="shrink-0 px-1.5 py-0 text-[10px]"
+                                className="text-10px shrink-0 px-1.5 py-0"
                                 data-testid="gm-run-readonly-group"
                               >
                                 {t('scenes.tokenGroupLabel', {
@@ -539,7 +539,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                             {!token.visible ? (
                               <Badge
                                 variant="secondary"
-                                className="shrink-0 px-1.5 py-0 text-[10px]"
+                                className="text-10px shrink-0 px-1.5 py-0"
                               >
                                 {t('scenes.hiddenToken')}
                               </Badge>
@@ -547,7 +547,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                             {hp ? (
                               <span
                                 data-testid="gm-run-readonly-hp"
-                                className="shrink-0 text-[11px] tabular-nums"
+                                className="text-11px shrink-0 tabular-nums"
                               >
                                 {hp.current}/{hp.max}
                               </span>

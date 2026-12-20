@@ -149,7 +149,7 @@ export function LocationViewer({
                 и в списках его нет, активную сцену выдаёт кольцо. */}
             <span
               data-testid="location-viewer-on-tv"
-              className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-white"
+              className="text-11px inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 font-medium text-white"
             >
               <span
                 aria-hidden
@@ -169,7 +169,7 @@ export function LocationViewer({
           {/* На узком экране подсказка переносится, а не обрезается: она
               объясняет, что клик по сцене открывает её, а Esc закрывает. */}
           <p
-            className="text-[11px] leading-tight text-white/55"
+            className="text-11px leading-tight text-white/55"
             data-testid="location-viewer-meta"
           >
             {t('scenes.locationMeta', {

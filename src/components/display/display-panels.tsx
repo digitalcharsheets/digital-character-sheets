@@ -225,7 +225,7 @@ export function DisplayStagePanel({
               )}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
+                <span className="text-muted-foreground text-10px font-semibold tracking-widest uppercase">
                   {tokenKindLabel(token, t)}
                 </span>
                 <p className="truncate text-base font-semibold">

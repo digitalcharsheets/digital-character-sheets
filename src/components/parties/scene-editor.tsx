@@ -307,13 +307,13 @@ export function SceneEditor({
             <p className="truncate text-sm font-semibold">
               {scene?.name ?? t('scenes.loading')}
             </p>
-            <p className="text-muted-foreground text-[11px]">
+            <p className="text-muted-foreground text-11px">
               {t('scenes.overlayHint')}
             </p>
           </div>
           <span
             className={cn(
-              'ml-2 hidden rounded-full px-2 py-1 text-[11px] font-semibold sm:inline-flex',
+              'text-11px ml-2 hidden rounded-full px-2 py-1 font-semibold sm:inline-flex',
               saveController.saving
                 ? 'bg-muted text-muted-foreground'
                 : saveController.dirty
@@ -445,7 +445,7 @@ export function SceneEditor({
                 />
               )}
             </div>
-            <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]">
+            <div className="text-muted-foreground text-11px flex flex-wrap items-center justify-between gap-2 px-1">
               <span>
                 {t('scenes.saveShortcut')} ·{' '}
                 {t('scenes.canvasHint', {

@@ -165,7 +165,7 @@ export function SceneViewer({
       <header className="flex h-14 flex-none items-center gap-3 border-b border-white/10 px-4 text-white">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{scene.name}</p>
-          <p className="text-[11px] text-white/55">{t('scenes.viewerHint')}</p>
+          <p className="text-11px text-white/55">{t('scenes.viewerHint')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           {onEdit ? (

@@ -167,7 +167,7 @@ export function LocationSceneRow({
               {layout ? null : (
                 <p
                   className={cn(
-                    'mt-0.5 text-[11px] tabular-nums',
+                    'text-11px mt-0.5 tabular-nums',
                     active
                       ? 'text-primary-soft-foreground'
                       : 'text-muted-foreground',

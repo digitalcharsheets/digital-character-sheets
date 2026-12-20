@@ -72,11 +72,7 @@ export function WhatGmSeesCard({
               {permissions.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
                   {permissions.map((label) => (
-                    <Badge
-                      key={label}
-                      variant="outline"
-                      className="text-[11px]"
-                    >
+                    <Badge key={label} variant="outline" className="text-11px">
                       {label}
                     </Badge>
                   ))}

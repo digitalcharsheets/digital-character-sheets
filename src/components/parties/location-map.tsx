@@ -478,7 +478,7 @@ export function LocationMap({
                 sceneId={scene.id}
                 rev={scene.rev}
               />
-              <span className="pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 text-[10px] leading-tight font-semibold tracking-wide text-white uppercase">
+              <span className="text-10px pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 leading-tight font-semibold tracking-wide text-white uppercase">
                 {scene.name}
               </span>
               {isCollision ? (
@@ -487,7 +487,7 @@ export function LocationMap({
                   data-testid="location-map-collision"
                   className="bg-destructive/30 pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
                 >
-                  <span className="bg-destructive text-destructive-foreground rounded px-1.5 py-0.5 text-[10px] font-semibold shadow-sm">
+                  <span className="bg-destructive text-destructive-foreground text-10px rounded px-1.5 py-0.5 font-semibold shadow-sm">
                     {t('scenes.mapOverlap')}
                   </span>
                 </span>
@@ -628,7 +628,7 @@ export function LocationMap({
       {interactiveRoot ? (
         <>
           {layout ? (
-            <p className="text-muted-foreground pointer-events-none absolute top-2 left-1/2 z-50 hidden -translate-x-1/2 rounded bg-black/55 px-2 py-0.5 text-[10px] text-white shadow-sm md:block">
+            <p className="text-muted-foreground text-10px pointer-events-none absolute top-2 left-1/2 z-50 hidden -translate-x-1/2 rounded bg-black/55 px-2 py-0.5 text-white shadow-sm md:block">
               {t('scenes.mapShowHint')}
             </p>
           ) : null}

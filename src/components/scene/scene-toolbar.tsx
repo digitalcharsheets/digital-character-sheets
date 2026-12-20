@@ -368,7 +368,7 @@ export function SceneToolbar({
           <ZoomOut className="h-4 w-4" aria-hidden />
         </Button>
         <span
-          className="text-muted-foreground w-10 text-center text-[11px] tabular-nums"
+          className="text-muted-foreground text-11px w-10 text-center tabular-nums"
           data-testid="scene-zoom-value"
         >
           {Math.round(zoom * 100)}%
@@ -547,14 +547,14 @@ export function SceneToolbar({
               </Button>
               {mixedSelection ? (
                 <span
-                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
                   data-testid="scene-group-mixed-hint"
                 >
                   {t('scenes.groupMixedHint')}
                 </span>
               ) : tokenGroup ? (
                 <span
-                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
                   data-testid="scene-token-group-hint"
                 >
                   {t('scenes.tokenGroupLabel', {
@@ -563,7 +563,7 @@ export function SceneToolbar({
                 </span>
               ) : vertexHint ? (
                 <span
-                  className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
                   data-testid="scene-vertex-hint"
                 >
                   {vertexHint}
@@ -574,7 +574,7 @@ export function SceneToolbar({
 
           {tool === 'hand' ? (
             <>
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.handZoomPresets')}
               </span>
               {HAND_ZOOM_PRESETS.map((percent) => {
@@ -598,7 +598,7 @@ export function SceneToolbar({
 
           {isSurfaceTool ? (
             <>
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.roleLabel')}
               </span>
               {SCENE_ROLES.map((item) => {
@@ -662,7 +662,7 @@ export function SceneToolbar({
               {knifeMode === 'window' ? (
                 <>
                   <span
-                    className="text-muted-foreground px-1 text-[11px] uppercase"
+                    className="text-muted-foreground text-11px px-1 uppercase"
                     data-testid="scene-knife-window-size"
                   >
                     {t('scenes.knifeWindowSize')}
@@ -685,7 +685,7 @@ export function SceneToolbar({
               {/* Подсказка занимает остаток строки и переносится по словам:
                   иначе длинный текст выталкивал бы масштаб на новую строку. */}
               <span
-                className="text-muted-foreground min-w-0 flex-1 px-1 text-[11px] leading-tight"
+                className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
                 data-testid="scene-knife-hint"
               >
                 {knifeMode === 'window'
@@ -697,7 +697,7 @@ export function SceneToolbar({
 
           {tool === 'label' ? (
             <>
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.labelSize')}
               </span>
               {LABEL_SIZES.map((item) => (
@@ -713,7 +713,7 @@ export function SceneToolbar({
                   {t(item.label)}
                 </Button>
               ))}
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.opacity')}
               </span>
               {LABEL_OPACITIES.map((item) => (
@@ -737,7 +737,7 @@ export function SceneToolbar({
 
           {tool === 'token' ? (
             <>
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.tokenKind')}
               </span>
               {TOKEN_KINDS.map((item) => (
@@ -753,7 +753,7 @@ export function SceneToolbar({
                   {t(item.label)}
                 </Button>
               ))}
-              <span className="text-muted-foreground px-1 text-[11px] uppercase">
+              <span className="text-muted-foreground text-11px px-1 uppercase">
                 {t('scenes.tokenSize')}
               </span>
               {TOKEN_SIZES.map((item) => (

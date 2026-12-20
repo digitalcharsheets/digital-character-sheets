@@ -177,7 +177,7 @@ export function SceneShapeEditor({
       </div>
       <div className="grid grid-cols-2 gap-1.5">
         {fields.map(([field, value]) => (
-          <label key={field} className="space-y-0.5 text-[11px]">
+          <label key={field} className="text-11px space-y-0.5">
             <span className="text-muted-foreground">
               {t(`scenes.geometry.${field}`)}
             </span>
@@ -199,7 +199,7 @@ export function SceneShapeEditor({
         ))}
       </div>
       <div className="mt-1.5 space-y-0.5">
-        <span className="text-muted-foreground text-[11px]">
+        <span className="text-muted-foreground text-11px">
           {t('scenes.roleLabel')}
         </span>
         <Select
@@ -223,7 +223,7 @@ export function SceneShapeEditor({
           </SelectContent>
         </Select>
       </div>
-      <p className="text-muted-foreground mt-1 text-[10px]">
+      <p className="text-muted-foreground text-10px mt-1">
         {t('scenes.onMapHint')}
       </p>
     </div>
@@ -259,7 +259,7 @@ export function SceneCanvasHint({
     <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-end justify-between gap-2">
       <p
         data-testid="scene-canvas-hint"
-        className="text-muted-foreground bg-card/85 max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1 text-[11px]"
+        className="text-muted-foreground bg-card/85 text-11px max-w-[min(560px,calc(100%-7rem))] rounded px-2 py-1"
       >
         {vertexHint ??
           (polygonActive

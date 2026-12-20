@@ -100,7 +100,7 @@ export function GmRunScenes({
             className="flex shrink-0 items-center gap-1.5"
             data-testid="gm-run-scene-group"
           >
-            <span className="text-muted-foreground max-w-[9rem] truncate text-[11px] font-semibold tracking-wide uppercase">
+            <span className="text-muted-foreground text-11px max-w-[9rem] truncate font-semibold tracking-wide uppercase">
               {group.label}
             </span>
             {group.scenes.map((scene) => {
@@ -147,14 +147,14 @@ export function GmRunScenes({
       aria-label={t('scenes.runScenesList')}
       className="border-border bg-background flex w-56 flex-none flex-col overflow-y-auto border-r p-2"
     >
-      <h2 className="text-muted-foreground px-1.5 pb-2 text-[11px] font-semibold tracking-widest uppercase">
+      <h2 className="text-muted-foreground text-11px px-1.5 pb-2 font-semibold tracking-widest uppercase">
         {t('scenes.runScenesList')}
       </h2>
       <nav className="space-y-3">
         {groups.map((group) => (
           <div key={group.key} data-testid="gm-run-scene-group">
             <p
-              className="text-muted-foreground truncate px-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase"
+              className="text-muted-foreground text-11px truncate px-1.5 pb-1 font-semibold tracking-wide uppercase"
               title={group.label}
             >
               {group.label}

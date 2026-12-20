@@ -121,7 +121,7 @@ export function SceneTokenPropertiesPanel({
             <Label>
               {t('scenes.tokenGroupLabel', { count: group.members.length })}
             </Label>
-            <span className="text-muted-foreground text-[11px]">
+            <span className="text-muted-foreground text-11px">
               {t('scenes.groupActions')}
             </span>
           </div>

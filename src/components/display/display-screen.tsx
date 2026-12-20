@@ -302,7 +302,7 @@ export function DisplayScreen({
           </Link>
           <div className="min-w-0">
             {manifest ? (
-              <p className="text-muted-foreground max-w-80 truncate text-[10px] font-semibold tracking-widest uppercase">
+              <p className="text-muted-foreground text-10px max-w-80 truncate font-semibold tracking-widest uppercase">
                 {(language === 'ru'
                   ? manifest.game.name.ru
                   : manifest.game.name.en) ?? manifest.game.name.en}
@@ -318,7 +318,7 @@ export function DisplayScreen({
         </div>
 
         <div className="min-w-0 flex-1 text-center">
-          <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
+          <p className="text-muted-foreground text-10px font-semibold tracking-widest uppercase">
             {t('display.scene')}
           </p>
           <p className="truncate text-lg font-semibold">
@@ -409,7 +409,7 @@ export function DisplayScreen({
               // перекрывали друг друга.
               <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-end justify-between gap-2">
                 <SceneLegend />
-                <span className="bg-card/85 text-muted-foreground rounded px-2 py-1 text-[11px] tabular-nums">
+                <span className="bg-card/85 text-muted-foreground text-11px rounded px-2 py-1 tabular-nums">
                   {t('display.grid', {
                     size: scene.grid.size,
                     unit:
@@ -433,10 +433,10 @@ export function DisplayScreen({
       <footer className="border-border flex flex-wrap items-center gap-4 border-t px-6 py-2.5">
         <DisplayInitiativeStrip initiative={initiative} tokens={tokens} />
         <div className="ml-auto flex shrink-0 flex-col items-end">
-          <span className="text-muted-foreground text-[11px]">
+          <span className="text-muted-foreground text-11px">
             {t('display.autoRefresh', { seconds: POLL_SECONDS })}
           </span>
-          <span className="text-muted-foreground text-[11px]">
+          <span className="text-muted-foreground text-11px">
             {t('display.hiddenHint')}
           </span>
         </div>

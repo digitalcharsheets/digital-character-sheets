@@ -185,7 +185,7 @@ export function SceneCard({
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{scene.name}</h3>
-          <p className="text-muted-foreground mt-0.5 text-[11px]">
+          <p className="text-muted-foreground text-11px mt-0.5">
             {t('scenes.cardMeta', {
               primitives: scene.primitiveCount,
               tokens: scene.tokenCount,
@@ -221,7 +221,7 @@ export function SceneCard({
             <SceneDeleteDialog name={scene.name} onConfirm={onDelete} />
           ) : null}
         </div>
-        <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
+        <div className="text-muted-foreground text-11px flex items-center gap-2">
           <span className="ml-auto shrink-0">
             {scene.grid.cols}×{scene.grid.rows}
           </span>

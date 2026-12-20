@@ -93,7 +93,7 @@ export function GmRunAddPcDialog({
                       </span>
                     </span>
                     {onSceneAlready ? (
-                      <span className="bg-secondary text-secondary-foreground shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="bg-secondary text-secondary-foreground text-10px shrink-0 rounded-full px-2 py-0.5 font-semibold">
                         {t('scenes.runOnScene')}
                       </span>
                     ) : null}

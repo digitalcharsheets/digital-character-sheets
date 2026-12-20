@@ -317,7 +317,7 @@ export function SceneContextMenu({
       {view !== 'main' ? (
         <>
           {viewTitle ? (
-            <div className="text-muted-foreground px-2 py-1 text-[11px] font-semibold">
+            <div className="text-muted-foreground text-11px px-2 py-1 font-semibold">
               {viewTitle}
             </div>
           ) : null}

@@ -129,7 +129,7 @@ export function ScenePortalsPanel({
                   <p className="truncate text-xs font-medium">
                     {target ? target.name : t('scenes.portalTargetMissing')}
                   </p>
-                  <p className="text-muted-foreground truncate text-[11px]">
+                  <p className="text-muted-foreground text-11px truncate">
                     {portal.label ? `${portal.label} · ` : ''}
                     {portal.x}; {portal.y}
                   </p>

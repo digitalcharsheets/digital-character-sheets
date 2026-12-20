@@ -187,7 +187,7 @@ export function LocationCard({
         <div className="min-w-0">
           <h4 className="truncate text-sm font-semibold">{location.name}</h4>
           <p
-            className="text-muted-foreground mt-0.5 text-[11px]"
+            className="text-muted-foreground text-11px mt-0.5"
             data-testid="location-meta"
           >
             {t('scenes.locationMeta', {
@@ -196,7 +196,7 @@ export function LocationCard({
               rows,
             })}
           </p>
-          <p className="text-muted-foreground text-[11px]">
+          <p className="text-muted-foreground text-11px">
             {gridCellLabel(location.grid, t)} ·{' '}
             {backgroundLabel(location.background, t)}
           </p>

@@ -231,7 +231,7 @@ export function SceneTemplatePicker({
       </div>
       {userTemplates.length > 0 ? (
         <p
-          className="text-muted-foreground text-[11px]"
+          className="text-muted-foreground text-11px"
           data-testid="scene-template-local-hint"
         >
           {t('scenes.templateLocalHint')}

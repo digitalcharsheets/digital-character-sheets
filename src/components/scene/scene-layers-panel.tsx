@@ -466,7 +466,7 @@ export function SceneLayersPanel({
           >
             <div
               aria-hidden="true"
-              className="text-muted-foreground flex items-center justify-between px-1 py-1 text-[11px] font-semibold tracking-wide uppercase"
+              className="text-muted-foreground text-11px flex items-center justify-between px-1 py-1 font-semibold tracking-wide uppercase"
             >
               <span>{t('scenes.layersObjectsLabel')}</span>
               <span
@@ -501,7 +501,7 @@ export function SceneLayersPanel({
               ),
             )}
             {!hasObjects ? (
-              <p className="text-muted-foreground px-1 py-1 text-[11px]">
+              <p className="text-muted-foreground text-11px px-1 py-1">
                 {t('scenes.layersEmpty')}
               </p>
             ) : null}
@@ -514,7 +514,7 @@ export function SceneLayersPanel({
           >
             <div
               aria-hidden="true"
-              className="text-muted-foreground flex items-center justify-between px-1 py-1 text-[11px] font-semibold tracking-wide uppercase"
+              className="text-muted-foreground text-11px flex items-center justify-between px-1 py-1 font-semibold tracking-wide uppercase"
             >
               <span>{t('scenes.layersTokensLabel')}</span>
               <span
@@ -534,7 +534,7 @@ export function SceneLayersPanel({
               />
             ))}
             {hasTokens ? (
-              <p className="text-muted-foreground px-1 py-1 text-[11px] leading-snug">
+              <p className="text-muted-foreground text-11px px-1 py-1 leading-snug">
                 {t('scenes.layersTokensHint')}
               </p>
             ) : null}
@@ -573,7 +573,7 @@ export function SceneLayersPanel({
       ) : null}
       <p
         id={hintId}
-        className="text-muted-foreground px-1 text-[11px] leading-snug"
+        className="text-muted-foreground text-11px px-1 leading-snug"
       >
         {t('scenes.layersHint')}
       </p>

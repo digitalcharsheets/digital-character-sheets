@@ -187,7 +187,7 @@ export function ChapterList({
 
   return (
     <div className="min-w-0 space-y-3">
-      <h3 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+      <h3 className="text-muted-foreground text-11px font-semibold tracking-wide uppercase">
         {t('scenes.chapters')}
       </h3>
       {readOnly || chapters.length === 0 ? (
@@ -216,7 +216,7 @@ export function ChapterList({
                   </span>
                   <span
                     className={cn(
-                      'w-full truncate text-[11px]',
+                      'text-11px w-full truncate',
                       active
                         ? 'text-primary-soft-foreground'
                         : 'text-muted-foreground',
@@ -347,7 +347,7 @@ function SortableChapterItem({
           </span>
           <span
             className={cn(
-              'w-full truncate text-[11px]',
+              'text-11px w-full truncate',
               active ? 'text-primary-soft-foreground' : 'text-muted-foreground',
             )}
           >

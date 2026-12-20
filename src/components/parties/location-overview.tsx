@@ -471,7 +471,7 @@ export function LocationOverview({
             </div>
             {canEdit ? (
               <p
-                className="text-muted-foreground mt-2 text-center text-[11px]"
+                className="text-muted-foreground text-11px mt-2 text-center"
                 data-testid="location-map-zoom-hint"
               >
                 {t('scenes.mapZoomHint')}

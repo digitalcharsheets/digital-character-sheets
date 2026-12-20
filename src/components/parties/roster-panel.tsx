@@ -452,7 +452,7 @@ function RosterCard({
                   key={vital.id}
                   className="border-border rounded-md border px-1.5 py-1"
                 >
-                  <p className="text-muted-foreground text-[10px] font-semibold tracking-wide uppercase">
+                  <p className="text-muted-foreground text-10px font-semibold tracking-wide uppercase">
                     {tUnsafe(vital.labelKey)}
                   </p>
                   <p className="text-sm font-semibold">{vital.value}</p>

@@ -235,7 +235,7 @@ export function SceneLegend({ className }: { className?: string }) {
     <ul
       className={cn(
         // flex-wrap: на телефоне шесть ролей не должны вылезать за экран.
-        'border-border bg-card/90 text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-2.5 py-1 text-[11px] backdrop-blur',
+        'border-border bg-card/90 text-muted-foreground text-11px flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-2.5 py-1 backdrop-blur',
         className,
       )}
     >

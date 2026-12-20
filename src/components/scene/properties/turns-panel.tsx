@@ -196,7 +196,7 @@ export function SceneTurnsPanel({
             <div className="space-y-3" data-testid="initiative-list">
               {groups.map((group) => (
                 <div key={group.kind} className="space-y-1">
-                  <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
+                  <p className="text-muted-foreground text-10px font-semibold tracking-widest uppercase">
                     {group.label}
                   </p>
                   <ul className="space-y-1">

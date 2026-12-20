@@ -177,7 +177,7 @@ export function LocationMapPortals({
             data-portal-id={link.portalId}
             title={text}
             className={cn(
-              'border-border bg-card/95 text-foreground pointer-events-none absolute z-40 max-w-[12rem] -translate-x-1/2 -translate-y-1/2 truncate rounded border px-1.5 py-0.5 text-[10px] leading-tight font-medium shadow-sm',
+              'border-border bg-card/95 text-foreground text-10px pointer-events-none absolute z-40 max-w-[12rem] -translate-x-1/2 -translate-y-1/2 truncate rounded border px-1.5 py-0.5 leading-tight font-medium shadow-sm',
               highlighted && 'border-primary',
             )}
             style={{
@@ -561,7 +561,7 @@ export function LocationMapControls({
       </Button>
       <span
         data-testid="location-map-zoom"
-        className="text-muted-foreground w-10 text-center text-[11px] tabular-nums"
+        className="text-muted-foreground text-11px w-10 text-center tabular-nums"
       >
         {Math.round(zoom * 100)}%
       </span>

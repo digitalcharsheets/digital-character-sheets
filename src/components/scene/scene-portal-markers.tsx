@@ -67,7 +67,7 @@ export function ScenePortalMarkers({
               title={aria}
               style={position}
               className={cn(
-                'border-primary bg-primary-soft text-primary-soft-foreground focus-visible:ring-ring pointer-events-auto absolute flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold shadow transition-colors hover:brightness-105 focus-visible:ring-2 focus-visible:outline-none',
+                'border-primary bg-primary-soft text-primary-soft-foreground focus-visible:ring-ring text-11px pointer-events-auto absolute flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2.5 py-1 font-semibold shadow transition-colors hover:brightness-105 focus-visible:ring-2 focus-visible:outline-none',
                 'md:min-h-9',
               )}
               onPointerDown={(event) => event.stopPropagation()}
@@ -88,7 +88,7 @@ export function ScenePortalMarkers({
             data-portal-id={portal.id}
             data-target-scene-id={portal.targetSceneId}
             style={position}
-            className="border-primary bg-primary-soft text-primary-soft-foreground pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold shadow"
+            className="border-primary bg-primary-soft text-primary-soft-foreground text-11px pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full border px-2 py-0.5 font-semibold shadow"
           >
             {content}
           </div>

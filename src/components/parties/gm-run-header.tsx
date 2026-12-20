@@ -128,7 +128,7 @@ export function GmRunHeader({
           {context ? (
             <p
               data-testid="gm-run-context"
-              className="text-muted-foreground hidden truncate text-[11px] sm:block"
+              className="text-muted-foreground text-11px hidden truncate sm:block"
             >
               {context}
             </p>
@@ -225,7 +225,7 @@ export function GmRunHeader({
               data-testid="gm-run-save-state"
               data-state={saving || dirty ? 'saving' : 'saved'}
               className={cn(
-                'hidden rounded-full px-2 py-1 text-[11px] font-semibold sm:inline-flex',
+                'text-11px hidden rounded-full px-2 py-1 font-semibold sm:inline-flex',
                 saving || dirty
                   ? 'bg-muted text-muted-foreground'
                   : 'bg-primary-soft text-primary-soft-foreground',

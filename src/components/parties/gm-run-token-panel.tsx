@@ -163,18 +163,18 @@ export function GmRunTokenPanel({
                       <span className="block truncate font-medium">
                         {token.label}
                       </span>
-                      <span className="text-muted-foreground block truncate text-[10px]">
+                      <span className="text-muted-foreground text-10px block truncate">
                         {t(KIND_LABEL[token.kind])}
                         {hp ? ` · ${hp.current}/${hp.max}` : ''}
                       </span>
                     </span>
                     {currentTurn(token.id) ? (
-                      <span className="bg-info-soft text-info-soft-foreground shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                      <span className="bg-info-soft text-info-soft-foreground text-10px shrink-0 rounded-full px-1.5 py-0.5 font-semibold">
                         {t('scenes.runCurrentTurn')}
                       </span>
                     ) : null}
                     {!token.visible ? (
-                      <span className="bg-secondary text-secondary-foreground shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                      <span className="bg-secondary text-secondary-foreground text-10px shrink-0 rounded-full px-1.5 py-0.5 font-semibold">
                         {t('scenes.hiddenToken')}
                       </span>
                     ) : null}
@@ -223,7 +223,7 @@ export function GmRunTokenPanel({
                 <div className="space-y-1">
                   <Label
                     htmlFor="run-token-x"
-                    className="text-muted-foreground text-[11px]"
+                    className="text-muted-foreground text-11px"
                   >
                     {t('scenes.geometry.x')}
                   </Label>
@@ -251,7 +251,7 @@ export function GmRunTokenPanel({
                 <div className="space-y-1">
                   <Label
                     htmlFor="run-token-y"
-                    className="text-muted-foreground text-[11px]"
+                    className="text-muted-foreground text-11px"
                   >
                     {t('scenes.geometry.y')}
                   </Label>

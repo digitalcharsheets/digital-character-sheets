@@ -43,7 +43,7 @@ export function LocationSelectedScene({
         active ? 'border-primary ring-primary/40 ring-2' : 'border-primary/50',
       )}
     >
-      <p className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+      <p className="text-muted-foreground text-11px font-semibold tracking-wide uppercase">
         {t('scenes.selectedSceneLabel')}
       </p>
       <p
@@ -52,7 +52,7 @@ export function LocationSelectedScene({
       >
         {scene.name}
       </p>
-      <p className="text-muted-foreground text-[11px] tabular-nums">
+      <p className="text-muted-foreground text-11px tabular-nums">
         {t('scenes.scenePosition', { x, y })} · {scene.grid.cols}×
         {scene.grid.rows}
       </p>
