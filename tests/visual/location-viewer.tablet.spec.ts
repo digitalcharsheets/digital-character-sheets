@@ -5,13 +5,13 @@ import { openScenesTab } from './editor-helpers';
 import { expectNoHorizontalOverflow, getDisplayParty } from './helpers';
 
 /**
- * Планшет (1024×768): полноэкранный просмотр локации — та же карта, что на
- * десктопе, но вписанная в экран по ширине/высоте: шапка, отступы и
- * соотношение 48:32 не должны выталкивать карту за вьюпорт. Эталон не
- * снимается — проверяется геометрия и поведение (зум, Esc, возврат фокуса).
+ * Планшет (1024×768): полноэкранный просмотр локации — тот же общий каркас
+ * `ViewerShell` и композитная карта, что на десктопе, вписанные в экран.
+ * Эталон не снимается — проверяются геометрия, зум/панорама, клик по области
+ * сцены и возврат фокуса.
  */
 test.describe('просмотр локации (планшет)', () => {
-  test('tablet: карта вписана в экран, зум и Esc работают', async ({
+  test('tablet: композит вписан в экран, зум/пан и Esc работают', async ({
     page,
     context,
   }) => {
@@ -32,13 +32,14 @@ test.describe('просмотр локации (планшет)', () => {
       'Flooded crypt',
     );
 
-    const map = viewer.getByTestId('location-map');
-    await expect(map).toHaveAttribute('data-cols', '48');
-    await expect(map.getByTestId('location-map-tile')).toHaveCount(3);
-    // Переходы локации в просмотрщике только для чтения: 6 стрелок, ручек нет.
-    await expect(map.getByTestId('location-portal-link')).toHaveCount(6);
-    await expect(map.getByTestId('location-portal-handle')).toHaveCount(0);
-    const box = await map.boundingBox();
+    const frame = viewer.getByTestId('location-viewer-frame');
+    const canvas = viewer.getByTestId('scene-canvas');
+    await expect(frame).toBeVisible();
+    await expect(canvas).toBeVisible();
+    // Переходы — маркеры, без ручек перетаскивания.
+    await expect(viewer.getByTestId('scene-portal-marker')).toHaveCount(6);
+
+    const box = await frame.boundingBox();
     expect(box, 'карта просмотра видна').not.toBeNull();
     const viewport = page.viewportSize();
     expect(viewport, 'размер вьюпорта планшета').not.toBeNull();
@@ -51,45 +52,40 @@ test.describe('просмотр локации (планшет)', () => {
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 0.5);
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 0.5);
-    expect(box!.width / box!.height).toBeCloseTo(48 / 32, 2);
 
-    // Зум и «вписать» — те же контролы LocationMap, что в обзоре.
-    await map.getByTestId('location-map-zoom-in').click();
-    await expect(map).toHaveAttribute('data-zoom', '1.25');
-    await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
+    // Зум и «Вписать» — общий футер просмотра.
+    await viewer.getByLabel('Zoom in').click();
+    await expect(canvas).toHaveAttribute('data-zoom', '1.25');
+    await expect(canvas).toHaveAttribute('data-pan', '0,0');
 
-    // Панорама тянется с плитки сцены: drag не открывает SceneViewer,
-    // короткий клик по плитке — открывает.
-    const tile = viewer.getByRole('button', {
-      name: /^Scene “Hall of the drowned” at 0,0$/,
-    });
-    const tileBox = await tile.boundingBox();
-    expect(tileBox, 'плитка сцены видна').not.toBeNull();
-    await page.mouse.move(
-      tileBox!.x + tileBox!.width / 2,
-      tileBox!.y + tileBox!.height / 2,
-    );
+    // Панорама тянется с карты: drag не открывает SceneViewer.
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
     await page.mouse.move(
-      tileBox!.x + tileBox!.width / 2 + 50,
-      tileBox!.y + tileBox!.height / 2 + 25,
+      box!.x + box!.width / 2 + 50,
+      box!.y + box!.height / 2 + 25,
       { steps: 8 },
     );
     await page.mouse.up();
-    await expect(map).toHaveAttribute('data-zoom', '1.25');
-    await expect(map).not.toHaveAttribute('data-pan', '0.00,0.00');
+    await expect(canvas).toHaveAttribute('data-zoom', '1.25');
+    await expect(canvas).not.toHaveAttribute('data-pan', '0,0');
     await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
 
-    await tile.click();
+    await viewer.getByRole('button', { name: 'Fit to view' }).click();
+    await expect(canvas).toHaveAttribute('data-zoom', '1');
+    await expect(canvas).toHaveAttribute('data-pan', '0,0');
+
+    // Короткий клик по области сцены Hall открывает SceneViewer поверх.
+    await page.mouse.click(
+      box!.x + box!.width * 0.25,
+      box!.y + box!.height * 0.3,
+    );
     const sceneViewer = page.getByTestId('scene-viewer');
     await expect(sceneViewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sceneViewer).toHaveCount(0);
     await expect(viewer).toBeVisible();
-
-    await map.getByTestId('location-map-zoom-out').click();
-    await expect(map).toHaveAttribute('data-zoom', '1.00');
-    await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
+    await expect(frame).toBeFocused();
 
     await expectNoHorizontalOverflow(page);
     expect(

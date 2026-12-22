@@ -11,12 +11,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocationViewer } from '@/components/parties/location-viewer';
-import type { SceneSummaryView } from '@/lib/scene';
+import type { SceneRecord, SceneSummaryView } from '@/lib/scene';
 
 import {
   location as makeLocation,
   sceneSummary as makeSceneSummary,
 } from '@tests/support/layout-fixtures';
+import { makeTestScene } from '@tests/support/scene-fixtures';
 
 const { fetchSceneRecord } = vi.hoisted(() => ({ fetchSceneRecord: vi.fn() }));
 
@@ -29,69 +30,53 @@ vi.mock('@/context/language-context', () => ({
 
 vi.mock('@/components/scene/scene-client', () => ({ fetchSceneRecord }));
 
-vi.mock('@/components/parties/location-map', async () => {
+// Метрики канваса в jsdom нулевые; для клика по области сцены подменяем
+// геометрию: 1 клетка = 40 px от левого верхнего угла кадра.
+vi.mock('@/components/scene/scene-canvas-math', () => ({
+  canvasMetrics: () => ({
+    rect: { left: 0, top: 0, width: 960, height: 640 },
+    fit: 1,
+    offsetX: 0,
+    offsetY: 0,
+    cx: 480,
+    cy: 320,
+  }),
+  cellPointFromClient: (event: { clientX: number; clientY: number }) => ({
+    x: event.clientX / 40,
+    y: event.clientY / 40,
+  }),
+  clientFromCellPoint: (point: { x: number; y: number }) => ({
+    left: point.x * 40,
+    top: point.y * 40,
+  }),
+}));
+
+vi.mock('@/components/scene/scene-canvas', async () => {
   const { createElement: h } = await import('react');
   return {
-    LocationMap: (props: {
-      partyId: string;
-      location: { id: string };
-      scenes: readonly unknown[];
-      activeSceneId: string | null;
-      interactive?: boolean;
-      layout?: boolean;
-      panAnywhere?: boolean;
-      portalsByScene?: ReadonlyMap<string, readonly { id: string }[]>;
-      onPortalMove?: (
-        sourceSceneId: string,
-        portalId: string,
-        x: number,
-        y: number,
-      ) => void;
-      onSelect?: (sceneId: string) => void;
-    }) =>
-      h(
-        'div',
-        {
-          'data-testid': 'location-map-mock',
-          'data-party-id': props.partyId,
-          'data-location-id': props.location.id,
-          'data-scene-count': String(props.scenes.length),
-          'data-active-scene': props.activeSceneId ?? '',
-          'data-interactive': String(Boolean(props.interactive)),
-          'data-layout': String(Boolean(props.layout)),
-          'data-pan-anywhere': String(Boolean(props.panAnywhere)),
-          'data-on-portal-move': String(Boolean(props.onPortalMove)),
-          'data-portals': props.portalsByScene
-            ? [...props.portalsByScene.entries()]
-                .map(
-                  ([sceneId, portals]) =>
-                    `${sceneId}:${portals.map((portal) => portal.id).join('|')}`,
-                )
-                .join(',')
-            : '',
-        },
-        h(
-          'button',
-          {
-            type: 'button',
-            'data-testid': 'location-map-tile-mock',
-            onClick: () => props.onSelect?.('sc_hall'),
-          },
-          'scene tile',
-        ),
-      ),
+    SceneCanvas: () =>
+      h('div', { 'data-testid': 'scene-canvas' }, 'composite map'),
   };
 });
 
+function sceneRecord(
+  id: string,
+  name: string,
+  overrides: Partial<SceneRecord> = {},
+): SceneRecord {
+  return makeTestScene({ id, name, ...overrides });
+}
+
+const HALL_NAME = 'Hall of the drowned';
 const sceneSummary: SceneSummaryView = makeSceneSummary({
-  id: 'sc_hall',
-  name: 'Hall of the drowned',
+  id: 'sc_AAAAAAAAAA',
+  name: HALL_NAME,
 });
 
 const location = makeLocation({
   id: 'loc_AAAAAAAAAA',
   name: 'Flooded crypt',
-  scenes: [{ sceneId: 'sc_hall', x: 0, y: 0 }],
+  scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 }],
 });
 
 function renderViewer(overrides: Record<string, unknown> = {}) {
@@ -103,7 +88,7 @@ function renderViewer(overrides: Record<string, unknown> = {}) {
       partyId: 'party_1',
       location,
       scenes: [sceneSummary],
-      activeSceneId: 'sc_hall',
+      activeSceneId: 'sc_AAAAAAAAAA',
       onOpenScene,
       onOpenOverview,
       onClose,
@@ -115,9 +100,9 @@ function renderViewer(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   fetchSceneRecord.mockReset();
-  // По умолчанию запрос порталов не завершается: тесты без порталов не
-  // должны получать state-обновление после unmount.
-  fetchSceneRecord.mockReturnValue(new Promise(() => {}));
+  fetchSceneRecord.mockImplementation(async (_partyId: string, id: string) =>
+    sceneRecord(id, id === 'sc_AAAAAAAAAA' ? HALL_NAME : 'Collapsed corridor'),
+  );
 });
 
 afterEach(() => {
@@ -130,14 +115,14 @@ afterEach(() => {
 
 /**
  * ─── LANDMARK: LOCATION VIEWER ────────────────────────────────────────────
- * Просмотр локации — портальная оболочка над композитной картой: проверяем
- * атрибуты диалога, проброс карты (интерактивность, layout=false, активная
- * сцена), клик по плитке и клавиатурное поведение. Сцену поверх изображаем
- * порталом с тем же data-testid, что у SceneViewer: пока он в DOM, слой
- * локации не должен ни закрываться по Esc, ни перехватывать Tab.
+ * Просмотр локации мастера — общий `ViewerShell` над композитной картой:
+ * записи сцен (примитивы/токены/порталы) читаются по id размещённых сцен,
+ * карта рисуется `SceneCanvas`/`SceneSvg` (в юните канвас замокан), переходы
+ * — маркерами поверх, клик по области сцены открывает её. Проверяем шапку,
+ * статус эфира, порталы, ошибку загрузки и клавиатурный жизненный цикл.
  */
 describe('LocationViewer', () => {
-  it('рендерит диалог в body и прокидывает карту', () => {
+  it('рендерит диалог в body, композит и шапку; клик по области открывает сцену', async () => {
     const { onOpenScene, onOpenOverview, onClose } = renderViewer();
     const viewer = screen.getByTestId('location-viewer');
     expect(viewer.parentElement).toBe(document.body);
@@ -153,20 +138,15 @@ describe('LocationViewer', () => {
     expect(meta).toContain('scenes.locationMeta');
     expect(meta).toContain('scenes.locationViewerHint');
 
-    const map = screen.getByTestId('location-map-mock');
-    expect(map.getAttribute('data-party-id')).toBe('party_1');
-    expect(map.getAttribute('data-location-id')).toBe('loc_AAAAAAAAAA');
-    expect(map.getAttribute('data-scene-count')).toBe('1');
-    expect(map.getAttribute('data-active-scene')).toBe('sc_hall');
-    expect(map.getAttribute('data-interactive')).toBe('true');
-    expect(map.getAttribute('data-layout')).toBe('false');
-    // Просмотрщик тянет карту с любого места и не даёт редактировать переходы.
-    expect(map.getAttribute('data-pan-anywhere')).toBe('true');
-    expect(map.getAttribute('data-on-portal-move')).toBe('false');
-    expect(map.getAttribute('data-portals')).toBe('');
+    const frame = await waitFor(() =>
+      screen.getByTestId('location-viewer-frame'),
+    );
+    expect(screen.getByTestId('scene-canvas')).toBeTruthy();
+    expect(fetchSceneRecord).toHaveBeenCalledWith('party_1', 'sc_AAAAAAAAAA');
 
-    fireEvent.click(screen.getByTestId('location-map-tile-mock'));
-    expect(onOpenScene).toHaveBeenCalledWith('sc_hall');
+    // Клик в клетке (0.5, 0.5) — внутри сцены в (0,0).
+    fireEvent.click(frame, { clientX: 20, clientY: 20 });
+    expect(onOpenScene).toHaveBeenCalledWith('sc_AAAAAAAAAA');
     fireEvent.click(screen.getByTestId('location-viewer-overview'));
     expect(onOpenOverview).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('location-viewer-close'));
@@ -178,7 +158,6 @@ describe('LocationViewer', () => {
     const live = screen.getByTestId('location-viewer-on-tv');
     expect(live.textContent).toBe('scenes.onAirNamed:Hall of the drowned');
     expect(screen.getAllByTestId('location-viewer-on-tv')).toHaveLength(1);
-    // Бейджей на плитке/строке/панели больше нет: статус только в шапке.
     expect(screen.queryByTestId('location-row-on-tv')).toBeNull();
     expect(screen.queryByTestId('location-selected-on-tv')).toBeNull();
     expect(screen.queryByTestId('location-on-tv')).toBeNull();
@@ -190,10 +169,10 @@ describe('LocationViewer', () => {
     );
   });
 
-  it('загружает переходы только сцен локации и показывает их без drag', async () => {
+  it('загружает записи только сцен локации и показывает переходы без drag', async () => {
     const corridor: SceneSummaryView = {
       ...sceneSummary,
-      id: 'sc_corridor',
+      id: 'sc_BBBBBBBBBB',
       name: 'Collapsed corridor',
     };
     const other: SceneSummaryView = {
@@ -205,45 +184,53 @@ describe('LocationViewer', () => {
       id: 'loc_AAAAAAAAAA',
       name: 'Flooded crypt',
       scenes: [
-        { sceneId: 'sc_hall', x: 0, y: 0 },
-        { sceneId: 'sc_corridor', x: 16, y: 0 },
+        { sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 },
+        { sceneId: 'sc_BBBBBBBBBB', x: 24, y: 0 },
       ],
     });
-    fetchSceneRecord.mockImplementation(
-      async (_partyId: string, sceneId: string) => ({
-        portals:
-          sceneId === 'sc_hall'
-            ? [{ id: 'po_hall', targetSceneId: 'sc_corridor', x: 2, y: 3 }]
-            : [{ id: 'po_corridor', targetSceneId: 'sc_hall', x: 1, y: 1 }],
-      }),
+    fetchSceneRecord.mockImplementation(async (_partyId: string, id: string) =>
+      sceneRecord(
+        id,
+        id === 'sc_AAAAAAAAAA' ? HALL_NAME : 'Collapsed corridor',
+        {
+          locationId: 'loc_AAAAAAAAAA',
+          portals:
+            id === 'sc_AAAAAAAAAA'
+              ? [{ id: 'po_hall', targetSceneId: 'sc_BBBBBBBBBB', x: 2, y: 3 }]
+              : [
+                  {
+                    id: 'po_corridor',
+                    targetSceneId: 'sc_AAAAAAAAAA',
+                    x: 1,
+                    y: 1,
+                  },
+                ],
+        },
+      ),
     );
     renderViewer({
       location: locationWithTwo,
       scenes: [sceneSummary, corridor, other],
     });
-    const map = screen.getByTestId('location-map-mock');
     await waitFor(() =>
-      expect(map.getAttribute('data-portals')).toBe(
-        'sc_hall:po_hall,sc_corridor:po_corridor',
-      ),
+      expect(screen.getAllByTestId('scene-portal-marker')).toHaveLength(2),
     );
-    expect(map.getAttribute('data-on-portal-move')).toBe('false');
     const asked = fetchSceneRecord.mock.calls.map((call) => call[1]);
-    expect(asked.sort()).toEqual(['sc_corridor', 'sc_hall']);
+    expect(asked.sort()).toEqual(['sc_AAAAAAAAAA', 'sc_BBBBBBBBBB']);
     expect(asked).not.toContain('sc_other');
+    // Переходы в просмотре — только маркеры, не кнопки перехода.
+    expect(screen.queryByRole('button', { name: /portal/i })).toBeNull();
   });
 
-  it('ошибка загрузки переходов не ломает просмотр карты', async () => {
+  it('ошибка загрузки записей не ломает просмотр: карта остаётся, клик молчит', async () => {
     fetchSceneRecord.mockRejectedValue(new Error('network down'));
     const { onOpenScene } = renderViewer();
-    const map = screen.getByTestId('location-map-mock');
-    await waitFor(() =>
-      expect(fetchSceneRecord).toHaveBeenCalledWith('party_1', 'sc_hall'),
+    const frame = await waitFor(() =>
+      screen.getByTestId('location-viewer-frame'),
     );
     expect(screen.getByTestId('location-viewer')).toBeTruthy();
-    expect(map.getAttribute('data-portals')).toBe('');
-    fireEvent.click(screen.getByTestId('location-map-tile-mock'));
-    expect(onOpenScene).toHaveBeenCalledWith('sc_hall');
+    fireEvent.click(frame, { clientX: 20, clientY: 20 });
+    expect(onOpenScene).not.toHaveBeenCalled();
   });
 
   it('Esc закрывает просмотр, только когда поверх нет сцены', () => {
@@ -276,22 +263,20 @@ describe('LocationViewer', () => {
     });
     try {
       const overview = screen.getByTestId('location-viewer-overview');
-      const close = screen.getByTestId('location-viewer-close');
-      const tile = screen.getByTestId('location-map-tile-mock');
-      // Первый focusable — «Открыть обзор», последний — плитка сцены.
-      tile.focus();
+      const fit = screen.getByRole('button', { name: 'scenes.zoomFit' });
+      // Первый focusable — «Открыть обзор», последний — «Вписать».
+      fit.focus();
       fireEvent.keyDown(document, { key: 'Tab' });
       expect(document.activeElement).toBe(overview);
       overview.focus();
       fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-      expect(document.activeElement).toBe(tile);
-      expect(close).not.toBe(document.activeElement);
+      expect(document.activeElement).toBe(fit);
 
       // Сцена поверх: Tab не перехватывается слоем локации.
       const sceneViewer = document.createElement('div');
       sceneViewer.setAttribute('data-testid', 'scene-viewer');
       document.body.appendChild(sceneViewer);
-      tile.focus();
+      fit.focus();
       const event = new KeyboardEvent('keydown', {
         key: 'Tab',
         bubbles: true,
@@ -299,7 +284,7 @@ describe('LocationViewer', () => {
       });
       document.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
-      expect(document.activeElement).toBe(tile);
+      expect(document.activeElement).toBe(fit);
     } finally {
       if (original) {
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', original);

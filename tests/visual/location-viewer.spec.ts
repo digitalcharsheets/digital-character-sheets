@@ -16,11 +16,12 @@ import {
 
 /**
  * Просмотр локации: клик по картинке карточки открывает полноэкранный
- * read-only слой с композитной GM-картой (зум/панорама, токены и скрытые),
- * а «Открыть локацию» остаётся переходом в обзор. Сцена с плитки открывается
- * SceneViewer поверх, Esc закрывает только её и возвращает фокус на плитку;
- * «Открыть обзор» уводит в редактор локации, крестик — возвращает фокус на
- * картинку карточки. Демо-стол только читается, мутаций здесь нет.
+ * read-only слой на общем каркасе `ViewerShell` — композитная GM-карта всех
+ * сцен локации через SceneCanvas/SceneSvg (токены и скрытые, маркеры
+ * переходов, пан/зум/«Вписать» в футере). Клик по области сцены открывает
+ * SceneViewer поверх, Esc закрывает только её и возвращает фокус на рамку
+ * карты; «Открыть обзор» уводит в редактор локации, крестик — возвращает
+ * фокус на картинку карточки. Демо-стол только читается, мутаций здесь нет.
  */
 async function openLocationViewer(page: Page, name: string): Promise<Locator> {
   const card = page
@@ -34,9 +35,20 @@ async function openLocationViewer(page: Page, name: string): Promise<Locator> {
   return viewer;
 }
 
+/** Клик по области первой сцены (Hall в (0,0)) композитной карты. */
+async function clickHallArea(page: Page, viewer: Locator): Promise<void> {
+  const frame = viewer.getByTestId('location-viewer-frame');
+  const box = await frame.boundingBox();
+  expect(box, 'рамка композитной карты видна').not.toBeNull();
+  await page.mouse.click(
+    box!.x + box!.width * 0.25,
+    box!.y + box!.height * 0.3,
+  );
+}
+
 test.describe('просмотр локации', () => {
   test(
-    'desktop: просмотр с карты, сцена поверх, Esc и переход в обзор',
+    'desktop: композит с токенами и переходами, сцена поверх, Esc и обзор',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const display = getDisplayParty();
@@ -53,7 +65,6 @@ test.describe('просмотр локации', () => {
         'aria-label',
         'View location “Flooded crypt”',
       );
-      // Кнопка обзора осталась отдельной и ведёт в редактор, а не в просмотр.
       await expect(card.getByTestId('location-open-button')).toBeVisible();
 
       await preview.click();
@@ -65,7 +76,6 @@ test.describe('просмотр локации', () => {
       await expect(viewer.getByTestId('location-viewer-title')).toHaveText(
         'Flooded crypt',
       );
-      // Статус эфира в read-only просмотре — один индикатор в шапке.
       await expect(viewer.getByTestId('location-viewer-on-tv')).toContainText(
         'Live: Bridge over the canyon',
       );
@@ -79,37 +89,55 @@ test.describe('просмотр локации', () => {
         'Close location',
       );
 
-      const map = viewer.getByTestId('location-map');
-      await expect(map).toHaveAttribute('data-cols', '48');
-      await expect(map).toHaveAttribute('data-rows', '32');
-      await expect(map.getByTestId('location-map-tile')).toHaveCount(3);
-      await expect(map.locator('[data-preview-state="ready"]')).toHaveCount(3, {
-        timeout: 15_000,
-      });
-      // GM-превью: токены и маркер скрытых видны и в полноэкранном просмотре.
+      // Композитная карта: тот же SceneCanvas/SceneSvg, что у сцены; кадр по
+      // контенту. GM видит токены и маркер скрытого токена демо-сцены.
+      const canvas = viewer.getByTestId('scene-canvas');
+      await expect(canvas).toBeVisible();
+      await expect(viewer.getByTestId('display-scene')).toHaveAttribute(
+        'data-view',
+        'flat',
+      );
+      const frame = viewer.getByTestId('location-viewer-frame');
+      await expect(frame).toBeVisible();
       await expect
-        .poll(async () => map.locator('[data-token-id]').count())
+        .poll(async () => canvas.locator('[data-token-id]').count())
         .toBeGreaterThan(0);
       await expect
         .poll(async () =>
-          map.locator('[data-testid="token-hidden-marker"]').count(),
+          canvas.locator('[data-testid="token-hidden-marker"]').count(),
         )
         .toBeGreaterThan(0);
 
-      // Переходы локации видны в просмотрщике только для чтения: 6 стрелок и
-      // подписей демо-«Flooded crypt», ручек перетаскивания нет.
-      await expect(map.getByTestId('location-map-portals')).toBeVisible();
-      await expect(map.getByTestId('location-portal-link')).toHaveCount(6);
-      await expect(map.getByTestId('location-portal-label')).toHaveCount(6);
-      await expect(map.getByTestId('location-portal-handle')).toHaveCount(0);
+      // Переходы локации в просмотрщике — только маркеры (6 штук), без ручек
+      // и без кнопок перехода: это read-only ориентир.
+      const portalMarkers = viewer.getByTestId('scene-portal-marker');
+      await expect(portalMarkers).toHaveCount(6);
+      await expect(portalMarkers.first()).toBeVisible();
+      expect(
+        await portalMarkers.first().evaluate((element) => element.tagName),
+      ).toBe('DIV');
+      // Маркеры стоят внутри рамки карты, а не за её пределами.
+      const markerBox = await portalMarkers.first().boundingBox();
+      const frameBoxForMarkers = await viewer
+        .getByTestId('location-viewer-frame')
+        .boundingBox();
+      expect(markerBox).not.toBeNull();
+      expect(frameBoxForMarkers).not.toBeNull();
+      expect(markerBox!.x).toBeGreaterThanOrEqual(frameBoxForMarkers!.x - 1);
+      expect(markerBox!.y).toBeGreaterThanOrEqual(frameBoxForMarkers!.y - 1);
+      expect(markerBox!.x + markerBox!.width).toBeLessThanOrEqual(
+        frameBoxForMarkers!.x + frameBoxForMarkers!.width + 1,
+      );
+      expect(markerBox!.y + markerBox!.height).toBeLessThanOrEqual(
+        frameBoxForMarkers!.y + frameBoxForMarkers!.height + 1,
+      );
 
-      // Зум и «вписать» — штатные контролы LocationMap.
-      await map.getByTestId('location-map-zoom-in').click();
-      await expect(map).toHaveAttribute('data-zoom', '1.25');
-      await expect(map.getByTestId('location-map-zoom')).toHaveText('125%');
-      await map.getByTestId('location-map-zoom-fit').click();
-      await expect(map).toHaveAttribute('data-zoom', '1.00');
-      await expect(map).toHaveAttribute('data-pan', '0.00,0.00');
+      // Зум и «Вписать» — общий футер просмотра, как у сцены.
+      await viewer.getByLabel('Zoom in').click();
+      await expect(canvas).toHaveAttribute('data-zoom', '1.25');
+      await viewer.getByRole('button', { name: 'Fit to view' }).click();
+      await expect(canvas).toHaveAttribute('data-zoom', '1');
+      await expect(canvas).toHaveAttribute('data-pan', '0,0');
 
       await expectNoRawI18nKeys(page, 'просмотр локации (en)');
       await expectNoHorizontalOverflow(page);
@@ -121,40 +149,32 @@ test.describe('просмотр локации', () => {
         maskAvatar: false,
       });
 
-      const tile = viewer.getByRole('button', {
-        name: /^Scene “Hall of the drowned” at 0,0$/,
-      });
-
-      // Панорама тянется и с плитки сцены: drag по ней меняет pan, но не
-      // открывает SceneViewer.
-      await map.getByTestId('location-map-zoom-in').click();
-      await expect(map).toHaveAttribute('data-zoom', '1.25');
-      const tileBox = await tile.boundingBox();
-      expect(tileBox, 'плитка сцены видна').not.toBeNull();
+      // Панорама тянется с карты (в т.ч. поверх области сцены): drag меняет
+      // pan, но не открывает SceneViewer; после «Вписать» камера в центре.
+      await viewer.getByLabel('Zoom in').click();
+      await expect(canvas).toHaveAttribute('data-zoom', '1.25');
+      const frameBox = await frame.boundingBox();
+      expect(frameBox).not.toBeNull();
       await page.mouse.move(
-        tileBox!.x + tileBox!.width / 2,
-        tileBox!.y + tileBox!.height / 2,
+        frameBox!.x + frameBox!.width / 2,
+        frameBox!.y + frameBox!.height / 2,
       );
       await page.mouse.down();
       await page.mouse.move(
-        tileBox!.x + tileBox!.width / 2 + 60,
-        tileBox!.y + tileBox!.height / 2 + 30,
+        frameBox!.x + frameBox!.width / 2 + 60,
+        frameBox!.y + frameBox!.height / 2 + 30,
         { steps: 8 },
       );
       await page.mouse.up();
       await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
-      await expect(map).toHaveAttribute('data-zoom', '1.25');
-      await expect(map).not.toHaveAttribute('data-pan', '0.00,0.00');
-      const tileAfterPan = await tile.boundingBox();
-      expect(
-        Math.abs((tileAfterPan?.x ?? 0) - tileBox!.x) +
-          Math.abs((tileAfterPan?.y ?? 0) - tileBox!.y),
-        'плитка сдвинулась вместе с панорамой',
-      ).toBeGreaterThan(10);
+      await expect(canvas).toHaveAttribute('data-zoom', '1.25');
+      await expect(canvas).not.toHaveAttribute('data-pan', '0,0');
+      await viewer.getByRole('button', { name: 'Fit to view' }).click();
+      await expect(canvas).toHaveAttribute('data-zoom', '1');
+      await expect(canvas).toHaveAttribute('data-pan', '0,0');
 
-      // Короткий клик по плитке (без сдвига) открывает SceneViewer поверх
-      // просмотра локации.
-      await tile.click();
+      // Короткий клик по области сцены открывает SceneViewer поверх.
+      await clickHallArea(page, viewer);
       const sceneViewer = page.getByTestId('scene-viewer');
       await expect(sceneViewer).toBeVisible();
       await expect(viewer).toBeVisible();
@@ -183,11 +203,11 @@ test.describe('просмотр локации', () => {
         .toBe(true);
 
       // Esc закрывает только сцену: просмотр локации остаётся, фокус
-      // возвращается на плитку сцены в нём.
+      // возвращается на рамку карты в нём.
       await page.keyboard.press('Escape');
       await expect(sceneViewer).toHaveCount(0);
       await expect(viewer).toBeVisible();
-      await expect(tile).toBeFocused();
+      await expect(frame).toBeFocused();
 
       // «Открыть обзор» уводит в редактор локации и закрывает просмотр.
       await viewer.getByTestId('location-viewer-overview').click();
@@ -223,44 +243,22 @@ test.describe('просмотр локации', () => {
   );
 
   test(
-    'desktop: активная сцена локации подсвечена в просмотре',
-    { tag: '@desktop' },
+    'desktop: активная сцена локации — статус в шапке, без бейджа на карте',
+    { tag: ['@desktop'] },
     async ({ page, context }) => {
       const scratch = await seedCryptParty(page, context);
-      const hallId = scratch.sceneIds.Hall;
-      const eastId = scratch.sceneIds['East chamber'];
       await openScratchScenesTab(page, scratch.partyId);
       const viewer = await openLocationViewer(page, 'Flooded crypt');
       await expect(viewer.getByTestId('location-viewer-meta')).toContainText(
         'Scenes: 2 · 48×32 cells',
       );
-      const map = viewer.getByTestId('location-map');
-      await expect(map.getByTestId('location-map-tile')).toHaveCount(2);
-      // Hall — активная сцена стола: статус в шапке, плитка — зелёным кольцом
-      // и aria-current, без текстового бейджа.
       await expect(viewer.getByTestId('location-viewer-on-tv')).toContainText(
         'Live: Hall',
       );
+      // Текстового «Live» в самой карте нет: статус показан один раз в шапке.
       await expect(
-        map.locator(
-          `[data-testid="location-map-tile-wrap"][data-scene-id="${hallId}"]`,
-        ),
+        viewer.getByTestId('location-viewer-frame'),
       ).not.toContainText('Live');
-      await expect(
-        viewer.locator(
-          `[data-testid="location-map-tile"][data-scene-id="${hallId}"]`,
-        ),
-      ).toHaveAttribute('data-active', 'true');
-      await expect(
-        viewer.locator(
-          `[data-testid="location-map-tile"][data-scene-id="${hallId}"]`,
-        ),
-      ).toHaveAttribute('aria-current', 'true');
-      await expect(
-        viewer.locator(
-          `[data-testid="location-map-tile"][data-scene-id="${eastId}"]`,
-        ),
-      ).not.toHaveAttribute('data-active', 'true');
 
       // Esc закрывает сам просмотр и возвращает фокус на картинку карточки.
       await page.keyboard.press('Escape');
@@ -287,16 +285,17 @@ test.describe('просмотр локации', () => {
         .filter({ hasText: 'Flooded crypt' })
         .first();
       const viewer = await openLocationViewer(page, 'Flooded crypt');
-      const map = viewer.getByTestId('location-map');
-      await expect(map.getByTestId('location-map-tile')).toHaveCount(3);
+      const frame = viewer.getByTestId('location-viewer-frame');
+      const canvas = viewer.getByTestId('scene-canvas');
+      await expect(frame).toBeVisible();
       // На телефоне редактор только читает, но зум просмотра доступен.
-      await expect(viewer.getByTestId('location-map-zoom-in')).toBeVisible();
-      await map.getByTestId('location-map-zoom-in').click();
-      await expect(map).toHaveAttribute('data-zoom', '1.25');
+      await expect(viewer.getByLabel('Zoom in')).toBeVisible();
+      await viewer.getByLabel('Zoom in').click();
+      await expect(canvas).toHaveAttribute('data-zoom', '1.25');
       expect(
         await page.evaluate(() => {
           const layer = document.querySelector(
-            '[data-testid="location-viewer"] [data-testid="location-map"]',
+            '[data-testid="location-viewer"] [data-testid="location-viewer-frame"]',
           );
           if (!layer) return false;
           const rect = layer.getBoundingClientRect();
