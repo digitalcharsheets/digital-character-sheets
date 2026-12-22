@@ -575,6 +575,8 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         .getByRole('button', { name: 'Revoke code' })
         .click();
       await expect(page.getByTestId('invite-issue')).toBeVisible();
+      // В диалоге стола выпуск кода — по-прежнему главное действие.
+      await expect(page.getByTestId('invite-issue')).toHaveClass(/bg-primary/);
       await expect(page.getByTestId('invite-code')).toHaveCount(0);
       const revokedJoin = await page.request.post('/api/parties/join', {
         data: { code: secondCode },
@@ -1135,6 +1137,19 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(
         page.getByRole('heading', { name: 'Visual Campaign', level: 1 }),
       ).toBeVisible();
+      // Новый стол без сессий: в Latest session одно пустое сообщение.
+      const emptyLatest = page.getByTestId('latest-session-card');
+      await expect(emptyLatest).toBeVisible();
+      await expect(emptyLatest).toContainText('No sessions yet');
+      await expect(emptyLatest).not.toContainText('Last session:');
+      expect(
+        await emptyLatest.evaluate(
+          (element) =>
+            ((element.textContent ?? '').match(/No sessions yet/g) ?? [])
+              .length,
+        ),
+        'дубль пустого состояния Latest session',
+      ).toBe(1);
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('invite-dialog')).toBeVisible();
       // Код, выпущенный при создании, восстанавливается и виден сразу:

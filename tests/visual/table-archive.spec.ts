@@ -108,6 +108,20 @@ test.describe('архивный стол: read-only', () => {
           '[data-testid="edit-button"], [data-testid="save-button"]',
         ),
       ).toHaveCount(0);
+      // Latest session без сессий: одно пустое сообщение, без дубля и без
+      // строки «Last session: No sessions yet».
+      const latestCard = page.getByTestId('latest-session-card');
+      await expect(latestCard).toBeVisible();
+      await expect(latestCard).toContainText('No sessions yet');
+      await expect(latestCard).not.toContainText('Last session:');
+      expect(
+        await latestCard.evaluate(
+          (element) =>
+            ((element.textContent ?? '').match(/No sessions yet/g) ?? [])
+              .length,
+        ),
+        'дубль пустого состояния Latest session',
+      ).toBe(1);
       await expectNoRawI18nKeys(page, 'архивный стол (en)');
       await screenshotPage(page, 'table-archived-readonly-desktop-en.png');
     },

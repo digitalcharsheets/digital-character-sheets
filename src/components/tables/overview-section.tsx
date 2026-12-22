@@ -92,9 +92,14 @@ export function OverviewSection({
                 <CardTitle className="text-base">
                   {t('parties.latestSession')}
                 </CardTitle>
-                <CardDescription>
-                  {t('parties.lastSession')}: {sessionLabel}
-                </CardDescription>
+                {/* Без сессий пустое состояние говорит один раз в теле
+                    карточки; строка «Last session: No sessions yet» только
+                    дублировала бы его. */}
+                {party.lastSessionAt ? (
+                  <CardDescription>
+                    {t('parties.lastSession')}: {sessionLabel}
+                  </CardDescription>
+                ) : null}
               </CardHeader>
               <CardContent className="space-y-2">
                 {journal.loading ? (
