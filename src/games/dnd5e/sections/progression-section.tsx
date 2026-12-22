@@ -131,14 +131,10 @@ export function DndProgressionSection({
     persistExperience(parseInt(raw, 10) || 0);
   };
 
+  // Быстрое действие доступно и в просмотре: поле суммы и кнопка «Add
+  // experience» работают сразу, без перехода в общую правку.
   const handleAddExperience = () => {
-    if (readOnly) return;
-    if (!editMode) {
-      // Просмотр: Add-кнопка только открывает правку; поле суммы — в правке.
-      setEditMode(true);
-      return;
-    }
-    if (!expToCount) return;
+    if (readOnly || !expToCount) return;
     persistExperience((data.experiencePoints || 0) + expToCount);
     setExpToCount(0);
   };
@@ -486,12 +482,17 @@ export function DndProgressionSection({
                     </span>
                   )}
                 </div>
-                <div className="flex flex-col gap-2">
-                  <MicroTitle className="tracking-normal">
-                    {t('dnd.expToCount')}
-                  </MicroTitle>
-                  <div className="flex gap-2">
-                    {editMode && (
+                {/* В read-only (гостевая ссылка/стол) блока нет: в просмотре
+                    владельца поле и «Add experience» добавляют опыт сразу. */}
+                {!readOnly && (
+                  <div
+                    className="flex flex-col gap-2"
+                    data-testid="dnd-exp-form"
+                  >
+                    <MicroTitle className="tracking-normal">
+                      {t('dnd.expToCount')}
+                    </MicroTitle>
+                    <div className="flex gap-2">
                       <Input
                         type="number"
                         aria-label={t('dnd.expToCount')}
@@ -501,14 +502,16 @@ export function DndProgressionSection({
                         }
                         className="h-8 text-xs max-md:h-10"
                       />
-                    )}
-                    {!readOnly && (
-                      <Button size="dense" onClick={handleAddExperience}>
-                        {t('common.add')}
+                      <Button
+                        size="dense"
+                        disabled={!expToCount}
+                        onClick={handleAddExperience}
+                      >
+                        {t('dnd.addExperience')}
                       </Button>
-                    )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </CardContent>
           </AccordionContent>

@@ -329,3 +329,59 @@ describe('dnd5e: выбор класса мультикласса', () => {
     });
   });
 });
+
+describe('dnd5e: «Опыт к начислению» (UI-51/DQ-X2)', () => {
+  it('в просмотре поле и Add experience работают сразу и досылают черновик', () => {
+    const onFlush = vi.fn();
+    const { latest } = renderSection({
+      initial: progression({ level: 7, experiencePoints: 23000 }),
+      stats: LOW_STATS,
+      onFlush,
+    });
+
+    expect(screen.getByText('EXP to add')).toBeVisible();
+    expect(screen.queryByText('EXP to Count')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Add experience' });
+    expect(button).toBeDisabled();
+
+    const field = screen.getByRole('spinbutton', { name: 'EXP to add' });
+    fireEvent.change(field, { target: { value: '11000' } });
+    expect(button).not.toBeDisabled();
+
+    fireEvent.click(button);
+    expect(latest().experiencePoints).toBe(34000);
+    expect(latest().level).toBe(8);
+    expect(onFlush).toHaveBeenCalledTimes(1);
+    expect((field as HTMLInputElement).value).toBe('0');
+  });
+
+  it('в правке добавляет опыт в черновик и не досылает его до выхода', () => {
+    const onFlush = vi.fn();
+    const { latest } = renderSection({
+      initial: progression({ level: 7, experiencePoints: 23000 }),
+      stats: LOW_STATS,
+      initialEditMode: true,
+      onFlush,
+    });
+
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'EXP to add' }), {
+      target: { value: '100' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add experience' }));
+    expect(latest().experiencePoints).toBe(23100);
+    expect(onFlush).not.toHaveBeenCalled();
+  });
+
+  it('в read-only блок скрыт, а сумма опыта остаётся', () => {
+    renderSection({
+      initial: progression({ level: 7, experiencePoints: 23000 }),
+      stats: LOW_STATS,
+      readOnly: true,
+    });
+
+    expect(screen.queryByText('EXP to add')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add experience' })).toBeNull();
+    expect(screen.getByText('Experience Points')).toBeVisible();
+  });
+});
