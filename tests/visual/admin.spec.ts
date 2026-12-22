@@ -1,9 +1,4 @@
-import {
-  expect,
-  test,
-  type BrowserContext,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import type { Language } from '@/lib/language';
 
@@ -392,6 +387,16 @@ test.describe('admin', () => {
     // Пароль и фраза сгенерированы заранее и не пустые.
     await expect(dialog.getByLabel(/new password/i)).not.toHaveValue('');
     await expect(dialog.getByLabel(/recovery phrase/i)).not.toHaveValue('');
+    // UI-28: фраза восстановления — переносимое поле и кнопка копирования:
+    // целиком видна и на 412, и в десктопном диалоге, а не обрезана по слову.
+    const phraseField = dialog.getByLabel(/recovery phrase/i);
+    await expect(phraseField).toHaveJSProperty('tagName', 'TEXTAREA');
+    await expect(phraseField).toHaveValue(/\S+ \S+ \S+ \S+/);
+    const phraseOverflow = await phraseField.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    );
+    expect(phraseOverflow, 'фраза видна целиком').toBeLessThanOrEqual(2);
+    await expect(dialog.getByRole('button', { name: 'Copy' })).toBeVisible();
     await expect(
       dialog.getByRole('checkbox', {
         name: /Require a password change/i,

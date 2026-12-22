@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import { useSudo } from '@/context/sudo-context';
 import { useToast } from '@/hooks/use-toast';
@@ -70,7 +71,8 @@ export function UserCreateDialog({
   const [error, setError] = useState('');
   const [copied, setCopied] = useState<'password' | 'phrase' | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const phraseRef = useRef<HTMLInputElement>(null);
+  const phraseRef = useRef<HTMLTextAreaElement>(null);
+  const phraseFieldRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -91,16 +93,19 @@ export function UserCreateDialog({
     onOpenChange(next);
   };
 
-  const copy = async (value: string, kind: 'password' | 'phrase') => {
+  const copy = async (
+    value: string,
+    kind: 'password' | 'phrase',
+    fallback: HTMLInputElement | HTMLTextAreaElement | null,
+  ) => {
     if (await copyTextToClipboard(value)) {
       setCopied(kind);
       return;
     }
     // Буфер обмена недоступен даже через fallback: значение остаётся в поле,
     // выделяем его для ручного копирования.
-    const field = kind === 'password' ? passwordRef.current : phraseRef.current;
-    field?.focus();
-    field?.select();
+    fallback?.focus();
+    fallback?.select();
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -151,6 +156,9 @@ export function UserCreateDialog({
         return;
       }
       setCreated(data.user as AdminUserSummary);
+      // Экран «Данные для входа» показывает свои кнопки копирования: след
+      // «Скопировано» из формы не должен переехать на них.
+      setCopied(null);
       toast({ title: t('admin.createUserSuccess') });
       onCreated(data.user as AdminUserSummary);
     } catch {
@@ -217,7 +225,9 @@ export function UserCreateDialog({
                   type="button"
                   variant="outline"
                   size="icon"
-                  onClick={() => void copy(password, 'password')}
+                  onClick={() =>
+                    void copy(password, 'password', passwordRef.current)
+                  }
                   aria-label={t('admin.copy')}
                   title={t('admin.copy')}
                 >
@@ -234,19 +244,23 @@ export function UserCreateDialog({
               <Label htmlFor="admin-created-phrase">
                 {t('auth.recoveryPhraseLabel')}
               </Label>
-              <div className="flex gap-2">
-                <Input
-                  ref={phraseRef}
-                  id="admin-created-phrase"
-                  value={phrase}
-                  readOnly
-                  className="font-mono"
-                />
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Textarea
+                    ref={phraseRef}
+                    id="admin-created-phrase"
+                    value={phrase}
+                    readOnly
+                    rows={3}
+                    className="font-mono"
+                  />
+                </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  onClick={() => void copy(phrase, 'phrase')}
+                  className="shrink-0"
+                  onClick={() => void copy(phrase, 'phrase', phraseRef.current)}
                   aria-label={t('admin.copy')}
                   title={t('admin.copy')}
                 >
@@ -312,26 +326,61 @@ export function UserCreateDialog({
               <Label htmlFor="admin-create-phrase">
                 {t('auth.recoveryPhraseLabel')}
               </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="admin-create-phrase"
-                  value={phrase}
-                  onChange={(event) => setPhrase(event.target.value)}
-                  disabled={isSaving}
-                  autoComplete="off"
-                  className="font-mono"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setPhrase(generateAdminRecoveryPhrase())}
-                  disabled={isSaving}
-                  aria-label={t('admin.generatePhrase')}
-                  title={t('admin.generatePhrase')}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                </Button>
+              {/*
+                Фраза восстановления показывается один раз, поэтому поле
+                переносимое: целиком видно на телефоне и в десктопном диалоге.
+                Кнопка копирования — рядом с генератором, как у пароля на
+                экране «Данные для входа».
+              */}
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <Textarea
+                    ref={phraseFieldRef}
+                    id="admin-create-phrase"
+                    value={phrase}
+                    onChange={(event) => {
+                      setPhrase(event.target.value);
+                      setCopied(null);
+                    }}
+                    disabled={isSaving}
+                    autoComplete="off"
+                    rows={3}
+                    className="font-mono"
+                  />
+                </div>
+                <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() =>
+                      void copy(phrase, 'phrase', phraseFieldRef.current)
+                    }
+                    disabled={isSaving}
+                    aria-label={t('admin.copy')}
+                    title={t('admin.copy')}
+                  >
+                    {copied === 'phrase' ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => {
+                      setPhrase(generateAdminRecoveryPhrase());
+                      setCopied(null);
+                    }}
+                    disabled={isSaving}
+                    aria-label={t('admin.generatePhrase')}
+                    title={t('admin.generatePhrase')}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
               <p className="text-muted-foreground text-xs">
                 {t('auth.recoveryPhraseHint')}
