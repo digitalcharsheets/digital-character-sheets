@@ -230,14 +230,18 @@ the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirN
 connection state. The library shows one indicator in the counter row
 (`● Live: name · 14 / 200` or `● Not live · …`) and removes the badges from
 scene and location cards; the location overview shows one pill in the «Scenes
-in location» section header (the old header pill is removed); GM-RUN shows one
-badge in its header (`● Live: name` / `○ Not live`), its scene lists show a
+in location» section header (the old header pill is removed); GM-RUN's header
+carries no `Live: name` / `Not live` scene badge (the header `Show live` button
+is gone too): it shows the current scene name and its location/chapter context
+(full text in `title`, readable at 1024 px) and only the TV link-status pill
+(`gm-run-tv-status`, «TV is live» / «TV is off»), while its scene lists show a
 green dot for the live scene and a highlight + `aria-current` for the open
-one with no text; the scene editor's Scene panel shows `Live`; and the read-only
-location viewer shows one indicator in its header. Map tiles, rows and the
-selected-scene panel no longer carry text: the active scene is marked by a
-ring/highlight and `aria-current`, its «Show» action is hidden, and the active
-scene card keeps its ring and the activation button its `aria-pressed`/title
+one with no text, and «Show live» stays in the Initiative panel
+(`SceneTurnsPanel`); the scene editor's Scene panel shows `Live`; and the
+read-only location viewer shows one indicator in its header. Map tiles, rows
+and the selected-scene panel no longer carry text: the active scene is marked
+by a ring/highlight and `aria-current`, its «Show» action is hidden, and the
+active scene card keeps its ring and the activation button its `aria-pressed`/title
 (the player's read-only gallery marks the active card by the same ring). The
 scene editor's back action is `ChevronLeft` (16 px, `aria-hidden`) plus «Back
 to scenes», like the location overview, and keeps the `scene-editor-back` test

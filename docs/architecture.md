@@ -614,7 +614,7 @@ Every status the UI can explain has one screen and one source of truth
 | `src/app/error.tsx` | 500 / 503 | segment render error; a chunk-load failure becomes 503 (the build changed) and offers reload, not retry |
 | `src/app/global-error.tsx` | 500 | root layout failed; no providers or Tailwind, inline styles and the same dictionaries |
 | `src/app/error/<code>/page.tsx` | 400/401/403/409/413/429/500/503 | linkable informational page; `/error/404` deliberately calls `notFound()` |
-| `UnavailableState`, `SheetErrorBoundary` | context-specific | inline cards inside a working page (load failed, plugin render failed) |
+| `UnavailableState`, `SheetErrorBoundary` | context-specific | inline cards inside a working page (load failed, plugin render failed); core table and GM-RUN screens use `AppFrame width="standard"` (`layout="shell"`, header/content/footer share the 1152 shell), while sheet and share errors keep `width="full"` |
 
 Titles and hints live under `error.<code>.*` in both site languages; the screen
 never renders a raw status or an i18n key. The `Retry` action re-renders the

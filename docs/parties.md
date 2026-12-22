@@ -86,6 +86,10 @@ single status pill (`● Live: name` or `● Not live`), the active tile is mark
 by a green ring and `aria-current` (no text badge), the active row and the
 selected-scene panel use highlight/ring and `aria-current` and hide «Show»,
 and the read-only location viewer shows one indicator in its header (D81).
+In the overview's scene and transition lists the scene name takes its own
+full-width line (up to two lines, full text in `title`) with Show/Edit/⋯ below
+it; transition routes and captions wrap instead of truncating, and chapter meta
+in the library sidebar wraps to a second line instead of being cut off.
 **Link doors** (D78) connects neighbouring scenes: for
 every pair of adjacent scenes (touching or at most one cell apart with an
 overlap on the other side) that have doors on their shared side, one mutual
@@ -249,11 +253,15 @@ the sheet is unavailable; the TV and players keep their own allowlist HP. On
 the TV the diorama and the flat map honour a shape's stroke width (thickness) —
 for every shape since v11 (D85) — and dashed style as set in the editor. The run screen keeps the full grid (the
 auto-fit frame of D81 is for the TV, the scene viewer and the previews) and
-lists the location's scenes: a single header badge shows `● Live: name` or
-`○ Not live`, while both scene lists show a green dot for the live scene and
-a highlight plus `aria-current` for the currently opened one (no text badge).
-It links to the editor for the current scene and back to the table; on a
-phone it is read-only. Scenes can contain **transitions**
+lists the location's scenes: its header shows the current scene name and its
+location/chapter context (full text in `title`; readable in full at 1024 px)
+and the single TV link-status pill (`gm-run-tv-status`, «TV is live» / «TV is
+off»), while both scene lists show a green dot for the live scene and a
+highlight plus `aria-current` for the currently opened one (no text badge).
+The header carries no `Live: name` / `Not live` scene badge; «Show live» for
+the current scene stays in the Initiative panel (`SceneTurnsPanel`). It links
+to the editor for the current scene and back to the table; on a phone it is
+read-only. Scenes can contain **transitions**
 (`ScenePortal`: target scene in the same location, cell point, optional label).
 The GM authors them in the editor's Scene tab (Transitions section) and in the
 location overview (markers/arrows on the map and a transitions list: source
