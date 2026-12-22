@@ -398,6 +398,50 @@ test.describe('admin', () => {
     );
     await page.mouse.move(0, 0);
 
+    if (isMobile()) {
+      // На телефоне — карточки: имя, игра, детали, статус и дата помещаются
+      // в диалог 412 без горизонтального скролла.
+      await expect(dialog.locator('table')).toHaveCount(0);
+      const cards = dialog.getByTestId('admin-sheet-card');
+      await expect(cards).toHaveCount(2);
+      await expect(
+        dialog.getByTestId('admin-sheet-details').first(),
+      ).not.toHaveText('—');
+      await expect(
+        dialog.getByTestId('admin-sheet-status').first(),
+      ).toContainText('Active');
+      for (const card of await cards.all()) {
+        await expect(card.getByTestId('admin-sheet-updated')).toHaveText(
+          /^Updated: \d{2} \w{3} \d{4}$/,
+        );
+        const clipping = await card.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(
+          clipping,
+          'карточка листа: горизонтальное обрезание',
+        ).toBeLessThanOrEqual(1);
+      }
+      await expect(cards.first()).toBeInViewport();
+      await expect(
+        cards.first().getByTestId('admin-sheet-status'),
+      ).toBeInViewport();
+      await expect(
+        cards.first().getByTestId('admin-sheet-updated'),
+      ).toBeInViewport();
+      const dialogOverflow = await dialog.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(
+        dialogOverflow,
+        'диалог листов: горизонтальный скролл',
+      ).toBeLessThanOrEqual(1);
+    } else {
+      // Desktop не меняется: та же таблица, без карточек.
+      await expect(dialog.locator('table')).toHaveCount(1);
+      await expect(dialog.getByTestId('admin-sheet-card')).toHaveCount(0);
+    }
+
     await screenshotPage(page, 'admin-sheets-en.png');
   });
 

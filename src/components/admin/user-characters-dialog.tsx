@@ -29,6 +29,7 @@ import {
 import { useTranslation } from '@/context/language-context';
 import type { CharacterRecord } from '@/games/types';
 import { useGameUiSlots } from '@/hooks/use-game-ui-slots';
+import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type {
   AdminCharactersResponse,
   AdminCharacterSummary,
@@ -42,11 +43,10 @@ import {
 } from './admin-helpers';
 
 /**
- * Подпись листа в таблице: её собирает плагин слотом `CardSummary`. Ядро
- * передаёт только сырой лист и переводчик, поэтому не знает ни уровня, ни
- * ранга.
+ * Подпись листа: её собирает плагин слотом `CardSummary`. Ядро передаёт
+ * только сырой лист и переводчик, поэтому не знает ни уровня, ни ранга.
  */
-function AdminCharacterDetails({
+function AdminCharacterDetailsValue({
   character,
 }: {
   character: AdminCharacterSummary;
@@ -57,10 +57,44 @@ function AdminCharacterDetails({
     character.sheet as unknown as CharacterRecord,
     tUnsafe,
   );
+  return <>{summary?.text || '—'}</>;
+}
+
+function AdminCharacterDetails({
+  character,
+}: {
+  character: AdminCharacterSummary;
+}) {
   return (
     <TableCell data-testid="admin-sheet-details">
-      {summary?.text || '—'}
+      <AdminCharacterDetailsValue character={character} />
     </TableCell>
+  );
+}
+
+/**
+ * Код игры с подсказкой полного названия: одна и та же плашка нужна и в
+ * таблице на широком экране, и в карточке на телефоне.
+ */
+function AdminCharacterGameBadge({
+  character,
+}: {
+  character: AdminCharacterSummary;
+}) {
+  const { tUnsafe } = useTranslation();
+  const gameBadge = adminGameBadge(character, tUnsafe);
+  if (!gameBadge.title) {
+    return <Badge variant="secondary">{gameBadge.code}</Badge>;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="secondary" tabIndex={0}>
+          {gameBadge.code}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent side="top">{gameBadge.title}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -78,7 +112,8 @@ export function UserCharactersDialog({
   user,
   onOpenChange,
 }: UserCharactersDialogProps) {
-  const { t, tUnsafe, language } = useTranslation();
+  const { t, language } = useTranslation();
+  const { isSmallScreen } = useViewportFlags();
 
   const [characters, setCharacters] = useState<AdminCharacterSummary[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -120,6 +155,34 @@ export function UserCharactersDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
+  const statusBadge = (character: AdminCharacterSummary) => (
+    <Badge
+      variant={
+        character.status === 'active'
+          ? 'success'
+          : character.status === 'archived'
+            ? 'secondary'
+            : 'warning'
+      }
+      data-testid="admin-sheet-status"
+    >
+      {character.status === 'active'
+        ? t('admin.sheetStatusActive')
+        : character.status === 'archived'
+          ? t('admin.sheetStatusArchived')
+          : t('admin.sheetStatusTrashed')}
+    </Badge>
+  );
+
+  const trashedExpiry = (character: AdminCharacterSummary) =>
+    character.status === 'trashed' ? (
+      <span className="text-muted-foreground text-11px mt-1 block whitespace-nowrap">
+        {t('admin.sheetExpiresIn', {
+          days: adminDaysLeft(character.expiresAt),
+        })}
+      </span>
+    ) : null;
+
   return (
     <Dialog open={!!user} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" data-testid="admin-sheets-dialog">
@@ -156,78 +219,89 @@ export function UserCharactersDialog({
             {t('admin.sheetsEmpty')}
           </p>
         ) : (
-          <div className="max-h-[60vh] min-w-0 overflow-x-auto overflow-y-auto">
-            <TooltipProvider delayDuration={150}>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('admin.columnCharacter')}</TableHead>
-                    <TableHead>{t('admin.gameSystem')}</TableHead>
-                    <TableHead>{t('admin.details')}</TableHead>
-                    <TableHead>{t('admin.sheetsStatus')}</TableHead>
-                    <TableHead>{t('admin.updated')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {characters.map((character) => {
-                    const gameBadge = adminGameBadge(character, tUnsafe);
-                    return (
+          <TooltipProvider delayDuration={150}>
+            {isSmallScreen ? (
+              /*
+                Телефон: пять колонок в диалог 380 px не влезали — «Статус»
+                обрезался, «Обновлено» уезжало за кадр. Карточка на лист
+                держит имя, игру, детали, статус и дату в пределах экрана;
+                таблица остаётся для md+.
+              */
+              <div className="max-h-[60vh] min-w-0 space-y-3 overflow-y-auto">
+                {characters.map((character) => (
+                  <div
+                    key={character.id}
+                    className="space-y-2 rounded-lg border p-3"
+                    data-testid="admin-sheet-card"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 font-medium break-words">
+                        {character.name}
+                      </p>
+                      <AdminCharacterGameBadge character={character} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="text-muted-foreground text-xs">
+                        {t('admin.details')}:{' '}
+                        <span
+                          className="text-foreground"
+                          data-testid="admin-sheet-details"
+                        >
+                          <AdminCharacterDetailsValue character={character} />
+                        </span>
+                      </span>
+                      {statusBadge(character)}
+                    </div>
+                    {trashedExpiry(character)}
+                    <p
+                      className="text-muted-foreground text-xs"
+                      data-testid="admin-sheet-updated"
+                    >
+                      {t('admin.updated')}:{' '}
+                      {formatAdminDate(character.updatedAt, language)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="max-h-[60vh] min-w-0 overflow-x-auto overflow-y-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('admin.columnCharacter')}</TableHead>
+                      <TableHead>{t('admin.gameSystem')}</TableHead>
+                      <TableHead>{t('admin.details')}</TableHead>
+                      <TableHead>{t('admin.sheetsStatus')}</TableHead>
+                      <TableHead>{t('admin.updated')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {characters.map((character) => (
                       <TableRow key={character.id}>
                         <TableCell className="font-medium">
                           {character.name}
                         </TableCell>
                         <TableCell>
-                          {gameBadge.title ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Badge variant="secondary" tabIndex={0}>
-                                  {gameBadge.code}
-                                </Badge>
-                              </TooltipTrigger>
-                              <TooltipContent side="top">
-                                {gameBadge.title}
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Badge variant="secondary">{gameBadge.code}</Badge>
-                          )}
+                          <AdminCharacterGameBadge character={character} />
                         </TableCell>
                         <AdminCharacterDetails character={character} />
                         <TableCell>
-                          <Badge
-                            variant={
-                              character.status === 'active'
-                                ? 'success'
-                                : character.status === 'archived'
-                                  ? 'secondary'
-                                  : 'warning'
-                            }
-                            data-testid="admin-sheet-status"
-                          >
-                            {character.status === 'active'
-                              ? t('admin.sheetStatusActive')
-                              : character.status === 'archived'
-                                ? t('admin.sheetStatusArchived')
-                                : t('admin.sheetStatusTrashed')}
-                          </Badge>
-                          {character.status === 'trashed' && (
-                            <span className="text-muted-foreground text-11px mt-1 block whitespace-nowrap">
-                              {t('admin.sheetExpiresIn', {
-                                days: adminDaysLeft(character.expiresAt),
-                              })}
-                            </span>
-                          )}
+                          {statusBadge(character)}
+                          {trashedExpiry(character)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                        <TableCell
+                          className="text-muted-foreground text-xs whitespace-nowrap"
+                          data-testid="admin-sheet-updated"
+                        >
                           {formatAdminDate(character.updatedAt, language)}
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TooltipProvider>
-          </div>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </TooltipProvider>
         )}
       </DialogContent>
     </Dialog>
