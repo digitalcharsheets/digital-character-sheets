@@ -96,7 +96,7 @@ describe('flat 4×4: 80 символов не ломают кадр', () => {
       expect(label.lines[label.lines.length - 1].endsWith('…')).toBe(true);
       expect(label.ariaLabel).not.toContain('…');
     }
-    // Flat не уменьшает кегль: токены по-прежнему 10,4 px.
+    // Flat не уменьшает кегль: токены — прежние 10,4 px (D18-кегль только на ТВ).
     for (const label of tokenLabels(labels)) {
       expect(label.fontSize).toBeCloseTo(10.4, 6);
       if (label.truncated) expect(label.lines).toHaveLength(2);

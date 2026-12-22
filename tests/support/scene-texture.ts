@@ -780,6 +780,13 @@ export const TEXTURE_EXPECTED = {
     TEXTURE_IDS.groupArc,
     TEXTURE_IDS.groupLabel,
   ],
+  /**
+   * Тёмная обводка подписей зон/меток на paper-фоне: цвет и толщина в
+   * единицах viewBox (`tokenLabelHalo`, 0.06 клетки). Без неё золотые подписи
+   * дают на бумаге 1.65–1.95:1, с обводкой — 6.5–7.5:1.
+   */
+  labelHalo: '#202531',
+  labelHaloWidth: '2.4',
   /** Тексты меток и подписей зон showcase, которые должны читаться на карте. */
   zoneTexts: [
     'TEXTURE SHOWCASE',

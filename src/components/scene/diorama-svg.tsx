@@ -435,8 +435,15 @@ function SceneObject({
 
 function SceneLabel({
   label,
+  paper,
 }: {
   label: ReturnType<typeof dioramaLabelLayout>[number];
+  /**
+   * Сцена на бумаге: золотые подписи зон и меток без обводки дают на
+   * `paperBase` 1.65–1.95:1, поэтому им, как и подписям токенов, нужна
+   * тёмная обводка. На тёмном камне разметка прежняя.
+   */
+  paper: boolean;
 }) {
   // Полный текст всегда доступен ассистивным технологиям; при переносе или
   // усечении добавляется SVG-`<title>` с полным текстом для подсказки.
@@ -499,6 +506,13 @@ function SceneLabel({
           : round(label.letterSpacing)
       }
       fill={label.fill}
+      {...(paper
+        ? {
+            stroke: SCENE_PALETTE.tokenLabelHalo,
+            strokeWidth: round(CELL * 0.06),
+            paintOrder: 'stroke' as const,
+          }
+        : {})}
       opacity={label.opacity}
       textAnchor="middle"
       dominantBaseline="middle"
@@ -716,10 +730,14 @@ function DioramaSvgComponent({
               y1={round(label.leader!.y1)}
               x2={round(label.leader!.x2)}
               y2={round(label.leader!.y2)}
+              // На бумаге светлая/золотая выноска теряется в фоне — там она
+              // тёмная, как обводка подписей.
               stroke={
-                label.kind === 'token'
-                  ? SCENE_PALETTE.tokenLabel
-                  : SCENE_PALETTE.zoneLabel
+                isPaper
+                  ? SCENE_PALETTE.tokenLabelHalo
+                  : label.kind === 'token'
+                    ? SCENE_PALETTE.tokenLabel
+                    : SCENE_PALETTE.zoneLabel
               }
               strokeOpacity={0.7}
               strokeWidth={round(CELL * 0.05)}
@@ -727,7 +745,7 @@ function DioramaSvgComponent({
             />
           ))}
         {labels.map((label) => (
-          <SceneLabel key={label.key} label={label} />
+          <SceneLabel key={label.key} label={label} paper={isPaper} />
         ))}
       </g>
     </svg>

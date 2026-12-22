@@ -599,6 +599,57 @@ export async function expectTextureTokenLabelsReadable(
 }
 
 /**
+ * Подписи зон и меток на paper-фоне читаемы: у каждой тёмная обводка
+ * `tokenLabelHalo` поверх заливки (`paint-order="stroke"`), а рамка не выходит
+ * за карту. Без обводки золото на бумаге даёт 1.65–1.95:1; контраст самой
+ * пары «заливка/обводка» считает unit-тест `scene-label-contrast`.
+ */
+export async function expectPaperLabelsReadable(
+  page: Page,
+  root: Locator,
+): Promise<void> {
+  const rootBox = await root.boundingBox();
+  expect(rootBox, 'bbox карты').not.toBeNull();
+  const labels = root.locator('text[data-label-kind]');
+  const count = await labels.count();
+  expect(count, 'подписи зон/меток на paper').toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const label = labels.nth(index);
+    const text = (await label.getAttribute('aria-label')) ?? `#${index}`;
+    await expect(label, `подпись «${text}»: тёмная обводка`).toHaveAttribute(
+      'stroke',
+      TEXTURE_EXPECTED.labelHalo,
+    );
+    await expect(label, `подпись «${text}»: толщина обводки`).toHaveAttribute(
+      'stroke-width',
+      TEXTURE_EXPECTED.labelHaloWidth,
+    );
+    await expect(
+      label,
+      `подпись «${text}»: обводка под заливкой`,
+    ).toHaveAttribute('paint-order', 'stroke');
+    const box = await label.boundingBox();
+    expect(box, `bbox подписи «${text}»`).not.toBeNull();
+    expect(
+      box!.x,
+      `подпись «${text}» не обрезана слева`,
+    ).toBeGreaterThanOrEqual(rootBox!.x - 1);
+    expect(
+      box!.y,
+      `подпись «${text}» не обрезана сверху`,
+    ).toBeGreaterThanOrEqual(rootBox!.y - 1);
+    expect(
+      box!.x + box!.width,
+      `подпись «${text}» не обрезана справа`,
+    ).toBeLessThanOrEqual(rootBox!.x + rootBox!.width + 1);
+    expect(
+      box!.y + box!.height,
+      `подпись «${text}» не обрезана снизу`,
+    ).toBeLessThanOrEqual(rootBox!.y + rootBox!.height + 1);
+  }
+}
+
+/**
  * ТВ/игрок: карта нужного вида и фактуры, видимые токены с HP-кольцами и
  * подписями, скрытый токен и портал не утекли, карточки/инициатива на месте.
  */
@@ -750,6 +801,7 @@ export async function expectDisplayTextureScene(
   await expect(screen).toContainText(
     `Turn: ${TEXTURE_EXPECTED.turnTokenLabel}`,
   );
+  await expectPaperLabelsReadable(page, root);
   return root;
 }
 
@@ -946,6 +998,7 @@ export async function expectEditorTextureCanvas(
     );
   }
   await expectCanvasShapeFills(page, texture);
+  await expectPaperLabelsReadable(page, root);
   return root;
 }
 

@@ -246,7 +246,11 @@ function tokenBaseRadius(size: number): number {
  * нижнего края, но кадр сам включает её нижний бокс с маржой, поэтому
  * перенос не срабатывает; на всякий случай бокс берётся с запасом.
  */
-function addTokenBounds(bounds: FitBounds, token: SceneRenderToken): void {
+function addTokenBounds(
+  bounds: FitBounds,
+  token: SceneRenderToken,
+  tokenLabelFont: number,
+): void {
   const x = token.x * CELL;
   const y = token.y * CELL;
   addRect(bounds, x, y, x + token.size * CELL, y + token.size * CELL);
@@ -265,13 +269,13 @@ function addTokenBounds(bounds: FitBounds, token: SceneRenderToken): void {
   );
   const below = cy + radius + TOKEN_LABEL_DROP_CELLS * CELL;
   const pad = LABEL_EDGE_PAD + TOKEN_LABEL_HALO;
-  const width = estimateLabelWidth(token.label, TOKEN_LABEL_FONT);
+  const width = estimateLabelWidth(token.label, tokenLabelFont);
   addRect(
     bounds,
     cx - width / 2 - pad,
-    below - TOKEN_LABEL_FONT * LABEL_HEIGHT_RATIO - pad,
+    below - tokenLabelFont * LABEL_HEIGHT_RATIO - pad,
     cx + width / 2 + pad,
-    below + TOKEN_LABEL_FONT * 0.3 + pad,
+    below + tokenLabelFont * 0.3 + pad,
   );
 }
 
@@ -312,8 +316,16 @@ function projectBounds(bounds: FitBounds | null): FitBounds | null {
  * Content-bounds плоской карты в пикселях viewBox, раздельно статика и
  * токены. Статика: фигуры (с учётом матриц и половины обводки `width`-фигур)
  * и все подписи, кроме подписей токенов; динамика: видимые в модели токены.
+ *
+ * `tokenLabelFont` — кегль подписей токенов в единицах viewBox: по умолчанию
+ * 0.26 клетки (редактор, превью, локации); экран игроков передаёт 0.32
+ * клетки (D18), и кадр обязан покрывать более крупные подписи.
  */
-export function flatContentBounds(scene: SceneRenderModel): SceneContentBounds {
+export function flatContentBounds(
+  scene: SceneRenderModel,
+  options: { tokenLabelFont?: number } = {},
+): SceneContentBounds {
+  const tokenLabelFont = options.tokenLabelFont ?? TOKEN_LABEL_FONT;
   const staticBounds = emptyBounds();
   const dynamicBounds = emptyBounds();
   for (const primitive of scene.primitives) {
@@ -324,7 +336,9 @@ export function flatContentBounds(scene: SceneRenderModel): SceneContentBounds {
     addShapeBounds(staticBounds, primitive);
     addZoneLabelBounds(staticBounds, primitive);
   }
-  for (const token of scene.tokens) addTokenBounds(dynamicBounds, token);
+  for (const token of scene.tokens) {
+    addTokenBounds(dynamicBounds, token, tokenLabelFont);
+  }
   return {
     static: finiteBounds(staticBounds),
     dynamic: finiteBounds(dynamicBounds),
@@ -336,8 +350,11 @@ export function flatContentBounds(scene: SceneRenderModel): SceneContentBounds {
  * Проецируется AABB плоского контента — образ прямоугольника содержит
  * проекцию всего контента, поэтому кадр консервативен и не режет край.
  */
-export function skewContentBounds(scene: SceneRenderModel): SceneContentBounds {
-  const flat = flatContentBounds(scene);
+export function skewContentBounds(
+  scene: SceneRenderModel,
+  options: { tokenLabelFont?: number } = {},
+): SceneContentBounds {
+  const flat = flatContentBounds(scene, options);
   return {
     static: projectBounds(flat.static),
     dynamic: projectBounds(flat.dynamic),

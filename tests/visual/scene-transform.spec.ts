@@ -45,6 +45,23 @@ import {
   transformFrameWorldPoints,
 } from './transform-helpers';
 
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
+function rectsOverlap(a: Rect, b: Rect): boolean {
+  return (
+    a.x < b.x + b.width - 1 &&
+    b.x < a.x + a.width - 1 &&
+    a.y < b.y + b.height - 1 &&
+    b.y < a.y + a.height - 1
+  );
+}
+
 /**
  * ─── LANDMARK: TRANSFORM VISUAL SCENARIO ──────────────────────────────────
  * Аффинная трансформация сцены (scene v8) на своих временных сценах:
@@ -596,6 +613,68 @@ test.describe('аффинная трансформация сцены', () => {
       // На телефоне экран стола плоский, группы видов нет.
       await expect(page.getByTestId('display-view-group')).toHaveCount(0);
       await expectDisplayTransformScene(page, 'flat');
+
+      // UI-9: на 412 имя сцены — на своей строке и целиком, а не «Transf…».
+      const title = page.getByTestId('display-scene-title');
+      await expect(title).toBeVisible();
+      await expect(title).toHaveText('Transform result');
+      const titleMetrics = await title.evaluate((element) => ({
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        whiteSpace: getComputedStyle(element).whiteSpace,
+      }));
+      expect(
+        titleMetrics.scrollWidth,
+        'UI-9: имя сцены не обрезано по ширине',
+      ).toBeLessThanOrEqual(titleMetrics.clientWidth + 1);
+      expect(
+        titleMetrics.scrollHeight,
+        'UI-9: имя сцены не обрезано по высоте',
+      ).toBeLessThanOrEqual(titleMetrics.clientHeight + 1);
+      expect(
+        titleMetrics.whiteSpace,
+        'UI-9: имя сцены переносится, а не режется',
+      ).not.toBe('nowrap');
+      const screenBox = await page.getByTestId('display-screen').boundingBox();
+      const titleBox = await title.boundingBox();
+      expect(
+        screenBox && titleBox,
+        'UI-9: геометрия экрана и заголовка',
+      ).toBeTruthy();
+      expect(
+        titleBox!.width,
+        'UI-9: блок сцены занимает отдельную строку',
+      ).toBeGreaterThanOrEqual(screenBox!.width - 2 * 24 - 2);
+
+      // UI-12: легенда и подпись сетки под картой, а не оверлеем поверх неё;
+      // подписи токенов не перекрыты.
+      const mapBox = await page.getByTestId('display-scene').boundingBox();
+      const legend = page.getByTestId('display-legend-inline');
+      await expect(page.getByTestId('display-legend-overlay')).toBeHidden();
+      await expect(legend).toBeVisible();
+      await expect(legend).toContainText('5 ft grid');
+      const legendBox = await legend.boundingBox();
+      expect(
+        mapBox && legendBox,
+        'UI-12: геометрия карты и легенды',
+      ).toBeTruthy();
+      expect(legendBox!.y, 'UI-12: легенда ниже карты').toBeGreaterThanOrEqual(
+        mapBox!.y + mapBox!.height - 1,
+      );
+      const labels = page.getByTestId('token-label');
+      const labelCount = await labels.count();
+      expect(labelCount, 'на карте есть подписи токенов').toBeGreaterThan(0);
+      for (let index = 0; index < labelCount; index += 1) {
+        const labelBox = await labels.nth(index).boundingBox();
+        expect(labelBox, `подпись токена #${index}`).not.toBeNull();
+        expect(
+          rectsOverlap(legendBox!, labelBox!),
+          `UI-12: подпись токена #${index} не перекрыта легендой`,
+        ).toBe(false);
+      }
+
       await expectNoRawI18nKeys(page, 'экран стола (телефон, en)');
       await expectNoHorizontalOverflow(page);
       expect(

@@ -78,6 +78,139 @@ test.describe('ширина стен всех форм (v11)', () => {
           `${pair.kind}: призма 1.2 толще дефолтной 0.24`,
         ).toBeGreaterThan(STROKE_WIDTH_EXPECTED.minDioramaDelta);
       }
+
+      // UI-11: гладкость толстых кривых. Верхние грани стен в полосе эллипса
+      // 1.2 не выходят за внешний офсет (q ≤ 1.02; осевые кубы давали до
+      // 1.11 и «пилу»). Гладкие вершины кривых — miter-стыки `join:`, резкие
+      // углы закрытой арки (стык дуги с хордой) — прежние `cube:`; эллипс
+      // 0.24 тоже гладкий (40 стыков, без кубов).
+      const smooth = STROKE_WIDTH_EXPECTED.curveSmooth;
+      const curveGeometry = await diorama.evaluate((svg, spec) => {
+        type Shape = {
+          cx: number;
+          cy: number;
+          rx: number;
+          ry: number;
+          halfWidth: number;
+        };
+        const cos30 = Math.cos(Math.PI / 6);
+        const cell = 40;
+        const toWorld = (x: number, y: number) => {
+          const u = x / (cos30 * cell);
+          const v = (y + cell) / (cell * 0.5);
+          return { x: (u + v) / 2, y: (v - u) / 2 };
+        };
+        const walls = Array.from(
+          svg.querySelectorAll('[data-testid="diorama-wall"]'),
+        ).map((group) => {
+          const id = group.getAttribute('data-wall-id') ?? '';
+          const top = group.querySelector('[data-wall-face="top"]');
+          const points = (top?.getAttribute('points') ?? '')
+            .split(' ')
+            .filter(Boolean)
+            .map((pair) => pair.split(',').map(Number));
+          return {
+            id,
+            world: points.map(([x, y]) => toWorld(x, y)),
+          };
+        });
+        const qOf = (point: { x: number; y: number }, shape: Shape) =>
+          Math.hypot(
+            (point.x - shape.cx) / (shape.rx + shape.halfWidth),
+            (point.y - shape.cy) / (shape.ry + shape.halfWidth),
+          );
+        const inBand = (shape: Shape) =>
+          walls.filter(
+            (wall) =>
+              wall.world.length > 0 &&
+              wall.world.every((point) => qOf(point, shape) <= spec.bandQ),
+          );
+        const stats = (shape: Shape) => {
+          const other =
+            shape === spec.ellipse
+              ? spec.ellipseThin
+              : shape === spec.ellipseThin
+                ? spec.ellipse
+                : null;
+          const ringDistance = (
+            wall: { world: { x: number; y: number }[] },
+            target: Shape,
+          ) =>
+            Math.min(
+              ...wall.world.map((point) => Math.abs(qOf(point, target) - 1)),
+            );
+          // Полоса толстого эллипса задевает соседний тонкий, а стыки вершин
+          // (`join:`/`cube:`) не несут id формы: относим их к тому эллипсу,
+          // к чьему кольцу (q = 1) они ближе.
+          const own = inBand(shape).filter(
+            (wall) =>
+              other === null ||
+              ringDistance(wall, shape) < ringDistance(wall, other),
+          );
+          const qs = own.flatMap((wall) =>
+            wall.world.map((point) => qOf(point, shape)),
+          );
+          const count = (prefix: string) =>
+            own.filter((wall) => wall.id.startsWith(prefix)).length;
+          return {
+            qMax: Math.max(...qs),
+            qMin: Math.min(...qs),
+            joins: count('join:'),
+            cubes: count('cube:'),
+          };
+        };
+        const arcWalls = walls.filter(
+          (wall) =>
+            wall.world.length > 0 &&
+            wall.world.every(
+              (point) =>
+                point.x >= 15.2 &&
+                point.x <= 21.8 &&
+                point.y >= 7.7 &&
+                point.y <= 11.3,
+            ),
+        );
+        return {
+          thickEllipse: stats(spec.ellipse),
+          thinEllipse: stats(spec.ellipseThin),
+          arcJoins: arcWalls.filter((wall) => wall.id.startsWith('join:'))
+            .length,
+          arcCubes: arcWalls.filter((wall) => wall.id.startsWith('cube:'))
+            .length,
+        };
+      }, smooth);
+      expect(
+        curveGeometry.thickEllipse.joins,
+        'эллипс 1.2: miter-стыки на всех гладких вершинах',
+      ).toBe(smooth.ellipseJoins.thick);
+      expect(
+        curveGeometry.thickEllipse.cubes,
+        'эллипс 1.2: осевых кубов нет',
+      ).toBe(0);
+      expect(
+        curveGeometry.thickEllipse.qMax,
+        'эллипс 1.2: внешняя кромка на офсете, без «пилы»',
+      ).toBeLessThanOrEqual(smooth.maxOffsetQ);
+      expect(curveGeometry.thickEllipse.qMax).toBeGreaterThanOrEqual(
+        smooth.minOffsetQ,
+      );
+      expect(
+        curveGeometry.thinEllipse.joins,
+        'эллипс 0.24: гладкие стыки',
+      ).toBe(smooth.ellipseJoins.thin);
+      expect(curveGeometry.thinEllipse.cubes, 'эллипс 0.24: кубов нет').toBe(0);
+      expect(
+        curveGeometry.thinEllipse.qMax,
+        'эллипс 0.24: кромка на прежнем офсете',
+      ).toBeLessThanOrEqual(smooth.maxOffsetQ);
+      expect(curveGeometry.arcJoins, 'дуга 1.2: miter-стыки').toBe(
+        smooth.arcJoins.thick,
+      );
+      expect(
+        curveGeometry.arcCubes,
+        'дуга 1.2: кубы только на стыке дуги с хордой',
+      ).toBe(smooth.arcSharpCubes);
+
       await expectNoRawI18nKeys(page, 'ТВ-диорама ширины (en)');
       await expectNoHorizontalOverflow(page);
       expect(

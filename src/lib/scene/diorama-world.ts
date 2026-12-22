@@ -261,6 +261,114 @@ function addWallCube(
   });
 }
 
+/**
+ * Предельный поворот между соседними рёбрами кривой, при котором вершина
+ * получает miter-стык. Круче (≥60°: стык дуги с хордой, острый угол `path`,
+ * многоугольник) — резкий угол, там остаётся прежний куб.
+ */
+const CURVE_JOIN_MAX_TURN = Math.PI / 3;
+
+interface WallJoin {
+  key: string;
+  corners: ScenePoint[];
+  x: number;
+  y: number;
+  width: number;
+  opacity: number;
+  dash: boolean;
+  dashSpacing?: number;
+}
+
+/**
+ * Кривая ли стена: эллипс и дуга сэмплируются всегда, `path` — если в
+ * контурах есть `C`/`A`. Прямые контуры (`rect`, `polygon`, `polyline`,
+ * `path` из одних `L`, CSG из многоугольников) сохраняют прежние осевые кубы
+ * в вершинах, поэтому их разметка и эталоны не меняются.
+ */
+function isCurvedWall(primitive: SceneShapePrimitive): boolean {
+  if (primitive.kind === 'ellipse' || primitive.kind === 'arc') return true;
+  if (primitive.kind !== 'path') return false;
+  return primitive.contours.some((contour) =>
+    contour.segments.some((segment) => segment.type !== 'L'),
+  );
+}
+
+/**
+ * Заполнение внешнего клина в вершине кривой (miter join). Прямоугольники
+ * соседних рёбер на выпуклой стороне поворота не сходятся: между их торцами
+ * остаётся клин, который осевой куб `width×width` закрывал только на прямых
+ * углах, а на кривой его выступы давали «пилу» по контуру. Miter повторяет
+ * смещение контура на половину толщины: `M = V + (h/cos(θ/2))·b_out`, где
+ * `b_out` — биссектриса внешней стороны поворота.
+ *
+ * `null` — прямой участок, резкий угол (≥60°) или вырожденные рёбра: там
+ * остаётся прежний куб.
+ */
+function wallJoinPolygon(
+  prev: ScenePoint,
+  vertex: ScenePoint,
+  next: ScenePoint,
+  halfWidth: number,
+): ScenePoint[] | null {
+  const ax = vertex.x - prev.x;
+  const ay = vertex.y - prev.y;
+  const bx = next.x - vertex.x;
+  const by = next.y - vertex.y;
+  const al = Math.hypot(ax, ay);
+  const bl = Math.hypot(bx, by);
+  if (al === 0 || bl === 0) return null;
+  const u1x = ax / al;
+  const u1y = ay / al;
+  const u2x = bx / bl;
+  const u2y = by / bl;
+  const cross = u1x * u2y - u1y * u2x;
+  const dot = u1x * u2x + u1y * u2y;
+  const turn = Math.atan2(Math.abs(cross), dot);
+  if (turn < 1e-4 || turn >= CURVE_JOIN_MAX_TURN) return null;
+  // Внешняя сторона поворота противоположна внутренней: при левом повороте
+  // (cross > 0) это правые нормали рёбер, при правом — левые.
+  const side = cross > 0 ? -1 : 1;
+  const n1x = side * -u1y;
+  const n1y = side * u1x;
+  const n2x = side * -u2y;
+  const n2y = side * u2x;
+  const aOut = { x: vertex.x + halfWidth * n1x, y: vertex.y + halfWidth * n1y };
+  const bOut = { x: vertex.x + halfWidth * n2x, y: vertex.y + halfWidth * n2y };
+  const bisectorX = n1x + n2x;
+  const bisectorY = n1y + n2y;
+  const bisectorLength = Math.hypot(bisectorX, bisectorY);
+  if (bisectorLength === 0) return null;
+  const cosHalf = Math.sqrt((1 + dot) / 2);
+  if (cosHalf <= 0) return null;
+  const miter = halfWidth / cosHalf;
+  const miterPoint = {
+    x: vertex.x + (miter * bisectorX) / bisectorLength,
+    y: vertex.y + (miter * bisectorY) / bisectorLength,
+  };
+  return [vertex, aOut, miterPoint, bOut];
+}
+
+function addWallJoin(
+  joins: WallJoin[],
+  vertex: ScenePoint,
+  corners: ScenePoint[],
+  width: number,
+  opacity: number,
+  dash: boolean,
+  dashSpacing: number | undefined,
+): void {
+  joins.push({
+    key: `${Math.round(vertex.x * 1000)}:${Math.round(vertex.y * 1000)}`,
+    corners,
+    x: vertex.x,
+    y: vertex.y,
+    width,
+    opacity,
+    dash,
+    ...(dashSpacing === undefined ? {} : { dashSpacing }),
+  });
+}
+
 interface WallContour {
   points: ScenePoint[];
   /** Замкнутый контур: последнее ребро возвращается в первую точку. */
@@ -331,17 +439,21 @@ function wallContours(
 }
 
 /**
- * Коробки стен: по призме на ребро контура плюс куб в каждой вершине.
- * Кубы закрывают стыки/торцы (в том числе на углах замкнутого контура) и
- * дают детерминированные объекты для сортировки. Высота одна —
- * `WALL_HEIGHT`; толщина — `width` любой фигуры v11 (rect, ellipse, polygon,
- * polyline, открытая и замкнутая arc, path) или 0.24 (`wallWidthCells`).
- * `dash: true` переносится на призмы и кубы: пунктир строится по их видимым
- * кромкам в `dioramaWallObjects`.
+ * Коробки стен: по призме на ребро контура плюс вершинная призма. У прямых
+ * контуров это прежний осевой куб `width×width` (стыки, торцы и углы);
+ * у гладких вершин кривых (эллипс, дуга, `path` с `C`/`A`) — miter-клинья
+ * `wallJoinPolygon`: куб на кривой не попадает в стык и выступает по
+ * диагоналям, давая «пилу» по контуру при большой толщине. Резкие углы
+ * (стык дуги с хордой) и концы открытых контуров остаются кубами. Высота
+ * одна — `WALL_HEIGHT`; толщина — `width` любой фигуры v11 (rect, ellipse,
+ * polygon, polyline, открытая и замкнутая arc, path) или 0.24
+ * (`wallWidthCells`). `dash: true` переносится на призмы и вершинные
+ * объекты: пунктир строится по их видимым кромкам в `dioramaWallObjects`.
  */
 function wallBoxes(scene: SceneRenderModel): WallBox[] {
   const boxes: WallBox[] = [];
   const cubes = new Map<string, WallCube>();
+  const joins: WallJoin[] = [];
   // Общий потолок шагов стен-эллипсов на сцену: от числа таких фигур, а не от
   // порядка вызовов, поэтому `dioramaObjects` и bounds считают одинаково.
   const ellipseMaxSteps = wallEllipseStepCap(
@@ -354,10 +466,37 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
     // `dashSpacing` действует только вместе с `dash`; иначе стена сплошная.
     const dash = primitive.dash === true;
     const dashSpacing = dash ? primitive.dashSpacing : undefined;
+    const curved = isCurvedWall(primitive);
+    const halfWidth = width / 2;
     for (const contour of wallContours(primitive, { ellipseMaxSteps })) {
       const { points, closed, segmentPrefix } = contour;
-      for (const point of points) {
-        addWallCube(cubes, point.x, point.y, width, opacity, dash, dashSpacing);
+      for (let index = 0; index < points.length; index += 1) {
+        const point = points[index];
+        // У открытого контура крайние вершины без соседа — торец, он остаётся
+        // кубом; у замкнутого соседи замыкаются по кругу.
+        const prev = closed
+          ? points[(index - 1 + points.length) % points.length]
+          : points[index - 1];
+        const next = closed
+          ? points[(index + 1) % points.length]
+          : points[index + 1];
+        const join =
+          curved && prev !== undefined && next !== undefined
+            ? wallJoinPolygon(prev, point, next, halfWidth)
+            : null;
+        if (join) {
+          addWallJoin(joins, point, join, width, opacity, dash, dashSpacing);
+        } else {
+          addWallCube(
+            cubes,
+            point.x,
+            point.y,
+            width,
+            opacity,
+            dash,
+            dashSpacing,
+          );
+        }
       }
       const edges = closed ? points.length : points.length - 1;
       for (let index = 0; index < edges; index += 1) {
@@ -373,7 +512,6 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
         const vy = ux;
         const cx = (a.x + b.x) / 2;
         const cy = (a.y + b.y) / 2;
-        const halfWidth = width / 2;
         const halfLength = length / 2;
         boxes.push({
           id: `${primitive.id}:${segmentPrefix}${index}`,
@@ -421,6 +559,27 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
       ...(cube.dashSpacing === undefined
         ? {}
         : { dashSpacing: cube.dashSpacing }),
+    });
+  }
+  // Miter-клинья кривых: отдельный префикс `join:<вершина>`, чтобы в
+  // разметке и тестах их не путать с осевыми кубами прямых стен.
+  const usedIds = new Set(boxes.map((box) => box.id));
+  for (const join of joins) {
+    let id = `join:${join.key}`;
+    for (let suffix = 1; usedIds.has(id); suffix += 1) {
+      id = `join:${join.key}:j${suffix}`;
+    }
+    usedIds.add(id);
+    boxes.push({
+      id,
+      corners: join.corners,
+      depth: join.x + join.y,
+      opacity: join.opacity,
+      width: join.width,
+      dash: join.dash,
+      ...(join.dashSpacing === undefined
+        ? {}
+        : { dashSpacing: join.dashSpacing }),
     });
   }
   return boxes;

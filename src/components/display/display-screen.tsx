@@ -279,6 +279,18 @@ export function DisplayScreen({
     .filter(Boolean)
     .join(' · ');
 
+  // Подпись сетки живёт в одном ряду с легендой: на md+ — оверлеем поверх
+  // карты, на телефоне — под картой в потоке.
+  const gridLabel = scene
+    ? t('display.grid', {
+        size: scene.grid.size,
+        unit:
+          scene.grid.unit === 'ft' ? t('display.unitFt') : t('display.unitM'),
+        cols: scene.grid.cols,
+        rows: scene.grid.rows,
+      })
+    : null;
+
   return (
     <div
       data-testid="display-screen"
@@ -288,7 +300,10 @@ export function DisplayScreen({
       className="bg-background text-foreground flex h-dvh flex-col overflow-y-auto lg:overflow-hidden"
     >
       <header className="border-border flex flex-wrap items-center gap-4 border-b px-6 py-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div
+          data-testid="display-brand"
+          className="flex min-w-0 items-center gap-3"
+        >
           <Link
             href="/"
             aria-label={t('display.home')}
@@ -317,16 +332,25 @@ export function DisplayScreen({
           </div>
         </div>
 
-        <div className="min-w-0 flex-1 text-center">
+        {/* На <lg блок сцены уходит на свою строку: в общей строке с брендом
+            и статусом на 810 ему оставалось 57 px, на 412 — ещё меньше.
+            На планшете (768–1023) бренд, статус и контролы остаются в первой
+            строке, сцена — во второй; на телефоне сцена идёт перед
+            контролами. На lg+ — прежний центрированный блок в одну строку
+            (порядок brand → scene → status → controls даёт `order-none`). */}
+        <div className="order-1 min-w-0 basis-full text-left md:order-4 lg:order-none lg:flex-1 lg:basis-auto lg:text-center">
           <p className="text-muted-foreground text-10px font-semibold tracking-widest uppercase">
             {t('display.scene')}
           </p>
-          <p className="truncate text-lg font-semibold">
+          <p
+            data-testid="display-scene-title"
+            className="text-lg font-semibold break-words max-lg:line-clamp-2 lg:truncate"
+          >
             {scene?.name ?? t('display.emptyScene')}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div data-testid="display-status" className="flex items-center gap-3">
           <LiveBadge connection={connection} sync={sync} />
           {initiative ? (
             <span className="text-muted-foreground text-sm tabular-nums">
@@ -340,14 +364,16 @@ export function DisplayScreen({
           ) : null}
         </div>
 
-        <DisplayControls
-          viewMode={viewMode}
-          canChooseView={canChooseView}
-          overridden={overridden}
-          onSelectView={selectView}
-          occlusionMode={occlusionMode}
-          onToggleOcclusion={toggleOcclusion}
-        />
+        <div className="order-2 md:order-none">
+          <DisplayControls
+            viewMode={viewMode}
+            canChooseView={canChooseView}
+            overridden={overridden}
+            onSelectView={selectView}
+            occlusionMode={occlusionMode}
+            onToggleOcclusion={toggleOcclusion}
+          />
+        </div>
       </header>
 
       <main className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(220px,20%)_minmax(0,1fr)_minmax(220px,20%)]">
@@ -358,9 +384,9 @@ export function DisplayScreen({
           />
         </div>
 
-        <section className="border-border bg-card order-1 flex aspect-[4/3] min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 lg:order-2 lg:col-span-1 lg:aspect-auto lg:h-full">
+        <section className="border-border bg-card order-1 flex min-h-0 flex-col overflow-hidden rounded-lg border md:col-span-2 md:aspect-[4/3] lg:order-2 lg:col-span-1 lg:aspect-auto lg:h-full">
           <div
-            className="relative min-h-0 flex-1"
+            className="relative aspect-[4/3] w-full md:aspect-auto md:min-h-0 md:flex-1"
             style={{
               backgroundColor: scene
                 ? scene.background === 'paper'
@@ -390,6 +416,7 @@ export function DisplayScreen({
                   occlusionMode={occlusionMode}
                   fit="content"
                   fitAspect={TV_FIT_ASPECT}
+                  tvTokenLabels
                   className="absolute inset-0"
                 />
               )
@@ -404,25 +431,32 @@ export function DisplayScreen({
               </div>
             )}
             {scene ? (
-              // Легенда и подпись сетки — один нижний ряд: на узком экране
-              // шесть ролей переносятся, и отдельные absolute-плашки
-              // перекрывали друг друга.
-              <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-end justify-between gap-2">
+              // На md+ легенда и подпись сетки — один нижний ряд поверх карты
+              // (на ТВ и планшете он помещается в свободной полосе фона). На
+              // телефоне оверлей закрывал низ карты и подписи, поэтому там
+              // он скрыт, а тот же ряд вынесен под карту в поток.
+              <div
+                data-testid="display-legend-overlay"
+                className="pointer-events-none absolute inset-x-3 bottom-3 z-10 hidden flex-wrap items-end justify-between gap-2 md:flex"
+              >
                 <SceneLegend />
                 <span className="bg-card/85 text-muted-foreground text-11px rounded px-2 py-1 tabular-nums">
-                  {t('display.grid', {
-                    size: scene.grid.size,
-                    unit:
-                      scene.grid.unit === 'ft'
-                        ? t('display.unitFt')
-                        : t('display.unitM'),
-                    cols: scene.grid.cols,
-                    rows: scene.grid.rows,
-                  })}
+                  {gridLabel}
                 </span>
               </div>
             ) : null}
           </div>
+          {scene ? (
+            <div
+              data-testid="display-legend-inline"
+              className="border-border flex flex-col gap-1.5 border-t px-3 py-2 md:hidden"
+            >
+              <SceneLegend className="border-0 bg-transparent px-0 py-0 backdrop-blur-none" />
+              <span className="text-muted-foreground text-11px self-end tabular-nums">
+                {gridLabel}
+              </span>
+            </div>
+          ) : null}
         </section>
 
         <div className="order-3 md:col-span-2 lg:col-span-1 lg:h-full lg:min-h-0">

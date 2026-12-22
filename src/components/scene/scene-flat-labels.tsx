@@ -29,6 +29,12 @@ export interface FlatLabelBase {
   fill: string;
   opacity?: number;
   /**
+   * Сцена на бумаге: подписи зон/меток получают тёмную обводку, а выноски —
+   * тёмный цвет, иначе золото тонет в `paperBase` (1.65–1.95:1). У подписи
+   * токена обводка есть всегда, флаг нужен ей только для выноски.
+   */
+  paper?: boolean;
+  /**
    * Поворот/масштаб метки с матрицей. `scaleY` — модуль: отражение глифы не
    * зеркалит, а skew не переносится; кегль и `letterSpacing` уже умножены на
    * `scaleY`, горизонтальный масштаб добавляет `labelTransformValue`.
@@ -38,6 +44,32 @@ export interface FlatLabelBase {
 
 export interface FlatLabelEntry extends FlatLabelBase {
   placement: LabelPlacement;
+}
+
+/**
+ * Обводка подписи поверх заливки (`paint-order="stroke"`): тот же цвет и
+ * толщина, что у подписи токена, — на бумаге она даёт 6.5–7.5:1 вместо
+ * 1.65–1.95:1. На тёмном камне обводку не добавляем, чтобы не менять
+ * сложившуюся разметку и эталоны.
+ */
+function haloAttrs(onPaper: boolean | undefined) {
+  if (!onPaper) return {};
+  return {
+    stroke: SCENE_PALETTE.tokenLabelHalo,
+    strokeWidth: CELL * 0.06,
+    paintOrder: 'stroke' as const,
+  };
+}
+
+/**
+ * Цвет выноски: на бумаге — тёмный, как обводка подписи; на тёмном камне
+ * прежний светлый/золотой, чтобы выноска не терялась в фоне.
+ */
+function leaderStroke(entry: FlatLabelEntry): string {
+  if (entry.paper) return SCENE_PALETTE.tokenLabelHalo;
+  return entry.kind === 'token' && entry.token
+    ? SCENE_PALETTE.tokenLabel
+    : SCENE_PALETTE.zoneLabel;
 }
 
 export function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
@@ -97,6 +129,7 @@ export function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
           fontWeight={entry.fontWeight}
           letterSpacing={placement.letterSpacing}
           fill={entry.fill}
+          {...haloAttrs(entry.paper)}
           textAnchor="middle"
           dominantBaseline="middle"
           opacity={entry.opacity}
@@ -126,6 +159,7 @@ export function FlatLabel({ entry }: { entry: FlatLabelEntry }) {
       fontSize={fontSize}
       fontWeight={entry.fontWeight}
       fill={entry.fill}
+      {...haloAttrs(entry.paper)}
       textAnchor="middle"
       dominantBaseline="middle"
       data-label-kind="zone"
@@ -158,7 +192,7 @@ export function FlatLabelLeader({ entry }: { entry: FlatLabelEntry }) {
         y1={leader.y1}
         x2={leader.x2}
         y2={leader.y2}
-        stroke={SCENE_PALETTE.tokenLabel}
+        stroke={leaderStroke(entry)}
         strokeOpacity={0.7}
         strokeWidth={CELL * 0.04}
         strokeLinecap="round"
@@ -173,7 +207,7 @@ export function FlatLabelLeader({ entry }: { entry: FlatLabelEntry }) {
       y1={leader.y1}
       x2={leader.x2}
       y2={leader.y2}
-      stroke={SCENE_PALETTE.zoneLabel}
+      stroke={leaderStroke(entry)}
       strokeOpacity={0.7}
       strokeWidth={CELL * 0.04}
       strokeLinecap="round"

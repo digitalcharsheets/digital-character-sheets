@@ -23,6 +23,33 @@ export function skewProjectPoint(
   return { x: (x - y) * COS30, y: (x + y) * SIN30 };
 }
 
+/**
+ * Компенсация кегля подписей в skew. Кадр скоса — изометрический AABB, он
+ * заметно шире плоского кадра, поэтому тот же кегль на экране мельче. Множитель
+ * возвращает подписям экранный размер плоской карты (D18: имя токена на ТВ
+ * ≥ 12 px).
+ *
+ * `viewBox` с `preserveAspectRatio="xMidYMid meet"` вписывается в контейнер
+ * аспекта `a` с масштабом `1 / max(w, a·h)`, поэтому масштаб кадра скоса
+ * меньше плоского в `max(w, a·h)скос / max(w, a·h)плоский` раз — на столько же
+ * нужно увеличить кегль. Без `containerAspect` (экспорт без 4:3-контейнера)
+ * сравниваем по ширине: оба кадра занимают одну и ту же ширину.
+ */
+export function skewLabelScale(
+  flat: { width: number; height: number },
+  skew: { width: number; height: number },
+  containerAspect: number | undefined,
+): number {
+  const span = (frame: { width: number; height: number }) =>
+    containerAspect === undefined
+      ? frame.width
+      : Math.max(frame.width, containerAspect * frame.height);
+  const flatSpan = span(flat);
+  const skewSpan = span(skew);
+  if (flatSpan <= 0 || skewSpan <= 0) return 1;
+  return skewSpan / flatSpan;
+}
+
 /** `viewBox` наклонённой карты: углы плоского прямоугольника + маржа. */
 export function skewViewBox(
   width: number,

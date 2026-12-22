@@ -231,6 +231,24 @@ export const STROKE_WIDTH_EXPECTED = {
   flatThinStroke: '9.6',
   /** Минимальный прирост размаха верхней грани в диораме, px viewBox. */
   minDioramaDelta: 20,
+  /**
+   * Гладкость толстых кривых (miter-стыки вместо осевых кубов). Эллипс 1.2:
+   * центр/радиусы в клетках, половина толщины; `maxOffsetQ` — предел
+   * нормированного радиуса `q = sqrt(((x−cx)/(rx+h))² + ((y−cy)/(ry+h))²)`
+   * для верхних граней в полосе эллипса. Осевые кубы давали до 1.11, miter —
+   * ≤ 1.01. `joins`/`arc.joins` — число miter-стыков у толстой и тонкой формы
+   * (у закрытой арки ещё 2 куба на стыке дуги с хордой).
+   */
+  curveSmooth: {
+    ellipse: { cx: 15, cy: 3.5, rx: 2, ry: 1.5, halfWidth: 0.6 },
+    ellipseThin: { cx: 20, cy: 3.5, rx: 2, ry: 1.5, halfWidth: 0.12 },
+    bandQ: 1.3,
+    maxOffsetQ: 1.02,
+    minOffsetQ: 0.998,
+    ellipseJoins: { thick: 40, thin: 40 },
+    arcJoins: { thick: 20, thin: 20 },
+    arcSharpCubes: 2,
+  },
   visibleTokenIds: [STROKE_WIDTH_TOKEN_IDS.pc, STROKE_WIDTH_TOKEN_IDS.enemy],
   visibleTokenLabels: ['Mira Voss', 'Ash scout'],
   thickLabels: ['Rect 1.2', 'Ellipse 1.2', 'Polygon 1.2', 'Arc 1.2'],

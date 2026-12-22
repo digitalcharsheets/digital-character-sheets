@@ -5,6 +5,7 @@ import {
   isoProject,
   surfaceStyle,
   wallWidthCells,
+  type DioramaWallObject,
   type SceneShapePrimitive,
 } from '@/lib/scene';
 
@@ -27,6 +28,26 @@ import {
 } from '@tests/support/scene-wall-style';
 
 /**
+ * Есть ли у стены вершина верхней грани рядом с мировой точкой `(x; y)`:
+ * miter-клинья кривых считаются от сэмплов, поэтому их точка отличается от
+ * идеальной на доли пикселя; допуск — 0,12 px viewBox.
+ */
+function hasCornerNear(
+  wall: DioramaWallObject,
+  x: number,
+  y: number,
+  tolerance = 0.12,
+): boolean {
+  const expected = isoProject(x, y, 1);
+  return wall.faces.some((face) =>
+    face.points.some(
+      (corner) =>
+        Math.hypot(corner.x - expected.x, corner.y - expected.y) <= tolerance,
+    ),
+  );
+}
+
+/**
  * ─── LANDMARK: DIORAMA WALL WIDTH / DASH ──────────────────────────────────
  * R-11: `width` задаёт толщину призмы, `dash`/`dashSpacing` — пунктир видимых
  * кромок диорамы. Один расчёт с плоской картой (`wallWidthCells`/
@@ -38,16 +59,39 @@ import {
 
 describe('ширина стены: диорама и flat согласованы', () => {
   it('закрытая path-стена: width 0.4 толще 0.24; без width — прежние 0.24', () => {
-    const wide = wallOf([closedPath('sp_path_wide', 0.4)], 'cube:2000:2000');
-    expect(hasCorner(wide, 1.8, 1.8), 'половина 0.2').toBe(true);
-    expect(hasCorner(wide, 1.88, 1.88)).toBe(false);
+    // Кубический path — гладкая кривая: в вершине (2; 2) miter-клинья на
+    // половине толщины по внешней биссектрисе, а не осевой куб.
+    const wide = wallOf([closedPath('sp_path_wide', 0.4)], 'join:2000:2000');
+    const wideMiter = 2 - 0.2 * Math.SQRT1_2;
+    expect(hasCornerNear(wide, wideMiter, wideMiter), 'половина 0.2').toBe(
+      true,
+    );
+    expect(
+      hasCornerNear(
+        wide,
+        2 - 0.2 * Math.SQRT1_2 - 0.08,
+        2 - 0.2 * Math.SQRT1_2 - 0.08,
+      ),
+      'за внешним клином пусто',
+    ).toBe(false);
 
     const narrow = wallOf(
       [closedPath('sp_path_narrow', 0.24)],
-      'cube:2000:2000',
+      'join:2000:2000',
     );
-    expect(hasCorner(narrow, 1.88, 1.88), 'половина 0.12').toBe(true);
-    expect(hasCorner(narrow, 1.8, 1.8)).toBe(false);
+    const narrowMiter = 2 - 0.12 * Math.SQRT1_2;
+    expect(
+      hasCornerNear(narrow, narrowMiter, narrowMiter),
+      'половина 0.12',
+    ).toBe(true);
+    expect(
+      hasCornerNear(
+        narrow,
+        2 - 0.12 * Math.SQRT1_2 - 0.08,
+        2 - 0.12 * Math.SQRT1_2 - 0.08,
+      ),
+      'за внешним клином пусто',
+    ).toBe(false);
 
     // Flat: обводка замкнутой стены той же толщины, что призма.
     expect(surfaceStyle(closedPath('sp_path_wide', 0.4)).strokeWidth).toBe(16);
@@ -124,10 +168,13 @@ describe('ширина стены: диорама и flat согласованы
       },
       { width: 0.5 },
     ) as SceneShapePrimitive;
-    // Точка контура и id её куба: половина толщины 0.25 вокруг вершины.
+    // Точка контура и id её вершинной призмы: у прямых стен (rect, polygon) —
+    // осевой куб с углом (±0.25; ±0.25); у гладкой вершины эллипса (12; 8) —
+    // miter-клинья на половине толщины по нормали (+0.25; 0); у стыка дуги с
+    // хордой (4; 8) угол резкий (90°), поэтому куб прежний.
     const cases: Array<[SceneShapePrimitive, string, number, number]> = [
       [wideRect, 'cube:2000:2000', 1.75, 1.75],
-      [wideEllipse, 'cube:12000:8000', 11.75, 7.75],
+      [wideEllipse, 'join:12000:8000', 12.25, 8],
       [widePolygon, 'cube:2000:2000', 1.75, 1.75],
       [wideArc, 'cube:4000:8000', 3.75, 7.75],
     ];
@@ -137,7 +184,7 @@ describe('ширина стены: диорама и flat согласованы
         20,
       );
       const wall = wallOf([primitive], cube);
-      expect(hasCorner(wall, x, y), `${primitive.id}: половина 0.25`).toBe(
+      expect(hasCornerNear(wall, x, y), `${primitive.id}: половина 0.25`).toBe(
         true,
       );
       expect(hasCorner(wall, x + 0.1, y + 0.1)).toBe(false);

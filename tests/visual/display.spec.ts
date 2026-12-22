@@ -1,4 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
   BRIDGE_EXPECTED,
@@ -22,6 +28,177 @@ import {
  * видимых врагов с HP и инициативу; скрытый шаман не попадает ни в диораму,
  * ни в карточки, ни в инициативу.
  */
+
+/** D18: минимальный экранный кегль имени токена на ТВ в 1920-раскладке. */
+const TOKEN_LABEL_MIN_PX = 12;
+
+/**
+ * Экранный кегль подписи токена: `font-size` в единицах viewBox × длина
+ * вертикального вектора глифа в `getScreenCTM()`. В skew подпись наклонена
+ * вместе с полом, и её AABB в два с лишним раза выше строки, поэтому
+ * `boundingBox().height` там завышает кегль; D18 — про читаемый размер букв,
+ * а не про прямоугольник.
+ */
+async function tokenLabelFontPx(label: Locator): Promise<number> {
+  return label.evaluate((element) => {
+    const text = element as SVGTextElement;
+    const fontSize = Number.parseFloat(text.getAttribute('font-size') ?? '0');
+    const matrix = text.getScreenCTM();
+    if (!matrix || !Number.isFinite(fontSize)) return 0;
+    return fontSize * Math.hypot(matrix.c, matrix.d);
+  });
+}
+
+/**
+ * D18 на ТВ 1920: имя токена «Mira Voss» не меньше 12 px во всех трёх видах
+ * (диорама, flat, skew). Плотная арена 24×24 остаётся известным пределом D67
+ * (её кадры проверяет `scene-arena`) и в D18 не входит; здесь — Bridge, на
+ * которой D18 и определён.
+ */
+async function expectTokenLabelD18(
+  page: Page,
+  testId: 'diorama-token-label' | 'token-label',
+  view: 'diorama' | 'flat' | 'skew',
+): Promise<void> {
+  const label = page.getByTestId(testId).filter({ hasText: 'Mira Voss' });
+  await expect(label, `${view}: подпись токена «Mira Voss»`).toBeVisible();
+  const px = await tokenLabelFontPx(label);
+  expect(
+    px,
+    `${view}: D18 — имя токена не меньше ${TOKEN_LABEL_MIN_PX} px`,
+  ).toBeGreaterThanOrEqual(TOKEN_LABEL_MIN_PX);
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
+function boxesOverlap(a: Box, b: Box): boolean {
+  return (
+    a.x < b.x + b.width - 1 &&
+    b.x < a.x + a.width - 1 &&
+    a.y < b.y + b.height - 1 &&
+    b.y < a.y + a.height - 1
+  );
+}
+
+async function requireBox(locator: Locator, label: string): Promise<Box> {
+  const box = await locator.boundingBox();
+  expect(box, `${label}: элемент имеет геометрию`).not.toBeNull();
+  return box!;
+}
+
+/**
+ * UI-9: полное имя сцены в шапке. На <lg блок сцены занимает отдельную
+ * строку и переносится (до двух строк), поэтому заголовок не обрезан ни по
+ * ширине, ни по высоте и не сжат в «Bridg…»/«Transf…». На lg+ — прежний
+ * центрированный блок в одну строку.
+ */
+async function expectSceneTitleFull(
+  page: Page,
+  expectedName: string,
+  layout: 'row' | 'inline',
+): Promise<void> {
+  const header = page.getByTestId('display-screen').locator('header');
+  const title = page.getByTestId('display-scene-title');
+  await expect(title).toBeVisible();
+  await expect(title).toHaveText(expectedName);
+
+  const box = await requireBox(title, 'заголовок сцены');
+  const metrics = await title.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+    whiteSpace: getComputedStyle(element).whiteSpace,
+  }));
+  expect(
+    metrics.scrollWidth,
+    'UI-9: заголовок сцены не обрезан по ширине',
+  ).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(
+    metrics.scrollHeight,
+    'UI-9: заголовок сцены не обрезан по высоте',
+  ).toBeLessThanOrEqual(metrics.clientHeight + 1);
+
+  if (layout === 'row') {
+    // На <lg заголовок на своей строке: блок занимает внутреннюю ширину
+    // шапки (минус её боковые отступы px-6), перенос разрешён.
+    const headerBox = await requireBox(header, 'шапка экрана');
+    expect(
+      box.width,
+      'UI-9: блок сцены занимает отдельную строку',
+    ).toBeGreaterThanOrEqual(headerBox.width - 2 * 24 - 2);
+    expect(
+      metrics.whiteSpace,
+      'UI-9: на узком экране заголовок переносится, а не режется',
+    ).not.toBe('nowrap');
+    const brand = await requireBox(page.getByTestId('display-brand'), 'бренд');
+    const status = await requireBox(
+      page.getByTestId('display-status'),
+      'статус',
+    );
+    expect(
+      box.y,
+      'UI-9: строка сцены ниже строки бренда',
+    ).toBeGreaterThanOrEqual(brand.y + brand.height - 1);
+    expect(
+      box.y,
+      'UI-9: строка сцены ниже строки статуса',
+    ).toBeGreaterThanOrEqual(status.y + status.height - 1);
+  } else {
+    expect(
+      metrics.whiteSpace,
+      'UI-9: на lg+ заголовок остаётся в одну строку',
+    ).toBe('nowrap');
+  }
+}
+
+/**
+ * UI-12: на телефоне легенда и подпись сетки — под картой, в потоке, а не
+ * оверлеем поверх неё. Проверяет, что легенда ниже карты и не пересекает
+ * подписи токенов, а сам ряд не вылезает вбок.
+ */
+async function expectLegendBelowMap(page: Page): Promise<void> {
+  const map = await requireBox(page.getByTestId('display-scene'), 'карта');
+  const overlay = page.getByTestId('display-legend-overlay');
+  const inline = page.getByTestId('display-legend-inline');
+  await expect(overlay, 'на телефоне оверлея легенды нет').toBeHidden();
+  await expect(inline, 'легенда под картой видна').toBeVisible();
+  await expect(inline).toContainText('5 ft grid');
+
+  const legend = await requireBox(inline, 'легенда под картой');
+  expect(
+    legend.y,
+    'UI-12: легенда ниже карты, а не поверх неё',
+  ).toBeGreaterThanOrEqual(map.y + map.height - 1);
+  const inlineOverflow = await inline.evaluate(
+    (element) => element.scrollWidth - element.clientWidth,
+  );
+  expect(
+    inlineOverflow,
+    'UI-12: ряд легенды не вылезает вбок',
+  ).toBeLessThanOrEqual(1);
+
+  const labels = page.getByTestId('token-label');
+  const count = await labels.count();
+  expect(count, 'на карте есть подписи токенов').toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const labelBox = await requireBox(
+      labels.nth(index),
+      `подпись токена #${index}`,
+    );
+    expect(
+      boxesOverlap(legend, labelBox),
+      `UI-12: подпись токена #${index} не перекрыта легендой`,
+    ).toBe(false);
+  }
+}
+
 test.describe('экран игроков', () => {
   /**
    * Общий вход в ТВ-кадр: две проверки делят один и тот же setup (1920×1080,
@@ -46,6 +223,13 @@ test.describe('экран игроков', () => {
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       await openTv(page, context);
+
+      // UI-9: на ТВ имя сцены видно целиком в одну строку (блок сцены —
+      // по центру, как раньше). UI-12: легенда остаётся оверлеем у нижнего
+      // края карты, подкарточный ряд — только телефонный.
+      await expectSceneTitleFull(page, 'Bridge over the canyon', 'inline');
+      await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
+      await expect(page.getByTestId('display-legend-inline')).toBeHidden();
 
       // На ТВ по умолчанию диорама; плоская карта — fallback по кнопке.
       await expect(page.getByTestId('diorama-svg')).toBeVisible();
@@ -79,11 +263,7 @@ test.describe('экран игроков', () => {
         expect(dioramaText, `подпись зоны «${text}»`).toContain(text);
       }
       // D18: имя токена читается на ТВ — не меньше 12 px по факту отрисовки.
-      const label = page
-        .getByTestId('diorama-token-label')
-        .filter({ hasText: 'Mira Voss' });
-      const labelBox = await label.boundingBox();
-      expect(labelBox?.height ?? 0).toBeGreaterThanOrEqual(12);
+      await expectTokenLabelD18(page, 'diorama-token-label', 'diorama');
       // На сцене: пять видимых NPC/врагов; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(
         BRIDGE_EXPECTED.stageCardLabels.length,
@@ -151,6 +331,8 @@ test.describe('экран игроков', () => {
       for (const text of BRIDGE_EXPECTED.zoneTexts) {
         expect(flatText, `flat: подпись зоны «${text}»`).toContain(text);
       }
+      // D18 для flat: кегль поднят до 0.32 клетки, на экране ≥ 12 px.
+      await expectTokenLabelD18(page, 'token-label', 'flat');
       await screenshotPage(page, 'display-tv-flat-dark-en.png');
 
       await page.getByTestId('display-view-skew').click();
@@ -173,6 +355,9 @@ test.describe('экран игроков', () => {
       await expect(
         flat.locator('[data-testid="token-hidden-marker"]'),
       ).toHaveCount(0);
+      // D18 для skew: подпись наклонена, но кегль букв ≥ 12 px — ширина
+      // изометрического кадра компенсирована в рендерере.
+      await expectTokenLabelD18(page, 'token-label', 'skew');
       await screenshotPage(page, 'display-tv-skew-dark-en.png');
 
       await page.getByTestId('display-view-diorama').click();
@@ -222,6 +407,14 @@ test.describe('экран игроков', () => {
       await openApp(page, `/display/${display!.token}`);
       await expect(page.getByTestId('display-screen')).toBeVisible();
 
+      // UI-9: на 810 блок сцены уходит на отдельную строку, и имя видно
+      // целиком, а не «Bridg…».
+      await expectSceneTitleFull(page, 'Bridge over the canyon', 'row');
+      // UI-12: на планшете легенда остаётся оверлеем (она не закрывает
+      // контент), подкарточный ряд показывается только на телефоне.
+      await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
+      await expect(page.getByTestId('display-legend-inline')).toBeHidden();
+
       // Планшет остаётся плоским (D12), группы видов нет.
       await expect(page.getByTestId('display-view-group')).toHaveCount(0);
       // Регресс: в md-диапазоне (768–1023) `md:aspect-auto` снимал пропорцию
@@ -252,6 +445,14 @@ test.describe('экран игроков', () => {
       await expect(page.getByTestId('display-screen')).toBeVisible();
       await expect(page.getByTestId('display-scene')).toBeVisible();
       await expect(page.getByTestId('display-view-group')).toHaveCount(0);
+
+      // UI-9: на 412 имя сцены — на своей строке и целиком, а не «Bridge
+      // ove…». UI-12: легенда и подпись сетки под картой, в потоке: низ
+      // карты, остров и подписи токенов открыты.
+      await expectSceneTitleFull(page, 'Bridge over the canyon', 'row');
+      await expectLegendBelowMap(page);
+      await expectNoRawI18nKeys(page, 'экран игроков (телефон, en)');
+      await expectNoHorizontalOverflow(page);
 
       // На телефоне экран прокручивается, хотя на ТВ он фиксированный.
       const viewport = page.getByTestId('display-screen');

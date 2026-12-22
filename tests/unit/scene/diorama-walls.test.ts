@@ -249,14 +249,18 @@ describe('объёмные стены диорамы', () => {
     );
   });
 
-  it('wall-ellipse: замкнутый контур из сегментов и кубы-стыки', () => {
+  it('wall-ellipse: замкнутый контур из сегментов и miter-стыки', () => {
     const wall = wallObjects(model([WALL_ELLIPSE]));
     const segments = wall.filter((object) =>
       object.id.startsWith('w_ellipse:s'),
     );
-    const cubes = wall.filter((object) => object.id.startsWith('cube:'));
+    const joins = wall.filter((object) => object.id.startsWith('join:'));
     expect(segments.length).toBeGreaterThanOrEqual(32);
-    expect(cubes).toHaveLength(segments.length);
+    // Гладкие вершины эллипса — miter-клинья, осевых кубов нет.
+    expect(joins).toHaveLength(segments.length);
+    expect(wall.filter((object) => object.id.startsWith('cube:'))).toHaveLength(
+      0,
+    );
     expect(wall).toHaveLength(segments.length * 2);
     for (const object of wall) expectExtrudedBox(object);
     // Контур идёт от (cx+rx; cy) в сторону +y в мировых осях.
@@ -278,7 +282,7 @@ describe('объёмные стены диорамы', () => {
       ),
     );
     for (const key of ['4000:1000', '0:1000', '2000:2000', '2000:0']) {
-      expect(cubes.some((object) => object.id === `cube:${key}`)).toBe(true);
+      expect(joins.some((object) => object.id === `join:${key}`)).toBe(true);
     }
   });
 

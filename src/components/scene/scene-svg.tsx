@@ -22,6 +22,7 @@ import {
   SCENE_PALETTE,
   SKEW_MATRIX,
   skewContentBounds,
+  skewLabelScale,
   skewViewBox,
   textureBaseFillUrl,
   unionFitBounds,
@@ -70,7 +71,17 @@ import { useSceneFitFrame } from './use-fit-view';
 
 const CELL = SCENE_CELL_PX;
 const ZONE_LABEL_FONT = CELL * 0.24;
+/** Базовый кегль подписей токенов: редактор, превью, локации, GM-RUN. */
 const TOKEN_LABEL_FONT = CELL * 0.26;
+/**
+ * D18: на ТВ имя токена — не меньше 12 px в 1920-раскладке. 0.32 клетки при
+ * масштабе кадра Bridge ~1.04 дают ~13.4 px; 0.26 — 10.9 px. Включается
+ * только на экране игроков (`tvTokenLabels`), чтобы не менять подписи в
+ * редакторе, превью, локациях и GM-RUN; в skew кегль дополнительно
+ * компенсируется шириной изометрического кадра (`skewLabelScale`), иначе тот
+ * же кегль на экране мельче.
+ */
+const TV_TOKEN_LABEL_FONT = CELL * 0.32;
 
 /**
  * Базовая линия подписи токена: по умолчанию под кружком, но у нижнего края
@@ -115,6 +126,8 @@ function buildFlatLabels({
   orderedTokens,
   focusedTokenIds,
   frame,
+  paper,
+  tokenLabelFont,
 }: {
   scene: SceneRenderModel;
   orderedTokens: SceneRenderToken[];
@@ -126,6 +139,14 @@ function buildFlatLabels({
    * не внутри старой сетки, иначе уехали бы за край кадра.
    */
   frame: OcclusionFrame;
+  /**
+   * Сцена на бумаге: золотые подписи зон и меток без обводки дают на
+   * `paperBase` 1.65–1.95:1, поэтому им, как и подписям токенов, нужна
+   * тёмная обводка (и тёмные выноски). На тёмном камне разметка прежняя.
+   */
+  paper: boolean;
+  /** Кегль подписей токенов: в skew больше, чтобы на экране совпадал с flat. */
+  tokenLabelFont: number;
 }): FlatLabelEntry[] {
   const { minX, minY, maxX, maxY } = frame;
   const frameWidth = maxX - minX;
@@ -174,6 +195,7 @@ function buildFlatLabels({
             fontWeight: 700,
             fill: SCENE_PALETTE.markerLabel,
             opacity: primitive.opacity,
+            paper,
             transform: {
               angle: parts.angle,
               scaleX: parts.scaleX,
@@ -205,6 +227,7 @@ function buildFlatLabels({
           fontWeight: 700,
           fill: SCENE_PALETTE.markerLabel,
           opacity: primitive.opacity,
+          paper,
         },
         {
           key,
@@ -241,6 +264,7 @@ function buildFlatLabels({
         primitiveId: primitive.id,
         fontWeight: 600,
         fill: SCENE_PALETTE.zoneLabel,
+        paper,
       },
       {
         key,
@@ -280,7 +304,7 @@ function buildFlatLabels({
     // Число строк нужно для переноса подписи над токеном у нижнего края.
     const lineCount = wrapLabelText(
       token.label,
-      TOKEN_LABEL_FONT,
+      tokenLabelFont,
       0,
       maxLabelWidth,
       2,
@@ -293,6 +317,7 @@ function buildFlatLabels({
         fontWeight: 600,
         fill: SCENE_PALETTE.tokenLabel,
         opacity: token.opacity,
+        paper,
       },
       {
         key,
@@ -301,17 +326,17 @@ function buildFlatLabels({
         priority: focused.has(token.id) ? 0 : 1,
         x:
           minX +
-          fitLabelCenterX(cx - minX, frameWidth, token.label, TOKEN_LABEL_FONT),
+          fitLabelCenterX(cx - minX, frameWidth, token.label, tokenLabelFont),
         y:
           minY +
           tokenLabelY(
             cy - minY,
             radius,
             frameHeight,
-            TOKEN_LABEL_FONT,
+            tokenLabelFont,
             lineCount,
           ),
-        fontSize: TOKEN_LABEL_FONT,
+        fontSize: tokenLabelFont,
         baseline: 'alphabetic',
       },
     );
@@ -364,6 +389,13 @@ export interface SceneSvgProps {
   fit?: SceneFitMode;
   /** Аспект контейнера для вписывания кадра (ТВ — 4/3); без него — по контенту. */
   fitAspect?: number;
+  /**
+   * ТВ-подписи токенов (D18): кегль 0.32 клетки вместо 0.26 и skew-компенсация,
+   * чтобы имя токена на экране игроков было не меньше 12 px. Проп передаёт
+   * только `display-screen`; редактор, превью, локации и GM-RUN остаются на
+   * базовом кегле.
+   */
+  tvTokenLabels?: boolean;
   className?: string;
 }
 
@@ -374,8 +406,11 @@ export interface SceneSvgProps {
  * 46 px ложится внутрь спроецированного кадра с той же маржой, так что
  * подписи не выходят за край; пустой контент — прежняя полная сетка.
  */
-function skewLabelFrame(scene: SceneRenderModel): OcclusionFrame {
-  const flat = flatContentBounds(scene);
+function skewLabelFrame(
+  scene: SceneRenderModel,
+  tokenLabelFont: number,
+): OcclusionFrame {
+  const flat = flatContentBounds(scene, { tokenLabelFont });
   const flatViewBox = fitViewBox({
     bounds: unionFitBounds(flat.static, flat.dynamic),
   });
@@ -387,6 +422,14 @@ function skewLabelFrame(scene: SceneRenderModel): OcclusionFrame {
         maxX: scene.grid.cols * CELL,
         maxY: scene.grid.rows * CELL,
       };
+}
+
+/** Ширина/высота кадра подписей в единицах viewBox. */
+function frameSize(frame: OcclusionFrame): { width: number; height: number } {
+  return {
+    width: frame.maxX - frame.minX,
+    height: frame.maxY - frame.minY,
+  };
 }
 
 function SceneSvgComponent({
@@ -401,6 +444,7 @@ function SceneSvgComponent({
   cropViewBox,
   fit,
   fitAspect,
+  tvTokenLabels = false,
   className,
 }: SceneSvgProps) {
   const width = scene.grid.cols * CELL;
@@ -409,10 +453,13 @@ function SceneSvgComponent({
   const fitContent = fit === 'content';
   // Content-bounds считаются только в режиме авто-кадра: дефолтный рендер
   // обходится прежними вызовами и остаётся байт-в-байт тем же.
+  // Базовый кегль подписей токенов: на экране игроков — ТВ-кегль D18, в
+  // остальных поверхностях — прежний (0.26 клетки), чтобы не менять их эталоны.
+  const tokenLabelBase = tvTokenLabels ? TV_TOKEN_LABEL_FONT : TOKEN_LABEL_FONT;
   const content = fitContent
     ? isSkew
-      ? skewContentBounds(scene)
-      : flatContentBounds(scene)
+      ? skewContentBounds(scene, { tokenLabelFont: tokenLabelBase })
+      : flatContentBounds(scene, { tokenLabelFont: tokenLabelBase })
     : null;
   const fitFrame = useSceneFitFrame(
     fitFrameKey(scene.id, content?.static ?? null),
@@ -477,14 +524,30 @@ function SceneSvgComponent({
   const labelFrame: OcclusionFrame =
     fitContent && !cropViewBox
       ? isSkew
-        ? skewLabelFrame(scene)
+        ? skewLabelFrame(scene, tokenLabelBase)
         : viewBoxToFrame(viewBox)
       : { minX: 0, minY: 0, maxX: width, maxY: height };
+  // В skew кадр — изометрический AABB: он шире плоского, и тот же кегль на
+  // экране мельче. Компенсируем кегль подписей токенов по фактическим кадрам,
+  // чтобы на ТВ они были не меньше flat (D18); зоны/метки не трогаем.
+  const tokenLabelFont =
+    tvTokenLabels && isSkew && !cropViewBox
+      ? roundLabelMetric(
+          tokenLabelBase *
+            skewLabelScale(
+              frameSize(labelFrame),
+              frameSize(viewBoxToFrame(viewBox)),
+              fitContent ? fitAspect : undefined,
+            ),
+        )
+      : tokenLabelBase;
   const flatLabels = buildFlatLabels({
     scene,
     orderedTokens,
     focusedTokenIds: occlusion.focusedTokenIds,
     frame: labelFrame,
+    paper: isPaper,
+    tokenLabelFont,
   });
   const shapePrimitives = scene.primitives.filter(
     (primitive) => primitive.kind !== 'label',
