@@ -12,7 +12,11 @@ import {
   expectNoRawI18nKeys,
   screenshotPage,
 } from './helpers';
-import { expectPortalLabelsReadable } from './location-label-helpers';
+import {
+  expectLayoutTogglePrimary,
+  expectLocationListsReadable,
+  expectPortalLabelsReadable,
+} from './location-label-helpers';
 
 /**
  * Планшет (1024×768): библиотека и обзор локации — полный редактор, а не
@@ -92,6 +96,9 @@ test.describe('библиотека и обзор локации (планшет
       await blockingViolations(page),
       'библиотека (планшет): axe serious/critical',
     ).toEqual([]);
+    await expectLocationListsReadable(page, {
+      chapterMeta: 'Locations: 1 · standalone: 1',
+    });
     await screenshotPage(page, 'locations-library-tablet-en.png');
 
     // Обзор: карта и список рядом, действия полного редактора доступны.
@@ -126,6 +133,7 @@ test.describe('библиотека и обзор локации (планшет
         hasText: /^Back to the hall$/,
       }),
     ).toHaveCount(2);
+    await expectLocationListsReadable(page, { scenes: 2, transitions: 4 });
     await expectNoHorizontalOverflow(page);
     expect(
       await blockingViolations(page),
@@ -160,30 +168,16 @@ test.describe('библиотека и обзор локации (планшет
       'true',
     );
 
-    // Одна primary на полосу действий: до расстановки — «Done», в ней —
-    // «Finish layout»; вторая кнопка остаётся outline.
-    await expect(page.getByTestId('location-done')).toHaveClass(/bg-primary/);
-    await expect(page.getByTestId('location-edit-layout')).not.toHaveClass(
-      /bg-primary/,
-    );
-
-    // Расстановка стрелками: сцена вправо на клетку, без наложений.
-    await page.getByTestId('location-edit-layout').click();
-    await expect(page.getByTestId('location-edit-layout')).toHaveClass(
-      /bg-primary/,
-    );
-    await expect(page.getByTestId('location-done')).not.toHaveClass(
-      /bg-primary/,
-    );
-    await expect(page.getByTestId('location-done')).toHaveClass(
-      /bg-background/,
-    );
+    // Расстановка стрелками: одна primary на полосу действий, сцена вправо
+    // на клетку, без наложений.
+    await expectLayoutTogglePrimary(page);
     await expect(page.getByTestId('location-layout-hint')).toBeVisible();
     await eastTile.focus();
     await page.keyboard.press('ArrowRight');
     await expect(eastRow.getByTestId('location-scene-x')).toHaveValue('17');
     await expect(page.getByTestId('layout-error')).toHaveCount(0);
     await expectPortalLabelsReadable(page, { expected: 4 });
+    await expectLocationListsReadable(page, { scenes: 2, transitions: 4 });
     await expectNoHorizontalOverflow(page);
     await screenshotPage(page, 'locations-overview-layout-tablet-en.png');
 

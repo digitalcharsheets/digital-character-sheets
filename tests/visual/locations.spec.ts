@@ -15,7 +15,10 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
-import { expectPortalLabelsReadable } from './location-label-helpers';
+import {
+  expectLocationListsReadable,
+  expectPortalLabelsReadable,
+} from './location-label-helpers';
 
 /**
  * Библиотека сцен мастера: главы, локации и одиночные сцены. Демо-стол
@@ -50,6 +53,9 @@ test.describe('библиотека сцен', () => {
         await blockingViolations(page),
         'библиотека сцен: axe serious/critical',
       ).toEqual([]);
+      await expectLocationListsReadable(page, {
+        chapterMeta: 'Locations: 1 · standalone: 1',
+      });
       await screenshotPage(page, 'locations-library-desktop-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
@@ -137,6 +143,8 @@ test.describe('библиотека сцен', () => {
       // Чипы переходов разведены: не перекрывают друг друга, подписи сцен и
       // края карты, а текст каждого читается целиком.
       await expectPortalLabelsReadable(page, { expected: 6 });
+      // Списки сцен и переходов в узкой панели не обрезают имена и цели.
+      await expectLocationListsReadable(page, { scenes: 3, transitions: 6 });
 
       // Клик по плитке только выбирает сцену и не включает ТВ.
       const tiles = page.getByTestId('location-map-tile');
@@ -230,6 +238,9 @@ test.describe('библиотека сцен', () => {
           await blockingViolations(page),
           `библиотека (${theme}): axe serious/critical`,
         ).toEqual([]);
+        await expectLocationListsReadable(page, {
+          chapterMeta: 'Locations: 1 · standalone: 1',
+        });
         await screenshotPage(page, shots.library, {
           mask: [page.getByTestId('display-link-url')],
           maskColor: '#e2e2e6',
@@ -239,6 +250,7 @@ test.describe('библиотека сцен', () => {
         await expectMapPreviewsReady(page, 3);
         await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
         await expectPortalLabelsReadable(page, { expected: 6 });
+        await expectLocationListsReadable(page, { scenes: 3, transitions: 6 });
         // Выбранная сцена: панель с «Показать» и подсветка строки/плитки.
         await page.getByTestId('location-map-tile').nth(0).click();
         await expect(page.getByTestId('location-selected-name')).toHaveText(
@@ -302,6 +314,9 @@ test.describe('библиотека сцен', () => {
         await blockingViolations(page),
         'библиотека (телефон): axe serious/critical',
       ).toEqual([]);
+      await expectLocationListsReadable(page, {
+        chapterMeta: 'Locations: 1 · standalone: 1',
+      });
       await screenshotPage(page, 'locations-library-mobile-en.png', {
         mask: [page.getByTestId('display-link-url')],
         maskColor: '#e2e2e6',
@@ -326,6 +341,7 @@ test.describe('библиотека сцен', () => {
       await expect(page.getByTestId('location-portal-edit')).toHaveCount(0);
       await expect(page.getByTestId('location-portal-delete')).toHaveCount(0);
       await expectPortalLabelsReadable(page, { expected: 6 });
+      await expectLocationListsReadable(page, { scenes: 3, transitions: 6 });
       // GM-карта и на телефоне показывает токены и маркер скрытых.
       const map = page.getByTestId('location-map');
       await expect

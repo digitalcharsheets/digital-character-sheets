@@ -129,6 +129,10 @@ export function LocationPortalsSection({
               entry.portal.label?.trim() ||
               entry.targetName ||
               t('scenes.portalUnnamed');
+            const route = t('scenes.portalRoute', {
+              from: entry.sourceName,
+              to: entry.targetName ?? t('scenes.portalTargetMissing'),
+            });
             const highlighted = entry.sourceSceneId === selectedSceneId;
             return (
               <li
@@ -149,17 +153,17 @@ export function LocationPortalsSection({
                   onClick={() => onSelectSource(entry.sourceSceneId)}
                   data-testid="location-portal-select"
                 >
+                  {/* Маршрут переносится по словам: в узкой панели обрезка
+                      скрывала цель перехода («… → Collapsed…»). */}
                   <span
-                    className="block truncate text-xs font-medium"
+                    className="block text-xs leading-snug font-medium break-words whitespace-normal"
                     data-testid="location-portal-route"
+                    title={route}
                   >
-                    {t('scenes.portalRoute', {
-                      from: entry.sourceName,
-                      to: entry.targetName ?? t('scenes.portalTargetMissing'),
-                    })}
+                    {route}
                   </span>
                   <span
-                    className="text-muted-foreground text-11px block truncate"
+                    className="text-muted-foreground text-11px block leading-snug break-words"
                     data-testid="location-portal-caption"
                   >
                     {entry.portal.label?.trim() ||

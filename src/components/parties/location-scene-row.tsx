@@ -150,35 +150,42 @@ export function LocationSceneRow({
           <ScenePreview partyId={partyId} sceneId={scene.id} rev={scene.rev} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-1.5">
-            <div className="min-w-0">
-              {onSelect ? (
-                <button
-                  type="button"
-                  onClick={onSelect}
-                  className="focus-visible:ring-ring block max-w-full truncate rounded text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                  data-testid="location-scene-select"
-                >
-                  {scene.name}
-                </button>
-              ) : (
-                <p className="truncate text-sm font-semibold">{scene.name}</p>
-              )}
-              {layout ? null : (
-                <p
-                  className={cn(
-                    'text-11px mt-0.5 tabular-nums',
-                    active
-                      ? 'text-primary-soft-foreground'
-                      : 'text-muted-foreground',
-                  )}
-                  data-testid="location-scene-position"
-                >
-                  {t('scenes.scenePosition', { x, y })}
-                </p>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
+          {/* Имя получает всю ширину строки: в узкой панели соседство с
+              Show/Edit/⋯ обрезало его до «Collaps…». Длинное имя переносится
+              на вторую строку, полный текст остаётся в title. */}
+          {onSelect ? (
+            <button
+              type="button"
+              onClick={onSelect}
+              title={scene.name}
+              className="focus-visible:ring-ring line-clamp-2 w-full rounded text-left text-sm leading-snug font-semibold break-words focus-visible:ring-2 focus-visible:outline-none"
+              data-testid="location-scene-select"
+            >
+              {scene.name}
+            </button>
+          ) : (
+            <p
+              title={scene.name}
+              className="line-clamp-2 text-sm leading-snug font-semibold break-words"
+            >
+              {scene.name}
+            </p>
+          )}
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {layout ? null : (
+              <p
+                className={cn(
+                  'text-11px tabular-nums',
+                  active
+                    ? 'text-primary-soft-foreground'
+                    : 'text-muted-foreground',
+                )}
+                data-testid="location-scene-position"
+              >
+                {t('scenes.scenePosition', { x, y })}
+              </p>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-1">
               {!active && canEdit ? (
                 <Button
                   type="button"
@@ -188,6 +195,7 @@ export function LocationSceneRow({
                   title={t('scenes.showOnAir')}
                   onClick={onShow}
                   data-testid="location-show"
+                  className="px-2"
                 >
                   {t('scenes.show')}
                 </Button>

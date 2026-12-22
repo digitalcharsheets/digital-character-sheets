@@ -13,6 +13,10 @@ import {
   expectNoRawI18nKeys,
   screenshotPage,
 } from './helpers';
+import {
+  expectLayoutTogglePrimary,
+  expectLocationListsReadable,
+} from './location-label-helpers';
 
 /**
  * Обзор локации: выбор сцены кликом по плитке, «Показать» на ТВ, фиксированный
@@ -128,24 +132,9 @@ test.describe('обзор локации', () => {
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
 
-      // Одна primary на полосу действий: в обычном режиме главная — «Done»,
-      // в расстановке — «Finish layout»; вторая кнопка остаётся outline.
-      await expect(page.getByTestId('location-done')).toHaveClass(/bg-primary/);
-      await expect(page.getByTestId('location-edit-layout')).not.toHaveClass(
-        /bg-primary/,
-      );
-
-      // Режим расстановки: подсказка, поля X/Y и клавиатура на плитке.
-      await page.getByTestId('location-edit-layout').click();
-      await expect(page.getByTestId('location-edit-layout')).toHaveClass(
-        /bg-primary/,
-      );
-      await expect(page.getByTestId('location-done')).not.toHaveClass(
-        /bg-primary/,
-      );
-      await expect(page.getByTestId('location-done')).toHaveClass(
-        /bg-background/,
-      );
+      // Режим расстановки: одна primary на полосу действий, подсказка,
+      // поля X/Y и клавиатура на плитке.
+      await expectLayoutTogglePrimary(page);
       await expect(page.getByTestId('location-layout-hint')).toBeVisible();
       await expect(east.getByTestId('location-scene-x')).toHaveValue('16');
       await expect(east.getByTestId('location-scene-y')).toHaveValue('0');
@@ -258,6 +247,7 @@ test.describe('обзор локации', () => {
       await page.getByTestId('location-auto-row').click();
       await expect(xInput).toHaveValue('16');
       await expect(yInput).toHaveValue('0');
+      await expectLocationListsReadable(page, { scenes: 2 });
       await expectNoHorizontalOverflow(page);
       expect(
         await blockingViolations(page),
@@ -860,6 +850,7 @@ test.describe('обзор локации', () => {
       await expect(rows).toHaveCount(2);
       await expect(page.getByTestId('location-portal-link')).toHaveCount(2);
       await expect(page.getByTestId('location-portal-label')).toHaveCount(2);
+      await expectLocationListsReadable(page, { transitions: 2 });
       const hallRow = page.locator(
         `[data-testid="location-portal-row"][data-source-scene-id="${hallId}"]`,
       );

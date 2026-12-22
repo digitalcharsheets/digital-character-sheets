@@ -194,6 +194,7 @@ export function ChapterList({
         <div className="flex flex-col gap-1" data-testid="chapter-list">
           {chapters.map((chapter) => {
             const active = chapter.id === activeChapterId;
+            const meta = metaFor(chapter.id);
             return (
               <Button
                 key={chapter.id}
@@ -211,18 +212,23 @@ export function ChapterList({
                 )}
               >
                 <span className="flex w-full min-w-0 flex-col items-start gap-0.5">
-                  <span className="w-full truncate text-sm font-semibold">
+                  <span
+                    title={chapter.name}
+                    className="line-clamp-2 w-full text-sm leading-snug font-semibold break-words"
+                  >
                     {chapter.name}
                   </span>
                   <span
+                    title={meta}
+                    data-testid="chapter-meta"
                     className={cn(
-                      'text-11px w-full truncate',
+                      'text-11px w-full leading-tight break-words',
                       active
                         ? 'text-primary-soft-foreground'
                         : 'text-muted-foreground',
                     )}
                   >
-                    {metaFor(chapter.id)}
+                    {meta}
                   </span>
                 </span>
               </Button>
@@ -342,12 +348,17 @@ function SortableChapterItem({
         )}
       >
         <span className="flex w-full min-w-0 flex-col items-start gap-0.5">
-          <span className="w-full truncate text-sm font-semibold">
+          <span
+            title={chapter.name}
+            className="line-clamp-2 w-full text-sm leading-snug font-semibold break-words"
+          >
             {chapter.name}
           </span>
           <span
+            title={meta}
+            data-testid="chapter-meta"
             className={cn(
-              'text-11px w-full truncate',
+              'text-11px w-full leading-tight break-words',
               active ? 'text-primary-soft-foreground' : 'text-muted-foreground',
             )}
           >
