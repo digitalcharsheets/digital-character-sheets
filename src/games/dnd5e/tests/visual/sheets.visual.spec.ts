@@ -306,6 +306,31 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
         'шапка листа на планшете — одна строка',
       ).toBeLessThan(100);
       await expectNoHorizontalOverflow(page);
+
+      /*
+        UI-34: на 768–1299 верхняя строка — колонка, и `md:max-w-xl` оставлял
+        «Прогресс» шириной 576 px с пустой правой половиной. Карточка обязана
+        занимать ту же ширину, что и соседние «Дары»/«Информация».
+      */
+      const topRow = page.locator('.dnd-sheet .sheet-top-row');
+      const topRowBox = await topRow.boundingBox();
+      expect(topRowBox, 'верхняя строка листа имеет геометрию').not.toBeNull();
+      for (const section of [
+        '#progression-section',
+        '#divine-boons-section',
+        '#character-info-card',
+      ]) {
+        const box = await page.locator(section + ':visible').first().boundingBox();
+        expect(box, `${section}: геометрия`).not.toBeNull();
+        expect(
+          box!.width,
+          `${section}: на планшете занимает ширину верхней строки`,
+        ).toBeGreaterThanOrEqual(topRowBox!.width - 4);
+        expect(
+          box!.x,
+          `${section}: выровнена по левому краю строки`,
+        ).toBeCloseTo(topRowBox!.x, 0);
+      }
       await screenshotPage(page, 'sheet-dnd-tablet-top-en.png');
 
       await page
@@ -326,6 +351,21 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
               .filter(Boolean).length,
         );
       expect(columns, 'компактный вид на планшете — одна колонка').toBe(1);
+
+      // В компактной колонке «Прогресс» тоже во всю ширину строки (UI-34).
+      const compactTopRow = await page
+        .locator('.dnd-sheet .sheet-top-row')
+        .boundingBox();
+      const compactProgression = await page
+        .locator('#progression-section:visible')
+        .first()
+        .boundingBox();
+      expect(compactTopRow, 'компактная верхняя строка: геометрия').not.toBeNull();
+      expect(compactProgression, 'компактный «Прогресс»: геометрия').not.toBeNull();
+      expect(
+        compactProgression!.width,
+        'в компакте «Прогресс» занимает всю ширину верхней строки',
+      ).toBeGreaterThanOrEqual(compactTopRow!.width - 4);
 
       // Подводим карточку инвентаря к верху: эталон не зависит от скролла.
       await page.evaluate(() => {

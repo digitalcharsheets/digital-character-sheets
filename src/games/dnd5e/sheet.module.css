@@ -15,6 +15,15 @@
     flex-direction: column;
   }
 
+  /*
+    Верхняя строка здесь колонка, поэтому `md:max-w-xl` у «Прогресса»
+    (576 px) оставлял пустую правую половину. Ограничение ширины нужно
+    только в рядной раскладке десктопа.
+  */
+  .sheet :global(.sheet-top-row) > :first-child {
+    max-width: none;
+  }
+
   .sheet :global(.sheet-main-grid) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -52,6 +61,10 @@
   }
   .sheet:global(.is-compact) :global(.sheet-top-row) {
     flex-direction: column;
+  }
+  /* В компактной колонке «Прогресс» тоже во всю ширину, как соседние карточки. */
+  .sheet:global(.is-compact) :global(.sheet-top-row) > :first-child {
+    max-width: none;
   }
 }
 
