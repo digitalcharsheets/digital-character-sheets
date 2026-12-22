@@ -1,4 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import {
   createCharacterViaApi,
@@ -53,6 +59,45 @@ function intersects(a: Box, b: Box): boolean {
 }
 
 /**
+ * UI-21: зазор между словами в uppercase-micro-label. Range-рамка даёт
+ * расстояние между боксами слов без боковых просветов глифов (~1.25 px при
+ * 10 px), поэтому порог 3.5 px соответствует видимому зазору ≥4 px.
+ */
+async function expectMicroTitleWordGap(title: Locator, label: string) {
+  await expect(title).toBeVisible();
+  const metrics = await title.evaluate((element) => {
+    const node = element.firstChild;
+    const text = (node?.textContent ?? '').trim();
+    const space = text.indexOf(' ');
+    if (!node || space < 0) {
+      return { gap: -1, wordSpacing: '0px', text };
+    }
+    const first = document.createRange();
+    first.setStart(node, 0);
+    first.setEnd(node, space);
+    const second = document.createRange();
+    second.setStart(node, space + 1);
+    second.setEnd(node, text.length);
+    return {
+      gap:
+        second.getBoundingClientRect().left -
+        first.getBoundingClientRect().right,
+      wordSpacing: getComputedStyle(element).wordSpacing,
+      text,
+    };
+  });
+  expect(metrics.text, `${label}: заголовок из двух слов`).toContain(' ');
+  expect(
+    Number.parseFloat(metrics.wordSpacing),
+    `${label}: word-spacing включён`,
+  ).toBeGreaterThan(0);
+  expect(
+    metrics.gap,
+    `${label}: зазор между словами ≥4 px`,
+  ).toBeGreaterThanOrEqual(3.5);
+}
+
+/**
  * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
  * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
  */
@@ -92,6 +137,24 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
           .getByText('Lvl 7 Elf Wizard | Sage', { exact: true }),
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист D&D (en)');
+
+      // UI-21: в EN-микро-заголовках слова не сливаются («DIVINE BOONS»,
+      // «PROFICIENCY BONUS»); зазор ≥4 px обеспечивает word-spacing MicroTitle.
+      await expectMicroTitleWordGap(
+        page
+          .locator('#divine-boons-section span')
+          .filter({ hasText: /^Divine Boons$/ })
+          .first(),
+        'Divine Boons',
+      );
+      await expectMicroTitleWordGap(
+        page
+          .locator('.dnd-sheet span')
+          .filter({ hasText: /^Proficiency Bonus$/ })
+          .first(),
+        'Proficiency Bonus',
+      );
+
       await screenshotPage(page, 'sheet-dnd-top-en.png');
 
       // Add-кнопки видны в просмотре; по-блочных карандашей/дискет нет.
