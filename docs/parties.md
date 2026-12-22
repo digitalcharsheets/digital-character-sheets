@@ -152,10 +152,19 @@ and takes a free cell inside the canvas. The player’s
 read-only Scenes tab remains a flat gallery: the same auto-fitted previews
 (D81) and visible-object counts, the active scene is marked by a ring rather
 than a text badge, and a card opens the same full-screen viewer, but
-with no pencil, activation, delete, create, layout or drag controls. The
-counts and the active-scene mark come from `/scenes/visible`, which counts
-visible objects only and reports the active scene id only while that scene is
-opened to players. Both the list and the opened scene are polled every 4 s with the
+with no pencil, activation, delete, create, layout or drag controls. Player
+scene cards count shapes only — tokens never reach a player payload, so there
+is no token count — and the player viewer shows the flat map without tokens,
+HP, portals or initiative. Above the gallery, a **Locations** block lists the
+locations the GM opened to players (`visibleToPlayers`, party v5, D88); a card
+opens a composite map of **all** the location’s scenes on the shared
+`SceneCanvas`/`SceneSvg` renderer (pan, zoom, fit; scene names; no tokens,
+portals, Live badge or overview), and clicking a scene area opens that scene’s
+viewer (a scene inside an open location is readable even when its own flag is
+off). The counts and the active-scene mark come from `/scenes/visible`, which
+counts visible objects only, reports the active scene id only while that scene
+is opened to players, and includes the visible locations. Both the list and
+the opened scene are polled every 4 s with the
 visibility pause used by the rest of the table, so a scene the GM opens or
 hides during a game appears without a reload; a failed list shows a retry
 button.
@@ -342,7 +351,17 @@ draft is restored from `sessionStorage` when the same scene revision is opened
 again). Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes gallery
 of only the scenes the GM opened, with hidden tokens and `showHp: false`
-vitals filtered by the server. Negative HP is preserved rather than clamped:
+vitals filtered by the server — in fact player scene and location payloads
+carry no tokens at all (D88). Locations have their own `visibleToPlayers`
+switch in the location dialog; an opened location is shown as a composite of
+all its scenes, and a scene of an opened location is available to players even
+when its own switch is off. The GM scene viewer and the GM location viewer
+share one dark shell, header and zoom footer (D89): the scene viewer switches
+flat/skew/diorama and X-ray (remembered separately from the TV view), shows
+“Run game” for the GM and opens the editor; the GM location viewer renders the
+composite with tokens, hidden markers, HP and portal markers, opens a scene
+from a click and keeps one Live indicator in the header. The location overview
+and editor keep the schematic `LocationMap`. Negative HP is preserved rather than clamped:
 both Dark Heresy editions allow critical wounds below zero, so the TV prints
 `-5/20` and leaves the bar/ring empty instead of showing a fake `0/20`.
 
@@ -481,11 +500,20 @@ The tab set depends on the role:
   **Summary only** label. The player's own card carries **Open sheet** and
   **Remove from table**; the latter asks for confirmation and sends the
   remaining grants as the full `PUT /grants` list.
-- **Notes** — GM only; players never receive the payload.
+- **Notes** — GM only; players never receive the payload. Note bodies are
+  Markdown and render as such in the cards (heads, lists, links; raw HTML is
+  shown as text) (D90). The card has a **View** action that opens the note in a
+  dialog with the same Markdown and an **Edit** button; the edit form has a
+  **Preview** toggle that renders Markdown under the textarea without losing
+  the input.
 - **Handouts** — members see documents allowed by `visibility`; the GM edits.
   The form chooses the audience: **All players** or **Selected players** with
-  checkboxes for joined players. An empty selection cannot be saved; the card
-  shows **Everyone** or **Selected (N)**, matching what the API filters.
+  checkboxes for joined players. An empty selection cannot be saved; for the
+  GM the card shows **All** / **Selected (N)**, matching what the API filters,
+  while a player sees the neutral **You have access** badge without a count or
+  member list, and the player `/shared` response carries no `visibility` (D87).
+  Handout bodies are Markdown too, with the same card rendering, View dialog
+  and Preview toggle.
 - **Journal** — sessions with date, recap, XP and loot; `gmNotes` exists only in
   the GM payload. The GM header has **Record session**: one click switches to the
   journal and opens the new-session form with today's date pre-filled (the day

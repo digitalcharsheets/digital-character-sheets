@@ -47,9 +47,10 @@ and are not party data; copy/paste memory also stays in the browser (D83).
 
 ## Storage
 
-- `data/parties/<id>/party.json` — server record (schema 4): `id`, `name`,
+- `data/parties/<id>/party.json` — server record (schema 5): `id`, `name`,
   `description`, fixed `systemId`, `ownerUid`, `rev`, `grantsRev`, `scenesRev`,
-  optional `activeSceneId`/`sceneOrder`/`display`/`archivedAt`,
+  optional `activeSceneId`/`sceneOrder`/`display`/`archivedAt`; locations
+  carry `visibleToPlayers` (party v5, default `false`),
   members/grants/invite; there is no `initiative` field. Settings and uids stay
   server-side.
 - `notes.json` (GM only), `shared.json` (handouts), `journal.json` (sessions),
@@ -77,7 +78,7 @@ create, update, delete, reorder, active scene), `scenes-store.ts`
 owns the file layer (read/write/quarantine) and `scenes-policy.ts` owns
 GM/archived/member checks; the engine itself is `src/lib/scene`.
 
-Chapters, locations and scene placement live in `party.json` (schema 4); each
+Chapters, locations and scene placement live in `party.json` (schema 5); each
 location stores its fixed `cols`×`rows` canvas (technical 8–480, presets 48×32/72×48; the editor offers custom 8–150 per side, legacy sides above 150 stay editable/reducible, D71)
 and every placed scene must fit it (D66). They are
 changed by `layout-service.ts` (a thin façade over `layout-service-ops.ts` and
@@ -95,7 +96,18 @@ with the scene write (D72); inability to fit answers `resize_no_space`. All muta
 list route returns `chapters`/`locations` together with the summaries and takes
 `activeSceneId`/`scenesRev` from the same `getPartyLayoutSnapshot()` read as the
 layout, so `listPartyScenes` never reads the party twice (C-14c). The
-`If-Match` helper accepts a comma-separated list of quoted revisions for
+Location visibility (party v5, D88): `createLocation`/`updateLocation` accept
+`visibleToPlayers` and store it on the location; a non-boolean value is `400`.
+The player API (`listPlayerVisibleScenes`, `listPlayerVisibleLocations`,
+`readPlayerVisibleLocation`) returns only locations with the flag, builds the
+composite map from all placed scenes (primitives and placements only — no
+tokens, HP, portals, initiative or uids) and lets `/scenes/visible/{sceneId}`
+read a scene of an open location even when its own `visibleToPlayers` is false.
+The GM layout list still returns every location with its flag. The offline
+upgrade adds `visibleToPlayers: false` to every location when moving party
+v4 → v5.
+
+The `If-Match` helper accepts a comma-separated list of quoted revisions for
 documents, scenes and the layout `scenesRev` exactly as for sheets and grants:
 the current revision must be in the list, an unquoted list is `400`, `*` must
 stand alone, a missing header is `428` and a mismatch is `409 rev_mismatch`

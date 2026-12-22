@@ -1802,6 +1802,54 @@ need the real browser.
   four workers — the price of stable screenshots. Use `--skip-build` and
   `--grep` for iteration.
 
+## RC-FIX (0.57.1-rc.2)
+
+The owner-review batch (RC-1…RC-17) added **7 host unit files** (777 total in
+`tests/unit`; `test:layout` passes 777), kept 108 plugin unit files and added
+no new test-layout exception: the full unit run is **890 files / 7 697 tests**
+(888 passed, 2 skipped; 7 694 passed, 3 skipped), with the RC-FIX suites:
+
+- party v5 and locations: `tests/unit/data-upgrade-parties*.test.ts` (32 files
+  / 336 tests), `tests/unit/parties/party-v5-record.test.ts` (renamed from
+  party-v4), `tests/unit/api/parties-player-locations.test.ts` (6),
+  `tests/unit/api/parties-scenes-visible.test.ts` (8), `LocationDialog` tests,
+  `tests/unit/api/party-docs.test.ts` (5; Markdown round-trip),
+  `tests/unit/api/auth-pre-consent.test.ts` (5.10);
+- export/portable/OpenAPI: `tests/unit/export/format.test.ts`,
+  `tests/unit/export-completeness.test.ts`, `tests/unit/transfer-portable-v56`
+  / `v59` fixtures extended with `visibleToPlayers`, `api/import-archived`,
+  `openapi-scene-v11`, `openapi-equivalence` (canonical hash
+  `36b3440a769fe7dc1f7eecf08009a9c746b2c76fcbc6e1791559b1e077ad4786`), and
+  `docs-api` (API 1.17.0 endpoints);
+- viewer/location/notes: `tests/unit/scene/scene-viewer.test.ts` (12),
+  `scene-viewer-pan` (6), `scene-viewer-views` (5),
+  `tests/unit/parties/location-viewer.test.ts` (7, composite/portals/focus),
+  `tests/unit/scene/location-composite.test.ts` (from the player-location
+  work), `tests/unit/narrative.test.ts`, `tests/unit/ui-kit.test.ts` (36),
+  `tests/unit/docs-decisions.test.ts` (D1–D90), `i18n-split-equivalence`
+  (2 203 keys), `tests/unit/api/display-member-name.test.ts`,
+  `tests/unit/scene/skew-content-bounds.test.ts`.
+
+Visual suite: **86 host specs** (+3: `scene-viewer-views` desktop/tablet,
+`player-scenes` location case) and **31 plugin specs**, with the same 6
+projects; `tests/visual/location-viewer.spec.ts` and `.tablet.spec.ts` were
+rewritten for the composite map (portals are `scene-portal-marker` divs,
+zoom/fit in the shared footer, scene click by cell rectangle), and
+`tests/visual/player-scenes.spec.ts` adds the player composite without tokens.
+`tests/visual/texture-helpers.ts`/`transform-helpers.ts` open the scene viewer
+through the location deep link and scope canvas assertions to the active
+`scene-viewer`; `scene-history` clicks the Hall area of the composite instead
+of a tile. `tables.spec` checks the `5.10` export envelope; `scene-arena` and
+`scene-occlusion` assert that player allowlist scenes carry no tokens (the TV
+display payload still does). New baselines: `player-location-viewer-desktop-en`
+and `table-gm-note-view-en`; re-shot: `location-viewer-desktop-en` (composite),
+`location-dialog-custom-en` (visibility switch), `player-scenes-desktop-en`
+(no token count/locations block). The final full run (`--update-snapshots=
+changed`) passed **806 passed / 4 skipped of 810** in 9.0 min with **0 failed**
+and **523 PNG baselines** (322 host + 201 plugin; 5 changed/new); the other
+editor/viewer/sheets/GM-RUN baselines did not change. The run and counts are
+also in the tracker journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):

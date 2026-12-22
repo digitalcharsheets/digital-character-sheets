@@ -482,7 +482,7 @@ writing (see [storage.md](storage.md)).
 
 1. **Data baseline preflight** — before any read that could normalize or
    quarantine data, the working and `.trash` trees are checked against the
-   baseline versions: profile 9; sheets 4/11/9/5 by `systemId`; scene 11; party 4.
+   baseline versions: profile 9; sheets 4/11/9/5 by `systemId`; scene 11; party 5.
    A file below the minimum, above/unknown to it, unreadable, or a sheet without
    a known `systemId` stops the start, prints the files and the
    `npm run data:upgrade -- --dry-run` command, releases the instance lock and

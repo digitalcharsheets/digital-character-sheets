@@ -1,6 +1,6 @@
 ---
 title: "Data storage"
-description: "On-disk data layout, current schema versions, the scene v11 / export 5.9 baseline, backups and write safety"
+description: "On-disk data layout, current schema versions, the scene v11 / party v5 / export 5.10 baseline, backups and write safety"
 ---
 
 # Data storage
@@ -17,8 +17,8 @@ files are served from a process-local cache (see
 - Override: `DCS_DATA_DIR=/absolute/or/relative/path`.
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
-- The versions below are the **current data baseline** (scene v11 / party v4 /
-  export 5.9): the runtime reads and writes only these versions, and data
+- The versions below are the **current data baseline** (scene v11 / party v5 /
+  export 5.10): the runtime reads and writes only these versions, and data
   directories written before it (0.48 through scene v10) are converted offline
   before the new build starts (see [Data baseline](#data-baseline) and
   [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade)).
@@ -43,10 +43,10 @@ files are served from a process-local cache (see
         <character-id>.jsonl    append-only change log (one revision per line)
   parties/
     <party-id>/
-      party.json                party (schema v4): chapters, locations with canvas cols/rows, members, grants, invite, settings
+      party.json                party (schema v5): chapters, locations with canvas cols/rows and visibleToPlayers, members, grants, invite, settings
       party.json.bak            previous version (one copy)
-      notes.json                GM-only documents, `rev` per document
-      shared.json               notes/handouts with `visibility`
+      notes.json                GM-only documents, `rev` per document; body stored as written (Markdown)
+      shared.json               notes/handouts with `visibility`; body is Markdown; player list strips visibility
       journal.json              sessions; `gmNotes` is GM-only
       scenes/
         <scene-id>.json         vector scene (schema v11): grid, texture, primitives (arc/path/width/groupId/matrix), tokens (optional groupId), parent, portals
@@ -288,8 +288,8 @@ The runtime reads and writes only the current versions:
 | `dh2` sheet | 9 |
 | `sandbox` sheet | 5 |
 | scene | 11 |
-| `party.json` | 4 |
-| export envelope | 5.9 |
+| `party.json` | 5 |
+| export envelope | 5.10 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -593,7 +593,7 @@ The id is `p_` plus 10 Crockford base32 characters; member ids are `m_…`,
 grant ids `g_…`, note ids `n_…`, shared documents and journal sessions `s_…`.
 Every id is checked before it is turned into a path.
 
-`party.json` (schema v4) holds:
+`party.json` (schema v5) holds:
 
 | Field | Meaning |
 | --- | --- |
@@ -604,7 +604,7 @@ Every id is checked before it is turned into a path.
 | `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
 | `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
 | `chapters[]` | `{ id: 'ch_…', name, order, createdAt, updatedAt }`: top-level containers. Up to 50; `order` is the manual library order (D12). |
-| `locations[]` | `{ id: 'loc_…', chapterId, name, order, cols, rows, grid: { unit, size }, background, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter on a fixed canvas. Up to 30; at most 20 scenes per location. `cols`/`rows` are the canvas size in cells (integers 8–480; defaults and presets 48×32 and 72×48); the location owns the shared cell unit/size and background (D17/D18). `x`/`y` are integer cells, every placed scene must fit the canvas (`x + scene.grid.cols <= cols`, `y + scene.grid.rows <= rows`) and rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). |
+| `locations[]` | `{ id: 'loc_…', chapterId, name, order, cols, rows, grid: { unit, size }, background, visibleToPlayers, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter on a fixed canvas. Up to 30; at most 20 scenes per location. `cols`/`rows` are the canvas size in cells (integers 8–480; defaults and presets 48×32 and 72×48); the location owns the shared cell unit/size and background (D17/D18). `x`/`y` are integer cells, every placed scene must fit the canvas (`x + scene.grid.cols <= cols`, `y + scene.grid.rows <= rows`) and rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). Since party v5 `visibleToPlayers` (boolean, default `false`) opens the location to players: they see it as a composite map of all its scenes, and a scene of an open location is readable even when its own flag is false; tokens, portals, initiative and uids never reach the player payloads (D88). |
 | `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
 | `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
 | `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
@@ -1312,9 +1312,17 @@ run on the baseline reports no changes and exits `0`.
   stops fail-closed; a bbox above the 480 canvas limit is also an error instead
   of a clamp, because scene positions are never moved by the upgrade. `rev` is
   bumped, `updatedAt` is set, with a `.bak`; scene files are not rewritten by
-  the party step. A table already at v4 is a no-op; a v4 placement that leaves
-  the canvas or points to a missing scene is reported as an error. The report
-  prints `локаций N, холст добавлен M`.
+  the party step. A v4 placement that leaves the canvas or points to a missing
+  scene is reported as an error. The report prints `локаций N, холст добавлен M`.
+- **Parties 4 → 5:** every location receives `visibleToPlayers: false` (a
+  location opened to players would expose its scenes, so the upgrade never
+  opens one by itself); `rev` is bumped, `updatedAt` is set, with a `.bak`;
+  scene files and placements are not rewritten. The report prints
+  `локаций N, видимость добавлена M`. A party already at v5 is a no-op
+  validated for the boolean flag on every location (a missing or non-boolean
+  value is an error, not a silent fix); v1/v2/v3 parties chain through the
+  earlier party steps and receive the flag on the way. The party target is
+  **5**; the scene target stays **11**.
 - **`.trash` shadows** follow the same rules as the live data; `meta.json` is
   never touched. A history marker in a user shadow is written only when the
   shadow already has a `history/` directory; otherwise it is reported as

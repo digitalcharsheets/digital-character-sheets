@@ -467,6 +467,35 @@ sections.
   keeps the previous markup. `tests/unit/scene/scene-label-contrast.test.ts`
   and the `scene-texture` spec pin it; see [Scene map content palette](#scene-map-content-palette).
 
+## 2026-12 RC-FIX: viewer shell, Markdown and player locations
+
+- **One viewer shell.** `ViewerShell`/`ViewerZoomControls`
+  (`src/components/scene/viewer-shell.tsx`) own the dark full-screen shell
+  (`#15171d`, header with title/actions/close, body, zoom footer) and the
+  dialog lifecycle (`useViewerDialog`: focus trap, Escape, scroll lock, focus
+  return). The scene viewer, the GM location viewer and the player location
+  viewer all use it; the scene viewer's header/footer stayed pixel-identical,
+  and the location viewer no longer uses the floating `LocationMap` zoom. The
+  overview and editor keep `LocationMap`. See D89.
+- **Markdown cards and dialog.** `NarrativeMarkdown` moved to the UI kit
+  (`components/ui/narrative-markdown.tsx`, registered in
+  `src/components/ui/kit.registry.ts`, documented in `docs/ui-kit.md`); note
+  and handout cards render it, the card's View action opens `DocViewDialog`
+  with the same Markdown and an Edit button, and the edit form's Preview
+  toggle renders Markdown under the textarea. `text-muted-foreground` wraps
+  the card body; raw HTML is shown as text (no `rehype-raw`). See D90.
+- **Player views never show tokens.** Player scene cards count shapes only;
+  the player scene viewer and location viewer render the flat map without
+  tokens, HP, portals, initiative, Live or overview. Player handouts show the
+  neutral “You have access” badge (no audience count/names); the GM sees
+  “All” / “Selected (N)”. See D87/D88.
+- **GM-RUN on a tablet.** The right panel collapses from a labelled button
+  (default collapsed, `localStorage`; always open ≥1300 px, absent on phones),
+  has Tokens/Initiative tabs, and the scene tree collapses chapters and
+  locations with the current path expanded. The table page Scenes tab wraps
+  its four header buttons under the title on 768–834 px and never overflows
+  horizontally. See D89 and RC-1/RC-5/RC-13/RC-14.
+
 ## Boot screen: the no-CSS exception
 
 `src/components/boot/boot-screen.tsx` is the one surface that may not use

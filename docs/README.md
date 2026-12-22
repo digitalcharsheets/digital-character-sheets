@@ -25,14 +25,14 @@ deploying lives here, one topic per page.
 | [system/identity.md](system/identity.md) | Accounts and sessions as a system: registration, sign-in, two-factor, recovery, sudo and account deletion |
 | [system/mail.md](system/mail.md) | The optional email channel as a system: contact address, verification, reset, queue, transport and letters |
 | [system/admin.md](system/admin.md) | The admin panel as a system: users and roles, site settings, the games catalog, stats and mail status |
-| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 5.9 envelope, width-, texture-, matrix- and token-group-aware scene import, layout, location canvas, portals, the parity manifest, tables, Excel and limits |
+| [system/transfer.md](system/transfer.md) | Portable export and import as a system: the 5.10 envelope, width-, texture-, matrix- and token-group-aware scene import, layout, location canvas and visibility, portals, the parity manifest, tables, Excel and limits |
 | [ui-contract.md](ui-contract.md) | Core UI palette: light/dark/warm tokens, surfaces, fields, borders and status families |
 | [ui-kit.md](ui-kit.md) | UI kit inventory generated from `kit.registry.ts`: components, size pairs and open allowances |
 | [plugin-sdk.md](plugin-sdk.md) | **SDK 2.0**: manifest, entry points, sheet/form, UI slots, i18n, edit mode and autosave, versioning, conformance |
 | [game-modules.md](game-modules.md) | How a game/edition module is added, the registry contract and module layout |
 | [plugin-layout.md](plugin-layout.md) | Canonical folder/file skeleton for a game plugin, naming rules for code and tests, and the automated layout gate |
 | [brand.md](brand.md) | The product mark, the game mark family, how every icon size is built, and the rules for using the logo |
-| [data-storage.md](data-storage.md) | On-disk data layout, current schema versions, the scene v11 / export 5.9 baseline, backups and write safety |
+| [data-storage.md](data-storage.md) | On-disk data layout, current schema versions, the scene v11 / party v5 / export 5.10 baseline, backups and write safety |
 | [storage.md](storage.md) | The storage system: data ownership, write protocol, locks, one process per data dir, backup policy and who saves what |
 | [api.md](api.md) | HTTP API, OpenAPI/Scalar docs, auth, endpoint map |
 | [security.md](security.md) | Threat model, trust boundaries, session/recovery/path invariants, limits, runbook |
@@ -53,7 +53,7 @@ deploying lives here, one topic per page.
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |
-| [export-format.md](export-format.md) | Portable JSON/Excel export envelope (format 5.9), tables, layout, canvas, portals, scene v11, width, texture, matrix, token groups and import rules |
+| [export-format.md](export-format.md) | Portable JSON/Excel export envelope (format 5.10), tables, layout, canvas, location visibility, portals, scene v11, width, texture, matrix, token groups and import rules |
 | [development.md](development.md) | Local setup, npm scripts, code style, formatting, lint, typecheck |
 | [maintainers.md](maintainers.md) | Who owns which area, the pull-request checklist and the maintainer's release checklist |
 | [i18n.md](i18n.md) | Translation keys, naming conventions, RU/EN rules and i18n tests |
