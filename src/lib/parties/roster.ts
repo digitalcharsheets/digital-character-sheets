@@ -172,7 +172,9 @@ export async function buildDisplayPartyCards(
     cards.push({
       memberId: member.id,
       characterId: grant.characterId,
-      memberName: member.displayName,
+      // Живое имя из профиля: снимок в party.json не переписывается при
+      // смене displayName, а ТВ должен увидеть новое имя на следующем poll.
+      memberName: await resolveMemberDisplayName(member),
       color: await resolveMemberColor(member),
       characterName: loaded.characterName,
       ...(summary.subtitleKey === undefined
