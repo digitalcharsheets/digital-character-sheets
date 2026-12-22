@@ -178,18 +178,6 @@ export async function expectOverview(
  * странице нельзя: под просмотром остаётся библиотека со своими мини-картами
  * локаций, и `location-map` там не один.
  */
-export async function expectViewerPreviewsReady(
-  page: Page,
-  count: number,
-): Promise<void> {
-  await expect(
-    page
-      .getByTestId('location-viewer')
-      .getByTestId('location-map')
-      .locator('[data-preview-state="ready"]'),
-  ).toHaveCount(count, { timeout: 15_000 });
-}
-
 /**
  * Крестик просмотра сцены: закрывает только верхний слой, просмотр локации
  * остаётся (запись возвращается к locationView с той же глубиной/базой).
@@ -353,12 +341,6 @@ export function locationCard(page: Page, name: string): Locator {
  * Плитка сцены на карте открытого просмотра локации. Ищем по `data-scene-id`,
  * а не по доступному имени: у активной сцены к имени добавляется «on TV».
  */
-export function viewerTile(page: Page, sceneId: string): Locator {
-  return page
-    .getByTestId('location-viewer')
-    .locator(`[data-testid="location-map-tile"][data-scene-id="${sceneId}"]`);
-}
-
 /** Карточка одиночной сцены в галерее по названию. */
 export function sceneCard(page: Page, name: string): Locator {
   return page

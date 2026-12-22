@@ -1,4 +1,9 @@
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import type { ScenePatch, SceneRecord } from '@/lib/scene';
 
@@ -39,6 +44,20 @@ import { openApp, prepare } from './helpers';
 /** `SCENE_CELL_PX` и `CANVAS_PADDING` из рендера канваса (см. комментарий). */
 const CELL_PX = 40;
 const CANVAS_PADDING = 14;
+
+/**
+ * Активный канвас кадра: в просмотрщике поверх композитной карты локации в
+ * DOM два `scene-canvas`, поэтому берём канвас `scene-viewer`, когда он открыт;
+ * в редакторе/ТВ/на экране — единственный канвас страницы.
+ */
+async function activeCanvas(page: Page): Promise<Locator> {
+  const viewer = page.getByTestId('scene-viewer');
+  if ((await viewer.count()) > 0 && (await viewer.isVisible())) {
+    const scoped = viewer.getByTestId('scene-canvas');
+    if ((await scoped.count()) > 0) return scoped.first();
+  }
+  return page.getByTestId('scene-canvas').first();
+}
 
 export interface TransformScratch {
   partyId: string;
@@ -189,7 +208,7 @@ export async function openTransformEditor(
   await expect(row, `строка сцены «${sceneName}»`).toBeVisible();
   await row.getByTestId('location-scene-edit').click();
   await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(await activeCanvas(page)).toBeVisible();
 }
 
 /**
@@ -201,24 +220,23 @@ export async function openTransformViewer(
   partyId: string,
   sceneId: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  const card = page
-    .getByTestId('location-card')
-    .filter({ hasText: TRANSFORM_LOCATION_NAME })
-    .first();
-  await expect(card).toBeVisible();
-  await card.getByTestId('location-preview').click();
-  const locationViewer = page.getByTestId('location-viewer');
-  await expect(locationViewer).toBeVisible();
-  const map = locationViewer.getByTestId('location-map');
-  await expect(map.locator('[data-preview-state="ready"]')).toHaveCount(2, {
-    timeout: 15_000,
-  });
-  await map
-    .locator(`[data-testid="location-map-tile"][data-scene-id="${sceneId}"]`)
-    .click();
+  // Сцена лежит в локации: глубокий deep link открывает обзор локации и
+  // SceneViewer поверх него (тот же путь, что F5/ссылка из истории), без
+  // клика по плитке — композитная карта плиток больше не имеет.
+  const listResponse = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(listResponse.status(), 'список сцен и локаций').toBe(200);
+  const list = (await listResponse.json()) as {
+    locations: Array<{ id: string }>;
+  };
+  const locationId = list.locations[0]?.id;
+  expect(locationId, 'локация сцены существует').toBeTruthy();
+  await openApp(
+    page,
+    `/tables/${partyId}?tab=scenes&location=${locationId}&locationView=1&sceneView=${sceneId}`,
+  );
+  await expect(page.getByTestId('location-viewer')).toBeVisible();
   await expect(page.getByTestId('scene-viewer')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(await activeCanvas(page)).toBeVisible();
 }
 
 /** Закрыть редактор кнопкой «Готово» и дождаться обзора локации. */
@@ -276,7 +294,7 @@ export async function worldToClient(
   page: Page,
   point: { x: number; y: number },
 ): Promise<{ x: number; y: number }> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   const box = await canvas.boundingBox();
   expect(box, 'канвас сцены виден').not.toBeNull();
   const pan = (await canvas.getAttribute('data-pan')) ?? '0,0';
@@ -695,7 +713,7 @@ export async function dragRotateHandle(
 
 /** Пикселей на клетку в экране при текущей камере канваса. */
 async function cellScreenPx(page: Page): Promise<number> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   const box = await canvas.boundingBox();
   expect(box, 'канвас сцены виден').not.toBeNull();
   const zoom = Number((await canvas.getAttribute('data-zoom')) ?? '1');
@@ -763,7 +781,7 @@ export async function expectTransformCanvas(
   } = {},
 ): Promise<void> {
   const groupMatrix = options.groupMatrix ?? TRANSFORM_GROUP_MATRIX;
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   await expect(canvas).toHaveCount(1);
   await expect(canvas.locator('[data-primitive-id]')).toHaveCount(14);
 
@@ -864,7 +882,7 @@ export async function expectTransformCanvas(
 
 /** Токены с HP читаемы: подписи и HP-кольца есть в DOM и не обрезаны. */
 export async function expectTokenLabelsReadable(page: Page): Promise<void> {
-  const scope = page.getByTestId('scene-canvas');
+  const scope = await activeCanvas(page);
   for (const label of ['Mira Voss', 'Drowned guard']) {
     const tokenLabel = scope
       .locator(`[data-testid="token-label"]`)
@@ -892,7 +910,7 @@ export async function expectSceneLabelsInsideCanvas(
   page: Page,
   texts: readonly string[],
 ): Promise<void> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   const canvasBox = await canvas.boundingBox();
   expect(canvasBox, 'bbox канваса').not.toBeNull();
   for (const text of texts) {

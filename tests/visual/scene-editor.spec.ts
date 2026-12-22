@@ -975,7 +975,7 @@ test.describe('кривая, нож и группы', () => {
 
       // Кривая: четыре опорных точки, «Замкнуть контур» включён по умолчанию,
       // завершение кнопкой «Готово» даёт замкнутый path.
-      await page.getByRole('button', { name: 'Curve' }).click();
+      await page.getByTestId('scene-tool-curve').click();
       await expect(page.getByTestId('scene-curve-closed')).toHaveAttribute(
         'aria-pressed',
         'true',

@@ -86,6 +86,20 @@ const TEXTURE_LABELS: Record<SceneTexture, string> = {
   strong: 'Strong',
 };
 
+/**
+ * Активный канвас кадра: в просмотрщике поверх композитной карты локации в
+ * DOM два `scene-canvas`, поэтому берём канвас `scene-viewer`, когда он открыт;
+ * в редакторе/ТВ/на экране — единственный канвас страницы.
+ */
+async function activeCanvas(page: Page): Promise<Locator> {
+  const viewer = page.getByTestId('scene-viewer');
+  if ((await viewer.count()) > 0 && (await viewer.isVisible())) {
+    const scoped = viewer.getByTestId('scene-canvas');
+    if ((await scoped.count()) > 0) return scoped.first();
+  }
+  return page.getByTestId('scene-canvas').first();
+}
+
 export interface TextureScratch {
   partyId: string;
   locationId: string;
@@ -264,7 +278,7 @@ export async function openTextureEditor(
   await expect(row, `строка сцены «${sceneName}»`).toBeVisible();
   await row.getByTestId('location-scene-edit').click();
   await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(await activeCanvas(page)).toBeVisible();
 }
 
 /** Закрыть редактор кнопкой «Готово» и дождаться обзора локации. */
@@ -388,24 +402,23 @@ export async function openTextureViewer(
   partyId: string,
   sceneId: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  const card = page
-    .getByTestId('location-card')
-    .filter({ hasText: TEXTURE_LOCATION_NAME })
-    .first();
-  await expect(card).toBeVisible();
-  await card.getByTestId('location-preview').click();
-  const locationViewer = page.getByTestId('location-viewer');
-  await expect(locationViewer).toBeVisible();
-  const map = locationViewer.getByTestId('location-map');
-  await expect(map.locator('[data-preview-state="ready"]')).toHaveCount(2, {
-    timeout: 15_000,
-  });
-  await map
-    .locator(`[data-testid="location-map-tile"][data-scene-id="${sceneId}"]`)
-    .click();
+  // Сцена лежит в локации: глубокий deep link открывает обзор локации и
+  // SceneViewer поверх него (тот же путь, что F5/ссылка из истории), без
+  // клика по плитке — композитная карта плиток больше не имеет.
+  const listResponse = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(listResponse.status(), 'список сцен и локаций').toBe(200);
+  const list = (await listResponse.json()) as {
+    locations: Array<{ id: string }>;
+  };
+  const locationId = list.locations[0]?.id;
+  expect(locationId, 'локация сцены существует').toBeTruthy();
+  await openApp(
+    page,
+    `/tables/${partyId}?tab=scenes&location=${locationId}&locationView=1&sceneView=${sceneId}`,
+  );
+  await expect(page.getByTestId('location-viewer')).toBeVisible();
   await expect(page.getByTestId('scene-viewer')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await expect(await activeCanvas(page)).toBeVisible();
 }
 
 /**
@@ -419,7 +432,7 @@ async function mapRoot(page: Page): Promise<Locator> {
     await expect(diorama).toHaveCount(1);
     return diorama;
   }
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   if ((await canvas.count()) > 0 && (await canvas.first().isVisible())) {
     const map = canvas.first().getByTestId('display-scene');
     await expect(map).toHaveCount(1);
@@ -875,7 +888,7 @@ async function expectCanvasShapeFills(
   page: Page,
   texture: SceneTexture,
 ): Promise<void> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   const shape = (id: string) => canvas.locator(`[data-primitive-id="${id}"]`);
 
   if (texture === 'off') {
@@ -987,7 +1000,7 @@ export async function expectEditorTextureCanvas(
   texture: SceneTexture,
   options: { readOnly?: boolean } = {},
 ): Promise<Locator> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   await expect(canvas).toHaveCount(1);
   const root = await expectTexturePatterns(page, texture);
   await expect(root).toHaveAttribute('data-view', 'flat');
@@ -1040,8 +1053,12 @@ export async function expectEditorTextureCanvas(
   }
 
   if (options.readOnly) {
+    // В просмотрщике поверх композитной карты порталы локации остаются под
+    // слоем: у самой сцены маркеров нет, поэтому проверяем слой scene-viewer.
+    const viewerScope = page.getByTestId('scene-viewer');
+    const portalScope = (await viewerScope.count()) > 0 ? viewerScope : page;
     await expect(
-      page.getByTestId('scene-portal-marker'),
+      portalScope.getByTestId('scene-portal-marker'),
       'read-only просмотр не рисует порталы',
     ).toHaveCount(0);
     await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);
@@ -1079,7 +1096,7 @@ export interface TextureEditorState {
 export async function captureTextureEditorState(
   page: Page,
 ): Promise<TextureEditorState> {
-  const canvas = page.getByTestId('scene-canvas');
+  const canvas = await activeCanvas(page);
   await expect(canvas).toBeVisible();
   const tokens: Record<string, Box> = {};
   for (const id of [

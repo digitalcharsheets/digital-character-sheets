@@ -370,7 +370,8 @@ test.describe('фактуры поверхностей сцены', () => {
         readOnly: true,
       });
       await expectTextureTokenLabelsReadable(page, root);
-      await expect(page.getByTestId('scene-portal-marker')).toHaveCount(0);
+      // Порталы локации под просмотром не считаются: у самой сцены их нет.
+      await expect(viewer.getByTestId('scene-portal-marker')).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'просмотр фактур (телефон, en)');
       await expectNoHorizontalOverflow(page);
       expect(

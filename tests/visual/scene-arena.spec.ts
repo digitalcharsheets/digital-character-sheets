@@ -129,8 +129,9 @@ test.describe('сложная арена «Sunken arena»', () => {
         ((await active.json()) as { activeSceneId: string }).activeSceneId,
       ).toBe(sceneId);
 
-      // Allowlist игрока режет скрытого врага и виталии при showHp:false —
-      // это тот же payload, что уходит на ТВ.
+      // Player-allowlist больше не содержит токенов вовсе (RC-9): ни скрытого
+      // врага, ни виталий, ни видимых токенов. ТВ-вид (display payload) их
+      // по-прежнему получает — это проверяют скриншоты ниже.
       const visible = await page.request.get(
         `/api/parties/${partyId}/scenes/visible/${sceneId}`,
       );
@@ -142,15 +143,7 @@ test.describe('сложная арена «Sunken arena»', () => {
           };
         }
       ).scene;
-      expect(playerScene.tokens.map((token) => token.id)).toEqual(
-        ARENA_EXPECTED.visibleTokenIds,
-      );
-      expect(
-        playerScene.tokens.find(
-          (token) => token.id === ARENA_EXPECTED.noHpTokenId,
-        )?.vitals,
-        'showHp:false не отдаёт виталии',
-      ).toBeUndefined();
+      expect(playerScene.tokens).toEqual([]);
 
       const issued = await page.request.post(
         `/api/parties/${partyId}/display`,

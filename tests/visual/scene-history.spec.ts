@@ -19,7 +19,6 @@ import {
   expectOverview,
   expectParam,
   expectSceneUrl,
-  expectViewerPreviewsReady,
   HALL,
   historyLength,
   locationCard,
@@ -32,7 +31,6 @@ import {
   scrollMainToElement,
   seedHistoryParty,
   VAULT,
-  viewerTile,
 } from './scene-history-helpers';
 
 /**
@@ -43,6 +41,22 @@ import {
  * `scene=` редактора, `tab`/чужие параметры/hash и `history.state` Next.js не
  * ломаются. Эталонов нет — проверяются адрес, состояние, скролл и axe.
  */
+
+/** Клик по области Hall в композитной карте локации (Hall в (0,0)). */
+async function openHallFromComposite(
+  page: import('@playwright/test').Page,
+  viewer: import('@playwright/test').Locator,
+): Promise<void> {
+  const frame = viewer.getByTestId('location-viewer-frame');
+  await expect(frame).toBeVisible();
+  await expect(viewer.getByTestId('display-scene')).toBeVisible();
+  const box = await frame.boundingBox();
+  expect(box, 'рамка композитной карты видна').not.toBeNull();
+  await page.mouse.click(
+    box!.x + box!.width * 0.15,
+    box!.y + box!.height * 0.15,
+  );
+}
 
 test.describe('вкладка «Сцены»: история, скролл и back/forward', () => {
   test(
@@ -192,16 +206,12 @@ test.describe('вкладка «Сцены»: история, скролл и ba
         sceneView: null,
       });
       await expectMarker(page, { role: 'locationView', depth: 1, base: 0 });
-      await expectViewerPreviewsReady(page, 6);
       await expectNoHorizontalOverflow(page);
       expect(
         await blockingViolations(page),
         'просмотр локации: axe serious/critical',
       ).toEqual([]);
-      const hallTile = viewerTile(page, hallId);
-      await expect(hallTile).toBeVisible();
-      await hallTile.scrollIntoViewIfNeeded();
-      await hallTile.click();
+      await openHallFromComposite(page, viewer);
       await expect(sceneViewer).toBeVisible();
       await expect(viewer).toBeVisible();
       await expectSceneUrl(page, {
@@ -437,11 +447,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       await scrollMainTo(page, 0);
       await locationCard(page, CRYPT).getByTestId('location-preview').click();
       await expect(viewer).toBeVisible();
-      await expectViewerPreviewsReady(page, 6);
-      const hallTile = viewerTile(page, hallId);
-      await expect(hallTile).toBeVisible();
-      await hallTile.scrollIntoViewIfNeeded();
-      await hallTile.click();
+      await openHallFromComposite(page, viewer);
       await expect(sceneViewer).toBeVisible();
       await expectSceneUrl(page, { locationView: '1', sceneView: hallId });
       await expectMarker(page, { role: 'sceneView', depth: 2, base: 0 });

@@ -109,7 +109,8 @@ test.describe('срез видимости и перекрытия', () => {
     async ({ page, context }) => {
       const { partyId, sceneId } = await seedWharf(page, context);
 
-      // Allowlist игрока/ТВ: скрытого наблюдателя нет, showHp:false без HP.
+      // Player-allowlist больше не содержит токенов вовсе (RC-9); ТВ-вид
+      // (display payload) их по-прежнему получает — это проверяют скриншоты.
       const visible = await page.request.get(
         `/api/parties/${partyId}/scenes/visible/${sceneId}`,
       );
@@ -119,14 +120,7 @@ test.describe('срез видимости и перекрытия', () => {
           scene: { tokens: Array<{ id: string; vitals?: unknown }> };
         }
       ).scene;
-      expect(playerScene.tokens.map((token) => token.id)).toEqual(
-        EXP.visibleTokenIds,
-      );
-      expect(
-        playerScene.tokens.find((token) => token.id === EXP.noHpTokenId)
-          ?.vitals,
-        'showHp:false не отдаёт виталии',
-      ).toBeUndefined();
+      expect(playerScene.tokens).toEqual([]);
 
       const issued = await page.request.post(
         `/api/parties/${partyId}/display`,
