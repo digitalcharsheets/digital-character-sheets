@@ -6,15 +6,13 @@ import {
   fitFrameKey,
   fitViewBox,
   flatContentBounds,
-  skewContentBounds,
-  toRenderModelFromRecord,
   unionFitBounds,
-  type ScenePrimitive,
-  type SceneRenderModel,
-  type SceneToken,
 } from '@/lib/scene';
 
-import { makeTestScene } from '@tests/support/scene-fixtures';
+import {
+  fitModel as model,
+  fitToken as token,
+} from '@tests/support/fit-view-fixtures';
 
 /**
  * ─── LANDMARK: FIT VIEW ENGINE ─────────────────────────────────────────────
@@ -32,42 +30,6 @@ const TOKEN_HALO = CELL * 0.03;
 const TOKEN_BASE_RADIUS = 0.4 * CELL;
 const VISIBLE_RING = 0.19 * CELL;
 const HIDDEN_RING = 0.32 * CELL;
-
-function model(
-  overrides: {
-    cols?: number;
-    rows?: number;
-    primitives?: ScenePrimitive[];
-    tokens?: SceneToken[];
-  } = {},
-): SceneRenderModel {
-  return toRenderModelFromRecord(
-    makeTestScene({
-      grid: {
-        cols: overrides.cols ?? 24,
-        rows: overrides.rows ?? 24,
-        unit: 'ft',
-        size: 5,
-      },
-      primitives: overrides.primitives ?? [],
-      tokens: overrides.tokens ?? [],
-    }),
-  );
-}
-
-function token(overrides: Partial<SceneToken> = {}): SceneToken {
-  return {
-    id: 'tk_1',
-    kind: 'pc',
-    label: 'Mira Voss',
-    x: 10,
-    y: 10,
-    size: 1,
-    visible: true,
-    showHp: true,
-    ...overrides,
-  };
-}
 
 function parseViewBox(viewBox: string): {
   x: number;
@@ -321,31 +283,10 @@ describe('flatContentBounds: статика, токены, подписи и о�
   });
 });
 
-describe('skewContentBounds: проекция плоских bounds матрицей 30°', () => {
-  it('квадрат 6×6 клеток проецируется в 415,69×240 px', () => {
-    const flat = flatContentBounds(sparse).static!;
-    const skew = skewContentBounds(sparse).static!;
-    // Проекция углов flat-AABB: (x−y)·cos30, (x+y)·sin30.
-    const cos = Math.cos(Math.PI / 6);
-    const corners = [
-      [flat.minX, flat.minY],
-      [flat.maxX, flat.minY],
-      [flat.maxX, flat.maxY],
-      [flat.minX, flat.maxY],
-    ].map(([x, y]) => ({ x: (x - y) * cos, y: (x + y) * 0.5 }));
-    expect(skew.minX).toBeCloseTo(Math.min(...corners.map((p) => p.x)), 6);
-    expect(skew.maxX).toBeCloseTo(Math.max(...corners.map((p) => p.x)), 6);
-    expect(skew.minY).toBeCloseTo(Math.min(...corners.map((p) => p.y)), 6);
-    expect(skew.maxY).toBeCloseTo(Math.max(...corners.map((p) => p.y)), 6);
-    expect(skew.maxX - skew.minX).toBeCloseTo(415.69, 1);
-    expect(skew.maxY - skew.minY).toBeCloseTo(240, 1);
-  });
-});
-
 describe('fitFrameKey и fitFrameAspect', () => {
-  it('ключ сброса — id сцены + подпись статики, а не rev', () => {
+  it('ключ сброса — id сцены, вид и подпись статики, а не rev', () => {
     const bounds = { minX: 0, minY: 0, maxX: 100, maxY: 100 };
-    expect(fitFrameKey('sc_1', bounds)).toBe('sc_1|static:0,0,100,100');
+    expect(fitFrameKey('sc_1', bounds)).toBe('sc_1|flat|static:0,0,100,100');
     expect(fitFrameKey('sc_1', { ...bounds })).toBe(
       fitFrameKey('sc_1', bounds),
     );
@@ -353,7 +294,15 @@ describe('fitFrameKey и fitFrameAspect', () => {
     expect(fitFrameKey('sc_1', { ...bounds, maxX: 140 })).not.toBe(
       fitFrameKey('sc_1', bounds),
     );
-    expect(fitFrameKey('sc_1', null)).toBe('sc_1|static:none');
+    // Вид входит в ключ: переключение flat↔skew сбрасывает гибрид.
+    expect(fitFrameKey('sc_1', bounds, 'skew')).toBe(
+      'sc_1|skew|static:0,0,100,100',
+    );
+    expect(fitFrameKey('sc_1', bounds, 'diorama')).not.toBe(
+      fitFrameKey('sc_1', bounds, 'flat'),
+    );
+    expect(fitFrameKey('sc_1', null)).toBe('sc_1|flat|static:none');
+    expect(fitFrameKey('sc_1', null, 'skew')).toBe('sc_1|skew|static:none');
   });
 
   it('аспект кадра считается по тому же кадру, что и viewBox', () => {

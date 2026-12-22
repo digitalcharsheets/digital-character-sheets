@@ -577,7 +577,7 @@ function DioramaSvgComponent({
     ? dioramaContentBounds(scene, { objects, labels: dioramaLabels(scene) })
     : null;
   const fitFrame = useSceneFitFrame(
-    fitFrameKey(scene.id, content?.static ?? null),
+    fitFrameKey(scene.id, content?.static ?? null, 'diorama'),
     content?.static ?? null,
     content?.dynamic ?? null,
     { fit, fitAspect },

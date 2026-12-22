@@ -1,3 +1,4 @@
+import { dioramaCurveContours, dioramaWorldContours } from './diorama-curves';
 import { LABEL_EDGE_PAD } from './label-layout';
 import type { ScenePrimitive, SceneShapePrimitive } from './model';
 import { OCCLUSION } from './occlusion';
@@ -296,22 +297,6 @@ function addShapeBounds(
   );
 }
 
-function projectBounds(bounds: FitBounds | null): FitBounds | null {
-  if (!bounds) return null;
-  const projected = emptyBounds();
-  const corners: ReadonlyArray<[number, number]> = [
-    [bounds.minX, bounds.minY],
-    [bounds.maxX, bounds.minY],
-    [bounds.maxX, bounds.maxY],
-    [bounds.minX, bounds.maxY],
-  ];
-  for (const [x, y] of corners) {
-    const point = skewProjectPoint(x, y);
-    addPoint(projected, point.x, point.y);
-  }
-  return finiteBounds(projected);
-}
-
 /**
  * Content-bounds плоской карты в пикселях viewBox, раздельно статика и
  * токены. Статика: фигуры (с учётом матриц и половины обводки `width`-фигур)
@@ -345,19 +330,145 @@ export function flatContentBounds(
   };
 }
 
+/** Максимальное растяжение обводки матрицей скоса: sqrt(2) — с запасом. */
+const SKEW_STROKE_SCALE = Math.SQRT2;
+
+/** Углы плоского прямоугольника (px viewBox) в системе скоса. */
+function addProjectedRect(bounds: FitBounds, rect: FitBounds): void {
+  const corners: ReadonlyArray<[number, number]> = [
+    [rect.minX, rect.minY],
+    [rect.maxX, rect.minY],
+    [rect.maxX, rect.maxY],
+    [rect.minX, rect.maxY],
+  ];
+  for (const [x, y] of corners) {
+    const point = skewProjectPoint(x, y);
+    addPoint(bounds, point.x, point.y);
+  }
+}
+
+/** Точки фигуры в плоских клетках (без проекции скоса). */
+function flatShapePoints(primitive: SceneShapePrimitive): Array<{
+  x: number;
+  y: number;
+}> {
+  switch (primitive.kind) {
+    case 'rect':
+      return [
+        { x: primitive.x, y: primitive.y },
+        { x: primitive.x + primitive.w, y: primitive.y },
+        { x: primitive.x + primitive.w, y: primitive.y + primitive.h },
+        { x: primitive.x, y: primitive.y + primitive.h },
+      ];
+    case 'ellipse': {
+      const points: Array<{ x: number; y: number }> = [];
+      const steps = 48;
+      for (let index = 0; index < steps; index += 1) {
+        const angle = (Math.PI * 2 * index) / steps;
+        points.push({
+          x: primitive.cx + primitive.rx * Math.cos(angle),
+          y: primitive.cy + primitive.ry * Math.sin(angle),
+        });
+      }
+      return points;
+    }
+    case 'polygon':
+    case 'polyline':
+      return primitive.points;
+    case 'arc':
+    case 'path':
+      return (dioramaCurveContours(primitive) ?? []).flatMap(
+        (contour) => contour.points,
+      );
+  }
+}
+
 /**
- * Content-bounds скоса: те же плоские bounds, спроецированные матрицей 30°.
- * Проецируется AABB плоского контента — образ прямоугольника содержит
- * проекцию всего контента, поэтому кадр консервативен и не режет край.
+ * Точные (не консервативные) content-bounds скоса: проецируются фактические
+ * точки геометрии, а не плоский AABB. Раньше кадр брался как проекция
+ * плоского прямоугольника — для октогона/круга/диагонали он в 1.4–1.7 раза
+ * больше реальной проекции, и скос на ТВ выглядел мельче диорамы. Подписи
+ * меток/зон проецируются по своим плоским рамкам (аффинная проекция
+ * прямоугольника точна); токены — квадрат клетки, кольцо (сэмплы) и подпись.
+ * Толщина обводки добавляется в проекции с запасом `sqrt(2)`.
  */
 export function skewContentBounds(
   scene: SceneRenderModel,
   options: { tokenLabelFont?: number } = {},
 ): SceneContentBounds {
-  const flat = flatContentBounds(scene, options);
+  const tokenLabelFont = options.tokenLabelFont ?? TOKEN_LABEL_FONT;
+  const staticBounds = emptyBounds();
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label') {
+      const box = emptyBounds();
+      addMarkerLabelBounds(box, primitive);
+      addProjectedRect(staticBounds, box);
+      continue;
+    }
+    const world = dioramaWorldContours(primitive);
+    const points = world
+      ? world.flatMap((contour) => contour.points)
+      : flatShapePoints(primitive);
+    const geometry = emptyBounds();
+    for (const point of points) {
+      const projected = skewProjectPoint(point.x * CELL, point.y * CELL);
+      addPoint(geometry, projected.x, projected.y);
+    }
+    const finite = finiteBounds(geometry);
+    if (finite) {
+      const pad = strokeContentPad(primitive) * SKEW_STROKE_SCALE;
+      addRect(
+        staticBounds,
+        finite.minX - pad,
+        finite.minY - pad,
+        finite.maxX + pad,
+        finite.maxY + pad,
+      );
+    }
+    if (primitive.label) {
+      const labelBox = emptyBounds();
+      addZoneLabelBounds(labelBox, primitive);
+      addProjectedRect(staticBounds, labelBox);
+    }
+  }
+  const dynamicBounds = emptyBounds();
+  for (const token of scene.tokens) {
+    const x = token.x * CELL;
+    const y = token.y * CELL;
+    addProjectedRect(dynamicBounds, {
+      minX: x,
+      minY: y,
+      maxX: x + token.size * CELL,
+      maxY: y + token.size * CELL,
+    });
+    const cx = (token.x + token.size / 2) * CELL;
+    const cy = (token.y + token.size / 2) * CELL;
+    const radius =
+      tokenBaseRadius(token.size) +
+      (token.visible ? TOKEN_RING_RADIUS_CELLS : HIDDEN_RING_RADIUS_CELLS) *
+        CELL;
+    for (let index = 0; index < 24; index += 1) {
+      const angle = (Math.PI * 2 * index) / 24;
+      const projected = skewProjectPoint(
+        cx + radius * Math.cos(angle),
+        cy + radius * Math.sin(angle),
+      );
+      addPoint(dynamicBounds, projected.x, projected.y);
+    }
+    const below =
+      cy + tokenBaseRadius(token.size) + TOKEN_LABEL_DROP_CELLS * CELL;
+    const pad = LABEL_EDGE_PAD + TOKEN_LABEL_HALO;
+    const width = estimateLabelWidth(token.label, tokenLabelFont);
+    addProjectedRect(dynamicBounds, {
+      minX: cx - width / 2 - pad,
+      minY: below - tokenLabelFont * LABEL_HEIGHT_RATIO - pad,
+      maxX: cx + width / 2 + pad,
+      maxY: below + tokenLabelFont * 0.3 + pad,
+    });
+  }
   return {
-    static: projectBounds(flat.static),
-    dynamic: projectBounds(flat.dynamic),
+    static: finiteBounds(staticBounds),
+    dynamic: finiteBounds(dynamicBounds),
   };
 }
 
@@ -390,14 +501,20 @@ export function unionFitBounds(
   return result;
 }
 
-/** Ключ сброса гибрида: id сцены + подпись статических bounds (не `rev`). */
+/**
+ * Ключ сброса гибрида: id сцены, вид (кадр разный у flat/skew/diorama) и
+ * подпись статических bounds (не `rev`). Вид в ключе обязателен: при
+ * переключении flat↔skew на одном экземпляре гибрид иначе сохранил бы
+ * старый кадр для сцены только с токенами (`static: none`).
+ */
 export function fitFrameKey(
   sceneId: string,
   staticBounds: FitBounds | null,
+  view: 'flat' | 'skew' | 'diorama' = 'flat',
 ): string {
-  if (!staticBounds) return `${sceneId}|static:none`;
+  if (!staticBounds) return `${sceneId}|${view}|static:none`;
   const round = (value: number) => Math.round(value * 100) / 100;
-  return `${sceneId}|static:${round(staticBounds.minX)},${round(
+  return `${sceneId}|${view}|static:${round(staticBounds.minX)},${round(
     staticBounds.minY,
   )},${round(staticBounds.maxX)},${round(staticBounds.maxY)}`;
 }

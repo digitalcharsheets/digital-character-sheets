@@ -473,7 +473,7 @@ function SceneSvgComponent({
       : flatContentBounds(scene, { tokenLabelFont: tokenLabelBase })
     : null;
   const fitFrame = useSceneFitFrame(
-    fitFrameKey(scene.id, content?.static ?? null),
+    fitFrameKey(scene.id, content?.static ?? null, view),
     content?.static ?? null,
     content?.dynamic ?? null,
     { fit, fitAspect },
