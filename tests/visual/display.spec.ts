@@ -199,6 +199,63 @@ async function expectLegendBelowMap(page: Page): Promise<void> {
   }
 }
 
+/**
+ * UI-13: футер на 412 не вылезает вбок. Раньше правый блок с `shrink-0` и
+ * подсказкой на 434 px уходил за правый край скроллера `display-screen`
+ * («auto-refres…» обрезано), а `body`/`main` этого не видели. Теперь блок
+ * сжимается и переносится, а скроллер экрана не шире окна.
+ */
+async function expectFooterFits(page: Page): Promise<void> {
+  const screen = page.getByTestId('display-screen');
+  const footer = screen.locator('footer');
+  await expect(footer).toBeVisible();
+  const footerBox = await requireBox(footer, 'футер');
+  const screenOverflow = await screen.evaluate(
+    (element) => element.scrollWidth - element.clientWidth,
+  );
+  expect(
+    screenOverflow,
+    'UI-13: скроллер экрана не шире окна',
+  ).toBeLessThanOrEqual(1);
+  const footerOverflow = await footer.evaluate(
+    (element) => element.scrollWidth - element.clientWidth,
+  );
+  expect(footerOverflow, 'UI-13: футер не вылезает вбок').toBeLessThanOrEqual(
+    1,
+  );
+
+  for (const [label, element] of [
+    [
+      'автообновление',
+      footer.locator('span').filter({ hasText: /auto-refresh/ }),
+    ],
+    [
+      'подсказка',
+      footer
+        .locator('span')
+        .filter({ hasText: /Only visible tokens are shown/ }),
+    ],
+  ] as const) {
+    await expect(element, `${label} футера видна`).toBeVisible();
+    const box = await requireBox(element, `${label} футера`);
+    expect(
+      box.x,
+      `UI-13: ${label} не уходит влево за отступ`,
+    ).toBeGreaterThanOrEqual(footerBox.x + 24 - 1);
+    expect(
+      box.x + box.width,
+      `UI-13: ${label} не обрезана справа`,
+    ).toBeLessThanOrEqual(footerBox.x + footerBox.width - 24 + 1);
+    const overflow = await element.evaluate(
+      (node) => node.scrollWidth - node.clientWidth,
+    );
+    expect(
+      overflow,
+      `UI-13: ${label} переносится, а не режется`,
+    ).toBeLessThanOrEqual(1);
+  }
+}
+
 test.describe('экран игроков', () => {
   /**
    * Общий вход в ТВ-кадр: две проверки делят один и тот же setup (1920×1080,
@@ -230,6 +287,8 @@ test.describe('экран игроков', () => {
       await expectSceneTitleFull(page, 'Bridge over the canyon', 'inline');
       await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
       await expect(page.getByTestId('display-legend-inline')).toBeHidden();
+      // UI-13: на ТВ футер остаётся в одну строку и не вылезает вбок.
+      await expectFooterFits(page);
 
       // На ТВ по умолчанию диорама; плоская карта — fallback по кнопке.
       await expect(page.getByTestId('diorama-svg')).toBeVisible();
@@ -451,6 +510,7 @@ test.describe('экран игроков', () => {
       // карты, остров и подписи токенов открыты.
       await expectSceneTitleFull(page, 'Bridge over the canyon', 'row');
       await expectLegendBelowMap(page);
+      await expectFooterFits(page);
       await expectNoRawI18nKeys(page, 'экран игроков (телефон, en)');
       await expectNoHorizontalOverflow(page);
 

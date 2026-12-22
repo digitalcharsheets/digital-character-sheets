@@ -464,9 +464,12 @@ export function DisplayScreen({
         </div>
       </main>
 
-      <footer className="border-border flex flex-wrap items-center gap-4 border-t px-6 py-2.5">
+      <footer className="border-border flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-6 py-2.5">
         <DisplayInitiativeStrip initiative={initiative} tokens={tokens} />
-        <div className="ml-auto flex shrink-0 flex-col items-end">
+        {/* `shrink-0` не давал блоку сжаться: на 412 подсказка (434 px) уходила
+            за правый край скроллера. На <sm блок переносится на свою строку
+            и переносит текст; на планшете/ТВ остаётся справа, как раньше. */}
+        <div className="ml-auto flex max-w-full min-w-0 flex-col items-end text-right max-sm:basis-full max-sm:items-start max-sm:text-left">
           <span className="text-muted-foreground text-11px">
             {t('display.autoRefresh', { seconds: POLL_SECONDS })}
           </span>

@@ -675,6 +675,41 @@ test.describe('аффинная трансформация сцены', () => {
         ).toBe(false);
       }
 
+      // UI-13: футер на 412 не вылезает вбок: подсказка переносится, а
+      // скроллер экрана не шире окна.
+      const screen = page.getByTestId('display-screen');
+      const footer = screen.locator('footer');
+      await expect(footer).toBeVisible();
+      const screenOverflow = await screen.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      expect(
+        screenOverflow,
+        'UI-13: скроллер экрана не шире окна',
+      ).toBeLessThanOrEqual(1);
+      const footerBox = await footer.boundingBox();
+      expect(footerBox, 'UI-13: футер имеет геометрию').not.toBeNull();
+      for (const [label, element] of [
+        [
+          'автообновление',
+          footer.locator('span').filter({ hasText: /auto-refresh/ }),
+        ],
+        [
+          'подсказка',
+          footer
+            .locator('span')
+            .filter({ hasText: /Only visible tokens are shown/ }),
+        ],
+      ] as const) {
+        await expect(element, `${label} футера видна`).toBeVisible();
+        const box = await element.boundingBox();
+        expect(box, `UI-13: ${label} имеет геометрию`).not.toBeNull();
+        expect(
+          box!.x + box!.width,
+          `UI-13: ${label} не обрезана справа`,
+        ).toBeLessThanOrEqual(footerBox!.x + footerBox!.width - 24 + 1);
+      }
+
       await expectNoRawI18nKeys(page, 'экран стола (телефон, en)');
       await expectNoHorizontalOverflow(page);
       expect(
