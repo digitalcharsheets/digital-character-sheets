@@ -245,6 +245,69 @@ test.describe('admin', () => {
     await screenshotPage(page, 'admin-users-ru.png');
   });
 
+  test(
+    'admin — действия строки на телефоне: тач-цели ≥40 px и три кнопки помещаются',
+    { tag: '@mobile @fast' },
+    async ({ page, context }) => {
+      await openAdminUsers(page, context, 'en');
+
+      const table = page
+        .locator('table')
+        .filter({ has: page.getByTestId('admin-user-row') });
+      const overflow = await table.evaluate((element) => {
+        const scroller = element.parentElement as HTMLElement;
+        return scroller.scrollWidth - scroller.clientWidth;
+      });
+      // Три увеличенные кнопки должны помещаться в строку без скролла:
+      // иначе действия снова уедут за кадр и понадобится меню «⋯».
+      expect(
+        overflow,
+        'таблица пользователей: горизонтальный скролл',
+      ).toBeLessThanOrEqual(1);
+
+      const rows = page.getByTestId('admin-user-row');
+      await expect(rows.first()).toBeVisible();
+      // Таблица ниже первого экрана: без прокрутки toBeInViewport врёт.
+      await table.scrollIntoViewIfNeeded();
+      for (const row of await rows.all()) {
+        // Увеличенные кнопки не должны сжимать логин до многоточия.
+        const login = row.locator('td').first().locator('p').first();
+        await expect(login).toContainText('@visual-admin-');
+        const clippedLogin = await login.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(
+          clippedLogin,
+          'логин не обрезан увеличенными кнопками',
+        ).toBeLessThanOrEqual(1);
+
+        const actions = row.locator('td').last().getByRole('button');
+        await expect(actions).toHaveCount(3);
+        let previousRight = 0;
+        for (const action of await actions.all()) {
+          await expect(action).toBeVisible();
+          await expect(action).toHaveAccessibleName(/.+/);
+          await expect(action).toBeInViewport();
+          const box = await action.boundingBox();
+          expect(box, 'действие строки: геометрия').not.toBeNull();
+          expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(40);
+          expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(40);
+          expect(
+            box!.x,
+            'соседние кнопки не накладываются',
+          ).toBeGreaterThanOrEqual(previousRight);
+          previousRight = box!.x + box!.width;
+        }
+        // Последняя кнопка — удаление: destructive-токен и доступное имя.
+        const deleteButton = actions.last();
+        await expect(deleteButton).toHaveAccessibleName(/^Delete:/);
+        await expect(deleteButton).toHaveClass(
+          /text-destructive-soft-foreground/,
+        );
+      }
+    },
+  );
+
   test('admin — создание пользователя: генераторы и предупреждение (en)', async ({
     page,
     context,

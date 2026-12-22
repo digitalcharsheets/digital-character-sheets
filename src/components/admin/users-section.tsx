@@ -573,12 +573,15 @@ export function UsersSection() {
                           {formatAdminDateTime(item.lastLoginAt, language)}
                         </TableCell>
                         <TableCell>
+                          {/* dense-icon: 44 px на телефоне и 32 px с sm —
+                              действия строки не уплотняем на тач-экране и
+                              сохраняем десктопную таблицу. */}
                           <div className="flex items-center justify-end gap-1">
                             {isDeleted ? (
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon-md"
+                                size="dense-icon"
                                 onClick={() => setRestoreTarget(item)}
                                 aria-label={`${t('admin.restore')}: ${item.displayName}`}
                                 title={t('admin.restore')}
@@ -593,7 +596,7 @@ export function UsersSection() {
                                 <Button
                                   type="button"
                                   variant="ghost"
-                                  size="icon-md"
+                                  size="dense-icon"
                                   onClick={() => setEditTarget(item)}
                                   aria-label={`${t('admin.editUser')}: ${item.displayName}`}
                                   title={t('admin.editUser')}
@@ -608,7 +611,7 @@ export function UsersSection() {
                                     <Button
                                       type="button"
                                       variant="ghost"
-                                      size="icon-md"
+                                      size="dense-icon"
                                       onClick={() => setBlockTarget(item)}
                                       aria-label={`${item.isBlocked ? t('admin.unblock') : t('admin.block')}: ${item.displayName}`}
                                       title={
@@ -632,7 +635,7 @@ export function UsersSection() {
                                     <Button
                                       type="button"
                                       variant="ghost"
-                                      size="icon-md"
+                                      size="dense-icon"
                                       className="text-destructive-soft-foreground"
                                       onClick={() => setDeleteTarget(item)}
                                       aria-label={`${t('common.delete')}: ${item.displayName}`}
