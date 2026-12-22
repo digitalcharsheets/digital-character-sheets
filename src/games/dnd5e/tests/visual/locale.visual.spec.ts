@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
+  createCharacterViaApi,
   editModeToggle,
   expectInputValue,
   expectViewMode,
@@ -8,11 +9,56 @@ import {
   openApp,
   openMobileSection,
   prepare,
+  registerAccount,
   screenshotElement,
   screenshotPage,
+  seededCharacterPayload,
   sheetPath,
+  signInViaUI,
   startEditing,
 } from '../../../../../tests/visual/helpers';
+
+/** Значение целиком помещается в бокс и не переносится на вторую строку. */
+async function expectNotClipped(locator: Locator, label: string) {
+  const metrics = await locator.evaluate((element) => ({
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+    lines: element.getClientRects().length,
+  }));
+  expect(
+    metrics.scrollWidth,
+    `${label}: содержимое шире бокса (${metrics.scrollWidth} > ${metrics.clientWidth})`,
+  ).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.lines, `${label}: значение перенесено`).toBe(1);
+}
+
+/** Класс в карточке «Прогресс» на телефоне: значение и селект. */
+async function expectMobileProgressionClass(
+  page: Page,
+  className: string,
+  options: { editing: boolean },
+) {
+  const progression = page.locator('#progression-section:visible').first();
+  await expect(progression).toBeVisible();
+  if (options.editing) {
+    const trigger = progression.getByRole('combobox', { name: 'Класс' });
+    await expect(trigger).toContainText(className);
+    const box = await trigger.boundingBox();
+    expect(box, 'селект класса имеет геометрию').not.toBeNull();
+    expect(
+      box!.width,
+      'селект класса занимает всю ширину строки',
+    ).toBeGreaterThanOrEqual(200);
+    await expectNotClipped(
+      trigger.locator('span').first(),
+      `селект класса «${className}»`,
+    );
+    return;
+  }
+  const value = progression.getByText(className, { exact: true });
+  await expect(value).toBeVisible();
+  await expectNotClipped(value, `значение класса «${className}»`);
+}
 
 /**
  * Русская локаль — не полное зеркало EN, а выборка по матрице.
@@ -197,6 +243,9 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           .getByRole('navigation')
           .getByRole('button', { name: 'Информация', exact: true }),
       ).toBeVisible();
+      await expectMobileProgressionClass(page, 'Волшебник', {
+        editing: false,
+      });
       await screenshotPage(page, 'sheet-dnd-mobile-info-ru.png');
 
       await openMobileSection(page, 'Характеристики', 'stats-section');
@@ -232,6 +281,9 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       );
       const statsBar = page.getByTestId('compact-stats-bar');
       await expect(statsBar.locator('input[type="number"]')).toHaveCount(6);
+      await expectMobileProgressionClass(page, 'Волшебник', {
+        editing: true,
+      });
       await screenshotPage(page, 'sheet-dnd-mobile-edit-stats-ru.png');
 
       await openMobileSection(page, 'Характеристики', 'stats-section');
@@ -251,6 +303,39 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       const inventory = page.locator('#inventory-box:visible').first();
       await expectInputValue(inventory, 'Spellbook');
       await screenshotPage(page, 'sheet-dnd-mobile-edit-inventory-ru.png');
+    },
+  );
+
+  test(
+    'mobile: самый длинный RU-класс «Изобретатель» не обрезан (view и edit)',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      await prepare(context, { authenticated: false });
+      const account = await registerAccount(page, 'dnd-artificer', 'DND QA');
+      const payload = await seededCharacterPayload('dnd');
+      const id = await createCharacterViaApi(page, {
+        ...payload,
+        name: 'QA Artificer',
+        characterClass: 'Artificer',
+      });
+      await signInViaUI(page, account);
+      // Вход переносит язык профиля в cookie, поэтому RU ставим уже после
+      // него — иначе форма входа искала бы английские подписи.
+      const preferences = await page.request.put('/api/auth/preferences', {
+        data: { language: 'ru' },
+      });
+      expect(preferences.status(), 'язык профиля переключён на ru').toBe(200);
+      await openApp(page, sheetPath(id));
+
+      await expectViewMode(page);
+      await expectMobileProgressionClass(page, 'Изобретатель', {
+        editing: false,
+      });
+
+      await startEditing(page);
+      await expectMobileProgressionClass(page, 'Изобретатель', {
+        editing: true,
+      });
     },
   );
 });

@@ -271,8 +271,13 @@ export function DndProgressionSection({
           <AccordionSectionHeader title={t('common.progression')} />
           <AccordionContent>
             <CardContent className="space-y-4 p-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="flex flex-col gap-1">
+              {/*
+                На телефоне класс занимает всю ширину строки, а уровни уходят
+                во вторую: в трёх равных колонках «Волшебник»/«Изобретатель»
+                не помещались ни значением, ни селектом.
+              */}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
                   <MicroTitle className="tracking-normal">
                     {t('common.class')}
                   </MicroTitle>
@@ -282,7 +287,7 @@ export function DndProgressionSection({
                       onValueChange={handleClassChange}
                     >
                       <SelectTrigger
-                        className="h-8 text-xs"
+                        className="h-8 text-xs max-md:h-10"
                         aria-label={t('common.class')}
                       >
                         <SelectValue />
@@ -290,7 +295,13 @@ export function DndProgressionSection({
                       <SelectContent>{renderClassSelectItems()}</SelectContent>
                     </Select>
                   ) : (
-                    <span className="truncate text-base font-bold">
+                    <span
+                      className="text-base font-bold break-words sm:truncate"
+                      title={t(
+                        CLASS_TRANSLATION_KEYS[data.characterClass] ||
+                          data.characterClass,
+                      )}
+                    >
                       {t(
                         CLASS_TRANSLATION_KEYS[data.characterClass] ||
                           data.characterClass,
