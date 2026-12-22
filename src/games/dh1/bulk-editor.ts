@@ -73,6 +73,9 @@ export const dh1BulkEditor: readonly BulkEditorTable<DH1Character>[] = [
     tab: VITALS_TAB,
     titleKey: 'dh1.bulkVitals',
     descriptionKey: 'dh1.bulkVitalsDesc',
+    // Редакции делят вкладку `dh-vitals`: без названия редакции две карточки
+    // назывались бы одинаково и игрок не понял бы, какую правит.
+    editionNameKey: 'games.dh1.name',
     minWidth: 800,
     gap: 2,
     saveOneKey: 'common.savedVitalsFor',

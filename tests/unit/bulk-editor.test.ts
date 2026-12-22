@@ -155,3 +155,37 @@ describe('таблицы характеристик', () => {
     expect(Object.keys(STATS).length).toBeGreaterThan(5);
   });
 });
+
+describe('заголовки таблиц на общей вкладке', () => {
+  it('различаются в en и ru: редакции не сливаются в один заголовок', async () => {
+    // Вкладку делят несколько плагинов (DH1/DH2 — `dh-vitals`, все игры —
+    // `stats`). Заголовок карточки — `titleKey` + `editionNameKey`; если у
+    // редакции нет названия, две таблицы выглядят одинаково (UI-44).
+    const byTab = new Map<string, { id: string; en: string; ru: string }[]>();
+    for (const entry of gamePlugins) {
+      for (const table of await tablesOf(entry.manifest.id)) {
+        const compose = (language: 'en' | 'ru') => {
+          const base = translations[language][table.titleKey] ?? table.titleKey;
+          const edition = table.editionNameKey
+            ? ` · ${translations[language][table.editionNameKey] ?? table.editionNameKey}`
+            : '';
+          return `${base}${edition}`;
+        };
+        const items = byTab.get(table.tab.id) ?? [];
+        items.push({ id: table.id, en: compose('en'), ru: compose('ru') });
+        byTab.set(table.tab.id, items);
+      }
+    }
+
+    for (const [tabId, items] of byTab) {
+      expect(
+        new Set(items.map((item) => item.en)).size,
+        `en ${tabId}: ${items.map((item) => item.en).join(' | ')}`,
+      ).toBe(items.length);
+      expect(
+        new Set(items.map((item) => item.ru)).size,
+        `ru ${tabId}: ${items.map((item) => item.ru).join(' | ')}`,
+      ).toBe(items.length);
+    }
+  });
+});

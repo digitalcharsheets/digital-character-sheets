@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dh1BulkEditor } from '@/games/dh1/bulk-editor';
 import type { BulkEditorTable } from '@/games/types';
+import { translations } from '@/lib/i18n/translations';
 
 /**
  * ─── LANDMARK: DH1 BULK EDITOR ────────────────────────────────────────────
@@ -93,5 +94,19 @@ describe('таблицы жизненных показателей', () => {
       'dh-vitals',
     ]);
     expect(dh1BulkEditor.map((table) => table.tab.order)).toEqual([10, 20]);
+  });
+
+  it('dh1: заголовок vitals называет редакцию (en/ru)', () => {
+    // Вкладку `dh-vitals` делят DH1 и DH2: без редакции в заголовке две
+    // карточки «Dark Heresy Vitals» неразличимы (UI-44).
+    const stats = tableOf('dh1-stats');
+    const vitals = tableOf('dh1-vitals');
+    expect(vitals.editionNameKey).toBe('games.dh1.name');
+    expect(stats.editionNameKey).toBe('games.dh1.name');
+
+    const composed = (language: 'en' | 'ru') =>
+      `${translations[language][vitals.titleKey]} · ${translations[language][vitals.editionNameKey!]}`;
+    expect(composed('en')).toBe('Dark Heresy Vitals · 1st Edition');
+    expect(composed('ru')).toBe('Статы Dark Heresy · 1-я редакция');
   });
 });
