@@ -403,7 +403,15 @@ test.describe('admin', () => {
       }),
     ).toBeChecked();
 
-    await screenshotPage(page, 'admin-create-en.png');
+    // Пароль и фраза восстановления генерируются Web Crypto заново на каждый
+    // запуск: в кадре они маскируются (как аватар), иначе эталон флакает от
+    // прогона к прогону. Полнота фразы и её перенос проверены выше.
+    await screenshotPage(page, 'admin-create-en.png', {
+      mask: [
+        dialog.getByLabel(/new password/i),
+        dialog.getByLabel(/recovery phrase/i),
+      ],
+    });
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
   });
