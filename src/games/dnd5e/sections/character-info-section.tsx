@@ -187,7 +187,14 @@ const DetailField = ({
         className="h-7 p-1 text-xs max-md:h-10"
       />
     ) : (
-      <span className="truncate text-sm font-semibold">{value || '-'}</span>
+      // Имя и другие значения не режем многоточием: в узкой карточке они
+      // переносятся на вторую строку, а полное значение есть в подсказке.
+      <span
+        className="text-sm font-semibold break-words"
+        title={String(value || '-')}
+      >
+        {value || '-'}
+      </span>
     )}
   </div>
 );
