@@ -672,7 +672,7 @@ export function snapPortalPoint(x: number, y: number): PortalLinkPoint {
   return { x: snap(x), y: snap(y) };
 }
 
-function quadPoint(
+export function quadPoint(
   from: PortalLinkPoint,
   control: PortalLinkPoint,
   to: PortalLinkPoint,

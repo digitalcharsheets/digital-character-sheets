@@ -15,6 +15,7 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
+import { expectPortalLabelsReadable } from './location-label-helpers';
 
 /**
  * Библиотека сцен мастера: главы, локации и одиночные сцены. Демо-стол
@@ -133,6 +134,9 @@ test.describe('библиотека сцен', () => {
           hasText: 'Collapsed corridor → Hall of the drowned',
         }),
       ).toContainText('Back to the hall');
+      // Чипы переходов разведены: не перекрывают друг друга, подписи сцен и
+      // края карты, а текст каждого читается целиком.
+      await expectPortalLabelsReadable(page, { expected: 6 });
 
       // Клик по плитке только выбирает сцену и не включает ТВ.
       const tiles = page.getByTestId('location-map-tile');
@@ -234,6 +238,7 @@ test.describe('библиотека сцен', () => {
         await openLocationOverview(page, 'Flooded crypt');
         await expectMapPreviewsReady(page, 3);
         await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
+        await expectPortalLabelsReadable(page, { expected: 6 });
         // Выбранная сцена: панель с «Показать» и подсветка строки/плитки.
         await page.getByTestId('location-map-tile').nth(0).click();
         await expect(page.getByTestId('location-selected-name')).toHaveText(
@@ -313,12 +318,14 @@ test.describe('библиотека сцен', () => {
       await expect(page.getByTestId('location-scene-edit')).toHaveCount(0);
       await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
       await expect(page.getByTestId('location-map-zoom-in')).toHaveCount(0);
-      // Переходы на телефоне видны, но не редактируются.
+      // Переходы на телефоне видны, но не редактируются. Все шесть подписей
+      // на тесном превью разведены и читаются, ничего не наложено.
       await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-link')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-add')).toHaveCount(0);
       await expect(page.getByTestId('location-portal-edit')).toHaveCount(0);
       await expect(page.getByTestId('location-portal-delete')).toHaveCount(0);
+      await expectPortalLabelsReadable(page, { expected: 6 });
       // GM-карта и на телефоне показывает токены и маркер скрытых.
       const map = page.getByTestId('location-map');
       await expect

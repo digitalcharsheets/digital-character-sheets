@@ -478,7 +478,11 @@ export function LocationMap({
                 sceneId={scene.id}
                 rev={scene.rev}
               />
-              <span className="text-10px pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 leading-tight font-semibold tracking-wide text-white uppercase">
+              <span
+                data-testid="location-map-scene-label"
+                data-scene-id={scene.id}
+                className="text-10px pointer-events-none absolute top-1 left-1 z-10 max-w-[65%] truncate rounded bg-black/70 px-1.5 py-0.5 leading-tight font-semibold tracking-wide text-white uppercase"
+              >
                 {scene.name}
               </span>
               {isCollision ? (
@@ -598,10 +602,13 @@ export function LocationMap({
         })}
 
         <LocationMapPortals
+          mapRef={mapRef}
           links={links}
           canvas={canvas}
           selectedSceneId={selectedSceneId}
           targetNames={sceneNames}
+          placements={effectivePlacements}
+          showHandles={Boolean(onPortalMove)}
         />
         {onPortalMove ? (
           <LocationMapPortalHandles

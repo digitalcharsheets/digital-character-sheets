@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,6 +27,12 @@ import {
   type PortalLink,
   type PortalMapScene,
 } from './location-map-geometry';
+import {
+  layoutPortalLabels,
+  type PortalLabelBox,
+  type PortalLabelLayout,
+  type PortalLabelSize,
+} from './location-map-label-layout';
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM } from './use-location-map-view';
 
 /**
@@ -91,24 +99,171 @@ export function LocationMapGrid({
   );
 }
 
+/** Сравнение раскладок без лишней перерисовки после ресайза/загрузки шрифтов. */
+function samePortalLabelLayout(
+  previous: PortalLabelLayout | null,
+  next: PortalLabelLayout,
+): boolean {
+  if (!previous) return false;
+  if (
+    previous.placements.size !== next.placements.size ||
+    previous.hidden.size !== next.hidden.size
+  ) {
+    return false;
+  }
+  for (const [portalId, point] of next.placements) {
+    const current = previous.placements.get(portalId);
+    if (
+      !current ||
+      Math.abs(current.x - point.x) > 0.001 ||
+      Math.abs(current.y - point.y) > 0.001
+    ) {
+      return false;
+    }
+  }
+  for (const portalId of next.hidden) {
+    if (!previous.hidden.has(portalId)) return false;
+  }
+  return true;
+}
+
 /**
  * Стрелки переходов: от точки портала к границе целевой плитки. Наконечник и
  * маркер — SVG в клетках холста, подпись — HTML-плашка, чтобы текст не
  * масштабировался вместе с линиями и оставался читаемым на любом фоне.
+ *
+ * Подписи раскладываются по измеренным в DOM размерам в клетках холста:
+ * замер идёт до первой отрисовки, поэтому наложения из `labelAt` не успевают
+ * мигнуть. Если у карты ещё нет размера (SSR/jsdom), остаются позиции по
+ * середине кривой.
  */
 export function LocationMapPortals({
+  mapRef,
   links,
   canvas,
   selectedSceneId,
   targetNames,
+  placements,
+  showHandles = false,
 }: {
+  mapRef: RefObject<HTMLDivElement | null>;
   links: readonly PortalLink[];
   canvas: CanvasSize;
   selectedSceneId: string | null;
   targetNames: ReadonlyMap<string, string>;
+  /** Позиции плиток: по ним ищутся подписи сцен, которые нельзя перекрыть. */
+  placements: readonly MapPlacement[];
+  /** Ручки перетаскивания видны: подписи обходят и их круги. */
+  showHandles?: boolean;
 }) {
   const { t } = useTranslation();
+  const labelRefs = useRef(new Map<string, HTMLSpanElement>());
+  const [layout, setLayout] = useState<PortalLabelLayout | null>(null);
+  const [layoutEpoch, setLayoutEpoch] = useState(0);
+
+  // Размер подписи в клетках меняется вместе с шириной карты, поэтому ресайз
+  // пересчитывает раскладку; зум на неё не влияет, мир масштабируется целиком.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      setLayoutEpoch((value) => value + 1);
+    });
+    observer.observe(map);
+    return () => observer.disconnect();
+  }, [mapRef]);
+
+  // Inter подгружается после первого кадра и меняет ширину текста; без
+  // пересчёта после `fonts.ready` чипы могли бы разойтись с замером.
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.fonts) return;
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (active) setLayoutEpoch((value) => value + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (!map || links.length === 0) return;
+    const mapWidth = map.clientWidth;
+    const mapHeight = map.clientHeight;
+    if (mapWidth <= 0 || mapHeight <= 0) return;
+    const cellX = mapWidth / canvas.cols;
+    const cellY = mapHeight / canvas.rows;
+    if (cellX <= 0 || cellY <= 0) return;
+
+    const sizes = new Map<string, PortalLabelSize>();
+    for (const link of links) {
+      const element = labelRefs.current.get(link.portalId);
+      if (!element || element.offsetWidth <= 0 || element.offsetHeight <= 0) {
+        return;
+      }
+      sizes.set(link.portalId, {
+        width: element.offsetWidth / cellX,
+        height: element.offsetHeight / cellY,
+      });
+    }
+
+    const placementById = new Map(
+      placements.map((placement) => [placement.sceneId, placement]),
+    );
+    const obstacles: PortalLabelBox[] = [];
+    map
+      .querySelectorAll<HTMLElement>('[data-testid="location-map-scene-label"]')
+      .forEach((element) => {
+        const sceneId = element.dataset.sceneId;
+        const placement = sceneId ? placementById.get(sceneId) : undefined;
+        if (
+          !placement ||
+          element.offsetWidth <= 0 ||
+          element.offsetHeight <= 0
+        ) {
+          return;
+        }
+        obstacles.push({
+          x: placement.x + element.offsetLeft / cellX,
+          y: placement.y + element.offsetTop / cellY,
+          width: element.offsetWidth / cellX,
+          height: element.offsetHeight / cellY,
+        });
+      });
+
+    const cellPx = Math.min(cellX, cellY);
+    const next = layoutPortalLabels({
+      links,
+      canvas,
+      sizes,
+      obstacles,
+      // Ручка перехода — круг 20 px с тенью; зазор по меньшей оси не даёт
+      // подписи накрыть маркер даже на узкой карте.
+      markerRadius: showHandles ? 12 / cellPx : 0.5,
+    });
+    setLayout((previous) =>
+      samePortalLabelLayout(previous, next) ? previous : next,
+    );
+  }, [
+    mapRef,
+    links,
+    canvas,
+    targetNames,
+    t,
+    placements,
+    showHandles,
+    layoutEpoch,
+  ]);
+
   if (links.length === 0) return null;
+  const layoutReady =
+    layout !== null &&
+    links.every(
+      (link) =>
+        layout.placements.has(link.portalId) ||
+        layout.hidden.has(link.portalId),
+    );
   return (
     <>
       <svg
@@ -170,19 +325,29 @@ export function LocationMapPortals({
           targetNames.get(link.targetSceneId) ??
           t('scenes.portalUnnamed');
         const highlighted = link.sourceSceneId === selectedSceneId;
+        const placed = layout?.placements.get(link.portalId);
+        const hidden = layout?.hidden.has(link.portalId) ?? false;
+        const point = placed ?? link.labelAt;
         return (
           <span
             key={`label-${link.portalId}`}
+            ref={(element) => {
+              if (element) labelRefs.current.set(link.portalId, element);
+              else labelRefs.current.delete(link.portalId);
+            }}
             data-testid="location-portal-label"
             data-portal-id={link.portalId}
+            data-layout-ready={layoutReady ? 'true' : undefined}
+            data-hidden={hidden ? 'true' : undefined}
             title={text}
             className={cn(
-              'border-border bg-card/95 text-foreground text-10px pointer-events-none absolute z-40 max-w-[12rem] -translate-x-1/2 -translate-y-1/2 truncate rounded border px-1.5 py-0.5 leading-tight font-medium shadow-sm',
+              'border-border bg-card/95 text-foreground text-10px pointer-events-none absolute z-40 max-w-[10rem] -translate-x-1/2 -translate-y-1/2 truncate rounded border px-1 py-0.5 leading-tight font-medium shadow-sm',
               highlighted && 'border-primary',
+              hidden && 'invisible',
             )}
             style={{
-              left: `${(link.labelAt.x / canvas.cols) * 100}%`,
-              top: `${(link.labelAt.y / canvas.rows) * 100}%`,
+              left: `${(point.x / canvas.cols) * 100}%`,
+              top: `${(point.y / canvas.rows) * 100}%`,
             }}
           >
             {text}

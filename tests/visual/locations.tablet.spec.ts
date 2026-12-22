@@ -12,6 +12,7 @@ import {
   expectNoRawI18nKeys,
   screenshotPage,
 } from './helpers';
+import { expectPortalLabelsReadable } from './location-label-helpers';
 
 /**
  * Планшет (1024×768): библиотека и обзор локации — полный редактор, а не
@@ -25,7 +26,58 @@ test.describe('библиотека и обзор локации (планшет
     context,
   }) => {
     const scratch = await seedCryptParty(page, context);
+    const hallId = scratch.sceneIds.Hall;
     const eastId = scratch.sceneIds['East chamber'];
+    // Четыре перехода между залом и восточным залом (по два в каждую сторону):
+    // на 1024 подписи должны разойтись и читаться целиком, как на 412/1440.
+    const patchPortals = async (
+      sceneId: string,
+      portals: ReadonlyArray<{
+        id: string;
+        targetSceneId: string;
+        x: number;
+        y: number;
+        label: string;
+      }>,
+    ) => {
+      const response = await page.request.patch(
+        `/api/parties/${scratch.partyId}/scenes/${sceneId}`,
+        { headers: { 'If-Match': '*' }, data: { portals } },
+      );
+      expect(response.status(), `PATCH переходов ${sceneId}`).toBe(200);
+    };
+    await patchPortals(hallId, [
+      {
+        id: 'po_0000000001',
+        targetSceneId: eastId,
+        x: 15,
+        y: 5,
+        label: 'To the east chamber',
+      },
+      {
+        id: 'po_0000000002',
+        targetSceneId: eastId,
+        x: 15,
+        y: 8,
+        label: 'To the east chamber',
+      },
+    ]);
+    await patchPortals(eastId, [
+      {
+        id: 'po_0000000003',
+        targetSceneId: hallId,
+        x: 0.5,
+        y: 4,
+        label: 'Back to the hall',
+      },
+      {
+        id: 'po_0000000004',
+        targetSceneId: hallId,
+        x: 0.5,
+        y: 7,
+        label: 'Back to the hall',
+      },
+    ]);
     await openScratchScenesTab(page, scratch.partyId);
 
     // Библиотека: глава, локация с двумя превью и одиночная сцена.
@@ -62,6 +114,18 @@ test.describe('библиотека и обзор локации (планшет
     await expect(page.getByTestId('location-edit')).toBeEnabled();
     await expect(page.getByTestId('location-add-scene')).toBeEnabled();
     await expect(page.getByTestId('location-new-scene')).toBeEnabled();
+    await expect(page.getByTestId('location-portal-link')).toHaveCount(4);
+    await expectPortalLabelsReadable(page, { expected: 4 });
+    await expect(
+      page.getByTestId('location-portal-label').filter({
+        hasText: /^To the east chamber$/,
+      }),
+    ).toHaveCount(2);
+    await expect(
+      page.getByTestId('location-portal-label').filter({
+        hasText: /^Back to the hall$/,
+      }),
+    ).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
     expect(
       await blockingViolations(page),
@@ -103,6 +167,7 @@ test.describe('библиотека и обзор локации (планшет
     await page.keyboard.press('ArrowRight');
     await expect(eastRow.getByTestId('location-scene-x')).toHaveValue('17');
     await expect(page.getByTestId('layout-error')).toHaveCount(0);
+    await expectPortalLabelsReadable(page, { expected: 4 });
     await expectNoHorizontalOverflow(page);
     await screenshotPage(page, 'locations-overview-layout-tablet-en.png');
 
