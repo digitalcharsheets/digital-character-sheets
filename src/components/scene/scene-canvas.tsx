@@ -222,6 +222,7 @@ function SceneEditCanvas({
     [metrics, view],
   );
 
+  const contextMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const contextMenu = useSceneContextMenu({
     scene,
     selection,
@@ -237,6 +238,7 @@ function SceneEditCanvas({
       setDrag(null);
       setPreviewScene(null);
     },
+    triggerRef: contextMenuTriggerRef,
   });
   // Ручки вершин и их жесты: выбранная ручка, drag с превью, клавиатура и
   // колбэки контекстного меню. Канвас только подключает хук.
@@ -551,7 +553,25 @@ function SceneEditCanvas({
     else if (!moved) stack.finish(false);
   };
 
-  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) =>
+  // Двойной клик по канвасу/подписи не должен начинать нативное выделение
+  // текста: иначе мини-панель фигуры открывается с синим highlight. Поля
+  // ввода, панели и кнопки не трогаем — в них выделение и фокус штатные.
+  const keepsTextSelection = (target: EventTarget | null): boolean =>
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, [contenteditable="true"], button, [data-shape-editor], [data-label-editor], [data-scene-context-menu]',
+    ) !== null;
+
+  const handleCanvasMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (readOnly || event.detail < 2 || keepsTextSelection(event.target)) {
+      return;
+    }
+    // Второй клик двойного клика: гасим старт выделения ещё до dblclick.
+    event.preventDefault();
+    window.getSelection?.()?.removeAllRanges();
+  };
+
+  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     handleCanvasDoubleClick(event, {
       readOnly,
       tool,
@@ -565,6 +585,12 @@ function SceneEditCanvas({
       setShapeEditing,
       onVertexAdd: vertex.addAtPoint,
     });
+    if (readOnly || keepsTextSelection(event.target)) return;
+    // Страховка, если выделение успело начаться до открытия панели: снимаем
+    // range и не даём браузеру выделить слово дефолтным действием dblclick.
+    event.preventDefault();
+    window.getSelection?.()?.removeAllRanges();
+  };
 
   const previewPolygon = contour.preview;
 
@@ -668,6 +694,7 @@ function SceneEditCanvas({
           'cursor-crosshair',
       )}
       onPointerDown={handlePointerDown}
+      onMouseDown={handleCanvasMouseDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={() => {
@@ -684,10 +711,9 @@ function SceneEditCanvas({
       onContextMenu={contextMenu.handleContextMenu}
       onDoubleClick={handleDoubleClick}
       onDragStart={(event) => {
-        // Двойной клик по карте может выделить текст (подпись, мини-панель
-        // фигуры); следующий drag превращался бы в нативный drag текста и
-        // отменял указатель (pointercancel), ломая рамку выделения. В полях
-        // ввода выделение и перетаскивание текста оставляем как есть.
+        // Нативный drag выделенного текста поверх карты отменял бы указатель
+        // (pointercancel) и ломал рамку выделения; в полях ввода
+        // перетаскивание текста оставляем как есть.
         if (!(event.target as HTMLElement).closest('input, textarea')) {
           event.preventDefault();
         }
@@ -748,6 +774,7 @@ function SceneEditCanvas({
       ) : null}
       {contextMenu.triggerPosition ? (
         <Button
+          ref={contextMenuTriggerRef}
           type="button"
           variant="secondary"
           size="icon-sm"

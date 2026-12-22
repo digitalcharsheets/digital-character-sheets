@@ -161,7 +161,7 @@ export function SceneShapeEditor({
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold">
+        <span className="text-xs font-semibold select-none">
           {t(KIND_LABELS_CANVAS[target.kind])}
         </span>
         <Button
@@ -178,7 +178,7 @@ export function SceneShapeEditor({
       <div className="grid grid-cols-2 gap-1.5">
         {fields.map(([field, value]) => (
           <label key={field} className="text-11px space-y-0.5">
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground select-none">
               {t(`scenes.geometry.${field}`)}
             </span>
             <Input
@@ -199,7 +199,7 @@ export function SceneShapeEditor({
         ))}
       </div>
       <div className="mt-1.5 space-y-0.5">
-        <span className="text-muted-foreground text-11px">
+        <span className="text-muted-foreground text-11px select-none">
           {t('scenes.roleLabel')}
         </span>
         <Select
@@ -211,7 +211,10 @@ export function SceneShapeEditor({
             );
           }}
         >
-          <SelectTrigger className="h-8" aria-label={t('scenes.roleLabel')}>
+          <SelectTrigger
+            className="h-8 select-none"
+            aria-label={t('scenes.roleLabel')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -223,7 +226,7 @@ export function SceneShapeEditor({
           </SelectContent>
         </Select>
       </div>
-      <p className="text-muted-foreground text-10px mt-1">
+      <p className="text-muted-foreground text-10px mt-1 select-none">
         {t('scenes.onMapHint')}
       </p>
     </div>

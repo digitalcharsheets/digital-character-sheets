@@ -113,6 +113,10 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      // На десктопе статус-бар по-прежнему подсказывает Ctrl+S.
+      await expect(page.getByTestId('scene-status-bar')).toContainText(
+        'Ctrl+S',
+      );
       // Возврат — единая иконка ChevronLeft, как в обзоре локации; сырой
       // стрелки в кнопке нет.
       const back = page.getByTestId('scene-editor-back');
@@ -191,6 +195,13 @@ test.describe('редактор сцен', () => {
         crateBox!.y + crateBox!.height / 2,
       );
       await expect(page.getByTestId('scene-shape-editor')).toBeVisible();
+      // Двойной клик не оставляет синее выделение текста на мини-панели.
+      await expect
+        .poll(
+          () => page.evaluate(() => window.getSelection()?.toString() ?? ''),
+          { message: 'после двойного клика текст не выделен' },
+        )
+        .toBe('');
       await screenshotPage(page, 'scene-editor-shape-edit-en.png', {
         maskAvatar: false,
         maxDiffPixelRatio: 0.02,
