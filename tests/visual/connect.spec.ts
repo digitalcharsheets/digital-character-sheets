@@ -83,6 +83,14 @@ test.describe('подключение /connect (LAN)', () => {
       page.getByRole('heading', { name: 'Подключение с телефона' }),
     ).toBeVisible();
     await expect(page.getByTestId('connect-url')).toHaveText(CONNECT_URL);
+    // «Wi-Fi» согласовано как сеть: предупреждение и первый шаг без
+    // «в общедоступной Wi-Fi» / «к той же Wi-Fi».
+    await expect(page.getByTestId('connect-warning')).toContainText(
+      'в общедоступных Wi-Fi-сетях',
+    );
+    await expect(page.getByTestId('connect-step-1')).toContainText(
+      'Подключитесь к той же Wi-Fi-сети',
+    );
     await screenshotPage(page, 'connect-ru.png');
   });
 

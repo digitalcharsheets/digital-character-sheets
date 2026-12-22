@@ -186,8 +186,15 @@ describe('/connect: ru', () => {
     expect(screen.getByTestId('connect-warning')).toHaveTextContent(
       ruTranslations['connect.warningTitle'],
     );
+    // «Wi-Fi» согласовано как сеть: «Wi-Fi-сети», а не «в общедоступной Wi-Fi».
+    expect(screen.getByTestId('connect-page')).toHaveTextContent(
+      'в той же Wi-Fi-сети',
+    );
+    expect(screen.getByTestId('connect-warning')).toHaveTextContent(
+      'в общедоступных Wi-Fi-сетях',
+    );
     expect(screen.getByTestId('connect-step-1')).toHaveTextContent(
-      ruTranslations['connect.step1Title'],
+      'Подключитесь к той же Wi-Fi-сети',
     );
     expect(screen.getByTestId('connect-step-3')).toHaveTextContent(
       ruTranslations['connect.step3Title'],

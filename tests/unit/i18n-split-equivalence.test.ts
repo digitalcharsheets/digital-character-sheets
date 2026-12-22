@@ -32,7 +32,7 @@ describe('i18n: словари соответствуют зафиксирова
   it('RU: тот же набор ключей и значений', () => {
     expect(Object.keys(ruTranslations)).toHaveLength(2227);
     expect(dictionaryHash(ruTranslations)).toBe(
-      '209e3160db7f73a7749ab7f48ad92951d6f5a2e18f17a8979d23268657dddcbc',
+      '97ee036152087356cb5bfe0d97301ea89886c31ca83a923fe9536b8699884c1c',
     );
   });
 });
