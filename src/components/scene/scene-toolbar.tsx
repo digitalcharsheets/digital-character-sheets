@@ -40,6 +40,7 @@ import { isMixedSelection } from '@/components/scene/scene-group-selection';
 import { selectedTokenGroup } from '@/components/scene/scene-token-group-selection';
 import { vertexOverlayFor } from '@/components/scene/scene-vertex-edit';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { useTranslation } from '@/context/language-context';
 import type { TranslationKey } from '@/lib/i18n';
 import {
@@ -402,7 +403,10 @@ export function SceneToolbar({
   );
 
   return (
-    <div className="border-border bg-card flex flex-col gap-1 rounded-lg border p-1.5">
+    <div
+      className="border-border bg-card flex flex-col gap-1 rounded-lg border p-1.5"
+      data-testid="scene-toolbar"
+    >
       <div
         role="toolbar"
         aria-label={t('scenes.title')}
@@ -562,12 +566,17 @@ export function SceneToolbar({
                   })}
                 </span>
               ) : vertexHint ? (
-                <span
-                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
-                  data-testid="scene-vertex-hint"
+                /* Длинная подсказка о ручках не помещается в строку и
+                   раздувала её до девяти строк; тот же текст живёт в
+                   InfoTip и раскрывается по клику/Enter. */
+                <InfoTip
+                  label={t('scenes.vertexHandlesLabel')}
+                  testId="scene-vertex-hint"
+                  side="bottom"
+                  align="start"
                 >
                   {vertexHint}
-                </span>
+                </InfoTip>
               ) : null}
             </>
           ) : null}

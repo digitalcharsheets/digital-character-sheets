@@ -25,8 +25,9 @@ import {
 /**
  * ─── LANDMARK: VERTEX EDIT VISUAL SCENARIO (TABLET) ───────────────────────
  * Планшетный кадр правки вершин (проект `tablet`, 1024×768): ручки полигона
- * и `path` не обрезаны канвасом, подсказка во второй строке тулбара видна,
- * drag вершины и один undo работают, сохранение пишет сцену. Тач-радиус 24 px
+ * и `path` не обрезаны канвасом, подсказка о ручках живёт в InfoTip второй
+ * строки тулбара (имя, открытие с клавиатуры, строка не выше ~60 px), drag
+ * вершины и один undo работают, сохранение пишет сцену. Тач-радиус 24 px
  * проверяется unit-тестом (`scene-vertex-edit-canvas` / `scene-vertex-edit`):
  * проект `tablet` не эмулирует touch, как и остальные планшетные эталоны.
  */
@@ -47,6 +48,9 @@ test.describe('правка вершин сцены (планшет)', () => {
       'poly:0:4',
     ]);
     await expectVertexHint(page, 'Vertex handles:');
+    await expect(
+      page.getByRole('button', { name: 'Shape handles' }),
+    ).toBeVisible();
     await expectHandlesInsideCanvas(page);
     expect(
       await blockingViolations(page),
@@ -83,6 +87,9 @@ test.describe('правка вершин сцены (планшет)', () => {
       page.getByTestId('scene-vertex-guides').locator('line'),
     ).toHaveCount(2);
     await expectVertexHint(page, 'Vertex handles:');
+    await expect(
+      page.getByRole('button', { name: 'Shape handles' }),
+    ).toBeVisible();
     await expectHandlesInsideCanvas(page);
     expect(
       await blockingViolations(page),

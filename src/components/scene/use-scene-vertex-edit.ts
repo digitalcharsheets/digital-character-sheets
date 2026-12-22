@@ -70,7 +70,7 @@ const INLINE_FIELD_SELECTOR = [
   '[data-testid="scene-properties-panel"]',
 ].join(',');
 const CANVAS_GUARD_SELECTOR =
-  '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"], [data-scene-context-menu]';
+  '[role="alertdialog"], [data-shape-editor], [data-label-editor], [data-polygon-active="true"], [data-scene-context-menu], [data-info-tip-content][data-state="open"]';
 
 export interface SceneVertexEditOptions {
   scene: SceneRecord;

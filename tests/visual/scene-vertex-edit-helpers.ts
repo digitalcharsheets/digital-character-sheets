@@ -210,13 +210,50 @@ export async function expectHandlesInsideCanvas(page: Page): Promise<void> {
   }
 }
 
-/** Подсказка второй строки тулбара о ручках вершин. */
+/**
+ * Подсказка о ручках вершин: InfoTip в строке тулбара. Проверяем, что строка
+ * не раздувается длинным текстом (≤ ~60 px), что кнопка — в строке контекста,
+ * доступное имя, открытие с клавиатуры (Enter), текст в поповере и закрытие
+ * по Esc с возвратом фокуса; после вызова поповер закрыт.
+ */
 export async function expectVertexHint(
   page: Page,
   text: string | RegExp,
 ): Promise<void> {
-  await expect(page.getByTestId('scene-vertex-hint')).toBeVisible();
-  await expect(page.getByTestId('scene-vertex-hint')).toContainText(text);
+  const trigger = page.getByTestId('scene-vertex-hint');
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-label', /handles|ручк/i);
+  await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  const row = page.getByTestId('scene-toolbar-context');
+  await expect(row.getByTestId('scene-vertex-hint')).toBeVisible();
+  const rowBox = await row.boundingBox();
+  expect(rowBox, 'bbox строки контекста тулбара').not.toBeNull();
+  expect(
+    rowBox!.height,
+    'строка тулбара с InfoTip не выше 60 px',
+  ).toBeLessThanOrEqual(60);
+  const content = page.getByTestId('scene-vertex-hint-content');
+  await expect(content).toHaveCount(0);
+
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(content).toBeVisible();
+  await expect(content).toHaveAttribute('role', 'dialog');
+  await expect(content).toContainText(text);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('Escape');
+  await expect(content).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toBeFocused();
+  // Возврат фокуса проверен; для кадра снимаем фокус с иконки, чтобы
+  // focus-visible ring не попадал в эталон.
+  await trigger.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
 }
 
 /** Прочитать сцену через API (после сохранения). */

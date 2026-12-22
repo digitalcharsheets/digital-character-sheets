@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SceneSelection } from '@/components/scene/scene-editor-types';
 import { SceneToolbar } from '@/components/scene/scene-toolbar';
@@ -38,8 +38,21 @@ function iconClass(testId: string): string {
   );
 }
 
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeEach(() => {
+  // Radix Popper (InfoTip) измеряет якорь через ResizeObserver, которого нет
+  // в jsdom.
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe('секции и иконки', () => {
@@ -292,27 +305,37 @@ describe('динамическая вторая строка', () => {
 });
 
 describe('подсказка ручек вершин во второй строке', () => {
-  it('одиночный polygon/arc показывает vertexHint/arcHint; rect и без выделения — нет', () => {
+  it('одиночный polygon/arc показывает InfoTip с vertexHint/arcHint; rect и без выделения — нет', async () => {
     const polygon = sceneWith(polygonPrimitive({ id: A, holes: [] }));
     setup({
       scene: polygon,
       selection: { kind: 'primitive', ids: [A] },
     });
-    expect(screen.getByTestId('scene-vertex-hint')).toHaveTextContent(
-      'scenes.vertexHint',
-    );
-    expect(screen.getByTestId('scene-toolbar-context')).toContainElement(
-      screen.getByTestId('scene-vertex-hint'),
-    );
+    const context = screen.getByTestId('scene-toolbar-context');
+    const trigger = screen.getByTestId('scene-vertex-hint');
+    expect(context).toContainElement(trigger);
+    expect(trigger).toHaveAttribute('aria-label', 'scenes.vertexHandlesLabel');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    // Длинный текст не лежит в строке: он раскрывается поповером.
+    expect(screen.queryByTestId('scene-vertex-hint-content')).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(
+      await screen.findByTestId('scene-vertex-hint-content'),
+    ).toHaveTextContent('scenes.vertexHint');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
     cleanup();
     setup({
       scene: sceneWith(arcPrimitive({ id: A })),
       selection: { kind: 'primitive', ids: [A] },
     });
-    expect(screen.getByTestId('scene-vertex-hint')).toHaveTextContent(
-      'scenes.arcHint',
-    );
+    const arcTrigger = screen.getByTestId('scene-vertex-hint');
+    fireEvent.click(arcTrigger);
+    expect(
+      await screen.findByTestId('scene-vertex-hint-content'),
+    ).toHaveTextContent('scenes.arcHint');
 
     cleanup();
     setup({

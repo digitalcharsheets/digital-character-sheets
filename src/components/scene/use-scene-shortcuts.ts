@@ -53,8 +53,8 @@ export function useSceneShortcuts({
   selection: SceneSelection;
   setSelection: (selection: SceneSelection) => void;
   /**
-   * Открытая панель свойств на планшете — верхний слой: Esc закрывает её, а
-   * не снимает выделение/«руку» (это делает эффект полноэкранного редактора).
+   * Открытая панель свойств на планшете: Esc закрывает её первой, а не снимает
+   * выделение/«руку» (это делает эффект полноэкранного редактора).
    */
   panelOpen?: boolean;
 }) {
@@ -69,12 +69,14 @@ export function useSceneShortcuts({
           target.tagName === 'SELECT' ||
           target.isContentEditable);
       const modifier = event.metaKey || event.ctrlKey;
-      // Модальные окна и меню забирают клавиатуру себе (включая Escape).
+      // Модальные окна, меню и открытая подсказка-поповер забирают клавиатуру
+      // себе (включая Escape): Radix закрывает поповер сам, а выделение и
+      // инструмент не должны реагировать на стрелки/Delete под ним.
       // Inline-редакторы и контур полигона обрабатывают Escape/Enter/Backspace
       // сами, поэтому им отдаём приоритет только в этих клавишах, а не во всех.
       if (
         document.querySelector(
-          '[role="alertdialog"], [data-scene-context-menu]',
+          '[role="alertdialog"], [data-scene-context-menu], [data-info-tip-content][data-state="open"]',
         )
       ) {
         return;
