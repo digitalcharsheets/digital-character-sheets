@@ -165,6 +165,13 @@ test.describe('login: вход, регистрация, восстановлен
     await expect(
       page.getByLabel('Recovery Phrase', { exact: true }),
     ).toBeVisible();
+    // UI-30: иконки полей не перепутаны: «@» у логина/почты, «User» у имени.
+    await expect(
+      page.locator('label[for="register-username"] svg'),
+    ).toHaveClass(/lucide-at-sign(\s|$)/);
+    await expect(
+      page.locator('label[for="register-display-name"] svg'),
+    ).toHaveClass(/lucide-user(\s|$)/);
 
     await screenshotPage(page, 'login-register-en.png');
   });
@@ -182,6 +189,13 @@ test.describe('login: вход, регистрация, восстановлен
     await expect(
       page.getByLabel('Отображаемое имя', { exact: true }),
     ).toBeVisible();
+    // Иконки те же в обеих локалях: «@» — логин/почта, «User» — имя.
+    await expect(
+      page.locator('label[for="register-username"] svg'),
+    ).toHaveClass(/lucide-at-sign(\s|$)/);
+    await expect(
+      page.locator('label[for="register-display-name"] svg'),
+    ).toHaveClass(/lucide-user(\s|$)/);
 
     await screenshotPage(page, 'login-register-ru.png');
   });

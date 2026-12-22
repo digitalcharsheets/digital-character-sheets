@@ -60,7 +60,7 @@ export function RegisterForm({
           htmlFor="register-username"
           className="flex items-center gap-2 text-sm font-medium"
         >
-          <User className="text-muted-foreground h-4 w-4" />
+          <AtSign className="text-muted-foreground h-4 w-4" />
           {t('auth.usernameOrEmail')}
         </label>
         <Input
@@ -80,7 +80,7 @@ export function RegisterForm({
           htmlFor="register-display-name"
           className="flex items-center gap-2 text-sm font-medium"
         >
-          <AtSign className="text-muted-foreground h-4 w-4" />
+          <User className="text-muted-foreground h-4 w-4" />
           {t('auth.displayName')}
         </label>
         <Input
