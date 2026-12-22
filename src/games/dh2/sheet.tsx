@@ -77,8 +77,14 @@ const PointsStepper = ({
   testId: string;
   size: 'sm' | 'lg';
 }) => {
-  const buttonClass = size === 'sm' ? 'h-5 w-5' : 'h-6 w-6';
-  const iconClass = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4';
+  // На телефоне «−/+» — самостоятельная тач-цель 40 px, на десктопе остаётся
+  // плотный размер 20/24 px. Иконка на телефоне растёт до 16 px, чтобы не
+  // теряться в увеличенном боксе.
+  const buttonClass =
+    size === 'sm'
+      ? 'h-5 w-5 max-md:h-10 max-md:w-10'
+      : 'h-6 w-6 max-md:h-10 max-md:w-10';
+  const iconClass = size === 'sm' ? 'h-3 w-3 max-md:h-4 max-md:w-4' : 'h-4 w-4';
   const valueClass =
     size === 'sm'
       ? 'min-w-[1.2rem] text-center text-sm font-bold'
@@ -825,7 +831,9 @@ export const Dh2Sheet = React.forwardRef<
                         />
                       </>
                     ) : (
-                      <div className="flex items-center justify-center gap-1">
+                      // 40-пиксельные кнопки + значение и «/ max» влезают в
+                      // карточку 412 px только с минимальным зазором.
+                      <div className="flex items-center justify-center gap-0.5">
                         <MicroButton
                           variant="outline"
                           aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
@@ -888,7 +896,7 @@ export const Dh2Sheet = React.forwardRef<
                         />
                       </>
                     ) : (
-                      <div className="flex items-center justify-center gap-1">
+                      <div className="flex items-center justify-center gap-0.5">
                         <MicroButton
                           variant="outline"
                           aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}

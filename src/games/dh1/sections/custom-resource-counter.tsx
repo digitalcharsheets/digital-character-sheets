@@ -417,13 +417,13 @@ export function CustomResourceCounter({
                 key={res.id}
                 id={res.id}
                 label={res.description}
-                className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-1.5"
+                className="border-muted/20 bg-muted/10 flex flex-wrap items-center justify-between gap-1 rounded border p-1.5"
               >
                 {(handle) => (
                   <>
                     {handle}
                     {editMode ? (
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex min-w-[7rem] flex-1 flex-col gap-1">
                         <div className="flex items-center gap-1">
                           <Input
                             aria-label={t('common.resourceName')}
@@ -487,7 +487,7 @@ export function CustomResourceCounter({
                         </div>
                       </div>
                     ) : (
-                      <div className="flex min-w-0 flex-1 items-center gap-1">
+                      <div className="flex min-w-[7rem] flex-1 items-center gap-1">
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
@@ -525,7 +525,7 @@ export function CustomResourceCounter({
                         </span>
                       </div>
                     )}
-                    <div className="flex items-center gap-1">
+                    <div className="ml-auto flex items-center gap-1">
                       {!readOnly && (
                         <MicroButton
                           variant="outline"

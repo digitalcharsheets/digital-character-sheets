@@ -60,6 +60,105 @@ async function openFreshDhSheet(
   return id;
 }
 
+/**
+ * Текст значения не должен обрезаться в поле: меряем его тем же шрифтом,
+ * что у `input`, и сравниваем с доступной шириной за вычетом отступов.
+ */
+async function expectInputFitsText(input: Locator, label: string) {
+  await expect(input, `${label}: поле`).toBeVisible();
+  const result = await input.evaluate((element) => {
+    const field = element as HTMLInputElement;
+    const style = getComputedStyle(field);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const padding =
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    return {
+      text: field.value,
+      width: context.measureText(field.value).width,
+      available: field.clientWidth - padding,
+    };
+  });
+  expect(result, `${label}: геометрия поля`).not.toBeNull();
+  expect(result!.text, `${label}: значение`).not.toBe('');
+  expect(result!.available, `${label}: ширина поля`).toBeGreaterThan(0);
+  expect(
+    result!.available,
+    `${label}: текст виден целиком`,
+  ).toBeGreaterThanOrEqual(result!.width);
+}
+
+/**
+ * Селект характеристики должен вмещать любую подпись: нативная стрелка
+ * занимает ~20 px, поэтому её вычитаем из доступной ширины. Иначе «Per»/«Fe»
+ * или «Вос.»/«Общ.» снова сжимаются до 1–2 символов.
+ */
+async function expectSelectFitsCharacteristics(select: Locator, label: string) {
+  await expect(select, `${label}: селект`).toBeVisible();
+  const result = await select.evaluate((element) => {
+    const field = element as HTMLSelectElement;
+    const style = getComputedStyle(field);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const padding =
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    const labels = Array.from(field.options)
+      .map((option) => option.textContent ?? '')
+      .filter((text) => text.trim() !== '' && text !== '—');
+    return {
+      width: Math.max(...labels.map((text) => context.measureText(text).width)),
+      available: field.clientWidth - padding - 20,
+      labels,
+    };
+  });
+  expect(result, `${label}: геометрия селекта`).not.toBeNull();
+  expect(result!.labels.length, `${label}: варианты`).toBeGreaterThan(1);
+  expect(
+    result!.available,
+    `${label}: подпись характеристики видна`,
+  ).toBeGreaterThanOrEqual(result!.width);
+}
+
+/**
+ * Телефонная правка навыков: имя на отдельной строке на всю доступную
+ * ширину, характеристика и тренировки ниже; селект не сжимается, а чекбокс
+ * не наезжает на него.
+ */
+async function expectSkillCardRow(row: Locator, label: string) {
+  const name = row.locator('input').first();
+  const select = row.locator('select').first();
+  const checkbox = row.getByRole('checkbox').first();
+  await expect(name, `${label}: имя`).toBeVisible();
+  await expect(select, `${label}: характеристика`).toBeVisible();
+  await expect(checkbox, `${label}: тренировка`).toBeVisible();
+
+  const nameBox = await name.boundingBox();
+  const selectBox = await select.boundingBox();
+  const checkboxBox = await checkbox.boundingBox();
+  expect(nameBox, `${label}: поле имени`).not.toBeNull();
+  expect(selectBox, `${label}: селект`).not.toBeNull();
+  expect(checkboxBox, `${label}: чекбокс`).not.toBeNull();
+
+  expect(nameBox!.width, `${label}: ширина имени`).toBeGreaterThanOrEqual(120);
+  expect(
+    nameBox!.y + nameBox!.height,
+    `${label}: имя на строке выше селекта`,
+  ).toBeLessThanOrEqual(selectBox!.y + 0.5);
+  expect(
+    selectBox!.x + selectBox!.width,
+    `${label}: селект левее чекбокса`,
+  ).toBeLessThanOrEqual(checkboxBox!.x + 0.5);
+
+  await expectInputFitsText(name, `${label}: имя`);
+  await expectSelectFitsCharacteristics(select, `${label}: селект`);
+}
+
 test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }, () => {
   test(
     'desktop: инфо, прогрессия, характеристики (en)',
@@ -113,9 +212,29 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       // Правка переносит характеристику из суффикса названия в отдельное поле.
       await expectInputValue(skills, 'Awareness');
       await expectInputValue(skills, 'Scholastic Lore');
-      await expect(
-        skills.getByLabel('Characteristic', { exact: true }).first(),
-      ).toHaveValue('perception');
+      const rowCharacteristic = skills
+        .getByLabel('Characteristic', { exact: true })
+        .first();
+      const addCharacteristic = skills
+        .getByLabel('Characteristic', { exact: true })
+        .last();
+      await expect(rowCharacteristic).toHaveValue('perception');
+      await expectSelectFitsCharacteristics(
+        rowCharacteristic,
+        'правка навыков: селект строки',
+      );
+      await expectSelectFitsCharacteristics(
+        addCharacteristic,
+        'правка навыков: селект добавления',
+      );
+      const [rowCharacteristicBox, addCharacteristicBox] = await Promise.all([
+        rowCharacteristic.boundingBox(),
+        addCharacteristic.boundingBox(),
+      ]);
+      expect(
+        Math.round(rowCharacteristicBox!.width),
+        'селект строки выровнен с add-row',
+      ).toBe(Math.round(addCharacteristicBox!.width));
       await screenshotElement(skills, 'sheet-dh-edit-skills-en.png');
 
       // Снаряжение: броня и оружие с заполненными полями.
@@ -172,6 +291,38 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       await openMobileSection(page, 'Skills', 'skills-section');
       const skills = page.locator('#skills-talents-content:visible').first();
       await expectInputValue(skills, 'Awareness');
+
+      // На `<sm` таблица с фиксированными колонками не помещается: строка —
+      // карточка, имя на всю строку, характеристика и тренировки ниже.
+      await expect(
+        skills.locator('#skills-section table'),
+        'на телефоне нет сжатой таблицы навыков',
+      ).toHaveCount(0);
+      const rows = skills.locator('#skills-section [data-sortable-id]');
+      await expect(rows).toHaveCount(6);
+      for (const row of await rows.all()) {
+        const skillName = await row.locator('input').first().inputValue();
+        await expectSkillCardRow(row, skillName);
+      }
+      const rowCharacteristic = rows.first().locator('select').first();
+      const addCharacteristic = skills.locator('#skills-section select').last();
+      await expectSelectFitsCharacteristics(
+        rowCharacteristic,
+        'карточка навыка: селект',
+      );
+      await expectSelectFitsCharacteristics(
+        addCharacteristic,
+        'add-row: селект',
+      );
+      const [rowCharacteristicBox, addCharacteristicBox] = await Promise.all([
+        rowCharacteristic.boundingBox(),
+        addCharacteristic.boundingBox(),
+      ]);
+      expect(
+        Math.round(rowCharacteristicBox!.width),
+        'селект карточки выровнен с add-row',
+      ).toBe(Math.round(addCharacteristicBox!.width));
+
       await screenshotPage(page, 'sheet-dh-mobile-edit-skills-en.png');
     },
   );

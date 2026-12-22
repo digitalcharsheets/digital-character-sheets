@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   expectInputValue,
@@ -17,6 +17,143 @@ import {
   startEditing,
   waitForScrollSettled,
 } from '../../../../../tests/visual/helpers';
+
+/**
+ * Зазор между сокращённой подписью «Ум.» и следующей колонкой «+10» в шапке
+ * таблицы навыков: текст должен читаться раздельно, а полное «Умелый» —
+ * оставаться в подсказке и доступном имени.
+ */
+async function skillHeaderGap(page: Page) {
+  return page.evaluate(() => {
+    const headers = [
+      ...document.querySelectorAll('#skills-section table thead th'),
+    ];
+    const skilled = headers.find(
+      (header) => (header.textContent ?? '').trim() === 'Ум.',
+    );
+    const plus10 = skilled?.nextElementSibling ?? null;
+    if (!skilled || !plus10) return null;
+    const textRect = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+    const left = textRect(skilled);
+    const right = textRect(plus10);
+    return {
+      gap: right.left - left.right,
+      short: (skilled.textContent ?? '').trim(),
+      plus: (plus10.textContent ?? '').trim(),
+      title: skilled.getAttribute('title'),
+      ariaLabel: skilled.getAttribute('aria-label'),
+    };
+  });
+}
+
+/** Заголовки локаций попаданий — полные, с title и без многоточия. */
+async function expectArmorHeadersReadable(page: Page, expected: string[]) {
+  const headers = page.locator('[data-testid="armor-display"] h4');
+  await expect(headers).toHaveCount(expected.length);
+  const items = await headers.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      text: (node.textContent ?? '').trim(),
+      title: node.getAttribute('title'),
+      clipped: node.scrollWidth > node.clientWidth + 1,
+      ellipsis: getComputedStyle(node).textOverflow === 'ellipsis',
+    })),
+  );
+  expect(
+    items.filter((item) => item.clipped || item.ellipsis),
+    'заголовки локаций не обрезаны',
+  ).toEqual([]);
+  expect(
+    items.map((item) => item.text),
+    'полные названия частей тела',
+  ).toEqual(expected);
+  for (const item of items) {
+    expect(item.title, `${item.text}: подсказка`).toBe(item.text);
+  }
+}
+
+/** Селект вмещает любую подпись характеристики (с запасом на стрелку). */
+async function expectSelectFitsCharacteristics(select: Locator, label: string) {
+  await expect(select, `${label}: селект`).toBeVisible();
+  const result = await select.evaluate((element) => {
+    const field = element as HTMLSelectElement;
+    const style = getComputedStyle(field);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const padding =
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    const labels = Array.from(field.options)
+      .map((option) => option.textContent ?? '')
+      .filter((text) => text.trim() !== '' && text !== '—');
+    return {
+      width: Math.max(...labels.map((text) => context.measureText(text).width)),
+      available: field.clientWidth - padding - 20,
+      labels,
+    };
+  });
+  expect(result, `${label}: геометрия селекта`).not.toBeNull();
+  expect(result!.labels.length, `${label}: варианты`).toBeGreaterThan(1);
+  expect(
+    result!.available,
+    `${label}: подпись характеристики видна`,
+  ).toBeGreaterThanOrEqual(result!.width);
+}
+
+/** Телефонная карточка навыка: имя на всю строку, контролы ниже. */
+async function expectSkillCardRow(row: Locator, label: string) {
+  const name = row.locator('input').first();
+  const select = row.locator('select').first();
+  const checkbox = row.getByRole('checkbox').first();
+  await expect(name, `${label}: имя`).toBeVisible();
+  await expect(select, `${label}: характеристика`).toBeVisible();
+  await expect(checkbox, `${label}: тренировка`).toBeVisible();
+
+  const nameBox = await name.boundingBox();
+  const selectBox = await select.boundingBox();
+  const checkboxBox = await checkbox.boundingBox();
+  expect(nameBox, `${label}: поле имени`).not.toBeNull();
+  expect(selectBox, `${label}: селект`).not.toBeNull();
+  expect(checkboxBox, `${label}: чекбокс`).not.toBeNull();
+
+  expect(nameBox!.width, `${label}: ширина имени`).toBeGreaterThanOrEqual(120);
+  expect(
+    nameBox!.y + nameBox!.height,
+    `${label}: имя на строке выше селекта`,
+  ).toBeLessThanOrEqual(selectBox!.y + 0.5);
+  expect(
+    selectBox!.x + selectBox!.width,
+    `${label}: селект левее чекбокса`,
+  ).toBeLessThanOrEqual(checkboxBox!.x + 0.5);
+
+  const textFit = await name.evaluate((element) => {
+    const field = element as HTMLInputElement;
+    const style = getComputedStyle(field);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const padding =
+      Number.parseFloat(style.paddingLeft) +
+      Number.parseFloat(style.paddingRight);
+    return {
+      width: context.measureText(field.value).width,
+      available: field.clientWidth - padding,
+    };
+  });
+  expect(textFit, `${label}: ширина имени`).not.toBeNull();
+  expect(
+    textFit!.available,
+    `${label}: имя видно целиком`,
+  ).toBeGreaterThanOrEqual(textFit!.width);
+
+  await expectSelectFitsCharacteristics(select, `${label}: селект`);
+}
 
 /**
  * Лист Dark Heresy 2-й редакции — собственные эталоны.
@@ -38,6 +175,15 @@ test.describe('лист Dark Heresy 2e — чтение', { tag: '@plugin:dh2' }
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист DH2 (en)');
       await screenshotPage(page, 'sheet-dh2-top-en.png');
+
+      await expectArmorHeadersReadable(page, [
+        'Head',
+        'Left Arm',
+        'Body',
+        'Right Arm',
+        'Left Leg',
+        'Right Leg',
+      ]);
 
       await screenshotElement(
         page.locator('#info-section:visible').first(),
@@ -100,10 +246,32 @@ test.describe('лист Dark Heresy 2e — чтение', { tag: '@plugin:dh2' }
 
       await expectNoRawI18nKeys(page, 'лист DH2 (ru)');
       await screenshotPage(page, 'sheet-dh2-top-ru.png');
+
+      // RU-подписи частей тела шире EN: в колонке 1440 они раньше резались
+      // до «Правая р…»/«Правая н…».
+      await expectArmorHeadersReadable(page, [
+        'Голова',
+        'Левая рука',
+        'Тело',
+        'Правая рука',
+        'Левая нога',
+        'Правая нога',
+      ]);
+
       await screenshotElement(
         page.locator('#info-section:visible').first(),
         'sheet-dh2-info-ru.png',
       );
+
+      const viewHeader = await skillHeaderGap(page);
+      expect(viewHeader, 'шапка навыков (ru)').not.toBeNull();
+      expect(viewHeader!.short).toBe('Ум.');
+      expect(viewHeader!.plus).toBe('+10');
+      expect(viewHeader!.title, 'полное название в подсказке').toBe('Умелый');
+      expect(
+        viewHeader!.gap,
+        'зазор между «Ум.» и «+10»',
+      ).toBeGreaterThanOrEqual(8);
     },
   );
 
@@ -196,6 +364,28 @@ test.describe(
         await expect(influence.getByTestId('influence-increase')).toBeVisible();
 
         const skills = page.locator('#skills-talents-panel:visible').first();
+        const rowCharacteristic = skills
+          .getByLabel('Characteristic', { exact: true })
+          .first();
+        const addCharacteristic = skills
+          .getByLabel('Characteristic', { exact: true })
+          .last();
+        await expectSelectFitsCharacteristics(
+          rowCharacteristic,
+          'правка навыков: селект строки',
+        );
+        await expectSelectFitsCharacteristics(
+          addCharacteristic,
+          'правка навыков: селект добавления',
+        );
+        const [rowCharacteristicBox, addCharacteristicBox] = await Promise.all([
+          rowCharacteristic.boundingBox(),
+          addCharacteristic.boundingBox(),
+        ]);
+        expect(
+          Math.round(rowCharacteristicBox!.width),
+          'селект строки выровнен с add-row',
+        ).toBe(Math.round(addCharacteristicBox!.width));
         await screenshotElement(skills, 'sheet-dh2-edit-skills-en.png');
       },
     );
@@ -219,7 +409,39 @@ test.describe(
         );
 
         const skills = page.locator('#skills-talents-panel:visible').first();
+        const rowCharacteristic = skills
+          .getByLabel('Характеристика', { exact: true })
+          .first();
+        const addCharacteristic = skills
+          .getByLabel('Характеристика', { exact: true })
+          .last();
+        await expectSelectFitsCharacteristics(
+          rowCharacteristic,
+          'правка навыков: селект строки (ru)',
+        );
+        await expectSelectFitsCharacteristics(
+          addCharacteristic,
+          'правка навыков: селект добавления (ru)',
+        );
+        const [rowCharacteristicBox, addCharacteristicBox] = await Promise.all([
+          rowCharacteristic.boundingBox(),
+          addCharacteristic.boundingBox(),
+        ]);
+        expect(
+          Math.round(rowCharacteristicBox!.width),
+          'селект строки выровнен с add-row (ru)',
+        ).toBe(Math.round(addCharacteristicBox!.width));
         await screenshotElement(skills, 'sheet-dh2-edit-skills-ru.png');
+
+        const editHeader = await skillHeaderGap(page);
+        expect(editHeader, 'шапка навыков в правке (ru)').not.toBeNull();
+        expect(editHeader!.short).toBe('Ум.');
+        expect(editHeader!.plus).toBe('+10');
+        expect(editHeader!.title, 'полное название в подсказке').toBe('Умелый');
+        expect(
+          editHeader!.gap,
+          'зазор между «Ум.» и «+10» в правке',
+        ).toBeGreaterThanOrEqual(8);
       },
     );
 
@@ -241,6 +463,40 @@ test.describe(
         // На мобильном навыки и таланты — один блок `#skills-talents-content`.
         const skills = page.locator('#skills-talents-content:visible').first();
         await expect(skills.locator('input').first()).toBeVisible();
+
+        // На `<sm` строка навыка — карточка: имя на всю строку, характеристика
+        // и тренировки ниже; селект не сжимается до «—» под чекбоксом.
+        await expect(
+          skills.locator('#skills-section table'),
+          'на телефоне нет сжатой таблицы навыков',
+        ).toHaveCount(0);
+        const rows = skills.locator('#skills-section [data-sortable-id]');
+        await expect(rows).toHaveCount(7);
+        for (const row of await rows.all()) {
+          const skillName = await row.locator('input').first().inputValue();
+          await expectSkillCardRow(row, skillName);
+        }
+        const rowCharacteristic = rows.first().locator('select').first();
+        const addCharacteristic = skills
+          .locator('#skills-section select')
+          .last();
+        await expectSelectFitsCharacteristics(
+          rowCharacteristic,
+          'карточка навыка: селект',
+        );
+        await expectSelectFitsCharacteristics(
+          addCharacteristic,
+          'add-row: селект',
+        );
+        const [rowCharacteristicBox, addCharacteristicBox] = await Promise.all([
+          rowCharacteristic.boundingBox(),
+          addCharacteristic.boundingBox(),
+        ]);
+        expect(
+          Math.round(rowCharacteristicBox!.width),
+          'селект карточки выровнен с add-row',
+        ).toBe(Math.round(addCharacteristicBox!.width));
+
         await screenshotPage(page, 'sheet-dh2-mobile-edit-skills-en.png');
       },
     );
@@ -450,5 +706,101 @@ test(
       box!.y + box!.height / 2,
     );
     await expect(dot).toHaveAttribute('aria-checked', 'true');
+  },
+);
+
+/**
+ * ─── LANDMARK: DH2 COUNTER TOUCH TARGETS ──────────────────────────────────
+ * Кнопки «−/+» у Ранов, Судьбы, Усталости, Безумия, Порчи и Влияния на
+ * телефоне были 20×20. Проверяем бокс 40×40, отсутствие выхода за карточку
+ * (её контент обрезает overflow-hidden) и непересечение соседних кнопок:
+ * увеличенная цель не должна ломать раскладку 412.
+ */
+test(
+  'mobile: тач-цели счётчиков ≥40 px и не выходят за карточки',
+  { tag: '@mobile' },
+  async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+    const boxes: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+
+    const metricButtons = [
+      page.getByRole('button', { name: 'Wounds: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Wounds: Increase', exact: true }),
+      page.getByRole('button', { name: 'Fate Points: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Fate Points: Increase', exact: true }),
+      page.getByRole('button', { name: 'Fatigue: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Fatigue: Increase', exact: true }),
+      page.locator('[data-testid="insanity-points-decrease"]:visible'),
+      page.locator('[data-testid="insanity-points-increase"]:visible'),
+      page.locator('[data-testid="corruption-points-decrease"]:visible'),
+      page.locator('[data-testid="corruption-points-increase"]:visible'),
+    ];
+    for (const button of metricButtons) {
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box, 'геометрия кнопки счётчика').not.toBeNull();
+      expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(40);
+      expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(40);
+
+      const metricBox = await button
+        .locator(
+          'xpath=ancestor::div[contains(@class,"flex h-full flex-col")][1]',
+        )
+        .boundingBox();
+      expect(metricBox, 'карточка метрики').not.toBeNull();
+      expect(
+        box!.x,
+        'кнопка не выходит за карточку слева',
+      ).toBeGreaterThanOrEqual(metricBox!.x - 0.5);
+      expect(
+        box!.x + box!.width,
+        'кнопка не выходит за карточку справа',
+      ).toBeLessThanOrEqual(metricBox!.x + metricBox!.width + 0.5);
+      boxes.push(box!);
+    }
+
+    // Влияние живёт в ячейке характеристик: «+» и «−» стоят друг под другом.
+    const influenceCell = page
+      .locator('[data-testid="stat-influence"]:visible')
+      .first();
+    const influenceBox = await influenceCell.boundingBox();
+    expect(influenceBox, 'ячейка Влияния').not.toBeNull();
+    for (const testId of ['influence-decrease', 'influence-increase']) {
+      const button = influenceCell.getByTestId(testId);
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box, `${testId}: геометрия`).not.toBeNull();
+      expect(box!.width, `${testId}: ширина`).toBeGreaterThanOrEqual(40);
+      expect(box!.height, `${testId}: высота`).toBeGreaterThanOrEqual(40);
+      expect(
+        box!.x,
+        `${testId}: не выходит за ячейку слева`,
+      ).toBeGreaterThanOrEqual(influenceBox!.x - 0.5);
+      expect(
+        box!.x + box!.width,
+        `${testId}: не выходит за ячейку справа`,
+      ).toBeLessThanOrEqual(influenceBox!.x + influenceBox!.width + 0.5);
+      boxes.push(box!);
+    }
+
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlap =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
+        expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
+      }
+    }
   },
 );

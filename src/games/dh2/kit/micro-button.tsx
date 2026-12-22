@@ -5,14 +5,19 @@ import * as React from 'react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { SHEET_HEIGHTS } from './tokens';
+import { SHEET_HEIGHTS, SHEET_TOUCH_TARGET } from './tokens';
 
 /**
- * Микрокнопка листа (20 px): иконочная кнопка кита с высотой из шкалы.
- * Вариант и состояния остаются у ядрового `Button`; шкала листа задаёт
- * только размер, которого в ядре нет.
+ * Микрокнопка листа: 20 px на десктопе и 40 px на телефоне. Размер задан
+ * CSS-переменными, чтобы `max-md:`-класс мог переопределить базовую высоту
+ * (inline-стиль утилитой не перебить), а шкала оставалась в токенах.
  */
 export type MicroButtonProps = Omit<ButtonProps, 'size'>;
+
+const microVars = {
+  '--sheet-micro': `${SHEET_HEIGHTS.micro}px`,
+  '--sheet-touch': `${SHEET_TOUCH_TARGET}px`,
+} as React.CSSProperties;
 
 export const MicroButton = React.forwardRef<
   HTMLButtonElement,
@@ -21,12 +26,11 @@ export const MicroButton = React.forwardRef<
   <Button
     ref={ref}
     size="icon"
-    className={cn('shrink-0', className)}
-    style={{
-      height: SHEET_HEIGHTS.micro,
-      width: SHEET_HEIGHTS.micro,
-      ...style,
-    }}
+    className={cn(
+      'h-[var(--sheet-micro)] w-[var(--sheet-micro)] shrink-0 max-md:h-[var(--sheet-touch)] max-md:w-[var(--sheet-touch)]',
+      className,
+    )}
+    style={{ ...microVars, ...style }}
     {...props}
   />
 ));

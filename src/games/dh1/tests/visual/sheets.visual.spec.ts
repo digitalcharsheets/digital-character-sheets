@@ -319,6 +319,78 @@ test(
 );
 
 /**
+ * ─── LANDMARK: DH1 COUNTER TOUCH TARGETS ──────────────────────────────────
+ * Кнопки «−/+» у Ранов, Судьбы, Усталости, Безумия и Порчи на телефоне были
+ * 20×20 — ниже даже дефектного порога 32. Проверяем бокс 40×40, отсутствие
+ * выхода за карточку (её контент обрезает overflow-hidden) и непересечение
+ * соседних кнопок: увеличенная цель не должна ломать раскладку 412.
+ */
+test(
+  'mobile: тач-цели счётчиков ≥40 px и не выходят за карточки',
+  { tag: '@mobile' },
+  async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, sheetPath(gameCharacterId('dh')));
+
+    const buttons = [
+      page.getByRole('button', { name: 'Wounds: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Wounds: Increase', exact: true }),
+      page.getByRole('button', { name: 'Fate Points: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Fate Points: Increase', exact: true }),
+      page.getByRole('button', { name: 'Fatigue: Decrease', exact: true }),
+      page.getByRole('button', { name: 'Fatigue: Increase', exact: true }),
+      page.locator('[data-testid="insanity-points-decrease"]:visible'),
+      page.locator('[data-testid="insanity-points-increase"]:visible'),
+      page.locator('[data-testid="corruption-points-decrease"]:visible'),
+      page.locator('[data-testid="corruption-points-increase"]:visible'),
+    ];
+
+    const boxes: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+    for (const button of buttons) {
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box, 'геометрия кнопки счётчика').not.toBeNull();
+      expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(40);
+      expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(40);
+
+      const metricBox = await button
+        .locator(
+          'xpath=ancestor::div[contains(@class,"flex h-full flex-col")][1]',
+        )
+        .boundingBox();
+      expect(metricBox, 'карточка метрики').not.toBeNull();
+      expect(
+        box!.x,
+        'кнопка не выходит за карточку слева',
+      ).toBeGreaterThanOrEqual(metricBox!.x - 0.5);
+      expect(
+        box!.x + box!.width,
+        'кнопка не выходит за карточку справа',
+      ).toBeLessThanOrEqual(metricBox!.x + metricBox!.width + 0.5);
+      boxes.push(box!);
+    }
+
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlap =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
+        expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
+      }
+    }
+  },
+);
+
+/**
  * ─── LANDMARK: DH1 TALENTS_GRID ────────────────────────────────────────────
  * Секция «Умения и таланты» живёт в панели, ширина которой меняется: рядом
  * стоит снаряжение, которое можно свернуть, а в компактном виде листа панель
