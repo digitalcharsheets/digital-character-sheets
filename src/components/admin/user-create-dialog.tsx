@@ -178,7 +178,7 @@ export function UserCreateDialog({
         data-testid="admin-create-dialog"
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
             <UserPlus className="h-5 w-5" aria-hidden="true" />
             {created ? t('admin.credentialsTitle') : t('admin.createUserTitle')}
           </DialogTitle>

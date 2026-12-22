@@ -505,7 +505,7 @@ export function ShareDialog({
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-[560px]" data-testid="share-dialog">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center justify-center gap-2 sm:justify-start">
               <Share2 className="h-5 w-5" />
               {t('share.dialogTitle')}
             </DialogTitle>

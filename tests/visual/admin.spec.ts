@@ -1,7 +1,13 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 
 import type { Language } from '@/lib/language';
 
+import { expectDialogTitleAlignment } from './dialog-helpers';
 import {
   expectNoHorizontalOverflow,
   openApp,
@@ -376,6 +382,11 @@ test.describe('admin', () => {
     await page.getByTestId('admin-create-user').click();
     const dialog = page.getByTestId('admin-create-dialog');
     await expect(dialog).toBeVisible();
+    // UI-19: заголовок с иконкой на телефоне центрируется, как и остальные.
+    await expectDialogTitleAlignment(dialog, {
+      icon: true,
+      mobile: isMobile(),
+    });
     await expect(dialog.getByLabel('Display Name')).toBeVisible();
     await expect(dialog.getByLabel('Login')).toBeVisible();
     // Пароль и фраза сгенерированы заранее и не пустые.
@@ -406,6 +417,10 @@ test.describe('admin', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Confirm your identity')).toBeVisible();
+    await expectDialogTitleAlignment(dialog, {
+      icon: true,
+      mobile: isMobile(),
+    });
     await screenshotPage(page, 'admin-reauth-en.png');
     await page.keyboard.press('Escape');
   });
@@ -419,6 +434,12 @@ test.describe('admin', () => {
 
     const dialog = page.getByTestId('admin-edit-dialog');
     await expect(dialog).toBeVisible();
+    // Диалог без иконки — эталон выравнивания для остальных: на телефоне
+    // текст по центру, на десктопе слева.
+    await expectDialogTitleAlignment(dialog, {
+      icon: false,
+      mobile: isMobile(),
+    });
     await expect(dialog.getByLabel('Display Name')).toHaveValue(
       'Alice Ashford',
     );

@@ -6,6 +6,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { expectDialogTitleAlignment } from './dialog-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -781,6 +782,31 @@ test.describe('гостевая ссылка', () => {
 
       await expect(page.getByTestId('shared-link-unavailable')).toBeVisible();
       await screenshotPage(page, 'share-invalid-en.png');
+    },
+  );
+
+  test(
+    'mobile: заголовок диалога ссылки выровнен по центру (en)',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      const share = getState().share;
+      test.skip(!share, 'нет DCS_VISUAL_DATA_DIR: ссылка не засеяна');
+
+      await prepare(context);
+      await openApp(page, sheetPath(getState().dndId));
+      const shareButton = page.getByTestId('share-button');
+      await expect(shareButton).toBeVisible();
+      await shareButton.click();
+
+      const dialog = page.getByTestId('share-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole('heading', { name: 'Read-only link' }),
+      ).toBeVisible();
+
+      // UI-19: на телефоне группа «иконка + заголовок» центрируется, как и в
+      // диалогах без иконки.
+      await expectDialogTitleAlignment(dialog, { icon: true, mobile: true });
     },
   );
 
