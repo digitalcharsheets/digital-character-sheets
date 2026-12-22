@@ -139,6 +139,82 @@ export async function sceneCanvasTools(page: Page) {
 }
 
 /**
+ * Планшет: открытая панель свойств живёт в потоке второй колонкой и не
+ * накрывает тулбар. Проверяем, что тулбар и канвас целиком левее панели, а
+ * Knife, Label, Token и зум видны, лежат во вьюпорте и в их центре
+ * действительно они (hit-test `elementFromPoint`), а не панель или скрим.
+ */
+export async function expectPanelOpenToolbarUsable(page: Page): Promise<void> {
+  const panel = page.getByTestId('scene-properties-panel');
+  await expect(panel).toBeVisible();
+  const panelBox = await panel.boundingBox();
+  expect(panelBox, 'bbox панели свойств').not.toBeNull();
+
+  for (const testId of ['scene-toolbar', 'scene-toolbar-context']) {
+    const row = page.getByTestId(testId);
+    await expect(row, `${testId}: видим`).toBeVisible();
+    const box = await row.boundingBox();
+    expect(box, `bbox ${testId}`).not.toBeNull();
+    expect(
+      box!.x + box!.width,
+      `${testId}: не заходит под панель`,
+    ).toBeLessThanOrEqual(panelBox!.x + 1);
+  }
+  const canvasBox = await page.getByTestId('scene-canvas').boundingBox();
+  expect(canvasBox, 'bbox канваса').not.toBeNull();
+  expect(
+    canvasBox!.x + canvasBox!.width,
+    'канвас не заходит под панель',
+  ).toBeLessThanOrEqual(panelBox!.x + 1);
+
+  const viewport = page.viewportSize();
+  expect(viewport, 'вьюпорт проекта').not.toBeNull();
+  const controls = [
+    'scene-tool-knife',
+    'scene-tool-label',
+    'scene-tool-token',
+    'scene-zoom-out',
+    'scene-zoom-value',
+    'scene-zoom-in',
+    'scene-zoom-fit',
+  ];
+  for (const testId of controls) {
+    const control = page.getByTestId(testId);
+    await expect(control, `${testId}: видим при открытой панели`).toBeVisible();
+    const box = await control.boundingBox();
+    expect(box, `${testId}: bbox`).not.toBeNull();
+    expect(box!.x, `${testId}: не левее экрана`).toBeGreaterThanOrEqual(0);
+    expect(box!.y, `${testId}: не выше экрана`).toBeGreaterThanOrEqual(0);
+    expect(
+      box!.x + box!.width,
+      `${testId}: целиком во вьюпорте по x`,
+    ).toBeLessThanOrEqual(viewport!.width + 1);
+    expect(
+      box!.y + box!.height,
+      `${testId}: целиком во вьюпорте по y`,
+    ).toBeLessThanOrEqual(viewport!.height + 1);
+    expect(
+      box!.x + box!.width,
+      `${testId}: не под панелью`,
+    ).toBeLessThanOrEqual(panelBox!.x + 1);
+    const hit = await control.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const target = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return (
+        target !== null &&
+        (target === element ||
+          element.contains(target) ||
+          target.contains(element))
+      );
+    });
+    expect(hit, `${testId}: в центре кнопки не она (перекрыта)`).toBe(true);
+  }
+}
+
+/**
  * Точка сетки сцены (клетки) → координаты окна. Повторяет `clientFromCellPoint`
  * и вписывание `canvasMetrics`: канвас вписывает карту с полями
  * `CANVAS_PADDING` и учитывает камеру (`data-zoom`/`data-pan`). Доля DOM-bbox

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { TG_POINT } from '../support/scene-token-groups-visual';
 import { blockingViolations } from './axe';
+import { expectPanelOpenToolbarUsable } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -17,8 +18,9 @@ import {
 /**
  * ─── LANDMARK: SCENE TOKEN GROUPS TABLET ──────────────────────────────────
  * Планшетный кадр групп токенов (G2): редактор 1024×768, клик по участнику
- * выбирает группу, инспектор — выезжающая панель 340 px с подсказкой
- * «Group (2)» и действиями группировки; горизонтального overflow нет.
+ * выбирает группу, инспектор — вторая колонка 340 px с подсказкой
+ * «Group (2)» и действиями группировки (тулбар остаётся доступен);
+ * горизонтального overflow нет.
  */
 
 test.describe('группы токенов (G2, планшет)', () => {
@@ -37,6 +39,7 @@ test.describe('группы токенов (G2, планшет)', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = page.getByTestId('scene-properties-panel');
     await expect(panel).toBeVisible();
+    await expectPanelOpenToolbarUsable(page);
     await expect(panel.getByTestId('scene-token-group-hint')).toHaveText(
       'Group (2)',
     );

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { G5_GRID, G5_IDS } from '../support/scene-g5-fixtures';
 import {
+  expectPanelOpenToolbarUsable,
   openSceneEditorFromGallery,
   openScratchScenesTab,
   sceneWorldToClient,
@@ -21,11 +22,11 @@ import {
 } from './scene-g5-helpers';
 
 /**
- * Панель слоёв на планшете (проект `tablet`, 1024×768): инспектор — выезжающая
- * панель 340 px; вкладка «Слои» показывает тот же список, выбор строки
- * синхронизируется с канвасом, а Esc сначала снимает выделение, затем
- * закрывает панель. Эталон `scene-layers-tablet-en.png` обновляется отдельным
- * коммитом.
+ * Панель слоёв на планшете (проект `tablet`, 1024×768): инспектор — вторая
+ * колонка 340 px (тулбар остаётся доступен); вкладка «Слои» показывает тот же
+ * список, выбор строки синхронизируется с канвасом, а Esc сначала закрывает
+ * панель, затем снимает выделение. Эталон `scene-layers-tablet-en.png`
+ * обновляется отдельным коммитом.
  */
 const groupKey = `grp:${G5_IDS.group}`;
 const floorKey = `sp:${G5_IDS.floor}`;
@@ -46,6 +47,7 @@ test.describe('панель слоёв сцены (планшет)', () => {
     const panel = page.getByTestId('scene-properties-panel');
     await expect(panel).toBeVisible();
     await expect.poll(async () => (await panel.boundingBox())?.width).toBe(340);
+    await expectPanelOpenToolbarUsable(page);
 
     await openEditorTab(page, 'Layers');
     await expect(page.getByTestId('scene-layers-panel')).toBeVisible();

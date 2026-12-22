@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectPanelOpenToolbarUsable,
   openSceneEditorTab,
   openScenesTab,
   sceneCanvasTools,
@@ -13,7 +14,9 @@ import {
 
 /**
  * Планшетный кадр редактора (проект `tablet`, 1024×768): сетка 768…1299 px,
- * где редактор раскладывается в две колонки, а инспектор уходит под канвас.
+ * где инспектор — вторая колонка 340 px. При открытой панели тулбар с
+ * Knife/Label/Token и зумом остаётся целиком доступен, а не уходит под неё;
+ * скрим-подложки нет.
  */
 test.describe('редактор сцен (планшет)', () => {
   test('tablet: список и канвас без инспектора сбоку', async ({
@@ -48,11 +51,44 @@ test.describe('редактор сцен (планшет)', () => {
     const panel = page.getByTestId('scene-properties-panel');
     await expect(panel).toBeVisible();
     await expect.poll(async () => (await panel.boundingBox())?.width).toBe(340);
+    await expectPanelOpenToolbarUsable(page);
+    // Скрим-подложки нет: панель в потоке, а не поверх канваса.
+    await expect(
+      page.getByRole('button', { name: 'Close', exact: true }),
+    ).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await screenshotPage(page, 'scene-editor-tablet-panel-en.png', {
       maskAvatar: false,
       maxDiffPixelRatio: 0.02,
     });
+
+    // Инструменты под открытой панелью действительно работают: Knife/Label/
+    // Token переключают контекст, зум меняет масштаб и возвращается в 100%.
+    for (const [toolId, contextControl] of [
+      ['scene-tool-knife', 'scene-knife-mode-split'],
+      ['scene-tool-label', 'scene-label-size-m'],
+      ['scene-tool-token', 'scene-token-kind-pc'],
+    ] as const) {
+      await page.getByTestId(toolId).click();
+      await expect(page.getByTestId(toolId)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(page.getByTestId(contextControl)).toBeVisible();
+      await expectPanelOpenToolbarUsable(page);
+    }
+    await expect(page.getByTestId('scene-zoom-value')).toHaveText('100%');
+    await page.getByTestId('scene-zoom-in').click();
+    await expect(page.getByTestId('scene-zoom-value')).toHaveText('125%');
+    await page.getByTestId('scene-zoom-fit').click();
+    await expect(page.getByTestId('scene-zoom-value')).toHaveText('100%');
+    await page.getByTestId('scene-tool-select').click();
+    await expect(page.getByTestId('scene-tool-select')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expectNoHorizontalOverflow(page);
+
     for (const tab of ['Scene', 'Turns', 'Properties']) {
       await panel.getByRole('tab', { name: tab }).click();
       await expect

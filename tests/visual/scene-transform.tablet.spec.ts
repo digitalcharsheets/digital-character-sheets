@@ -7,6 +7,7 @@ import {
   TRANSFORM_RESULT_MATRICES,
 } from '../support/scene-transform';
 import { blockingViolations } from './axe';
+import { expectPanelOpenToolbarUsable } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -36,10 +37,11 @@ import {
 
 /**
  * Планшетный кадр аффинной трансформации (проект `tablet`, 1024×768):
- * панель свойств 340 px выезжает поверх канваса, полная группа выбрана —
- * мировая рамка, 4 ручки, rotate и поля «Трансформации» не переполняются;
- * числовая команда (Angle 15, Scale X 110) применяется и сохраняется, затем
- * канвас без панели показывает трансформированный мир целиком.
+ * панель свойств — вторая колонка 340 px (тулбар остаётся доступен), полная
+ * группа выбрана — мировая рамка, 4 ручки, rotate и поля «Трансформации» не
+ * переполняются; числовая команда (Angle 15, Scale X 110) применяется и
+ * сохраняется, затем канвас без панели показывает трансформированный мир
+ * целиком.
  */
 test.describe('аффинная трансформация сцены (планшет)', () => {
   test('tablet: панель 340 px, ручки группы и применение «Трансформации»', async ({
@@ -56,10 +58,11 @@ test.describe('аффинная трансформация сцены (план�
     await expectFrameGeometry(page, 'axis-aligned');
     await expectFrameWorldBounds(page, TRANSFORM_GROUP_FRAMES.showcase);
 
-    // Свойства на планшете закрыты до выбора; открываем панель 340 px поверх
-    // канваса. Поля группы нейтральны, «Сбросить» у группы нет.
+    // Свойства на планшете закрыты до выбора; открываем панель 340 px второй
+    // колонкой. Поля группы нейтральны, «Сбросить» у группы нет.
     await expect(page.getByTestId('scene-properties-panel')).toBeHidden();
     await openTransformPanel(page);
+    await expectPanelOpenToolbarUsable(page);
     await expectTransformPanelFits(page);
     await expectTransformFields(page, {
       angle: 0,
