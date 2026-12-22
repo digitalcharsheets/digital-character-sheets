@@ -123,6 +123,7 @@ export function GmRunScreen({ tableId }: { tableId: string }) {
     return (
       <UnavailableState
         testId="gm-run-not-found"
+        layout="shell"
         title={t('tables.notFoundTitle')}
         description={t('tables.notFoundDesc')}
         backHref={tablesPath()}
@@ -135,6 +136,7 @@ export function GmRunScreen({ tableId }: { tableId: string }) {
     return (
       <UnavailableState
         testId="gm-run-forbidden"
+        layout="shell"
         title={t('scenes.runForbiddenTitle')}
         description={t('scenes.runForbiddenDesc')}
         backHref={tablePath(tableId)}
@@ -147,6 +149,7 @@ export function GmRunScreen({ tableId }: { tableId: string }) {
     return (
       <UnavailableState
         testId="gm-run-load-error"
+        layout="shell"
         title={t('common.loadErrorTitle')}
         description={t('tables.loadError')}
         actionLabel={t('common.retry')}
@@ -161,6 +164,7 @@ export function GmRunScreen({ tableId }: { tableId: string }) {
     return (
       <UnavailableState
         testId="gm-run-archived"
+        layout="shell"
         title={t('scenes.runArchivedTitle')}
         description={t('scenes.runArchivedDesc')}
         backHref={tablePath(tableId)}

@@ -30,6 +30,7 @@ export function UnavailableState({
   onAction,
   backHref = '/',
   backLabel,
+  layout = 'sheet',
 }: {
   testId: string;
   title: string;
@@ -39,11 +40,23 @@ export function UnavailableState({
   /** Куда ведёт вторая кнопка; по умолчанию — дашборд. */
   backHref?: string;
   backLabel?: string;
+  /**
+   * `shell` — экран ядра: шапка, карточка и подвал в одной колонке
+   * `--shell-max` (1152), как остальные страницы ядра и столов.
+   * `sheet` — лист персонажа/share: их широкая рамка `--content-max` остаётся
+   * прежней, чтобы ошибка не «прыгала» относительно листа.
+   */
+  layout?: 'shell' | 'sheet';
 }) {
   const { t } = useTranslation();
+  const shell = layout === 'shell';
 
   return (
-    <AppFrame width="full" variant="plain" header={{}}>
+    <AppFrame
+      width={shell ? 'standard' : 'full'}
+      variant={shell ? 'compact' : 'plain'}
+      header={{}}
+    >
       <div className="flex flex-1 items-center justify-center">
         <Card className="w-full max-w-md" data-testid={testId}>
           <CardHeader>

@@ -786,6 +786,47 @@ test.describe('экран ведения', () => {
       await expect(
         forbidden.getByRole('link', { name: 'Back to table' }),
       ).toHaveAttribute('href', `/tables/${partyId}`);
+      // Шапка, карточка и подвал — на одной shell-сетке 1152: шапка и подвал
+      // начинаются на одной вертикали, карточка центрирована в ней.
+      const shellGrid = await page.evaluate(() => {
+        const box = (element: Element | null) => {
+          if (!element) return null;
+          const rect = element.getBoundingClientRect();
+          return {
+            left: rect.left,
+            width: rect.width,
+            center: rect.left + rect.width / 2,
+          };
+        };
+        return {
+          header: box(
+            document.querySelector('[data-testid="app-header"] .header-inner'),
+          ),
+          footer: box(
+            document.querySelector('[data-testid="site-footer"] > div'),
+          ),
+          card: box(document.querySelector('[data-testid="gm-run-forbidden"]')),
+        };
+      });
+      expect(shellGrid.header, 'шапка на месте').not.toBeNull();
+      expect(shellGrid.footer, 'подвал на месте').not.toBeNull();
+      expect(shellGrid.card, 'карточка отказа на месте').not.toBeNull();
+      expect(
+        Math.abs(shellGrid.header!.left - shellGrid.footer!.left),
+        'шапка и подвал начинаются на одной вертикали',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(shellGrid.header!.width - shellGrid.footer!.width),
+        'шапка и подвал одной ширины',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(shellGrid.header!.center - shellGrid.card!.center),
+        'карточка центрирована в shell',
+      ).toBeLessThanOrEqual(1);
+      expect(
+        shellGrid.header!.width,
+        'шапка ограничена shell, а не всей шириной окна',
+      ).toBeLessThanOrEqual(1152 + 1);
       await expectNoRawI18nKeys(page, 'отказ ведения (en)');
       await expectNoHorizontalOverflow(page);
       expect(

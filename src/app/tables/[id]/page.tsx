@@ -84,6 +84,7 @@ export default function TablePage() {
     return (
       <UnavailableState
         testId="table-not-found"
+        layout="shell"
         title={t('tables.notFoundTitle')}
         description={t('tables.notFoundDesc')}
         backHref={tablesPath()}
@@ -96,6 +97,7 @@ export default function TablePage() {
     return (
       <UnavailableState
         testId="table-load-error"
+        layout="shell"
         title={t('common.loadErrorTitle')}
         description={t('tables.loadError')}
         actionLabel={t('common.retry')}
