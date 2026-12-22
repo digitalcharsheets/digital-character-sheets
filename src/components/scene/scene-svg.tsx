@@ -45,7 +45,12 @@ import {
 } from './scene-flat-labels';
 import { ShapePrimitive } from './scene-svg-shapes';
 import { SceneTextureDefs } from './scene-texture-defs';
-import { TokenGhost, TokenGlyph, tokenRadius } from './scene-token-layer';
+import {
+  TokenGhost,
+  TokenGlyph,
+  tokenObstacleBox,
+  tokenRadius,
+} from './scene-token-layer';
 import {
   SceneTransformOverlay,
   type SceneTransformOverlaySpec,
@@ -341,7 +346,13 @@ function buildFlatLabels({
       },
     );
   }
-  const placements = layoutLabels(requests, { mode: 'flat', frame });
+  // Подписи зон/меток обходят токены (клетку и кольца), но не свои подписи:
+  // «Gallery wall» на paper-сцене наезжала на токен GW и кольцо HP.
+  const placements = layoutLabels(requests, {
+    mode: 'flat',
+    frame,
+    obstacles: orderedTokens.map(tokenObstacleBox),
+  });
   return bases.map((base, index) => ({
     ...base,
     placement: placements[index],

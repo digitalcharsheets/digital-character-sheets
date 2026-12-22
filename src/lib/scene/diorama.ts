@@ -127,7 +127,9 @@ function tokenRadius(size: number): number {
 /**
  * Стендик токена. База и кольца лежат на полу (z=0), карточка приподнята на
  * 0.05 клетки и всегда экранно-вертикальна; подпись — отдельный билборд под
- * базой. Размеры повторяют макет, но считаются от `DIORAMA_CELL_PX`, а не от
+ * базой. Кольцо хода лежит внутри базы, у её обода, а HP — снаружи базы:
+ * раньше turn перекрывал 42 % толщины HP-обода и при HP mid сливался с ним.
+ * Размеры повторяют макет, но считаются от `DIORAMA_CELL_PX`, а не от
  * константы прототипа.
  */
 function dioramaTokenGeometry(token: SceneRenderToken): DioramaTokenGeometry {
@@ -147,7 +149,7 @@ function dioramaTokenGeometry(token: SceneRenderToken): DioramaTokenGeometry {
   return {
     base: ring(baseRadius, DIORAMA_CELL_PX * 0.03),
     hp: ring(baseRadius + DIORAMA_CELL_PX * 0.08, DIORAMA_CELL_PX * 0.12),
-    turn: ring(baseRadius + DIORAMA_CELL_PX * 0.03, DIORAMA_CELL_PX * 0.08),
+    turn: ring(baseRadius - DIORAMA_CELL_PX * 0.08, DIORAMA_CELL_PX * 0.06),
     card: {
       x: center.x - cardWidth / 2,
       y: cardBottom - cardHeight,
@@ -192,6 +194,28 @@ export function dioramaObjects(scene: SceneRenderModel): DioramaObject[] {
     return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
   });
   return objects;
+}
+
+/**
+ * Габарит стендика для обхода подписей зон и меток: карточка плюс внешние
+ * кольца базы и HP (если он показан). Кольцо хода лежит внутри базы и габарит
+ * не расширяет; подпись токена разводится отдельно как обычная подпись
+ * (приоритет 0/1), поэтому её здесь нет.
+ */
+export function dioramaTokenObstacle(object: DioramaTokenObject): LabelBox {
+  const { base, hp, card } = object.geometry;
+  const hasHp = Boolean(object.token.showHp && object.token.presentation.hp);
+  let left = card.x;
+  let right = card.x + card.width;
+  let top = card.y;
+  let bottom = card.y + card.height;
+  for (const ring of hasHp ? [base, hp] : [base]) {
+    left = Math.min(left, ring.cx - ring.rx - ring.strokeWidth / 2);
+    right = Math.max(right, ring.cx + ring.rx + ring.strokeWidth / 2);
+    top = Math.min(top, ring.cy - ring.ry - ring.strokeWidth / 2);
+    bottom = Math.max(bottom, ring.cy + ring.ry + ring.strokeWidth / 2);
+  }
+  return { left, right, top, bottom };
 }
 
 interface Bounds {
@@ -686,9 +710,16 @@ export function dioramaLabelLayout(
     // с тем, как строка реально стоит относительно якоря.
     baseline: source.base.kind === 'token' ? 'alphabetic' : 'middle',
   }));
+  // Подписи зон/меток и стен обходят стендики (карточку и кольца), чтобы
+  // подпись не ложилась на токен; свои подписи токенов идут первыми и
+  // препятствия игнорируют.
+  const obstacles = objects.flatMap((object) =>
+    object.kind === 'token' ? [dioramaTokenObstacle(object)] : [],
+  );
   const placements = layoutLabels(requests, {
     mode: 'diorama',
     frame: options.frame ?? null,
+    obstacles,
   });
   return sources.map((source, index) => {
     const placement = placements[index];

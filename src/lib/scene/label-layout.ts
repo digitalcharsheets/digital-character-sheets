@@ -1,6 +1,15 @@
 import { OCCLUSION } from './occlusion';
 import { SCENE_CELL_PX } from './palette';
 import { estimateLabelWidth } from './render-model';
+import {
+  labelBoxAt as boxAt,
+  labelBoxInFrame as boxInFrame,
+  clearanceShift,
+  labelBoxesCollide,
+  labelHitsObstacle,
+} from './token-obstacles';
+
+export { labelBoxesCollide, labelBoxesOverlap } from './token-obstacles';
 
 /**
  * ─── LANDMARK: SCENE LABEL LAYOUT ─────────────────────────────────────────
@@ -148,6 +157,12 @@ export interface LabelPlacement {
 export interface LabelLayoutOptions {
   readonly mode: LabelLayoutMode;
   readonly frame?: LabelFrame | null;
+  /**
+   * Габариты токенов (клетка/карточка + кольца), которые обходят подписи зон
+   * и меток. Подписи самих токенов (kind `token`) их игнорируют: они
+   * привязаны к своему токену и раскладываются первыми (приоритет 0/1).
+   */
+  readonly obstacles?: readonly LabelBox[];
   /** Включить 2D-разводку после вертикальной (по умолчанию да). */
   readonly twoDimensional?: boolean;
   /** Лимит 2D-шагов; по умолчанию `LABEL_SEARCH_2D_STEPS`. */
@@ -169,7 +184,6 @@ export interface WrappedLabelText {
   readonly width: number;
 }
 
-const FRAME_EPSILON = 0.01;
 const MAX_LINES_FALLBACK = 2;
 
 function measure(
@@ -509,52 +523,6 @@ function prepareLabel(
   };
 }
 
-function boxAt(prepared: PreparedLabel, x: number, y: number): LabelBox {
-  return {
-    left: x - prepared.width / 2,
-    right: x + prepared.width / 2,
-    top: y - prepared.top,
-    bottom: y + prepared.bottom,
-  };
-}
-
-function boxInFrame(box: LabelBox, frame: LabelFrame | null): boolean {
-  if (!frame) return true;
-  if (
-    !Number.isFinite(frame.minX) ||
-    !Number.isFinite(frame.minY) ||
-    !Number.isFinite(frame.maxX) ||
-    !Number.isFinite(frame.maxY)
-  ) {
-    return true;
-  }
-  return (
-    box.left >= frame.minX - FRAME_EPSILON &&
-    box.right <= frame.maxX + FRAME_EPSILON &&
-    box.top >= frame.minY - FRAME_EPSILON &&
-    box.bottom <= frame.maxY + FRAME_EPSILON
-  );
-}
-
-/** Пересечение рамок подписей с зазором `gap` (по умолчанию 4 px). */
-export function labelBoxesCollide(
-  first: LabelBox,
-  second: LabelBox,
-  gap: number = OCCLUSION.labelGap,
-): boolean {
-  return (
-    first.left < second.right + gap &&
-    second.left < first.right + gap &&
-    first.top < second.bottom &&
-    second.top < first.bottom
-  );
-}
-
-/** Пересечение рамок без зазора (для проверки «наложений нет» в тестах). */
-export function labelBoxesOverlap(first: LabelBox, second: LabelBox): boolean {
-  return labelBoxesCollide(first, second, 0);
-}
-
 /** Выноска от якоря к ближайшей точке рамки сдвинутой подписи (зазор 1 px). */
 function leaderFor(
   anchor: { x: number; y: number },
@@ -622,6 +590,7 @@ export function layoutLabels(
 ): LabelPlacement[] {
   const frame = options.frame ?? null;
   const gap = OCCLUSION.labelGap;
+  const obstacles = options.obstacles ?? [];
   const twoDimensional = options.twoDimensional !== false;
   const search2d = Math.max(
     1,
@@ -692,10 +661,19 @@ export function layoutLabels(
       : OCCLUSION.labelSearchSteps;
     let chosen: { x: number; y: number; moved: boolean; box: LabelBox } | null =
       null;
+    const avoidObstacles = request.kind !== 'token' && obstacles.length > 0;
     const tryPlace = (x: number, y: number, moved: boolean): boolean => {
       const box = boxAt(item, x, y);
       if (!boxInFrame(box, frame)) return false;
       if (placedBoxes.some((placed) => labelBoxesCollide(placed, box, gap))) {
+        return false;
+      }
+      // Подпись зоны/метки не ложится на токен (клетку/карточку и кольца):
+      // «Gallery wall» на paper-сцене наезжала на токен GW и его кольцо HP.
+      if (
+        avoidObstacles &&
+        obstacles.some((obstacle) => labelHitsObstacle(obstacle, box))
+      ) {
         return false;
       }
       chosen = { x, y, moved, box };
@@ -703,6 +681,27 @@ export function layoutLabels(
     };
     // 1. Базовая позиция.
     if (!tryPlace(anchor.x, anchor.y, false)) {
+      // 1a. Якорь зоны/метки на токене: минимальный сдвиг в первую свободную
+      // сторону (вверх, вниз, вправо, влево), не шагами разводки — иначе
+      // подпись уезжала на строку-две и выноска шла через чужой текст.
+      if (
+        avoidObstacles &&
+        obstacles.some((obstacle) =>
+          labelHitsObstacle(obstacle, boxAt(item, anchor.x, anchor.y)),
+        )
+      ) {
+        const blockers = [...placedBoxes, ...obstacles];
+        for (const direction of ['up', 'down', 'right', 'left'] as const) {
+          const shifted = clearanceShift(
+            item,
+            anchor,
+            blockers,
+            gap,
+            direction,
+          );
+          if (shifted && tryPlace(shifted.x, shifted.y, true)) break;
+        }
+      }
       // 2. Вертикальные сдвиги (прежний порядок: вниз, затем вверх).
       for (let k = 1; k <= maxStepsY && chosen === null; k += 1) {
         if (tryPlace(anchor.x, anchor.y + k * stepY, true)) break;

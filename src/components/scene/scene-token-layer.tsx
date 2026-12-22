@@ -2,6 +2,7 @@ import {
   OCCLUSION,
   SCENE_CELL_PX,
   SCENE_PALETTE,
+  type LabelBox,
   type SceneRenderToken,
 } from '@/lib/scene';
 
@@ -25,6 +26,31 @@ export function tokenRadius(size: number): number {
   if (size >= 3) return CELL * 1.15;
   if (size === 2) return CELL * 0.8;
   return CELL * 0.4;
+}
+
+/**
+ * Габарит токена на плоской карте для обхода подписей зон и меток: квадрат
+ * клетки плюс внешнее кольцо (HP или маркер скрытого токена). Кольцо хода
+ * лежит внутри базы и габарит не расширяет; подпись токена разводится
+ * отдельно как обычная подпись (приоритет 1). Квадрат и круг соосны, поэтому
+ * объединение — квадрат с половиной стороны `max(полклетки, внешний радиус)`.
+ */
+export function tokenObstacleBox(token: SceneRenderToken): LabelBox {
+  const radius = tokenRadius(token.size);
+  const cx = (token.x + token.size / 2) * CELL;
+  const cy = (token.y + token.size / 2) * CELL;
+  let outer = radius + CELL * 0.02;
+  if (token.visible === false) outer = radius + CELL * 0.32;
+  else if (token.showHp && token.presentation.hp) {
+    outer = radius + CELL * 0.19;
+  }
+  const half = Math.max((token.size * CELL) / 2, outer);
+  return {
+    left: cx - half,
+    right: cx + half,
+    top: cy - half,
+    bottom: cy + half,
+  };
 }
 
 export function TokenGlyph({
@@ -54,11 +80,12 @@ export function TokenGlyph({
   const ringRadius = radius + CELL * 0.12;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const hpStrokeWidth = CELL * 0.14;
-  // Кольцо хода живёт между кружком токена и кольцом HP: снаружи его
-  // перекрывал толстый HP-ободок, и подсветка «чей ход» пропадала ровно у
-  // тех токенов, у которых есть здоровье.
-  const turnRingRadius = radius + CELL * 0.06;
-  const turnStrokeWidth = CELL * 0.07;
+  // Кольцо хода — внутри кружка токена, у самого обода: снаружи его
+  // перекрывал толстый HP-ободок (32 % толщины), а при HP mid жёлтый turn
+  // сливался с янтарным HP. Теперь HP снаружи базы, turn внутри — кольца не
+  // пересекаются (зазор 4 px viewBox), и «чей ход» читается на любом фоне.
+  const turnRingRadius = radius - CELL * 0.08;
+  const turnStrokeWidth = CELL * 0.06;
   const baseOpacity = token.opacity ?? 1;
   const opacity = dimmed
     ? round(baseOpacity * OCCLUSION.dimOpacity)
@@ -214,8 +241,9 @@ export function TokenGhost({
   const ringRadius = radius + CELL * 0.12;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const hpStrokeWidth = CELL * 0.14;
-  const turnRingRadius = radius + CELL * 0.06;
-  const turnStrokeWidth = CELL * 0.07;
+  // Геометрия колец повторяет `TokenGlyph`: HP снаружи базы, ход — внутри.
+  const turnRingRadius = radius - CELL * 0.08;
+  const turnStrokeWidth = CELL * 0.06;
   const opacity = round(OCCLUSION.ghostOpacity * (token.opacity ?? 1));
 
   return (

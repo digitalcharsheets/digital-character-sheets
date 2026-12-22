@@ -598,21 +598,35 @@ export async function expectTextureTokenLabelsReadable(
   }
 }
 
+/** Прямоугольники пересекаются больше чем на `tolerance` px (субпиксели — нет). */
+function boxesOverlap(a: Box, b: Box, tolerance = 1): boolean {
+  return (
+    a.x < b.x + b.width - tolerance &&
+    b.x < a.x + a.width - tolerance &&
+    a.y < b.y + b.height - tolerance &&
+    b.y < a.y + a.height - tolerance
+  );
+}
+
 /**
  * Подписи зон и меток на paper-фоне читаемы: у каждой тёмная обводка
- * `tokenLabelHalo` поверх заливки (`paint-order="stroke"`), а рамка не выходит
- * за карту. Без обводки золото на бумаге даёт 1.65–1.95:1; контраст самой
- * пары «заливка/обводка» считает unit-тест `scene-label-contrast`.
+ * `tokenLabelHalo` поверх заливки (`paint-order="stroke"`), рамка не выходит
+ * за карту, а сама подпись не наезжает на токен (UI-14: «Gallery wall» на
+ * токене GW и его кольце HP) и на подпись токена. Без обводки золото на
+ * бумаге даёт 1.65–1.95:1; контраст самой пары «заливка/обводка» считает
+ * unit-тест `scene-label-contrast`.
  */
 export async function expectPaperLabelsReadable(
   page: Page,
   root: Locator,
+  options: { skew?: boolean } = {},
 ): Promise<void> {
   const rootBox = await root.boundingBox();
   expect(rootBox, 'bbox карты').not.toBeNull();
   const labels = root.locator('text[data-label-kind]');
   const count = await labels.count();
   expect(count, 'подписи зон/меток на paper').toBeGreaterThan(0);
+  const placed: Array<{ text: string; box: Box }> = [];
   for (let index = 0; index < count; index += 1) {
     const label = labels.nth(index);
     const text = (await label.getAttribute('aria-label')) ?? `#${index}`;
@@ -646,6 +660,52 @@ export async function expectPaperLabelsReadable(
       box!.y + box!.height,
       `подпись «${text}» не обрезана снизу`,
     ).toBeLessThanOrEqual(rootBox!.y + rootBox!.height + 1);
+    placed.push({ text, box: box! });
+  }
+
+  // UI-14: подписи зон/меток не наезжают на токены (база/карточка/кольца) и
+  // их подписи. Габарит токена — bbox его группы (`[data-token-id]`: круги,
+  // кольца, карточка, инициалы; подпись токена лежит отдельным слоем).
+  const tokenGroups = root.locator('[data-token-id]');
+  const tokenCount = await tokenGroups.count();
+  expect(tokenCount, 'токены на paper-карте').toBeGreaterThan(0);
+  const tokenBoxes: Array<{ text: string; box: Box }> = [];
+  for (let index = 0; index < tokenCount; index += 1) {
+    const group = tokenGroups.nth(index);
+    const box = await group.boundingBox();
+    expect(box, `bbox токена #${index}`).not.toBeNull();
+    tokenBoxes.push({
+      text: (await group.getAttribute('data-token-label')) ?? `#${index}`,
+      box: box!,
+    });
+  }
+  const tokenLabels = root.locator(
+    '[data-testid="token-label"], [data-testid="diorama-token-label"]',
+  );
+  const tokenLabelCount = await tokenLabels.count();
+  for (let index = 0; index < tokenLabelCount; index += 1) {
+    const el = tokenLabels.nth(index);
+    const box = await el.boundingBox();
+    expect(box, `bbox подписи токена #${index}`).not.toBeNull();
+    tokenBoxes.push({
+      text: (await el.getAttribute('aria-label')) ?? `#${index}`,
+      box: box!,
+    });
+  }
+  // В skew-виде подписи раскладываются до наклона, а boundingBox() меряет уже
+  // наклонённые AABB: непересекающиеся в раскладке прямоугольники после
+  // сдвига дают пересечение AABB на десятки пикселей. Раскладку (UI-14)
+  // проверяют flat- и diorama-кадры; в skew остаются читаемость (halo) и
+  // рамка карты, а наклон — отдельные skew-проверки в спеке.
+  if (!options.skew) {
+    for (const label of placed) {
+      for (const token of tokenBoxes) {
+        expect(
+          boxesOverlap(label.box, token.box),
+          `UI-14: подпись «${label.text}» не наезжает на «${token.text}» (${JSON.stringify(label.box)} × ${JSON.stringify(token.box)})`,
+        ).toBe(false);
+      }
+    }
   }
 }
 
@@ -801,7 +861,7 @@ export async function expectDisplayTextureScene(
   await expect(screen).toContainText(
     `Turn: ${TEXTURE_EXPECTED.turnTokenLabel}`,
   );
-  await expectPaperLabelsReadable(page, root);
+  await expectPaperLabelsReadable(page, root, { skew: view === 'skew' });
   return root;
 }
 

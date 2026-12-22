@@ -36,6 +36,10 @@ import { STRESS_RECORD } from '@tests/support/scene-lod-stress';
  * не изменились. Стресс не содержит подписей, поэтому его байты меняет
  * только LOD: −50,6 % узлов, −50,5 % объектов стен, −50,6 % разметки,
  * время рендера −38…−55 % (шумный замер при параллельной нагрузке).
+ *
+ * 2026-12-22 (VISUAL-FIX UI-14): арена, диорама — 357 узлов / 57 888 Б;
+ * +1 узел и +231 Б — лидер-линия сдвинутой от токена подписи «Cursed
+ * ground» (обход подписей токенами). Flat-арена не изменилась (167 узлов).
  */
 
 const ARENA_MODEL: SceneRenderModel = toRenderModelFromRecord(ARENA_RECORD);
@@ -58,7 +62,7 @@ const BASELINE = {
 
 /** Бюджеты «после»: узлы/байты/объекты — детерминированные. */
 const BUDGET = {
-  arenaDioramaNodes: 356,
+  arenaDioramaNodes: 357,
   arenaDioramaBytes: 58_102,
   arenaFlatBytes: 21_800,
   stressDioramaNodes: 40_000,
@@ -164,9 +168,10 @@ describe('LOD budget: арена не хуже базы', () => {
   const diorama = measure(ARENA_MODEL, renderDiorama, 7);
   const flat = measure(ARENA_MODEL, renderFlat, 7);
 
-  it('диорама: те же 356 узлов и 44 стены, разметка не выросла', () => {
+  it('диорама: 357 узлов (+1 лидер UI-14) и 44 стены, разметка не выросла', () => {
     expect(diorama.nodes).toBeLessThanOrEqual(BUDGET.arenaDioramaNodes);
-    expect(diorama.nodes).toBe(BASELINE.arenaDioramaNodes);
+    // +1 лидер-линия: подпись «Cursed ground» сдвинута от токена (UI-14).
+    expect(diorama.nodes).toBe(BASELINE.arenaDioramaNodes + 1);
     expect(diorama.walls).toBe(BASELINE.arenaDioramaWalls);
     expect(diorama.bytes).toBeLessThanOrEqual(BUDGET.arenaDioramaBytes);
     expect(diorama.ms).toBeLessThan(BUDGET.arenaRenderMs);
