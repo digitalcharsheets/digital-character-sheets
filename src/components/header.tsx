@@ -397,6 +397,15 @@ export function Header({
               </DropdownMenu>
             )}
 
+            {/* На телефоне инструменты листа живут в рейле, но «Столы»
+                остаются в шапке: попап сам рендерит компактную иконку со
+                счётчиком (на планшете 768–1023 он по-прежнему скрыт). */}
+            {isSmallScreen && displayCharacter && tablesAction && (
+              <div data-mobile-tables className="flex items-center">
+                {tablesAction}
+              </div>
+            )}
+
             {/* ─── LANDMARK: HEADER_SHEET_ACTIONS ───
             Инструменты листа: «Заметки», «Журнал заданий», видимость заметок
             и единый тумблер правки. Показываются только иконки, подпись —

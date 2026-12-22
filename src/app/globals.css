@@ -400,7 +400,8 @@ body > div:first-child {
      `:has(> [data-header-actions] > *)` смотрит на реально отрисованное
      содержимое слота, а не на объявленный компонент. Логотип в этом режиме
      не сжимается, а группа identity не ужимается ниже содержимого: на
-     320–375 px действия переносятся на вторую строку, а не наезжают. */
+     узких экранах (до ~388 px) действия переносятся на вторую строку, а не
+     наезжают. */
   .app-header.is-character-sheet
     .header-identity:has(> [data-header-actions] > *)
     .header-character-info,
@@ -415,11 +416,34 @@ body > div:first-child {
     min-width: fit-content;
   }
 
-  /* Логотип не сжимается: иначе сузившийся бокс ссылки увёл бы знак под имя. */
+  /* Логотип не сжимается и тогда, когда на телефоне появляется кнопка
+     «Столы» (DH1/DH2): иначе сузившийся бокс ссылки увёл бы знак под имя. */
   .app-header.is-character-sheet
     .header-identity:has(> [data-header-actions] > *)
+    .header-brand,
+  .app-header.is-character-sheet
+    .header-inner:has(> .header-actions > [data-mobile-tables])
     .header-brand {
     flex-shrink: 0;
+  }
+
+  /* С кнопкой «Столы» у identity всегда есть минимум под логотип и имя:
+     на 412–390 DH остаётся в одну строку (132 + 8 + 224 = 364 ≤ 388/366),
+     на 320–375 действия переносятся, а имя не сжимается в полоску. */
+  .app-header.is-character-sheet
+    .header-inner:has(> .header-actions > [data-mobile-tables])
+    .header-identity {
+    min-width: 132px;
+  }
+
+  /* Компактная кнопка «Столы» занимает место в шапке, поэтому зазор между
+     identity и действиями на телефоне сужается: с ним D&D/DH-шапка остаётся
+     в одну строку на 390–412 px. */
+  .app-header.is-character-sheet
+    .header-inner:has(> .header-identity > [data-header-actions] > *),
+  .app-header.is-character-sheet
+    .header-inner:has(> .header-actions > [data-mobile-tables]) {
+    column-gap: 0.5rem;
   }
 }
 

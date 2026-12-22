@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
+import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { CharacterPartiesView } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
 
@@ -43,6 +44,7 @@ export function CharacterTablesPopover({
   characterId: string;
 }) {
   const { t, tUnsafe, tPlural, language } = useTranslation();
+  const { isSmallScreen } = useViewportFlags();
   const [open, setOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const resource = useTableResource<CharacterPartiesView>(
@@ -55,8 +57,10 @@ export function CharacterTablesPopover({
 
   return (
     // До 1024 кнопка скрыта: на планшете 768–1023 она отнимала место у имени
-    // персонажа в шапке. На десктопе — иконка с числом, с 1300 — подпись.
-    <span className="hidden lg:inline-flex">
+    // персонажа в шапке. На телефоне шапка показывает её отдельной иконкой со
+    // счётчиком: имени там нет, а «Столы» — навигация листа. На десктопе —
+    // иконка с числом, с 1300 — подпись.
+    <span className={isSmallScreen ? 'inline-flex' : 'hidden lg:inline-flex'}>
       <Popover
         open={open}
         onOpenChange={(next) => {
@@ -65,23 +69,54 @@ export function CharacterTablesPopover({
         }}
       >
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-border"
-            data-testid="tables-button"
-            aria-label={t('parties.tablesButton', { count })}
-          >
-            <Users aria-hidden className="mr-1.5 h-4 w-4" />
-            {/* Текст только на десктопе: на планшете (768–1299) подпись
-              сжимала имя персонажа до нескольких пикселей в шапке листа. */}
-            <span className="hidden xl:inline">
-              {t('parties.tablesButton', { count })}
-            </span>
-            <span className="xl:hidden">{count}</span>
-          </Button>
+          {isSmallScreen ? (
+            // Телефонная шапка: компактная иконка `icon-header` (32 px) со
+            // счётчиком-бейджем. Подпись не помещается, а бейдж не растягивает
+            // кнопку при двузначном числе.
+            <Button
+              variant="outline"
+              size="icon-header"
+              className="border-border relative"
+              data-testid="tables-button"
+              aria-label={t('parties.tablesButton', { count })}
+            >
+              <Users aria-hidden className="h-4 w-4" />
+              <span
+                aria-hidden
+                data-testid="tables-count"
+                className="bg-primary text-primary-foreground text-10px absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none font-bold"
+              >
+                {count}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-border"
+              data-testid="tables-button"
+              aria-label={t('parties.tablesButton', { count })}
+            >
+              <Users aria-hidden className="mr-1.5 h-4 w-4" />
+              {/* Текст только на десктопе: на планшете (768–1299) подпись
+                сжимала имя персонажа до нескольких пикселей в шапке листа. */}
+              <span className="hidden xl:inline">
+                {t('parties.tablesButton', { count })}
+              </span>
+              <span className="xl:hidden">{count}</span>
+            </Button>
+          )}
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80">
+        {/* На 320 px попап не шире окна с зазором; `--ui-scale-inverse`
+            компенсирует масштаб оболочки, как у диалогов. */}
+        <PopoverContent
+          align="start"
+          collisionPadding={8}
+          className="max-h-[var(--radix-popover-content-available-height)] w-80 overflow-y-auto overscroll-contain"
+          style={{
+            maxWidth: 'calc((100vw - 1rem) * var(--ui-scale-inverse, 1))',
+          }}
+        >
           <div className="space-y-3">
             <div>
               <p className="text-sm font-semibold">

@@ -80,17 +80,20 @@ export function DndHeaderActions({
 
   return (
     <>
+      {/* На телефоне пилюля уплотняется: вместе с кнопкой «Столы» шапка D&D
+          должна оставаться в одну строку на 390–412 px. Кнопки «−/+»
+          сохраняют тач-цель 32 px. */}
       <div
         role="group"
         aria-label={t('common.inspiration')}
-        className="border-primary/20 bg-primary/10 flex shrink-0 items-center gap-2 rounded-full border px-2 py-1 md:ml-2 md:px-3"
+        className="border-primary/20 bg-primary/10 flex shrink-0 items-center gap-1 rounded-full border px-1 py-1 sm:gap-2 sm:px-2 md:ml-2 md:px-3"
       >
         {/* На узком планшете (768..1023) подпись скрывается, чтобы имя
             персонажа не сжималось: смысл «+/-» понятен по иконкам. */}
         <span className="header-field-label text-primary text-10px hidden font-bold tracking-widest uppercase sm:inline">
           {t('common.inspiration')}
         </span>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0 sm:gap-1">
           {/* md:h-6: −/+ вдохновения в шапке; `icon-md` (32 px) на md+ её
               раздувает, а ядрового `icon-md-touch` нет — allowance. */}
           <Button
@@ -102,7 +105,7 @@ export function DndHeaderActions({
           >
             <Minus className="h-3 w-3" />
           </Button>
-          <span className="text-primary min-w-[1rem] text-center text-sm font-black">
+          <span className="text-primary min-w-[0.5rem] text-center text-sm font-black sm:min-w-[1rem]">
             {character.inspiration || '0'}
           </span>
           <Button
