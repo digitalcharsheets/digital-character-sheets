@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Play } from 'lucide-react';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
@@ -27,6 +27,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { DisplayLinkBox } from './display-link-box';
+import { sceneRunPath } from './gm-run-routes';
 import { LocationOverview } from './location-overview';
 import { LocationViewer } from './location-viewer';
 import { SceneConflictDialog } from './scene-conflict-dialog';
@@ -148,7 +149,25 @@ export function SceneEditor({
   // а пресеты масштаба в «Руке» центрируют карту через `zoomTo`.
   // Редактор и просмотрщик читают тот же локальный режим устройства, что ТВ
   // и игрок: отдельной кнопки в редакторе нет, по умолчанию он тактический.
-  const { mode: occlusionMode } = useOcclusionMode();
+  const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
+  const router = useRouter();
+  const [runBusy, setRunBusy] = useState(false);
+  // «Вести игру» из редактора/просмотра: дожидаемся сохранения (как
+  // «Готово»), при ошибке/конфликте остаёмся на месте — навигация не должна
+  // уносить несохранённую сцену в ведение.
+  const openRun = useCallback(async () => {
+    if (readOnly || !scene || runBusy) return;
+    setRunBusy(true);
+    try {
+      if (saveController.dirty || saveController.saving) {
+        const saved = await saveController.saveNow();
+        if (!saved) return;
+      }
+      router.push(sceneRunPath(partyId, scene.id));
+    } finally {
+      setRunBusy(false);
+    }
+  }, [partyId, readOnly, router, runBusy, saveController, scene]);
   const library = useSceneLibrary({
     partyId,
     readOnly,
@@ -345,6 +364,25 @@ export function SceneEditor({
                 data-testid="scene-editor-properties-toggle"
               >
                 {t('scenes.panelProperties')}
+              </Button>
+            ) : null}
+            {!readOnly ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={overLimits || saveController.saving || runBusy}
+                onClick={() => void openRun()}
+                aria-label={t('scenes.runSceneNamed', {
+                  name: scene?.name ?? '',
+                })}
+                title={t('scenes.runSceneNamed', {
+                  name: scene?.name ?? '',
+                })}
+                data-testid="scene-editor-run"
+              >
+                <Play className="h-4 w-4" aria-hidden />
+                <span className="hidden lg:inline">{t('scenes.runScene')}</span>
               </Button>
             ) : null}
             <Button
@@ -703,6 +741,8 @@ export function SceneEditor({
             memberColors={memberColors}
             occlusionMode={occlusionMode}
             onClose={closeViewer}
+            onToggleOcclusion={readOnly ? undefined : toggleOcclusion}
+            onRun={readOnly ? undefined : () => void openRun()}
             onEdit={
               readOnly
                 ? undefined

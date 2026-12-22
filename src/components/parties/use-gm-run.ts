@@ -180,22 +180,61 @@ export function useGmRun({
     }
   }, [applyList, partyId]);
 
-  // Начальная загрузка: показываем активную сцену стола, а если её нет —
+  // Начальная загрузка: показываем сцену из `?scene=` (кнопки «Вести игру»
+  // из просмотра/редактора), иначе активную сцену стола, а если её нет —
   // первую в списке (активной она станет по явному «Показать на экране»).
+  // Найденную сцену мастеру сразу делаем активной; `?scene=` чистим, чтобы
+  // перезагрузка не повторяла активацию. На телефоне (readOnly) сцену
+  // открываем, но активную не переключаем: экран там только для чтения.
   useEffect(() => {
     let cancelled = false;
     const kickoff = window.setTimeout(() => {
       void (async () => {
         const next = await loadList();
         if (cancelled || !next) return;
-        setCurrentSceneId((current) => initialSceneIdOf(next, current));
+        const requested = new URLSearchParams(window.location.search).get(
+          'scene',
+        );
+        const requestedId =
+          requested && next.scenes.some((item) => item.id === requested)
+            ? requested
+            : null;
+        if (requestedId && !readOnly && next.activeSceneId !== requestedId) {
+          try {
+            const state = await setActiveSceneRequest(partyId, requestedId);
+            if (cancelled) return;
+            applyList({
+              ...next,
+              activeSceneId: state.activeSceneId,
+              scenesRev: state.scenesRev,
+            });
+          } catch {
+            // Сцену всё равно открываем: мастер увидит её в ведении, а
+            // активная на ТВ останется прежней до «Показать на экране».
+            toast({
+              variant: 'destructive',
+              title: t('scenes.runActivateError'),
+            });
+          }
+        }
+        if (cancelled) return;
+        setCurrentSceneId(
+          (current) => requestedId ?? initialSceneIdOf(next, current),
+        );
+        if (requested !== null) {
+          window.history.replaceState(
+            null,
+            '',
+            `${window.location.pathname}${window.location.hash}`,
+          );
+        }
       })();
     }, 0);
     return () => {
       cancelled = true;
       window.clearTimeout(kickoff);
     };
-  }, [loadList]);
+  }, [applyList, loadList, partyId, readOnly, t, toast]);
 
   // Ростер — подсказка и источник PC-листов для «Добавить игрока»: без него
   // ведение работает, поэтому ошибка запроса молча оставляет список пустым.

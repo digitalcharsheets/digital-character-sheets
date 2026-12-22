@@ -14,6 +14,15 @@ export function tableRunPath(tableId: string): string {
  * он пришёл в ведение. Это явный адрес, а не smart-back: контракт возврата
  * предсказуем при прямом входе и после перезагрузки.
  */
+/**
+ * Вход в ведение сразу на нужной сцене (кнопки «Вести игру» в просмотре и
+ * редакторе): `?scene=` читает GM-RUN при загрузке, валидирует и чистит
+ * адрес, чтобы F5 не повторял активацию.
+ */
+export function sceneRunPath(tableId: string, sceneId: string): string {
+  return `${tableRunPath(tableId)}?scene=${encodeURIComponent(sceneId)}`;
+}
+
 export function tableScenesPath(tableId: string): string {
   return `${tablePath(tableId)}?tab=scenes`;
 }
