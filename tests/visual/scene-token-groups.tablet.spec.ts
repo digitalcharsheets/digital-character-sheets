@@ -10,6 +10,7 @@ import {
 } from './helpers';
 import {
   clickWorld,
+  expectTokenMenuTriggerClear,
   openTokenGroupEditor,
   seedTokenGroupScenes,
   selectedTokenRings,
@@ -19,8 +20,8 @@ import {
  * ─── LANDMARK: SCENE TOKEN GROUPS TABLET ──────────────────────────────────
  * Планшетный кадр групп токенов (G2): редактор 1024×768, клик по участнику
  * выбирает группу, инспектор — вторая колонка 340 px с подсказкой
- * «Group (2)» и действиями группировки (тулбар остаётся доступен);
- * горизонтального overflow нет.
+ * «Group (2)» и действиями группировки (тулбар остаётся доступен); кнопка
+ * «⋯» не перекрывает соседний токен; горизонтального overflow нет.
  */
 
 test.describe('группы токенов (G2, планшет)', () => {
@@ -53,6 +54,8 @@ test.describe('группы токенов (G2, планшет)', () => {
     ).toEqual([]);
     await expectNoRawI18nKeys(page, 'группа токенов (tablet, en)');
     await expectNoHorizontalOverflow(page);
+    // Кнопка «⋯» (40×40 на планшете) не перекрывает соседний токен Raker.
+    await expectTokenMenuTriggerClear(page);
     await screenshotPage(page, 'scene-token-groups-tablet-en.png', {
       maskAvatar: false,
       maxDiffPixelRatio: 0.02,

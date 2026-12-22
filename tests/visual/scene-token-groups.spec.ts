@@ -15,6 +15,7 @@ import {
 import {
   clickWorld,
   dragWorld,
+  expectTokenMenuTriggerClear,
   openTokenGroupEditor,
   readTokenGroupScene,
   saveSceneEditor,
@@ -64,6 +65,7 @@ test.describe('группы токенов (G2)', () => {
       ).toEqual([]);
       await expectNoRawI18nKeys(page, 'группа токенов (en)');
       await expectNoHorizontalOverflow(page);
+      await expectTokenMenuTriggerClear(page);
       await screenshotPage(page, 'scene-token-groups-selected-desktop-en.png', {
         maskAvatar: false,
       });
@@ -82,6 +84,7 @@ test.describe('группы токенов (G2)', () => {
       await expect(toolbar.getByTestId('scene-token-group-hint')).toHaveText(
         'Group (2)',
       );
+      await expectTokenMenuTriggerClear(page);
       await screenshotPage(page, 'scene-token-groups-single-desktop-en.png', {
         maskAvatar: false,
       });
@@ -143,6 +146,7 @@ test.describe('группы токенов (G2)', () => {
         await blockingViolations(page),
         'смешанный выбор: axe serious/critical',
       ).toEqual([]);
+      await expectTokenMenuTriggerClear(page);
       await screenshotPage(page, 'scene-token-groups-mixed-desktop-en.png', {
         maskAvatar: false,
       });

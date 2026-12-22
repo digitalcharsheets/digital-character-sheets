@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -55,6 +56,23 @@ export interface SceneMenuTrigger {
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE_PX = 8;
 
+/** Отступ кнопки «⋯» от краёв канваса (как у прежней позиции). */
+const TRIGGER_EDGE_MARGIN = 44;
+/** Зазор справа от рамки выделения. */
+const TRIGGER_RIGHT_GAP = 6;
+/** Зазор над/под рамкой выделения. */
+const TRIGGER_ABOVE_GAP = 8;
+/**
+ * Запас вокруг токена, который кнопка «⋯» не должна задевать: кольца HP/хода
+ * и подпись под токеном. Без него на планшете (кнопка 40×40 вместо 28×28)
+ * триггер залезал на соседний токен.
+ */
+const TOKEN_GUARD_X = 4;
+const TOKEN_GUARD_TOP = 4;
+const TOKEN_GUARD_BOTTOM = 16;
+/** Размер кнопки до первого замера: `icon-sm` (28×28). */
+const TRIGGER_FALLBACK_SIZE = { width: 28, height: 28 };
+
 export function useSceneContextMenu({
   scene,
   selection,
@@ -66,6 +84,7 @@ export function useSceneContextMenu({
   getPointFromEvent,
   getClientFromCell,
   onLongPress,
+  triggerRef,
 }: {
   scene: SceneRecord;
   selection: SceneSelection;
@@ -80,8 +99,11 @@ export function useSceneContextMenu({
   }) => ScenePoint | null;
   getClientFromCell: (point: ScenePoint) => { left: number; top: number };
   onLongPress: () => void;
+  /** Кнопка «⋯»: по её реальному размеру считается безопасная позиция. */
+  triggerRef?: MutableRefObject<HTMLButtonElement | null>;
 }) {
   const [menu, setMenu] = useState<SceneMenuState | null>(null);
+  const [triggerSize, setTriggerSize] = useState(TRIGGER_FALLBACK_SIZE);
   const longPressRef = useRef<{
     timer: number;
     startX: number;
@@ -185,22 +207,115 @@ export function useSceneContextMenu({
     }
     const bounds = selectionBounds(scene, selection);
     if (!bounds) return null;
-    const anchor = getClientFromCell({
-      x: bounds.x + bounds.w,
-      y: bounds.y,
-    });
     const rect = containerRef.current.getBoundingClientRect();
-    return {
-      left: Math.min(
-        Math.max(8, rect.width - 44),
-        Math.max(8, anchor.left + 6),
-      ),
-      top: Math.min(
-        Math.max(8, rect.height - 44),
-        Math.max(8, anchor.top - 18),
-      ),
+    const topLeft = getClientFromCell({ x: bounds.x, y: bounds.y });
+    const bottomRight = getClientFromCell({
+      x: bounds.x + bounds.w,
+      y: bounds.y + bounds.h,
+    });
+    const selectionBox = {
+      left: Math.min(topLeft.left, bottomRight.left),
+      top: Math.min(topLeft.top, bottomRight.top),
+      right: Math.max(topLeft.left, bottomRight.left),
+      bottom: Math.max(topLeft.top, bottomRight.top),
     };
-  }, [containerRef, getClientFromCell, readOnly, scene, selection, tool]);
+    // Соседние (и собственные) токены с запасом под кольца и подпись: кнопка
+    // «⋯» не должна закрывать их даже на планшете, где оверлей растягивает
+    // её до 40×40.
+    const tokenGuards = scene.tokens.map((token) => {
+      const start = getClientFromCell({ x: token.x, y: token.y });
+      const end = getClientFromCell({
+        x: token.x + token.size,
+        y: token.y + token.size,
+      });
+      return {
+        left: Math.min(start.left, end.left) - TOKEN_GUARD_X,
+        top: Math.min(start.top, end.top) - TOKEN_GUARD_TOP,
+        right: Math.max(start.left, end.left) + TOKEN_GUARD_X,
+        bottom: Math.max(start.top, end.top) + TOKEN_GUARD_BOTTOM,
+      };
+    });
+    const maxLeft = Math.max(8, rect.width - TRIGGER_EDGE_MARGIN);
+    const maxTop = Math.max(8, rect.height - TRIGGER_EDGE_MARGIN);
+    const clamp = (value: number, max: number) =>
+      Math.min(max, Math.max(8, value));
+    // Прежняя позиция справа от рамки идёт первой: если она ничего не
+    // перекрывает (обычный desktop), кадр не меняется. На планшете она
+    // залезает на соседний токен — тогда кнопка уходит над рамкой, слева или
+    // под ней.
+    const candidates = [
+      {
+        left: clamp(selectionBox.right + TRIGGER_RIGHT_GAP, maxLeft),
+        top: clamp(selectionBox.top - 18, maxTop),
+      },
+      {
+        left: clamp(selectionBox.right - triggerSize.width, maxLeft),
+        top: clamp(
+          selectionBox.top - triggerSize.height - TRIGGER_ABOVE_GAP,
+          maxTop,
+        ),
+      },
+      {
+        left: clamp(
+          selectionBox.left - triggerSize.width - TRIGGER_RIGHT_GAP,
+          maxLeft,
+        ),
+        top: clamp(selectionBox.top - 18, maxTop),
+      },
+      {
+        left: clamp(selectionBox.right - triggerSize.width, maxLeft),
+        top: clamp(selectionBox.bottom + TRIGGER_ABOVE_GAP, maxTop),
+      },
+    ];
+    const overlapArea = (candidate: { left: number; top: number }) =>
+      tokenGuards.reduce((area, guard) => {
+        const width =
+          Math.min(candidate.left + triggerSize.width, guard.right) -
+          Math.max(candidate.left, guard.left);
+        const height =
+          Math.min(candidate.top + triggerSize.height, guard.bottom) -
+          Math.max(candidate.top, guard.top);
+        return area + (width > 0 && height > 0 ? width * height : 0);
+      }, 0);
+    const free = candidates.find((candidate) => overlapArea(candidate) === 0);
+    if (free) return free;
+    // Все позиции заняты (плотная сцена) — выбираем с минимальным перекрытием.
+    return candidates.reduce((best, candidate) =>
+      overlapArea(candidate) < overlapArea(best) ? candidate : best,
+    );
+  }, [
+    containerRef,
+    getClientFromCell,
+    readOnly,
+    scene,
+    selection,
+    tool,
+    triggerSize,
+  ]);
+
+  // Размер кнопки зависит от полосы: на планшете оверлей редактора поднимает
+  // её до 40×40. Меряем после монтирования и следим за изменением размера.
+  const hasTrigger = triggerPosition !== null;
+  useLayoutEffect(() => {
+    if (!hasTrigger) return;
+    const node = triggerRef?.current;
+    if (!node) return;
+    const measure = () => {
+      const box = node.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return;
+      setTriggerSize((previous) =>
+        Math.abs(previous.width - box.width) < 0.5 &&
+        Math.abs(previous.height - box.height) < 0.5
+          ? previous
+          : { width: box.width, height: box.height },
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasTrigger, triggerRef]);
 
   useEffect(() => {
     if (readOnly || tool === 'marquee' || tool === 'knife') return;

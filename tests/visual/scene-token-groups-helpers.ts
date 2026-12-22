@@ -111,6 +111,58 @@ export function selectedTokenRings(page: Page) {
   return page.getByTestId('token-selection');
 }
 
+/**
+ * Кнопка «⋯» не перекрывает токены (включая подписи) и лежит внутри канваса.
+ * На планшете оверлей редактора растягивает её до 40×40, и прежняя позиция
+ * справа от рамки залезала на соседний токен; позиция должна учитывать
+ * соседей и край.
+ */
+export async function expectTokenMenuTriggerClear(page: Page): Promise<void> {
+  const trigger = page.getByTestId('scene-context-menu-trigger');
+  await expect(trigger).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const triggerBox = await trigger.boundingBox();
+        const canvasBox = await page.getByTestId('scene-canvas').boundingBox();
+        if (!triggerBox || !canvasBox) return -1;
+        const insideCanvas =
+          triggerBox.x >= canvasBox.x - 1 &&
+          triggerBox.y >= canvasBox.y - 1 &&
+          triggerBox.x + triggerBox.width <=
+            canvasBox.x + canvasBox.width + 1 &&
+          triggerBox.y + triggerBox.height <=
+            canvasBox.y + canvasBox.height + 1;
+        if (!insideCanvas) return -1;
+        // Токены и их подписи: кнопка не должна закрывать ни кружок, ни имя.
+        const tokenBoxes = await page
+          .locator('[data-token-id], [data-testid="token-label"]')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const rect = node.getBoundingClientRect();
+              return {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+              };
+            }),
+          );
+        return tokenBoxes.filter((token) => {
+          const overlapX =
+            Math.min(triggerBox.x + triggerBox.width, token.x + token.width) -
+            Math.max(triggerBox.x, token.x);
+          const overlapY =
+            Math.min(triggerBox.y + triggerBox.height, token.y + token.height) -
+            Math.max(triggerBox.y, token.y);
+          return overlapX > 0 && overlapY > 0;
+        }).length;
+      },
+      { message: '«⋯» не перекрывает токены и лежит внутри канваса' },
+    )
+    .toBe(0);
+}
+
 /** Прочитать сцену через API (после Save). */
 export async function readTokenGroupScene(
   page: Page,
