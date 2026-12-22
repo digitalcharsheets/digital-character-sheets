@@ -92,10 +92,13 @@ export function DocsPanel({
   canEdit,
   variant,
   members = [],
+  isGm = false,
 }: {
   partyId: string;
   canEdit: boolean;
   variant: DocsPanelVariant;
+  /** Роль мастера: аудиторию раздатки видит только он, включая архивный стол. */
+  isGm?: boolean;
   /**
    * Участники стола — варианты аудитории раздатки. У заметок мастера поле
    * аудитории не показывается, поэтому им список не нужен.
@@ -259,11 +262,14 @@ export function DocsPanel({
                 {!isNotes && (
                   <div className="mt-auto pt-2">
                     <Badge variant="secondary">
-                      {doc.visibility === 'all' || doc.visibility === undefined
-                        ? t('parties.visibilityAll')
-                        : t('parties.visibilitySelectedCount', {
-                            count: doc.visibility.length,
-                          })}
+                      {!isGm
+                        ? t('parties.handoutAccess')
+                        : doc.visibility === 'all' ||
+                            doc.visibility === undefined
+                          ? t('parties.visibilityAll')
+                          : t('parties.visibilitySelectedCount', {
+                              count: doc.visibility.length,
+                            })}
                     </Badge>
                   </div>
                 )}

@@ -13,13 +13,20 @@ import type { PartyMemberView } from '@/lib/parties/shared';
 export function NotesSection({
   partyId,
   canEdit,
+  isGm,
 }: {
   partyId: string;
   canEdit: boolean;
+  isGm: boolean;
 }) {
   return (
     <TabsContent value="notes">
-      <DocsPanel partyId={partyId} canEdit={canEdit} variant="notes" />
+      <DocsPanel
+        partyId={partyId}
+        canEdit={canEdit}
+        variant="notes"
+        isGm={isGm}
+      />
     </TabsContent>
   );
 }
@@ -28,10 +35,12 @@ export function HandoutsSection({
   partyId,
   canEdit,
   members,
+  isGm,
 }: {
   partyId: string;
   canEdit: boolean;
   members: PartyMemberView[];
+  isGm: boolean;
 }) {
   return (
     <TabsContent value="handouts">
@@ -40,6 +49,7 @@ export function HandoutsSection({
         canEdit={canEdit}
         variant="shared"
         members={members}
+        isGm={isGm}
       />
     </TabsContent>
   );

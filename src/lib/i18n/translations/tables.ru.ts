@@ -112,6 +112,7 @@ export const ruTables = {
   'parties.docBodyPlaceholder': 'Текст заметки или раздатки',
   'parties.visibility': 'Видимость',
   'parties.visibilityAll': 'Все',
+  'parties.handoutAccess': 'Вам предоставлен доступ',
   'parties.audience': 'Аудитория',
   'parties.audienceAll': 'Все игроки',
   'parties.audienceSelected': 'Выбранные игроки',

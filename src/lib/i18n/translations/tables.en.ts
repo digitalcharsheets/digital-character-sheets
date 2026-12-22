@@ -114,6 +114,7 @@ export const enTables = {
   'parties.docBodyPlaceholder': 'Write the note or handout',
   'parties.visibility': 'Visibility',
   'parties.visibilityAll': 'Everyone',
+  'parties.handoutAccess': 'You have access',
   'parties.audience': 'Audience',
   'parties.audienceAll': 'All players',
   'parties.audienceSelected': 'Selected players',

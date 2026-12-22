@@ -269,12 +269,15 @@ export default function TablePage() {
 
         <RosterSection rosterProps={rosterProps} />
 
-        {isGm && <NotesSection partyId={party.id} canEdit={canEdit} />}
+        {isGm && (
+          <NotesSection partyId={party.id} canEdit={canEdit} isGm={isGm} />
+        )}
 
         <HandoutsSection
           partyId={party.id}
           canEdit={canEdit}
           members={members}
+          isGm={isGm}
         />
 
         <JournalSection

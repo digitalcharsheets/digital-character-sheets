@@ -200,9 +200,15 @@ describe('общие документы', () => {
       }),
       paramsFor(party.id),
     );
-    expect(
-      (await aList.json()).docs.map((doc: { id: string }) => doc.id),
-    ).toEqual([toAllId]);
+    const aBody = (await aList.json()) as {
+      docs: Array<{ id: string; visibility?: unknown }>;
+    };
+    expect(aBody.docs.map((doc) => doc.id)).toEqual([toAllId]);
+    // Игроку аудитория не отдаётся: только разрешённые документы + общий
+    // бейдж на клиенте; поле visibility в allowlist не входит.
+    for (const doc of aBody.docs) {
+      expect(doc).not.toHaveProperty('visibility');
+    }
 
     const bList = await sharedGet(
       req(partyUrl(party.id, '/shared'), 'GET', {
@@ -210,9 +216,29 @@ describe('общие документы', () => {
       }),
       paramsFor(party.id),
     );
-    expect(
-      (await bList.json()).docs.map((doc: { id: string }) => doc.id).sort(),
-    ).toEqual([onlyBId, toAllId].sort());
+    const bBody = (await bList.json()) as {
+      docs: Array<{ id: string; visibility?: unknown }>;
+    };
+    expect(bBody.docs.map((doc) => doc.id).sort()).toEqual(
+      [onlyBId, toAllId].sort(),
+    );
+    for (const doc of bBody.docs) {
+      expect(doc).not.toHaveProperty('visibility');
+    }
+    // Мастер (в том числе архивный — проверяется ролью, а не canEdit) видит
+    // аудиторию каждой раздатки.
+    const gmList = await sharedGet(
+      req(partyUrl(party.id, '/shared'), 'GET', { cookie: gmCookie }),
+      paramsFor(party.id),
+    );
+    const gmDocs = (await gmList.json()).docs as Array<{
+      id: string;
+      visibility?: unknown;
+    }>;
+    expect(gmDocs.find((doc) => doc.id === toAllId)?.visibility).toBe('all');
+    expect(gmDocs.find((doc) => doc.id === onlyBId)?.visibility).toEqual([
+      memberB.id,
+    ]);
 
     const changed = await sharedPut(
       jsonRequest(

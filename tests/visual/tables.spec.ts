@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
 import {
+  expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   firstSystemId,
   getState,
@@ -984,6 +985,52 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await expect(page.getByTestId('tab-notes')).toHaveCount(0);
       await expect(page.getByTestId('latest-session-card')).toBeVisible();
       await expect(page).not.toHaveURL(/tab=notes/);
+    },
+  );
+
+  test(
+    'раздатки: игрок видит общий бейдж без аудитории',
+    { tag: ['@fast'] },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+
+      await openSeededPlayerTable(page, context, parties!.playerId);
+      await page.getByTestId('tab-handouts').click();
+      const cards = page.getByTestId('handout-card');
+      await expect(cards.first()).toBeVisible();
+      const count = await cards.count();
+      expect(count, 'игроку открыты раздатки').toBeGreaterThan(0);
+      for (let index = 0; index < count; index += 1) {
+        // Общий бейдж: аудитория («Все»/«Выбранные (N)») — только у мастера.
+        await expect(cards.nth(index)).toContainText('You have access');
+      }
+      const panel = page.getByTestId('handouts-panel');
+      await expect(panel).not.toContainText('Everyone');
+      await expect(panel).not.toContainText('Selected (');
+
+      // API игрока не отдаёт visibility вовсе (allowlist), а не пустой список.
+      const list = await page.request.get(
+        `/api/parties/${parties!.playerId}/shared`,
+      );
+      expect(list.ok(), 'список раздаток игрока').toBe(true);
+      const body = (await list.json()) as {
+        docs: Array<Record<string, unknown>>;
+      };
+      expect(body.docs.length).toBeGreaterThan(0);
+      for (const doc of body.docs) {
+        expect(doc).not.toHaveProperty('visibility');
+      }
+
+      await expectNoRawI18nKeys(page, 'раздатки игрока (en)');
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'раздатки игрока: axe serious/critical',
+      ).toEqual([]);
+      await screenshotPage(page, 'table-player-handouts-en.png', {
+        maskAvatar: false,
+      });
     },
   );
 });

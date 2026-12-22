@@ -20,6 +20,12 @@ import {
 } from '@/lib/storage/shared';
 
 import { requireGm } from './access';
+import {
+  noteView,
+  sessionView,
+  type StoredNoteDoc,
+  type StoredSessionDoc,
+} from './docs-views';
 import { revMatches, type ExpectedRev } from './if-match';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
@@ -79,31 +85,6 @@ export class PartyDocsError extends Error {
 }
 
 const DOC_TAGS = PARTY_DOC_TAGS;
-interface StoredNoteDoc {
-  id: string;
-  title: string;
-  body: string;
-  kind: 'note' | 'handout';
-  tag?: PartyDocTag;
-  visibility?: 'all' | string[];
-  createdAt: string;
-  updatedAt: string;
-  rev: number;
-}
-
-interface StoredSessionDoc {
-  id: string;
-  title: string;
-  date: string;
-  recap: string;
-  gmNotes?: string;
-  attendance: string[];
-  xp?: number;
-  loot?: string;
-  updatedAt: string;
-  rev: number;
-}
-
 interface DocFile<T> {
   v: 1;
   rev: number;
@@ -491,40 +472,6 @@ async function mutateDocFile<T>(
   });
 }
 
-function noteView(doc: StoredNoteDoc): PartyNoteView {
-  return {
-    id: doc.id,
-    title: doc.title,
-    body: doc.body,
-    kind: doc.kind,
-    ...(doc.tag === undefined ? {} : { tag: doc.tag }),
-    ...(doc.visibility === undefined ? {} : { visibility: doc.visibility }),
-    createdAt: doc.createdAt,
-    updatedAt: doc.updatedAt,
-    rev: doc.rev,
-  };
-}
-
-function sessionView(
-  doc: StoredSessionDoc,
-  includeGmNotes: boolean,
-): PartySessionView {
-  return {
-    id: doc.id,
-    title: doc.title,
-    date: doc.date,
-    recap: doc.recap,
-    ...(includeGmNotes && doc.gmNotes !== undefined
-      ? { gmNotes: doc.gmNotes }
-      : {}),
-    attendance: [...doc.attendance],
-    ...(doc.xp === undefined ? {} : { xp: doc.xp }),
-    ...(doc.loot === undefined ? {} : { loot: doc.loot }),
-    updatedAt: doc.updatedAt,
-    rev: doc.rev,
-  };
-}
-
 export interface DocWriteOptions {
   nowMs?: number;
 }
@@ -541,7 +488,7 @@ export async function listNotes(
     'notes',
     fileConfig('notes'),
   );
-  return file.docs.map(noteView);
+  return file.docs.map((doc) => noteView(doc));
 }
 
 export async function createNote(
@@ -697,15 +644,18 @@ export async function listShared(
     fileConfig('shared'),
   );
   const isGm = member.role === 'gm';
-  return file.docs
-    .filter((doc) => {
-      if (isGm) return true;
-      if (doc.visibility === 'all') return true;
-      return (
-        Array.isArray(doc.visibility) && doc.visibility.includes(member.id)
-      );
-    })
-    .map(noteView);
+  return (
+    file.docs
+      .filter((doc) => {
+        if (isGm) return true;
+        if (doc.visibility === 'all') return true;
+        return (
+          Array.isArray(doc.visibility) && doc.visibility.includes(member.id)
+        );
+      })
+      // Игроку аудитория не нужна и не должна утекать: бейдж у него общий.
+      .map((doc) => noteView(doc, isGm))
+  );
 }
 
 function sharedVisibility(
