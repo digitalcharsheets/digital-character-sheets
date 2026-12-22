@@ -37,6 +37,29 @@ export { tokensAtPoint };
  * выбранный токен, если он в стопке, иначе верхний.
  */
 
+/**
+ * Токены рядом с точкой касания (в клетках): для тача/пера палец больше
+ * токена, поэтому точка чуть мимо кружка всё ещё считается попаданием.
+ * Сортировка — по расстоянию до прямоугольника токена: ближайший сверху.
+ * Точное попадание (`tokensAtPoint`) всегда приоритетнее.
+ */
+function tokensNearPoint(
+  scene: SceneRecord,
+  point: ScenePoint,
+  tolerance: number,
+): SceneToken[] {
+  if (tolerance <= 0) return [];
+  const hits: Array<{ token: SceneToken; dist: number }> = [];
+  for (const token of scene.tokens) {
+    const half = token.size / 2;
+    const dx = Math.max(0, Math.abs(point.x - (token.x + half)) - half);
+    const dy = Math.max(0, Math.abs(point.y - (token.y + half)) - half);
+    const dist = Math.hypot(dx, dy);
+    if (dist <= tolerance) hits.push({ token, dist });
+  }
+  return hits.sort((a, b) => a.dist - b.dist).map((hit) => hit.token);
+}
+
 export interface TokenPressModifiers {
   shiftKey: boolean;
   altKey: boolean;
@@ -79,8 +102,12 @@ export function planTokenPress(
   point: ScenePoint,
   selection: SceneSelection,
   modifiers: TokenPressModifiers,
+  tolerance = 0,
 ): TokenPressPlan | null {
-  const candidates = tokensAtPoint(scene, point);
+  let candidates = tokensAtPoint(scene, point);
+  if (candidates.length === 0 && tolerance > 0) {
+    candidates = tokensNearPoint(scene, point, tolerance);
+  }
   if (candidates.length === 0) return null;
 
   const singleModifier = modifiers.ctrlKey || modifiers.metaKey;
@@ -228,6 +255,7 @@ export interface TokenStackGesture {
     point: ScenePoint,
     snapped: ScenePoint,
     onLongPress?: () => void,
+    tolerance?: number,
   ) => boolean;
   hoverAt: (point: ScenePoint | null) => void;
   clearHover: () => void;
@@ -272,8 +300,9 @@ export function useTokenStackGesture({
       point: ScenePoint,
       snapped: ScenePoint,
       onLongPress?: () => void,
+      tolerance = 0,
     ): boolean => {
-      const plan = planTokenPress(scene, point, selection, event);
+      const plan = planTokenPress(scene, point, selection, event, tolerance);
       if (!plan) return false;
       pendingClickRef.current = plan.clickSelection;
       pressStartRef.current = snapped;

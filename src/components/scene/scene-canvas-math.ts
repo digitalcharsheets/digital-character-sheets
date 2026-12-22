@@ -25,6 +25,27 @@ import {
 /** Поле вокруг сетки: крайние ручки не прилипают к границе контейнера. */
 export const CANVAS_PADDING = 14;
 
+/**
+ * Радиус захвата токена пальцем/пером в CSS-пикселях. Палец шире токена
+ * (на планшете 1×1 — 25–35 px), поэтому без допуска касание рядом с кружком
+ * уходило в панораму карты. Мышь остаётся точной: ей допуск не нужен.
+ */
+export const TOUCH_TOKEN_HIT_PX = 22;
+
+/**
+ * Допуск попадания в токен в клетках сцены для текущего масштаба карты:
+ * CSS-пиксели переводятся через `fit * zoom * SCENE_CELL_PX`.
+ */
+export function tokenHitTolerance(
+  pointerType: string,
+  metrics: CanvasMetrics | null,
+  view: SceneView,
+): number {
+  if (pointerType === 'mouse' || !metrics) return 0;
+  const cellPx = SCENE_CELL_PX * metrics.fit * view.zoom;
+  return cellPx > 0 ? TOUCH_TOKEN_HIT_PX / cellPx : 0;
+}
+
 export interface CanvasMetrics {
   rect: DOMRect;
   fit: number;

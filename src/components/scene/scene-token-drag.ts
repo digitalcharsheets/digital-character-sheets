@@ -143,6 +143,11 @@ export function pressToken({
   }
   const press = tokenPress(scene, selection, token, snapped, pressSelection);
   onSelect(press.selection);
+  if (event.pointerType !== 'mouse') {
+    // Гасим совместимые mouse-события/выделение текста на тач-жесте; захват
+    // указателя и pointermove продолжают работать.
+    event.preventDefault();
+  }
   event.currentTarget.setPointerCapture(event.pointerId);
   setDrag(press.drag);
   setPreviewScene(scene);

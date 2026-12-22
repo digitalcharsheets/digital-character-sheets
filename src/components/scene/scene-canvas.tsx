@@ -22,6 +22,7 @@ import {
   cellPointFromClient,
   clientFromCellPoint,
   portalMarkerPosition,
+  tokenHitTolerance,
   useCanvasMetrics,
   zoomAtClient,
 } from '@/components/scene/scene-canvas-math';
@@ -372,9 +373,19 @@ function SceneEditCanvas({
         }
       }
 
+      // Тач/перо: палец шире токена — допускаем касание рядом с кружком.
+      const tokenTolerance = tokenHitTolerance(
+        event.pointerType,
+        metrics(),
+        view,
+      );
       if (
-        stack.pressAt(event, point, snapped, () =>
-          contextMenu.armLongPress(event, 'selection'),
+        stack.pressAt(
+          event,
+          point,
+          snapped,
+          () => contextMenu.armLongPress(event, 'selection'),
+          tokenTolerance,
         )
       ) {
         return;

@@ -240,3 +240,32 @@ describe('planTokenPress: Alt, Shift и групповая выборка', () =
     expect(plan.click?.id).toBe('tk_back');
   });
 });
+
+describe('тач-допуск: касание рядом с токеном', () => {
+  it('без допуска промахивается, с допуском берёт ближайший токен', () => {
+    // ALONE: квадрат 2×2 в (12,10)–(14,12). Точка (14.5, 11) — в 0.5 клетки.
+    const near = { x: 14.5, y: 11 };
+    expect(planTokenPress(ALONE_SCENE, near, null, PLAIN)).toBeNull();
+    expect(planTokenPress(ALONE_SCENE, near, null, PLAIN, 0)).toBeNull();
+    const plan = planTokenPress(ALONE_SCENE, near, null, PLAIN, 0.75)!;
+    expect(plan.press.id).toBe('tk_alone');
+    expect(plan.pressSelection).toEqual({ kind: 'token', id: 'tk_alone' });
+    // Ровно на границе допуска — ещё попадание, дальше — промах.
+    expect(
+      planTokenPress(ALONE_SCENE, { x: 14.75, y: 11 }, null, PLAIN, 0.75)!.press
+        .id,
+    ).toBe('tk_alone');
+    expect(
+      planTokenPress(ALONE_SCENE, { x: 14.9, y: 11 }, null, PLAIN, 0.75),
+    ).toBeNull();
+    // Точное попадание важнее соседнего: центр ALONE — по-прежнему ALONE.
+    expect(
+      planTokenPress(ALONE_SCENE, { x: 13.5, y: 11.5 }, null, PLAIN, 0.75)!
+        .press.id,
+    ).toBe('tk_alone');
+    // Из стопки ближайший — MID (0.8 клетки; FRONT/BACK — 1.3).
+    expect(
+      planTokenPress(STACK_SCENE, { x: 6.3, y: 4.5 }, null, PLAIN, 1)!.press.id,
+    ).toBe('tk_mid');
+  });
+});

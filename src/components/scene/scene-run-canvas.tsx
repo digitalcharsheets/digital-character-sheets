@@ -12,6 +12,7 @@ import {
   cellPointFromClient,
   clampPan,
   portalMarkerPosition,
+  tokenHitTolerance,
   useCanvasMetrics,
   zoomAtClient,
 } from '@/components/scene/scene-canvas-math';
@@ -113,6 +114,13 @@ export function SceneRunCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<RunDrag | null>(null);
   const [previewScene, setPreviewScene] = useState<SceneRecord | null>(null);
+  // Зеркало preview для pointerup: быстрый тач-жест может завершиться до
+  // того, как React применит последний setState, и тогда терялся бы сдвиг.
+  const previewRef = useRef<SceneRecord | null>(null);
+  const setPreview = useCallback((next: SceneRecord | null) => {
+    previewRef.current = next;
+    setPreviewScene(next);
+  }, []);
   const spacePressed = useSpacePan(!readOnly);
   const { mode: localOcclusionMode } = useOcclusionMode();
   const occlusionMode = explicitOcclusionMode ?? localOcclusionMode;
@@ -123,7 +131,7 @@ export function SceneRunCanvas({
     selection,
     onSelect,
     setDrag,
-    setPreviewScene,
+    setPreviewScene: setPreview,
   });
 
   const metrics = useCallback(
@@ -169,7 +177,8 @@ export function SceneRunCanvas({
     const point = pointFromEvent(event);
     if (!point) return;
     const snapped = clampScenePoint(point, scene.grid);
-    if (stack.pressAt(event, point, snapped)) return;
+    const tolerance = tokenHitTolerance(event.pointerType, metrics(), view);
+    if (stack.pressAt(event, point, snapped, undefined, tolerance)) return;
 
     // Пустое место: снимаем выделение и панорамируем карту тем же жестом.
     // На планшете это основной способ подвинуть поле без средней кнопки.
@@ -212,7 +221,7 @@ export function SceneRunCanvas({
     if (drag.kind === 'token') {
       // Тянем токен за точку захвата, а не за левый верхний угол: иначе
       // токен «прыгает» под курсор при первом же движении.
-      setPreviewScene(
+      setPreview(
         moveToken(drag.preview, drag.tokenId, {
           x: drag.tokenX + (target.x - drag.start.x),
           y: drag.tokenY + (target.y - drag.start.y),
@@ -220,7 +229,7 @@ export function SceneRunCanvas({
       );
       return;
     }
-    setPreviewScene(
+    setPreview(
       translateSelectionInGrid(
         drag.preview,
         drag.selection,
@@ -237,12 +246,12 @@ export function SceneRunCanvas({
       setDrag(null);
       return;
     }
-    const next = previewScene;
+    const next = previewRef.current ?? previewScene;
     const moved = Boolean(
       next && next !== drag.preview && !sameSceneContent(drag.preview, next),
     );
     setDrag(null);
-    setPreviewScene(null);
+    setPreview(null);
     if (moved && next) onChange(next);
     else if (!moved) stack.finish(false);
   };
