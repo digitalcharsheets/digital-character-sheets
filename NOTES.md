@@ -1,34 +1,53 @@
-# 05-UI-14 — подписи зон/меток обходят токены
+# 06-UI-15 — кольцо хода и HP-кольцо не пересекаются
 
 ## Что
-- Раскладка `label-layout` принимает `obstacles` (габариты токенов) и не ставит
-  подписи зон/меток/стен на них; подписи токенов (kind `token`, приоритет 0/1)
-  препятствия игнорируют.
-- Если якорь зоны/метки попал на токен — минимальный сдвиг в первую свободную
-  сторону (вверх → вниз → вправо → влево) с зазором 4, затем прежняя разводка.
-- Допуск наложения 1 ед. viewBox: касание < 1 ед. не двигает подпись и не
-  рисует выноску (иначе «THE GLASS CANYON» на Bridge сдвигалась на 0.25 ед.).
-- Габарит токена: flat — квадрат клетки ∪ HP-кольцо (0.19) ∪ кольцо скрытости
-  (0.32), `tokenObstacleBox` в `scene-token-layer.tsx`; диорама — карточка ∪
-  база ∪ HP-кольцо, `dioramaTokenObstacle` в `diorama.ts`.
-- Геометрия/сдвиг вынесены в `src/lib/scene/token-obstacles.ts`, чтобы
-  `label-layout.ts` остался в бюджете (789 ≤ 800 строк).
+- HP-кольцо не двигали (регрессия закреплена): flat r 20.8 / sw 5.6
+  (полоса [18; 23.6]); diorama rx 29.39 / ry 16.97 / sw 4.8.
+- Кольцо хода перенесено внутрь базы, к ободу: flat r 12.8 / sw 2.4
+  (полоса [11.6; 14]); diorama rx 21.56 / ry 12.45 / sw 2.4.
+  Зазор до HP: flat 4 по X/Y; diorama 4.23 по X, 0.9 по Y (тёмный обод базы +
+  трек HP между кольцами).
+- Призрак (`TokenGhost`/`TokenStandee variant="ghost"`) повторяет геометрию.
+- Цвета: ход `turnRing #f2c94c`, HP-дуга — `hpLow/Mid/High`; при HP mid
+  (Ash scout 7/12) жёлтый внутри базы vs янтарный снаружи + тёмный трек.
+- `diorama-svg.tsx`: общие `data-label-*`/`aria-label` вынесены в
+  `labelDataAttrs` (dedupe-клон :461↔:494); разметка не изменилась.
 
-## Затронутые подписи (probe, old → new, +7)
-- texture flat: `Gallery wall` (400,360) → (400,330) moved.
-- texture diorama: `Boulder` 317→266 moved; `Gallery wall` 363→312 moved;
-  `Central gallery` 260→246 moved (каскад от Boulder).
-- occlusion diorama: `Crates` 355→342 moved (над карточкой Ember hound).
-- arena diorama: `Cursed ground` 335→312 moved.
-- bridge diorama: `West gate` 225→192 moved.
-Flat/skew остальных сцен (arena, occlusion, bridge, camp, hall, corridor, east,
-stroke, walls, transform, G5/TG/export) не изменились; G5 diorama `Hall`
-240→228 (в visual-кадрах G5-диорама не рендерится).
+## Тесты
+- `tests/support/scene-token-rings.ts` — эталонные полосы и
+  `ringSeparationIssues`.
+- `tests/unit/scene/scene-token-rings.test.ts` (13 тестов): flat/diorama,
+  HP low/mid/high, призраки, скрытый+активный, ловит старую пересекающуюся
+  геометрию.
+- `tests/visual/token-rings-helpers.ts` — `expectTurnRingSeparated`
+  (полосы из DOM, цвета, зазор); вызовы в `display.spec.ts` (diorama/flat/skew,
+  Bridge Mira Voss HP high) и `scene-occlusion.spec.ts` (diorama/flat,
+  Ash scout HP mid).
+- `tests/unit/scene/__snapshots__/diorama-svg.test.ts.snap` — изменились
+  только атрибуты turn-ring (rx 26.94→21.56, ry 15.56→12.45, sw 3.2→2.4);
+  подписи/стены/HP идентичны.
+
+## Эталоны к пересъёмке (кадры с turn-кольцом; UI-14-сдвиги отмечены *)
+- `display.spec.ts`: все 8 (TV 6 + tablet + mobile; *West gate в диораме).
+- `scene-occlusion.spec.ts`: все 4 (tactical/cinematic/flat/gm-run; *Crates в
+  tactical/cinematic).
+- `scene-texture.spec.ts`: все 14 (*Gallery wall flat/skew/editor/tablet/mobile
+  + *diorama Boulder/Gallery wall/Central gallery).
+- `scene-arena.spec.ts`: `scene-arena-tv-{diorama,flat,skew}-dark-en` (3);
+  *Cursed ground в diorama; gallery/editor не затронуты (edit-режим без turn).
+- `scene-transform.spec.ts`: `scene-transform-tv-{flat,skew,diorama}-en` +
+  `scene-transform-tv-mobile-en` (4); редакторные/tablet-кадры не затронуты.
+- `gm-run.spec.ts` (+tablet): `gm-run-desktop-en`, `gm-run-token-desktop-en`,
+  `gm-run-add-player-desktop-en`, `gm-run-mobile-en`, `gm-run-tablet-en`,
+  `gm-run-tablet-token-en` (6; Hall, turn-кольцо; плоские подписи не менялись);
+  `scene-editor-portals-desktop-en` и `gm-run-forbidden-desktop-en` не затронуты.
+- `player-scenes.spec.ts`: `player-scenes-viewer-desktop-en` (Bridge viewer,
+  run-режим → turn-кольцо); `player-scenes-desktop-en` не затронут.
 
 ## Проверки
-- `npx vitest run tests/unit/scene/scene-label-token-obstacles.test.ts`
-  (14 тестов), плюс label-layout/scene-label-fixtures/scene-label-dense/
-  scene-svg*/diorama-labels/occlusion-* — зелёные.
-- `node scripts/systems/check.mjs` — 0 проблем; check-test-layout — ок.
-- `tests/visual/texture-helpers.ts`: `expectPaperLabelsReadable` проверяет, что
-  подписи зон/меток не пересекают bbox токенов и подписи токенов.
+- `npx vitest run tests/unit/scene/scene-token-rings.test.ts` (13),
+  `scene-label-token-obstacles` (14), `diorama-svg` (7, снапшот),
+  `scene-label-contrast`, `diorama-curved-wall-joins` — зелёные.
+- `node scripts/systems/check.mjs` ✓, `check-duplicates.mjs` ✓ (114/2095 при
+  пороге 118/2259), `check-test-layout.mjs` ✓, `tsc --noEmit` ✓, eslint ✓,
+  prettier ✓.

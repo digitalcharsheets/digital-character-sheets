@@ -19,6 +19,12 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
+import {
+  boxesOverlap,
+  expectDisplayFooterFits,
+  requireBox,
+} from './layout-helpers';
+import { expectTurnRingSeparated } from './token-rings-helpers';
 
 /**
  * Read-only экран игроков: ТВ 1920×1080 (три темы и RU) и телефон.
@@ -67,29 +73,6 @@ async function expectTokenLabelD18(
     px,
     `${view}: D18 — имя токена не меньше ${TOKEN_LABEL_MIN_PX} px`,
   ).toBeGreaterThanOrEqual(TOKEN_LABEL_MIN_PX);
-}
-
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
-function boxesOverlap(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width - 1 &&
-    b.x < a.x + a.width - 1 &&
-    a.y < b.y + b.height - 1 &&
-    b.y < a.y + a.height - 1
-  );
-}
-
-async function requireBox(locator: Locator, label: string): Promise<Box> {
-  const box = await locator.boundingBox();
-  expect(box, `${label}: элемент имеет геометрию`).not.toBeNull();
-  return box!;
 }
 
 /**
@@ -199,63 +182,6 @@ async function expectLegendBelowMap(page: Page): Promise<void> {
   }
 }
 
-/**
- * UI-13: футер на 412 не вылезает вбок. Раньше правый блок с `shrink-0` и
- * подсказкой на 434 px уходил за правый край скроллера `display-screen`
- * («auto-refres…» обрезано), а `body`/`main` этого не видели. Теперь блок
- * сжимается и переносится, а скроллер экрана не шире окна.
- */
-async function expectFooterFits(page: Page): Promise<void> {
-  const screen = page.getByTestId('display-screen');
-  const footer = screen.locator('footer');
-  await expect(footer).toBeVisible();
-  const footerBox = await requireBox(footer, 'футер');
-  const screenOverflow = await screen.evaluate(
-    (element) => element.scrollWidth - element.clientWidth,
-  );
-  expect(
-    screenOverflow,
-    'UI-13: скроллер экрана не шире окна',
-  ).toBeLessThanOrEqual(1);
-  const footerOverflow = await footer.evaluate(
-    (element) => element.scrollWidth - element.clientWidth,
-  );
-  expect(footerOverflow, 'UI-13: футер не вылезает вбок').toBeLessThanOrEqual(
-    1,
-  );
-
-  for (const [label, element] of [
-    [
-      'автообновление',
-      footer.locator('span').filter({ hasText: /auto-refresh/ }),
-    ],
-    [
-      'подсказка',
-      footer
-        .locator('span')
-        .filter({ hasText: /Only visible tokens are shown/ }),
-    ],
-  ] as const) {
-    await expect(element, `${label} футера видна`).toBeVisible();
-    const box = await requireBox(element, `${label} футера`);
-    expect(
-      box.x,
-      `UI-13: ${label} не уходит влево за отступ`,
-    ).toBeGreaterThanOrEqual(footerBox.x + 24 - 1);
-    expect(
-      box.x + box.width,
-      `UI-13: ${label} не обрезана справа`,
-    ).toBeLessThanOrEqual(footerBox.x + footerBox.width - 24 + 1);
-    const overflow = await element.evaluate(
-      (node) => node.scrollWidth - node.clientWidth,
-    );
-    expect(
-      overflow,
-      `UI-13: ${label} переносится, а не режется`,
-    ).toBeLessThanOrEqual(1);
-  }
-}
-
 test.describe('экран игроков', () => {
   /**
    * Общий вход в ТВ-кадр: две проверки делят один и тот же setup (1920×1080,
@@ -288,7 +214,7 @@ test.describe('экран игроков', () => {
       await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
       await expect(page.getByTestId('display-legend-inline')).toBeHidden();
       // UI-13: на ТВ футер остаётся в одну строку и не вылезает вбок.
-      await expectFooterFits(page);
+      await expectDisplayFooterFits(page);
 
       // На ТВ по умолчанию диорама; плоская карта — fallback по кнопке.
       await expect(page.getByTestId('diorama-svg')).toBeVisible();
@@ -308,9 +234,15 @@ test.describe('экран игроков', () => {
       await expect(page.getByTestId('diorama-token-hp-ring')).toHaveCount(
         BRIDGE_EXPECTED.hpRingCount,
       );
-      // Кольцо активного хода не теряется под HP-ободком: оно внутри него.
+      // Кольцо хода лежит внутри базы, HP — снаружи базы: кольца не
+      // пересекаются (UI-15); ниже — полосы, зазор и цвета.
       const diorama = page.getByTestId('diorama-svg');
       await expect(page.getByTestId('diorama-token-turn-ring')).toHaveCount(1);
+      await expectTurnRingSeparated(page, {
+        view: 'diorama',
+        tokenId: BRIDGE_TOKEN_IDS.pc,
+        tone: 'high',
+      });
       const dioramaMarkup = await diorama.innerHTML();
       expect(dioramaMarkup).not.toContain(BRIDGE_EXPECTED.hiddenTokenLabel);
       // Подписи токенов и зон на месте; скрытого шамана нет и среди них.
@@ -392,6 +324,11 @@ test.describe('экран игроков', () => {
       }
       // D18 для flat: кегль поднят до 0.32 клетки, на экране ≥ 12 px.
       await expectTokenLabelD18(page, 'token-label', 'flat');
+      await expectTurnRingSeparated(page, {
+        view: 'flat',
+        tokenId: BRIDGE_TOKEN_IDS.pc,
+        tone: 'high',
+      });
       await screenshotPage(page, 'display-tv-flat-dark-en.png');
 
       await page.getByTestId('display-view-skew').click();
@@ -417,6 +354,11 @@ test.describe('экран игроков', () => {
       // D18 для skew: подпись наклонена, но кегль букв ≥ 12 px — ширина
       // изометрического кадра компенсирована в рендерере.
       await expectTokenLabelD18(page, 'token-label', 'skew');
+      await expectTurnRingSeparated(page, {
+        view: 'skew',
+        tokenId: BRIDGE_TOKEN_IDS.pc,
+        tone: 'high',
+      });
       await screenshotPage(page, 'display-tv-skew-dark-en.png');
 
       await page.getByTestId('display-view-diorama').click();
@@ -510,7 +452,7 @@ test.describe('экран игроков', () => {
       // карты, остров и подписи токенов открыты.
       await expectSceneTitleFull(page, 'Bridge over the canyon', 'row');
       await expectLegendBelowMap(page);
-      await expectFooterFits(page);
+      await expectDisplayFooterFits(page);
       await expectNoRawI18nKeys(page, 'экран игроков (телефон, en)');
       await expectNoHorizontalOverflow(page);
 

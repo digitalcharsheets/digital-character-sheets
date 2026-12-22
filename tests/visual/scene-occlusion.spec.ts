@@ -14,6 +14,7 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
+import { expectTurnRingSeparated } from './token-rings-helpers';
 
 /**
  * ─── LANDMARK: OCCLUSION VISUAL SCENARIO ──────────────────────────────────
@@ -315,6 +316,13 @@ test.describe('срез видимости и перекрытия', () => {
         'showHp:false без кольца',
       ).toHaveCount(0);
       await expect(page.getByTestId('diorama-token-turn-ring')).toHaveCount(1);
+      // UI-15: у активного «Ash scout» HP 7/12 (mid) — ход внутри базы, HP
+      // снаружи; полосы не пересекаются, зазор и разные цвета (жёлтый/янтарь).
+      await expectTurnRingSeparated(page, {
+        view: 'diorama',
+        tokenId: EXP.turnTokenId,
+        tone: 'mid',
+      });
       const turnToken = diorama.locator(
         `[data-testid="diorama-token"][data-token-id="${EXP.turnTokenId}"]`,
       );
@@ -517,6 +525,11 @@ test.describe('срез видимости и перекрытия', () => {
           `[data-token-id="${EXP.turnTokenId}"] [data-testid="token-turn-ring"]`,
         ),
       ).toHaveCount(1);
+      await expectTurnRingSeparated(page, {
+        view: 'flat',
+        tokenId: EXP.turnTokenId,
+        tone: 'mid',
+      });
 
       // Подписи — в верхнем слое; сдвинутые подписи стопки получили выноски.
       await expect(flat.getByTestId('token-label')).toHaveCount(

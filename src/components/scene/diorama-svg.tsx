@@ -433,6 +433,24 @@ function SceneObject({
   );
 }
 
+/**
+ * Общие `data-label-*` и `aria-label` подписи диорамы: токен и зона/метка
+ * используют один набор хуков для тестов и доступности.
+ */
+function labelDataAttrs(label: ReturnType<typeof dioramaLabelLayout>[number]): {
+  'data-label-moved': 'true' | undefined;
+  'data-label-truncated': 'true' | undefined;
+  'data-label-unplaced': 'true' | undefined;
+  'aria-label': string;
+} {
+  return {
+    'data-label-moved': label.moved ? 'true' : undefined,
+    'data-label-truncated': label.truncated ? 'true' : undefined,
+    'data-label-unplaced': label.unplaced ? 'true' : undefined,
+    'aria-label': label.fullText,
+  };
+}
+
 function SceneLabel({
   label,
   paper,
@@ -459,10 +477,7 @@ function SceneLabel({
       <text
         data-testid="diorama-token-label"
         data-token-label-for={label.tokenId}
-        data-label-moved={label.moved ? 'true' : undefined}
-        data-label-truncated={label.truncated ? 'true' : undefined}
-        data-label-unplaced={label.unplaced ? 'true' : undefined}
-        aria-label={label.fullText}
+        {...labelDataAttrs(label)}
         x={round(label.x)}
         y={round(label.y)}
         fontSize={round(label.fontSize)}
@@ -492,10 +507,7 @@ function SceneLabel({
   return (
     <text
       data-label-kind={label.kind}
-      data-label-moved={label.moved ? 'true' : undefined}
-      data-label-truncated={label.truncated ? 'true' : undefined}
-      data-label-unplaced={label.unplaced ? 'true' : undefined}
-      aria-label={label.fullText}
+      {...labelDataAttrs(label)}
       x={round(label.x)}
       y={round(label.y)}
       fontSize={round(label.fontSize)}
