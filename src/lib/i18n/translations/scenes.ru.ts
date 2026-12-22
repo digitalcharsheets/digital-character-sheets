@@ -605,6 +605,8 @@ export const ruScenes = {
   'scenes.runSelectTokenHint':
     'Выберите токен на карте или в списке, чтобы управлять им.',
   'scenes.runTokensTitle': 'Токены',
+  'scenes.runPanelToggle': 'Панель',
+  'scenes.runStandaloneGroup': 'Одиночные сцены',
   'scenes.runNoTokens': 'На сцене пока нет токенов.',
   'scenes.runTokenPanel': 'Панель токенов',
   'scenes.runScenesList': 'Сцены стола',

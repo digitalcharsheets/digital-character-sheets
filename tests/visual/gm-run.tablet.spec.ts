@@ -14,6 +14,7 @@ import {
   openGmRun,
   portalMarker,
   runSceneList,
+  tokenCircleBox,
 } from './gm-run-helpers';
 import {
   expectNoHorizontalOverflow,
@@ -72,14 +73,31 @@ test.describe('экран ведения (планшет)', () => {
     await expect(
       page.locator('[data-testid="gm-run-scenes"][data-variant="sidebar"]'),
     ).toHaveCount(0);
-    await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
+    // По умолчанию раскрыт только путь текущей сцены: локация с Hall;
+    // одиночная группа главы свёрнута. Её раскрываем — видны все 4 сцены.
+    await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(3);
     await expect(strip.getByTestId('gm-run-scene-group')).toHaveCount(2);
     await expect(
       strip
         .getByTestId('gm-run-scene-item')
         .filter({ hasText: 'Hall of the drowned' }),
     ).toHaveAttribute('data-active', 'true');
+    const standaloneToggle = strip
+      .getByTestId('gm-run-scene-group-toggle')
+      .filter({ hasText: 'Standalone scenes' });
+    await expect(standaloneToggle).toHaveAttribute('aria-expanded', 'false');
+    await standaloneToggle.click();
+    await expect(standaloneToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
+
+    // Панель токенов на планшете по умолчанию свёрнута, чтобы не съедать
+    // карту; кнопка в шапке раскрывает её на 340 px.
     const panel = page.getByTestId('gm-run-token-panel');
+    const panelToggle = page.getByTestId('gm-run-panel-toggle');
+    await expect(panel).toBeHidden();
+    await expect(panelToggle).toHaveAttribute('aria-expanded', 'false');
+    await panelToggle.click();
+    await expect(panelToggle).toHaveAttribute('aria-expanded', 'true');
     await expect(panel).toBeVisible();
     await expect.poll(async () => (await panel.boundingBox())?.width).toBe(340);
     await expect(page.getByTestId('gm-run-save-state')).toHaveAttribute(
@@ -265,5 +283,85 @@ test.describe('экран ведения (планшет)', () => {
       .poll(() => new URL(page.url()).searchParams.get('tab'))
       .toBe('scenes');
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+/**
+ * Тач-жест ведения: палец шире токена, поэтому касание рядом с кружком
+ * (в пределах ~22 CSS px) обязано тянуть токен, а не панорамировать карту.
+ * Проверяем через CDP touch-события — обычный page.mouse даёт pointerType
+ * `mouse`, для которого допуск не применяется.
+ */
+test.describe('экран ведения (планшет, touch)', () => {
+  test.use({ hasTouch: true });
+
+  test('касание рядом с токеном тянет его, а не панорамирует карту', async ({
+    page,
+    context,
+  }) => {
+    const run = getRunParty();
+    test.skip(!run, 'нет посещённого стола ведения (нужен data-dir)');
+    const partyId = run!.id;
+
+    await openGmRun(page, context, partyId);
+    // Предыдущий сценарий мог оставить текущей другую сцену — открываем зал
+    // явно, чтобы токен Drowned guard был на карте.
+    await page
+      .getByTestId('gm-run-scene-item')
+      .filter({ hasText: 'Hall of the drowned' })
+      .click();
+    await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      'Hall of the drowned',
+    );
+    const list = await runSceneList(page, partyId);
+    const hallId = list.scenes.find(
+      (scene) => scene.name === 'Hall of the drowned',
+    )!.id;
+    const before = (await fetchRunScene(page, partyId, hallId)).tokens.find(
+      (token) => token.label === 'Drowned guard',
+    )!;
+
+    const circle = await tokenCircleBox(page, 'Drowned guard');
+    const cellPx = circle.width / 0.8;
+    const centerX = circle.x + circle.width / 2;
+    const centerY = circle.y + circle.height / 2;
+    // Старт в 0.7 клетки от центра: мимо кружка (радиус 0.4), но в допуске
+    // касания; без допуска этот жест начинал бы панораму карты.
+    const startX = centerX + 0.7 * cellPx;
+    const startY = centerY;
+
+    const cdp = await context.newCDPSession(page);
+    const touch = async (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      x?: number,
+      y?: number,
+    ) => {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd' ? [] : [{ x: Math.round(x!), y: Math.round(y!) }],
+      });
+    };
+    await touch('touchStart', startX, startY);
+    await touch('touchMove', startX + 2 * cellPx, startY);
+    await touch('touchMove', startX + 2 * cellPx, startY);
+    await touch('touchEnd');
+
+    await expectSceneState(
+      page,
+      partyId,
+      hallId,
+      (scene) => {
+        const token = scene.tokens.find((t) => t.label === 'Drowned guard');
+        return Boolean(
+          token &&
+          token.x >= before.x + 1.5 &&
+          token.x <= before.x + 2.5 &&
+          Math.abs(token.y - before.y) < 0.01,
+        );
+      },
+      'тач-drag рядом с токеном не сдвинул его на ~2 клетки',
+    );
+    await expectRunSaved(page);
   });
 });

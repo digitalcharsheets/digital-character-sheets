@@ -14,6 +14,7 @@ import {
   expectSceneState,
   fetchRunScene,
   openGmRun,
+  openRunTab,
   portalMarker,
   runSceneList,
   type RunSceneToken,
@@ -94,18 +95,42 @@ test.describe('экран ведения', () => {
         '[data-testid="gm-run-scenes"][data-variant="sidebar"]',
       );
       await expect(sidebar).toBeVisible();
-      await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
       await expect(page.getByTestId('gm-run-scene-group')).toHaveCount(2);
+      // По умолчанию раскрыт только путь текущей сцены: глава и локация с
+      // Hall of the drowned; одиночная группа главы свёрнута.
+      await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(3);
       await expect(
         sidebar
           .getByTestId('gm-run-scene-group')
           .filter({ hasText: 'Flooded crypt' }),
       ).toContainText('Hall of the drowned');
+      const chapterToggle = sidebar
+        .getByTestId('gm-run-scene-chapter-toggle')
+        .filter({ hasText: 'Chapter 1' });
+      await expect(chapterToggle).toHaveAttribute('aria-expanded', 'true');
+      const standaloneToggle = sidebar
+        .getByTestId('gm-run-scene-group-toggle')
+        .filter({ hasText: 'Standalone scenes' });
+      await expect(standaloneToggle).toHaveAttribute('aria-expanded', 'false');
+      // Свёрнутую группу раскрываем — видны все четыре сцены.
+      await standaloneToggle.click();
+      await expect(standaloneToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
       await expect(
         sidebar
           .getByTestId('gm-run-scene-group')
-          .filter({ hasText: 'Chapter 1' }),
+          .filter({ hasText: 'Standalone scenes' }),
       ).toContainText('Camp by the river');
+      // Сворачиваем главу с активной сценой: у свёрнутой группы остаётся
+      // зелёная точка, сцены скрыты.
+      await chapterToggle.click();
+      await expect(chapterToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(
+        chapterToggle.getByTestId('gm-run-scene-active-dot'),
+      ).toHaveCount(1);
+      await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(0);
+      await chapterToggle.click();
+      await expect(page.getByTestId('gm-run-scene-item')).toHaveCount(4);
       const hallItem = sidebar
         .getByTestId('gm-run-scene-item')
         .filter({ hasText: 'Hall of the drowned' });
@@ -130,6 +155,9 @@ test.describe('экран ведения', () => {
         page.getByTestId('gm-run-token-row').filter({ hasText: 'Mira Voss' }),
       ).toContainText('Current turn');
       await expect(page.getByTestId('gm-run-token-editor-hint')).toBeVisible();
+      // Инициатива — отдельная вкладка правой панели.
+      await expect(page.getByTestId('initiative-list')).toHaveCount(0);
+      await openRunTab(page, 'initiative');
       await expect(page.getByTestId('initiative-list')).toBeVisible();
       await expect(page.getByTestId('initiative-row')).toHaveCount(
         HALL_INITIATIVE_SEED.entries.length,
@@ -137,6 +165,7 @@ test.describe('экран ведения', () => {
       await expect(page.locator('#initiative-round')).toHaveValue(
         String(HALL_EXPECTED.round),
       );
+      await openRunTab(page, 'tokens');
       await expect(page.getByTestId('token-turn-ring')).toHaveCount(1);
 
       // Переходы — маркеры поверх карты, не токены и не примитивы.
@@ -318,6 +347,7 @@ test.describe('экран ведения', () => {
       await expectRunSaved(page);
 
       // Инициатива: значение, следующий ход, раунд — всё в сцене.
+      await openRunTab(page, 'initiative');
       const miraRow = page
         .getByTestId('initiative-row')
         .filter({ hasText: 'Mira Voss' });
@@ -344,11 +374,6 @@ test.describe('экран ведения', () => {
           scene.tokens.find((t) => t.label === 'Drowned guard')?.id,
         'следующий ход не сохранился',
       );
-      await expect(
-        page
-          .getByTestId('gm-run-token-row')
-          .filter({ hasText: 'Drowned guard' }),
-      ).toContainText('Current turn');
       await expect(page.getByTestId('token-turn-ring')).toHaveCount(1);
       await page.locator('#initiative-round').fill('3');
       await expectSceneState(
@@ -359,6 +384,12 @@ test.describe('экран ведения', () => {
         'раунд инициативы не сохранился',
       );
       await expectRunSaved(page);
+      await openRunTab(page, 'tokens');
+      await expect(
+        page
+          .getByTestId('gm-run-token-row')
+          .filter({ hasText: 'Drowned guard' }),
+      ).toContainText('Current turn');
 
       // «Добавить игрока»: Мира уже на сцене — выбирается её токен, дубль не
       // создаётся; Каэль добавляется PC-токеном с привязкой к листу.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -47,6 +47,9 @@ import { tokenDotColor } from './gm-run-tokens';
 import { SceneConflictDialog } from './scene-conflict-dialog';
 import { useGmRun } from './use-gm-run';
 import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
+
+/** Запоминаем выбор панели на планшете между заходами в ведение. */
+const RUN_PANEL_STORAGE_KEY = 'dcs-gm-run-panel';
 
 /**
  * ─── LANDMARK: GM RUN SCREEN (/tables/[id]/run) ───────────────────────────
@@ -231,6 +234,34 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   // свой localStorage и остаётся на собственном выборе.
   const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
   const [addOpen, setAddOpen] = useState(false);
+  // Панель токенов на планшете по умолчанию свёрнута: карта важнее. На
+  // десктопе она всегда открыта, на телефоне панели нет вовсе. Выбор на
+  // планшете запоминается, чтобы не сворачивать её каждый раз заново.
+  const [panelOpen, setPanelOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setPanelOpen(
+        window.localStorage.getItem(RUN_PANEL_STORAGE_KEY) === 'open',
+      );
+    } catch {
+      // Хранилище недоступно — остаётся свёрнутая по умолчанию панель.
+    }
+  }, []);
+  const togglePanel = useCallback(() => {
+    setPanelOpen((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(
+          RUN_PANEL_STORAGE_KEY,
+          next ? 'open' : 'closed',
+        );
+      } catch {
+        // Хранилище недоступно — состояние живёт до перезагрузки.
+      }
+      return next;
+    });
+  }, []);
+  const panelVisible = !isTabletScreen || panelOpen;
   const { scene, list } = run;
   const context = sceneContext(list, scene);
   const mapFill = !readOnly;
@@ -354,6 +385,8 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         onTvViewChange={handleTvViewChange}
         occlusionMode={occlusionMode}
         onToggleOcclusion={toggleOcclusion}
+        panelOpen={isTabletScreen ? panelOpen : undefined}
+        onTogglePanel={isTabletScreen && !readOnly ? togglePanel : undefined}
       />
 
       {body ? (
@@ -581,6 +614,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                 onSceneChange={run.mutate}
                 onShowActive={() => void run.activateCurrent()}
                 onAddPlayer={() => setAddOpen(true)}
+                panelOpen={panelVisible}
               />
             ) : null}
           </div>

@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Monitor,
+  PanelRight,
   Pencil,
   Redo2,
   Undo2,
@@ -58,6 +59,8 @@ export function GmRunHeader({
   onTvViewChange,
   occlusionMode,
   onToggleOcclusion,
+  panelOpen,
+  onTogglePanel,
 }: {
   partyId: string;
   scene: SceneRecord | null;
@@ -80,6 +83,9 @@ export function GmRunHeader({
   /** Локальный режим перекрытий этого устройства (ТВ его не трогает). */
   occlusionMode: OcclusionMode;
   onToggleOcclusion: () => void;
+  /** Панель токенов на планшете: состояние и переключатель (на десктопе нет). */
+  panelOpen?: boolean;
+  onTogglePanel?: () => void;
 }) {
   const { t } = useTranslation();
   const showSaveState = Boolean(scene) && !readOnly;
@@ -262,6 +268,26 @@ export function GmRunHeader({
               </span>
             </Button>
           </div>
+        ) : null}
+
+        {onTogglePanel ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onTogglePanel}
+            aria-expanded={panelOpen ?? false}
+            aria-controls="gm-run-token-panel"
+            aria-label={t('scenes.runPanelToggle')}
+            title={t('scenes.runPanelToggle')}
+            data-testid="gm-run-panel-toggle"
+            className="shrink-0"
+          >
+            <PanelRight aria-hidden />
+            <span className="hidden xl:inline">
+              {t('scenes.runPanelToggle')}
+            </span>
+          </Button>
         ) : null}
 
         {scene && !readOnly ? (

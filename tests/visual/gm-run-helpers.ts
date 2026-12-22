@@ -187,6 +187,27 @@ export function portalMarker(page: Page, label: string) {
     .first();
 }
 
+/** Открыть правую панель ведения, если она свёрнута (планшет). */
+export async function openRunPanel(page: Page): Promise<void> {
+  const panel = page.getByTestId('gm-run-token-panel');
+  if (await panel.isVisible()) return;
+  await page.getByTestId('gm-run-panel-toggle').click();
+  await expect(panel).toBeVisible();
+}
+
+/** Перейти на вкладку правой панели ведения: «Токены» или «Инициатива». */
+export async function openRunTab(
+  page: Page,
+  tab: 'tokens' | 'initiative',
+): Promise<void> {
+  await openRunPanel(page);
+  await page.getByTestId(`gm-run-panel-tab-${tab}`).click();
+  await expect(page.getByTestId(`gm-run-panel-tab-${tab}`)).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+}
+
 /** Дождаться состояния «Сохранено» в шапке (только не телефон). */
 export async function expectRunSaved(page: Page): Promise<void> {
   await expect(page.getByTestId('gm-run-save-state')).toHaveAttribute(

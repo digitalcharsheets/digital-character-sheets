@@ -606,6 +606,8 @@ export const enScenes = {
   'scenes.runSelectTokenHint':
     'Pick a token on the map or in the list to manage it.',
   'scenes.runTokensTitle': 'Tokens',
+  'scenes.runPanelToggle': 'Panel',
+  'scenes.runStandaloneGroup': 'Standalone scenes',
   'scenes.runNoTokens': 'No tokens on this scene yet.',
   'scenes.runTokenPanel': 'Token panel',
   'scenes.runScenesList': 'Scenes of the table',
