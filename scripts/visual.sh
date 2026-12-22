@@ -63,6 +63,7 @@ BASE_URL=""
 PORT=""
 KEEP=0
 LIST=0
+INSECURE_COOKIES=0
 PLAY_ARGS=()
 
 source "$APP_DIR/scripts/lib/common.sh"
@@ -81,6 +82,9 @@ ${C_BOLD}Флаги:${C_RESET}
   --base-url URL         гонять против уже запущенного сервера
   -p, --port PORT        порт временного сервера (по умолчанию свободный)
   --keep                 не удалять временный каталог и лог сервера
+  --insecure-cookies     тестовый сервер с DCS_COOKIE_INSECURE=1: WebKit
+                         по HTTP не отправляет Secure-cookie; Chromium и
+                         Firefox её отправляют, для них флаг не нужен
   -h, --help             эта справка
 
 ${C_BOLD}Проброс в Playwright:${C_RESET}
@@ -89,8 +93,12 @@ ${C_BOLD}Проброс в Playwright:${C_RESET}
   --grep-invert PATTERN  наоборот: исключить подходящие
   --project=NAME         проект: desktop, mobile, tablet, desktop-games,
                          mobile-games или tablet-games; флаг можно повторять.
-                         Пишите именно `--project=NAME`: Playwright считает
-                         `--project` variadic и съест следующий путь к спеке.
+                         desktop-webkit и desktop-firefox живут в
+                         playwright.engines.config.ts и запускаются через
+                         \`npm run test:webkit\`, \`test:firefox\` или
+                         \`test:engines\`.
+                         Пишите именно \`--project=NAME\`: Playwright считает
+                         \`--project\` variadic и съест следующий путь к спеке.
   --last-failed          только тесты, упавшие в прошлый раз
                          (если падений не было — Playwright пишет
                          "No tests found" и возвращает код 1;
@@ -114,6 +122,9 @@ ${C_BOLD}Примеры:${C_RESET}
   npm run test:visual -- --skip-build
   npm run test:visual -- --update-snapshots
   npm run test:visual -- --grep "mobile"
+  npm run test:webkit
+  npm run test:firefox
+  npm run test:engines
   bash scripts/visual.sh --base-url http://127.0.0.1:3001
 
 ${C_BOLD}Где смотреть результат:${C_RESET}
@@ -129,6 +140,7 @@ while [ $# -gt 0 ]; do
     --skip-build) BUILD=0 ;;
     --build)      BUILD=1 ;;
     --keep)       KEEP=1 ;;
+    --insecure-cookies) INSECURE_COOKIES=1 ;;
     --base-url)   shift; BASE_URL="${1:-}"; [ -n "$BASE_URL" ] || die "--base-url требует URL" ;;
     -p|--port)    shift; PORT="${1:-}"; [ -n "$PORT" ] || die "-p требует номер порта" ;;
     --update)     PLAY_ARGS+=("--update-snapshots") ;;
@@ -141,6 +153,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# WebKit на Linux не отправляет Secure-cookie по HTTP. Для его прогона через
+# 127.0.0.1 флаг снимает Secure и __Host-; остальные гейты остаются в
+# production-режиме cookie.
+if [ "$INSECURE_COOKIES" -eq 1 ]; then
+  export DCS_COOKIE_INSECURE=1
+fi
 
 have node || die "Не найден node. Нужен Node.js 22.12+."
 have npm  || die "Не найден npm."

@@ -21,6 +21,7 @@ gate. None of them touch your real `./data` directory.
 | Integration (mail) | Vitest + loopback SMTP | `tests/integration/*.test.ts` (4 files / 10 tests) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
 | Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` (83 host specs, including `scene-resize*`, `scene-knife*`, `scene-door-links*`, `scene-history`, `scene-walls`, `scene-stroke-width`, `scene-transform*`, `scene-texture*`, `scene-vertex-edit*`, `scene-layers*`, `scene-export*`, `scene-templates*` and `scene-token-groups*`), `src/games/<id>/tests/visual/*.visual.spec.ts` (31 plugin specs); baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
+| Engine smoke | Playwright WebKit + Firefox, 2 projects | `tests/visual/basic-pages.spec.ts` via `playwright.engines.config.ts` | no | ~4 min per engine |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -439,6 +440,9 @@ npm run test:visual:prune   # list obsolete PNG baselines
 npm run test:visual:update  # rewrite baselines
 npm run test:visual:report  # open the HTML report
 npm run test:visual:ai      # disabled by default; manual VLM review (see "AI review of screenshots")
+npm run test:webkit         # functional engine smoke: WebKit (desktop)
+npm run test:firefox        # functional engine smoke: Firefox (desktop)
+npm run test:engines        # both engines
 npm run test:dev            # dev-proxy hydration + health/version smoke
 npm run test:lan            # LAN e2e: login, cookies and tables over http://<lan-ip>:<port> (fresh build)
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
@@ -1205,6 +1209,7 @@ The core shell is part of the screenshots, not just of the CSS:
 - The script also checks for JS errors, horizontal overflow and mobile
   navigation.
 - Run `npx playwright install chromium` once if the browser is missing.
+- The engine smoke also needs `npx playwright install webkit firefox`.
 
 Coverage is intentionally tiered instead of a full
 theme × language × mode × viewport cross-product:
@@ -1756,6 +1761,27 @@ These run by hand against a built server and are not part of `npm run verify`:
 - `scripts/kit-smoke.mjs` — L1 kit smoke through the kit's own runtime; it runs
   in the portable-kits CI matrix and locally (see
   [Portable kits CI and kit-smoke](#portable-kits-ci-and-kit-smoke)).
+
+### WebKit and Firefox (engine smoke)
+
+`npm run test:webkit` / `test:firefox` run the functional
+`tests/visual/basic-pages.spec.ts` (desktop, 1440×900) in Playwright WebKit —
+the engine behind Safari — or Firefox/Gecko. `npm run test:engines` runs both
+projects. They take no screenshots and do not enlarge the Chromium PNG matrix:
+[playwright.engines.config.ts](../playwright.engines.config.ts) imports the base
+config and adds separate `desktop-webkit` and `desktop-firefox` projects. The
+runs need `npx playwright install webkit firefox`.
+
+WebKit does not send `Secure` cookies over plain HTTP, so `test:webkit` and
+`test:engines` start the temporary server with `DCS_COOKIE_INSECURE=1`
+(`--insecure-cookies`). `test:firefox` keeps the production cookie flags, as do
+the default Chromium runs; do not use that flag for a production-cookie check.
+
+This is an engine-level smoke, not Safari or Firefox: Playwright builds are not
+stock desktop browsers and provide no macOS/iOS Safari UI, Apple system fonts,
+extensions or device features. It tests layout, JavaScript, storage, focus and
+the authenticated flow, but pixel-level Safari/iOS or stock-Firefox checks still
+need the real browser.
 
 ### Limits
 
