@@ -241,10 +241,11 @@ export async function discoverGameFixtures(
 /**
  * ─── LANDMARK: ADMIN VISUAL FIXTURES ────────────────────────────────────────
  * Для снимков /admin нужен детерминированный список пользователей: в отличие
- * от дашборда, он не изолирован по воркерам. Поэтому global-setup пишет три
- * демо-аккаунта напрямую в data-dir временного сервера:
+ * от дашборда, он не изолирован по воркерам. Поэтому global-setup пишет
+ * четыре демо-аккаунта напрямую в data-dir временного сервера:
  *   • фиксированные даты создания/входа;
- *   • фиксированные роли и блокировки;
+ *   • фиксированные роли, блокировки и состояния почты (все четыре: нет адреса,
+ *     не подтверждён, подтверждён, bounced);
  *   • фиксированные листы персонажей и mtime их файлов.
  *
  * В таблице /admin эти аккаунты отфильтрованы поиском `visual-admin-`, так
@@ -270,6 +271,11 @@ interface AdminDemoUser {
   createdAt: string;
   lastLoginAt: string;
   characters: AdminDemoCharacter[];
+  /** Почтовый контакт: четыре аккаунта покрывают все состояния значка. */
+  contactEmail?: string;
+  contactEmailVerifiedAt?: string;
+  contactEmailStatus?: 'ok' | 'bounced';
+  pendingContactEmail?: string;
 }
 
 const ADMIN_DEMO_USERS: AdminDemoUser[] = [
@@ -292,6 +298,10 @@ const ADMIN_DEMO_USERS: AdminDemoUser[] = [
         updatedAt: '2025-05-02T12:00:00.000Z',
       },
     ],
+    // Подтверждённый адрес.
+    contactEmail: 'alice@example.test',
+    contactEmailVerifiedAt: '2025-04-02T10:00:00.000Z',
+    contactEmailStatus: 'ok',
   },
   {
     username: 'visual-admin-bob',
@@ -307,6 +317,10 @@ const ADMIN_DEMO_USERS: AdminDemoUser[] = [
         updatedAt: '2025-05-03T12:00:00.000Z',
       },
     ],
+    // Адрес подтверждён, но письма на него не доставляются.
+    contactEmail: 'bob@example.test',
+    contactEmailVerifiedAt: '2025-04-11T10:00:00.000Z',
+    contactEmailStatus: 'bounced',
   },
   {
     username: 'visual-admin-carol',
@@ -316,6 +330,18 @@ const ADMIN_DEMO_USERS: AdminDemoUser[] = [
     createdAt: '2025-03-05T12:00:00.000Z',
     lastLoginAt: '2025-04-20T08:15:00.000Z',
     characters: [],
+    // Почты нет вовсе.
+  },
+  {
+    username: 'visual-admin-dave',
+    displayName: 'Dave Delgado',
+    role: 'user',
+    isBlocked: false,
+    createdAt: '2024-12-15T12:00:00.000Z',
+    lastLoginAt: '2025-04-21T16:45:00.000Z',
+    characters: [],
+    // Новый адрес ждёт подтверждения: состояние «не подтверждён».
+    pendingContactEmail: 'dave@example.test',
   },
 ];
 
@@ -743,6 +769,32 @@ async function ensureAdminDemoUser(
   if (spec.isBlocked) next.blockedAt = spec.lastLoginAt;
   else delete next.blockedAt;
   delete next.mustChangePassword;
+  // Почтовые поля переписываем целиком: data-dir может остаться от прежнего
+  // прогона, и старый адрес не должен протекать в новый снимок.
+  for (const field of [
+    'contactEmail',
+    'contactEmailVerifiedAt',
+    'contactEmailStatus',
+    'contactEmailSource',
+    'pendingContactEmail',
+    'pendingContactEmailRequestedAt',
+  ] as const) {
+    delete next[field];
+  }
+  if (spec.contactEmail) {
+    next.contactEmail = spec.contactEmail;
+    next.contactEmailSource = 'manual-add';
+  }
+  if (spec.contactEmailVerifiedAt) {
+    next.contactEmailVerifiedAt = spec.contactEmailVerifiedAt;
+  }
+  if (spec.contactEmailStatus) {
+    next.contactEmailStatus = spec.contactEmailStatus;
+  }
+  if (spec.pendingContactEmail) {
+    next.pendingContactEmail = spec.pendingContactEmail;
+    next.pendingContactEmailRequestedAt = spec.lastLoginAt;
+  }
   fs.writeFileSync(profileFile, JSON.stringify(next, null, 2), 'utf8');
 
   const charactersDir = path.join(dataDir, 'users', uid, 'characters');

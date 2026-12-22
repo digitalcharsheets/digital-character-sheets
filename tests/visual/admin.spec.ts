@@ -16,8 +16,9 @@ import { readAdminState } from './state';
  * листов, блокировки и удаления.
  *
  * Детерминизм:
- *   • global-setup сеет три демо-аккаунта `visual-admin-*` с фиксированными
- *     датами, ролями, блокировками и листами (см. tests/visual/global-setup.ts);
+ *   • global-setup сеет четыре демо-аккаунта `visual-admin-*` с фиксированными
+ *     датами, ролями, блокировками, листами и состояниями почты (см.
+ *     tests/visual/global-setup.ts);
  *   • поиск `visual-admin-` в таблице скрывает canonical/воркерские аккаунты,
  *     поэтому число воркеров на снимок не влияет;
  *   • числа в карточках статистики глобальные (зависят от числа аккаунтов),
@@ -43,7 +44,7 @@ async function openAdminUsers(
 
   await expect(page.getByTestId('admin-search')).toBeVisible();
   await page.getByTestId('admin-search').fill('visual-admin-');
-  await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+  await expect(page.getByTestId('admin-user-row')).toHaveCount(4);
 }
 
 function rowByUsername(page: Page, username: string) {
@@ -190,6 +191,7 @@ test.describe('admin', () => {
       'visual-admin-alice',
       'visual-admin-bob',
       'visual-admin-carol',
+      'visual-admin-dave',
     ]) {
       const row = rowByUsername(page, username);
       await expect(
@@ -200,6 +202,47 @@ test.describe('admin', () => {
       ).toBeVisible();
       await expect(row.getByRole('button', { name: /^Delete:/ })).toBeVisible();
     }
+
+    // Значок почты в колонке User: четыре состояния, у каждого своя форма
+    // иконки и доступное описание с адресом — состояние не передаётся одним
+    // цветом. Bounced дополнительно помечен мягким danger-токеном.
+    const emailCases = [
+      [
+        'visual-admin-alice',
+        'verified',
+        /lucide-mail-check/,
+        /^Email verified: alice@example\.test$/,
+      ],
+      [
+        'visual-admin-bob',
+        'bounced',
+        /lucide-mail-warning/,
+        /^Email delivery failed: bob@example\.test$/,
+      ],
+      ['visual-admin-carol', 'none', /lucide-mail-x/, /^No email address$/],
+      [
+        'visual-admin-dave',
+        'unverified',
+        /lucide-mail-question/,
+        /^New email awaiting confirmation: dave@example\.test$/,
+      ],
+    ] as const;
+    for (const [username, state, icon, label] of emailCases) {
+      const status = rowByUsername(page, username).getByTestId(
+        'admin-user-email-status',
+      );
+      await expect(status).toBeVisible();
+      await expect(status).toHaveAttribute('data-email-state', state);
+      await expect(status).toHaveAccessibleName(label);
+      await expect(status).toHaveAttribute('title', label);
+      await expect(status.locator('svg')).toHaveClass(icon);
+    }
+    await expect(
+      rowByUsername(page, 'visual-admin-bob').getByTestId(
+        'admin-user-email-status',
+      ),
+    ).toHaveClass(/text-destructive-soft-foreground/);
+
     // Даты — второстепенные колонки: только на широком десктопе (xl).
     if (isMobile()) {
       await expect(
@@ -236,7 +279,23 @@ test.describe('admin', () => {
     await expect(
       page.getByRole('columnheader', { name: 'Пользователь' }),
     ).toBeVisible();
-    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await expect(page.getByTestId('admin-user-row')).toHaveCount(4);
+
+    // Подписи статуса почты локализованы и называют адрес.
+    const ruEmailCases = [
+      ['visual-admin-alice', 'Почта подтверждена — alice@example.test'],
+      ['visual-admin-bob', 'Письма не доставляются — bob@example.test'],
+      ['visual-admin-carol', 'Почты нет'],
+      [
+        'visual-admin-dave',
+        'Новая почта ждёт подтверждения: dave@example.test',
+      ],
+    ] as const;
+    for (const [username, label] of ruEmailCases) {
+      await expect(
+        rowByUsername(page, username).getByTestId('admin-user-email-status'),
+      ).toHaveAccessibleName(label);
+    }
 
     await page
       .locator('table')

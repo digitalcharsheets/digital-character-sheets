@@ -66,6 +66,7 @@ import { UserCharactersDialog } from './user-characters-dialog';
 import { UserCreateDialog } from './user-create-dialog';
 import { UserDeleteDialog } from './user-delete-dialog';
 import { UserEditDialog } from './user-edit-dialog';
+import { UserEmailStatus } from './user-email-status';
 import { UserRestoreDialog } from './user-restore-dialog';
 
 type SortKey = 'user' | 'role' | 'status' | 'sheets' | 'created' | 'login';
@@ -537,9 +538,12 @@ export function UsersSection() {
                       >
                         <TableCell>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate font-medium">
-                                {item.displayName}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="flex min-w-0 items-center gap-1">
+                                <span className="truncate font-medium">
+                                  {item.displayName}
+                                </span>
+                                <UserEmailStatus user={item} />
                               </span>
                               {isSelf && (
                                 <Badge variant="outline">
