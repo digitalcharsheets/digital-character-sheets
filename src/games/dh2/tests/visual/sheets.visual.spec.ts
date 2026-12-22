@@ -222,10 +222,12 @@ test.describe('лист Dark Heresy 2e — чтение', { tag: '@plugin:dh2' }
         page.locator('#skills-talents-panel:visible').first(),
         'sheet-dh2-skills-en.png',
       );
-      await screenshotElement(
-        page.locator('#skills-talents-panel:visible').first(),
-        'sheet-dh2-talents-en.png',
-      );
+      // Второй кадр — сама секция талантов: панель выше вьюпорта, и снимок
+      // панели целиком повторял только навыки (TEST-10).
+      const talentsSection = page.locator('#talents-section:visible').first();
+      await expect(talentsSection).toBeVisible();
+      await expect(talentsSection.getByText('Iron Jaw')).toBeVisible();
+      await screenshotElement(talentsSection, 'sheet-dh2-talents-en.png');
       await screenshotElement(
         page.locator('#equipment-section:visible').first(),
         'sheet-dh2-equipment-en.png',

@@ -244,8 +244,16 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       ).toHaveValue('4');
       await screenshotElement(equipment, 'sheet-dh-edit-equipment-en.png');
       await expectInputValue(equipment, 'Mono-sword');
+      // Второй кадр — нижняя часть секции, блок стрелкового оружия: снимок
+      // всего `#equipment-section` повторял первый кадр и не показывал
+      // Laspistol (TEST-10).
+      const rangedWeapons = page
+        .locator('#equipment-section [data-testid="ranged-weapons"]:visible')
+        .first();
+      await expect(rangedWeapons).toBeVisible();
+      await expectInputValue(rangedWeapons, 'Laspistol');
       await screenshotElement(
-        equipment,
+        rangedWeapons,
         'sheet-dh-edit-equipment-weapons-en.png',
       );
 
@@ -256,8 +264,17 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       ).toHaveValue('240');
       await screenshotElement(inventory, 'sheet-dh-edit-inventory-en.png');
       await expectInputValue(inventory, 'Data-slate');
+      // Второй кадр — карточка «Items» целиком, а не повтор всего инвентаря.
+      const inventoryItems = inventory
+        .locator('.bg-card')
+        .filter({
+          has: page.getByRole('heading', { name: 'Items', exact: true }),
+        })
+        .first();
+      await expect(inventoryItems).toBeVisible();
+      await expectInputValue(inventoryItems, 'Data-slate');
       await screenshotElement(
-        inventory,
+        inventoryItems,
         'sheet-dh-edit-inventory-items-en.png',
       );
     },
