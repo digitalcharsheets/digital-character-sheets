@@ -39,6 +39,7 @@ import {
   type ProgressionData,
 } from '../progression-rules';
 import type { DnDAbility } from '../types';
+import sheetGrids from './sheet-grids.module.css';
 
 // Внутренние имена классов английские (они же в данных листа); для UI
 // нужен ключ словаря, поэтому перевод идёт через отдельную карту.
@@ -261,7 +262,10 @@ export function DndProgressionSection({
       <AccordionItem value="expanded" className="border-0">
         <Card
           id={`${idp}progression-section`}
-          className="flex h-full shrink-0 flex-col overflow-hidden border-2"
+          className={cn(
+            'flex h-full shrink-0 flex-col overflow-hidden border-2',
+            sheetGrids.progressionCard,
+          )}
         >
           <AccordionSectionHeader title={t('common.progression')} />
           <AccordionContent>
@@ -271,7 +275,7 @@ export function DndProgressionSection({
                 во вторую: в трёх равных колонках «Волшебник»/«Изобретатель»
                 не помещались ни значением, ни селектом.
               */}
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              <div className={sheetGrids.metaGrid}>
                 <div className="col-span-2 flex min-w-0 flex-col gap-1 md:col-span-1">
                   <MicroTitle className="tracking-normal">
                     {t('common.class')}

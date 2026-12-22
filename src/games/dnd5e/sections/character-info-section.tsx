@@ -26,6 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { AccordionSectionHeader, MicroTitle } from '../kit';
+import sheetGrids from './sheet-grids.module.css';
 
 const RACE_TRANSLATION_KEYS: Record<string, string> = {
   Aarakocra: 'dnd.raceAarakocra',
@@ -363,11 +364,14 @@ export function DndCharacterInfoSection({
       <AccordionItem value="expanded" className="border-0">
         <Card
           id={`${idp}character-info-card`}
-          className="flex h-full flex-col overflow-hidden border-2"
+          className={cn(
+            'flex h-full flex-col overflow-hidden border-2',
+            sheetGrids.infoCard,
+          )}
         >
           <AccordionSectionHeader title={t('dnd.characterInfo')} />
           <AccordionContent>
-            <CardContent className="grid grid-cols-2 gap-4 p-4 md:grid-cols-3">
+            <CardContent className={cn(sheetGrids.metaGrid, 'p-4')}>
               <DetailField
                 label={t('common.characterName')}
                 value={name}
@@ -441,7 +445,9 @@ export function DndCharacterInfoSection({
               />
               {(shareAccess?.backstory !== false ||
                 shareAccess?.notes !== false) && (
-                <div className="col-span-2 mt-2 border-t pt-4 md:col-span-3">
+                <div
+                  className={cn(sheetGrids.metaSpanAll, 'mt-2 border-t pt-4')}
+                >
                   <Accordion type="multiple" className="w-full">
                     {shareAccess?.backstory !== false && (
                       <AccordionItem value="backstory" className="border-b-0">

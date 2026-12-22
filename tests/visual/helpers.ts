@@ -1361,3 +1361,45 @@ export async function submitLoginPassword(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill('visual-pass-1234');
   await page.getByRole('button', { name: 'Sign In' }).click();
 }
+
+/**
+ * Ни одно слово в контейнере не разорвано переносом посреди слова.
+ *
+ * Проверяет каждое слово из букв (>= 4 символов) через Range: если его
+ * клиентские прямоугольники лежат на разных строках, браузер разорвал слово
+ * (обычно из-за слишком узкой колонки и `overflow-wrap`). Слова с дефисом
+ * проверяются по частям — перенос по дефису законен.
+ */
+export async function expectNoBrokenWords(
+  page: Page,
+  selector: string,
+  label: string,
+): Promise<void> {
+  const broken = await page.evaluate((sel) => {
+    const root = document.querySelector(sel);
+    if (!root) return null;
+    const bad: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      const text = node.textContent ?? '';
+      const word = /\p{L}{4,}/gu;
+      let match: RegExpExecArray | null;
+      while ((match = word.exec(text))) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = new Set(
+          [...range.getClientRects()]
+            .filter((rect) => rect.width > 0 && rect.height > 0)
+            .map((rect) => Math.round(rect.top)),
+        );
+        if (lines.size > 1) bad.push(match[0]);
+      }
+      node = walker.nextNode();
+    }
+    return bad;
+  }, selector);
+  expect(broken, `${label}: selector ${selector} не найден`).not.toBeNull();
+  expect(broken, `${label}: слова разорваны переносом`).toEqual([]);
+}

@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   expectInputValue,
+  expectNoBrokenWords,
   expectNoRawI18nKeys,
   expectThemeFont,
   expectViewMode,
@@ -641,6 +642,12 @@ test.describe('лист Dark Heresy 2e — планшет', { tag: '@plugin:dh2'
         Math.round((await header.boundingBox())!.height),
         'шапка листа на планшете — одна строка',
       ).toBeLessThan(100);
+      await expect(page.locator('#info-section:visible').first()).toBeVisible();
+      await expectNoBrokenWords(
+        page,
+        '#info-section [class*="_metaGrid"]',
+        'DH2 «Информация» на планшете 1024 (en)',
+      );
       await screenshotPage(page, 'sheet-dh2-tablet-top-en.png');
 
       await page
@@ -678,6 +685,42 @@ test.describe('лист Dark Heresy 2e — планшет', { tag: '@plugin:dh2'
     },
   );
 });
+
+test.describe(
+  'лист Dark Heresy 2e — планшет, портрет',
+  { tag: '@plugin:dh2' },
+  () => {
+    test(
+      'tablet 820x1180: «Информация» (ru) — две колонки и целые слова',
+      { tag: '@tablet' },
+      async ({ page, context }) => {
+        await page.setViewportSize({ width: 820, height: 1180 });
+        await prepare(context, { language: 'ru' });
+        await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+        const info = page.locator('#info-section:visible').first();
+        await info.scrollIntoViewIfNeeded();
+        await waitForScrollSettled(page);
+        await expectNoBrokenWords(
+          page,
+          '#info-section [class*="_metaGrid"]',
+          'DH2 «Информация» 820×1180 (ru)',
+        );
+        const columns = await info
+          .locator('[class*="_metaGrid"]')
+          .first()
+          .evaluate(
+            (element) =>
+              getComputedStyle(element)
+                .gridTemplateColumns.split(' ')
+                .filter(Boolean).length,
+          );
+        expect(columns, 'узкая карточка «Информации» — две колонки').toBe(2);
+        await screenshotElement(info, 'sheet-dh2-info-tablet-ru.png');
+      },
+    );
+  },
+);
 
 test.describe('диалоги листа Dark Heresy 2e', { tag: '@plugin:dh2' }, () => {
   test(

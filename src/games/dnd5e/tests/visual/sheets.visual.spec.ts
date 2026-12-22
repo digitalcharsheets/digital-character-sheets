@@ -9,6 +9,7 @@ import {
 import {
   createCharacterViaApi,
   editModeToggle,
+  expectNoBrokenWords,
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   expectThemeFont,
@@ -541,6 +542,16 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
           `${section}: выровнена по левому краю строки`,
         ).toBeLessThanOrEqual(2);
       }
+      await expectNoBrokenWords(
+        page,
+        '#character-info-card',
+        'D&D «Информация» на планшете 1024 (en)',
+      );
+      await expectNoBrokenWords(
+        page,
+        '#progression-section',
+        'D&D «Прогресс» на планшете 1024 (en)',
+      );
       await screenshotPage(page, 'sheet-dnd-tablet-top-en.png');
 
       await page
@@ -607,6 +618,40 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
  * Проверяем и `.font-headline`, и `.text-2xl`: если селектор сузили или
  * правило потерялось, тест падает до сравнения снимков.
  */
+test.describe('лист D&D — планшет, портрет', { tag: '@plugin:dnd5e' }, () => {
+  test(
+    'tablet 820x1180: «Информация» и «Прогресс» (ru) — две колонки и целые слова',
+    { tag: '@tablet' },
+    async ({ page, context }) => {
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await prepare(context, { language: 'ru' });
+      await openApp(page, sheetPath(gameCharacterId('dnd')));
+
+      const info = page.locator('#character-info-card:visible').first();
+      const progression = page.locator('#progression-section:visible').first();
+      await expectNoBrokenWords(
+        page,
+        '#character-info-card',
+        'D&D «Информация» 820×1180 (ru)',
+      );
+      await expectNoBrokenWords(
+        page,
+        '#progression-section',
+        'D&D «Прогресс» 820×1180 (ru)',
+      );
+      await info.scrollIntoViewIfNeeded();
+      await waitForScrollSettled(page);
+      await screenshotElement(info, 'sheet-dnd-info-tablet-ru.png');
+      await progression.scrollIntoViewIfNeeded();
+      await waitForScrollSettled(page);
+      await screenshotElement(
+        progression,
+        'sheet-dnd-progression-tablet-ru.png',
+      );
+    },
+  );
+});
+
 test.describe('лист D&D — шрифт темы', { tag: '@plugin:dnd5e' }, () => {
   const numberFamily = (page: import('@playwright/test').Page) =>
     page

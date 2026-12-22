@@ -100,6 +100,7 @@ import type {
   DH2PsyProfile,
   GenderCode,
 } from '../types';
+import styles from './info-progression-section.module.css';
 
 interface SectionProps {
   character: DH2Character;
@@ -368,21 +369,21 @@ const MetaBlock = ({
       )}
     </div>
   );
-  const content = (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3">
-      {children}
-    </div>
-  );
+  const content = <div className={styles.metaGrid}>{children}</div>;
   if (!collapsible) {
     return (
-      <div className="space-y-2">
+      <div className={cn(styles.metaBlock, 'space-y-2')}>
         {header}
         {content}
       </div>
     );
   }
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className={cn(styles.metaBlock, 'space-y-2')}
+    >
       {header}
       <CollapsibleContent>{content}</CollapsibleContent>
     </Collapsible>
@@ -928,7 +929,7 @@ export const InfoSection = ({
                 }
                 isCompactView={isCompactView}
               />
-              <div className="col-span-2 space-y-2 md:col-span-3">
+              <div className={cn(styles.metaSpanAll, 'space-y-2')}>
                 <Collapsible
                   open={isAptitudesOpen}
                   onOpenChange={setIsAptitudesOpen}
@@ -1110,7 +1111,7 @@ export const InfoSection = ({
               collapsible
               storageId="info-conditions"
             >
-              <div className="col-span-2 md:col-span-3">
+              <div className={styles.metaSpanAll}>
                 <div className="mt-4">
                   <ConditionsList
                     conditions={draft.conditions}

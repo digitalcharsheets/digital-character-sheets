@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  expectNoBrokenWords,
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   expectThemeFont,
@@ -205,6 +206,12 @@ test.describe('лист Dark Heresy 1e — планшет', { tag: '@plugin:dh1'
         page.getByRole('heading', { name: 'Lucius Varn' }),
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
+      await expect(page.locator('#info-section:visible').first()).toBeVisible();
+      await expectNoBrokenWords(
+        page,
+        '#info-section [class*="_metaGrid"]',
+        'DH1 «Информация» на планшете 1024 (en)',
+      );
       await screenshotPage(page, 'sheet-dh-tablet-top-en.png');
 
       await page
@@ -263,6 +270,42 @@ test.describe('лист Dark Heresy 1e — планшет', { tag: '@plugin:dh1'
  * Проверяем не только класс на обёртке, но и фактическое семейство дочернего
  * заголовка — CSS-модуль плагина должен победить утилиту `font-headline`.
  */
+test.describe(
+  'лист Dark Heresy 1e — планшет, портрет',
+  { tag: '@plugin:dh1' },
+  () => {
+    test(
+      'tablet 820x1180: «Информация» (ru) — две колонки и целые слова',
+      { tag: '@tablet' },
+      async ({ page, context }) => {
+        await page.setViewportSize({ width: 820, height: 1180 });
+        await prepare(context, { language: 'ru' });
+        await openApp(page, sheetPath(gameCharacterId('dh')));
+
+        const info = page.locator('#info-section:visible').first();
+        await info.scrollIntoViewIfNeeded();
+        await waitForScrollSettled(page);
+        await expectNoBrokenWords(
+          page,
+          '#info-section [class*="_metaGrid"]',
+          'DH1 «Информация» 820×1180 (ru)',
+        );
+        const columns = await info
+          .locator('[class*="_metaGrid"]')
+          .first()
+          .evaluate(
+            (element) =>
+              getComputedStyle(element)
+                .gridTemplateColumns.split(' ')
+                .filter(Boolean).length,
+          );
+        expect(columns, 'узкая карточка «Информации» — две колонки').toBe(2);
+        await screenshotElement(info, 'sheet-dh-info-tablet-ru.png');
+      },
+    );
+  },
+);
+
 test.describe('лист Dark Heresy — шрифт темы', { tag: '@plugin:dh1' }, () => {
   test(
     'desktop: Cormorant Garamond в en и ru',
