@@ -72,9 +72,13 @@ export const ArmorDisplay = ({
           isCompactView ? 'p-1' : 'p-2',
         )}
       >
+        {/* Подпись части тела — навигационное значение, поэтому переносим её
+            на вторую строку в узкой карточке, а не обрезаем многоточием. На
+            /demo колонка ещё уже, и полное имя доступно в подсказке. */}
         <h4
+          title={title}
           className={cn(
-            'w-full truncate px-1 text-center font-bold',
+            'w-full px-0 text-center font-bold break-words whitespace-normal',
             isCompactView ? 'text-10px' : 'text-xs',
           )}
         >

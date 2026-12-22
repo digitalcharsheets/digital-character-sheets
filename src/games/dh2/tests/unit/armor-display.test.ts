@@ -110,4 +110,23 @@ describe('DH2: тип брони Flak/Flack', () => {
       BODY_PARTS.length,
     );
   });
+
+  it('RU: заголовки частей тела полные, с title и без обрезки', () => {
+    renderArmor('Flak', 'ru');
+    for (const label of [
+      'Голова',
+      'Левая рука',
+      'Тело',
+      'Правая рука',
+      'Левая нога',
+      'Правая нога',
+    ]) {
+      const heading = screen.getByRole('heading', { level: 4, name: label });
+      expect(heading, `${label}: подсказка`).toHaveAttribute('title', label);
+      expect(
+        heading.className.split(/\s+/),
+        `${label}: заголовок не обрезается`,
+      ).not.toContain('truncate');
+    }
+  });
 });
