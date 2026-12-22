@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import {
   expectNoHorizontalOverflow,
@@ -9,28 +9,70 @@ import {
   screenshotPage,
   sheetPath,
 } from './helpers';
+import { boxesOverlap, requireBox, type Box } from './layout-helpers';
 
-interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+/**
+ * Шапка и её строка не вылезают вбок: на узком телефоне действия
+ * переносятся, но контент не должен обрезаться. `body`/`main` этого не видят.
+ */
+async function expectHeaderNoOverflow(
+  page: Page,
+  label: string,
+): Promise<void> {
+  const headerOverflow = await page.evaluate(() => {
+    const element = document.querySelector('header.app-header');
+    const inner = element?.querySelector('.header-inner');
+    return {
+      header: element ? element.scrollWidth - element.clientWidth : 0,
+      inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
+    };
+  });
+  expect(
+    headerOverflow.header,
+    `${label}: шапка не вылезает вбок`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    headerOverflow.inner,
+    `${label}: строка шапки не вылезает вбок`,
+  ).toBeLessThanOrEqual(1);
 }
 
-/** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
-function boxesOverlap(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width - 1 &&
-    b.x < a.x + a.width - 1 &&
-    a.y < b.y + b.height - 1 &&
-    b.y < a.y + a.height - 1
-  );
+/**
+ * Открывает попап «Столы» у листа и проверяет его содержимое: предупреждение
+ * multi-table, все четыре стола листа (активные и архивные) и вход по коду.
+ * Возвращает предупреждение — по нему сценарии проверяют закрытие попапа.
+ */
+async function openTablesPopover(page: Page, gmId: string): Promise<Locator> {
+  await page.getByTestId('tables-button').click();
+  const warning = page.getByTestId('multi-table-warning');
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('HP, inventory and notes are shared');
+  await expect(page.getByTestId('character-table-link')).toHaveCount(4);
+  await expect(
+    page.getByTestId('character-table-link').filter({
+      hasText: 'The Glass Canyon',
+    }),
+  ).toHaveAttribute('href', `/tables/${gmId}`);
+  await expect(page.getByTestId('sheet-join-by-code')).toBeVisible();
+  return warning;
 }
 
-async function requireBox(locator: Locator, label: string): Promise<Box> {
-  const box = await locator.boundingBox();
-  expect(box, `${label}: элемент имеет геометрию`).not.toBeNull();
-  return box!;
+/**
+ * Действия шапки не перекрывают друг друга — в том числе когда на 320–360
+ * они переносятся на вторую строку.
+ */
+function expectNoPairwiseOverlap(
+  boxes: ReadonlyArray<readonly [string, Box]>,
+  label: string,
+): void {
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      expect(
+        boxesOverlap(boxes[i][1], boxes[j][1]),
+        `${label}: «${boxes[i][0]}» перекрывает «${boxes[j][0]}»`,
+      ).toBe(false);
+    }
+  }
 }
 
 /**
@@ -58,19 +100,8 @@ test.describe('лист ↔ столы', { tag: '@desktop' }, () => {
       // попап показывает все столы листа, а архивные строки помечены бейджем.
       await expect(button).toContainText('Tables (4)');
 
-      await button.click();
-      const warning = page.getByTestId('multi-table-warning');
-      await expect(warning).toBeVisible();
-      await expect(warning).toContainText('HP, inventory and notes are shared');
-      await expect(page.getByTestId('character-table-link')).toHaveCount(4);
-      await expect(
-        page.getByTestId('character-table-link').filter({
-          hasText: 'The Glass Canyon',
-        }),
-      ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
-
+      await openTablesPopover(page, parties!.gmId);
       // Вход по коду доступен прямо из попапа листа.
-      await expect(page.getByTestId('sheet-join-by-code')).toBeVisible();
       await page.getByTestId('sheet-join-by-code').click();
       await expect(page.getByTestId('join-by-code-dialog')).toBeVisible();
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -169,14 +200,7 @@ test.describe('лист ↔ столы на телефоне', { tag: '@mobile' 
             ).toBeGreaterThanOrEqual(40);
           }
         }
-        for (let i = 0; i < boxes.length; i += 1) {
-          for (let j = i + 1; j < boxes.length; j += 1) {
-            expect(
-              boxesOverlap(boxes[i][1], boxes[j][1]),
-              `${width}: «${boxes[i][0]}» перекрывает «${boxes[j][0]}»`,
-            ).toBe(false);
-          }
-        }
+        expectNoPairwiseOverlap(boxes, `${width}`);
 
         // На 412 шапка — одна строка; на 320–360 действия переносятся.
         if (width === 412) {
@@ -209,38 +233,13 @@ test.describe('лист ↔ столы на телефоне', { tag: '@mobile' 
 
         // На 320–360 проверяем саму шапку: контент листа в эту полосу не
         // входит, а шапка обязана уложиться без горизонтального излишка.
-        const headerOverflow = await page.evaluate(() => {
-          const element = document.querySelector('header.app-header');
-          const inner = element?.querySelector('.header-inner');
-          return {
-            header: element ? element.scrollWidth - element.clientWidth : 0,
-            inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
-          };
-        });
-        expect(
-          headerOverflow.header,
-          `${width}: шапка не вылезает вбок`,
-        ).toBeLessThanOrEqual(1);
-        expect(
-          headerOverflow.inner,
-          `${width}: строка шапки не вылезает вбок`,
-        ).toBeLessThanOrEqual(1);
+        await expectHeaderNoOverflow(page, `${width}`);
       }
 
       // Попап на 412: данные и предупреждение на месте, ширина в пределах
       // окна, горизонтального скролла внутри нет.
       await page.setViewportSize({ width: 412, height: 839 });
-      await button.click();
-      const warning = page.getByTestId('multi-table-warning');
-      await expect(warning).toBeVisible();
-      await expect(warning).toContainText('HP, inventory and notes are shared');
-      await expect(page.getByTestId('character-table-link')).toHaveCount(4);
-      await expect(
-        page.getByTestId('character-table-link').filter({
-          hasText: 'The Glass Canyon',
-        }),
-      ).toHaveAttribute('href', `/tables/${parties!.gmId}`);
-      await expect(page.getByTestId('sheet-join-by-code')).toBeVisible();
+      const warning = await openTablesPopover(page, parties!.gmId);
 
       const popover = page.locator('[data-radix-popper-content-wrapper]');
       await expect(popover).toBeVisible();
@@ -355,14 +354,7 @@ test.describe('лист ↔ столы на телефоне', { tag: '@mobile' 
             `${width}: «${label}» перекрывает имя`,
           ).toBe(false);
         }
-        for (let i = 0; i < boxes.length; i += 1) {
-          for (let j = i + 1; j < boxes.length; j += 1) {
-            expect(
-              boxesOverlap(boxes[i][1], boxes[j][1]),
-              `${width}: «${boxes[i][0]}» перекрывает «${boxes[j][0]}»`,
-            ).toBe(false);
-          }
-        }
+        expectNoPairwiseOverlap(boxes, `${width}`);
 
         const headerHeight = Math.round((await header.boundingBox())!.height);
         if (width === 412) {
@@ -376,22 +368,7 @@ test.describe('лист ↔ столы на телефоне', { tag: '@mobile' 
           ).toBeGreaterThan(100);
         }
 
-        const headerOverflow = await page.evaluate(() => {
-          const element = document.querySelector('header.app-header');
-          const inner = element?.querySelector('.header-inner');
-          return {
-            header: element ? element.scrollWidth - element.clientWidth : 0,
-            inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
-          };
-        });
-        expect(
-          headerOverflow.header,
-          `${width}: шапка не вылезает вбок`,
-        ).toBeLessThanOrEqual(1);
-        expect(
-          headerOverflow.inner,
-          `${width}: строка шапки не вылезает вбок`,
-        ).toBeLessThanOrEqual(1);
+        await expectHeaderNoOverflow(page, `${width}`);
       }
     },
   );

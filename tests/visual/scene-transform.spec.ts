@@ -15,6 +15,7 @@ import {
   expectNoRawI18nKeys,
   screenshotPage,
 } from './helpers';
+import { boxesOverlap, expectDisplayFooterFits } from './layout-helpers';
 import {
   applyTransform,
   closeTransformEditor,
@@ -44,23 +45,6 @@ import {
   selectTransformSingle,
   transformFrameWorldPoints,
 } from './transform-helpers';
-
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
-function rectsOverlap(a: Rect, b: Rect): boolean {
-  return (
-    a.x < b.x + b.width - 1 &&
-    b.x < a.x + a.width - 1 &&
-    a.y < b.y + b.height - 1 &&
-    b.y < a.y + a.height - 1
-  );
-}
 
 /**
  * ─── LANDMARK: TRANSFORM VISUAL SCENARIO ──────────────────────────────────
@@ -670,45 +654,13 @@ test.describe('аффинная трансформация сцены', () => {
         const labelBox = await labels.nth(index).boundingBox();
         expect(labelBox, `подпись токена #${index}`).not.toBeNull();
         expect(
-          rectsOverlap(legendBox!, labelBox!),
+          boxesOverlap(legendBox!, labelBox!),
           `UI-12: подпись токена #${index} не перекрыта легендой`,
         ).toBe(false);
       }
 
-      // UI-13: футер на 412 не вылезает вбок: подсказка переносится, а
-      // скроллер экрана не шире окна.
-      const screen = page.getByTestId('display-screen');
-      const footer = screen.locator('footer');
-      await expect(footer).toBeVisible();
-      const screenOverflow = await screen.evaluate(
-        (element) => element.scrollWidth - element.clientWidth,
-      );
-      expect(
-        screenOverflow,
-        'UI-13: скроллер экрана не шире окна',
-      ).toBeLessThanOrEqual(1);
-      const footerBox = await footer.boundingBox();
-      expect(footerBox, 'UI-13: футер имеет геометрию').not.toBeNull();
-      for (const [label, element] of [
-        [
-          'автообновление',
-          footer.locator('span').filter({ hasText: /auto-refresh/ }),
-        ],
-        [
-          'подсказка',
-          footer
-            .locator('span')
-            .filter({ hasText: /Only visible tokens are shown/ }),
-        ],
-      ] as const) {
-        await expect(element, `${label} футера видна`).toBeVisible();
-        const box = await element.boundingBox();
-        expect(box, `UI-13: ${label} имеет геометрию`).not.toBeNull();
-        expect(
-          box!.x + box!.width,
-          `UI-13: ${label} не обрезана справа`,
-        ).toBeLessThanOrEqual(footerBox!.x + footerBox!.width - 24 + 1);
-      }
+      // UI-13: футер на 412 не вылезает вбок и не режет подсказку.
+      await expectDisplayFooterFits(page);
 
       await expectNoRawI18nKeys(page, 'экран стола (телефон, en)');
       await expectNoHorizontalOverflow(page);

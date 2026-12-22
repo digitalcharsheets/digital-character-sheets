@@ -30,9 +30,7 @@ const CELL = DIORAMA_CELL_PX;
 /** Половина толщины стены по умолчанию (0.24 клетки) — как у полилинии. */
 const HALF_WALL = 0.12;
 
-function point(x: number, y: number): ScenePoint {
-  return { x, y };
-}
+const point = (x: number, y: number): ScenePoint => ({ x, y });
 
 /** Все стены касаются верхнего края: экструзия выходит выше плоской фигуры. */
 const WALL_RECT: SceneShapePrimitive = {
@@ -258,9 +256,7 @@ describe('объёмные стены диорамы', () => {
     expect(segments.length).toBeGreaterThanOrEqual(32);
     // Гладкие вершины эллипса — miter-клинья, осевых кубов нет.
     expect(joins).toHaveLength(segments.length);
-    expect(wall.filter((object) => object.id.startsWith('cube:'))).toHaveLength(
-      0,
-    );
+    expect(wall.some((object) => object.id.startsWith('cube:'))).toBe(false);
     expect(wall).toHaveLength(segments.length * 2);
     for (const object of wall) expectExtrudedBox(object);
     // Контур идёт от (cx+rx; cy) в сторону +y в мировых осях.
