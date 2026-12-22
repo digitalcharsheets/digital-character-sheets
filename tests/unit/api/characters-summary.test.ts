@@ -124,7 +124,7 @@ describe('GET /api/characters', () => {
     const etagEn = en.headers.get('etag')!;
     const enCard = ((await en.json()) as Array<Record<string, any>>)[0];
     expect(enCard.cardSummary).toEqual({
-      text: 'Lvl3 Fighter',
+      text: 'Lvl 3 Fighter',
       badgeVariant: 'default',
     });
 
@@ -142,7 +142,7 @@ describe('GET /api/characters', () => {
     expect(ru.headers.get('vary')).toContain('Accept-Language');
     const ruCard = ((await ru.json()) as Array<Record<string, any>>)[0];
     expect(ruCard.cardSummary).toEqual({
-      text: 'Ур.3 Воин',
+      text: 'Ур. 3 Воин',
       badgeVariant: 'default',
     });
 
@@ -172,7 +172,7 @@ describe('GET /api/characters', () => {
     const cookieCard = (
       (await cookieRu.json()) as Array<Record<string, any>>
     )[0];
-    expect(cookieCard.cardSummary.text).toBe('Ур.3 Воин');
+    expect(cookieCard.cardSummary.text).toBe('Ур. 3 Воин');
   });
 
   it('summary 200 повторно не читает листы: кэш по подписи и языку', async () => {
