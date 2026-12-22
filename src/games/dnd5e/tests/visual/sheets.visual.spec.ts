@@ -86,6 +86,14 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         'Add Attack видна в просмотре',
       ).toBeVisible();
 
+      // UI-49: раса из списка `DND_RACES` читается переводом, а не сырым
+      // значением «High Elf» вне списка.
+      await expect(
+        page
+          .locator('#character-info-card:visible')
+          .first()
+          .getByText('Elf', { exact: true }),
+      ).toBeVisible();
       await screenshotElement(
         page.locator('#character-info-card:visible').first(),
         'sheet-dnd-info-en.png',

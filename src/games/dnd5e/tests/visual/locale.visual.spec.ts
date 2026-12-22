@@ -89,6 +89,13 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await expect(
         page.getByText('Навыки', { exact: true }).first(),
       ).toBeVisible();
+      // UI-49: раса из списка `DND_RACES` показывается переводом «Эльф».
+      await expect(
+        page
+          .locator('#character-info-card:visible')
+          .first()
+          .getByText('Эльф', { exact: true }),
+      ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-top-ru.png');
 
       for (const [name, selector] of [

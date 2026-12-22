@@ -17,7 +17,7 @@ export const dndCharacter: Omit<DnD5eCharacter, 'id' | 'userId'> = {
   schemaVersion: 4,
   name: 'Seraphina Vael',
   characterClass: 'Wizard',
-  race: 'High Elf',
+  race: 'Elf',
   background: 'Sage',
   alignment: 'Neutral Good',
   level: 7,

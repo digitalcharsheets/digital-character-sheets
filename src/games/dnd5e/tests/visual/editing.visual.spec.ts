@@ -41,6 +41,7 @@ async function openFreshDndSheet(
   page: Page,
   context: BrowserContext,
   prefix: string,
+  overrides: Record<string, unknown> = {},
 ): Promise<string> {
   const payload = await seededCharacterPayload('dnd');
   await prepare(context, { authenticated: false, theme: 'light' });
@@ -48,6 +49,7 @@ async function openFreshDndSheet(
   const id = await createCharacterViaApi(page, {
     ...payload,
     name: `QA ${prefix}`,
+    ...overrides,
   });
   await signInViaUI(page, account);
   await openApp(page, sheetPath(id));
@@ -75,6 +77,10 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       const info = page.locator('#character-info-card:visible').first();
       // Имя персонажа редактируется в той же карточке (регрессия: поля не было).
       await expectInputValue(info, 'Seraphina Vael');
+      // UI-49: раса из списка `DND_RACES` выбрана в правке, а не пустая.
+      await expect(
+        info.getByRole('combobox', { name: 'Race' }),
+      ).toContainText('Elf');
       await screenshotElement(info, 'sheet-dnd-edit-info-en.png');
 
       // Характеристики: 6 числовых полей с примерными значениями.
@@ -101,6 +107,28 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
         '1',
       );
       await screenshotElement(skills, 'sheet-dnd-edit-skills-en.png');
+    },
+  );
+
+  test(
+    'desktop: раса вне списка (старый/импортированный лист) не теряется в правке',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await openFreshDndSheet(page, context, 'dnd-race', {
+        race: 'High Elf',
+      });
+      await startEditing(page);
+
+      const info = page.locator('#character-info-card:visible').first();
+      const race = info.getByRole('combobox', { name: 'Race' });
+      await expect(
+        race,
+        'значение вне DND_RACES показано пунктом-значением, а не пустотой',
+      ).toContainText('High Elf');
+      await race.click();
+      await expect(
+        page.getByRole('option', { name: 'High Elf', exact: true }),
+      ).toBeVisible();
     },
   );
 

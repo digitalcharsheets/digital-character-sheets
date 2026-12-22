@@ -209,29 +209,43 @@ const DetailSelectField = ({
   options: string[];
   translationKeys: Record<string, string>;
   t: (key: string) => string;
-}) => (
-  <div className="flex flex-col gap-1">
-    <MicroTitle className="tracking-normal">{label}</MicroTitle>
-    {editing ? (
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label={label} className="h-7 text-xs">
-          <SelectValue placeholder="-" />
-        </SelectTrigger>
-        <SelectContent className="max-h-[300px]">
-          {options.map((opt) => (
-            <SelectItem key={opt} value={opt} className="text-xs">
-              {t(translationKeys[opt] || opt)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    ) : (
-      <span className="line-clamp-2 text-sm font-semibold">
-        {value ? t(translationKeys[value] || value) : '-'}
-      </span>
-    )}
-  </div>
-);
+}) => {
+  // Значение вне списка приходит из старых/импортированных листов. Без
+  // отдельного пункта Radix Select показывал бы пустое поле; добавляем
+  // текущее значение первым, чтобы оно не терялось при правке.
+  const selectOptions =
+    value && !options.includes(value) ? [value, ...options] : options;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <MicroTitle className="tracking-normal">{label}</MicroTitle>
+      {editing ? (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger
+            aria-label={label}
+            className="h-7 text-xs max-md:h-10"
+          >
+            <SelectValue placeholder="-" />
+          </SelectTrigger>
+          <SelectContent className="max-h-[300px]">
+            {selectOptions.map((opt) => (
+              <SelectItem key={opt} value={opt} className="text-xs">
+                {t(translationKeys[opt] || opt)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <span
+          className="line-clamp-2 text-sm font-semibold"
+          title={value ? t(translationKeys[value] || value) : undefined}
+        >
+          {value ? t(translationKeys[value] || value) : '-'}
+        </span>
+      )}
+    </div>
+  );
+};
 
 export interface HeaderData {
   background: string;
