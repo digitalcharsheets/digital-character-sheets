@@ -43,6 +43,27 @@ test.describe('экран ведения (планшет)', () => {
     );
     await expect(page.getByTestId('scene-canvas')).toBeVisible();
 
+    // Шапка на 1024: название сцены и контекст читаются целиком, а
+    // дублирующей плашки «Live: name» нет — остаётся один статус ТВ.
+    await expect(page.getByTestId('gm-run-on-tv')).toHaveCount(0);
+    const sceneName = page.getByTestId('gm-run-scene-name');
+    const sceneContext = page.getByTestId('gm-run-context');
+    await expect(sceneName).toHaveText('Hall of the drowned');
+    await expect(sceneContext).toHaveText('Flooded crypt · Chapter 1');
+    await expect(sceneName).toHaveAttribute('title', 'Hall of the drowned');
+    await expect(sceneContext).toHaveAttribute(
+      'title',
+      'Flooded crypt · Chapter 1',
+    );
+    expect(
+      await sceneName.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+      'название сцены обрезано на 1024',
+    ).toBe(false);
+    expect(
+      await sceneContext.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+      'контекст сцены обрезан на 1024',
+    ).toBe(false);
+
     // Планшет: полоса сцен вместо боковой колонки, панель токенов 340 px.
     const strip = page.locator(
       '[data-testid="gm-run-scenes"][data-variant="strip"]',

@@ -334,7 +334,6 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         partyId={partyId}
         scene={scene}
         context={context}
-        isActive={run.isActive}
         readOnly={readOnly}
         saving={run.saving}
         dirty={run.dirty}
@@ -346,7 +345,6 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         onSaveNow={() => void run.saveNow()}
         onEditScene={() => void run.goToEditor()}
         onBack={() => void run.goBack()}
-        onActivate={() => void run.activateCurrent()}
         tvView={tv.tvView ?? 'auto'}
         tvViewBusy={tv.tvViewBusy}
         onTvViewChange={handleTvViewChange}

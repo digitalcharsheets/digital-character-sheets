@@ -60,20 +60,26 @@ test.describe('экран ведения', () => {
       )!.id;
       expect(list.activeSceneId).toBe(hallId);
 
-      // Верхняя полоса: «Ведение», активная сцена, контекст, ТВ и статус.
+      // Верхняя полоса: «Ведение», сцена, контекст, ТВ и статус. Дублирующей
+      // плашки «Live: name» нет: имя сцены уже слева, а статус ТВ — один.
       await expect(page.getByTestId('gm-run-title')).toHaveText('Run game');
-      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
-        'Hall of the drowned',
-      );
-      await expect(page.getByTestId('gm-run-context')).toContainText(
-        'Flooded crypt',
-      );
-      await expect(page.getByTestId('gm-run-context')).toContainText(
-        'Chapter 1',
-      );
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
-        'Live: Hall of the drowned',
-      );
+      const sceneName = page.getByTestId('gm-run-scene-name');
+      const sceneContext = page.getByTestId('gm-run-context');
+      await expect(sceneName).toHaveText('Hall of the drowned');
+      await expect(sceneContext).toContainText('Flooded crypt');
+      await expect(sceneContext).toContainText('Chapter 1');
+      await expect(page.getByTestId('gm-run-on-tv')).toHaveCount(0);
+      // Название и контекст читаются целиком, без многоточия.
+      expect(
+        await sceneName.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+        'название сцены обрезано на десктопе',
+      ).toBe(false);
+      expect(
+        await sceneContext.evaluate(
+          (el) => el.scrollWidth > el.clientWidth + 1,
+        ),
+        'контекст сцены обрезан на десктопе',
+      ).toBe(false);
       await expect(page.getByTestId('gm-run-tv-status')).toHaveAttribute(
         'data-state',
         'live',
@@ -469,9 +475,6 @@ test.describe('экран ведения', () => {
       await expect(corridorItem).toHaveAttribute('data-active', 'true');
       await expect(corridorItem).toHaveAttribute('aria-current', 'true');
       await expect(hallItem).toHaveAttribute('data-active', 'false');
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
-        'Live: Collapsed corridor',
-      );
       await expect
         .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
           message: 'активная сцена не переключилась на коридор',
@@ -891,9 +894,6 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Hall of the drowned',
       );
-      await expect(page.getByTestId('gm-run-on-tv')).toContainText(
-        'Live: Hall of the drowned',
-      );
       await expect
         .poll(async () => (await runSceneList(page, partyId)).activeSceneId)
         .toBe(hallId);
@@ -1048,9 +1048,15 @@ test.describe('экран ведения (телефон)', () => {
       await expect(page.getByTestId('gm-run-mobile-readonly')).toContainText(
         'view-only',
       );
-      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      const mobileSceneName = page.getByTestId('gm-run-scene-name');
+      await expect(mobileSceneName).toHaveText('Hall of the drowned');
+      // На 412 шапка остаётся однострочной: полное имя доступно в title,
+      // дублирующей плашки эфира нет.
+      await expect(mobileSceneName).toHaveAttribute(
+        'title',
         'Hall of the drowned',
       );
+      await expect(page.getByTestId('gm-run-on-tv')).toHaveCount(0);
       await expect(page.getByTestId('scene-canvas')).toHaveAttribute(
         'data-run-mode',
         'true',

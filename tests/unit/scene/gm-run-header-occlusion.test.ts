@@ -35,7 +35,6 @@ function renderHeader(
       partyId: 'p_TEST',
       scene: makeTestScene(),
       context: '',
-      isActive: true,
       readOnly: false,
       saving: false,
       dirty: false,
@@ -47,7 +46,6 @@ function renderHeader(
       onSaveNow: vi.fn(),
       onEditScene: vi.fn(),
       onBack: vi.fn(),
-      onActivate: vi.fn(),
       tvView: 'auto',
       tvViewBusy: false,
       onTvViewChange: vi.fn(),
@@ -99,27 +97,21 @@ describe('GmRunHeader: переключатель режима перекрыт�
 });
 
 describe('GmRunHeader: статус эфира', () => {
-  it('активная сцена: один бейдж «В эфире: name» в шапке', () => {
-    renderHeader({ isActive: true });
-    expect(screen.getByTestId('gm-run-on-tv').textContent).toContain(
-      'scenes.onAirNamed',
-    );
+  it('не дублирует «В эфире: name»: единственный статус — плашка ТВ', () => {
+    renderHeader();
+    // Название сцены уже стоит в шапке, поэтому чипа «Live: name» и его
+    // пары «Not live / Show live» здесь нет: статус активной сцены виден по
+    // зелёной точке в списке и в панели инициативы.
+    expect(screen.queryByTestId('gm-run-on-tv')).toBeNull();
     expect(screen.queryByTestId('gm-run-off-tv')).toBeNull();
     expect(screen.queryByTestId('gm-run-activate')).toBeNull();
-    expect(screen.queryByText('scenes.onScreen')).toBeNull();
-    expect(screen.queryByText('scenes.onAir')).toBeNull();
-  });
-
-  it('неактивная: «Не в эфире» и кнопка «Показать в эфире»', () => {
-    renderHeader({ isActive: false });
-    expect(screen.getByTestId('gm-run-off-tv').textContent).toBe(
-      'scenes.notOnAir',
-    );
-    expect(screen.getByTestId('gm-run-activate').textContent).toContain(
-      'scenes.showOnAir',
-    );
-    expect(screen.queryByTestId('gm-run-on-tv')).toBeNull();
-    expect(screen.queryByText('scenes.notOnTv')).toBeNull();
-    expect(screen.queryByText('scenes.showOnScreen')).toBeNull();
+    expect(screen.queryByText('scenes.onAirNamed')).toBeNull();
+    expect(screen.queryByText('scenes.notOnAir')).toBeNull();
+    expect(screen.queryByText('scenes.showOnAir')).toBeNull();
+    // Остаётся один статус ТВ — он про подключение экрана, а не про сцену.
+    expect(screen.getAllByTestId('gm-run-tv-status')).toHaveLength(1);
+    expect(
+      screen.getByTestId('gm-run-tv-status').getAttribute('data-state'),
+    ).toBe('checking');
   });
 });
