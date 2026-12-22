@@ -75,6 +75,39 @@ async function openFreshSheet(
   return id;
 }
 
+/**
+ * UI-55: заголовки `SectionCard` обязаны использовать Forum (`font-headline`),
+ * как обещает README; проверяем computed font-family у карточек всех секций.
+ */
+async function expectSectionTitleFont(page: Page) {
+  for (const id of [
+    'sandbox-info',
+    'sandbox-derived',
+    'sandbox-collection',
+    'sandbox-progression',
+    'sandbox-conditions',
+    'sandbox-companion',
+    'sandbox-narrative',
+  ]) {
+    const title = page
+      .locator(`[data-testid="${id}"]`)
+      .locator('.font-headline')
+      .first();
+    await expect(
+      title,
+      `${id}: заголовок секции с font-headline`,
+    ).toBeVisible();
+    const family = await title.evaluate(async (element) => {
+      await document.fonts.ready;
+      return getComputedStyle(element).fontFamily;
+    });
+    expect(
+      family.toLowerCase(),
+      `${id}: заголовок секции набран Forum`,
+    ).toContain('dhforum');
+  }
+}
+
 test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
   test(
     'desktop: чтение (en)',
@@ -89,6 +122,7 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист песочницы (en)');
       await expectThemeFont(page, 'DHForum');
+      await expectSectionTitleFont(page);
       await screenshotPage(page, 'sheet-sandbox-top-en.png');
 
       for (const section of READ_SECTIONS) {
@@ -133,6 +167,7 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
         'Редактировать',
       );
       await expectNoRawI18nKeys(page, 'лист песочницы (ru)');
+      await expectSectionTitleFont(page);
       await screenshotPage(page, 'sheet-sandbox-top-ru.png');
     },
   );

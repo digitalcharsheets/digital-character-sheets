@@ -30,7 +30,9 @@ export function SectionCard({
   return (
     <Card data-testid={testId}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-base">{title}</CardTitle>
+        {/* README обещает Forum у заголовков секций: `.font-headline` в
+            sheet.module.css подключает DHForum под `[data-system='sandbox']`. */}
+        <CardTitle className="font-headline text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">{children}</CardContent>
     </Card>
