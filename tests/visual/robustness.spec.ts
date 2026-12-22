@@ -181,8 +181,13 @@ test.describe('устойчивость загрузки', () => {
 
     allowLoad = true;
     await errorState.getByRole('button', { name: 'Retry' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Seraphina Vael' }),
-    ).toBeVisible();
+    // Лист открылся: на телефоне шапка D&D больше не показывает имя (UI-45),
+    // поэтому опираемся на корень листа, а имя проверяем на широких экранах.
+    await expect(page.locator('.dnd-sheet')).toBeVisible();
+    if (test.info().project.name !== 'mobile') {
+      await expect(
+        page.getByRole('heading', { name: 'Seraphina Vael' }),
+      ).toBeVisible();
+    }
   });
 });

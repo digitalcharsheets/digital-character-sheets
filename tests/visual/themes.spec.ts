@@ -30,11 +30,16 @@ test.describe('темы', () => {
       await expect(page.getByTestId('character-card').first()).toBeVisible();
       await expect(page.locator('[data-card-accent]')).toHaveCount(0);
 
-      // Лист: обёртки темы игры тоже нет.
+      // Лист: обёртки темы игры тоже нет. На телефоне шапка D&D скрывает имя
+      // (UI-45), поэтому опора — корень листа, а имя проверяем там, где оно
+      // видно.
       await openApp(page, sheetPath(state.dndId));
-      await expect(
-        page.getByRole('heading', { name: 'Seraphina Vael' }),
-      ).toBeVisible();
+      await expect(page.locator('.dnd-sheet')).toBeVisible();
+      if (test.info().project.name !== 'mobile') {
+        await expect(
+          page.getByRole('heading', { name: 'Seraphina Vael' }),
+        ).toBeVisible();
+      }
       await expect(page.locator('[data-system]')).toHaveCount(0);
 
       // После включения глобальной настройки акцент и тема возвращаются.

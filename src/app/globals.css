@@ -391,6 +391,36 @@ body > div:first-child {
     white-space: normal;
     word-break: break-word;
   }
+
+  /* LANDMARK: HEADER_PHONE_ACTIONS
+     На телефоне, когда игра отдаёт в шапку свои действия (D&D — пилюля
+     вдохновения, sandbox — кнопка усиления), имя и подзаголовок переезжают
+     в секцию «Информация»: шапке остаются логотип и действия. Если слот
+     действий пуст (DH, гостевая ссылка), имя остаётся. Условие
+     `:has(> [data-header-actions] > *)` смотрит на реально отрисованное
+     содержимое слота, а не на объявленный компонент. Логотип в этом режиме
+     не сжимается, а группа identity не ужимается ниже содержимого: на
+     320–375 px действия переносятся на вторую строку, а не наезжают. */
+  .app-header.is-character-sheet
+    .header-identity:has(> [data-header-actions] > *)
+    .header-character-info,
+  .app-header.is-character-sheet
+    .header-identity:has(> [data-header-actions] > *)
+    .header-character-separator {
+    display: none;
+  }
+
+  .app-header.is-character-sheet
+    .header-identity:has(> [data-header-actions] > *) {
+    min-width: fit-content;
+  }
+
+  /* Логотип не сжимается: иначе сузившийся бокс ссылки увёл бы знак под имя. */
+  .app-header.is-character-sheet
+    .header-identity:has(> [data-header-actions] > *)
+    .header-brand {
+    flex-shrink: 0;
+  }
 }
 
 /* ================================================================

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
@@ -499,6 +499,188 @@ test.describe('адаптивность', () => {
         .toBeLessThanOrEqual(32);
     },
   );
+
+  /*
+    ─── LANDMARK: HEADER_PHONE_IDENTITY ──────────────────────────────────
+    UI-45: на телефоне имя и подзаголовок D&D уезжают в «Информацию» —
+    шапке остаются логотип и действия (D4: скрываем только когда игра
+    реально рисует свои действия в шапке; у DH на телефоне слот пуст, поэтому
+    имя остаётся). На планшете и десктопе имя и подзаголовок на месте,
+    логотип их не перекрывает.
+  */
+  test('шапка D&D: идентичность скрыта на телефоне, видна на планшете и десктопе', async ({
+    page,
+    context,
+  }) => {
+    interface Box {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }
+
+    /** Прямоугольники пересекаются больше чем на 1 px (допуск на субпиксели). */
+    const boxesOverlap = (a: Box, b: Box): boolean =>
+      a.x < b.x + b.width - 1 &&
+      b.x < a.x + a.width - 1 &&
+      a.y < b.y + b.height - 1 &&
+      b.y < a.y + a.height - 1;
+
+    const requireBox = async (
+      locator: Locator,
+      label: string,
+    ): Promise<Box> => {
+      const box = await locator.boundingBox();
+      expect(box, `${label}: элемент имеет геометрию`).not.toBeNull();
+      return box!;
+    };
+
+    await prepare(context);
+    const state = getState();
+
+    if (isMobile()) {
+      await openApp(page, sheetPath(state.dndId));
+
+      for (const width of [320, 360, 412]) {
+        await page.setViewportSize({ width, height: 839 });
+        const header = page.locator('header.app-header');
+        await expect(header).toBeVisible();
+
+        // Игра отдаёт в шапку пилюлю Inspiration — имя, подзаголовок и
+        // разделитель скрыты: шапка показывает логотип и действия.
+        await expect(header.locator('.header-character-info')).toBeHidden();
+        await expect(
+          header.locator('.header-character-separator'),
+        ).toBeHidden();
+
+        const logo = await requireBox(
+          header.locator('img').first(),
+          `${width}: логотип`,
+        );
+        expect(Math.round(logo.width), `${width}: знак 40 px`).toBe(40);
+        expect(Math.round(logo.height), `${width}: знак 40 px`).toBe(40);
+
+        const targets: [string, Locator][] = [
+          ['Inspiration', header.getByRole('group', { name: 'Inspiration' })],
+          ['Share', header.getByTestId('share-button')],
+          ['History', header.getByTestId('history-button')],
+          [
+            'Theme',
+            header.getByRole('button', {
+              name: /toggle theme|переключить тему/i,
+            }),
+          ],
+          ['User', header.getByRole('button', { name: /Open user menu/i })],
+        ];
+        const boxes = await Promise.all(
+          targets.map(async ([name, target]) => {
+            await expect(target, `${width}: ${name} виден`).toBeVisible();
+            return [
+              name,
+              await requireBox(target, `${width}: ${name}`),
+            ] as const;
+          }),
+        );
+
+        for (const [name, box] of boxes) {
+          expect(
+            boxesOverlap(logo, box),
+            `${width}: логотип перекрывает «${name}»`,
+          ).toBe(false);
+        }
+        for (let i = 0; i < boxes.length; i += 1) {
+          for (let j = i + 1; j < boxes.length; j += 1) {
+            expect(
+              boxesOverlap(boxes[i][1], boxes[j][1]),
+              `${width}: «${boxes[i][0]}» перекрывает «${boxes[j][0]}»`,
+            ).toBe(false);
+          }
+        }
+
+        // На 412 шапка обязана уложиться в одну строку; на 320–360 действия
+        // могут переноситься, но без наложения и горизонтального overflow.
+        if (width === 412) {
+          await expect
+            .poll(async () => Math.round((await header.boundingBox())!.height))
+            .toBeLessThan(100);
+        }
+        // На 320–360 проверяем саму шапку: контент листа в эту полосу не
+        // входит, а шапка обязана уложиться без горизонтального излишка.
+        const headerOverflow = await page.evaluate(() => {
+          const element = document.querySelector('header.app-header');
+          const inner = element?.querySelector('.header-inner');
+          return {
+            header: element ? element.scrollWidth - element.clientWidth : 0,
+            inner: inner ? inner.scrollWidth - inner.clientWidth : 0,
+          };
+        });
+        expect(
+          headerOverflow.header,
+          `${width}: шапка не вылезает вбок`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          headerOverflow.inner,
+          `${width}: строка шапки не вылезает вбок`,
+        ).toBeLessThanOrEqual(1);
+      }
+      await expectNoHorizontalOverflow(page);
+
+      // DH1 на телефоне: слот действий пуст, поэтому имя и подзаголовок
+      // остаются, а логотип их не перекрывает.
+      await page.setViewportSize({ width: 412, height: 839 });
+      await openApp(page, sheetPath(state.dhId));
+      const dhHeader = page.locator('header.app-header');
+      await expect(dhHeader.locator('.header-character-info')).toBeVisible();
+      await expect(dhHeader.locator('.header-identity h2')).toHaveText(
+        'Lucius Varn',
+      );
+      await expect(dhHeader.locator('.header-character-info p')).toBeVisible();
+      const dhLogo = await requireBox(
+        dhHeader.locator('img').first(),
+        'DH: логотип',
+      );
+      const dhName = await requireBox(
+        dhHeader.locator('.header-identity h2'),
+        'DH: имя',
+      );
+      expect(
+        boxesOverlap(dhLogo, dhName),
+        'DH: логотип не наезжает на имя',
+      ).toBe(false);
+      await expectNoHorizontalOverflow(page);
+      return;
+    }
+
+    // Планшет 1024 и десктоп 1440: имя и подзаголовок на месте.
+    await openApp(page, sheetPath(state.dndId));
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const header = page.locator('header.app-header');
+      const info = header.locator('.header-character-info');
+      await expect(info).toBeVisible();
+      await expect(info.locator('h2')).toHaveText('Seraphina Vael');
+      await expect(info.locator('p')).toBeVisible();
+      await expect(info.locator('p')).toContainText('Lvl 7');
+      const logo = await requireBox(
+        header.locator('img').first(),
+        `${width}: логотип`,
+      );
+      const name = await requireBox(info.locator('h2'), `${width}: имя`);
+      expect(
+        boxesOverlap(logo, name),
+        `${width}: логотип не наезжает на имя`,
+      ).toBe(false);
+      await expectNoHorizontalOverflow(page);
+    }
+
+    // Узкий планшет 768–1023: имя остаётся, подзаголовок скрыт правилом
+    // NARROW_TABLET_HEADER_LABELS (оно не про UI-45).
+    await page.setViewportSize({ width: 768, height: 900 });
+    const header = page.locator('header.app-header');
+    await expect(header.locator('.header-character-info h2')).toBeVisible();
+    await expect(header.locator('.header-character-info p')).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+  });
 
   test('переключение языка EN ↔ RU', async ({ page, context }) => {
     await prepare(context);
@@ -1544,17 +1726,21 @@ test.describe('единый режим правки листа', { tag: '@fast' 
       await openApp(page, sheetPath(id));
       await expectViewMode(page);
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
-      // Быстрые действия в просмотре видны по замыслу: чекбоксы/радио и
-      // карточка хитов (поле «+/-» и заметка к хитам пишут сразу). Остальных
-      // полей ввода данных в просмотре быть не должно.
+      // Быстрые действия в просмотре видны по замыслу: чекбоксы/радио,
+      // карточка хитов (поле «+/-» и заметка к хитам пишут сразу) и форма
+      // «Add experience» у прогресса (UI-51: добавляет опыт без входа в
+      // правку). Остальных полей ввода данных в просмотре быть не должно.
       const strayInputs = await page
         .locator(
           'main input:not([type="checkbox"]):not([type="radio"]):visible, main textarea:visible, main select:visible',
         )
         .evaluateAll(
           (nodes) =>
-            nodes.filter((node) => !node.closest('[id$="hit-points-card"]'))
-              .length,
+            nodes.filter(
+              (node) =>
+                !node.closest('[id$="hit-points-card"]') &&
+                !node.closest('[data-testid="dnd-exp-form"]'),
+            ).length,
         );
       expect(strayInputs, 'поля ввода данных вне быстрых действий').toBe(0);
       for (const testId of [

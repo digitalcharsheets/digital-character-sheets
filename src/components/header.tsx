@@ -282,9 +282,13 @@ export function Header({
               </Button>
             )}
 
+            {/* `header-brand` нужен правилу телефона: когда игра отдаёт свои
+                действия в шапку, ссылка-логотип не сжимается и не уезжает
+                иконкой под соседний блок (см. HEADER_PHONE_ACTIONS). На
+                остальных страницах текст бренда по-прежнему усекается. */}
             <Link
               href="/"
-              className="flex min-w-0 items-center gap-2"
+              className="header-brand flex min-w-0 items-center gap-2"
               aria-label={t('common.backToDashboard')}
               aria-current={pathname === '/' ? 'page' : undefined}
             >
@@ -308,14 +312,17 @@ export function Header({
 
             {/* ─── LANDMARK: HEADER_IDENTITY_CHARACTER_INFO ─── */}
             {/* Имя и система живут в одной строке и на десктопе, и в compact
-              view, поэтому размеры шрифта ужаты. */}
+              view, поэтому размеры шрифта ужаты. На телефоне, когда игра
+              отдаёт в шапку свои действия, этот блок скрыт правилом
+              HEADER_PHONE_ACTIONS в globals.css: шапке нужны логотип и
+              действия, а идентичность листа есть в секции «Информация». */}
             {displayCharacter ? (
               <>
                 <Separator
                   orientation="vertical"
-                  className="hidden h-8 shrink-0 md:block"
+                  className="header-character-separator hidden h-8 shrink-0 md:block"
                 />
-                <div className="flex min-w-0 flex-col gap-0">
+                <div className="header-character-info flex min-w-0 flex-col gap-0">
                   <h2
                     className={`font-headline truncate font-bold tracking-tight ${isPhoneView ? 'text-sm md:text-base lg:text-lg' : 'text-lg xl:text-xl'}`}
                     title={displayCharacter.name}
@@ -349,12 +356,22 @@ export function Header({
             ) : null}
             {/* ─── END LANDMARK: HEADER_IDENTITY_CHARACTER_INFO ─── */}
 
+            {/* Обёртка нужна CSS-правилу телефона: `:has(> [data-header-actions] > *)`
+                срабатывает только когда слот игры реально что-то отрисовал
+                (DH на телефоне возвращает null, D&D показывает пилюлю
+                вдохновения). Пустой слот к тому же скрыт, чтобы не оставлять
+                после себя flex-элемент с gap и не сужать имя без причины. */}
             {displayCharacter && HeaderActions && !readOnly && (
-              <HeaderActions
-                character={displayCharacter}
-                isCompactView={isCompactView}
-                isPhoneView={isPhoneView}
-              />
+              <div
+                data-header-actions
+                className="flex shrink-0 items-center empty:hidden"
+              >
+                <HeaderActions
+                  character={displayCharacter}
+                  isCompactView={isCompactView}
+                  isPhoneView={isPhoneView}
+                />
+              </div>
             )}
           </div>
 
