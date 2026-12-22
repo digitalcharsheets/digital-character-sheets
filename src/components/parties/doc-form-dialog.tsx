@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import type { PartyMemberView } from '@/lib/parties/shared';
@@ -87,6 +88,8 @@ export function DocFormDialog({
     showAudience && audience === 'selected' && picked.size === 0;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Предпросмотр Markdown в том же попапе: форма не теряет введённый текст.
+  const [preview, setPreview] = useState(false);
 
   const toggleMember = (memberId: string) => {
     setPicked((current) => {
@@ -148,6 +151,26 @@ export function DocFormDialog({
               rows={6}
               placeholder={t('parties.docBodyPlaceholder')}
             />
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-pressed={preview}
+                onClick={() => setPreview((current) => !current)}
+                data-testid="doc-preview-toggle"
+              >
+                {t('narrative.preview')}
+              </Button>
+            </div>
+            {preview ? (
+              <div
+                className="max-h-48 overflow-y-auto rounded-md border p-3"
+                data-testid="doc-preview"
+              >
+                <NarrativeMarkdown value={body} />
+              </div>
+            ) : null}
           </div>
 
           {showAudience && (

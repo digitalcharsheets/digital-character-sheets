@@ -35,6 +35,7 @@ description: "UI kit inventory generated from kit.registry.ts: components, size 
 | `select` | `select.tsx` | — |
 | `separator` | `separator.tsx` | — |
 | `sheet` | `sheet.tsx` | — |
+| `narrative-markdown` | `narrative-markdown.tsx` | — |
 | `skeleton` | `skeleton.tsx` | — |
 | `summary-subtitle` | `summary-subtitle.tsx` | — |
 | `switch` | `switch.tsx` | — |
@@ -95,7 +96,6 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 | `src/components/characters/sortable-character-card.tsx` | 1 | drag-хэндл: нужны ref/listeners dnd-kit | не снимается: контракт dnd-kit |
 | `src/components/sheets/sortable-rows.tsx` | 1 | drag-хэндл строки листа | не снимается: контракт dnd-kit |
 | `src/components/import-character-dialog.tsx` | 1 | скрытый нативный file input | не снимается: input[type=file] нельзя заменить |
-| `src/components/sheets/narrative-markdown.tsx` | 1 | GFM-чекбокс рендерит react-markdown | не снимается: часть markdown-рендера |
 | `src/components/boot/boot-screen.tsx` | 1 | экран запуска рисуется без CSS-чанков: Button живёт на Tailwind-классах | не снимается: требование к первому кадру |
 | `src/components/parties/gm-run-scenes.tsx` | 7 | строка/чип сцены и сворачиваемая группа навигации (глава, локация, одиночные, без главы): кнопка-строка с шевроном, точкой активной сцены, aria-expanded/controls и вложенными подписями; Button не даёт разметку строки списка навигации | пересмотреть, если в ките появится вариант кнопки-строки списка навигации |
 | `src/components/parties/gm-run-token-panel.tsx` | 1 | строка токена в панели ведения: кнопка с цветной точкой, подписью и бейджами хода/скрытости | пересмотреть, если в ките появится вариант кнопки-строки списка токенов |

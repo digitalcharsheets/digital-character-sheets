@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Eye, Pencil } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Sheet,
@@ -16,8 +17,6 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext } from '@/context/character-context';
 import { useTranslation } from '@/context/language-context';
-
-import { NarrativeMarkdown } from './narrative-markdown';
 
 type NarrativeMode = 'view' | 'edit';
 

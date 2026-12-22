@@ -3,7 +3,7 @@
 
 import type { ReactNode } from 'react';
 
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -38,9 +38,12 @@ export function PartySectionHeader({
 
 /** Пара иконочных кнопок «изменить/удалить» для документа или сессии. */
 export function DocActions({
+  onView,
   onEdit,
   onDelete,
 }: {
+  /** Просмотр документа в окне (Markdown); у игрока кнопки правки/удаления нет. */
+  onView?: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -48,6 +51,18 @@ export function DocActions({
 
   return (
     <div className="flex gap-1">
+      {onView ? (
+        <Button
+          size="icon-sm-touch"
+          variant="ghost"
+          aria-label={t('common.view')}
+          title={t('common.view')}
+          onClick={onView}
+          data-testid="doc-view"
+        >
+          <Eye aria-hidden className="h-3.5 w-3.5" />
+        </Button>
+      ) : null}
       <Button
         size="icon-sm-touch"
         variant="ghost"

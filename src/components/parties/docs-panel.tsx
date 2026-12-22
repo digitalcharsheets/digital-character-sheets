@@ -7,6 +7,7 @@ import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import type { TranslationKey } from '@/lib/i18n';
@@ -19,6 +20,7 @@ import { saveManually } from '@/lib/storage/client';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
 import { DocFormDialog, type DocFormValues } from './doc-form-dialog';
+import { DocViewDialog } from './doc-view-dialog';
 import { sendPartyDocumentSave } from './party-document-save';
 import {
   DocActions,
@@ -114,6 +116,7 @@ export function DocsPanel({
     4_000,
   );
   const [form, setForm] = useState<{ doc: PartyNoteView | null } | null>(null);
+  const [viewing, setViewing] = useState<PartyNoteView | null>(null);
   const [deleting, setDeleting] = useState<PartyNoteView | null>(null);
 
   const save = async (values: DocFormValues): Promise<boolean> => {
@@ -249,15 +252,19 @@ export function DocsPanel({
                   </div>
                   {canEdit && (
                     <DocActions
+                      onView={() => setViewing(doc)}
                       onEdit={() => setForm({ doc })}
                       onDelete={() => setDeleting(doc)}
                     />
                   )}
                 </div>
                 {doc.body && (
-                  <p className="text-muted-foreground text-sm whitespace-pre-wrap">
-                    {doc.body}
-                  </p>
+                  <div
+                    className="text-muted-foreground"
+                    data-testid={isNotes ? 'note-body' : 'handout-body'}
+                  >
+                    <NarrativeMarkdown value={doc.body} />
+                  </div>
                 )}
                 {!isNotes && (
                   <div className="mt-auto pt-2">
@@ -305,6 +312,16 @@ export function DocsPanel({
         />
       )}
 
+      <DocViewDialog
+        doc={viewing}
+        canEdit={canEdit}
+        onEdit={() => {
+          const doc = viewing;
+          setViewing(null);
+          if (doc) setForm({ doc });
+        }}
+        onClose={() => setViewing(null)}
+      />
       {canEdit && (
         <DocDeleteDialog
           open={deleting !== null}

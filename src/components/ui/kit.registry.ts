@@ -113,6 +113,7 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'select', file: 'select.tsx', base: ['h-10'] },
   { id: 'separator', file: 'separator.tsx' },
   { id: 'sheet', file: 'sheet.tsx' },
+  { id: 'narrative-markdown', file: 'narrative-markdown.tsx' },
   { id: 'skeleton', file: 'skeleton.tsx' },
   { id: 'summary-subtitle', file: 'summary-subtitle.tsx' },
   { id: 'switch', file: 'switch.tsx' },
@@ -229,12 +230,6 @@ export const ALLOWANCES = {
       count: 1,
       reason: 'скрытый нативный file input',
       until: 'не снимается: input[type=file] нельзя заменить',
-    },
-    {
-      file: 'src/components/sheets/narrative-markdown.tsx',
-      count: 1,
-      reason: 'GFM-чекбокс рендерит react-markdown',
-      until: 'не снимается: часть markdown-рендера',
     },
     {
       file: 'src/components/boot/boot-screen.tsx',

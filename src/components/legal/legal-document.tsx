@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageHeader } from '@/components/layout/page-header';
-import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
 import { Badge } from '@/components/ui/badge';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { useTranslation } from '@/context/language-context';
 import { buildLegalToc } from '@/lib/legal/toc';
 

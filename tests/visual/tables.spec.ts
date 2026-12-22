@@ -803,9 +803,16 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
 
       await page.getByRole('button', { name: 'Add note' }).click();
       await page.getByTestId('doc-title-input').fill('Roster test note');
-      await page
-        .getByTestId('doc-body-input')
-        .fill('Created by the visual suite and deleted right away.');
+      const noteMarkdown =
+        '## План сессии\n\n- Проверить мост\n- Найти культистов';
+      await page.getByTestId('doc-body-input').fill(noteMarkdown);
+      // Предпросмотр в том же попапе: Markdown рендерится до сохранения.
+      await page.getByTestId('doc-preview-toggle').click();
+      const preview = page.getByTestId('doc-preview');
+      await expect(preview.locator('h2')).toHaveText('План сессии');
+      await expect(preview.locator('li')).toHaveCount(2);
+      await page.getByTestId('doc-preview-toggle').click();
+      await expect(page.getByTestId('doc-preview')).toHaveCount(0);
       await page.getByTestId('doc-submit').click();
       await expect(page.getByTestId('note-card')).toHaveCount(3);
 
@@ -813,6 +820,34 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         .getByTestId('note-card')
         .filter({ hasText: 'Roster test note' });
       await expect(card).toBeVisible();
+      // Карточка заметки рендерит Markdown, как у игроков, а не plain-text.
+      const cardBody = card.getByTestId('note-body');
+      await expect(cardBody.locator('h2')).toHaveText('План сессии');
+      await expect(cardBody.locator('li')).toHaveCount(2);
+
+      // Всплывающее окно просмотра: тот же Markdown и переход в правку.
+      await card.getByTestId('doc-view').click();
+      const viewDialog = page.getByTestId('doc-view-dialog');
+      await expect(viewDialog).toBeVisible();
+      await expect(viewDialog.getByTestId('doc-view-title')).toHaveText(
+        'Roster test note',
+      );
+      const viewBody = viewDialog.getByTestId('doc-view-body');
+      await expect(viewBody.locator('h2')).toHaveText('План сессии');
+      await expect(viewBody.locator('li')).toHaveCount(2);
+      await screenshotPage(page, 'table-gm-note-view-en.png', {
+        maskAvatar: false,
+      });
+      await viewDialog.getByTestId('doc-view-edit').click();
+      await expect(page.getByTestId('doc-title-input')).toHaveValue(
+        'Roster test note',
+      );
+      await expect(page.getByTestId('doc-body-input')).toHaveValue(
+        noteMarkdown,
+      );
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByTestId('doc-view-dialog')).toHaveCount(0);
+
       await card.getByRole('button', { name: 'Delete' }).click();
       await page
         .getByRole('alertdialog')

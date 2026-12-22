@@ -72,7 +72,11 @@ describe('notes мастера', () => {
 
     const created = await notesPost(
       json(
-        { title: 'Тайна', body: 'Культ', tag: 'secret' },
+        {
+          title: 'Тайна',
+          body: '## Культ\n\n- Свечи\n- Тайник',
+          tag: 'secret',
+        },
         { cookie: gmCookie },
       ),
       paramsFor(party.id),
@@ -85,6 +89,8 @@ describe('notes мастера', () => {
       tag: 'secret',
       rev: 1,
     });
+    // Markdown хранится как есть: сервер не нормализует и не экранирует тело.
+    expect(createdBody.doc.body).toBe('## Культ\n\n- Свечи\n- Тайник');
     const docId = createdBody.doc.id as string;
 
     const missingMatch = await notePut(

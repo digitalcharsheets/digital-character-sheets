@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { describe, expect, it } from 'vitest';
 
-import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
 import { narrativeInitialMode } from '@/components/sheets/narrative-sheet';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { listGameModules } from '@/games/registry';
 
 import { makeCharacter } from '@tests/support';

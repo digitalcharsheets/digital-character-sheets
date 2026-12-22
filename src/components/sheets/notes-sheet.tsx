@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Sheet,
@@ -32,7 +33,6 @@ import { useToast } from '@/hooks/use-toast';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-import { NarrativeMarkdown } from './narrative-markdown';
 import { narrativeInitialMode } from './narrative-sheet';
 
 interface NotesSheetProps {
