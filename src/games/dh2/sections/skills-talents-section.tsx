@@ -269,7 +269,7 @@ const SkillTable = ({
               >
                 {(handle) => (
                   <>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       {handle}
                       {!hideNotes && (
                         <Popover>
@@ -306,7 +306,7 @@ const SkillTable = ({
                         placeholder={t('dh2.newSkillPlaceholder')}
                         onChange={(e) => onNameChange(skill.id, e.target.value)}
                         aria-label={t('common.name')}
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 px-2"
                       />
                       <Button
                         variant="ghost"
@@ -317,7 +317,7 @@ const SkillTable = ({
                         <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <select
                         value={stored ?? ''}
                         onChange={(e) =>
@@ -340,7 +340,7 @@ const SkillTable = ({
                           </option>
                         ))}
                       </select>
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-3">
                         {trainingOptions.map((option) => (
                           <TrainingCheckbox
                             key={option.key}
@@ -381,6 +381,7 @@ const SkillTable = ({
               <TableHead
                 className={cn(
                   'w-11 px-1 text-center',
+                  editing && 'w-20',
                   compact && 'text-10px w-6 p-0',
                 )}
                 title={t('dh2.characteristic')}
@@ -514,7 +515,11 @@ const SkillTable = ({
                         )}
                       </TableCell>
                       <TableCell
-                        className={cn('px-1 text-center', compact && 'p-1')}
+                        className={cn(
+                          'px-1 text-center',
+                          editing && 'px-0',
+                          compact && 'p-1',
+                        )}
                       >
                         {editing ? (
                           <select
@@ -526,10 +531,7 @@ const SkillTable = ({
                               )
                             }
                             aria-label={t('dh2.characteristic')}
-                            className={cn(
-                              'border-input bg-background focus-visible:ring-ring h-8 rounded-md border px-1 text-xs shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none',
-                              compact ? 'w-9' : 'w-11',
-                            )}
+                            className="border-input bg-background focus-visible:ring-ring h-8 w-20 rounded-md border px-1 text-xs shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
                           >
                             <option value="">—</option>
                             {CHARACTERISTICS.map((option) => (
@@ -1011,7 +1013,7 @@ export function SkillsTalentsSection({
                       value={newSkillChar}
                       onChange={(e) => setNewSkillChar(e.target.value)}
                       aria-label={t('dh2.characteristic')}
-                      className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                      className="border-input bg-background focus-visible:ring-ring flex h-9 w-20 shrink-0 rounded-md border px-2 py-1 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
                     >
                       {CHARACTERISTICS.map((code) => (
                         <option
