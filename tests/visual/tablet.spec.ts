@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
   expectNoRawI18nKeys,
@@ -31,6 +31,106 @@ async function scrollPageTop(page: Page): Promise<void> {
     document.querySelector('main')?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   });
+}
+
+/**
+ * Таблица пользователей на планшете должна целиком помещаться в карточку:
+ * все три действия строки (включая удаление) видны без горизонтального скролла.
+ * Даты (`Created`/`Last login`) на этой ширине скрыты — иначе они вытесняют
+ * Actions за край таблицы.
+ */
+async function expectAdminActionsVisible(
+  page: Page,
+  expectedRows: number,
+): Promise<void> {
+  const rows = page.getByTestId('admin-user-row');
+  await expect(rows).toHaveCount(expectedRows);
+
+  const table = page
+    .locator('table')
+    .filter({ has: page.getByTestId('admin-user-row') });
+  await expect(table).toBeVisible();
+  // Таблица ниже первого экрана: без прокрутки toBeInViewport врёт.
+  await table.scrollIntoViewIfNeeded();
+
+  const overflow = await table.evaluate((element) => {
+    const scroller = element.parentElement as HTMLElement;
+    return {
+      scroll: scroller.scrollWidth - scroller.clientWidth,
+      right: scroller.getBoundingClientRect().right,
+    };
+  });
+  expect(
+    overflow.scroll,
+    'таблица пользователей: горизонтальный скролл',
+  ).toBeLessThanOrEqual(1);
+
+  for (const row of await rows.all()) {
+    const actions = row.locator('td').last().getByRole('button');
+    await expect(actions).toHaveCount(3);
+    // Третья кнопка — удаление (Trash2): destructive-токен и доступное имя.
+    const deleteButton = actions.last();
+    await expect(deleteButton).toHaveAccessibleName(/.+/);
+    await expect(deleteButton).toHaveClass(/text-destructive-soft-foreground/);
+    for (const action of await actions.all()) {
+      await expect(action).toBeVisible();
+      await expect(action).toHaveAccessibleName(/.+/);
+      await expect(action).toBeInViewport();
+      const box = await action.boundingBox();
+      expect(box, 'действие строки: геометрия').not.toBeNull();
+      expect(
+        box!.x + box!.width,
+        'действие строки: не обрезано краем таблицы',
+      ).toBeLessThanOrEqual(overflow.right + 1);
+    }
+  }
+}
+
+/** Подписи колонок таблицы пользователей для языка сценария. */
+const ADMIN_COLUMN_LABELS = {
+  en: {
+    visible: ['User', 'Role', 'Status', 'Sheets', 'Actions'],
+    hidden: ['Created', 'Last login'],
+  },
+  ru: {
+    visible: ['Пользователь', 'Роль', 'Статус', 'Листы', 'Действия'],
+    hidden: ['Создан', 'Вход'],
+  },
+} as const;
+
+/**
+ * На планшете (ниже xl) основные колонки и действия видны, а даты скрыты —
+ * иначе они вытесняют Actions за край таблицы.
+ */
+async function expectAdminTableColumns(
+  page: Page,
+  language: 'en' | 'ru',
+): Promise<void> {
+  const labels = ADMIN_COLUMN_LABELS[language];
+  for (const name of labels.visible) {
+    await expect(page.getByRole('columnheader', { name })).toBeVisible();
+  }
+  for (const name of labels.hidden) {
+    await expect(page.getByRole('columnheader', { name })).toHaveCount(0);
+  }
+}
+
+/**
+ * Открыть /admin/users под служебным админом, отфильтровать visual-admin-*
+ * (четыре строки и стабильные счётчики, независимые от числа воркеров) и
+ * проверить действия строки и колонки, доступные на ширине планшета.
+ */
+async function openAdminUsersTable(
+  page: Page,
+  context: BrowserContext,
+  language: 'en' | 'ru',
+): Promise<void> {
+  await prepare(context, { account: 'admin', language });
+  await openApp(page, '/admin/users');
+  await page.getByTestId('admin-search').fill('visual-admin-');
+  await expect(page.getByTestId('admin-user-row')).toHaveCount(4);
+  await expectAdminActionsVisible(page, 4);
+  await expectAdminTableColumns(page, language);
 }
 
 test.describe('планшет 1024x768', () => {
@@ -136,12 +236,7 @@ test.describe('планшет 1024x768', () => {
       'нет админского аккаунта в .visual-state.json',
     );
 
-    await prepare(context, { account: 'admin' });
-    await openApp(page, '/admin/users');
-    // Фильтр оставляет только служебные visual-admin-*: три строки и
-    // стабильные счётчики, независимые от числа воркеров.
-    await page.getByTestId('admin-search').fill('visual-admin-');
-    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await openAdminUsersTable(page, context, 'en');
     await scrollPageTop(page);
     await screenshotPage(page, 'admin-en.png');
   });
@@ -152,10 +247,7 @@ test.describe('планшет 1024x768', () => {
       'нет админского аккаунта в .visual-state.json',
     );
 
-    await prepare(context, { account: 'admin', language: 'ru' });
-    await openApp(page, '/admin/users');
-    await page.getByTestId('admin-search').fill('visual-admin-');
-    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    await openAdminUsersTable(page, context, 'ru');
     await scrollPageTop(page);
     await screenshotPage(page, 'admin-ru.png');
   });
@@ -271,10 +363,9 @@ test.describe('планшет 768x1024 (портрет)', () => {
       'нет админского аккаунта в .visual-state.json',
     );
 
-    await prepare(context, { account: 'admin' });
-    await openApp(page, '/admin/users');
-    await page.getByTestId('admin-search').fill('visual-admin-');
-    await expect(page.getByTestId('admin-user-row')).toHaveCount(3);
+    // 768×1024: семь колонок не влезали, Actions уезжали за кадр. После
+    // скрытия дат все действия и подписи должны быть видны без скролла.
+    await openAdminUsersTable(page, context, 'en');
     await scrollPageTop(page);
     await screenshotPage(page, 'admin-portrait-en.png');
   });

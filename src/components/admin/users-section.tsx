@@ -441,13 +441,15 @@ export function UsersSection() {
                       sortKey="sheets"
                       className="hidden md:table-cell"
                     />
+                    {/* Даты — второстепенные колонки: на планшете и в узком
+                        десктопе они вытесняли Actions за край таблицы. */}
                     <SortHead
                       sort={sort}
                       order={order}
                       onSort={sortBy}
                       label={t('admin.columnCreated')}
                       sortKey="created"
-                      className="hidden md:table-cell"
+                      className="hidden xl:table-cell"
                     />
                     <SortHead
                       sort={sort}
@@ -455,7 +457,7 @@ export function UsersSection() {
                       onSort={sortBy}
                       label={t('admin.columnLastLogin')}
                       sortKey="login"
-                      className="hidden md:table-cell"
+                      className="hidden xl:table-cell"
                     />
                     <TableHead className="text-right">
                       {t('admin.columnActions')}
@@ -564,10 +566,10 @@ export function UsersSection() {
                         <TableCell className="hidden md:table-cell">
                           {sheetsButton}
                         </TableCell>
-                        <TableCell className="text-muted-foreground hidden text-xs whitespace-nowrap md:table-cell">
+                        <TableCell className="text-muted-foreground hidden text-xs whitespace-nowrap xl:table-cell">
                           {formatAdminDate(item.createdAt, language)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground hidden text-xs whitespace-nowrap md:table-cell">
+                        <TableCell className="text-muted-foreground hidden text-xs whitespace-nowrap xl:table-cell">
                           {formatAdminDateTime(item.lastLoginAt, language)}
                         </TableCell>
                         <TableCell>

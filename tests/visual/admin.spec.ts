@@ -181,6 +181,42 @@ test.describe('admin', () => {
         .first(),
     ).toHaveClass(/bg-primary-soft/);
 
+    // Действия строки обязаны быть видны на всех ширинах — это и проверка
+    // того, что таблица не выталкивает правую колонку за кадр.
+    await expect(
+      page.getByRole('columnheader', { name: 'Actions' }),
+    ).toBeVisible();
+    for (const username of [
+      'visual-admin-alice',
+      'visual-admin-bob',
+      'visual-admin-carol',
+    ]) {
+      const row = rowByUsername(page, username);
+      await expect(
+        row.getByRole('button', { name: /^Edit user:/ }),
+      ).toBeVisible();
+      await expect(
+        row.getByRole('button', { name: /^(Block|Unblock):/ }),
+      ).toBeVisible();
+      await expect(row.getByRole('button', { name: /^Delete:/ })).toBeVisible();
+    }
+    // Даты — второстепенные колонки: только на широком десктопе (xl).
+    if (isMobile()) {
+      await expect(
+        page.getByRole('columnheader', { name: 'Created' }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('columnheader', { name: 'Last login' }),
+      ).toHaveCount(0);
+    } else {
+      await expect(
+        page.getByRole('columnheader', { name: 'Created' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('columnheader', { name: 'Last login' }),
+      ).toBeVisible();
+    }
+
     // Таблица со скроллом не должна растягивать страницу по горизонтали.
     await expectNoHorizontalOverflow(page);
 
