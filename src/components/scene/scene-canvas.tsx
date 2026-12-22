@@ -737,7 +737,11 @@ function SceneEditCanvas({
           fit={fit}
         />
         {drag?.kind === 'marquee' ? (
-          <SceneMarqueeRect drag={drag} grid={scene.grid} />
+          <SceneMarqueeRect
+            drag={drag}
+            grid={scene.grid}
+            metrics={overlayMetrics}
+          />
         ) : null}
       </div>
       {!readOnly && overlayMetrics ? (

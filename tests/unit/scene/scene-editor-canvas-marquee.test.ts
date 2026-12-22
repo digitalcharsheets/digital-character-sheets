@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import {
+  CANVAS_PADDING,
   canvasMetrics,
   clientFromCellPoint,
 } from '@/components/scene/scene-canvas-math';
@@ -146,6 +147,25 @@ function marqueeRectStyle() {
   };
 }
 
+/**
+ * Ожидаемые координаты рамки внутри трансформированного inner-div:
+ * сетка вписана с `fit`/letterbox, поэтому `left = (offsetX - pad) + cell*40*fit`;
+ * zoom/pan применяет родительский transform и в style не входит.
+ */
+function innerMarqueePoint(
+  cellX: number,
+  cellY: number,
+): { left: number; top: number; fit: number } {
+  const canvas = screen.getByTestId('scene-canvas');
+  const metrics = canvasMetrics(canvas, TEST_SCENE_GRID)!;
+  return {
+    left:
+      metrics.offsetX - CANVAS_PADDING + cellX * SCENE_CELL_PX * metrics.fit,
+    top: metrics.offsetY - CANVAS_PADDING + cellY * SCENE_CELL_PX * metrics.fit,
+    fit: metrics.fit,
+  };
+}
+
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
@@ -177,6 +197,10 @@ describe('рамка в «Выборе»: сырой старт под курс�
   it('старт и текущая точка не снапятся и не зависят от зума/панорамы', () => {
     const view = { zoom: 1.5, panX: 32, panY: -18 };
     const { onSelect } = renderCanvas(objectsScene(), { view });
+    // Фикстура 24×16 в контейнере 800×600 вписывается с fit<1 и letterbox:
+    // без поправки на fit/offset рамка уезжала бы от курсора.
+    const origin = innerMarqueePoint(1.25, 1.75);
+    expect(origin.fit).toBeLessThan(1);
     // Старт на пустом месте (левее фигуры): в «Выборе» объект под курсором
     // начал бы перетаскивание, а не рамку.
     const start = clientPoint(1.25, 1.75, view);
@@ -187,10 +211,11 @@ describe('рамка в «Выборе»: сырой старт под курс�
       clientX: start.left,
       clientY: start.top,
     });
-    // Снап сдвинул бы старт к 1.5/2.0 (60/80 px).
+    // Снап сдвинул бы старт к 1.5/2.0; старые координаты без fit — к
+    // (50, 70) вместо (40.2, 85.0), то есть мимо курсора.
     expect(marqueeRectStyle()).toMatchObject({
-      left: expect.closeTo(1.25 * SCENE_CELL_PX, 2),
-      top: expect.closeTo(1.75 * SCENE_CELL_PX, 2),
+      left: expect.closeTo(origin.left, 2),
+      top: expect.closeTo(origin.top, 2),
       width: 0,
       height: 0,
     });
@@ -203,8 +228,14 @@ describe('рамка в «Выборе»: сырой старт под курс�
       clientX: end.left,
       clientY: end.top,
     });
-    expect(marqueeRectStyle().width).toBeCloseTo(4.5 * SCENE_CELL_PX, 2);
-    expect(marqueeRectStyle().height).toBeCloseTo(2.5 * SCENE_CELL_PX, 2);
+    expect(marqueeRectStyle().width).toBeCloseTo(
+      4.5 * SCENE_CELL_PX * origin.fit,
+      2,
+    );
+    expect(marqueeRectStyle().height).toBeCloseTo(
+      2.5 * SCENE_CELL_PX * origin.fit,
+      2,
+    );
 
     fireEvent.pointerUp(screen.getByTestId('scene-canvas'), {
       button: 0,

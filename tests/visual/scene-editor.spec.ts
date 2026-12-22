@@ -1010,6 +1010,18 @@ test.describe('кривая, нож и группы', () => {
       await page.mouse.move(frameFrom.x, frameFrom.y);
       await page.mouse.down();
       await page.mouse.move(frameTo.x, frameTo.y, { steps: 8 });
+      // Рамка рисуется с учётом fit/letterbox: её bbox обязан совпадать с
+      // курсором, а не уезжать на сырых клетках ×40 (баг с offsetY у края).
+      const marqueeBox = await page.getByTestId('scene-marquee').boundingBox();
+      expect(marqueeBox).not.toBeNull();
+      expect(Math.abs(marqueeBox!.x - frameFrom.x)).toBeLessThanOrEqual(3);
+      expect(Math.abs(marqueeBox!.y - frameFrom.y)).toBeLessThanOrEqual(3);
+      expect(
+        Math.abs(marqueeBox!.width - (frameTo.x - frameFrom.x)),
+      ).toBeLessThanOrEqual(3);
+      expect(
+        Math.abs(marqueeBox!.height - (frameTo.y - frameFrom.y)),
+      ).toBeLessThanOrEqual(3);
       await page.mouse.up();
       await expect(page.getByText('Selected: 2')).toBeVisible();
       await page.keyboard.press('Control+g');
