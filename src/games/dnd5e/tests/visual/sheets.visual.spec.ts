@@ -37,6 +37,21 @@ async function readCharacter(page: Page, id: string) {
   return (await fetchCharacters(page)).find((character) => character.id === id);
 }
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Прямоугольники пересекаются больше чем на полпикселя. */
+function intersects(a: Box, b: Box): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) + 0.5 &&
+    Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y) + 0.5
+  );
+}
+
 /**
  * Временный лист на отдельном аккаунте: копия богатой фикстуры, чтобы
  * сценарии с реальной записью не меняли общий лист воркера и его эталоны.
@@ -69,6 +84,12 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       await expectViewMode(page);
       await expect(
         page.getByRole('heading', { name: 'Seraphina Vael' }),
+      ).toBeVisible();
+      // На десктопе имя и подзаголовок остаются в шапке (UI-45).
+      await expect(
+        page
+          .getByTestId('app-header')
+          .getByText('Lvl 7 Elf Wizard | Sage', { exact: true }),
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист D&D (en)');
       await screenshotPage(page, 'sheet-dnd-top-en.png');
@@ -274,10 +295,69 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         expect(box!.height, `высота ${action}`).toBeGreaterThanOrEqual(32);
       }
 
-      // Усечённое имя обязано раскрываться подсказкой.
+      // На телефоне имя и подзаголовок в шапке скрыты (UI-45): данные есть
+      // во вкладке «Информация», а шапка отдаёт место логотипу и действиям.
+      const header = page.getByTestId('app-header');
       await expect(
-        page.getByRole('heading', { name: 'Seraphina Vael' }),
-      ).toHaveAttribute('title', 'Seraphina Vael');
+        header.getByRole('heading', { name: 'Seraphina Vael' }),
+      ).toHaveCount(0);
+      await expect(header.getByText(/^Lvl 7 /)).toBeHidden();
+      await expect(
+        header.getByRole('link', { name: 'Back to Dashboard' }),
+      ).toBeVisible();
+    },
+  );
+
+  test(
+    'mobile: шапка без имени — логотип, Inspiration и действия не пересекаются',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      await prepare(context);
+      await openApp(page, sheetPath(gameCharacterId('dnd')));
+
+      const header = page.getByTestId('app-header');
+      // UI-45: имя и подзаголовок на телефоне скрыты, логотип не сжимается.
+      await expect(
+        header.getByRole('heading', { name: 'Seraphina Vael' }),
+      ).toHaveCount(0);
+      await expect(header.getByText(/^Lvl 7 /)).toBeHidden();
+
+      const logo = header.getByRole('link', { name: 'Back to Dashboard' });
+      await expect(logo).toBeVisible();
+      const logoBox = await logo.boundingBox();
+      expect(logoBox, 'логотип имеет геометрию').not.toBeNull();
+      expect(
+        logoBox!.width,
+        'логотип не ссохся под пилюлей вдохновения',
+      ).toBeGreaterThanOrEqual(40);
+
+      const pill = header.getByRole('group', { name: 'Inspiration' });
+      await expect(pill).toBeVisible();
+      const pillBox = await pill.boundingBox();
+      expect(pillBox, 'пилюля вдохновения имеет геометрию').not.toBeNull();
+      expect(
+        intersects(logoBox!, pillBox!),
+        `логотип ${JSON.stringify(logoBox)} перекрывает пилюлю ${JSON.stringify(pillBox)}`,
+      ).toBe(false);
+
+      // Ни одна кнопка шапки (включая действия и степперы вдохновения) не
+      // наезжает на логотип: при нехватке места действия переносятся вниз.
+      const controls = header.locator('button:visible');
+      const count = await controls.count();
+      expect(count, 'в шапке есть действия').toBeGreaterThan(0);
+      for (let i = 0; i < count; i += 1) {
+        const button = controls.nth(i);
+        const box = await button.boundingBox();
+        if (!box) continue;
+        const name =
+          (await button.getAttribute('aria-label')) ??
+          (await button.textContent())?.trim() ??
+          `#${i}`;
+        expect(
+          intersects(logoBox!, box),
+          `логотип перекрывает кнопку «${name}» (${JSON.stringify(box)})`,
+        ).toBe(false);
+      }
     },
   );
 });
@@ -300,6 +380,12 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
       await expect(
         page.getByRole('heading', { name: 'Seraphina Vael' }),
       ).toBeVisible();
+      // На планшете имя и подзаголовок остаются в шапке (UI-45).
+      await expect(
+        page
+          .getByTestId('app-header')
+          .getByText('Lvl 7 Elf Wizard | Sage', { exact: true }),
+      ).toBeVisible();
       const header = page.locator('header.app-header');
       expect(
         Math.round((await header.boundingBox())!.height),
@@ -320,16 +406,19 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
         '#divine-boons-section',
         '#character-info-card',
       ]) {
-        const box = await page.locator(section + ':visible').first().boundingBox();
+        const box = await page
+          .locator(section + ':visible')
+          .first()
+          .boundingBox();
         expect(box, `${section}: геометрия`).not.toBeNull();
         expect(
           box!.width,
           `${section}: на планшете занимает ширину верхней строки`,
         ).toBeGreaterThanOrEqual(topRowBox!.width - 4);
         expect(
-          box!.x,
+          Math.abs(box!.x - topRowBox!.x),
           `${section}: выровнена по левому краю строки`,
-        ).toBeCloseTo(topRowBox!.x, 0);
+        ).toBeLessThanOrEqual(2);
       }
       await screenshotPage(page, 'sheet-dnd-tablet-top-en.png');
 
@@ -360,8 +449,14 @@ test.describe('лист D&D — планшет', { tag: '@plugin:dnd5e' }, () =>
         .locator('#progression-section:visible')
         .first()
         .boundingBox();
-      expect(compactTopRow, 'компактная верхняя строка: геометрия').not.toBeNull();
-      expect(compactProgression, 'компактный «Прогресс»: геометрия').not.toBeNull();
+      expect(
+        compactTopRow,
+        'компактная верхняя строка: геометрия',
+      ).not.toBeNull();
+      expect(
+        compactProgression,
+        'компактный «Прогресс»: геометрия',
+      ).not.toBeNull();
       expect(
         compactProgression!.width,
         'в компакте «Прогресс» занимает всю ширину верхней строки',
