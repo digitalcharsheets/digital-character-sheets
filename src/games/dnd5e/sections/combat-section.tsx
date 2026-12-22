@@ -1476,8 +1476,11 @@ export function DndCombatSection({
                       </PopoverContent>
                     </Popover>
                   )}
-                  <Label className="text-muted-foreground text-9px uppercase">
-                    {t('dnd.ability')}
+                  <Label
+                    title={t('dnd.ability')}
+                    className="text-muted-foreground text-9px uppercase"
+                  >
+                    {t('dnd.abilityShort')}
                   </Label>
                 </div>
                 {editMode ? (
@@ -1560,8 +1563,11 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="col-span-2 w-full">
-                <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                  {t('dnd.spellcastingClass')}
+                <Label
+                  title={t('dnd.spellcastingClass')}
+                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                >
+                  {t('dnd.spellcastingClassShort')}
                 </Label>
                 {editMode ? (
                   <Select
@@ -1596,8 +1602,11 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="col-span-3 w-full">
-                <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                  {t('dnd.atkBonus')}
+                <Label
+                  title={t('dnd.atkBonus')}
+                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                >
+                  {t('dnd.atkBonusShort')}
                 </Label>
                 {editMode ? (
                   <Input
@@ -1619,8 +1628,11 @@ export function DndCombatSection({
                 )}
               </div>
               <div className="col-span-2 w-full">
-                <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                  {t('dnd.spellSaveDC')}
+                <Label
+                  title={t('dnd.spellSaveDC')}
+                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                >
+                  {t('dnd.spellSaveDCShort')}
                 </Label>
                 {editMode ? (
                   <Input
@@ -1698,8 +1710,11 @@ export function DndCombatSection({
                   )}
                 </div>
                 <div className="col-span-2 w-full">
-                  <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                    {t('dnd.ability')}
+                  <Label
+                    title={t('dnd.ability')}
+                    className="text-muted-foreground text-9px mb-1 block uppercase"
+                  >
+                    {t('dnd.abilityShort')}
                   </Label>
                   {editMode ? (
                     <Select
@@ -1745,7 +1760,10 @@ export function DndCombatSection({
                   )}
                 </div>
                 <div className="col-span-1 w-full">
-                  <Label className="text-muted-foreground text-9px mb-1 block uppercase">
+                  <Label
+                    title={t('dnd.proficiencyFull')}
+                    className="text-muted-foreground text-9px mb-1 block uppercase"
+                  >
                     {t('dnd.proficiency')}
                   </Label>
                   <div className="flex justify-center">
@@ -1770,8 +1788,11 @@ export function DndCombatSection({
                   </div>
                 </div>
                 <div className="col-span-2 w-full">
-                  <Label className="text-muted-foreground text-9px mb-1 block uppercase">
-                    {t('dnd.atkBonus')}
+                  <Label
+                    title={t('dnd.atkBonus')}
+                    className="text-muted-foreground text-9px mb-1 block uppercase"
+                  >
+                    {t('dnd.atkBonusShort')}
                   </Label>
                   {editMode ? (
                     <Input

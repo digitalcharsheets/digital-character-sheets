@@ -60,6 +60,92 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           name,
         );
       }
+
+      /*
+        UI-46: длинные RU-подписи атак и заклинаний не влезали в 12-колоночную
+        сетку и накладывались друг на друга. В таблице — короткие подписи,
+        полные имена доступны через `title`; значения строки выровнены.
+      */
+      const attacks = page
+        .locator('#attacks-and-spellcasting-box:visible')
+        .first();
+      for (const [short, full] of [
+        ['Хар-ка', 'Характеристика'],
+        ['Маст.', 'Мастерство'],
+        ['Класс', 'Класс заклинателя'],
+        ['Бонус', 'Бонус атаки'],
+        ['DC', 'Сложность спасброска от заклинания'],
+      ] as const) {
+        const label = attacks.getByText(short, { exact: true }).first();
+        await expect(label, `подпись «${short}» видна`).toBeVisible();
+        await expect(
+          label,
+          `у «${short}» полное имя в подсказке`,
+        ).toHaveAttribute('title', full);
+      }
+
+      const headerGeometry = await attacks.evaluate((root) => {
+        interface Box {
+          left: number;
+          right: number;
+          top: number;
+          bottom: number;
+        }
+        const box = (el: Element): Box => {
+          const rect = el.getBoundingClientRect();
+          return {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+          };
+        };
+        const labels = [...root.querySelectorAll('label[title]')];
+        const overlaps: string[] = [];
+        for (let i = 0; i < labels.length; i += 1) {
+          for (let j = i + 1; j < labels.length; j += 1) {
+            const a = box(labels[i]);
+            const b = box(labels[j]);
+            const sameRow =
+              a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+            if (!sameRow) continue;
+            const overlap =
+              Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            if (overlap > 0.5) {
+              overlaps.push(
+                `${labels[i].textContent} × ${labels[j].textContent}: ${overlap.toFixed(1)} px`,
+              );
+            }
+          }
+        }
+
+        // Значения одной строки (последний элемент ячейки под подписью) должны
+        // стоять на одной высоте: иначе длинная подпись уводит число вниз.
+        const rowValues = new Map<Element, number[]>();
+        for (const label of labels) {
+          const cell = label.closest('[class*="col-span-"]');
+          const row = label.closest('.grid.grid-cols-12');
+          const value = cell?.lastElementChild;
+          if (!cell || !row || !value) continue;
+          const list = rowValues.get(row) ?? [];
+          list.push(box(value).top);
+          rowValues.set(row, list);
+        }
+        const misaligned: number[] = [];
+        for (const tops of rowValues.values()) {
+          if (tops.length < 2) continue;
+          misaligned.push(Math.max(...tops) - Math.min(...tops));
+        }
+        return { overlaps, misaligned };
+      });
+      expect(
+        headerGeometry.overlaps,
+        'RU-подписи атак/заклинаний накладываются друг на друга',
+      ).toEqual([]);
+      expect(
+        headerGeometry.misaligned.filter((spread) => spread > 2),
+        'значения строки уехали по вертикали из-за переноса подписи',
+      ).toEqual([]);
     },
   );
 
