@@ -55,6 +55,17 @@ green, and the visual baselines are updated deliberately.
    `destructive-soft-foreground`; the strong `destructive` is a fill for
    buttons and dots. A literal `text-destructive` class is a defect — the
    color gate rejects it.
+10. **Accent text on a card is soft.** Accent links and badges on `--card` /
+    `--background` use `text-primary-soft-foreground`, never `text-primary`:
+    `primary` on a card is only 2.78:1 in dark. The contrast matrix pins the
+    `primary-soft-foreground/card` pair (9.38 / 9.94 / 9.54 in light / dark /
+    warm); Connect links, the Connect address and the «Saved» badges use it.
+11. **Help hints are popovers, not hover titles.** Long inline explanations
+    that would inflate a row use `InfoTip` (see [Components](#components)):
+    a native icon `Button` with `aria-label` and `aria-haspopup="dialog"` that
+    opens a `role="dialog"` popover with the same accessible name; click/tap
+    and Enter/Space open it, Esc and an outside click close it and return focus
+    to the icon, and the text is not in the DOM until opened.
 
 ## Surfaces, fields and borders
 
@@ -75,7 +86,11 @@ green, and the visual baselines are updated deliberately.
 
 `primary-soft` is a real token, not a board-only reference: role badges and any
 soft primary emphasis use it. Do not approximate it with `bg-primary/10` — the
-alpha mix drifts between themes and fails the contrast test in dark.
+alpha mix drifts between themes and fails the contrast test in dark. The one
+deliberate exception is the scene editor's «Saved» badge, which keeps the light
+`bg-primary/10` fill with `text-primary-soft-foreground` (7.68 / 8.11 / 9.83 in
+light / dark / warm, above 4.5:1 in every theme); the GM-RUN «Saved» badge uses
+the regular `bg-primary-soft text-primary-soft-foreground`.
 
 ### Raised list surface
 
@@ -179,6 +194,7 @@ that pattern.
 | `Input`/`Textarea` | `--input` border, `--ring` focus, `--background`/`--card` surface; 16px on mobile |
 | `Card` | `--card` surface, `--border`; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, dialogs stay on `--card`; do not tint a card with a status colour except via the semantic soft surface |
 | `PageHeader` | one `h1`, title/description/meta/actions; width from the shell contract |
+| `InfoTip` | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`) |
 
 ### Role and status badges
 
@@ -270,8 +286,10 @@ display controls and uses the normal tokens; it adds no map colours and no
 theme. This is the same kind of
 exception as the avatar identity palette: every literal carries an explicit
 `ui-kit: allow — карта: …` marker, so the colour gate sees it as intentional.
-Map text keeps a dark halo (`tokenLabelHalo`), so token labels stay readable on
-any background. The palette covers the surface roles
+Map text keeps a dark halo (`tokenLabelHalo`): token labels have it on every
+background, and zone/marker labels get the same halo (and dark leader lines) on
+`paper` scenes, where the gold fills alone give only 1.65–1.95:1; on the dark
+stone the zone/marker markup is unchanged. The palette covers the surface roles
 (`floor|wall|door|water|hazard|decor`, schema v6, plus `path` curves and group ids) plus token/initiative/portal colours;
 geometry (`rect|ellipse|polygon|polyline|label`) and opacity are data, not new
 tokens. The editor canvas disables SVG pointer events and text selection, so
@@ -421,6 +439,33 @@ On the dashboard the dashed **Create table** and **Create character** tiles are
 game/edition chip is one `EditionBadge` for a table card and a character card —
 the same pair of names must not get two different frames in neighbouring
 sections.
+
+## 2026-12 accent text, InfoTip and map labels
+
+- **Accent links and «Saved».** Connect links/address (`connect-view.tsx`), the
+  «Saved» badges (`scene-editor.tsx`, `gm-run-header.tsx`) and other accent
+  text on `--card` use `text-primary-soft-foreground` (Rule 10). The contrast
+  matrix in `tests/unit/theme-contrast.test.ts` includes the
+  `primary-soft-foreground/card` pair: 9.38 / 9.94 / 9.54 in light / dark /
+  warm. The scene editor's «Saved» badge is the documented exception that keeps
+  `bg-primary/10` with that text token (7.68 / 8.11 / 9.83); the soft-fill rule
+  in Rule 3 still applies to every other badge. `tests/unit/connect-view.test.ts`
+  pins the Connect link class; the scene-toolbar tests pin the InfoTip.
+- **InfoTip (scene toolbar).** The tooltip pattern from Rule 11 is implemented
+  once as `src/components/ui/info-tip.tsx` (registered in the UI-kit registry;
+  `tests/unit/info-tip.test.ts` covers the accessible name, `aria-haspopup`,
+  the closed DOM, click, Esc with focus return and outside click; the live
+  keyboard path (Enter, Esc with focus return, the toolbar row ≤ 60 px) is in
+  `expectVertexHint` in `tests/visual/scene-vertex-edit-helpers.ts`, used by
+  the vertex-edit and CSG tablet specs). The scene
+  toolbar shows `vertexHint`/`arcHint` in `InfoTip` for a single polygon, path,
+  polyline or arc instead of a nine-line hint row; the open popover carries
+  `data-info-tip-content` so the editor shortcuts pause while it is open.
+- **Map labels on paper.** Token labels always carry the dark
+  `tokenLabelHalo`; zone/marker labels and markers get the same halo plus dark
+  leader lines on `paper` scenes (1.65–1.95:1 without it), while the dark stone
+  keeps the previous markup. `tests/unit/scene/scene-label-contrast.test.ts`
+  and the `scene-texture` spec pin it; see [Scene map content palette](#scene-map-content-palette).
 
 ## Boot screen: the no-CSS exception
 
