@@ -35,11 +35,16 @@ test.describe('редактор сцен (планшет)', () => {
     await expectNoHorizontalOverflow(page);
     await page.getByTestId('scene-gallery-edit').first().click();
     await expect(page.getByTestId('scene-canvas')).toBeVisible();
+    // На планшете нет Ctrl+S: статус-бар не обещает клавиатурный шорткат.
+    const statusBar = page.getByTestId('scene-status-bar');
+    await expect(statusBar).toContainText('Click to select');
+    await expect(statusBar).not.toContainText('Ctrl+S');
     await screenshotPage(page, 'scene-editor-tablet-en.png', {
       maskAvatar: false,
       maxDiffPixelRatio: 0.02,
     });
-    // На планшете свойства — выезжающая панель, а не постоянная колонка.
+    // На планшете свойства скрыты до кнопки Properties, а не постоянная
+    // колонка как на десктопе.
     const toggle = page.getByTestId('scene-editor-properties-toggle');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toHaveAttribute(

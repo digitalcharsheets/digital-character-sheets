@@ -225,6 +225,25 @@ describe('панель ведения: подсказка группы без р
     expect(ruTranslations['scenes.runCanvasHint']).toContain(
       'выбранная группа',
     );
+    // Планшетная подсказка не обещает клавиатуру/колесо: только тап,
+    // перетаскивание пустого места и кнопки масштаба.
+    expect(enTranslations['scenes.runCanvasHintTablet']).toContain(
+      'Drag empty space to pan',
+    );
+    expect(enTranslations['scenes.runCanvasHintTablet']).toContain('zoom');
+    expect(enTranslations['scenes.runCanvasHintTablet']).not.toMatch(
+      /Ctrl|Cmd|Alt|middle button|wheel/i,
+    );
+    expect(enTranslations['scenes.runCanvasHintTablet']).not.toContain(
+      'Space or',
+    );
+    expect(ruTranslations['scenes.runCanvasHintTablet']).toContain(
+      'Пустое место — панорама',
+    );
+    expect(ruTranslations['scenes.runCanvasHintTablet']).toContain('масштаб');
+    expect(ruTranslations['scenes.runCanvasHintTablet']).not.toMatch(
+      /Ctrl|Cmd|Alt|Пробел|средн|колес/i,
+    );
     expect(enTranslations['scenes.groupMixedHint']).toContain('cannot mix');
     expect(ruTranslations['scenes.groupMixedHint']).toContain(
       'не может смешивать',

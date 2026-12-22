@@ -183,6 +183,10 @@ test.describe('экран ведения', () => {
 
       await expectNoRawI18nKeys(page, 'экран ведения (en)');
       await expectNoHorizontalOverflow(page);
+      // На десктопе подсказка остаётся клавиатурно-мышиной.
+      const canvasHint = page.getByTestId('gm-run-canvas-hint');
+      await expect(canvasHint).toContainText('Space or the middle button pans');
+      await expect(canvasHint).toContainText('Ctrl/Cmd-click');
       expect(
         await blockingViolations(page),
         'экран ведения: axe serious/critical',

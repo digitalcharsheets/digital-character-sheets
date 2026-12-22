@@ -447,9 +447,15 @@ export function SceneEditor({
                 />
               )}
             </div>
-            <div className="text-muted-foreground text-11px flex flex-wrap items-center justify-between gap-2 px-1">
+            <div
+              className="text-muted-foreground text-11px flex flex-wrap items-center justify-between gap-2 px-1"
+              data-testid="scene-status-bar"
+            >
               <span>
-                {t('scenes.saveShortcut')} ·{' '}
+                {/* На планшете Ctrl+S недоступен: подсказка о сохранении
+                    остаётся только там, где есть клавиатура (кнопка Save в
+                    шапке есть на всех полосах). */}
+                {isTabletScreen ? null : <>{t('scenes.saveShortcut')} · </>}
                 {t('scenes.canvasHint', {
                   size: scene?.grid.size ?? 5,
                   unit:

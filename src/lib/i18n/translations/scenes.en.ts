@@ -583,6 +583,8 @@ export const enScenes = {
   'scenes.runMap': 'Run map',
   'scenes.runCanvasHint':
     'Drag tokens to move them; a selected group moves together, Ctrl/Cmd-click or Alt-click selects one token. Space or the middle button pans, the wheel zooms; shapes are locked.',
+  'scenes.runCanvasHintTablet':
+    'Drag tokens to move them; a selected group moves together, tap selects a token or its group. Drag empty space to pan; +/− and Fit change the zoom; shapes are locked.',
   'scenes.runMobileReadOnly':
     'On a phone the run screen is view-only: manage tokens on a tablet or desktop.',
   'scenes.runEmptyTitle': 'No scenes to run yet',

@@ -485,7 +485,13 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                   data-testid="gm-run-canvas-hint"
                   className="text-muted-foreground text-11px hidden px-1 sm:block"
                 >
-                  {t('scenes.runCanvasHint')}
+                  {/* На планшете нет Space/средней кнопки/колеса и модификаторов:
+                      подсказка называет тап и перетаскивание пустого места. */}
+                  {t(
+                    isTabletScreen
+                      ? 'scenes.runCanvasHintTablet'
+                      : 'scenes.runCanvasHint',
+                  )}
                 </p>
               ) : null}
 

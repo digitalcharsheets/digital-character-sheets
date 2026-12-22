@@ -100,6 +100,14 @@ test.describe('экран ведения (планшет)', () => {
 
     await expectNoRawI18nKeys(page, 'ведение на планшете (en)');
     await expectNoHorizontalOverflow(page);
+    // На планшете подсказка называет тап и перетаскивание пустого места, а не
+    // Space/среднюю кнопку/колесо/Ctrl (их на устройстве нет).
+    const canvasHint = page.getByTestId('gm-run-canvas-hint');
+    await expect(canvasHint).toContainText('Drag empty space to pan');
+    await expect(canvasHint).toContainText('Fit');
+    await expect(canvasHint).not.toContainText('Space or the middle button');
+    await expect(canvasHint).not.toContainText('Ctrl/Cmd');
+    await expect(canvasHint).not.toContainText('wheel');
     expect(
       await blockingViolations(page),
       'ведение на планшете: axe serious/critical',
