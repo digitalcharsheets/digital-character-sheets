@@ -1,6 +1,10 @@
 /** EN-словарь домена «scenes»: ключи/значения перенесены из монолита без изменений. */
 export const enScenes = {
   'scenes.playerEmpty': 'The GM has not opened any scenes yet.',
+  'scenes.playerLocationsHint':
+    'Maps of locations the GM opened to you — without tokens.',
+  'scenes.playerLocationViewerHint':
+    'Read-only view · click a scene to open it · Esc to close',
   'scenes.playerEmptyHint':
     'Scenes appear here when the GM marks them as visible to players.',
   'scenes.booleanFailed':
@@ -115,6 +119,9 @@ export const enScenes = {
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':
     'Adds the scene to the players’ Scenes tab, read-only. Off by default.',
+  'scenes.locationVisibleToPlayers': 'Show location to players',
+  'scenes.locationVisibleToPlayersHint':
+    'Adds a composite map of all its scenes to the players’ Scenes tab, read-only and without tokens. Off by default.',
   'scenes.size3': '3×3',
   'scenes.opacity': 'Opacity',
   'scenes.primitiveKind': 'Shape',
@@ -175,6 +182,7 @@ export const enScenes = {
   'scenes.openSceneNamed': 'Open scene “{name}”',
   'scenes.openEditor': 'Edit',
   'scenes.cardMeta': '{primitives} shapes · {tokens} tokens',
+  'scenes.cardMetaShapes': '{primitives} shapes',
   'scenes.thumbFailed': 'Preview failed to load',
   'scenes.viewerTitle': 'Scene “{name}”',
   'scenes.viewerHint': 'Read-only view · drag to pan · Esc to close',

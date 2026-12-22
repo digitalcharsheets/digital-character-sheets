@@ -94,7 +94,7 @@ describe('.trash/parties: теневые столы', () => {
     const party = readJsonFile<Record<string, any>>(
       path.join(shadowParty, 'party.json'),
     );
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     expect(party.rev).toBe(8);
     expect(party.initiative).toBeUndefined();
     expect(party.invite.hash).toBeTruthy();

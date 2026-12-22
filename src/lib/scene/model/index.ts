@@ -387,17 +387,61 @@ export interface PlayerSceneSummaryView {
   createdAt: string;
   updatedAt: string;
   primitiveCount: number;
-  /** Только видимые игрокам токены: скрытые сервер не считает. */
-  tokenCount: number;
+}
+
+/** Локация в списке игрока: только сводка, без сцен и токенов. */
+/** Общая сетка локации: размеры сцен у локации не хранятся (только шаг и единица). */
+export interface PlayerLocationGrid {
+  unit: SceneGridUnit;
+  size: number;
+}
+
+export interface PlayerLocationSummaryView {
+  id: string;
+  name: string;
+  cols: number;
+  rows: number;
+  grid: PlayerLocationGrid;
+  background: SceneBackground;
+  sceneCount: number;
+}
+
+/** Сцена в композитной карте локации игрока: без токенов/порталов/инициативы. */
+export interface PlayerLocationSceneView {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  grid: SceneGrid;
+  background: SceneBackground;
+  texture: SceneTexture;
+  primitives: ScenePrimitive[];
+}
+
+/**
+ * Композитная карта локации для игрока: все её сцены (включая скрытые
+ * поодиночке), но без токенов, порталов и служебных полей. Позиции сцен —
+ * в клетках холста локации.
+ */
+export interface PlayerLocationView {
+  id: string;
+  name: string;
+  cols: number;
+  rows: number;
+  grid: PlayerLocationGrid;
+  background: SceneBackground;
+  scenes: PlayerLocationSceneView[];
 }
 
 /**
  * Ответ `/scenes/visible`: активная сцена экрана отдаётся отдельно от списка
  * и только если она открыта игрокам — иначе её `id` подтверждал бы скрытую
- * сцену.
+ * сцену. `locations` — открытые игрокам локации (party v5); сцены в них
+ * показываются композитной картой без токенов.
  */
 export interface PlayerSceneList {
   scenes: PlayerSceneSummaryView[];
+  locations: PlayerLocationSummaryView[];
   activeSceneId: string | null;
 }
 

@@ -81,6 +81,7 @@ const LOCATION = {
   rows: 48,
   grid: { unit: 'ft' as const, size: 5 },
   background: 'stone-dark' as const,
+  visibleToPlayers: false,
   scenes: [
     { sceneIndex: 1, x: 2, y: 3 },
     { sceneIndex: 2, x: 26, y: 3 },
@@ -162,9 +163,9 @@ function collectKeys(
   return out;
 }
 
-describe('export 5.9: манифест и конверт', () => {
-  it('формат 5.9', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('5.9');
+describe('export 5.10: манифест и конверт', () => {
+  it('формат 5.10', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.10');
     expect(BACKUP.metadata.version).toBe(EXPORT_FORMAT_VERSION);
   });
 

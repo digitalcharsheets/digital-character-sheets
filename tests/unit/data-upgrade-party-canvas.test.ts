@@ -136,7 +136,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
     expect(dry.json.changes[0]).toMatchObject({
       kind: 'party',
       fromVersion: 3,
-      toVersion: 4,
+      toVersion: 5,
       details: {
         removedFields: [],
         invite: 'untouched',
@@ -154,7 +154,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
     expect(applied.status).toBe(0);
     expect(applied.json.changes).toHaveLength(1);
     const stored = readJsonFile<Record<string, any>>(partyFile());
-    expect(stored.v).toBe(4);
+    expect(stored.v).toBe(5);
     expect(stored.rev).toBe(12);
     expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
       Date.parse(original.updatedAt),
@@ -225,7 +225,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
       (applied.json.changes as Array<{ kind: string }>).map((c) => c.kind),
     ).toEqual(['party', 'scene']);
     const stored = readJsonFile<Record<string, any>>(partyFile());
-    expect(stored.v).toBe(4);
+    expect(stored.v).toBe(5);
     // Сцена 24×16 в (30,0) → bbox 54×16 → cols 54, rows 32.
     expect(stored.locations[0]).toMatchObject({ cols: 54, rows: 32 });
     const scene = readJsonFile<Record<string, any>>(

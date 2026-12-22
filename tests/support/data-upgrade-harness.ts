@@ -14,6 +14,7 @@ import {
   makeChapter,
   makeLocation,
   makePartyV4,
+  makePartyV5,
   makeSceneV7,
   PARTY_ID,
   PARTY_SCENE_ID,
@@ -86,7 +87,7 @@ export function seedLocatedSceneParty(
 ): void {
   const chapter = makeChapter('Подземелье', 0);
   seedParty(
-    makePartyV4({
+    makePartyV5({
       ownerUid: newUid(),
       chapters: [chapter],
       locations: [
@@ -152,12 +153,12 @@ export function seedLocatedV7Pair(
   return seedLocatedPair(harness, makeSceneV7, sourceId, targetId);
 }
 
-/** Сцены миграционных тестов: в каждом тесте уже есть целевой стол v4 с главой. */
+/** Сцены миграционных тестов: в каждом тесте уже есть целевой стол v5 с главой. */
 export function setupSceneMigrationHarness(): SceneMigrationHarness {
   const harness = setupUpgradeHarness();
   beforeEach(() => {
     harness.seedParty(
-      makePartyV4({
+      makePartyV5({
         ownerUid: newUid(),
         chapters: [makeChapter('Подземелье', 0)],
         sceneOrder: [PARTY_SCENE_ID, SECOND_SCENE_ID, BASELINE_SCENE_ID],
@@ -261,7 +262,10 @@ export function expectNoopApply(
   before: SnapshotEntry[],
 ): UpgradeJsonRun {
   const applied = runUpgradeJson(args);
-  expect(applied.status).toBe(0);
+  expect(
+    applied.status,
+    JSON.stringify(applied.json.errors ?? applied.stderr),
+  ).toBe(0);
   expect(applied.json.changes).toEqual([]);
   expect(applied.json.backup).toBeNull();
   expect(snapshotTree(root)).toEqual(before);

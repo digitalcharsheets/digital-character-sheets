@@ -276,7 +276,7 @@ describe('ключ invite/display', () => {
     const party = readJsonFile<Record<string, any>>(
       partyPath(workspace.dataDir, fixture.partyId),
     );
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     expect(party.invite.hash).toBeTruthy();
     expect(party.display.hash).toBeTruthy();
     expect(party.initiative).toBeUndefined();
@@ -310,7 +310,7 @@ describe('ключ invite/display', () => {
     const party = readJsonFile<Record<string, any>>(
       partyPath(workspace.dataDir, fixture.partyId),
     );
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     expect(party.invite).toBeNull();
     expect(party.display).toBeUndefined();
   });

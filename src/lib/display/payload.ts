@@ -89,8 +89,24 @@ function copyConditions(
 export async function buildPublicSceneView(
   party: PartyRecordV1,
   scene: SceneRecord,
+  options: { includeTokens?: boolean } = {},
 ): Promise<DisplaySceneView> {
   const tokens: DisplayTokenView[] = [];
+  // Игроку сцены на вкладке «Сцены» токены не показываются вовсе (Q1):
+  // allowlist-вид отдаёт пустой список, а не фильтрует на клиенте. ТВ и
+  // ГМ-просмотр идут сюда с includeTokens: true (дефолт).
+  if (options.includeTokens === false) {
+    return {
+      id: scene.id,
+      name: scene.name,
+      grid: { ...scene.grid },
+      background: scene.background,
+      texture: scene.texture,
+      primitives: scene.primitives.map((primitive) => ({ ...primitive })),
+      tokens: [],
+      rev: scene.rev,
+    };
+  }
   for (const token of scene.tokens) {
     if (!token.visible) continue;
     const tokenMember =

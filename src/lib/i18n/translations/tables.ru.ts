@@ -106,6 +106,8 @@ export const ruTables = {
   'parties.addHandout': 'Добавить раздатку',
   'parties.recordSession': 'Записать сессию',
   'parties.addSession': 'Добавить сессию',
+  'parties.noteKind': 'Заметка мастера',
+  'parties.handoutKind': 'Раздатка',
   'parties.docTitle': 'Заголовок',
   'parties.docBody': 'Текст',
   'parties.docTitlePlaceholder': 'О чём это?',

@@ -1,6 +1,10 @@
 /** RU-словарь домена «scenes»: ключи/значения перенесены из монолита без изменений. */
 export const ruScenes = {
   'scenes.playerEmpty': 'Мастер пока не открыл ни одной сцены.',
+  'scenes.playerLocationsHint':
+    'Карты локаций, которые мастер открыл вам, — без токенов.',
+  'scenes.playerLocationViewerHint':
+    'Просмотр без токенов · клик по сцене откроет её · Esc закроет',
   'scenes.playerEmptyHint':
     'Сцены появятся здесь, когда мастер отметит их видимыми для игроков.',
   'scenes.booleanFailed':
@@ -115,6 +119,9 @@ export const ruScenes = {
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':
     'Добавляет сцену во вкладку «Сцены» игроков — только чтение. По умолчанию выключено.',
+  'scenes.locationVisibleToPlayers': 'Показывать локацию игрокам',
+  'scenes.locationVisibleToPlayersHint':
+    'Добавляет композитную карту всех её сцен во вкладку «Сцены» игрока: только чтение и без токенов. По умолчанию выключено.',
   'scenes.size3': '3×3',
   'scenes.opacity': 'Прозрачность',
   'scenes.primitiveKind': 'Фигура',
@@ -175,6 +182,7 @@ export const ruScenes = {
   'scenes.openSceneNamed': 'Открыть сцену «{name}»',
   'scenes.openEditor': 'Редактировать',
   'scenes.cardMeta': '{primitives} фигур · {tokens} токенов',
+  'scenes.cardMetaShapes': '{primitives} фигур',
   'scenes.thumbFailed': 'Превью не загрузилось',
   'scenes.viewerTitle': 'Сцена «{name}»',
   'scenes.viewerHint':

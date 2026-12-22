@@ -87,6 +87,7 @@ const LIST: SceneListData = {
       rows: 32,
       grid: { unit: 'ft', size: 5 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       scenes: [
         { sceneId: HALL.id, x: 0, y: 0 },
         { sceneId: CORRIDOR.id, x: 24, y: 0 },

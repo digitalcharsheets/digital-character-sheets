@@ -149,6 +149,8 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
     expect(body).toEqual({
       success: true,
       activeSceneId: openSceneId,
+      // Открытых игрокам локаций в этом сценарии нет; поле всегда есть.
+      locations: [],
       scenes: [
         {
           id: openSceneId,
@@ -159,8 +161,6 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
           primitiveCount: 1,
-          // Скрытый культист не считается: игрок не должен угадывать его число.
-          tokenCount: 1,
         },
       ],
     });
@@ -197,7 +197,7 @@ describe('GET /api/parties/[id]/scenes/visible', () => {
 });
 
 describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
-  it('отдаёт открытую сцену без скрытых токенов и секретов', async () => {
+  it('отдаёт открытую сцену без токенов и секретов', async () => {
     const response = await readVisibleScene(playerCookie, openSceneId);
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -207,17 +207,16 @@ describe('GET /api/parties/[id]/scenes/visible/[sceneId]', () => {
       texture: 'soft',
     });
     expect(body.scene.v).toBeUndefined();
-    expect(body.scene.tokens).toHaveLength(1);
-    expect(body.scene.tokens[0]).toMatchObject({
-      id: 'tk_AAAAAAAAAA',
-      label: 'Гарпия A',
-      vitals: [{ id: 'hp', value: '4/10' }],
-    });
+    // Игроку токены не показываются ни в сцене, ни в локации (Q1): даже
+    // видимый враг в allowlist-вид не попадает.
+    expect(body.scene.tokens).toEqual([]);
     expect(body.scene.primitives[0]).toMatchObject({
       kind: 'polygon',
       role: 'water',
     });
     const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain('Гарпия A');
+    expect(serialized).not.toContain('tk_AAAAAAAAAA');
     expect(serialized).not.toContain('Скрытый культист');
     expect(serialized).not.toContain('tk_BBBBBBBBBB');
     expect(serialized).not.toContain('groupId');

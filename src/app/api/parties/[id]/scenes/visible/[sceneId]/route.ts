@@ -20,7 +20,9 @@ export async function GET(
     if (!scene) {
       return jsonError(404, 'Scene not found.', 'not_found');
     }
-    const view = await buildPublicSceneView(party, scene);
+    const view = await buildPublicSceneView(party, scene, {
+      includeTokens: false,
+    });
     return NextResponse.json(
       { success: true, scene: view },
       { headers: NO_STORE },

@@ -170,6 +170,19 @@ function isClosedShapeWidthVersion(version: string): boolean {
   return major > 5 || (major === 5 && minor >= 9);
 }
 
+/**
+ * 5.10+: `visibleToPlayers` у локации — часть формата. В 5.0–5.9 флага не
+ * было, локация получает `false`; нераспознанная версия трактуется как
+ * текущая (fail-closed).
+ */
+function isLocationVisibilityVersion(version: string): boolean {
+  const [majorPart, minorPart] = version.split('.');
+  const major = Number.parseInt(majorPart ?? '', 10);
+  const minor = Number.parseInt(minorPart ?? '0', 10);
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return true;
+  return major > 5 || (major === 5 && minor >= 10);
+}
+
 /** `width` у фигуры, которой он не был доступен до schema v11. */
 function hasClosedShapeWidth(primitive: unknown): boolean {
   if (!isRecord(primitive) || primitive.width === undefined) return false;
@@ -450,7 +463,12 @@ function resolveLocationCanvases(
       }
     });
     if (errors.length > started) return;
-    resolved.push({ ...location, cols, rows });
+    resolved.push({
+      ...location,
+      cols,
+      rows,
+      visibleToPlayers: location.visibleToPlayers === true,
+    });
   });
   return resolved;
 }
@@ -463,8 +481,9 @@ function resolveLocationCanvases(
  * `options.formatVersion` отличает 5.3+ (холст локации обязателен) от
  * 5.0–5.2 (легаси-холст по bbox), 5.7+ (обязательная `texture` сцены) от
  * 5.0–5.6 (сцена получает `off`), 5.8+ (`groupId` токена допустим) от
- * 5.0–5.7 (группы токенов не существовало — ошибка формата) и 5.9+
- * (`width` у rect/ellipse/polygon/замкнутой arc) от 5.0–5.8 (ошибка формата).
+ * 5.0–5.7 (группы токенов не существовало — ошибка формата), 5.9+
+ * (`width` у rect/ellipse/polygon/замкнутой arc) от 5.0–5.8 (ошибка формата)
+ * и 5.10+ (`visibleToPlayers` локации обязателен) от 5.0–5.9 (флаг = false).
  */
 export function parsePortableTable(
   raw: unknown,
@@ -482,6 +501,7 @@ export function parsePortableTable(
   const requireTexture = isTextureRequiredVersion(formatVersion);
   const allowTokenGroups = isTokenGroupVersion(formatVersion);
   const allowClosedShapeWidth = isClosedShapeWidthVersion(formatVersion);
+  const requireLocationVisibility = isLocationVisibilityVersion(formatVersion);
 
   for (const key of Object.keys(raw)) {
     if (TABLE_KEYS.has(key)) continue;
@@ -604,7 +624,7 @@ export function parsePortableTable(
           errors,
           chapterRefs,
           takenRefs,
-          { requireCanvas },
+          { requireCanvas, requireVisibility: requireLocationVisibility },
         );
 
   let entries: ParsedSceneEntry[] | undefined;

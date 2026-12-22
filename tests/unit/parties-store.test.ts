@@ -89,7 +89,7 @@ describe('createParty', () => {
 
     expect(party.id).toMatch(/^p_/);
     expect(party.name).toBe('Каликс');
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     expect(party.rev).toBe(1);
     expect(party.grantsRev).toBe(1);
     expect(party.settings.playersSeeRoster).toBe(true);
@@ -112,7 +112,7 @@ describe('createParty', () => {
 
     const file = getPartyFile(party.id)!;
     expect(readJson<PartyRecordV1>(file)).toMatchObject({
-      v: 4,
+      v: 5,
       id: party.id,
       ownerUid,
       rev: 1,
@@ -288,7 +288,7 @@ describe('битые файлы', () => {
     });
     fs.writeFileSync(
       getPartyFile(created.id)!,
-      JSON.stringify({ ...created, v: 5 }),
+      JSON.stringify({ ...created, v: 6 }),
     );
 
     expect(await readPartyRecord(created.id)).toBeNull();

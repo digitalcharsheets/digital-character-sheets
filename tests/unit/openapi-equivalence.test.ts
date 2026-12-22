@@ -57,6 +57,9 @@ describe('openapi: документ не изменился после split п�
     // `SceneGroupId` для примитивов и токенов, `v: 10` в SceneView/PATCH) и
     // portable 5.8; 1.16.0 — сцена v11 (`width` 0.1–2 у rect/ellipse/polygon/
     // polyline/arc/path, описания и `v: 11` в SceneView/PATCH) и portable 5.9.
+    // 1.17.0 — party v5: `visibleToPlayers` у локации в LocationView и
+    // create/update, player-список раздаток без `visibility`, portable 5.10
+    // (`visibleToPlayers` локации; 5.9 и старше читаются с false).
     // 1.16.0 без бампа: в HealthResponse описаны операционные `checks.disk`,
     // `disk` и `cache` (наблюдаемость `/api/health`; `cache` уже отдавался,
     // теперь он в схеме). Health — операционный эндпоинт, и его additive-поля
@@ -66,7 +69,7 @@ describe('openapi: документ не изменился после split п�
     // входит в ETag, ответ помечен Vary: Cookie, Accept-Language) — поле
     // аддитивное и уже было в схеме для архива/корзины.
     expect(hash).toBe(
-      '71800ba3e42035d764e130221f433dbc36dae7c64779373138502fbb0b3d3083',
+      '36b3440a769fe7dc1f7eecf08009a9c746b2c76fcbc6e1791559b1e077ad4786',
     );
   });
 });

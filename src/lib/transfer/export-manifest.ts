@@ -1,6 +1,6 @@
 /**
  * ─── LANDMARK: EXPORT MANIFEST ────────────────────────────────────────────
- * Parity-манифест экспорта 5.9: какие сущности и поля обязаны попадать в файл
+ * Parity-манифест экспорта 5.10: какие сущности и поля обязаны попадать в файл
  * (`dcs-export`), что явно исключено и почему. Это единственный источник для
  * `tests/unit/export-completeness.test.ts`: новый ключ в конверте/столе/сцене
  * без записи здесь роняет тест, а исключения проверяются выборочным обходом
@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.9';
+export const EXPORT_FORMAT_VERSION = '5.10';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {
@@ -194,11 +194,12 @@ export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
         'rows',
         'grid',
         'background',
+        'visibleToPlayers',
         'scenes',
       ],
       optional: [],
     },
-    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes; cols/rows (5.3+) — холст локации, в который целиком влезает каждая размещённая сцена. В 5.0–5.2 полей нет, импорт строит легаси-холст по bbox.',
+    note: 'ref — ссылка внутри файла; chapterRef указывает на главу из chapters, scenes — расстановка по индексам scenes; cols/rows (5.3+) — холст локации, в который целиком влезает каждая размещённая сцена; visibleToPlayers (5.10) — локация открыта игрокам (в 5.0–5.9 поля нет, импорт ставит false). В 5.0–5.2 холста нет, импорт строит легаси-холст по bbox.',
   },
   {
     id: 'table.locationGrid',

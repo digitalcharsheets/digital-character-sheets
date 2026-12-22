@@ -84,6 +84,7 @@ export function locationRecord(seed: LocationSeed): PartyLocationRecord {
     rows: seed.rows,
     grid: seed.grid,
     background: seed.background,
+    visibleToPlayers: false,
     scenes: seed.scenes ?? [],
     createdAt: NOW,
     updatedAt: NOW,

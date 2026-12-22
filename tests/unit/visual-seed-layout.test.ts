@@ -153,6 +153,7 @@ function layoutInput(
     rows: FLOODED_CRYPT_CANVAS.rows,
     grid: FLOODED_CRYPT_LAYOUT.grid,
     background: FLOODED_CRYPT_LAYOUT.background,
+    visibleToPlayers: false,
     scenes: [
       {
         sceneId: scenes.hall.id,

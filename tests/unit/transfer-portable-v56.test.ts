@@ -274,7 +274,7 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     }
   });
 
-  it('принимает 5.0–5.9, отклоняет 5.10+, чужие мажоры', () => {
+  it('принимает 5.0–5.10, отклоняет 5.11+, чужие мажоры', () => {
     const table = makePortableTable();
     for (const version of [
       '5.0',
@@ -287,12 +287,13 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
       '5.7',
       '5.8',
       '5.9',
+      '5.10',
     ]) {
       const parsed = parseTable(table, version);
       expect(parsed.ok, version).toBe(true);
       if (parsed.ok) expect(parsed.metadata.version, version).toBe(version);
     }
-    for (const version of ['5.10', '6.0', '4.1']) {
+    for (const version of ['5.11', '6.0', '4.1']) {
       const parsed: ParseExportResult = parseTable(table, version);
       expect(parsed.ok, version).toBe(false);
       if (parsed.ok) continue;

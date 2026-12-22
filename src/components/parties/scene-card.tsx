@@ -31,14 +31,12 @@ import { ScenePreview } from './scene-preview';
  */
 export type GallerySceneView = Pick<
   SceneSummaryView,
-  | 'id'
-  | 'name'
-  | 'grid'
-  | 'background'
-  | 'primitiveCount'
-  | 'tokenCount'
-  | 'updatedAt'
-> & { rev?: number };
+  'id' | 'name' | 'grid' | 'background' | 'primitiveCount' | 'updatedAt'
+> & {
+  /** Только у мастера: игроку токены сцен не показываются и не считаются. */
+  tokenCount?: number;
+  rev?: number;
+};
 
 /**
  * ─── LANDMARK: SCENE CARD ─────────────────────────────────────────────────
@@ -186,10 +184,14 @@ export function SceneCard({
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{scene.name}</h3>
           <p className="text-muted-foreground text-11px mt-0.5">
-            {t('scenes.cardMeta', {
-              primitives: scene.primitiveCount,
-              tokens: scene.tokenCount,
-            })}
+            {scene.tokenCount === undefined
+              ? t('scenes.cardMetaShapes', {
+                  primitives: scene.primitiveCount,
+                })
+              : t('scenes.cardMeta', {
+                  primitives: scene.primitiveCount,
+                  tokens: scene.tokenCount,
+                })}
           </p>
         </div>
         <div className="mt-auto flex items-center gap-2">

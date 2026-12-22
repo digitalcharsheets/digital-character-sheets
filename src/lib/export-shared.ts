@@ -11,7 +11,7 @@ import type { Character } from './types';
  * принятия политики (`/api/auth/pre-consent`). Next не даёт вызывать
  * клиентскую функцию из route handler: именно на этом падал экспорт.
  *
- * Формат — 5.9: конверт `character | table | backup`; у стола сцены
+ * Формат — 5.10: конверт `character | table | backup`; у стола сцены
  * (schema v11: `arc`, `path`-контуры L/C/A с `fillRule`, `groupId`
  * примитивов и токенов, `width` у всех фигур, аффинная `matrix` и
  * обязательная `texture` `off|soft|strong` сохраняются как есть),
@@ -19,11 +19,12 @@ import type { Character } from './types';
  * (`locations`, с 5.3 — холст `cols`/`rows`), переходы сцен (`portals`,
  * 5.2) и все четыре флага видимости, отсутствующие поля настроек получают
  * серверные дефолты. Импорт читает major 5 и принимает
- * 5.0/5.1/5.2/5.3/5.4/5.5/5.6/5.7/5.8/5.9: `folder` из 5.0 превращается в
+ * 5.0/5.1/5.2/5.3/5.4/5.5/5.6/5.7/5.8/5.9/5.10: `folder` из 5.0 превращается в
  * главы, иерархия 5.1 переносится как есть, у 5.2 восстанавливаются порталы
  * по индексам сцен, у 5.0–5.2 холст локации строится по bbox размещённых
  * сцен; сцены 5.9 — v11 и переносятся как есть (с `matrix`, `texture`,
- * `groupId` токенов и `width` новых фигур); 5.9 без `texture` — ошибка
+ * `groupId` токенов и `width` новых фигур); 5.10 добавляет `visibleToPlayers`
+ * у локаций; 5.9 без `texture` — ошибка
  * формата; сцены 5.8 (v10) поднимаются до v11 тождественным
  * `upgradeSceneV10` (с `matrix`, `texture` и группами токенов, без `width`
  * у rect/ellipse/polygon/замкнутой arc), 5.7 (v9) — `upgradeSceneV9` (без
@@ -37,7 +38,7 @@ import type { Character } from './types';
  */
 export const EXPORT_APP_NAME = 'Digital Character Sheets';
 export const EXPORT_FORMAT = 'dcs-export';
-export const EXPORT_FORMAT_VERSION = '5.9';
+export const EXPORT_FORMAT_VERSION = '5.10';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */
 export type ExportConfig = GameExportConfig;

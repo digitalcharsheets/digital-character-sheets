@@ -40,6 +40,8 @@ export interface SceneListLocation {
   rows: number;
   grid: { unit: SceneGridUnit; size: number };
   background: SceneBackground;
+  /** party v5: локация открыта игрокам (композитная карта без токенов). */
+  visibleToPlayers: boolean;
   scenes: Array<{ sceneId: string; x: number; y: number }>;
   createdAt: string;
   updatedAt: string;

@@ -7,8 +7,8 @@ import {
 } from './helpers';
 
 const chapterIdPattern = '^ch_[0-9A-HJKMNP-TV-Z]{10}$';
-const locationIdPattern = '^loc_[0-9A-HJKMNP-TV-Z]{10}$';
-const locationGrid = {
+export const locationIdPattern = '^loc_[0-9A-HJKMNP-TV-Z]{10}$';
+export const locationGrid = {
   type: 'object',
   required: ['unit', 'size'],
   properties: {
@@ -19,7 +19,7 @@ const locationGrid = {
 } as const;
 
 /** Холст локации: ширина/высота в клетках; сцена обязана в него влезать. */
-const locationCanvasSize = {
+export const locationCanvasSize = {
   type: 'integer',
   minimum: 8,
   maximum: 480,
@@ -222,6 +222,7 @@ export const layoutSchemas = {
       'rows',
       'grid',
       'background',
+      'visibleToPlayers',
       'scenes',
       'createdAt',
       'updatedAt',
@@ -235,6 +236,11 @@ export const layoutSchemas = {
       rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      visibleToPlayers: {
+        type: 'boolean',
+        description:
+          'Location is visible to players (party v5): composite map of all its scenes without tokens/portals.',
+      },
       scenes: {
         type: 'array',
         maxItems: 20,
@@ -282,19 +288,21 @@ export const layoutSchemas = {
       rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      visibleToPlayers: { type: 'boolean' },
     },
     additionalProperties: false,
   },
   LocationUpdateRequest: {
     type: 'object',
     description:
-      'At least one of `name`, `grid`, `background`, `cols`, `rows`. Changing shared grid/background while scenes are placed requires `applyToScenes: true`; resizing the canvas does not, and shrinking it below a placed scene answers `409 layout_conflict` (`scene_out_of_canvas`).',
+      'At least one of `name`, `grid`, `background`, `cols`, `rows`, `visibleToPlayers`. Changing shared grid/background while scenes are placed requires `applyToScenes: true`; resizing the canvas does not, and shrinking it below a placed scene answers `409 layout_conflict` (`scene_out_of_canvas`).',
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 80 },
       cols: locationCanvasSize,
       rows: locationCanvasSize,
       grid: locationGrid,
       background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      visibleToPlayers: { type: 'boolean' },
       applyToScenes: { type: 'boolean' },
     },
     additionalProperties: false,

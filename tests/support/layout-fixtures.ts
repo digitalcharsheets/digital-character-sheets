@@ -35,6 +35,7 @@ export function location(
     rows: 32,
     grid: { unit: 'ft', size: 5 },
     background: 'stone-dark',
+    visibleToPlayers: false,
     scenes: [],
     createdAt: LAYOUT_T1,
     updatedAt: LAYOUT_T1,

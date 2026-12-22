@@ -36,12 +36,19 @@ test.describe('сцены игрока', () => {
       await expect(card).toContainText(BRIDGE_EXPECTED.name);
       await expect(card).not.toContainText('On screen');
       await expect(card).toHaveClass(/ring-2/);
-      // Счётчик токенов считает только видимые: в сцене семь токенов, один
-      // скрыт мастером, поэтому на карточке шесть.
-      await expect(card).toContainText(BRIDGE_EXPECTED.cardMeta);
-      expect(BRIDGE_EXPECTED.cardMeta).toContain(
-        `${BRIDGE_EXPECTED.visibleTokenLabels.length} tokens`,
-      );
+      // У игрока на карточке только фигуры: токены в player-видах не
+      // показываются и не считаются вовсе (Q1).
+      const shapesMeta = BRIDGE_EXPECTED.cardMeta.split(' · ')[0];
+      await expect(card).toContainText(shapesMeta);
+      await expect(card).not.toContainText('tokens');
+      // Локация, открытая игрокам, показывается отдельным блоком над сценой.
+      await expect(panel.getByTestId('player-locations')).toBeVisible();
+      const locationCard = panel
+        .getByTestId('player-location-card')
+        .filter({ hasText: 'Flooded crypt' });
+      await expect(locationCard).toHaveCount(1);
+      await expect(locationCard).toContainText('Scenes: 3');
+      await expect(locationCard).toContainText('48×32 cells');
       // Редакторских контролов у игрока нет ни в карточке, ни на вкладке.
       await expect(panel.getByTestId('scene-gallery-edit')).toHaveCount(0);
       await expect(panel.getByTestId('scene-gallery-activate')).toHaveCount(0);
@@ -105,15 +112,20 @@ test.describe('сцены игрока', () => {
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
       ).toHaveCount(0);
-      // Игрок получает allowlist: скрытого шамана и маркера скрытых в
-      // просмотрщике нет, видимые токены на месте.
-      await expect(viewer.locator('[data-token-id]')).toHaveCount(
-        BRIDGE_EXPECTED.visibleTokenLabels.length,
+      // Игроку токены не показываются вовсе (Q1): ни видимых, ни скрытых,
+      // ни подписей/колец; allowlist-вид приходит с пустым `tokens`.
+      await expect(viewer.locator('[data-token-id]')).toHaveCount(0);
+      await expect(viewer.locator('[data-testid="token-label"]')).toHaveCount(
+        0,
       );
+      await expect(viewer.getByTestId('token-turn-ring')).toHaveCount(0);
       await expect(
         viewer.locator('[data-testid="token-hidden-marker"]'),
       ).toHaveCount(0);
       await expect(viewer).not.toContainText(BRIDGE_EXPECTED.hiddenTokenLabel);
+      await expect(viewer).not.toContainText(
+        BRIDGE_EXPECTED.visibleTokenLabels[0],
+      );
       expect(
         await blockingViolations(page),
         'просмотр сцены игроком: axe serious/critical',
@@ -127,6 +139,72 @@ test.describe('сцены игрока', () => {
       await page.keyboard.press('Escape');
       await expect(viewer).toHaveCount(0);
       await expect(page.getByTestId('scenes-gallery')).toBeVisible();
+    },
+  );
+
+  test(
+    'desktop: локация игрока — композитная карта без токенов, клик ведёт в сцену',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
+
+      await openPlayerScenesTab(page, context, display!.id);
+      const panel = page.getByTestId('player-scenes');
+      const locationCard = panel
+        .getByTestId('player-location-card')
+        .filter({ hasText: 'Flooded crypt' });
+      await expect(locationCard).toBeVisible();
+      await locationCard.getByTestId('player-location-open').click();
+
+      const locationViewer = page.getByTestId('player-location-viewer');
+      await expect(locationViewer).toBeVisible();
+      await expect(
+        locationViewer.getByTestId('player-location-viewer-title'),
+      ).toHaveText('Flooded crypt');
+      // Композитная карта — тот же SceneSvg, что у сцены; токенов, порталов
+      // и «В эфире» у игрока нет.
+      await expect(locationViewer.getByTestId('display-scene')).toBeVisible();
+      await expect(locationViewer.locator('[data-token-id]')).toHaveCount(0);
+      await expect(
+        locationViewer.locator('[data-testid="scene-portal-marker"]'),
+      ).toHaveCount(0);
+      await expect(
+        locationViewer.locator('[data-testid="token-label"]'),
+      ).toHaveCount(0);
+      await expect(
+        locationViewer.getByRole('button', { name: 'Open overview' }),
+      ).toHaveCount(0);
+      await expectNoRawI18nKeys(page, 'локация игрока (en)');
+      await expectNoHorizontalOverflow(page);
+      expect(
+        await blockingViolations(page),
+        'локация игрока: axe serious/critical',
+      ).toEqual([]);
+      await screenshotPage(page, 'player-location-viewer-desktop-en.png', {
+        maskAvatar: false,
+      });
+
+      // Клик по области сцены Hall (0,0) открывает её просмотр; сцена лежит в
+      // открытой локации, поэтому доступна даже со скрытым собственным флагом.
+      const frame = locationViewer.getByTestId('player-location-viewer-frame');
+      const box = await frame.boundingBox();
+      expect(box).not.toBeNull();
+      await page.mouse.click(
+        box!.x + box!.width * 0.25,
+        box!.y + box!.height * 0.25,
+      );
+      const sceneViewer = page.getByTestId('scene-viewer');
+      await expect(sceneViewer).toBeVisible();
+      await expect(sceneViewer).toContainText('Hall of the drowned');
+      // В сцене игрока токенов тоже нет.
+      await expect(sceneViewer.locator('[data-token-id]')).toHaveCount(0);
+      await expect(page.getByTestId('player-location-viewer')).toHaveCount(0);
+
+      // Esc закрывает сцену и возвращает в витрину с локациями.
+      await page.keyboard.press('Escape');
+      await expect(sceneViewer).toHaveCount(0);
+      await expect(page.getByTestId('player-locations')).toBeVisible();
     },
   );
 

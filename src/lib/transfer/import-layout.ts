@@ -316,6 +316,7 @@ export async function restoreTableLayout(
         rows: location.rows,
         grid: { unit: location.grid.unit, size: location.grid.size },
         background: location.background,
+        visibleToPlayers: location.visibleToPlayers === true,
       });
       restoredLocations.set(location.ref, {
         id: created.location.id,

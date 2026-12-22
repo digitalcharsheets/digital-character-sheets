@@ -25,6 +25,7 @@ const LOCATION: PartyLocationRecord = {
   ...DEFAULT_LOCATION_CANVAS,
   grid: { unit: 'ft', size: 5 },
   background: 'stone-dark',
+  visibleToPlayers: false,
   scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 }],
   createdAt: '2026-12-16T00:00:00.000Z',
   updatedAt: '2026-12-16T00:00:00.000Z',
@@ -39,7 +40,7 @@ function baseParty() {
   });
 }
 
-function partyV4(overrides: Record<string, unknown> = {}) {
+function partyV5(overrides: Record<string, unknown> = {}) {
   return {
     ...baseParty(),
     chapters: [CHAPTER],
@@ -48,27 +49,32 @@ function partyV4(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('PartyRecord v4: главы, локации и холст', () => {
-  it('читает v4 и сохраняет холст локации; v3 отклоняется', () => {
-    expect(PARTY_SCHEMA_VERSION).toBe(4);
+describe('PartyRecord v5: главы, локации, холст и видимость', () => {
+  it('читает v5 и сохраняет холст и флаг видимости; v4/v3 отклоняются', () => {
+    expect(PARTY_SCHEMA_VERSION).toBe(5);
 
-    const v4 = normalizePartyRecord(partyV4());
-    expect(v4).not.toBeNull();
-    expect(v4).toMatchObject({
-      v: 4,
+    const v5 = normalizePartyRecord(partyV5());
+    expect(v5).not.toBeNull();
+    expect(v5).toMatchObject({
+      v: 5,
       chapters: [CHAPTER],
       locations: [LOCATION],
     });
-    expect(v4?.locations[0]).toMatchObject({ cols: 48, rows: 32 });
-    expect(v4).not.toHaveProperty('folder');
+    expect(v5?.locations[0]).toMatchObject({
+      cols: 48,
+      rows: 32,
+      visibleToPlayers: false,
+    });
+    expect(v5).not.toHaveProperty('folder');
     expect(normalizePartyRecord({ ...baseParty(), v: 3 })).toBeNull();
-    expect(normalizePartyRecord(partyV4({ v: 3 }))).toBeNull();
+    expect(normalizePartyRecord(partyV5({ v: 3 }))).toBeNull();
+    expect(normalizePartyRecord(partyV5({ v: 4 }))).toBeNull();
     expect(normalizePartyRecord(baseParty())).not.toBeNull();
   });
 
   it('отбрасывает битые записи глав/локаций, дубли id и плохой холст', () => {
-    const v4 = normalizePartyRecord(
-      partyV4({
+    const v5 = normalizePartyRecord(
+      partyV5({
         chapters: [
           CHAPTER,
           { ...CHAPTER, name: 'Duplicate' },
@@ -93,9 +99,9 @@ describe('PartyRecord v4: главы, локации и холст', () => {
         ],
       }),
     );
-    expect(v4?.chapters).toEqual([CHAPTER]);
-    expect(v4?.locations).toHaveLength(2);
-    expect(v4?.locations[1]).toMatchObject({
+    expect(v5?.chapters).toEqual([CHAPTER]);
+    expect(v5?.locations).toHaveLength(2);
+    expect(v5?.locations[1]).toMatchObject({
       id: 'loc_0000000002',
       cols: 72,
       rows: 48,
@@ -103,23 +109,38 @@ describe('PartyRecord v4: главы, локации и холст', () => {
     });
   });
 
-  it('требует массивы глав/локаций в v4', () => {
-    expect(normalizePartyRecord(partyV4({ chapters: undefined }))).toBeNull();
-    expect(normalizePartyRecord(partyV4({ locations: 'nope' }))).toBeNull();
-    expect(normalizePartyRecord(partyV4({ chapters: [] }))).toMatchObject({
+  it('требует массивы глав/локаций в v5', () => {
+    expect(normalizePartyRecord(partyV5({ chapters: undefined }))).toBeNull();
+    expect(normalizePartyRecord(partyV5({ locations: 'nope' }))).toBeNull();
+    expect(normalizePartyRecord(partyV5({ chapters: [] }))).toMatchObject({
       chapters: [],
       locations: [LOCATION],
     });
   });
 
   it('allowlist: лишние поля главы/локации не сохраняются', () => {
-    const v4 = normalizePartyRecord(
-      partyV4({
+    const v5 = normalizePartyRecord(
+      partyV5({
         chapters: [{ ...CHAPTER, secret: 'x' }],
         locations: [{ ...LOCATION, extra: true }],
       }),
     );
-    expect(v4?.chapters[0]).not.toHaveProperty('secret');
-    expect(v4?.locations[0]).not.toHaveProperty('extra');
+    expect(v5?.chapters[0]).not.toHaveProperty('secret');
+    expect(v5?.locations[0]).not.toHaveProperty('extra');
+  });
+
+  it('флаг видимости: true сохраняется, отсутствие/не-boolean читается как false', () => {
+    const shown = normalizePartyRecord(
+      partyV5({ locations: [{ ...LOCATION, visibleToPlayers: true }] }),
+    );
+    expect(shown?.locations[0]?.visibleToPlayers).toBe(true);
+    const missing = normalizePartyRecord(
+      partyV5({ locations: [{ ...LOCATION, visibleToPlayers: undefined }] }),
+    );
+    expect(missing?.locations[0]?.visibleToPlayers).toBe(false);
+    const broken = normalizePartyRecord(
+      partyV5({ locations: [{ ...LOCATION, visibleToPlayers: 'yes' }] }),
+    );
+    expect(broken?.locations[0]?.visibleToPlayers).toBe(false);
   });
 });

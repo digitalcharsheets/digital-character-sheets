@@ -33,10 +33,10 @@ import {
  * `openapi-scene-tokens-shapes.test.ts`.
  */
 
-describe('OpenAPI 1.16.0: сцена v11, width и группы токенов', () => {
-  it('версия API 1.16.0, SceneView.v = 11 и PATCH v = 11', () => {
-    expect(API_VERSION).toBe('1.16.0');
-    expect(openApiDocument.info.version).toBe('1.16.0');
+describe('OpenAPI 1.17.0: сцена v11, width и группы токенов', () => {
+  it('версия API 1.17.0, SceneView.v = 11 и PATCH v = 11', () => {
+    expect(API_VERSION).toBe('1.17.0');
+    expect(openApiDocument.info.version).toBe('1.17.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
       enum: [11],
@@ -106,7 +106,6 @@ describe('OpenAPI 1.16.0: сцена v11, width и группы токенов',
       createdAt: '2026-12-10T00:00:00.000Z',
       updatedAt: '2026-12-10T00:00:00.000Z',
       primitiveCount: 0,
-      tokenCount: 0,
     };
     expect(validatePlayer(playerSummary)).toBe(true);
     expect(

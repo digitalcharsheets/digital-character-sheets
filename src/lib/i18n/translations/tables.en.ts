@@ -108,6 +108,8 @@ export const enTables = {
   'parties.addHandout': 'Add handout',
   'parties.recordSession': 'Record session',
   'parties.addSession': 'Add session',
+  'parties.noteKind': 'GM note',
+  'parties.handoutKind': 'Handout',
   'parties.docTitle': 'Title',
   'parties.docBody': 'Text',
   'parties.docTitlePlaceholder': 'What is this about?',

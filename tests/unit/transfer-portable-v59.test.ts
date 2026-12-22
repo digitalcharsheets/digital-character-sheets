@@ -65,8 +65,8 @@ afterEach(() => {
 });
 
 describe('portable 5.9: формат, width, texture, группы и round-trip v11', () => {
-  it('экспорт пишет 5.9 в table/backup и сохраняет width, texture, matrix, порталы и группы', async () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('5.9');
+  it('экспорт пишет 5.10 в table/backup и сохраняет width, texture, matrix, порталы и группы', async () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.10');
     expect(SCENE_SCHEMA_VERSION).toBe(11);
     const party = await createPartyWithPlayer({ playerUid: newUid() });
     const scene = makeTestScene({
@@ -103,21 +103,21 @@ describe('portable 5.9: формат, width, texture, группы и round-trip
     expect(raw).toContain('"width":0.75');
 
     const envelope = buildTableExport(table, PORTABLE_DATE);
-    expect(envelope.metadata.version).toBe('5.9');
+    expect(envelope.metadata.version).toBe('5.10');
     const parsedTable = parseExportPayload(
       JSON.parse(JSON.stringify(envelope)),
       PORTABLE_DATE,
     );
     expect(parsedTable.ok).toBe(true);
     if (!parsedTable.ok) return;
-    expect(parsedTable.metadata.version).toBe('5.9');
+    expect(parsedTable.metadata.version).toBe('5.10');
     expect(parsedTable.tables[0].scenes?.[0]).toEqual(portable);
 
     const backup = buildBackupExport([], {
       tables: [table],
       now: PORTABLE_DATE,
     });
-    expect(backup.metadata.version).toBe('5.9');
+    expect(backup.metadata.version).toBe('5.10');
     const parsedBackup = parseExportPayload(
       JSON.parse(JSON.stringify(backup)),
       PORTABLE_DATE,
@@ -326,7 +326,7 @@ describe('portable 5.9: формат, width, texture, группы и round-trip
     }
   });
 
-  it('5.8-таблица с texture, matrix и порталом читается; 5.10+/6.0/4.1 — нет', () => {
+  it('5.8-таблица с texture, matrix и порталом читается; 5.11+/6.0/4.1 — нет', () => {
     const portalTable = makeTwoSceneLocationTable({
       systemId: 'test-system',
       scenes: [
@@ -365,7 +365,7 @@ describe('portable 5.9: формат, width, texture, группы и round-trip
     if (!parsedBackup.ok) return;
     expect(parsedBackup.tables[0].scenes?.[0].texture).toBe('strong');
 
-    for (const version of ['5.10', '6.0', '4.1']) {
+    for (const version of ['5.11', '6.0', '4.1']) {
       const rejected = parsePortableExport(table, version);
       expect(rejected.ok, version).toBe(false);
       if (rejected.ok) continue;

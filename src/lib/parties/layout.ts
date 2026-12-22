@@ -84,6 +84,12 @@ export interface PartyLocationRecord extends PartyLocationCanvas {
   order: number;
   grid: PartyLocationGrid;
   background: SceneBackground;
+  /**
+   * Показывать ли локацию игрокам в их вкладке «Сцены» (party v5): по
+   * умолчанию выключено, как у сцен. Композитная карта игрока строится по
+   * всем сценам локации и никогда не содержит токенов/порталов.
+   */
+  visibleToPlayers: boolean;
   scenes: LocationScenePlacement[];
   createdAt: string;
   updatedAt: string;
@@ -314,6 +320,9 @@ export function normalizeLocation(value: unknown): PartyLocationRecord | null {
     rows: value.rows,
     grid,
     background,
+    // Поле появилось в v5; отсутствие в старых данных трактуем как «скрыто»,
+    // чтобы случайно не открыть игрокам локации при чтении без миграции.
+    visibleToPlayers: value.visibleToPlayers === true,
     scenes,
     createdAt: toIso(value.createdAt),
     updatedAt: toIso(value.updatedAt),

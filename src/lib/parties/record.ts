@@ -119,10 +119,10 @@ export interface PartyDisplayRecord {
 }
 
 /** Текущая схема записи стола; другие версии рантайм не принимает. */
-export const PARTY_SCHEMA_VERSION = 4;
+export const PARTY_SCHEMA_VERSION = 5;
 
 export interface PartyRecordV1 {
-  v: 4;
+  v: 5;
   id: string;
   name: string;
   description: string;

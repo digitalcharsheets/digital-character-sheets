@@ -296,6 +296,12 @@ export function parseCreateLocationInput(input: unknown) {
   }
   const cols = parseLocationCanvasSize(body.cols, 'cols');
   const rows = parseLocationCanvasSize(body.rows, 'rows');
+  if (
+    body.visibleToPlayers !== undefined &&
+    typeof body.visibleToPlayers !== 'boolean'
+  ) {
+    throw invalidPayload('visibleToPlayers must be a boolean.');
+  }
   return {
     chapterId: body.chapterId,
     name: parseName(body.name, SCENE_LIMITS.locationNameChars, 'name'),
@@ -309,6 +315,7 @@ export function parseCreateLocationInput(input: unknown) {
       body.background === undefined
         ? DEFAULT_BACKGROUND
         : parseBackground(body.background),
+    visibleToPlayers: body.visibleToPlayers === true,
   };
 }
 
@@ -332,6 +339,14 @@ export function parseUpdateLocationInput(input: unknown) {
       : parseBackground(body.background);
   const cols = parseLocationCanvasSize(body.cols, 'cols');
   const rows = parseLocationCanvasSize(body.rows, 'rows');
+  if (
+    body.visibleToPlayers !== undefined &&
+    typeof body.visibleToPlayers !== 'boolean'
+  ) {
+    throw invalidPayload('visibleToPlayers must be a boolean.');
+  }
+  const visibleToPlayers =
+    body.visibleToPlayers === undefined ? undefined : body.visibleToPlayers;
   // Пустой PATCH нечего применять: явная ошибка лучше «успеха» без роста
   // `scenesRev`, на который клиент уже поставил `If-Match`.
   if (
@@ -339,10 +354,11 @@ export function parseUpdateLocationInput(input: unknown) {
     grid === undefined &&
     background === undefined &&
     cols === undefined &&
-    rows === undefined
+    rows === undefined &&
+    visibleToPlayers === undefined
   ) {
     throw invalidPayload(
-      'Location update needs name, grid, background, cols or rows.',
+      'Location update needs name, grid, background, cols, rows or visibleToPlayers.',
     );
   }
   return {
@@ -351,6 +367,7 @@ export function parseUpdateLocationInput(input: unknown) {
     background,
     cols,
     rows,
+    visibleToPlayers,
     applyToScenes: body.applyToScenes === true,
   };
 }

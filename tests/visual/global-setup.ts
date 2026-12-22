@@ -1660,7 +1660,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 4,
+        v: 5,
         id: gmPartyId,
         name: 'The Glass Canyon',
         description: '',
@@ -1773,7 +1773,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 4,
+        v: 5,
         id: playerPartyId,
         name: 'The Sunken Cathedral',
         description: '',
@@ -1840,7 +1840,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 4,
+        v: 5,
         id: archivedGmPartyId,
         name: 'The Hollow Crown',
         description: '',
@@ -1887,7 +1887,7 @@ function seedPartyFixtures(
     partyFiles(
       dataDir,
       {
-        v: 4,
+        v: 5,
         id: archivedPlayerPartyId,
         name: 'Tomb of Annihilation',
         description: '',
@@ -2068,7 +2068,7 @@ async function seedDisplayFixtures(
   partyFiles(
     dataDir,
     {
-      v: 4,
+      v: 5,
       id: DISPLAY_PARTY_ID,
       name: 'The Glass Canyon',
       description: '',
@@ -2105,6 +2105,7 @@ async function seedDisplayFixtures(
           rows: FLOODED_CRYPT_CANVAS.rows,
           grid: FLOODED_CRYPT_LAYOUT.grid,
           background: FLOODED_CRYPT_LAYOUT.background,
+          visibleToPlayers: true,
           scenes: [
             {
               sceneId: DISPLAY_LOCATION_HALL_ID,
@@ -2388,7 +2389,7 @@ async function seedRunFixtures(
     partyFiles(
       dataDir,
       {
-        v: 4,
+        v: 5,
         id: ids.party,
         name: 'The Sunken Vault',
         description: '',
@@ -2418,6 +2419,7 @@ async function seedRunFixtures(
             rows: FLOODED_CRYPT_CANVAS.rows,
             grid: FLOODED_CRYPT_LAYOUT.grid,
             background: FLOODED_CRYPT_LAYOUT.background,
+            visibleToPlayers: false,
             scenes: [
               {
                 sceneId: ids.hall,

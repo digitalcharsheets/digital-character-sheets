@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/context/language-context';
 import {
   DEFAULT_LOCATION_CANVAS,
@@ -51,6 +52,7 @@ type LocationFormState = {
   unit: SceneGridUnit;
   size: number;
   background: SceneBackground;
+  visibleToPlayers: boolean;
   /** Текст полей холста: пустое и нечисловое не превращаем в 0/NaN. */
   colsText: string;
   rowsText: string;
@@ -60,6 +62,7 @@ function formFromLocation(location: {
   name: string;
   grid: { unit: SceneGridUnit; size: number };
   background: SceneBackground;
+  visibleToPlayers: boolean;
   cols: number;
   rows: number;
 }): LocationFormState {
@@ -68,6 +71,7 @@ function formFromLocation(location: {
     unit: location.grid.unit,
     size: location.grid.size,
     background: location.background,
+    visibleToPlayers: location.visibleToPlayers,
     colsText: String(location.cols),
     rowsText: String(location.rows),
   };
@@ -78,6 +82,7 @@ const DEFAULT_FORM: LocationFormState = {
   unit: DEFAULT_GRID.unit,
   size: DEFAULT_GRID.size,
   background: DEFAULT_BACKGROUND,
+  visibleToPlayers: false,
   colsText: String(DEFAULT_LOCATION_CANVAS.cols),
   rowsText: String(DEFAULT_LOCATION_CANVAS.rows),
 };
@@ -119,6 +124,7 @@ export function LocationDialog({
     name: string;
     grid: { unit: SceneGridUnit; size: number };
     background: SceneBackground;
+    visibleToPlayers: boolean;
     cols: number;
     rows: number;
     scenes: readonly { sceneId: string; x: number; y: number }[];
@@ -181,7 +187,8 @@ export function LocationDialog({
     form.name.trim() !== initial.name ||
     gridChanged ||
     backgroundChanged ||
-    canvasChanged;
+    canvasChanged ||
+    form.visibleToPlayers !== initial.visibleToPlayers;
   const sceneNames = new Map(
     (scenes ?? []).map((scene) => [scene.id, scene.name]),
   );
@@ -254,6 +261,7 @@ export function LocationDialog({
           background: form.background,
           cols: canvasCols,
           rows: canvasRows,
+          visibleToPlayers: form.visibleToPlayers,
         });
       } else if (location) {
         await onUpdate(location.id, {
@@ -262,6 +270,7 @@ export function LocationDialog({
           background: form.background,
           cols: canvasCols,
           rows: canvasRows,
+          visibleToPlayers: form.visibleToPlayers,
           ...(needsApply || confirmApply ? { applyToScenes: true } : {}),
         });
       }
@@ -434,6 +443,24 @@ export function LocationDialog({
                     </SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <Label htmlFor="location-visible-players">
+                    {t('scenes.locationVisibleToPlayers')}
+                  </Label>
+                  <p className="text-muted-foreground text-xs">
+                    {t('scenes.locationVisibleToPlayersHint')}
+                  </p>
+                </div>
+                <Switch
+                  id="location-visible-players"
+                  data-testid="location-visible-players"
+                  checked={form.visibleToPlayers}
+                  onCheckedChange={(checked) =>
+                    patch({ visibleToPlayers: checked })
+                  }
+                />
               </div>
               <p className="text-muted-foreground text-xs">
                 {t('scenes.locationGridHint')}

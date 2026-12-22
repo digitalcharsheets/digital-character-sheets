@@ -29,7 +29,7 @@ import type { SharePermissions } from './share-permissions';
 
 /**
  * ─── LANDMARK: PORTABLE TABLE ───────────────────────────────────────────────
- * Переносимый стол для `dcs-export` 5.9: только личные данные владельца.
+ * Переносимый стол для `dcs-export` 5.10: только личные данные владельца.
  *
  * Что попадает в файл: имя, описание, редакция, настройки, гранты владельца,
  * заметки мастера, общие документы, журнал, архивность, а также главы, локации
@@ -140,6 +140,8 @@ export interface PortableLocation extends PartyLocationCanvas {
   order: number;
   grid: PartyLocationGrid;
   background: SceneBackground;
+  /** 5.10: локация открыта игрокам (композитная карта без токенов). */
+  visibleToPlayers: boolean;
   scenes: PortableLocationScene[];
 }
 
@@ -455,6 +457,7 @@ export function toPortableTable(source: PortableTableSource): PortableTable {
       rows: location.rows,
       grid: { unit: location.grid.unit, size: location.grid.size },
       background: location.background,
+      visibleToPlayers: location.visibleToPlayers,
       scenes: [],
     };
     locationById.set(location.id, {

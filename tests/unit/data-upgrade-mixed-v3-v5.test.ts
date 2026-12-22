@@ -79,7 +79,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
     expect(dry.json.changes[0]).toMatchObject({
       kind: 'party',
       fromVersion: 3,
-      toVersion: 4,
+      toVersion: 5,
     });
     expect(dry.json.changes[1]).toMatchObject({
       kind: 'scene',
@@ -91,7 +91,7 @@ describe('party v3 + сцена v5: смешанный вход', () => {
     expect(applied.status).toBe(0);
     expect(applied.json.errors).toEqual([]);
     const party = readJsonFile<Record<string, any>>(partyFile());
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     expect(party.locations).toHaveLength(1);
     expect(party.locations[0]).toMatchObject({
       id: LOCATION_ID,
@@ -173,7 +173,7 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     expect(changes[0]).toMatchObject({
       kind: 'party',
       fromVersion: 3,
-      toVersion: 4,
+      toVersion: 5,
     });
     expect(
       changes.slice(1).map((change) => [change.fromVersion, change.toVersion]),
@@ -199,7 +199,7 @@ describe('party v3 + сцены v4/v5/v6: все версии сходятся �
     });
 
     const party = readJsonFile<Record<string, any>>(partyFile());
-    expect(party.v).toBe(4);
+    expect(party.v).toBe(5);
     // Три сцены 24×16 в (0,0), (24,0), (48,0) → bbox 72×16 → 72×32.
     expect(party.locations[0]).toMatchObject({
       id: LOCATION_ID,

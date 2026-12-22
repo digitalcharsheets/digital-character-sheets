@@ -102,6 +102,8 @@ export interface LocationCreateInput {
   /** Холст локации (48×32 или 72×48 в UI); без него сервер берёт дефолт. */
   cols?: number;
   rows?: number;
+  /** party v5: локация открыта игрокам (композитная карта без токенов). */
+  visibleToPlayers?: boolean;
 }
 
 export interface LocationUpdateInput {
@@ -110,6 +112,7 @@ export interface LocationUpdateInput {
   background?: SceneBackground;
   cols?: number;
   rows?: number;
+  visibleToPlayers?: boolean;
   applyToScenes?: boolean;
 }
 

@@ -52,6 +52,7 @@ const LOCATION_A: PartyLocationRecord = {
   rows: 32,
   grid: { unit: 'ft', size: 5 },
   background: 'stone-dark',
+  visibleToPlayers: false,
   scenes: [
     { sceneId: 'sc_AAAAAAAAAA', x: 0, y: 0 },
     { sceneId: 'sc_BBBBBBBBBB', x: 24, y: 0 },
@@ -219,6 +220,7 @@ function locationFixture(
     rows: 32,
     grid: { unit: 'ft', size: 5 },
     background: 'stone-dark',
+    visibleToPlayers: false,
     scenes,
   };
 }

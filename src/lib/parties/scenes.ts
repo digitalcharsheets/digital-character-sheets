@@ -88,6 +88,7 @@ import {
   stripIncomingPortals,
 } from './layout-service-core';
 import { jsonByteLength, SCENE_LIMITS } from './limits';
+import { listPlayerVisibleLocations } from './player-locations';
 import type { PartyRecordV1 } from './record';
 import type { PartySceneList } from './scene-view';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
@@ -173,10 +174,12 @@ export async function listPlayerVisibleScenes(
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
       primitiveCount: record.primitives.length,
-      tokenCount: record.tokens.filter((token) => token.visible).length,
     }));
   return {
     scenes,
+    // Локации открываются отдельным флагом; сцены в них — композитной картой
+    // без токенов, поэтому счётчиков токенов у игрока нет вовсе.
+    locations: listPlayerVisibleLocations(party),
     activeSceneId:
       activeSceneId !== null &&
       scenes.some((scene) => scene.id === activeSceneId)
@@ -185,14 +188,28 @@ export async function listPlayerVisibleScenes(
   };
 }
 
-/** Одна разрешённая сцена целиком; `null` — нет сцены или она не открыта. */
+/**
+ * Одна разрешённая сцена целиком; `null` — нет сцены или она не открыта.
+ * Сцена из открытой игрокам локации доступна и без собственного флага:
+ * композитная карта локации показывает все её сцены (Q1/Q3), и клик по
+ * области сцены должен открывать её просмотр. Токены игроку всё равно не
+ * отдаются — это решает роут (`includeTokens: false`).
+ */
 export async function readPlayerVisibleScene(
   party: PartyRecordV1,
   sceneId: string,
 ): Promise<SceneRecord | null> {
   if (!isSceneId(sceneId)) return null;
   const scene = await readSceneFile(party.id, sceneId, memberIdsOf(party));
-  return scene?.visibleToPlayers ? scene : null;
+  if (!scene) return null;
+  if (scene.visibleToPlayers) return scene;
+  const location = scene.locationId
+    ? party.locations.find(
+        (candidate) =>
+          candidate.id === scene.locationId && candidate.visibleToPlayers,
+      )
+    : undefined;
+  return location ? scene : null;
 }
 
 /**

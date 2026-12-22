@@ -116,11 +116,12 @@ const SCENE_TARGET_VERSION = SCENE_V11_VERSION;
 const SCENE_MIGRATED_TEXTURE = 'off';
 const SCENE_TEXTURES = new Set(['off', 'soft', 'strong']);
 
-/** Вход стола: v1 — 0.48, v2 — 0.51, v3 — 0.52; v4 — цель с холстом локаций. */
-const PARTY_INPUT_VERSIONS = [1, 2, 3];
+/** Вход стола: v1 — 0.48, v2 — 0.51, v3 — 0.52, v4 — 0.57; v5 — цель с видимостью локаций. */
+const PARTY_INPUT_VERSIONS = [1, 2, 3, 4];
 const PARTY_V3_VERSION = 3;
 const PARTY_V4_VERSION = 4;
-const PARTY_TARGET_VERSION = 4;
+const PARTY_V5_VERSION = 5;
+const PARTY_TARGET_VERSION = PARTY_V5_VERSION;
 
 /** Холст локации: пределы 8…480 и легаси-дефолт 48×32 (как в рантайме). */
 const LOCATION_CANVAS_MIN = 8;
@@ -3374,7 +3375,37 @@ function validatePartyV4(raw) {
   return null;
 }
 
-/** Проверка версии стола до разбора: 1/2/3 — вход, 4 — цель, прочее — ошибка. */
+/**
+ * Стол v5 (цель): v4 плюс обязательный флаг `visibleToPlayers` у каждой
+ * локации. Замороженный v4-валидатор проверяет форму без флага, поэтому v5 =
+ * v4-проверка (без `cols`/`rows`/`visibleToPlayers`) + булев флаг.
+ */
+function validatePartyV5(raw) {
+  if (!isRecord(raw)) return 'не объект';
+  if (raw.v !== PARTY_V5_VERSION) return 'v != 5';
+  if (!Array.isArray(raw.chapters)) return 'chapters не массив';
+  if (!Array.isArray(raw.locations)) return 'locations не массив';
+  const v4Shape = {
+    ...raw,
+    v: PARTY_V4_VERSION,
+    locations: raw.locations.map((location) => {
+      if (!isRecord(location)) return location;
+      const { visibleToPlayers: _visible, ...rest } = location;
+      return rest;
+    }),
+  };
+  const v4Problem = validatePartyV4(v4Shape);
+  if (v4Problem) return v4Problem;
+  for (const [index, location] of raw.locations.entries()) {
+    if (!isRecord(location)) continue;
+    if (typeof location.visibleToPlayers !== 'boolean') {
+      return `локация #${index + 1}: visibleToPlayers должен быть boolean`;
+    }
+  }
+  return null;
+}
+
+/** Проверка версии стола до разбора: 1–4 — вход, 5 — цель, прочее — ошибка. */
 function partyVersionProblem(version) {
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     return 'версия стола отсутствует или нечисловая';
@@ -3385,7 +3416,10 @@ function partyVersionProblem(version) {
   if (version > PARTY_TARGET_VERSION) {
     return `версия стола ${version} новее поддерживаемой ${PARTY_TARGET_VERSION}`;
   }
-  if (version !== PARTY_V4_VERSION && !PARTY_INPUT_VERSIONS.includes(version)) {
+  if (
+    version !== PARTY_TARGET_VERSION &&
+    !PARTY_INPUT_VERSIONS.includes(version)
+  ) {
     return `версия стола ${version} не поддерживается`;
   }
   return null;
@@ -3405,7 +3439,7 @@ function convertParty(raw, context) {
 
   // Главы строятся из папок сцен до конвертации: для v1/v2 это новые главы
   // в порядке сцен; для v3 (частичный повтор) — уже существующие.
-  const chapters = Array.isArray(context.chapters) ? context.chapters : [];
+  let chapters = Array.isArray(context.chapters) ? context.chapters : [];
   const next = { ...raw };
   const removedFields = [];
   let inviteStatus = 'untouched';
@@ -3421,7 +3455,24 @@ function convertParty(raw, context) {
     if (v3Problem) {
       throw new UpgradeError(`party.json v3 невалиден: ${v3Problem}`);
     }
-    locations = Array.isArray(context.locations) ? context.locations : [];
+    locations = (Array.isArray(context.locations) ? context.locations : []).map(
+      (location) =>
+        isRecord(location)
+          ? { ...location, visibleToPlayers: false }
+          : location,
+    );
+  } else if (version === PARTY_V4_VERSION) {
+    // v4 — вход 0.57: локации уже с холстом, добавляем только флаг видимости
+    // (по умолчанию скрыт, как у сцен) и поднимаем версию.
+    const v4Problem = validatePartyV4(raw);
+    if (v4Problem) {
+      throw new UpgradeError(`party.json v4 невалиден: ${v4Problem}`);
+    }
+    chapters = Array.isArray(raw.chapters) ? raw.chapters : [];
+    locations = raw.locations.map((location) => ({
+      ...location,
+      visibleToPlayers: false,
+    }));
   } else if (version === 1) {
     // Классификация invite/display: производные от ключа инстанса сохраняются,
     // остальные (старые случайные/битые) очищаются. Без ключа не угадываем.
@@ -3510,19 +3561,19 @@ function convertParty(raw, context) {
   next.rev = revTo;
   next.updatedAt = context.nowIso;
 
-  const resultProblem = validatePartyV4(next);
+  const resultProblem = validatePartyV5(next);
   if (resultProblem) {
-    throw new UpgradeError(`результат party v4 невалиден: ${resultProblem}`);
+    throw new UpgradeError(`результат party v5 невалиден: ${resultProblem}`);
   }
   if (next.invite !== null && !isValidInviteRecord(next.invite)) {
-    throw new UpgradeError('результат party v4: invite невалиден');
+    throw new UpgradeError('результат party v5: invite невалиден');
   }
   if (
     next.display !== undefined &&
     next.display !== null &&
     !isValidDisplayRecord(next.display)
   ) {
-    throw new UpgradeError('результат party v4: display невалиден');
+    throw new UpgradeError('результат party v5: display невалиден');
   }
 
   return {
@@ -3540,6 +3591,7 @@ function convertParty(raw, context) {
       chaptersTotal: chapters.length,
       locationsTotal: locations.length,
       locationsResized: version === PARTY_V3_VERSION ? locations.length : 0,
+      locationsVisibilitySet: locations.length,
       backup: `${context.relPath}.bak`,
     },
   };
@@ -4755,6 +4807,14 @@ async function scanPartyDir(context, partyDir) {
     if (versionProblem) {
       addError(context, partyRel, versionProblem);
       partyInfo = { kind: 'error' };
+    } else if (version === PARTY_V5_VERSION) {
+      const problem = validatePartyV5(partyRaw);
+      if (problem) {
+        addError(context, partyRel, `party.json v5 невалиден: ${problem}`);
+        partyInfo = { kind: 'error' };
+      } else {
+        partyInfo = { kind: 'valid', version };
+      }
     } else if (version === PARTY_V4_VERSION) {
       const problem = validatePartyV4(partyRaw);
       if (problem) {
@@ -4897,13 +4957,22 @@ async function scanPartyDir(context, partyDir) {
     }
   }
 
-  // Холст локаций: у входа v3 его строим по bbox сцен, у целевого v4 —
-  // проверяем, что размещённые сцены не вышли за холст (битая запись не no-op).
+  // Холст локаций: у входа v3 его строим по bbox сцен, у целевого v5 и
+  // входа v4 — проверяем, что размещённые сцены не вышли за холст (битая
+  // запись не no-op).
   let legacyLocationsPlan = null;
-  if (partyInfo.kind === 'valid' && partyInfo.version === PARTY_V4_VERSION) {
+  if (
+    partyInfo.kind === 'valid' &&
+    (partyInfo.version === PARTY_V4_VERSION ||
+      partyInfo.version === PARTY_V5_VERSION)
+  ) {
     const fitProblem = validateV4CanvasFit(partyRaw, sceneItems);
     if (fitProblem) {
-      addError(context, partyRel, `party.json v4: ${fitProblem}`);
+      addError(
+        context,
+        partyRel,
+        `party.json v${partyInfo.version}: ${fitProblem}`,
+      );
       return;
     }
   } else if (
@@ -4945,8 +5014,8 @@ async function scanPartyDir(context, partyDir) {
   const changesBeforePartyPlan = context.changes.length;
   const noopsBeforePartyPlan = context.noops.length;
   if (partyInfo.kind === 'valid') {
-    if (partyInfo.version === PARTY_V4_VERSION) {
-      addNoop(context, 'party', partyRel, PARTY_V4_VERSION);
+    if (partyInfo.version === PARTY_TARGET_VERSION) {
+      addNoop(context, 'party', partyRel, PARTY_TARGET_VERSION);
     } else if (chapterPlan) {
       try {
         const result = convertParty(partyRaw, {
@@ -4954,7 +5023,8 @@ async function scanPartyDir(context, partyDir) {
           keys: context.keys,
           nowIso: context.nowIso,
           chapters:
-            partyInfo.version === PARTY_V3_VERSION
+            partyInfo.version === PARTY_V3_VERSION ||
+            partyInfo.version === PARTY_V4_VERSION
               ? partyRaw.chapters
               : chapterPlan.chapters,
           locations:

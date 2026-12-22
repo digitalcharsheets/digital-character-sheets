@@ -43,9 +43,14 @@ const GRID_UNITS: ReadonlySet<string> = new Set(['ft', 'm']);
  * Локация после разбора формы: `cols`/`rows` есть, если файл 5.3+ их прислал;
  * для 5.0–5.2 их достраивает `portable-parse.ts` по bbox размещённых сцен.
  */
-export type ParsedLocation = Omit<PortableLocation, 'cols' | 'rows'> & {
+export type ParsedLocation = Omit<
+  PortableLocation,
+  'cols' | 'rows' | 'visibleToPlayers'
+> & {
   cols?: number;
   rows?: number;
+  /** 5.10+: необязателен на разборе; обязательность проверяет portable-parse. */
+  visibleToPlayers?: boolean;
 };
 
 /** Минимум сцены, нужный раскладке: ссылка на главу и legacy-папка. */
@@ -154,7 +159,7 @@ export function parseLocations(
   errors: string[],
   chapterRefs: ReadonlySet<string>,
   takenRefs: Set<string>,
-  options: { requireCanvas: boolean },
+  options: { requireCanvas: boolean; requireVisibility?: boolean },
 ): ParsedLocation[] {
   return parseLayoutItems<ParsedLocation>(
     raw,
@@ -227,6 +232,19 @@ export function parseLocations(
         );
       }
 
+      let visibleToPlayers: boolean | undefined;
+      if (item.visibleToPlayers !== undefined) {
+        if (typeof item.visibleToPlayers !== 'boolean') {
+          errors.push(`${at}.visibleToPlayers: ожидалось true | false.`);
+        } else {
+          visibleToPlayers = item.visibleToPlayers;
+        }
+      } else if (options.requireVisibility) {
+        errors.push(
+          `${at}.visibleToPlayers: в формате 5.10+ флаг видимости локации обязателен.`,
+        );
+      }
+
       const background = item.background;
       let validBackground: SceneBackground | undefined;
       if (
@@ -287,6 +305,7 @@ export function parseLocations(
         order: base.order,
         ...(cols === undefined ? {} : { cols }),
         ...(rows === undefined ? {} : { rows }),
+        ...(visibleToPlayers === undefined ? {} : { visibleToPlayers }),
         grid,
         background: validBackground,
         scenes,

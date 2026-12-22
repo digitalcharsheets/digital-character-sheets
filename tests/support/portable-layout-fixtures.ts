@@ -65,6 +65,7 @@ export function makeLayoutFields(
         rows: options.rows ?? 32,
         grid: { unit: 'ft', size: 5 },
         background: 'stone-dark',
+        visibleToPlayers: false,
         scenes: [{ sceneIndex: 1, x: 2, y: 3 }],
       },
     ],

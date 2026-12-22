@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { describe, expect, it } from 'vitest';
 
-import { NarrativeMarkdown } from '@/components/sheets/narrative-markdown';
+import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { buildLegalToc } from '@/lib/legal/toc';
 
 const markdown = `# Документ

@@ -140,7 +140,7 @@ export const scenePaths = {
       operationId: 'listPlayerVisibleScenes',
       summary: 'Scenes the GM opened to players',
       description:
-        'Any party member. Returns only scenes with `visibleToPlayers: true`, with the counts of visible shapes/tokens, `texture` and the active scene id when the on-screen scene is opened; hidden tokens are neither returned nor counted — the players’ Scenes tab is a read-only gallery, not the GM editor.',
+        'Any party member. Returns only scenes with `visibleToPlayers: true` (shape count and `texture`; tokens are never counted or returned in player views), the active scene id when the on-screen scene is opened, and `locations` with `visibleToPlayers: true` (composite maps of all their scenes, without tokens). The players’ Scenes tab is a read-only gallery, not the GM editor.',
       parameters: [paramRef('PartyId')],
       responses: {
         200: jsonResponse('Visible scenes.', ref('PlayerSceneListResponse')),
@@ -156,10 +156,29 @@ export const scenePaths = {
       operationId: 'getPlayerVisibleScene',
       summary: 'One scene opened to players',
       description:
-        'Any party member. Answers with the public allowlist view of the scene (including `texture`, so the player view matches the TV): hidden tokens and NPC/enemy vitals without `showHp` are filtered server-side; no uids, notes or full sheets. An unopened, unknown or foreign scene answers the same `404`.',
+        'Any party member. Answers with the public allowlist view of the scene (including `texture`, so the player view matches the TV) with an empty `tokens` list — player views never show tokens. A scene of an open location (`visibleToPlayers: true` on the location) is available even when its own flag is false, so a click on the composite location map opens it. An unopened, unknown or foreign scene answers the same `404`.',
       parameters: [paramRef('PartyId'), paramRef('SceneId')],
       responses: {
         200: jsonResponse('Visible scene.', ref('PlayerSceneResponse')),
+        400: errorResponse('`invalid_id`.'),
+        401: { $ref: '#/components/responses/Unauthorized' },
+        404: { $ref: '#/components/responses/NotFound' },
+      },
+    },
+  },
+  '/api/parties/{id}/locations/visible/{locationId}': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'getPlayerVisibleLocation',
+      summary: 'Composite map of one location opened to players',
+      description:
+        'Any party member. Returns all scenes of the location (including scenes hidden individually) as a composite map on the location canvas — primitives and placement only; tokens, portals, initiative and uids are never included. A hidden, unknown or foreign location answers the same `404`.',
+      parameters: [paramRef('PartyId'), paramRef('LocationId')],
+      responses: {
+        200: jsonResponse(
+          'Composite location map.',
+          ref('PlayerLocationResponse'),
+        ),
         400: errorResponse('`invalid_id`.'),
         401: { $ref: '#/components/responses/Unauthorized' },
         404: { $ref: '#/components/responses/NotFound' },

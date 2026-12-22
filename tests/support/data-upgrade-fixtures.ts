@@ -1260,12 +1260,27 @@ export function makePartyV3(
   };
 }
 
-/** Стол v4 (цель): v3-структура плюс `cols`/`rows` холста у локаций. */
+/** Стол v4 (вход 0.57): v3-структура плюс `cols`/`rows` холста у локаций. */
 export function makePartyV4(
   options: PartyFixtureOptions,
 ): Record<string, unknown> {
   const party = makePartyV3(options);
   return { ...party, v: 4 };
+}
+
+/** Стол v5 (цель): v4 плюс `visibleToPlayers: false` у каждой локации. */
+export function makePartyV5(
+  options: PartyFixtureOptions,
+): Record<string, unknown> {
+  const party = makePartyV4(options);
+  const locations = Array.isArray(party.locations)
+    ? party.locations.map((location) =>
+        location && typeof location === 'object'
+          ? { ...location, visibleToPlayers: false }
+          : location,
+      )
+    : [];
+  return { ...party, v: 5, locations };
 }
 
 // ── docs / named invites / shares ──────────────────────────────────────────

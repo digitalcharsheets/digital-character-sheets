@@ -45,6 +45,7 @@ const LOCATION: PartyLocationRecord = {
   rows: 32,
   grid: { unit: 'ft', size: 5 },
   background: 'stone-dark',
+  visibleToPlayers: false,
   scenes: [{ sceneId: 'sc_AAAAAAAAAA', x: 2, y: 3 }],
   createdAt: NOW,
   updatedAt: NOW,
@@ -163,6 +164,7 @@ describe('сцены в переносимом столе 5.2', () => {
         rows: 32,
         grid: { unit: 'ft', size: 5 },
         background: 'stone-dark',
+        visibleToPlayers: false,
         scenes: [{ sceneIndex: 0, x: 2, y: 3 }],
       },
     ]);

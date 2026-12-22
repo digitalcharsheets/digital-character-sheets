@@ -280,6 +280,7 @@ export async function createLocation(
       rows: parsed.rows,
       grid: parsed.grid,
       background: parsed.background,
+      visibleToPlayers: parsed.visibleToPlayers,
       scenes: [],
       createdAt: now,
       updatedAt: now,
@@ -401,6 +402,7 @@ export async function updateLocation(
       rows,
       grid,
       background,
+      visibleToPlayers: parsed.visibleToPlayers ?? existing.visibleToPlayers,
       updatedAt: now,
     };
     const locations = current.locations.map((item) =>

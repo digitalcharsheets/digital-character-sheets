@@ -1,4 +1,5 @@
 import { jsonResponse, ref, sheetSchemaComponents } from './helpers';
+import { locationCanvasSize, locationGrid, locationIdPattern } from './layout';
 
 /** Фрагмент OpenAPI-документа: common. Собран из монолита без изменения контракта. */
 export const commonPaths = {
@@ -463,7 +464,7 @@ export const commonSchemas = {
   PlayerSceneSummaryView: {
     type: 'object',
     description:
-      'Player-facing summary of a scene opened with `visibleToPlayers: true`: same shape as the GM summary without GM-only fields, plus `texture` so the players’ Scenes tab matches the TV.',
+      'Player-facing summary of a scene opened with `visibleToPlayers: true`: same shape as the GM summary without GM-only fields and without token counts (player views never show tokens), plus `texture` so the players’ Scenes tab matches the TV.',
     required: [
       'id',
       'name',
@@ -473,7 +474,6 @@ export const commonSchemas = {
       'createdAt',
       'updatedAt',
       'primitiveCount',
-      'tokenCount',
     ],
     properties: {
       id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
@@ -487,23 +487,99 @@ export const commonSchemas = {
       createdAt: { type: 'string', format: 'date-time' },
       updatedAt: { type: 'string', format: 'date-time' },
       primitiveCount: { type: 'integer', minimum: 0 },
-      tokenCount: {
-        type: 'integer',
-        minimum: 0,
-        description:
-          'Visible tokens only: hidden tokens are never counted for players.',
+    },
+    additionalProperties: false,
+  },
+  PlayerLocationSummaryView: {
+    type: 'object',
+    description:
+      'Location opened to players (`visibleToPlayers: true`, party v5): summary for the players’ Scenes tab; the full composite map is loaded per location and contains no tokens or portals.',
+    required: [
+      'id',
+      'name',
+      'cols',
+      'rows',
+      'grid',
+      'background',
+      'sceneCount',
+    ],
+    properties: {
+      id: { type: 'string', pattern: locationIdPattern },
+      name: { type: 'string' },
+      cols: locationCanvasSize,
+      rows: locationCanvasSize,
+      grid: locationGrid,
+      background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      sceneCount: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  PlayerLocationSceneView: {
+    type: 'object',
+    description:
+      'One scene of a composite location map: primitives and placement only; tokens, portals and initiative are never included.',
+    required: [
+      'id',
+      'name',
+      'x',
+      'y',
+      'grid',
+      'background',
+      'texture',
+      'primitives',
+    ],
+    properties: {
+      id: { type: 'string', pattern: '^sc_[0-9A-HJKMNP-TV-Z]{10}$' },
+      name: { type: 'string' },
+      x: { type: 'integer', minimum: 0 },
+      y: { type: 'integer', minimum: 0 },
+      grid: ref('SceneGrid'),
+      background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      texture: ref('SceneTexture'),
+      primitives: { type: 'array', items: ref('ScenePrimitive') },
+    },
+    additionalProperties: false,
+  },
+  PlayerLocationView: {
+    type: 'object',
+    description:
+      'Composite map of an open location: all its scenes (even those hidden individually) on the location canvas, without tokens, portals or service fields.',
+    required: ['id', 'name', 'cols', 'rows', 'grid', 'background', 'scenes'],
+    properties: {
+      id: { type: 'string', pattern: locationIdPattern },
+      name: { type: 'string' },
+      cols: locationCanvasSize,
+      rows: locationCanvasSize,
+      grid: locationGrid,
+      background: { type: 'string', enum: ['stone-dark', 'paper', 'none'] },
+      scenes: {
+        type: 'array',
+        items: ref('PlayerLocationSceneView'),
       },
+    },
+    additionalProperties: false,
+  },
+  PlayerLocationResponse: {
+    type: 'object',
+    required: ['success', 'location'],
+    properties: {
+      success: { type: 'boolean' },
+      location: ref('PlayerLocationView'),
     },
     additionalProperties: false,
   },
   PlayerSceneListResponse: {
     type: 'object',
-    required: ['success', 'scenes', 'activeSceneId'],
+    required: ['success', 'scenes', 'locations', 'activeSceneId'],
     properties: {
       success: { type: 'boolean' },
       scenes: {
         type: 'array',
         items: ref('PlayerSceneSummaryView'),
+      },
+      locations: {
+        type: 'array',
+        items: ref('PlayerLocationSummaryView'),
       },
       activeSceneId: {
         description:

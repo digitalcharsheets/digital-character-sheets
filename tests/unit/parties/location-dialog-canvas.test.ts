@@ -35,6 +35,7 @@ interface EditLocation {
   name: string;
   grid: { unit: SceneGridUnit; size: number };
   background: SceneBackground;
+  visibleToPlayers: boolean;
   cols: number;
   rows: number;
   scenes: readonly { sceneId: string; x: number; y: number }[];
@@ -46,6 +47,7 @@ function location(overrides: Partial<EditLocation> = {}): EditLocation {
     name: 'Custom hall',
     grid: { unit: 'm', size: 1 },
     background: 'stone-dark',
+    visibleToPlayers: false,
     cols: 60,
     rows: 40,
     scenes: [],
@@ -135,6 +137,7 @@ describe('LocationDialog: свой размер холста', () => {
       name: 'Gate',
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       cols: 96,
       rows: 80,
     });
@@ -198,6 +201,7 @@ describe('LocationDialog: свой размер холста', () => {
       name: 'Custom hall',
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       cols: 100,
       rows: 90,
     });
@@ -232,6 +236,7 @@ describe('LocationDialog: свой размер холста', () => {
       name: 'Custom hall',
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       cols: 72,
       rows: 48,
     });
@@ -301,6 +306,7 @@ describe('LocationDialog: overflow и легаси-холст', () => {
       name: 'Wide keep',
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       cols: 72,
       rows: 48,
     });
@@ -355,6 +361,7 @@ describe('LocationDialog: overflow и легаси-холст', () => {
       name: 'Legacy hall',
       grid: { unit: 'm', size: 1 },
       background: 'stone-dark',
+      visibleToPlayers: false,
       cols: 180,
       rows: 100,
     });

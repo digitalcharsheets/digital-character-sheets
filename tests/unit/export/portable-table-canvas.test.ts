@@ -23,6 +23,7 @@ function location(overrides: RawLocation = {}): RawLocation {
     order: 0,
     grid: { unit: 'ft', size: 5 },
     background: 'stone-dark',
+    visibleToPlayers: false,
     scenes: [],
     ...overrides,
   };

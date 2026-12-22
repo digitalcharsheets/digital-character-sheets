@@ -72,6 +72,7 @@ function layoutInput(
     rows: TEXTURE_CANVAS.rows,
     grid: TEXTURE_LAYOUT.grid,
     background: TEXTURE_BACKGROUND,
+    visibleToPlayers: false,
     scenes: placement,
     createdAt: TEXTURE_SHOWCASE_RECORD.createdAt,
     updatedAt: TEXTURE_SHOWCASE_RECORD.updatedAt,
