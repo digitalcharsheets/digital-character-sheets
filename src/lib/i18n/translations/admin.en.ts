@@ -63,8 +63,9 @@ export const enAdmin = {
   'admin.sheetStatusActive': 'Active',
   'admin.sheetStatusArchived': 'Archived',
   'admin.sheetStatusTrashed': 'Trash',
-  'admin.sheetsCounts':
-    'Active {active} · Archived {archived} · Trash {trashed}',
+  'admin.sheetsCountActive': 'Active {count}',
+  'admin.sheetsCountArchived': 'Archived {count}',
+  'admin.sheetsCountTrashed': 'Trash {count}',
   'admin.sheetExpiresIn': 'to be deleted in {days}',
   'admin.sheetDeletedAt': 'Deleted {date}',
   'admin.usersDescription': 'All accounts in this installation.',

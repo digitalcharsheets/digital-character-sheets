@@ -63,8 +63,9 @@ export const ruAdmin = {
   'admin.sheetStatusActive': 'Активен',
   'admin.sheetStatusArchived': 'Архив',
   'admin.sheetStatusTrashed': 'Корзина',
-  'admin.sheetsCounts':
-    'Активные {active} · Архив {archived} · Корзина {trashed}',
+  'admin.sheetsCountActive': 'Активные {count}',
+  'admin.sheetsCountArchived': 'Архив {count}',
+  'admin.sheetsCountTrashed': 'Корзина {count}',
   'admin.sheetExpiresIn': 'удаление через {days}',
   'admin.sheetDeletedAt': 'Удалён {date}',
   'admin.usersDescription': 'Все аккаунты этой установки.',

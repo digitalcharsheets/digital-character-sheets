@@ -436,6 +436,52 @@ test.describe('admin', () => {
 
     const dialog = page.getByTestId('admin-sheets-dialog');
     await expect(dialog).toBeVisible();
+
+    // UI-17: заголовок и подзаголовок не заходят в зону крестика (зазор ≥8 px),
+    // а счётчики переносятся по разделителям и не рвут пару «Trash 0».
+    const headerGeometry = () =>
+      dialog.evaluate((root) => {
+        const close = root.querySelector('[data-testid="dialog-close"]');
+        const title = root.querySelector('h2');
+        const description = root.querySelector('p');
+        if (!close || !title || !description) return null;
+        const textRight = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect().right;
+        };
+        const closeLeft = close.getBoundingClientRect().left;
+        return {
+          closeLeft,
+          titleGap: closeLeft - textRight(title),
+          descriptionGap: closeLeft - textRight(description),
+        };
+      });
+    expect(
+      await headerGeometry(),
+      'заголовок, подзаголовок и крестик найдены',
+    ).not.toBeNull();
+    // Окно открывается с анимацией zoom-in: зазор меряем после её окончания.
+    await expect
+      .poll(async () => (await headerGeometry())?.titleGap ?? -1, {
+        message: 'зазор между заголовком и крестиком',
+      })
+      .toBeGreaterThanOrEqual(8);
+    await expect
+      .poll(async () => (await headerGeometry())?.descriptionGap ?? -1, {
+        message: 'зазор между подзаголовком и крестиком',
+      })
+      .toBeGreaterThanOrEqual(8);
+    const trashedCount = dialog.getByTestId('admin-sheets-count-trashed');
+    await expect(trashedCount).toHaveText('Trash 0');
+    await expect(trashedCount).toBeVisible();
+    const trashedLines = await trashedCount.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+    expect(trashedLines, '«Trash 0» не разрывается переносом').toBe(1);
+
     await expect(dialog.getByText('Seraphina Vael')).toBeVisible();
     await expect(dialog.getByText('Lucius Varn')).toBeVisible();
     // Короткий код игры из реестра: nameKey даёт только редакцию, код

@@ -183,26 +183,57 @@ export function UserCharactersDialog({
       </span>
     ) : null;
 
+  const activeCount = characters.filter(
+    (item) => item.status === 'active',
+  ).length;
+  const archivedCount = characters.filter(
+    (item) => item.status === 'archived',
+  ).length;
+  const trashedCount = characters.filter(
+    (item) => item.status === 'trashed',
+  ).length;
+
   return (
     <Dialog open={!!user} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" data-testid="admin-sheets-dialog">
-        <DialogHeader>
+        {/* На <sm крестик — тач-цель 40 px и занимает правый верхний угол;
+            pr-12 резервирует под него место, чтобы длинный заголовок не
+            заходил в зону закрытия. */}
+        <DialogHeader className="pr-12 sm:pr-0">
           <DialogTitle>
             {t('admin.sheetsTitle', { name: user?.displayName ?? '' })}
           </DialogTitle>
           <DialogDescription>
-            {user
-              ? `@${user.username} · ${t('admin.sheetsCounts', {
-                  active: characters.filter((item) => item.status === 'active')
-                    .length,
-                  archived: characters.filter(
-                    (item) => item.status === 'archived',
-                  ).length,
-                  trashed: characters.filter(
-                    (item) => item.status === 'trashed',
-                  ).length,
-                })}`
-              : ''}
+            {user ? (
+              /*
+                Счётчики — отдельные nowrap-сегменты: строка переносится по
+                разделителям и не рвёт «Trash 0» посреди пары.
+              */
+              <span className="inline-flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 sm:justify-start">
+                <span className="whitespace-nowrap">@{user.username}</span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className="whitespace-nowrap"
+                  data-testid="admin-sheets-count-active"
+                >
+                  {t('admin.sheetsCountActive', { count: activeCount })}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className="whitespace-nowrap"
+                  data-testid="admin-sheets-count-archived"
+                >
+                  {t('admin.sheetsCountArchived', { count: archivedCount })}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span
+                  className="whitespace-nowrap"
+                  data-testid="admin-sheets-count-trashed"
+                >
+                  {t('admin.sheetsCountTrashed', { count: trashedCount })}
+                </span>
+              </span>
+            ) : null}
           </DialogDescription>
         </DialogHeader>
 
