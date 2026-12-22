@@ -431,6 +431,9 @@ export function InvitePanel({
       ) : (
         <Button
           type="button"
+          // На экране создания стола главное действие — «Открыть стол», поэтому
+          // выпуск нового кода там вторичный; в диалоге стола он остаётся primary.
+          variant={onRevoke && onReissue ? 'default' : 'outline'}
           onClick={onIssue}
           disabled={busy}
           data-testid="invite-issue"

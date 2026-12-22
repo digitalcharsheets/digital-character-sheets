@@ -160,8 +160,24 @@ test.describe('библиотека и обзор локации (планшет
       'true',
     );
 
+    // Одна primary на полосу действий: до расстановки — «Done», в ней —
+    // «Finish layout»; вторая кнопка остаётся outline.
+    await expect(page.getByTestId('location-done')).toHaveClass(/bg-primary/);
+    await expect(page.getByTestId('location-edit-layout')).not.toHaveClass(
+      /bg-primary/,
+    );
+
     // Расстановка стрелками: сцена вправо на клетку, без наложений.
     await page.getByTestId('location-edit-layout').click();
+    await expect(page.getByTestId('location-edit-layout')).toHaveClass(
+      /bg-primary/,
+    );
+    await expect(page.getByTestId('location-done')).not.toHaveClass(
+      /bg-primary/,
+    );
+    await expect(page.getByTestId('location-done')).toHaveClass(
+      /bg-background/,
+    );
     await expect(page.getByTestId('location-layout-hint')).toBeVisible();
     await eastTile.focus();
     await page.keyboard.press('ArrowRight');

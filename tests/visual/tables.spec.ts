@@ -1102,9 +1102,24 @@ test.describe('создание стола и приглашение', { tag: '@
       await screenshotPage(page, 'tables-new-details-en.png');
 
       await page.getByTestId('table-create-submit').click();
-      await expect(page.getByTestId('table-created')).toBeVisible();
+      const createdCard = page.getByTestId('table-created');
+      await expect(createdCard).toBeVisible();
       await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
       await expect(page.getByTestId('invite-qr')).toBeVisible();
+      // Одна primary-кнопка на карточку: «Open the table» главная, выпуск
+      // нового кода — вторичное действие (outline).
+      await expect(
+        createdCard.locator('button.bg-primary, a.bg-primary'),
+      ).toHaveCount(1);
+      await expect(page.getByTestId('table-created-open')).toHaveClass(
+        /bg-primary/,
+      );
+      await expect(page.getByTestId('invite-issue')).not.toHaveClass(
+        /bg-primary/,
+      );
+      await expect(page.getByTestId('invite-issue')).toHaveClass(
+        /bg-background/,
+      );
 
       // Код и ссылка случайны по замыслу сервера: в кадре остаётся только
       // вёрстка, сами значения маскируются.

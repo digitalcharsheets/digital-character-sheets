@@ -376,6 +376,9 @@ export function LocationOverview({
           <Button
             type="button"
             size="sm"
+            // В расстановке главная кнопка — «Закончить расстановку»; «Готово»
+            // остаётся выходом без заливки, чтобы в полосе была одна primary.
+            variant={layout ? 'outline' : 'default'}
             onClick={onBack}
             data-testid="location-done"
           >
