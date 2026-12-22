@@ -92,6 +92,34 @@ type CombatDraft = {
   spellcastingEntries: SpellcastingEntry[];
 };
 
+/**
+ * Короткие подписи характеристик в строке атаки: колонка «Ability» узкая
+ * (~79 px в правке), полное имя в селект не влезает. Полное имя остаётся в
+ * `title` триггера и в списке опций.
+ */
+const ABILITY_ABBR_KEYS: Record<string, string> = {
+  strength: 'dnd.abilityAbbrStrength',
+  dexterity: 'dnd.abilityAbbrDexterity',
+  constitution: 'dnd.abilityAbbrConstitution',
+  intelligence: 'dnd.abilityAbbrIntelligence',
+  wisdom: 'dnd.abilityAbbrWisdom',
+  charisma: 'dnd.abilityAbbrCharisma',
+};
+
+const abilityFullLabel = (
+  t: (key: string) => string,
+  ability: string | undefined,
+): string =>
+  !ability || ability === 'none' ? t('common.none') : t(`common.${ability}`);
+
+const abilityAbbrLabel = (
+  t: (key: string) => string,
+  ability: string | undefined,
+): string =>
+  !ability || ability === 'none'
+    ? t('common.none')
+    : t(ABILITY_ABBR_KEYS[ability] || `common.${ability}`);
+
 interface CombatSectionProps {
   /**
    * Префикс для `id` карточек: нужен, когда секция рендерится дважды
@@ -1693,8 +1721,10 @@ export function DndCombatSection({
           )}
 
           <div className="border-t pt-4">
+            {/* Второй блок карточки — только атаки: общий заголовок
+                «Attack & Spellcasting» остаётся у карточки и блока заклинаний. */}
             <MicroTitle className="mb-2 block tracking-normal">
-              {t('dnd.attacksAndSpellcasting')}
+              {t('dnd.attacks')}
             </MicroTitle>
             {attacks.map((atk) => (
               <div
@@ -1735,8 +1765,11 @@ export function DndCombatSection({
                       <SelectTrigger
                         className="h-8 text-xs max-md:h-10"
                         aria-label={t('dnd.ability')}
+                        title={abilityFullLabel(t, atk.ability)}
                       >
-                        <SelectValue />
+                        <SelectValue>
+                          {abilityAbbrLabel(t, atk.ability)}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">{t('common.none')}</SelectItem>
@@ -1762,9 +1795,7 @@ export function DndCombatSection({
                     </Select>
                   ) : (
                     <span className="text-xs font-bold">
-                      {!atk.ability || atk.ability === 'none'
-                        ? t('common.none')
-                        : t(`common.${atk.ability}`)}
+                      {abilityFullLabel(t, atk.ability)}
                     </span>
                   )}
                 </div>

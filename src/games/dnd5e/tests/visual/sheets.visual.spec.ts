@@ -138,6 +138,27 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       ).toBeVisible();
       await expectNoRawI18nKeys(page, 'лист D&D (en)');
 
+      // UI-51/DQ-X2: в просмотре «EXP to add» + поле + «Add experience»
+      // работают сразу; старой подписи «EXP to Count» нет.
+      const progressionTop = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        progressionTop.getByText('EXP to add', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        progressionTop.getByRole('spinbutton', { name: 'EXP to add' }),
+      ).toBeVisible();
+      await expect(
+        progressionTop.getByRole('button', {
+          name: 'Add experience',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        progressionTop.getByText('EXP to Count', { exact: true }),
+      ).toHaveCount(0);
+
       // UI-21: в EN-микро-заголовках слова не сливаются («DIVINE BOONS»,
       // «PROFICIENCY BONUS»); зазор ≥4 px обеспечивает word-spacing MicroTitle.
       await expectMicroTitleWordGap(
@@ -162,12 +183,22 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.getByRole('button', { name: 'Add Companion', exact: true }),
         'Add Companion видна в просмотре',
       ).toBeVisible();
+      const attacksPreview = page
+        .locator('#attacks-and-spellcasting-box:visible')
+        .first();
       await expect(
-        page
-          .locator('#attacks-and-spellcasting-box:visible')
-          .first()
-          .getByRole('button', { name: 'Add Attack', exact: true }),
+        attacksPreview.getByRole('button', {
+          name: 'Add Attack',
+          exact: true,
+        }),
         'Add Attack видна в просмотре',
+      ).toBeVisible();
+      // UI-50: общий заголовок карточки один, блок атак подписан отдельно.
+      await expect(
+        attacksPreview.getByText('Attack & Spellcasting', { exact: true }),
+      ).toHaveCount(1);
+      await expect(
+        attacksPreview.getByText('Attacks', { exact: true }),
       ).toBeVisible();
 
       // UI-49: раса из списка `DND_RACES` читается переводом, а не сырым
@@ -178,6 +209,18 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
           .first()
           .getByText('Elf', { exact: true }),
       ).toBeVisible();
+      // UI-53: имя в Character Info не обрезается: переносится и есть title.
+      const infoName = page
+        .locator('#character-info-card:visible')
+        .first()
+        .getByText('Seraphina Vael', { exact: true });
+      await expect(infoName).toHaveAttribute('title', 'Seraphina Vael');
+      expect(
+        await infoName.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1,
+        ),
+        'имя в Character Info не обрезано',
+      ).toBe(true);
       await screenshotElement(
         page.locator('#character-info-card:visible').first(),
         'sheet-dnd-info-en.png',
@@ -276,6 +319,21 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       await openApp(page, sheetPath(gameCharacterId('dnd')));
 
       await expectViewMode(page);
+
+      // UI-51/DQ-X2: в мобильном просмотре поле и «Add experience» на месте.
+      const mobileProgression = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        mobileProgression.getByText('EXP to add', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        mobileProgression.getByRole('button', {
+          name: 'Add experience',
+          exact: true,
+        }),
+      ).toBeVisible();
+
       await screenshotPage(page, 'sheet-dnd-mobile-info-en.png');
 
       await openMobileSection(page, 'Ability Scores', 'stats-section');
@@ -595,6 +653,48 @@ test.describe(
   'лист D&D — действия в просмотре',
   { tag: '@plugin:dnd5e' },
   () => {
+    test(
+      'Add experience в просмотре: поле и кнопка пишут опыт и уровень сразу',
+      { tag: '@desktop' },
+      async ({ page, context }) => {
+        const id = await openFreshDndSheet(page, context, 'dnd-exp');
+        await expectViewMode(page);
+
+        const progression = page
+          .locator('#progression-section:visible')
+          .first();
+        const field = progression.getByRole('spinbutton', {
+          name: 'EXP to add',
+        });
+        await expect(field).toHaveValue('0');
+        const add = progression.getByRole('button', {
+          name: 'Add experience',
+          exact: true,
+        });
+        await expect(add, 'при нуле кнопка выключена').toBeDisabled();
+
+        await field.fill('11000');
+        await expect(add).toBeEnabled();
+        const saved = page.waitForResponse(
+          (response) =>
+            response.url().includes(`/api/characters/${id}`) &&
+            response.request().method() === 'PUT' &&
+            response.status() === 200,
+        );
+        await add.click();
+        await saved;
+
+        // 23 000 + 11 000 = 34 000 XP → 8 уровень.
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.experiencePoints)
+          .toBe(34000);
+        await expect
+          .poll(async () => (await readCharacter(page, id))?.level)
+          .toBe(8);
+        await expect(field).toHaveValue('0');
+      },
+    );
+
     test(
       'Add Companion в просмотре: пустой отбрасывается, заполненный сохраняется',
       { tag: '@desktop' },

@@ -96,6 +96,37 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           .first()
           .getByText('Эльф', { exact: true }),
       ).toBeVisible();
+      // UI-53: имя в Character Info не обрезано и раскрывается в title.
+      const ruName = page
+        .locator('#character-info-card:visible')
+        .first()
+        .getByText('Seraphina Vael', { exact: true });
+      await expect(ruName).toHaveAttribute('title', 'Seraphina Vael');
+      expect(
+        await ruName.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth + 1,
+        ),
+        'имя в Character Info не обрезано (RU)',
+      ).toBe(true);
+      // UI-51/DQ-X2: «Опыт к начислению» + поле + «Добавить опыт» в просмотре.
+      const ruProgression = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        ruProgression.getByText('Опыт к начислению', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        ruProgression.getByRole('spinbutton', { name: 'Опыт к начислению' }),
+      ).toBeVisible();
+      await expect(
+        ruProgression.getByRole('button', {
+          name: 'Добавить опыт',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        ruProgression.getByText('ОП до следующего', { exact: true }),
+      ).toHaveCount(0);
       await screenshotPage(page, 'sheet-dnd-top-ru.png');
 
       for (const [name, selector] of [
@@ -122,6 +153,11 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       const attacks = page
         .locator('#attacks-and-spellcasting-box:visible')
         .first();
+      // UI-50: в карточке один общий заголовок и отдельный «Атаки».
+      await expect(
+        attacks.getByText('Атаки и заклинания', { exact: true }),
+      ).toHaveCount(1);
+      await expect(attacks.getByText('Атаки', { exact: true })).toBeVisible();
       for (const [short, full] of [
         ['Хар-ка', 'Характеристика'],
         ['Маст.', 'Мастерство'],
@@ -257,6 +293,19 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await expectMobileProgressionClass(page, 'Волшебник', {
         editing: false,
       });
+      // UI-51/DQ-X2: в мобильном просмотре поле и кнопка опыта на месте.
+      const mobileProgression = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        mobileProgression.getByText('Опыт к начислению', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        mobileProgression.getByRole('button', {
+          name: 'Добавить опыт',
+          exact: true,
+        }),
+      ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-mobile-info-ru.png');
 
       await openMobileSection(page, 'Характеристики', 'stats-section');
@@ -295,6 +344,20 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
       await expectMobileProgressionClass(page, 'Волшебник', {
         editing: true,
       });
+      const mobileProgression = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        mobileProgression.getByRole('spinbutton', {
+          name: 'Опыт к начислению',
+        }),
+      ).toBeVisible();
+      await expect(
+        mobileProgression.getByRole('button', {
+          name: 'Добавить опыт',
+          exact: true,
+        }),
+      ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-mobile-edit-stats-ru.png');
 
       await openMobileSection(page, 'Характеристики', 'stats-section');

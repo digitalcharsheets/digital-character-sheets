@@ -73,6 +73,19 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await startEditing(page);
 
       const progression = page.locator('#progression-section:visible').first();
+      // UI-51/DQ-X2: в правке поле «EXP to add» и кнопка «Add experience».
+      await expect(
+        progression.getByText('EXP to add', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        progression.getByRole('spinbutton', { name: 'EXP to add' }),
+      ).toBeVisible();
+      await expect(
+        progression.getByRole('button', {
+          name: 'Add experience',
+          exact: true,
+        }),
+      ).toBeVisible();
       await screenshotElement(progression, 'sheet-dnd-edit-progression-en.png');
 
       const info = page.locator('#character-info-card:visible').first();
@@ -160,8 +173,35 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
         .locator('#attacks-and-spellcasting-box:visible')
         .first();
       await expectInputValue(attacks, 'Fire Bolt');
+      // UI-50: у блока атак свой заголовок, общий — только у карточки.
+      await expect(
+        attacks.getByText('Attack & Spellcasting', { exact: true }),
+      ).toHaveCount(1);
+      await expect(attacks.getByText('Attacks', { exact: true })).toBeVisible();
       await expect(attacks.getByText('Damage Type').first()).toBeVisible();
+
+      // UI-54: в строке атаки селект характеристики показывает короткую
+      // подпись (Int/Dex), полное имя — в title и в списке опций.
+      const abilitySelects = attacks.getByRole('combobox', {
+        name: 'Ability',
+      });
+      await expect(abilitySelects).toHaveCount(3);
+      await expect(abilitySelects.nth(1)).toHaveText('Int');
+      await expect(abilitySelects.nth(1)).toHaveAttribute(
+        'title',
+        'Intelligence',
+      );
+      await expect(abilitySelects.nth(2)).toHaveText('Dex');
+      await expect(abilitySelects.nth(2)).toHaveAttribute('title', 'Dexterity');
       await screenshotElement(attacks, 'sheet-dnd-edit-attacks-en.png');
+
+      // В раскрытом списке — полные названия характеристик.
+      await abilitySelects.nth(1).click();
+      await expect(
+        page.getByRole('option', { name: 'Intelligence', exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('listbox')).toHaveCount(0);
 
       // Инвентарь: деньги и предметы (Spellbook и т.д.) редактируются сразу.
       const inventory = page.locator('#inventory-box:visible').first();
@@ -227,6 +267,19 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await startEditing(page);
       const statsBar = page.getByTestId('compact-stats-bar');
       await expect(statsBar.locator('input[type="number"]')).toHaveCount(6);
+      // UI-51/DQ-X2: в мобильной правке поле и кнопка опыта на месте.
+      const mobileProgression = page
+        .locator('#progression-section:visible')
+        .first();
+      await expect(
+        mobileProgression.getByRole('spinbutton', { name: 'EXP to add' }),
+      ).toBeVisible();
+      await expect(
+        mobileProgression.getByRole('button', {
+          name: 'Add experience',
+          exact: true,
+        }),
+      ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-mobile-edit-stats-en.png');
 
       await openMobileSection(page, 'Ability Scores', 'stats-section');
