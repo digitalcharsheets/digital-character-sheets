@@ -87,6 +87,33 @@ test.describe(
           dialog.getByText('Feat at level 1', { exact: true }),
         ).toBeVisible();
 
+        /*
+          UI-48: при двух правилах контент выше 80vh, поэтому футер закреплён
+          и кнопки видны без прокрутки: раньше Save Changes обрезался краем
+          диалога, а Close уезжал под сгиб.
+        */
+        const viewport = page.viewportSize();
+        const dialogBox = await dialog.boundingBox();
+        expect(viewport, 'вьюпорт мобильного проекта').not.toBeNull();
+        expect(dialogBox, 'у диалога есть геометрия').not.toBeNull();
+        for (const name of ['Close', 'Save Changes'] as const) {
+          const button = dialog.getByRole('button', { name, exact: true });
+          await expect(button, `кнопка «${name}» видна`).toBeVisible();
+          const box = await button.boundingBox();
+          expect(box, `у «${name}» есть геометрия`).not.toBeNull();
+          expect(box!.y, `«${name}» не обрезана сверху`).toBeGreaterThanOrEqual(
+            dialogBox!.y,
+          );
+          expect(
+            box!.y + box!.height,
+            `«${name}» целиком внутри диалога, а не под сгибом`,
+          ).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 0.5);
+          expect(
+            box!.y + box!.height,
+            `«${name}» в пределах экрана`,
+          ).toBeLessThanOrEqual(viewport!.height);
+        }
+
         await screenshotPage(page, 'dialog-dnd-mobile-house-rules-en.png');
       },
     );

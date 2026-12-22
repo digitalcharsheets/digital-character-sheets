@@ -105,123 +105,131 @@ export function HouseRulesDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-[500px]">
-        <DialogHeader>
+      {/*
+        Скроллится только тело: на телефоне форма и два правила выше 80vh,
+        и раньше футер с Close/Save Changes уезжал под сгиб вместе с ним.
+      */}
+      <DialogContent className="flex max-h-[80vh] flex-col gap-4 overflow-hidden sm:max-w-[500px]">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{t('common.houseRulesTitle')}</DialogTitle>
           <DialogDescription>{t('common.houseRulesDesc')}</DialogDescription>
         </DialogHeader>
 
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as 'official' | 'custom')}
-          className="mt-4"
-        >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="official">{t('dnd.officialRules')}</TabsTrigger>
-            <TabsTrigger value="custom">{t('dnd.customRules')}</TabsTrigger>
-          </TabsList>
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as 'official' | 'custom')}
+            className="mt-4"
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="official">
+                {t('dnd.officialRules')}
+              </TabsTrigger>
+              <TabsTrigger value="custom">{t('dnd.customRules')}</TabsTrigger>
+            </TabsList>
 
-          {/* OFFICIAL RULES TAB */}
-          <TabsContent value="official" className="mt-4 space-y-4">
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="more-than-1-inspiration"
-                checked={allowInspiration}
-                onCheckedChange={(checked) =>
-                  setAllowInspiration(checked as boolean)
-                }
-              />
-              <Label
-                htmlFor="more-than-1-inspiration"
-                className="cursor-pointer"
-              >
-                {t('dnd.moreThanOneInspiration')}
-              </Label>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="divine-boons-before-20"
-                checked={allowDivineBoonsBefore20}
-                onCheckedChange={(checked) =>
-                  setAllowDivineBoonsBefore20(checked as boolean)
-                }
-              />
-              <Label
-                htmlFor="divine-boons-before-20"
-                className="cursor-pointer"
-              >
-                {t('dnd.divineBoonsBefore20')}
-              </Label>
-            </div>
-          </TabsContent>
-
-          {/* CUSTOM RULES TAB */}
-          <TabsContent value="custom" className="mt-4 space-y-4">
-            <div className="space-y-3">
-              <div className="space-y-2">
-                <Label>{t('common.ruleName')}</Label>
-                <Input
-                  value={newRuleName}
-                  onChange={(e) => setNewRuleName(e.target.value)}
-                  placeholder={t('common.ruleNamePlaceholder')}
+            {/* OFFICIAL RULES TAB */}
+            <TabsContent value="official" className="mt-4 space-y-4">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="more-than-1-inspiration"
+                  checked={allowInspiration}
+                  onCheckedChange={(checked) =>
+                    setAllowInspiration(checked as boolean)
+                  }
                 />
+                <Label
+                  htmlFor="more-than-1-inspiration"
+                  className="cursor-pointer"
+                >
+                  {t('dnd.moreThanOneInspiration')}
+                </Label>
               </div>
-              <div className="space-y-2">
-                <Label>{t('common.ruleDescription')}</Label>
-                <Textarea
-                  value={newRuleDesc}
-                  onChange={(e) => setNewRuleDesc(e.target.value)}
-                  placeholder={t('common.ruleDescriptionPlaceholder')}
-                  className="min-h-[80px]"
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="divine-boons-before-20"
+                  checked={allowDivineBoonsBefore20}
+                  onCheckedChange={(checked) =>
+                    setAllowDivineBoonsBefore20(checked as boolean)
+                  }
                 />
+                <Label
+                  htmlFor="divine-boons-before-20"
+                  className="cursor-pointer"
+                >
+                  {t('dnd.divineBoonsBefore20')}
+                </Label>
               </div>
-              <Button
-                onClick={handleAddCustomRule}
-                disabled={!newRuleName.trim()}
-                className="w-full"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t('common.addCustomRule')}
-              </Button>
-            </div>
+            </TabsContent>
 
-            {customRules.length > 0 && (
-              <div className="mt-4 space-y-2">
-                <Label>{t('common.activeCustomRules')}</Label>
-                <div className="max-h-[250px] space-y-2 overflow-y-auto pr-1">
-                  {customRules.map((rule, index) => (
-                    <div
-                      key={index}
-                      className="bg-muted flex flex-col gap-1 rounded-lg border p-3"
-                    >
-                      <div className="flex items-start justify-between">
-                        <span className="text-sm font-semibold">
-                          {rule.name}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="text-destructive-soft-foreground hover:text-destructive-soft-foreground shrink-0"
-                          aria-label={t('common.delete')}
-                          onClick={() => handleDeleteCustomRule(index)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                      {rule.description && (
-                        <p className="text-muted-foreground text-xs leading-relaxed">
-                          {rule.description}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+            {/* CUSTOM RULES TAB */}
+            <TabsContent value="custom" className="mt-4 space-y-4">
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label>{t('common.ruleName')}</Label>
+                  <Input
+                    value={newRuleName}
+                    onChange={(e) => setNewRuleName(e.target.value)}
+                    placeholder={t('common.ruleNamePlaceholder')}
+                  />
                 </div>
+                <div className="space-y-2">
+                  <Label>{t('common.ruleDescription')}</Label>
+                  <Textarea
+                    value={newRuleDesc}
+                    onChange={(e) => setNewRuleDesc(e.target.value)}
+                    placeholder={t('common.ruleDescriptionPlaceholder')}
+                    className="min-h-[80px]"
+                  />
+                </div>
+                <Button
+                  onClick={handleAddCustomRule}
+                  disabled={!newRuleName.trim()}
+                  className="w-full"
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t('common.addCustomRule')}
+                </Button>
               </div>
-            )}
-          </TabsContent>
-        </Tabs>
 
-        <DialogFooter className="mt-6">
+              {customRules.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <Label>{t('common.activeCustomRules')}</Label>
+                  <div className="max-h-[250px] space-y-2 overflow-y-auto pr-1">
+                    {customRules.map((rule, index) => (
+                      <div
+                        key={index}
+                        className="bg-muted flex flex-col gap-1 rounded-lg border p-3"
+                      >
+                        <div className="flex items-start justify-between">
+                          <span className="text-sm font-semibold">
+                            {rule.name}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs-touch"
+                            className="text-destructive-soft-foreground hover:text-destructive-soft-foreground shrink-0"
+                            aria-label={t('common.delete')}
+                            onClick={() => handleDeleteCustomRule(index)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                        {rule.description && (
+                          <p className="text-muted-foreground text-xs leading-relaxed">
+                            {rule.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        <DialogFooter className="mt-6 shrink-0 max-sm:gap-2">
           <Button variant="outline" onClick={handleClose}>
             {t('common.close')}
           </Button>
