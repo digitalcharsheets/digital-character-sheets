@@ -34,7 +34,7 @@ export const MetricBox = ({
   const { t } = useTranslation();
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between px-1">
+      <div className="flex h-9 shrink-0 items-center justify-between px-1 max-md:h-10">
         <div className="flex items-center gap-1 overflow-hidden">
           <h4
             className="text-muted-foreground text-10px truncate font-semibold uppercase sm:text-xs"
@@ -47,7 +47,7 @@ export const MetricBox = ({
               <PopoverTrigger asChild>
                 <Button
                   variant={notes ? 'secondary' : 'ghost'}
-                  size="icon-xs"
+                  size="icon-xs-touch"
                   className="shrink-0"
                   aria-label={`${t('common.notesFor')} ${title}`}
                 >

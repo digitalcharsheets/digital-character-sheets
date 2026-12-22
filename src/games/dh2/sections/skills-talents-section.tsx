@@ -145,7 +145,7 @@ const TrainingCheckbox = ({
   return (
     <Label
       htmlFor={id}
-      className="text-10px flex cursor-pointer flex-col items-center gap-0.5 leading-none font-normal"
+      className="text-10px flex min-h-10 min-w-10 cursor-pointer flex-col items-center justify-center gap-0.5 px-0.5 leading-none font-normal"
     >
       <Checkbox
         id={id}
@@ -340,7 +340,7 @@ const SkillTable = ({
                           </option>
                         ))}
                       </select>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1">
                         {trainingOptions.map((option) => (
                           <TrainingCheckbox
                             key={option.key}
@@ -467,7 +467,10 @@ const SkillTable = ({
                             <PopoverTrigger asChild>
                               <Button
                                 variant="ghost"
-                                size="icon-sm"
+                                // На телефоне колонка заметок 32 px: кнопка
+                                // 28 px была ниже плотного минимума, 32 px
+                                // встаёт в неё без перестройки таблицы.
+                                size={compact ? 'icon-md' : 'icon-sm'}
                                 className={cn(
                                   'shrink-0',
                                   skill.notes && 'text-primary',

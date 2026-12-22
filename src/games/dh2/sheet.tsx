@@ -642,6 +642,9 @@ export const Dh2Sheet = React.forwardRef<
                     const bonus = upgradeBonus(upgrades);
                     const notes = statNotes[char.key] || '';
                     const statName = t(`dh2.${char.key}`);
+                    // У Влияния иконка заметок не расширяется: стопка «+/−»
+                    // 40 px начинается сразу под заголовком, и зона 32 px
+                    // перекрыла бы «+».
                     return (
                       <div
                         key={char.key}
@@ -655,6 +658,7 @@ export const Dh2Sheet = React.forwardRef<
                                 variant={notes ? 'secondary' : 'ghost'}
                                 aria-label={`${char.label} - ${t('common.notes')}`}
                                 className="absolute top-0.5 right-0.5"
+                                touch={char.key !== 'influence'}
                               >
                                 <Info className="h-2.5 w-2.5" />
                               </TinyIcon>
@@ -721,7 +725,7 @@ export const Dh2Sheet = React.forwardRef<
                                   }
                                   aria-label={t('dh2.influence')}
                                   data-testid="influence-input"
-                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                 />
                               ) : (
                                 <div
@@ -759,7 +763,7 @@ export const Dh2Sheet = React.forwardRef<
                                       },
                                     }))
                                   }
-                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                 />
                               ) : (
                                 <div className="text-primary text-sm leading-tight font-bold">
@@ -815,7 +819,7 @@ export const Dh2Sheet = React.forwardRef<
                           onChange={(e) =>
                             setPointField('wounds', 'current', e.target.value)
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                         <span className="text-muted-foreground text-10px">
                           /
@@ -827,7 +831,7 @@ export const Dh2Sheet = React.forwardRef<
                           onChange={(e) =>
                             setPointField('wounds', 'max', e.target.value)
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                       </>
                     ) : (
@@ -880,7 +884,7 @@ export const Dh2Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                         <span className="text-muted-foreground text-10px">
                           /
@@ -892,7 +896,7 @@ export const Dh2Sheet = React.forwardRef<
                           onChange={(e) =>
                             setPointField('fatePoints', 'max', e.target.value)
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                       </>
                     ) : (
@@ -940,7 +944,7 @@ export const Dh2Sheet = React.forwardRef<
                         aria-label={`${t('dh2.fatigue')}: ${t('common.current')}`}
                         value={points.fatigue.current}
                         onChange={(e) => setFatigueInput(e.target.value)}
-                        className="h-6 w-10 px-1 text-center text-xs"
+                        className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                       />
                       <span className="text-muted-foreground text-10px">/</span>
                       <span className="text-sm">{fatigueMax}</span>
@@ -1003,7 +1007,7 @@ export const Dh2Sheet = React.forwardRef<
                       )}
                       {editMode && (
                         <Button
-                          size="icon-xs"
+                          size="icon-xs-touch"
                           variant="ghost"
                           className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                           aria-label={
@@ -1046,7 +1050,7 @@ export const Dh2Sheet = React.forwardRef<
                         onChange={(e) =>
                           setSimpleInput('insanity', e.target.value)
                         }
-                        className="h-7 w-14 text-center text-sm font-bold"
+                        className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
                       <PointsStepper
@@ -1078,7 +1082,7 @@ export const Dh2Sheet = React.forwardRef<
                         onChange={(e) =>
                           setSimpleInput('corruption', e.target.value)
                         }
-                        className="h-7 w-14 text-center text-sm font-bold"
+                        className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
                       <PointsStepper
@@ -1323,7 +1327,7 @@ export const Dh2Sheet = React.forwardRef<
                         ) : (
                           <div className="flex items-center justify-center gap-2">
                             <Button
-                              size="icon-xs"
+                              size="icon-xs-touch"
                               variant="outline"
                               aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
                               onClick={() => handlePointChange('wounds', -1)}
@@ -1334,7 +1338,7 @@ export const Dh2Sheet = React.forwardRef<
                               {points.wounds.current}
                             </p>
                             <Button
-                              size="icon-xs"
+                              size="icon-xs-touch"
                               variant="outline"
                               aria-label={`${t('dh2.wounds')}: ${t('common.increase')}`}
                               onClick={() => handlePointChange('wounds', 1)}
@@ -1391,7 +1395,7 @@ export const Dh2Sheet = React.forwardRef<
                         ) : (
                           <div className="flex items-center justify-center gap-2">
                             <Button
-                              size="icon-xs"
+                              size="icon-xs-touch"
                               variant="outline"
                               aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
                               onClick={() =>
@@ -1404,7 +1408,7 @@ export const Dh2Sheet = React.forwardRef<
                               {points.fatePoints.current}
                             </p>
                             <Button
-                              size="icon-xs"
+                              size="icon-xs-touch"
                               variant="outline"
                               aria-label={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
                               onClick={() => handlePointChange('fatePoints', 1)}
@@ -1462,7 +1466,7 @@ export const Dh2Sheet = React.forwardRef<
                               ) : (
                                 <div className="flex items-center justify-center gap-2">
                                   <Button
-                                    size="icon-xs"
+                                    size="icon-xs-touch"
                                     variant="outline"
                                     aria-label={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
                                     onClick={() => handleFatigueChange(-1)}
@@ -1473,7 +1477,7 @@ export const Dh2Sheet = React.forwardRef<
                                     {points.fatigue.current}
                                   </p>
                                   <Button
-                                    size="icon-xs"
+                                    size="icon-xs-touch"
                                     variant="outline"
                                     aria-label={`${t('dh2.fatigue')}: ${t('common.increase')}`}
                                     onClick={() => handleFatigueChange(1)}
@@ -1520,7 +1524,7 @@ export const Dh2Sheet = React.forwardRef<
                               )}
                               {editMode && (
                                 <Button
-                                  size="icon-xs"
+                                  size="icon-xs-touch"
                                   variant="ghost"
                                   className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                                   aria-label={
@@ -1710,7 +1714,7 @@ export const Dh2Sheet = React.forwardRef<
                                       }
                                       aria-label={t('dh2.influence')}
                                       data-testid="influence-input"
-                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                     />
                                   ) : (
                                     <div
@@ -1747,7 +1751,7 @@ export const Dh2Sheet = React.forwardRef<
                                           },
                                         }))
                                       }
-                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                                     />
                                   ) : (
                                     <div className="text-primary text-sm leading-tight font-bold">
@@ -1920,7 +1924,7 @@ export const Dh2Sheet = React.forwardRef<
                           onChange={(e) =>
                             setSimpleInput('insanity', e.target.value)
                           }
-                          className="h-7 w-14 text-center text-sm font-bold"
+                          className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
                         <PointsStepper
@@ -1953,7 +1957,7 @@ export const Dh2Sheet = React.forwardRef<
                           onChange={(e) =>
                             setSimpleInput('corruption', e.target.value)
                           }
-                          className="h-7 w-14 text-center text-sm font-bold"
+                          className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
                         <PointsStepper

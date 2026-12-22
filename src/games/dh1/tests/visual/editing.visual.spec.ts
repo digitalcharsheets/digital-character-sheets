@@ -303,6 +303,44 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
       // Возвращаем покой: снимок фиксирует обычное состояние поля.
       await statInput.blur();
 
+      // Поля значений в правке на телефоне — 40 px по обеим сторонам
+      // (раньше 24–28 px): и характеристики, и счётчики.
+      const compactInputs = characteristics.locator('input[type="number"]');
+      // 9 характеристик + 7 полей счётчиков.
+      await expect(compactInputs).toHaveCount(16);
+      for (const input of await compactInputs.all()) {
+        const box = await input.boundingBox();
+        expect(box, 'поле значения: геометрия').not.toBeNull();
+        expect(box!.width, 'поле значения: ширина').toBeGreaterThanOrEqual(40);
+        expect(box!.height, 'поле значения: высота').toBeGreaterThanOrEqual(40);
+      }
+      const statInputBox = await statInput.boundingBox();
+      expect(statInputBox, 'поле характеристики: геометрия').not.toBeNull();
+      expect(
+        statInputBox!.width,
+        'поле характеристики: ширина',
+      ).toBeGreaterThanOrEqual(40);
+      expect(
+        statInputBox!.height,
+        'поле характеристики: высота',
+      ).toBeGreaterThanOrEqual(40);
+      for (const label of [
+        'Wounds: Current',
+        'Wounds: Max',
+        'Fate Points: Current',
+        'Fate Points: Max',
+        'Fatigue: Current',
+        'Insanity',
+        'Corruption',
+      ]) {
+        const input = page.getByLabel(label, { exact: true });
+        await expect(input, `${label}: поле`).toBeVisible();
+        const box = await input.boundingBox();
+        expect(box, `${label}: геометрия`).not.toBeNull();
+        expect(box!.width, `${label}: ширина`).toBeGreaterThanOrEqual(40);
+        expect(box!.height, `${label}: высота`).toBeGreaterThanOrEqual(40);
+      }
+
       await screenshotPage(page, 'sheet-dh-mobile-edit-characteristics-en.png');
 
       await openMobileSection(page, 'Skills', 'skills-section');
@@ -339,6 +377,24 @@ test.describe('редактирование Dark Heresy', { tag: '@plugin:dh1' }
         Math.round(rowCharacteristicBox!.width),
         'селект карточки выровнен с add-row',
       ).toBe(Math.round(addCharacteristicBox!.width));
+
+      // Чекбокс тренировки визуально 16 px, но кликабельная зона Label —
+      // 40×40 (по ней же переключается чекбокс).
+      const trainingLabels = skills.locator(
+        '#skills-section label:has([role="checkbox"])',
+      );
+      await expect(trainingLabels).toHaveCount(18);
+      for (const label of await trainingLabels.all()) {
+        const box = await label.boundingBox();
+        expect(box, 'чекбокс тренировки: геометрия').not.toBeNull();
+        expect(box!.width, 'чекбокс тренировки: ширина').toBeGreaterThanOrEqual(
+          40,
+        );
+        expect(
+          box!.height,
+          'чекбокс тренировки: высота',
+        ).toBeGreaterThanOrEqual(40);
+      }
 
       await screenshotPage(page, 'sheet-dh-mobile-edit-skills-en.png');
     },

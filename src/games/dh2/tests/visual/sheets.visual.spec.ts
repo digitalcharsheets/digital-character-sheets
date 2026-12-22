@@ -456,6 +456,42 @@ test.describe(
 
         await expectViewMode(page);
         await startEditing(page);
+
+        // Поля значений в правке на телефоне — 40 px по обеим сторонам
+        // (раньше 24–28 px): характеристики, счётчики и Влияние.
+        const compactStats = page.getByTestId('characteristics-compact');
+        const statInputs = compactStats.locator('input[type="number"]');
+        // 10 характеристик/Влияние + 7 полей счётчиков.
+        await expect(statInputs).toHaveCount(17);
+        for (const input of await statInputs.all()) {
+          const box = await input.boundingBox();
+          expect(box, 'поле характеристики: геометрия').not.toBeNull();
+          expect(
+            box!.width,
+            'поле характеристики: ширина',
+          ).toBeGreaterThanOrEqual(40);
+          expect(
+            box!.height,
+            'поле характеристики: высота',
+          ).toBeGreaterThanOrEqual(40);
+        }
+        for (const label of [
+          'Wounds: Current',
+          'Wounds: Max',
+          'Fate Points: Current',
+          'Fate Points: Max',
+          'Fatigue: Current',
+          'Insanity',
+          'Corruption',
+        ]) {
+          const input = page.getByLabel(label, { exact: true });
+          await expect(input, `${label}: поле`).toBeVisible();
+          const box = await input.boundingBox();
+          expect(box, `${label}: геометрия`).not.toBeNull();
+          expect(box!.width, `${label}: ширина`).toBeGreaterThanOrEqual(40);
+          expect(box!.height, `${label}: высота`).toBeGreaterThanOrEqual(40);
+        }
+
         await screenshotPage(
           page,
           'sheet-dh2-mobile-edit-characteristics-en.png',
@@ -498,6 +534,25 @@ test.describe(
           Math.round(rowCharacteristicBox!.width),
           'селект карточки выровнен с add-row',
         ).toBe(Math.round(addCharacteristicBox!.width));
+
+        // Чекбокс тренировки визуально 16 px, но кликабельная зона Label —
+        // 40×40 (по ней же переключается чекбокс).
+        const trainingLabels = skills.locator(
+          '#skills-section label:has([role="checkbox"])',
+        );
+        await expect(trainingLabels).toHaveCount(28);
+        for (const label of await trainingLabels.all()) {
+          const box = await label.boundingBox();
+          expect(box, 'чекбокс тренировки: геометрия').not.toBeNull();
+          expect(
+            box!.width,
+            'чекбокс тренировки: ширина',
+          ).toBeGreaterThanOrEqual(40);
+          expect(
+            box!.height,
+            'чекбокс тренировки: высота',
+          ).toBeGreaterThanOrEqual(40);
+        }
 
         await screenshotPage(page, 'sheet-dh2-mobile-edit-skills-en.png');
       },
@@ -803,6 +858,48 @@ test(
           b.y < a.y + a.height;
         expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
       }
+    }
+
+    // Иконки заметок у метрик — 40×40 на телефоне (раньше 24 px).
+    const metricNotes = page
+      .getByTestId('characteristics-compact')
+      .locator('button[aria-label^="Notes for"]');
+    await expect(metricNotes).toHaveCount(5);
+    for (const note of await metricNotes.all()) {
+      await expect(note).toBeVisible();
+      const box = await note.boundingBox();
+      expect(box, 'заметка метрики: геометрия').not.toBeNull();
+      expect(box!.width, 'заметка метрики: ширина').toBeGreaterThanOrEqual(40);
+      expect(box!.height, 'заметка метрики: высота').toBeGreaterThanOrEqual(40);
+    }
+
+    // Заметка в карточке характеристики: видимый квадрат 16 px, но зона
+    // нажатия расширена псевдоэлементом до 32×32 — клик левее иконки
+    // открывает поповер. У Влияния зона не расширяется: стопка «+/−» 40 px
+    // начинается сразу под заголовком (осознанный плотный класс).
+    const statNote = page.getByRole('button', {
+      name: 'WS - Notes',
+      exact: true,
+    });
+    const statNoteBox = await statNote.boundingBox();
+    expect(statNoteBox, 'заметка характеристики: геометрия').not.toBeNull();
+    expect(statNoteBox!.width, 'видимый квадрат заметки').toBeLessThan(32);
+    await page.mouse.click(statNoteBox!.x - 8, statNoteBox!.y + 8);
+    await expect(page.getByText('WS - Notes', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // В просмотре навыков колонка заметок 32 px: кнопка 32×32 — плотный
+    // минимум без перестройки таблицы.
+    await openMobileSection(page, 'Skills', 'skills-section');
+    const skillNotes = page.locator(
+      '#skills-section button[aria-label^="Notes for"]:visible',
+    );
+    await expect(skillNotes.first()).toBeVisible();
+    for (const note of await skillNotes.all()) {
+      const box = await note.boundingBox();
+      expect(box, 'заметка навыка: геометрия').not.toBeNull();
+      expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(32);
+      expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(32);
     }
   },
 );

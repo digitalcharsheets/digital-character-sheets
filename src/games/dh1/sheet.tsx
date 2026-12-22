@@ -688,7 +688,7 @@ export const Dh1Sheet = React.forwardRef<
                             onChange={(e) =>
                               setInlineStatValue(char.key, e.target.value)
                             }
-                            className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                            className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           />
                         ) : (
                           <div className="text-primary text-sm leading-tight font-bold">
@@ -743,7 +743,7 @@ export const Dh1Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                         <span className="text-muted-foreground text-10px">
                           /
@@ -759,7 +759,7 @@ export const Dh1Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                       </>
                     ) : (
@@ -816,7 +816,7 @@ export const Dh1Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                         <span className="text-muted-foreground text-10px">
                           /
@@ -832,7 +832,7 @@ export const Dh1Sheet = React.forwardRef<
                               e.target.value,
                             )
                           }
-                          className="h-6 w-10 px-1 text-center text-xs"
+                          className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                         />
                       </>
                     ) : (
@@ -884,7 +884,7 @@ export const Dh1Sheet = React.forwardRef<
                         aria-label={`${t('dh1.fatigue')}: ${t('common.current')}`}
                         value={fatigue.current}
                         onChange={(e) => setFatigueValue(e.target.value)}
-                        className="h-6 w-10 px-1 text-center text-xs"
+                        className="h-6 w-10 px-1 text-center text-xs max-md:h-10"
                       />
                       <span className="text-muted-foreground text-10px">/</span>
                       <span className="text-sm">{fatigueMax}</span>
@@ -951,7 +951,7 @@ export const Dh1Sheet = React.forwardRef<
                       )}
                       {editMode && (
                         <Button
-                          size="icon-xs"
+                          size="icon-xs-touch"
                           variant="ghost"
                           className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                           aria-label={t('common.delete')}
@@ -994,7 +994,7 @@ export const Dh1Sheet = React.forwardRef<
                         onChange={(e) =>
                           setSimplePointValue('insanity', e.target.value)
                         }
-                        className="h-7 w-14 text-center text-sm font-bold"
+                        className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
                       <PointsStepper
@@ -1027,7 +1027,7 @@ export const Dh1Sheet = React.forwardRef<
                         onChange={(e) =>
                           setSimplePointValue('corruption', e.target.value)
                         }
-                        className="h-7 w-14 text-center text-sm font-bold"
+                        className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
                       <PointsStepper
@@ -1347,7 +1347,7 @@ export const Dh1Sheet = React.forwardRef<
                           <div className="flex items-center justify-center gap-2">
                             {!readOnly && (
                               <Button
-                                size="icon-xs"
+                                size="icon-xs-touch"
                                 variant="outline"
                                 aria-label={`${t('dh1.fatePoints')}: ${t('common.decrease')}`}
                                 onClick={() =>
@@ -1362,7 +1362,7 @@ export const Dh1Sheet = React.forwardRef<
                             </p>
                             {!readOnly && (
                               <Button
-                                size="icon-xs"
+                                size="icon-xs-touch"
                                 variant="outline"
                                 aria-label={`${t('dh1.fatePoints')}: ${t('common.increase')}`}
                                 onClick={() =>
@@ -1483,7 +1483,7 @@ export const Dh1Sheet = React.forwardRef<
                               )}
                               {editMode && (
                                 <Button
-                                  size="icon-xs"
+                                  size="icon-xs-touch"
                                   variant="ghost"
                                   className="text-destructive-soft-foreground hover:text-destructive-soft-foreground"
                                   aria-label={t('common.delete')}
@@ -1636,7 +1636,7 @@ export const Dh1Sheet = React.forwardRef<
                                 onChange={(e) =>
                                   setInlineStatValue(char.key, e.target.value)
                                 }
-                                className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               />
                             ) : (
                               <div className="text-primary text-sm leading-tight font-bold">
@@ -1808,7 +1808,7 @@ export const Dh1Sheet = React.forwardRef<
                           onChange={(e) =>
                             setSimplePointValue('insanity', e.target.value)
                           }
-                          className="h-7 w-14 text-center text-sm font-bold"
+                          className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
                         <PointsStepper
@@ -1842,7 +1842,7 @@ export const Dh1Sheet = React.forwardRef<
                           onChange={(e) =>
                             setSimplePointValue('corruption', e.target.value)
                           }
-                          className="h-7 w-14 text-center text-sm font-bold"
+                          className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
                         <PointsStepper

@@ -387,6 +387,47 @@ test(
         expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
       }
     }
+
+    // Иконки заметок у метрик — 40×40 на телефоне (раньше 24 px).
+    const metricNotes = page
+      .getByTestId('characteristics-compact')
+      .locator('button[aria-label^="Notes for"]');
+    await expect(metricNotes).toHaveCount(5);
+    for (const note of await metricNotes.all()) {
+      await expect(note).toBeVisible();
+      const box = await note.boundingBox();
+      expect(box, 'заметка метрики: геометрия').not.toBeNull();
+      expect(box!.width, 'заметка метрики: ширина').toBeGreaterThanOrEqual(40);
+      expect(box!.height, 'заметка метрики: высота').toBeGreaterThanOrEqual(40);
+    }
+
+    // Заметка в карточке характеристики: видимый квадрат 16 px, но зона
+    // нажатия расширена псевдоэлементом до 32×32 — клик левее иконки
+    // открывает поповер.
+    const statNote = page.getByRole('button', {
+      name: 'WS - Notes',
+      exact: true,
+    });
+    const statNoteBox = await statNote.boundingBox();
+    expect(statNoteBox, 'заметка характеристики: геометрия').not.toBeNull();
+    expect(statNoteBox!.width, 'видимый квадрат заметки').toBeLessThan(32);
+    await page.mouse.click(statNoteBox!.x - 8, statNoteBox!.y + 8);
+    await expect(page.getByText('WS - Notes', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // В просмотре навыков колонка заметок 32 px: кнопка 32×32 — плотный
+    // минимум без перестройки таблицы.
+    await openMobileSection(page, 'Skills', 'skills-section');
+    const skillNotes = page.locator(
+      '#skills-section button[aria-label^="Notes for"]:visible',
+    );
+    await expect(skillNotes.first()).toBeVisible();
+    for (const note of await skillNotes.all()) {
+      const box = await note.boundingBox();
+      expect(box, 'заметка навыка: геометрия').not.toBeNull();
+      expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(32);
+      expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(32);
+    }
   },
 );
 

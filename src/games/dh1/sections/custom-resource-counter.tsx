@@ -235,7 +235,7 @@ export function CustomResourceCounter({
                               <PopoverTrigger asChild>
                                 <Button
                                   variant={res.notes ? 'secondary' : 'ghost'}
-                                  size="icon-xs"
+                                  size="icon-xs-touch"
                                   aria-label={`${t('common.notesFor')} ${res.description}`}
                                   className="shrink-0"
                                 >
@@ -320,7 +320,7 @@ export function CustomResourceCounter({
                     <div className="flex items-center gap-2">
                       {!readOnly && (
                         <Button
-                          size="icon-xs"
+                          size="icon-xs-touch"
                           variant="outline"
                           aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
                           onClick={() => handleChangeCurrent(res.id, -1)}
@@ -334,7 +334,7 @@ export function CustomResourceCounter({
                       </span>
                       {!readOnly && (
                         <Button
-                          size="icon-xs"
+                          size="icon-xs-touch"
                           variant="outline"
                           aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
                           onClick={() => handleChangeCurrent(res.id, 1)}
@@ -435,7 +435,7 @@ export function CustomResourceCounter({
                                 e.target.value,
                               )
                             }
-                            className="text-10px h-7 flex-1"
+                            className="text-10px h-7 flex-1 max-md:h-10"
                             placeholder={t('common.resourceName')}
                           />
                           {!hideNotes && (
@@ -443,7 +443,7 @@ export function CustomResourceCounter({
                               <PopoverTrigger asChild>
                                 <Button
                                   variant="ghost"
-                                  size="icon-xs"
+                                  size="icon-xs-touch"
                                   className="shrink-0"
                                   aria-label={`${t('common.notes')}: ${res.description}`}
                                 >
@@ -481,7 +481,7 @@ export function CustomResourceCounter({
                             onChange={(e) =>
                               handleFieldChange(res.id, 'max', e.target.value)
                             }
-                            className="text-10px h-6 w-12 text-center"
+                            className="text-10px h-6 w-12 text-center max-md:h-10"
                             min={0}
                           />
                         </div>
@@ -573,18 +573,18 @@ export function CustomResourceCounter({
                 placeholder={t('common.name')}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                className="text-10px h-7 flex-1"
+                className="text-10px h-7 flex-1 max-md:h-10"
               />
               <Input
                 type="number"
                 aria-label={t('common.max')}
                 value={newMax === 0 ? '' : newMax}
                 onChange={(e) => setNewMax(parseInt(e.target.value) || 1)}
-                className="text-10px h-7 w-12 text-center"
+                className="text-10px h-7 w-12 text-center max-md:h-10"
                 min={1}
               />
               <Button
-                size="icon-sm"
+                size="icon-sm-touch"
                 onClick={addResource}
                 aria-label={t('dh1.addResource')}
               >
