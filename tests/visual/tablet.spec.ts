@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
+  expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   getState,
   mockSecondFactorLogin,
@@ -325,6 +326,77 @@ test.describe('планшет 768x1024 (портрет)', () => {
     await openTables(page);
     await screenshotPage(page, 'tables-portrait-en.png');
   });
+
+  test(
+    'стол мастера: шапка и «Сцены» на 768–834 (ru) — без переполнения',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+      await prepare(context, { language: 'ru' });
+
+      for (const width of [768, 820, 834]) {
+        await page.setViewportSize({ width, height: 1180 });
+        await openApp(page, `/tables/${parties!.gmId}?tab=scenes`);
+        await expect(
+          page.getByTestId('table-run'),
+          'шапка стола со действиями мастера видна',
+        ).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+
+        // Заголовок не сжат в узкую колонку: eyebrow в одну строку, h1 широкий.
+        const title = page.getByRole('heading', { level: 1 }).first();
+        const titleBox = await title.boundingBox();
+        expect(titleBox, 'h1 имеет геометрию').not.toBeNull();
+        expect(
+          titleBox!.width,
+          `h1 не сжат в колонку (${width})`,
+        ).toBeGreaterThan(150);
+        const eyebrow = title.locator('xpath=..').locator('p').first();
+        const eyebrowBox = await eyebrow.boundingBox();
+        expect(eyebrowBox, 'eyebrow имеет геометрию').not.toBeNull();
+        expect(
+          eyebrowBox!.height,
+          `eyebrow в одну-две строки (${width})`,
+        ).toBeLessThan(48);
+
+        // Все четыре кнопки мастера видны и не выходят за правый край.
+        const buttons = [
+          'table-run',
+          'table-record-session',
+          'table-edit',
+          'table-invite',
+        ];
+        let actionsTop = Infinity;
+        for (const testId of buttons) {
+          const button = page.getByTestId(testId);
+          await expect(button, `${testId} видна (${width})`).toBeVisible();
+          const box = await button.boundingBox();
+          expect(box, `${testId}: геометрия (${width})`).not.toBeNull();
+          expect(
+            box!.x,
+            `${testId}: левый край (${width})`,
+          ).toBeGreaterThanOrEqual(0);
+          expect(
+            box!.x + box!.width,
+            `${testId}: правый край в пределах экрана (${width})`,
+          ).toBeLessThanOrEqual(width + 1);
+          actionsTop = Math.min(actionsTop, box!.y);
+        }
+        expect(
+          actionsTop,
+          `кнопки не наезжают на заголовок (${width})`,
+        ).toBeGreaterThanOrEqual(eyebrowBox!.y + eyebrowBox!.height - 1);
+
+        const shot = {
+          768: 'table-scenes-768-ru.png',
+          820: 'table-scenes-820-ru.png',
+          834: 'table-scenes-834-ru.png',
+        }[width]!;
+        await screenshotPage(page, shot);
+      }
+    },
+  );
 
   test(
     'dashboard — первый вход (портрет)',

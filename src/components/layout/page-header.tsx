@@ -34,7 +34,7 @@ export function PageHeader({
         'mb-6 flex flex-col gap-4 sm:mb-8',
         center
           ? 'items-center text-center'
-          : 'sm:flex-row sm:items-end sm:justify-between',
+          : 'max-xl:flex-wrap sm:flex-row sm:items-end sm:justify-between',
         className,
       )}
     >
@@ -74,8 +74,8 @@ export function PageHeader({
       {actions && (
         <div
           className={cn(
-            'flex flex-wrap items-center gap-2',
-            center ? 'justify-center' : 'sm:shrink-0',
+            'flex max-w-full min-w-0 flex-wrap items-center gap-2',
+            center ? 'justify-center' : 'xl:shrink-0',
           )}
         >
           {actions}
