@@ -9,6 +9,18 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.31.0] - 2026-12-23
+
+### Changed
+
+- Game-specific UI strings moved out of the core dictionary into the plugin
+  (`dnd.*`): inspiration, proficiency abbreviations, ability/stat short names,
+  HP maximum/current, creation review, sample badge and armor types. Labels
+  are aligned with the new core contract; no sheet data, schema or Plugin SDK
+  change.
+- "Information" on tablets: field values no longer break mid-word, and the
+  card uses two columns on a narrow layout and three on a wide one.
+
 ## [1.30.0] - 2026-12-22
 
 ### Added

@@ -28,6 +28,100 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.2] - 2026-12-23
+
+Owner review batch for 0.57.1-rc.1 (17 remarks: tablet layout, GM-RUN, table
+scenes, screen/TV, locations for players, viewer, i18n, GM notes). Game-sheet
+changes are in the plugin changelogs: `dh1` **1.40.0**, `dh2` **1.38.0**,
+`dnd5e` **1.31.0**, `sandbox` **1.18.0** (unchanged). Storage: party **v5**
+and portable **5.10** (offline `data:upgrade` 4→5 adds
+`visibleToPlayers: false`); HTTP contract **1.17.0**. Scene schema stays v11,
+Plugin SDK and dependencies are unchanged.
+
+### Added
+
+- **GM-RUN tabs and collapsible scene tree (RC-13, RC-14).** The right panel
+  has two tabs — Tokens (list + selected editor + add) and Initiative — and
+  the scene tree groups chapters → locations/standalone scenes with
+  collapsible nodes; the current chapter/location path is expanded on open.
+- **Collapsible GM-RUN panel on tablets (RC-5).** The right panel collapses
+  and expands from a labelled button (state kept in `localStorage`, collapsed
+  by default); on ≥1300 px it is always open, and phones keep no panel.
+- **Scene viewer: TV views, X-ray and “Run game” (RC-10, RC-7).** A GM
+  `SceneViewer` switches flat/skew/diorama plus X-ray, remembered separately
+  from the TV view; the frame matches the chosen view, and players keep the
+  flat view without the switch. “Run game” in the viewer and in the editor
+  header opens `/tables/<id>/run?scene=<id>` with that scene current (unsaved
+  edits are saved first; conflicts stay in the editor); the button is absent
+  for players, read-only screens and phones, and an unknown `?scene=` falls
+  back to the current scene.
+- **Locations for players without tokens (RC-9).** Locations get a
+  `visibleToPlayers` flag (party v5; default false, toggled in the location
+  dialog; carried by portable 5.10 and OpenAPI 1.17.0; upgrade 4→5 adds
+  `false`). The player Scenes tab shows a “Locations” block; a location opens
+  as a composite map of all its scenes on the same `SceneCanvas`/`SceneSvg`
+  renderer, and clicking a scene area opens that scene. Player scene and
+  location payloads never contain tokens or token counts, HP, portals,
+  initiative or uids; a scene of an open location opens even when its own
+  flag is false. GM and TV views are unchanged.
+- **GM notes and handouts as Markdown (RC-17).** Notes and handouts render
+  Markdown in cards (heads, lists, links; raw HTML is shown as text). The
+  card gains a “View” action that opens the note in a dialog with the same
+  Markdown and an Edit button (no Edit for players); the edit form has a
+  Preview toggle. `NarrativeMarkdown` moved to the UI kit and is documented
+  in `docs/ui-kit.md`.
+- **Shared viewer shell and composite GM location view (RC-12).** The scene
+  viewer, GM location viewer and player location viewer share one dark shell,
+  header, zoom footer (`− 100% + / Fit`) and dialog lifecycle. The GM location
+  view renders all scenes of the location as one map with tokens (including
+  hidden markers), HP, portal markers, scene click to open the scene viewer,
+  one Live indicator in the header and an “Open overview” action; the location
+  overview and editor keep the existing `LocationMap`.
+
+### Changed
+
+- **Tablet table page (RC-1).** On 768–834 px the Scenes tab no longer
+  overflows horizontally; the header, eyebrow and meta stay readable and the
+  four action buttons wrap under the title. ≥1280 px is unchanged.
+- **Game sheets: words and columns (RC-2).** “Information” values on tablets
+  no longer break mid-word; the card uses two columns on a narrow layout and
+  three on a wide one (DH1/DH2; D&D per Q8).
+- **Core i18n holds no game keys (RC-3).** Inspiration, proficiency and stat
+  abbreviations, HP max/current, wounds/fate, creation review, sample badge
+  and armor types moved to the plugins (`dnd.*`, `dh1.*`, `dh2.*`); shared
+  `HISTORY_SHARED_KEYS` narrowed; the i18n contract is **2 203** keys per
+  locale. Token size labels are unified as `1×1` / `2×2` / `3×3` (RC-15).
+- **Player handouts label (RC-8).** Players see “You have access” without a
+  count or member list; GMs (including archived tables) see “All” /
+  “Selected (N)”. The player `/shared` response no longer carries
+  `visibility`.
+- **TV display name (RC-6).** A renamed member's display name reaches the TV
+  on the next poll (≤2.5 s) without rewriting `party.json`; the display ETag
+  changes so the screen refreshes.
+- **Player scene cards (RC-9).** Cards show shape counts only — no token
+  count — because player scene payloads no longer include tokens.
+
+### Fixed
+
+- **Marquee selection offset (RC-16).** The selection rectangle now accounts
+  for fit, letterboxing and pan, matching the pointer-to-cell mapping.
+- **Touch token drag on tablets (RC-4).** A drag started on a token moves the
+  token (x/y saved) instead of panning the map; mouse behaviour is unchanged
+  and an empty area still pans.
+- **Skew frame (RC-11).** The skew frame on TV and in the viewer follows the
+  projected content, so the arena and octagon are substantially larger and
+  labels stay inside the frame.
+
+### Upgrade notes
+
+- Run `npm run data:upgrade` (or launch normally with automatic upgrade) on a
+  0.57.1-rc.1 data directory: party v4 → v5 adds `visibleToPlayers: false` to
+  every location (`.bak`, `rev + 1`), scene v11 is unchanged and `data:upgrade`
+  is a no-op for party v5. Export/backup format is **5.10**; a 5.9 file imports
+  with all locations hidden.
+- Known scope left for later: the GM-RUN `--ui-scale` bug, Markdown for session
+  `gmNotes`, and the mini-preview view switch remain in `_BACKLOG.md` (Q6, Q10).
+
 ## [0.57.1-rc.1] - 2026-12-22
 
 Visual-audit fix batch for 0.57.0 (`2026-12-21-01`): 49 UI findings and two
