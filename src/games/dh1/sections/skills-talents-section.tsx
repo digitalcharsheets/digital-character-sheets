@@ -107,6 +107,42 @@ interface SkillTableProps {
 }
 
 /**
+ * Чекбокс тренировки для телефонной карточки: без шапки таблицы подпись под
+ * галочкой объясняет, что именно отмечает игрок, а клик по подписи
+ * переключает сам чекбокс.
+ */
+const TrainingCheckbox = ({
+  label,
+  ariaLabel,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  label: string;
+  ariaLabel: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) => {
+  const id = React.useId();
+  return (
+    <Label
+      htmlFor={id}
+      className="text-10px flex cursor-pointer flex-col items-center gap-0.5 leading-none font-normal"
+    >
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onCheckedChange={(value) => onCheckedChange(!!value)}
+      />
+      <span>{label}</span>
+    </Label>
+  );
+};
+
+/**
  * Таблица умений одной категории (базовые/продвинутые). Обе категории
  * показывают одни и те же колонки, поэтому разметка живёт здесь: иначе
  * правка одной таблицы уезжала от другой.
@@ -157,6 +193,162 @@ const SkillTable = ({
           : 'p-1 [&:has([role=checkbox])]:pr-1'
         : 'px-2',
     );
+
+  /**
+   * На телефоне фиксированные колонки таблицы не помещаются в 412 px: имя
+   * сжималось до «Awar», селект — до одного символа, а галочка наезжала на
+   * его стрелку. В правке на `<sm` строка становится карточкой: имя занимает
+   * всю строку, характеристика и тренировки переходят на вторую.
+   */
+  if (compact && editing) {
+    return (
+      <SortableRows ids={skillIds} labelById={labelsById} onReorder={onReorder}>
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {skills.map((skill) => {
+            const { name: displayName } = resolveSkillCharacteristic(skill);
+            const stored = skill.characteristic as string | undefined;
+            const training = skill.training;
+            const trainingOptions: Array<{
+              key: keyof Skill['training'];
+              label: string;
+              checked: boolean;
+              disabled: boolean;
+            }> = [
+              {
+                key: 'skilled',
+                label: t('dh1.skilled'),
+                checked: training.skilled,
+                disabled: readOnly,
+              },
+              {
+                key: 'plus10',
+                label: '+10',
+                checked: training.plus10,
+                disabled: readOnly || !training.skilled,
+              },
+              {
+                key: 'plus20',
+                label: '+20',
+                checked: training.plus20,
+                disabled: readOnly || !training.plus10,
+              },
+              ...(showPlus30
+                ? [
+                    {
+                      key: 'plus30' as const,
+                      label: '+30',
+                      checked: !!training.plus30,
+                      disabled: readOnly || !training.plus20,
+                    },
+                  ]
+                : []),
+            ];
+
+            return (
+              <SortableItem
+                key={skill.id}
+                as="li"
+                id={skill.id}
+                label={displayName}
+                className="space-y-2 p-2"
+              >
+                {(handle) => (
+                  <>
+                    <div className="flex items-center gap-1">
+                      {handle}
+                      {!hideNotes && (
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm-touch"
+                              className={cn(
+                                'shrink-0',
+                                skill.notes && 'text-primary',
+                              )}
+                              aria-label={`${t('common.notesFor')} ${displayName}`}
+                            >
+                              <InfoIcon className="h-4 w-4" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-64">
+                            <Label className="mb-2 block text-xs">
+                              {t('common.notesFor')} {displayName}
+                            </Label>
+                            <Textarea
+                              defaultValue={skill.notes || ''}
+                              onBlur={(e) =>
+                                onNotesChange(skill.id, e.target.value)
+                              }
+                              placeholder={`${t('common.addNotes')}...`}
+                              className="mt-2 min-h-[100px] text-sm"
+                            />
+                          </PopoverContent>
+                        </Popover>
+                      )}
+                      <Input
+                        value={skill.name}
+                        placeholder={namePlaceholder}
+                        onChange={(e) => onNameChange(skill.id, e.target.value)}
+                        aria-label={t('common.name')}
+                        className="min-w-0 flex-1"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm-touch"
+                        aria-label={t('common.delete')}
+                        onClick={() => onRemove(skill.id)}
+                      >
+                        <Trash2 className="text-destructive-soft-foreground h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <select
+                        value={stored ?? ''}
+                        onChange={(e) =>
+                          onCharacteristicChange(
+                            skill.id,
+                            e.target.value as CharacteristicCode | '',
+                          )
+                        }
+                        aria-label={t('dh1.characteristic')}
+                        className="border-input bg-background focus-visible:ring-ring h-10 w-20 shrink-0 rounded-md border px-2 text-sm shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none"
+                      >
+                        <option value="">—</option>
+                        {CHARACTERISTICS.map((option) => (
+                          <option
+                            key={option}
+                            value={option}
+                            title={t(`dh1.${option}`)}
+                          >
+                            {characteristicLabel(option, t)}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center gap-4">
+                        {trainingOptions.map((option) => (
+                          <TrainingCheckbox
+                            key={option.key}
+                            label={option.label}
+                            ariaLabel={`${displayName}: ${option.label}`}
+                            checked={option.checked}
+                            disabled={option.disabled}
+                            onCheckedChange={(checked) =>
+                              onTrainingChange(skill.id, option.key, checked)
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </SortableItem>
+            );
+          })}
+        </ul>
+      </SortableRows>
+    );
+  }
 
   return (
     <SortableRows ids={skillIds} labelById={labelsById} onReorder={onReorder}>
