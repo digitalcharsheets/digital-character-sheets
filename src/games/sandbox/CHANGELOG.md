@@ -9,6 +9,16 @@ reference plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.18.0] - 2026-12-22
+
+### Changed
+
+- Section card headings of the reference sheet now use the display font
+  (`font-headline`, DHForum), matching the sandbox README and pattern
+  description; EN and RU frames and the section test were updated. No data,
+  schema or SDK changes.
+
+
 ## [1.17.0] - 2026-12-17
 
 ### Changed

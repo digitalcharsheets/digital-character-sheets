@@ -28,6 +28,108 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.1] - 2026-12-22
+
+Visual-audit fix batch for 0.57.0 (`2026-12-21-01`): 49 UI findings and two
+baseline defects, plus the two owner-requested additions (O-1, O-2).
+Game-sheet changes are in the plugin changelogs: `dh1` **1.39.0**, `dh2`
+**1.37.0**, `dnd5e` **1.30.0**, `sandbox` **1.18.0**. No API, storage, schema,
+export-format, Plugin API or dependency changes.
+
+### Added
+
+- **Admin email status (O-1).** The User column of `/admin` shows the account
+  email state — no address, unverified, verified or bounced — with an icon, a
+  colour token and an accessible name/title (`UserEmailStatus`,
+  `resolveAdminEmailStatus`, seven `admin.emailStatus*` keys in EN/RU); a
+  pending change names both the new and the current address.
+- **Mobile sheet "Tables" button (O-2).** On `<md` the sheet header exposes
+  the tables popover as an icon with a count badge and accessible name
+  (`Tables (N)`); the popover lists the sheet's active and archived tables and
+  the join-by-code entry, and fits 320–412 px. Desktop keeps the labelled
+  button.
+- **`InfoTip` in the UI kit (UI-33).** A reusable accessible hint: native icon
+  button, `role="dialog"` popover opened by click/tap or Enter/Space, closed
+  by Esc or an outside click with focus return, content mounted only while
+  open; documented in `docs/ui-contract.md` and `docs/ui-kit.md`. The scene
+  toolbar vertex/arc hint uses it, so the toolbar no longer grows to several
+  lines.
+- **Recovery phrase with Copy (UI-28).** The admin create-user dialog shows the
+  recovery phrase in a wrapping textarea and copies it with the shared
+  clipboard helper; the generated password and phrase are masked in the
+  baseline so the screenshot is deterministic.
+
+### Changed
+
+- **TV and player readability (UI-8–UI-12, UI-13).** Paper zone/marker labels
+  get a halo and dark leader lines (≥4.5:1 instead of 1.65–1.95:1); TV token
+  labels are ≥12 px in the 1920 flat/skew layouts with skew compensation;
+  thick curved walls use miter wedges on smooth vertices instead of
+  axis-aligned cubes; below `lg` the TV scene name gets its own row and may
+  wrap to two lines; below `md` the legend and grid label move under the map
+  instead of covering it; the display footer wraps on 412 without horizontal
+  overflow.
+- **GM-RUN and sheet headers (UI-31, UI-45, UI-52).** GM-RUN keeps one TV
+  status chip in the header (the duplicated live/not-live block is gone) and
+  moves "Show live" to the initiative panel. When a game renders its own header
+  actions (D&D Inspiration, Sandbox boost), the phone header hides the sheet
+  name and subtitle so the logo and actions fit; DH and guest share keep the
+  name. On `md–lg` D&D shortens Inspiration to "Insp."/«Вдохн.» and lets the
+  subtitle wrap to two lines; the full label returns from `xl`.
+- **Admin and auth on phones (UI-16–UI-19, UI-32).** Admin user actions are
+  44×44 on phones, the sheets dialog renders cards below `md` instead of a
+  five-column table, its header reserves room for the close button and its
+  counters wrap, dialog titles with an icon are centred on phones, and user
+  dates are hidden below `xl`; the auth form puts the `@` icon on
+  username/email and the user icon on the display name (UI-30).
+- **Scene editor, display and locations (UI-14, UI-15, UI-22, UI-25,
+  UI-35–UI-38).** Zone, marker and wall labels avoid token boxes and shift
+  minimally (up→down→right→left, 4-unit clearance); the turn ring sits inside
+  the token base and the HP ring outside it, so the two never cross and a
+  mid-HP amber ring stays distinct from the yellow turn ring; portal labels on
+  the location map are decluttered; double-click no longer selects text; the
+  tablet properties panel stays in the flow instead of covering the toolbar
+  and the scrim strip is gone; the token-group menu button avoids neighbouring
+  tokens and their labels; tablet canvas hints describe tap/pan/zoom and the
+  status bar no longer advertises Ctrl+S.
+- **Locations, tables and navigation (UI-24, UI-26, UI-27, UI-29).** One
+  primary action per strip; unavailable screens use the 1152 shell; location
+  scene names and chapter meta wrap instead of truncating; an empty "Latest
+  session" card shows one message instead of two.
+- **Theme contrast and texts (UI-56, UI-23).** Links and the "Saved" badge that
+  sit on cards use `text-primary-soft-foreground` (≥9.4:1 across
+  light/warm/dark) instead of `text-primary` (2.78:1 in dark), pinned in
+  `theme-contrast.test.ts`; RU Wi-Fi wording is grammatical («в той же
+  Wi-Fi-сети», «в общедоступных Wi-Fi-сетях»).
+- **Documentation.** `docs/system/{scene,display,parties}.md`, `docs/parties.md`,
+  `docs/testing.md`, `docs/ui-contract.md`, `docs/ui-kit.md`,
+  `docs/architecture.md` and `docs/decisions.md` describe the new behaviour,
+  the shared `InfoTip` pattern, the label/ring geometry and the updated touch
+  and header rules.
+
+### Fixed
+
+- **Ageing visual baselines (TEST-9, TEST-10).** 315 baselines were re-shot
+  and one added (`stats-editor-dh-vitals-ru.png`); 69 frames whose only
+  difference was sub-pixel text antialiasing were left untouched. TEST-9:
+  `tables-en/ru`, `admin-block-en`, `admin-game-settings-en` and mobile
+  `admin-block-en` now match the UI; TEST-10: DH1 weapons/items and DH2
+  talents frames no longer duplicate their neighbours.
+- **Admin create-user screenshot.** The recovery phrase and password are
+  generated by Web Crypto on every run; masking them (as the avatar) removes
+  the per-run flake while the textarea/content assertions stay above.
+
+### Tests
+
+- `npm run verify` — exit 0: 883 unit files (881 passed / 2 skipped), 7 666
+  tests (7 663 passed / 3 skipped); `test:layout` 770; lint 0 errors /
+  218 warnings; deadcode 4 022 exports (test-only 225/225); dedupe 114 clones /
+  2 095 lines (budget 118 / 2 259); build ok; smoke 100/100.
+- Full `test:visual` — **796 passed / 4 skipped / 0 failed** (8.8m), 515
+  baselines (314 host + 201 plugin); `@fast` stays the PR gate in CI.
+- Plugins: `plugins:check` confirms the registry and dictionaries are in sync
+  at `dh1@1.39.0`, `dh2@1.37.0`, `dnd5e@1.30.0`, `sandbox@1.18.0`.
+
 ## [0.57.0] - 2026-12-21
 
 **Stable release.** Consolidates the `0.57.0-rc.1`–`rc.8` line and the

@@ -9,6 +9,35 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.37.0] - 2026-12-22
+
+### Changed
+
+- The skills and talents editor on phones is now laid out as cards: the skill
+  name takes the full row, the characteristic select and the labelled training
+  checkboxes sit underneath, so long names are not clipped, the select does not
+  collapse to one or two characters and the checkbox no longer covers it. The
+  row select is 80 px wide and matches the add-row select, whose width is no
+  longer squeezed by the row; `Per`/`Perception` and «Вос»/«Восприятие» are
+  readable in EN and RU. The RU column header abbreviates "Skilled" to «Ум.»
+  (the full word stays in `title`/`aria-label`), leaving at least 8 px before
+  the bonus. No data, schema or rules changes.
+- Armor hit-location headings wrap to a second line with the full name in
+  `title` instead of truncating («Правая рука», «Right leg»); the bulk-editor
+  vitals headings now name the edition ("Dark Heresy Vitals · 2nd Edition") so
+  the two editions are distinguishable. No data or schema changes.
+
+### Fixed
+
+- Phone touch targets: resource and characteristic counters, notes toggles, row
+  deletion, select and input controls, and training checkboxes now have at
+  least a 40×40 px hit area on `<md`; the Influence notes icon keeps a 32×32
+  hit area and the compact upgrade dots stay 24×24 with a documented reason.
+  Layouts were checked across every section in view and edit mode.
+- The talents visual frame now scrolls to `#talents-section`, so it no longer
+  duplicates the skills frame.
+
+
 ## [1.36.1] - 2026-12-20
 
 ### Changed

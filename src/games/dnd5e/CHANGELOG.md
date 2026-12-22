@@ -9,6 +9,51 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.30.0] - 2026-12-22
+
+### Added
+
+- "EXP to add" and an "Add experience" button in the progression card in view
+  mode: an owner can add experience without entering edit mode; the write
+  happens immediately, the button is disabled at zero, and the block is hidden
+  in read-only shares. RU label: «Опыт к начислению» / «Добавить опыт».
+- The race select keeps a value outside the built-in list (for example an
+  imported "High Elf") as a selectable option, and view mode shows the full
+  value with a `title` instead of an empty cell.
+- The second attack card has its own "Attacks"/«Атаки» heading.
+
+### Changed
+
+- RU attack and spell tables use short headings («Хар-ка», «Класс», «Бонус»,
+  «DC») with the full names in `title`, and the spell row is aligned with the
+  attack table.
+- Progression: on phones the class takes its own full-width row with the level
+  fields below and the class select spans the card; on tablets the section
+  stretches across the sheet column.
+- House Rules: only the dialog body scrolls, the Close/Save Changes footer stays
+  visible on phones, and controls meet the 40 px touch target.
+- Sheet header: on phones the name and subtitle yield to game header actions
+  (Inspiration pill, Sandbox boost); on `md–lg` Inspiration is shortened to
+  "Insp."/«Вдохн.» with the full label from `xl`, and the subtitle may wrap to
+  two lines. Character Info wraps long names with a `title`; attack edit
+  selects use `Str`/`Dex`/… abbreviations in the trigger with full names in the
+  options; `MicroTitle` gains word spacing; the card summary reads «Lvl 7
+  Fighter»/«Ур. 7 Воин» with a space.
+- Phone touch targets across the sheet — checkboxes (40×40 label hit area around
+  a 16 px box), counters, fields, selects, icon buttons, accordion headers,
+  attack/spell tables and saving throws — are at least 40×40 px on `<md`; the
+  compact controls that remain dense have documented reasons. No data, schema
+  or rules changes.
+
+### Fixed
+
+- Mobile edit mode no longer clips the sheet name in Character Info, the
+  "Add" row in narrative/inventory/attunement sections, or the action buttons;
+  the mobile header regression is covered in the sheet spec.
+- Visual baselines for the shell, RU tables, phone and tablet frames were
+  re-shot; the admin-created shell no longer duplicates a table heading.
+
+
 ## [1.29.0] - 2026-12-20
 
 ### Changed
