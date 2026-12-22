@@ -689,7 +689,7 @@ export function DndCharacterForm({
                   name="strength"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.strength')}</FormLabel>
+                      <FormLabel>{t('dnd.strength')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -702,7 +702,7 @@ export function DndCharacterForm({
                   name="dexterity"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.dexterity')}</FormLabel>
+                      <FormLabel>{t('dnd.dexterity')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -715,7 +715,7 @@ export function DndCharacterForm({
                   name="constitution"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.constitution')}</FormLabel>
+                      <FormLabel>{t('dnd.constitution')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -728,7 +728,7 @@ export function DndCharacterForm({
                   name="intelligence"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.intelligence')}</FormLabel>
+                      <FormLabel>{t('dnd.intelligence')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -741,7 +741,7 @@ export function DndCharacterForm({
                   name="wisdom"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.wisdom')}</FormLabel>
+                      <FormLabel>{t('dnd.wisdom')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -754,7 +754,7 @@ export function DndCharacterForm({
                   name="charisma"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('common.charisma')}</FormLabel>
+                      <FormLabel>{t('dnd.charisma')}</FormLabel>
                       <FormControl>
                         <Input type="number" min={1} max={30} {...field} />
                       </FormControl>
@@ -851,13 +851,13 @@ export function DndCharacterForm({
                             {t('common.none')}
                           </SelectItem>
                           <SelectItem value="intelligence">
-                            {t('common.intelligence')}
+                            {t('dnd.intelligence')}
                           </SelectItem>
                           <SelectItem value="wisdom">
-                            {t('common.wisdom')}
+                            {t('dnd.wisdom')}
                           </SelectItem>
                           <SelectItem value="charisma">
-                            {t('common.charisma')}
+                            {t('dnd.charisma')}
                           </SelectItem>
                         </SelectContent>
                       </Select>

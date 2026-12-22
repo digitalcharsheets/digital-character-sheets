@@ -85,7 +85,7 @@ export function DndHeaderActions({
           сохраняют тач-цель 32 px. */}
       <div
         role="group"
-        aria-label={t('common.inspiration')}
+        aria-label={t('dnd.inspiration')}
         className="border-primary/20 bg-primary/10 flex shrink-0 items-center gap-1 rounded-full border px-1 py-1 sm:gap-2 sm:px-2 md:ml-2 md:px-3"
       >
         {/* Подпись: на sm..md и с xl — полная; на md–lg (768–1279), где
@@ -94,10 +94,10 @@ export function DndHeaderActions({
             скрыта: смысл «+/-» понятен по иконкам. Полное имя группы
             остаётся в `aria-label`. */}
         <span className="header-field-label header-inspiration-full text-primary text-10px hidden font-bold tracking-widest uppercase sm:inline md:hidden">
-          {t('common.inspiration')}
+          {t('dnd.inspiration')}
         </span>
         <span className="header-field-label header-inspiration-short text-primary text-10px hidden font-bold tracking-widest uppercase md:inline">
-          {t('common.inspirationShort')}
+          {t('dnd.inspirationShort')}
         </span>
         <div className="flex items-center gap-0 sm:gap-1">
           {/* md:h-6: −/+ вдохновения в шапке; `icon-md` (32 px) на md+ её

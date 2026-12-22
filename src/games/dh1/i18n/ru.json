@@ -962,5 +962,12 @@
   "dh1.party.insanity": "Безумие",
   "dh1.party.critical": "Критическое",
   "dh1.party.criticalMore": "Ещё",
-  "dh1.party.fatigue": "Усталость"
+  "dh1.party.fatigue": "Усталость",
+  "dh1.woundsMax": "Макс. ран",
+  "dh1.fateMax": "Макс. судьбы",
+  "dh1.creationReviewTitle": "Проверьте выборы при создании",
+  "dh1.creationReviewDescription": "Лист импортирован, поэтому выборы, запертые при создании, можно править до подтверждения. Заполните обязательные поля и снова заприте лист.",
+  "dh1.creationReviewMissing": "Не заполнено:",
+  "dh1.creationReviewConfirm": "Зафиксировать выборы",
+  "dh1.sampleBadge": "Пример"
 }

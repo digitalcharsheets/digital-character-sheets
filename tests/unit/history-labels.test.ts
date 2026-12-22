@@ -149,11 +149,11 @@ describe('history labels', () => {
       resolveHistoryLabel(
         change,
         {
-          labels: { 'stats.strength': 'common.statStrAbbr' },
+          labels: { 'stats.strength': 'common.name' },
         },
         t,
       ),
-    ).toBe('common.statStrAbbr');
+    ).toBe('common.name');
   });
 
   it('для keyed-элемента собирает коллекцию, подпись и поле', () => {

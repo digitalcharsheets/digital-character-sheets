@@ -496,5 +496,22 @@
   "games.dnd5e.description": "The current D&D edition: d20, advantage and three pillars of play.",
   "games.dnd5e.name": "5th Edition",
   "dnd.calculatedFromSpellAbility": "Calculated from the spellcasting ability",
-  "dnd.feetShort": "ft"
+  "dnd.feetShort": "ft",
+  "dnd.inspiration": "Inspiration",
+  "dnd.inspirationShort": "Insp.",
+  "dnd.inventoryAndAttunement": "Inventory & Attunement",
+  "dnd.strength": "Strength",
+  "dnd.dexterity": "Dexterity",
+  "dnd.constitution": "Constitution",
+  "dnd.intelligence": "Intelligence",
+  "dnd.wisdom": "Wisdom",
+  "dnd.charisma": "Charisma",
+  "dnd.hpMax": "Max HP",
+  "dnd.hpCurrent": "Current HP",
+  "dnd.statStrAbbr": "STR",
+  "dnd.statDexAbbr": "DEX",
+  "dnd.statConAbbr": "CON",
+  "dnd.statIntAbbr": "INT",
+  "dnd.statWisAbbr": "WIS",
+  "dnd.statChaAbbr": "CHA"
 }

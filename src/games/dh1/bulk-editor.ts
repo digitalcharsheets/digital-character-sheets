@@ -82,13 +82,13 @@ export const dh1BulkEditor: readonly BulkEditorTable<DH1Character>[] = [
     columns: [
       {
         key: 'woundsMax',
-        labelKey: 'common.woundsMax',
+        labelKey: 'dh1.woundsMax',
         min: 0,
         value: (character) => character.wounds?.max ?? 0,
       },
       {
         key: 'fateMax',
-        labelKey: 'common.fateMax',
+        labelKey: 'dh1.fateMax',
         min: 0,
         value: (character) => character.fatePoints?.max ?? 0,
       },

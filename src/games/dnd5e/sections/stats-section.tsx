@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
+import { abilityNameLabel } from '../ability-labels';
 import { abilityModifier } from '../derive';
 import { clampInt } from '../form-values';
 import { MicroButton, MicroTitle } from '../kit';
@@ -244,7 +245,7 @@ export function DndStatsSection({
             ].map((key) => (
               <StatBox
                 key={key}
-                label={t(`common.${key}`)}
+                label={abilityNameLabel(t, key)}
                 value={stats[key as keyof DnDStats]}
                 editing={editMode}
                 onChange={(e) =>

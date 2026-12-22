@@ -496,5 +496,22 @@
   "games.dnd5e.description": "Текущая редакция D&D: d20, преимущество и три столпа игры.",
   "games.dnd5e.name": "5-я редакция",
   "dnd.calculatedFromSpellAbility": "Рассчитывается из характеристики заклинателя",
-  "dnd.feetShort": "фт"
+  "dnd.feetShort": "фт",
+  "dnd.inspiration": "Вдохновение",
+  "dnd.inspirationShort": "Вдохн.",
+  "dnd.inventoryAndAttunement": "Инвентарь и настройка",
+  "dnd.strength": "Сила",
+  "dnd.dexterity": "Ловкость",
+  "dnd.constitution": "Телосложение",
+  "dnd.intelligence": "Интеллект",
+  "dnd.wisdom": "Мудрость",
+  "dnd.charisma": "Харизма",
+  "dnd.hpMax": "Макс. ХП",
+  "dnd.hpCurrent": "Текущие ХП",
+  "dnd.statStrAbbr": "СИЛ",
+  "dnd.statDexAbbr": "ЛОВ",
+  "dnd.statConAbbr": "ТЕЛ",
+  "dnd.statIntAbbr": "ИНТ",
+  "dnd.statWisAbbr": "МУД",
+  "dnd.statChaAbbr": "ХАР"
 }

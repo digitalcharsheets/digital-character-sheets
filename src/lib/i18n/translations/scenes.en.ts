@@ -115,7 +115,7 @@ export const enScenes = {
   'scenes.visibleToPlayers': 'Show to players',
   'scenes.visibleToPlayersHint':
     'Adds the scene to the players’ Scenes tab, read-only. Off by default.',
-  'scenes.size3': '3 × 3',
+  'scenes.size3': '3×3',
   'scenes.opacity': 'Opacity',
   'scenes.primitiveKind': 'Shape',
   'scenes.primitiveRole': 'Surface',
@@ -290,9 +290,9 @@ export const enScenes = {
   'scenes.kindPc': 'Player',
   'scenes.kindNpc': 'NPC',
   'scenes.kindEnemy': 'Enemy',
-  'scenes.tokenSize': 'Size',
-  'scenes.size1': '1 cell',
-  'scenes.size2': '2×2 cells',
+  'scenes.tokenSize': 'Size (cells)',
+  'scenes.size1': '1×1',
+  'scenes.size2': '2×2',
   'scenes.visible': 'Visible to players',
   'scenes.visibleHint':
     'Hidden tokens stay in the panel and never reach the screen.',

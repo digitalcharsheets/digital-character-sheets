@@ -17,6 +17,7 @@ import {
 import type { SheetHandle } from '@/games/types';
 import { cn } from '@/lib/utils';
 
+import { abilityNameLabel, abilityStatAbbrLabel } from './ability-labels';
 import { abilityModifier, deriveDnd5e } from './derive';
 import { MicroButton, MicroTitle } from './kit';
 import {
@@ -565,12 +566,12 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                     className="bg-background flex min-w-0 flex-col items-center justify-center rounded border py-1"
                   >
                     <span className="text-muted-foreground text-8px w-full truncate px-0.5 text-center font-bold uppercase">
-                      {t(`common.${key}`).slice(0, 3).toUpperCase()}
+                      {abilityStatAbbrLabel(t, key)}
                     </span>
                     {editMode ? (
                       <Input
                         type="number"
-                        aria-label={t(`common.${key}`)}
+                        aria-label={abilityNameLabel(t, key)}
                         min={1}
                         max={30}
                         value={val}

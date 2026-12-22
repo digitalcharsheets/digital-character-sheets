@@ -43,7 +43,7 @@ export function dnd5eCompactNav(
       icon: <Swords className="h-5 w-5" />,
     },
     {
-      labelKey: 'common.inventoryAndAttunement',
+      labelKey: 'dnd.inventoryAndAttunement',
       id: 'inventory-section',
       icon: <Backpack className="h-5 w-5" />,
     },

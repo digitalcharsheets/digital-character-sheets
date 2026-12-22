@@ -49,12 +49,12 @@ export function buildDnd5eExcelSections(
   if (config.includeStats) {
     w.section('dnd.excel.abilityScores');
     const labels: [keyof DnD5eCharacter['stats'], string][] = [
-      ['strength', 'common.strength'],
-      ['dexterity', 'common.dexterity'],
-      ['constitution', 'common.constitution'],
-      ['intelligence', 'common.intelligence'],
-      ['wisdom', 'common.wisdom'],
-      ['charisma', 'common.charisma'],
+      ['strength', 'dnd.strength'],
+      ['dexterity', 'dnd.dexterity'],
+      ['constitution', 'dnd.constitution'],
+      ['intelligence', 'dnd.intelligence'],
+      ['wisdom', 'dnd.wisdom'],
+      ['charisma', 'dnd.charisma'],
     ];
     for (const [key, labelKey] of labels) {
       const note = character.statNotes?.[key];

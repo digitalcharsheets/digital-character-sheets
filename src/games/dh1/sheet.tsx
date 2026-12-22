@@ -1092,11 +1092,11 @@ export const Dh1Sheet = React.forwardRef<
       )}
       {creationReview && (
         <CreationReviewBanner
-          title={t('common.creationReviewTitle')}
-          description={t('common.creationReviewDescription')}
-          missingLabel={t('common.creationReviewMissing')}
+          title={t('dh1.creationReviewTitle')}
+          description={t('dh1.creationReviewDescription')}
+          missingLabel={t('dh1.creationReviewMissing')}
           missing={missingCreationFields}
-          confirmLabel={t('common.creationReviewConfirm')}
+          confirmLabel={t('dh1.creationReviewConfirm')}
           onConfirm={handleCreationReviewConfirm}
         />
       )}

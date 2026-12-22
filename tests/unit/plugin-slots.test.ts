@@ -227,7 +227,7 @@ describe('переводы без suffix-fallback', () => {
       expect(translations.ru[bare]).toBeUndefined();
     }
     expect(translations.en['dnd.classFighter']).toBeDefined();
-    expect(translations.en['common.armorTypeCarapace']).toBeDefined();
+    expect(translations.en['common.armorTypeCarapace']).toBeUndefined();
   });
 });
 

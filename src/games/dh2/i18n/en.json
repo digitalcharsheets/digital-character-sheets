@@ -815,5 +815,12 @@
   "dh2.party.insanity": "Insanity",
   "dh2.party.critical": "Critical",
   "dh2.party.criticalMore": "More",
-  "dh2.party.fatigue": "Fatigue"
+  "dh2.party.fatigue": "Fatigue",
+  "dh2.woundsMax": "Max Wounds",
+  "dh2.fateMax": "Max Fate",
+  "dh2.creationReviewTitle": "Check the choices made at creation",
+  "dh2.creationReviewDescription": "This sheet was imported, so the choices locked at creation are editable until you confirm. Fill the required fields, then lock the sheet again.",
+  "dh2.creationReviewMissing": "Still empty:",
+  "dh2.creationReviewConfirm": "Lock choices",
+  "dh2.sampleBadge": "Sample"
 }

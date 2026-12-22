@@ -198,7 +198,6 @@ const SAME_VALUE_ALLOWED = new Set([
   'scenes.saveShortcut',
   'scenes.geometry.x',
   'scenes.geometry.y',
-  'scenes.size3',
 ]);
 
 describe('переводы: целостность словарей', () => {
@@ -383,8 +382,8 @@ describe('переводы: целостность словарей', () => {
         ([key, value]) =>
           value === en[key] &&
           !SAME_VALUE_ALLOWED.has(key) &&
-          // S/M/L, проценты, маршрут, SVG/PNG и масштабы 1×/2× — одинаковы.
-          !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomPercent|portalRoute|export(Format(Svg|Png)|Scale[12]))$/u.test(
+          // S/M/L, проценты, маршрут, SVG/PNG, масштабы 1×/2× и размеры токенов — одинаковы.
+          !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomPercent|portalRoute|export(Format(Svg|Png)|Scale[12])|size[123])$/u.test(
             key,
           ),
       )

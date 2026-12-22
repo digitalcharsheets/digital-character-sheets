@@ -115,7 +115,7 @@ export const ruScenes = {
   'scenes.visibleToPlayers': 'Показывать игрокам',
   'scenes.visibleToPlayersHint':
     'Добавляет сцену во вкладку «Сцены» игроков — только чтение. По умолчанию выключено.',
-  'scenes.size3': '3 × 3',
+  'scenes.size3': '3×3',
   'scenes.opacity': 'Прозрачность',
   'scenes.primitiveKind': 'Фигура',
   'scenes.primitiveRole': 'Поверхность',
@@ -294,9 +294,9 @@ export const ruScenes = {
   'scenes.kindPc': 'Игрок',
   'scenes.kindNpc': 'НПС',
   'scenes.kindEnemy': 'Враг',
-  'scenes.tokenSize': 'Размер',
-  'scenes.size1': '1 клетка',
-  'scenes.size2': '2×2 клетки',
+  'scenes.tokenSize': 'Размер (клетки)',
+  'scenes.size1': '1×1',
+  'scenes.size2': '2×2',
   'scenes.visible': 'Виден игрокам',
   'scenes.visibleHint':
     'Скрытые токены остаются в панели и не попадают на экран.',

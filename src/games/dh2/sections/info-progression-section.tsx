@@ -188,7 +188,7 @@ const DetailField = ({
           {value || '-'}
           {sample && value ? (
             <span className="text-muted-foreground text-10px ml-1 uppercase">
-              {t('common.sampleBadge')}
+              {t('dh2.sampleBadge')}
             </span>
           ) : null}
         </p>
@@ -307,7 +307,7 @@ const CreationField = ({
           {value || '-'}
           {sample && value ? (
             <span className="text-muted-foreground text-10px ml-1 uppercase">
-              {t('common.sampleBadge')}
+              {t('dh2.sampleBadge')}
             </span>
           ) : null}
         </p>

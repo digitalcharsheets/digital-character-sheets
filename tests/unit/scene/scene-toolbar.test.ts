@@ -290,6 +290,16 @@ describe('динамическая вторая строка', () => {
       'aria-pressed',
       'true',
     );
+    // Размеры подписаны единообразно 1×1/2×2/3×3 (ключи словаря).
+    expect(screen.getByTestId('scene-token-size-1')).toHaveTextContent(
+      'scenes.size1',
+    );
+    expect(screen.getByTestId('scene-token-size-2')).toHaveTextContent(
+      'scenes.size2',
+    );
+    expect(screen.getByTestId('scene-token-size-3')).toHaveTextContent(
+      'scenes.size3',
+    );
     expect(screen.queryByTestId('scene-role-floor')).toBeNull();
     expect(screen.queryByTestId('scene-select-all')).toBeNull();
 

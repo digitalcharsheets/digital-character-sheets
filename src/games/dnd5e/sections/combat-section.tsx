@@ -30,6 +30,7 @@ import { FIELD_LIMITS } from '@/games/shared/limits';
 import type { CombatResource } from '@/games/shared/types';
 import { cn } from '@/lib/utils';
 
+import { abilityNameLabel, abilityShortLabel } from '../ability-labels';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
@@ -91,34 +92,6 @@ type CombatDraft = {
   combatResources: CombatResource[];
   spellcastingEntries: SpellcastingEntry[];
 };
-
-/**
- * Короткие подписи характеристик в строке атаки: колонка «Ability» узкая
- * (~79 px в правке), полное имя в селект не влезает. Полное имя остаётся в
- * `title` триггера и в списке опций.
- */
-const ABILITY_ABBR_KEYS: Record<string, string> = {
-  strength: 'dnd.abilityAbbrStrength',
-  dexterity: 'dnd.abilityAbbrDexterity',
-  constitution: 'dnd.abilityAbbrConstitution',
-  intelligence: 'dnd.abilityAbbrIntelligence',
-  wisdom: 'dnd.abilityAbbrWisdom',
-  charisma: 'dnd.abilityAbbrCharisma',
-};
-
-const abilityFullLabel = (
-  t: (key: string) => string,
-  ability: string | undefined,
-): string =>
-  !ability || ability === 'none' ? t('common.none') : t(`common.${ability}`);
-
-const abilityAbbrLabel = (
-  t: (key: string) => string,
-  ability: string | undefined,
-): string =>
-  !ability || ability === 'none'
-    ? t('common.none')
-    : t(ABILITY_ABBR_KEYS[ability] || `common.${ability}`);
 
 interface CombatSectionProps {
   /**
@@ -1499,7 +1472,7 @@ export function DndCombatSection({
                           {t('common.notes')}:{' '}
                           {entry.ability === 'none'
                             ? t('dnd.spellcasting')
-                            : t(`common.${entry.ability}`)}
+                            : abilityNameLabel(t, entry.ability)}
                         </Label>
                         <Textarea
                           defaultValue={entry.notes || ''}
@@ -1542,7 +1515,7 @@ export function DndCombatSection({
                           entry.ability !== 'strength'
                         }
                       >
-                        {t('common.strength')}
+                        {t('dnd.strength')}
                       </SelectItem>
                       <SelectItem
                         value="dexterity"
@@ -1551,7 +1524,7 @@ export function DndCombatSection({
                           entry.ability !== 'dexterity'
                         }
                       >
-                        {t('common.dexterity')}
+                        {t('dnd.dexterity')}
                       </SelectItem>
                       <SelectItem
                         value="constitution"
@@ -1560,7 +1533,7 @@ export function DndCombatSection({
                           entry.ability !== 'constitution'
                         }
                       >
-                        {t('common.constitution')}
+                        {t('dnd.constitution')}
                       </SelectItem>
                       <SelectItem
                         value="intelligence"
@@ -1569,7 +1542,7 @@ export function DndCombatSection({
                           entry.ability !== 'intelligence'
                         }
                       >
-                        {t('common.intelligence')}
+                        {t('dnd.intelligence')}
                       </SelectItem>
                       <SelectItem
                         value="wisdom"
@@ -1578,7 +1551,7 @@ export function DndCombatSection({
                           entry.ability !== 'wisdom'
                         }
                       >
-                        {t('common.wisdom')}
+                        {t('dnd.wisdom')}
                       </SelectItem>
                       <SelectItem
                         value="charisma"
@@ -1587,15 +1560,13 @@ export function DndCombatSection({
                           entry.ability !== 'charisma'
                         }
                       >
-                        {t('common.charisma')}
+                        {t('dnd.charisma')}
                       </SelectItem>
                     </SelectContent>
                   </Select>
                 ) : (
                   <span className="text-xs font-bold">
-                    {entry.ability === 'none'
-                      ? t('common.none')
-                      : t(`common.${entry.ability}`)}
+                    {abilityNameLabel(t, entry.ability)}
                   </span>
                 )}
               </div>
@@ -1765,37 +1736,37 @@ export function DndCombatSection({
                       <SelectTrigger
                         className="h-8 text-xs max-md:h-10"
                         aria-label={t('dnd.ability')}
-                        title={abilityFullLabel(t, atk.ability)}
+                        title={abilityNameLabel(t, atk.ability)}
                       >
                         <SelectValue>
-                          {abilityAbbrLabel(t, atk.ability)}
+                          {abilityShortLabel(t, atk.ability)}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">{t('common.none')}</SelectItem>
                         <SelectItem value="strength">
-                          {t('common.strength')}
+                          {t('dnd.strength')}
                         </SelectItem>
                         <SelectItem value="dexterity">
-                          {t('common.dexterity')}
+                          {t('dnd.dexterity')}
                         </SelectItem>
                         <SelectItem value="constitution">
-                          {t('common.constitution')}
+                          {t('dnd.constitution')}
                         </SelectItem>
                         <SelectItem value="intelligence">
-                          {t('common.intelligence')}
+                          {t('dnd.intelligence')}
                         </SelectItem>
                         <SelectItem value="wisdom">
-                          {t('common.wisdom')}
+                          {t('dnd.wisdom')}
                         </SelectItem>
                         <SelectItem value="charisma">
-                          {t('common.charisma')}
+                          {t('dnd.charisma')}
                         </SelectItem>
                       </SelectContent>
                     </Select>
                   ) : (
                     <span className="text-xs font-bold">
-                      {abilityFullLabel(t, atk.ability)}
+                      {abilityNameLabel(t, atk.ability)}
                     </span>
                   )}
                 </div>

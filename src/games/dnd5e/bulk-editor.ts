@@ -14,12 +14,12 @@ type DnD5eCharacterWithLegacy = DnD5eCharacter & { experience?: number };
  */
 
 const DND_STATS = [
-  { key: 'strength', labelKey: 'common.statStrAbbr' },
-  { key: 'dexterity', labelKey: 'common.statDexAbbr' },
-  { key: 'constitution', labelKey: 'common.statConAbbr' },
-  { key: 'intelligence', labelKey: 'common.statIntAbbr' },
-  { key: 'wisdom', labelKey: 'common.statWisAbbr' },
-  { key: 'charisma', labelKey: 'common.statChaAbbr' },
+  { key: 'strength', labelKey: 'dnd.statStrAbbr' },
+  { key: 'dexterity', labelKey: 'dnd.statDexAbbr' },
+  { key: 'constitution', labelKey: 'dnd.statConAbbr' },
+  { key: 'intelligence', labelKey: 'dnd.statIntAbbr' },
+  { key: 'wisdom', labelKey: 'dnd.statWisAbbr' },
+  { key: 'charisma', labelKey: 'dnd.statChaAbbr' },
 ] as const;
 
 const STATS_TAB = {
@@ -83,7 +83,7 @@ export const dnd5eBulkEditor: readonly BulkEditorTable<DnD5eCharacter>[] = [
       },
       {
         key: 'hitPointsMax',
-        labelKey: 'common.hpMax',
+        labelKey: 'dnd.hpMax',
         min: 0,
         value: (character) => character.hitPoints?.max ?? 0,
       },
@@ -95,7 +95,7 @@ export const dnd5eBulkEditor: readonly BulkEditorTable<DnD5eCharacter>[] = [
       },
       {
         key: 'proficiencyBonus',
-        labelKey: 'common.profShort',
+        labelKey: 'dnd.proficiency',
         min: 0,
         value: (character) => character.proficiencyBonus ?? 2,
       },
