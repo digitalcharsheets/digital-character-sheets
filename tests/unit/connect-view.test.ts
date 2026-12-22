@@ -129,10 +129,14 @@ describe('/connect: en', () => {
     const link = screen.getByTestId('connect-url');
     expect(link).toHaveAttribute('href', LAN_URL);
     expect(link).toHaveTextContent(LAN_URL);
+    // Тёмная тема: ссылки идут мягким primary-foreground (text-primary на
+    // карточке даёт 2.78:1), см. theme-contrast.test.ts.
+    expect(link).toHaveClass('text-primary-soft-foreground');
 
     const extra = screen.getAllByTestId('connect-url-extra');
     expect(extra).toHaveLength(1);
     expect(extra[0]).toHaveAttribute('href', LINK_LOCAL_URL);
+    expect(extra[0]).toHaveClass('text-primary-soft-foreground');
     expect(screen.getByTestId('connect-link-local-hint')).toHaveTextContent(
       enTranslations['connect.linkLocalHint'],
     );
@@ -239,6 +243,9 @@ describe('/connect: крайние случаи', () => {
     expect(screen.getByTestId('connect-loopback')).toHaveAttribute(
       'href',
       'http://localhost:3000',
+    );
+    expect(screen.getByTestId('connect-loopback')).toHaveClass(
+      'text-primary-soft-foreground',
     );
     expect(screen.getByTestId('connect-warning')).toBeInTheDocument();
     expect(screen.getByTestId('connect-steps')).toBeInTheDocument();

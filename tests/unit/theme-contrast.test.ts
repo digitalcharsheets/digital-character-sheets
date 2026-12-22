@@ -81,6 +81,9 @@ const textPairs: Array<[string, string, string]> = [
   ['muted-foreground', 'card-raised', 'muted-текст / приподнятая карточка'],
   ['primary', 'primary-foreground', 'primary / primary-foreground'],
   ['primary-soft', 'primary-soft-foreground', 'primary-soft / fg'],
+  // Ссылки и бейдж «Saved»: `text-primary` в тёмной теме не дотягивает до
+  // 4.5:1, поэтому акцентный текст на карточке идёт мягким primary-foreground.
+  ['primary-soft-foreground', 'card', 'primary-soft-fg / карточка'],
   ['destructive', 'destructive-foreground', 'destructive / foreground'],
   ['success-soft', 'success-soft-foreground', 'success-soft / fg'],
   ['warning-soft', 'warning-soft-foreground', 'warning-soft / fg'],

@@ -90,6 +90,11 @@ test.describe('подключение /connect (LAN)', () => {
     await prepare(context, { authenticated: false, theme: 'dark' });
     await openApp(page, '/connect');
     await expect(page.getByTestId('connect-page')).toBeVisible();
+    // Ссылка не `text-primary` (2.78:1 на карточке в dark), а мягкий
+    // primary-foreground; контраст токенов стережёт theme-contrast.test.ts.
+    await expect(page.getByTestId('connect-url')).toHaveClass(
+      /text-primary-soft-foreground/,
+    );
     await screenshotPage(page, 'connect-dark-en.png');
   });
 

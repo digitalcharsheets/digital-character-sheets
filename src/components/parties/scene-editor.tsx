@@ -311,6 +311,8 @@ export function SceneEditor({
               {t('scenes.overlayHint')}
             </p>
           </div>
+          {/* В тёмной теме `text-primary` на карточке даёт 2.78:1; мягкий
+              primary-foreground читается во всех темах и остаётся акцентом. */}
           <span
             className={cn(
               'text-11px ml-2 hidden rounded-full px-2 py-1 font-semibold sm:inline-flex',
@@ -318,7 +320,7 @@ export function SceneEditor({
                 ? 'bg-muted text-muted-foreground'
                 : saveController.dirty
                   ? 'bg-secondary text-secondary-foreground'
-                  : 'bg-primary/10 text-primary',
+                  : 'bg-primary/10 text-primary-soft-foreground',
             )}
             data-testid="scene-save-state"
           >
@@ -479,20 +481,14 @@ export function SceneEditor({
             ) : null}
           </main>
 
-          {isTabletScreen && panelOpen ? (
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={t('common.close')}
-              className="absolute inset-0 top-14 z-10 rounded-none bg-black/30 hover:bg-black/30"
-              onClick={() => setPanelOpen(false)}
-            />
-          ) : null}
+          {/* На планшете панель свойств — вторая колонка, а не оверлей поверх
+              канваса: в потоке main сам резервирует 340 px, тулбар с
+              Knife/Label/Token и зумом остаётся целиком доступен, а
+              затемняющий скрим не нужен. */}
           <aside
             className={cn(
-              'border-border bg-background flex w-[360px] flex-none flex-col border-l',
-              isTabletScreen &&
-                'fixed top-14 right-0 bottom-0 z-20 w-[340px] shadow-2xl',
+              'border-border bg-background flex flex-none flex-col border-l',
+              isTabletScreen ? 'w-[340px]' : 'w-[360px]',
               isTabletScreen && !panelOpen && 'hidden',
             )}
             id="scene-properties-panel"

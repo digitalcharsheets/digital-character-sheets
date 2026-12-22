@@ -108,11 +108,14 @@ export function ConnectView({ siteName, urls, loopbackUrl }: ConnectViewProps) {
           />
         </div>
 
+        {/* Ссылка остаётся акцентной, но `text-primary` на `--card` в тёмной
+            теме даёт 2.78:1; мягкий primary-foreground читается во всех трёх
+            темах. */}
         <div className="text-center">
           <a
             data-testid="connect-url"
             href={primary.url}
-            className="text-primary inline-block min-h-8 max-w-full text-sm font-medium break-all underline underline-offset-2"
+            className="text-primary-soft-foreground inline-block min-h-8 max-w-full text-sm font-medium break-all underline underline-offset-2"
           >
             {primary.url}
           </a>
@@ -129,7 +132,7 @@ export function ConnectView({ siteName, urls, loopbackUrl }: ConnectViewProps) {
                   <a
                     data-testid="connect-url-extra"
                     href={item.url}
-                    className="text-primary inline-block min-h-8 max-w-full text-sm break-all underline underline-offset-2"
+                    className="text-primary-soft-foreground inline-block min-h-8 max-w-full text-sm break-all underline underline-offset-2"
                   >
                     {item.url}
                   </a>
@@ -170,7 +173,7 @@ export function ConnectView({ siteName, urls, loopbackUrl }: ConnectViewProps) {
         <a
           data-testid="connect-loopback"
           href={loopbackUrl}
-          className="text-primary inline-block min-h-8 max-w-full text-sm font-medium break-all underline underline-offset-2"
+          className="text-primary-soft-foreground inline-block min-h-8 max-w-full text-sm font-medium break-all underline underline-offset-2"
         >
           {loopbackUrl}
         </a>

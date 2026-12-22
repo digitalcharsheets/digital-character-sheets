@@ -7,6 +7,7 @@ import {
 import { blockingViolations } from './axe';
 import {
   expectDisplayLibrary,
+  expectPanelOpenToolbarUsable,
   openSceneEditorTab,
   openScenesTab,
   openScratchScenesTab,
@@ -759,6 +760,9 @@ test.describe('редактор сцен', () => {
         await expect
           .poll(async () => (await panel.boundingBox())?.width)
           .toBe(expected);
+        // Панель в потоке на всех ширинах: тулбар с Knife/Label/Token и зумом
+        // не уходит под неё (включая 1024 и 768).
+        await expectPanelOpenToolbarUsable(page);
 
         for (const [tab, id] of [
           ['Properties', 'properties'],
@@ -877,6 +881,11 @@ test.describe('редактор сцен', () => {
         await page.getByTestId('scene-gallery-edit').first().click();
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
         await expect(page.getByTestId('scene-canvas')).toBeVisible();
+        // Бейдж «Saved» в тёмной теме — мягкий primary-foreground, а не
+        // text-primary (2.78:1 на карточке).
+        await expect(page.getByTestId('scene-save-state')).toHaveClass(
+          /text-primary-soft-foreground/,
+        );
         await screenshotPage(page, snapshot, {
           maskAvatar: false,
           maxDiffPixelRatio: 0.02,
