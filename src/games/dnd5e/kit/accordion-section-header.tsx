@@ -21,7 +21,9 @@ export function AccordionSectionHeader({
 }) {
   return (
     <CardHeader className="bg-muted/5 flex flex-row items-center justify-between px-4 pt-2 pb-2">
-      <AccordionTrigger className="flex flex-1 items-center justify-between py-0 hover:no-underline">
+      {/* Телефону нужна зона нажатия 40 px: сам заголовок 10 px, поэтому
+          высоту задаёт триггер, а не только padding карточки. */}
+      <AccordionTrigger className="flex flex-1 items-center justify-between py-0 hover:no-underline max-md:min-h-10">
         <MicroTitle>{title}</MicroTitle>
       </AccordionTrigger>
       {children}

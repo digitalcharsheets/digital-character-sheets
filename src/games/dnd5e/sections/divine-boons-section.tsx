@@ -132,6 +132,7 @@ export function DndDivineBoonsSection({
                   data-testid="add-boon-button"
                   size="sm"
                   variant="outline"
+                  className="max-md:h-10"
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsBoonsDialogOpen(true);
@@ -170,7 +171,7 @@ export function DndDivineBoonsSection({
                         >
                           <AccordionItem value={`boon-${i}`} className="px-3">
                             <div className="flex items-center justify-between">
-                              <AccordionTrigger className="flex-1 py-2 text-left hover:no-underline">
+                              <AccordionTrigger className="flex-1 py-2 text-left hover:no-underline max-md:min-h-10">
                                 <span className="text-sm font-semibold">
                                   {boonName}
                                 </span>
@@ -178,7 +179,7 @@ export function DndDivineBoonsSection({
                               {editMode && !readOnly && (
                                 <Button
                                   variant="ghost"
-                                  size="icon-xs"
+                                  size="icon-xs-touch"
                                   className="text-destructive-soft-foreground hover:text-destructive-soft-foreground ml-2 shrink-0"
                                   aria-label={t('common.delete')}
                                   onClick={(e) => {

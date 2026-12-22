@@ -6,7 +6,6 @@ import { Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -16,6 +15,7 @@ import {
 } from '@/games/plugin-host';
 
 import { savingThrowValue, skillValue } from '../derive';
+import { SheetCheckbox } from '../kit';
 import type { ProgressionData } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import type { DnDAlly, DnDCompanion, DnDSavingThrow, DnDSkill } from '../types';
@@ -561,13 +561,13 @@ export function CompanionSheet({
                 <Input
                   value={companion.type}
                   onChange={(e) => patchOwn({ type: e.target.value })}
-                  className="h-8 flex-1 text-sm"
+                  className="h-8 flex-1 text-sm max-md:h-10"
                   placeholder={t('dnd.companionTypePlaceholder')}
                 />
                 <Input
                   value={companion.size}
                   onChange={(e) => patchOwn({ size: e.target.value })}
-                  className="h-8 flex-1 text-sm"
+                  className="h-8 flex-1 text-sm max-md:h-10"
                   placeholder={t('dnd.companionSizePlaceholder')}
                 />
               </div>
@@ -592,7 +592,7 @@ export function CompanionSheet({
             <Button
               variant="ghost"
               size="icon-md"
-              className="text-destructive-soft-foreground hover:bg-destructive/10"
+              className="text-destructive-soft-foreground hover:bg-destructive/10 max-md:h-10 max-md:w-10"
               aria-label={t('common.delete')}
               onClick={onDelete}
             >
@@ -611,7 +611,7 @@ export function CompanionSheet({
             Object.keys(SECTION_LABELS) as Array<keyof typeof SECTION_LABELS>
           ).map((key) => (
             <div key={key} className="flex items-center gap-2">
-              <Checkbox
+              <SheetCheckbox
                 id={`show-${companion.id}-${key}`}
                 checked={show[key as keyof typeof show]}
                 onCheckedChange={() =>

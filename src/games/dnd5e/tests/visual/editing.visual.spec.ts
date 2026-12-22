@@ -19,6 +19,7 @@ import {
   signInViaUI,
   startEditing,
 } from '../../../../../tests/visual/helpers';
+import { expectTouchTargets } from './touch-targets';
 
 /**
  * Режим редактирования D&D 5e: проверяем не только то, что кнопка Edit
@@ -78,9 +79,9 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       // Имя персонажа редактируется в той же карточке (регрессия: поля не было).
       await expectInputValue(info, 'Seraphina Vael');
       // UI-49: раса из списка `DND_RACES` выбрана в правке, а не пустая.
-      await expect(
-        info.getByRole('combobox', { name: 'Race' }),
-      ).toContainText('Elf');
+      await expect(info.getByRole('combobox', { name: 'Race' })).toContainText(
+        'Elf',
+      );
       await screenshotElement(info, 'sheet-dnd-edit-info-en.png');
 
       // Характеристики: 6 числовых полей с примерными значениями.
@@ -246,6 +247,44 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       await expect(inventory.locator('input[type="number"]')).toHaveCount(5);
       await expectInputValue(inventory, 'Spellbook');
       await screenshotPage(page, 'sheet-dnd-mobile-edit-inventory-en.png');
+    },
+  );
+
+  test(
+    'mobile: тач-цели листа ≥40×40 (просмотр и правка, все секции)',
+    { tag: '@mobile' },
+    async ({ page, context }) => {
+      await openFreshDndSheet(page, context, 'dnd-touch');
+      const sheet = page.locator('.dnd-sheet').first();
+      const sections = [
+        ['Ability Scores', 'stats-section'],
+        ['Combat Stats', 'combat-section'],
+        ['Inventory & Attunement', 'inventory-section'],
+        ['Spells', 'spells-section'],
+        ['Companions', 'companions-section'],
+      ] as const;
+
+      await expectViewMode(page);
+      await expectTouchTargets(sheet, 'просмотр — «Информация»');
+      for (const [label, sectionId] of sections) {
+        await openMobileSection(page, label, sectionId);
+        await expectTouchTargets(sheet, `просмотр — «${label}»`);
+      }
+
+      await startEditing(page);
+      await openMobileSection(page, 'Info', 'info-section');
+      await expectTouchTargets(sheet, 'правка — «Информация»');
+      for (const [label, sectionId] of sections) {
+        await openMobileSection(page, label, sectionId);
+        await expectTouchTargets(sheet, `правка — «${label}»`);
+      }
+
+      // Ветка мультикласса рендерится только после включения тумблера:
+      // её селект, поле уровня и удаление ветки тоже обязаны быть 40×40.
+      await openMobileSection(page, 'Info', 'info-section');
+      await sheet.getByRole('checkbox', { name: 'Multiclass' }).click();
+      await sheet.getByRole('button', { name: 'Add Class' }).click();
+      await expectTouchTargets(sheet, 'правка — мультикласс');
     },
   );
 });

@@ -112,7 +112,7 @@ const StatBox = ({
             value={value === 0 ? '' : value}
             onChange={onChange}
             className={cn(
-              'h-7 w-24 text-center text-base font-bold',
+              'h-7 w-24 text-center text-base font-bold max-md:h-10',
               isCompactView && 'h-6 w-16 text-sm',
             )}
           />
@@ -305,7 +305,7 @@ export function DndStatsSection({
                       n[i] = e.target.value;
                       setOtherProficienciesAndLanguages(n);
                     }}
-                    className="text-10px mr-2 h-6 flex-1"
+                    className="text-10px mr-2 h-6 flex-1 max-md:h-10"
                   />
                 ) : (
                   <span className="font-medium break-words">&bull; {it}</span>
@@ -335,11 +335,12 @@ export function DndStatsSection({
                     placeholder={t('dnd.newItemPlaceholder')}
                     value={newProfItem}
                     onChange={(e) => setNewProfItem(e.target.value)}
-                    className="text-10px h-7"
+                    className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
                   />
                 )}
                 <Button
-                  size="icon-sm"
+                  size="icon-sm-touch"
+                  className="shrink-0"
                   aria-label={t('common.add')}
                   title={t('common.add')}
                   onClick={handleOtherProfAdd}

@@ -168,7 +168,7 @@ const NarrativeListCard = ({
                   n[i] = e.target.value;
                   onItemsChange(n);
                 }}
-                className="text-10px mr-2 h-6 flex-1"
+                className="text-10px mr-2 h-6 flex-1 max-md:h-10"
               />
             ) : (
               <span className="font-medium break-words">&bull; {it}</span>
@@ -194,11 +194,12 @@ const NarrativeListCard = ({
                 placeholder={t('dnd.newItemPlaceholder')}
                 value={newItem}
                 onChange={(e) => onNewItemChange(e.target.value)}
-                className="text-10px h-7"
+                className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
               />
             )}
             <Button
-              size="icon-sm"
+              size="icon-sm-touch"
+              className="shrink-0"
               aria-label={t('common.add')}
               title={t('common.add')}
               onClick={handleAdd}
@@ -386,7 +387,7 @@ export function DndNarrativeSection({
                     symbol: e.target.value,
                   }))
                 }
-                className="h-7 text-xs"
+                className="h-7 text-xs max-md:h-10"
                 placeholder={t('dnd.symbol')}
               />
             ) : (
@@ -416,7 +417,7 @@ export function DndNarrativeSection({
                           ),
                         }))
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 text-xs max-md:h-10"
                       placeholder={t('common.name')}
                     />
                     <Input
@@ -432,13 +433,13 @@ export function DndNarrativeSection({
                           ),
                         }))
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 text-xs max-md:h-10"
                       placeholder={t('common.notes')}
                     />
                     {!readOnly && (
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon-sm-touch"
                         aria-label={`${t('common.delete')}: ${ally.name || index + 1}`}
                         className="text-destructive-soft-foreground"
                         onClick={() =>

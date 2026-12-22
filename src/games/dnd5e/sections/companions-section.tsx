@@ -140,6 +140,7 @@ export function DndCompanionsSection({
             <Button
               size="sm"
               variant="outline"
+              className="max-md:h-10"
               title={t('dnd.newCompanion')}
               onClick={handleAddCompanion}
             >
@@ -170,6 +171,7 @@ export function DndCompanionsSection({
             <Button
               size="sm"
               variant="outline"
+              className="max-md:h-10"
               title={t('dnd.newCompanion')}
               onClick={handleAddCompanion}
             >

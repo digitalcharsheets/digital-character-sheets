@@ -184,7 +184,7 @@ const DetailField = ({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-7 p-1 text-xs"
+        className="h-7 p-1 text-xs max-md:h-10"
       />
     ) : (
       <span className="truncate text-sm font-semibold">{value || '-'}</span>
@@ -221,10 +221,7 @@ const DetailSelectField = ({
       <MicroTitle className="tracking-normal">{label}</MicroTitle>
       {editing ? (
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger
-            aria-label={label}
-            className="h-7 text-xs max-md:h-10"
-          >
+          <SelectTrigger aria-label={label} className="h-7 text-xs max-md:h-10">
             <SelectValue placeholder="-" />
           </SelectTrigger>
           <SelectContent className="max-h-[300px]">
@@ -441,7 +438,7 @@ export function DndCharacterInfoSection({
                   <Accordion type="multiple" className="w-full">
                     {shareAccess?.backstory !== false && (
                       <AccordionItem value="backstory" className="border-b-0">
-                        <AccordionTrigger className="py-2 font-semibold hover:no-underline">
+                        <AccordionTrigger className="py-2 font-semibold hover:no-underline max-md:min-h-10">
                           {t('common.backstory')}
                         </AccordionTrigger>
                         <AccordionContent className="pt-2">
@@ -468,7 +465,7 @@ export function DndCharacterInfoSection({
                     )}
                     {shareAccess?.notes !== false && (
                       <AccordionItem value="notes" className="border-b-0">
-                        <AccordionTrigger className="py-2 font-semibold hover:no-underline">
+                        <AccordionTrigger className="py-2 font-semibold hover:no-underline max-md:min-h-10">
                           {t('common.notes')}
                         </AccordionTrigger>
                         <AccordionContent className="pt-2">

@@ -6,7 +6,6 @@ import { Info, Minus, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -34,7 +33,7 @@ import { cn } from '@/lib/utils';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
-import { MicroButton, MicroTitle } from '../kit';
+import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
 import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
@@ -870,7 +869,7 @@ export function DndCombatSection({
                     armorClass: clampInt(e.target.value, 0, 100, 0),
                   })
                 }
-                className="h-9 w-full text-center"
+                className="h-9 w-full text-center max-md:h-10"
               />
             ) : (
               <div className="text-sm font-bold">{combatStats.armorClass}</div>
@@ -895,7 +894,7 @@ export function DndCombatSection({
                     initiative: clampInt(e.target.value, -100, 100, 0),
                   })
                 }
-                className="h-9 w-full text-center"
+                className="h-9 w-full text-center max-md:h-10"
               />
             ) : (
               <div className="text-sm font-bold">
@@ -917,7 +916,7 @@ export function DndCombatSection({
                   aria-label={t('dnd.speed')}
                   value={combatStats.speed}
                   onChange={(e) => updateCombatStats({ speed: e.target.value })}
-                  className="h-9 w-full text-center"
+                  className="h-9 w-full text-center max-md:h-10"
                 />
               ) : (
                 <Input
@@ -929,7 +928,7 @@ export function DndCombatSection({
                       speed: clampInt(e.target.value, 0, 1000, 0),
                     })
                   }
-                  className="h-9 w-full text-center"
+                  className="h-9 w-full text-center max-md:h-10"
                 />
               )
             ) : (
@@ -1004,7 +1003,7 @@ export function DndCombatSection({
                         },
                       })
                     }
-                    className="h-8 text-center"
+                    className="h-8 text-center max-md:h-10"
                   />
                 ) : (
                   <div className="text-base font-bold">
@@ -1038,7 +1037,7 @@ export function DndCombatSection({
                         },
                       })
                     }
-                    className="h-8 text-center"
+                    className="h-8 text-center max-md:h-10"
                   />
                 ) : (
                   <div className="text-primary text-base font-bold">
@@ -1071,7 +1070,7 @@ export function DndCombatSection({
                         ),
                       })
                     }
-                    className="h-8 text-center"
+                    className="h-8 text-center max-md:h-10"
                   />
                 ) : (
                   <div className="text-base font-bold">
@@ -1091,12 +1090,13 @@ export function DndCombatSection({
                       const val = e.target.value.replace(/[^0-9]/g, '');
                       setHpDelta(val);
                     }}
-                    className="h-8 text-center"
+                    className="h-8 text-center max-md:h-10"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       size="sm"
                       variant="outline"
+                      className="max-md:h-10"
                       onClick={() => handleHpMath('sub')}
                     >
                       {t('common.damage')}
@@ -1104,6 +1104,7 @@ export function DndCombatSection({
                     <Button
                       size="sm"
                       variant="outline"
+                      className="max-md:h-10"
                       onClick={() => handleHpMath('rec')}
                     >
                       {t('dnd.heal')}
@@ -1140,7 +1141,7 @@ export function DndCombatSection({
             <Button
               variant="ghost"
               size="sm"
-              className="text-10px h-6"
+              className="text-10px h-6 max-md:h-10"
               onClick={resetDeathSaves}
             >
               {t('dnd.reset')}
@@ -1148,7 +1149,7 @@ export function DndCombatSection({
           )}
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-2">
               <MicroTitle className="text-success tracking-normal">
                 {t('dnd.successes')}
@@ -1156,7 +1157,7 @@ export function DndCombatSection({
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.successes')} −`}
                     onClick={() =>
@@ -1184,7 +1185,7 @@ export function DndCombatSection({
                 </div>
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.successes')} +`}
                     onClick={() =>
@@ -1206,7 +1207,7 @@ export function DndCombatSection({
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.failures')} −`}
                     onClick={() =>
@@ -1234,7 +1235,7 @@ export function DndCombatSection({
                 </div>
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.failures')} +`}
                     onClick={() =>
@@ -1258,7 +1259,7 @@ export function DndCombatSection({
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
                     onClick={() => handleExhaustionChange(-1)}
@@ -1283,7 +1284,7 @@ export function DndCombatSection({
                 </span>
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
                     onClick={() => handleExhaustionChange(1)}
@@ -1335,7 +1336,7 @@ export function DndCombatSection({
             <Button
               variant="ghost"
               size="sm"
-              className="text-10px h-6"
+              className="text-10px h-6 max-md:h-10"
               onClick={handleLongRest}
               disabled={
                 (!editMode && !onLongRest) || combatStats.hitPoints.current < 1
@@ -1359,7 +1360,7 @@ export function DndCombatSection({
             return (
               <div
                 key={entry.className}
-                className="bg-muted/10 flex items-center justify-between rounded border p-2"
+                className="bg-muted/10 flex flex-wrap items-center justify-between gap-y-2 rounded border p-2"
               >
                 <div className="flex flex-col">
                   <span className="text-xs font-bold">{entry.className}</span>
@@ -1377,7 +1378,7 @@ export function DndCombatSection({
                         onValueChange={(v) => onManualHitDiceChange(v)}
                       >
                         <SelectTrigger
-                          className="h-8 w-20 text-xs font-bold"
+                          className="h-8 w-20 text-xs font-bold max-md:h-10"
                           aria-label={t('dnd.hitDice')}
                         >
                           <SelectValue />
@@ -1398,7 +1399,7 @@ export function DndCombatSection({
 
                   {!readOnly && (
                     <Button
-                      size="icon-xs"
+                      size="icon-xs-touch"
                       variant="outline"
                       aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.decrease')}`}
                       onClick={() => handleHitDiceUse(entry.className, 1)}
@@ -1412,7 +1413,7 @@ export function DndCombatSection({
                   </span>
                   {!readOnly && (
                     <Button
-                      size="icon-xs"
+                      size="icon-xs-touch"
                       variant="outline"
                       aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.increase')}`}
                       onClick={() => handleHitDiceUse(entry.className, -1)}
@@ -1442,16 +1443,24 @@ export function DndCombatSection({
           {spellcastingEntries.map((entry) => (
             <div
               key={entry.id}
-              className="border-muted/20 bg-muted/10 grid grid-cols-12 items-center gap-2 rounded border p-2"
+              // На телефоне 12-колоночная строка сжимала поля до ~36 px:
+              // перестраиваем её в две колонки, а полные ячейки — на всю
+              // ширину. Десктопная сетка не меняется.
+              className="border-muted/20 bg-muted/10 grid grid-cols-12 items-center gap-2 rounded border p-2 max-md:grid-cols-2"
             >
-              <div className="col-span-4 w-full">
-                <div className="mb-1 flex items-center gap-1">
+              <div
+                className={cn(
+                  'col-span-4 w-full max-md:relative max-md:col-span-2',
+                  !hideNotes && 'max-md:pr-10',
+                )}
+              >
+                <div className="mb-1 flex min-h-5 items-center gap-1 max-md:min-h-10">
                   {!hideNotes && (
                     <Popover>
                       <PopoverTrigger asChild>
                         <MicroButton
                           variant={entry.notes ? 'secondary' : 'ghost'}
-                          className="shrink-0"
+                          className="shrink-0 max-md:absolute max-md:top-0 max-md:right-0"
                           title={t('common.notes')}
                         >
                           <Info className="h-3 w-3" />
@@ -1491,7 +1500,7 @@ export function DndCombatSection({
                     }
                   >
                     <SelectTrigger
-                      className="h-8 text-xs"
+                      className="h-8 text-xs max-md:h-10"
                       aria-label={t('dnd.ability')}
                     >
                       <SelectValue />
@@ -1562,10 +1571,10 @@ export function DndCombatSection({
                   </span>
                 )}
               </div>
-              <div className="col-span-2 w-full">
+              <div className="col-span-2 w-full max-md:col-span-1">
                 <Label
                   title={t('dnd.spellcastingClass')}
-                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                  className="text-muted-foreground text-9px mb-1 flex min-h-5 items-center uppercase max-md:min-h-10"
                 >
                   {t('dnd.spellcastingClassShort')}
                 </Label>
@@ -1581,7 +1590,7 @@ export function DndCombatSection({
                     }
                   >
                     <SelectTrigger
-                      className="h-8 text-xs"
+                      className="h-8 text-xs max-md:h-10"
                       aria-label={t('dnd.spellcastingClass')}
                     >
                       <SelectValue />
@@ -1601,10 +1610,10 @@ export function DndCombatSection({
                   </span>
                 )}
               </div>
-              <div className="col-span-3 w-full">
+              <div className="col-span-3 w-full max-md:col-span-1">
                 <Label
                   title={t('dnd.atkBonus')}
-                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                  className="text-muted-foreground text-9px mb-1 flex min-h-5 items-center uppercase max-md:min-h-10"
                 >
                   {t('dnd.atkBonusShort')}
                 </Label>
@@ -1619,7 +1628,7 @@ export function DndCombatSection({
                         e.target.value,
                       )
                     }
-                    className="h-8 text-center text-xs"
+                    className="h-8 text-center text-xs max-md:h-10"
                   />
                 ) : (
                   <span className="text-xs font-bold">
@@ -1627,10 +1636,10 @@ export function DndCombatSection({
                   </span>
                 )}
               </div>
-              <div className="col-span-2 w-full">
+              <div className="col-span-2 w-full max-md:col-span-1">
                 <Label
                   title={t('dnd.spellSaveDC')}
-                  className="text-muted-foreground text-9px mb-1 block uppercase"
+                  className="text-muted-foreground text-9px mb-1 flex min-h-5 items-center uppercase max-md:min-h-10"
                 >
                   {t('dnd.spellSaveDCShort')}
                 </Label>
@@ -1646,7 +1655,7 @@ export function DndCombatSection({
                         clampInt(e.target.value, 0, 100, 0),
                       )
                     }
-                    className="h-8 text-center text-xs"
+                    className="h-8 text-center text-xs max-md:h-10"
                   />
                 ) : (
                   <span className="text-xs font-bold">
@@ -1690,9 +1699,9 @@ export function DndCombatSection({
             {attacks.map((atk) => (
               <div
                 key={atk.id}
-                className="border-muted/20 bg-muted/10 mb-2 grid grid-cols-12 items-center gap-2 rounded border p-2"
+                className="border-muted/20 bg-muted/10 mb-2 grid grid-cols-12 items-center gap-2 rounded border p-2 max-md:grid-cols-2"
               >
-                <div className="col-span-2 w-full">
+                <div className="col-span-2 w-full max-md:col-span-2">
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('common.name')}
                   </Label>
@@ -1703,13 +1712,13 @@ export function DndCombatSection({
                         handleAttackFieldChange(atk.id, 'name', e.target.value)
                       }
                       placeholder={t('dnd.newAttack')}
-                      className="h-8 text-xs"
+                      className="h-8 text-xs max-md:h-10"
                     />
                   ) : (
                     <span className="text-xs font-bold">{atk.name}</span>
                   )}
                 </div>
-                <div className="col-span-2 w-full">
+                <div className="col-span-2 w-full max-md:col-span-2">
                   <Label
                     title={t('dnd.ability')}
                     className="text-muted-foreground text-9px mb-1 block uppercase"
@@ -1724,7 +1733,7 @@ export function DndCombatSection({
                       }
                     >
                       <SelectTrigger
-                        className="h-8 text-xs"
+                        className="h-8 text-xs max-md:h-10"
                         aria-label={t('dnd.ability')}
                       >
                         <SelectValue />
@@ -1768,7 +1777,7 @@ export function DndCombatSection({
                   </Label>
                   <div className="flex justify-center">
                     {editMode ? (
-                      <Checkbox
+                      <SheetCheckbox
                         aria-label={t('dnd.proficiency')}
                         checked={atk.useProficiencyBonus}
                         onCheckedChange={(v) =>
@@ -1787,7 +1796,7 @@ export function DndCombatSection({
                     )}
                   </div>
                 </div>
-                <div className="col-span-2 w-full">
+                <div className="col-span-2 w-full max-md:col-span-1">
                   <Label
                     title={t('dnd.atkBonus')}
                     className="text-muted-foreground text-9px mb-1 block uppercase"
@@ -1842,7 +1851,7 @@ export function DndCombatSection({
                           return next;
                         });
                       }}
-                      className="h-8 text-center text-xs"
+                      className="h-8 text-center text-xs max-md:h-10"
                       placeholder="+0"
                     />
                   ) : (
@@ -1855,7 +1864,7 @@ export function DndCombatSection({
                     </span>
                   )}
                 </div>
-                <div className="col-span-2 w-full">
+                <div className="col-span-2 w-full max-md:col-span-2">
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.dice')}
                   </Label>
@@ -1867,7 +1876,7 @@ export function DndCombatSection({
                       }
                     >
                       <SelectTrigger
-                        className="h-8 text-xs"
+                        className="h-8 text-xs max-md:h-10"
                         aria-label={t('dnd.dice')}
                       >
                         <SelectValue />
@@ -1902,7 +1911,7 @@ export function DndCombatSection({
                     <span className="text-xs font-bold">{atk.damageDice}</span>
                   )}
                 </div>
-                <div className="col-span-2 w-full">
+                <div className="col-span-2 w-full max-md:col-span-1">
                   <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                     {t('dnd.modifier')}
                   </Label>
@@ -1916,7 +1925,7 @@ export function DndCombatSection({
                           e.target.value,
                         )
                       }
-                      className="h-8 text-center text-xs"
+                      className="h-8 text-center text-xs max-md:h-10"
                       placeholder="+0"
                     />
                   ) : (
@@ -1944,7 +1953,7 @@ export function DndCombatSection({
                     </Button>
                   )}
                 </div>
-                <div className="col-span-12 grid grid-cols-12 items-center gap-2 border-t pt-2">
+                <div className="col-span-12 grid grid-cols-12 items-center gap-2 border-t pt-2 max-md:col-span-2">
                   <div className="col-span-4 w-full">
                     <Label className="text-muted-foreground text-9px mb-1 block uppercase">
                       {t('dnd.damageType')}
@@ -1963,7 +1972,7 @@ export function DndCombatSection({
                         }
                       >
                         <SelectTrigger
-                          className="h-8 text-xs"
+                          className="h-8 text-xs max-md:h-10"
                           aria-label={t('dnd.damageType')}
                         >
                           <SelectValue />
@@ -2017,7 +2026,7 @@ export function DndCombatSection({
           {combatResources.map((res) => (
             <div
               key={res.id}
-              className="border-muted/20 bg-muted/10 flex items-center justify-between rounded border p-2"
+              className="border-muted/20 bg-muted/10 flex flex-wrap items-center justify-between gap-y-2 rounded border p-2"
             >
               {editMode ? (
                 <div className="mr-2 flex flex-1 flex-col gap-1">
@@ -2030,7 +2039,7 @@ export function DndCombatSection({
                         e.target.value,
                       )
                     }
-                    className="h-7 text-xs"
+                    className="h-7 text-xs max-md:h-10"
                     placeholder={t('common.resourceName')}
                   />
                   <div className="flex items-center gap-1">
@@ -2044,7 +2053,7 @@ export function DndCombatSection({
                       onChange={(e) =>
                         handleResourceFieldChange(res.id, 'max', e.target.value)
                       }
-                      className="text-10px h-7 w-16 text-center"
+                      className="text-10px h-7 w-16 text-center max-md:h-10"
                       min={0}
                     />
                     {!hideNotes && (
@@ -2052,7 +2061,7 @@ export function DndCombatSection({
                         <PopoverTrigger asChild>
                           <Button
                             variant={res.notes ? 'secondary' : 'ghost'}
-                            size="icon-xs"
+                            size="icon-xs-touch"
                             className="shrink-0"
                             aria-label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
                           >
@@ -2117,7 +2126,7 @@ export function DndCombatSection({
               <div className="flex items-center gap-2">
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
                     onClick={() => handleResourceCurrentChange(res.id, -1)}
@@ -2131,7 +2140,7 @@ export function DndCombatSection({
                 </span>
                 {!readOnly && (
                   <Button
-                    size="icon-xs"
+                    size="icon-xs-touch"
                     variant="outline"
                     aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
                     onClick={() => handleResourceCurrentChange(res.id, 1)}
@@ -2162,7 +2171,7 @@ export function DndCombatSection({
                     placeholder={t('common.resourceName')}
                     value={newResourceDesc}
                     onChange={(e) => setNewResourceDesc(e.target.value)}
-                    className="h-8 flex-1 text-xs"
+                    className="h-8 flex-1 text-xs max-md:h-10"
                   />
                   <Input
                     type="number"
@@ -2171,13 +2180,14 @@ export function DndCombatSection({
                     onChange={(e) =>
                       setNewResourceMax(parseInt(e.target.value) || 1)
                     }
-                    className="h-8 w-16 text-center text-xs"
+                    className="h-8 w-16 text-center text-xs max-md:h-10"
                     min={1}
                   />
                 </>
               )}
               <Button
                 size="icon-md"
+                className="max-md:h-10 max-md:w-10"
                 aria-label={t('common.add')}
                 title={t('common.add')}
                 onClick={addResource}

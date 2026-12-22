@@ -6,7 +6,6 @@ import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -23,7 +22,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { MicroButton, MicroTitle } from '../kit';
+import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
 import type { AttunementItem } from '../types';
 
 interface AttunementSectionProps {
@@ -155,7 +154,7 @@ export function DndAttunementSection({
             className="group bg-muted/10 text-10px flex items-center justify-between rounded p-1.5"
           >
             <div className="flex flex-1 items-center gap-2">
-              <Checkbox
+              <SheetCheckbox
                 aria-label={t('dnd.attuned')}
                 checked={it.attuned}
                 disabled={readOnly}
@@ -174,7 +173,7 @@ export function DndAttunementSection({
                       ),
                     )
                   }
-                  className="text-10px h-6 flex-1"
+                  className="text-10px h-6 flex-1 max-md:h-10"
                 />
               ) : (
                 <span
@@ -258,11 +257,12 @@ export function DndAttunementSection({
                 placeholder={t('dnd.newItemPlaceholder')}
                 value={newAttunementItem}
                 onChange={(e) => setNewAttunementItem(e.target.value)}
-                className="text-10px h-7"
+                className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
               />
             )}
             <Button
-              size="icon-sm"
+              size="icon-sm-touch"
+              className="shrink-0"
               aria-label={t('common.add')}
               title={t('common.add')}
               onClick={handleAddItem}

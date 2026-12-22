@@ -6,7 +6,6 @@ import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -24,7 +23,7 @@ import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
-import { MicroButton, MicroTitle } from '../kit';
+import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
 import type { InventoryItem } from '../types';
 
 type Currency = {
@@ -168,7 +167,7 @@ export function DndInventorySection({
         {compact ? (
           <Button
             variant={it.notes ? 'secondary' : 'ghost'}
-            size="icon-xs"
+            size="icon-xs-touch"
             className="shrink-0"
             title={t('common.notes')}
           >
@@ -225,7 +224,7 @@ export function DndInventorySection({
                         [c]: clampInt(e.target.value, 0, FIELD_LIMITS.money, 0),
                       })
                     }
-                    className="text-10px h-6 p-0 text-center"
+                    className="text-10px h-6 p-0 text-center max-md:h-10"
                   />
                 ) : (
                   <div className="text-sm font-bold">
@@ -250,7 +249,7 @@ export function DndInventorySection({
               >
                 {editMode ? (
                   <div className="flex flex-1 items-center gap-2">
-                    <Checkbox
+                    <SheetCheckbox
                       aria-label={t('dnd.itemStatusLost')}
                       checked={it.status === 'lost'}
                       onCheckedChange={(v) =>
@@ -273,7 +272,7 @@ export function DndInventorySection({
                           ),
                         )
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 text-xs max-md:h-10"
                     />
 
                     {!hideNotes && renderNotesPopover(it, true)}
@@ -281,7 +280,7 @@ export function DndInventorySection({
                     {!readOnly && (
                       <Button
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-xs-touch"
                         className="text-destructive-soft-foreground"
                         aria-label={`${t('common.delete')}: ${it.name || t('dnd.item')}`}
                         onClick={() =>
@@ -315,11 +314,12 @@ export function DndInventorySection({
                   placeholder={t('dnd.newItemPlaceholder')}
                   value={newEquipmentItem}
                   onChange={(e) => setNewEquipmentItem(e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-8 min-w-0 flex-1 text-xs max-md:h-10"
                 />
               )}
               <Button
                 size="icon-md"
+                className="shrink-0 max-md:h-10 max-md:w-10"
                 aria-label={t('common.add')}
                 title={t('common.add')}
                 onClick={handleAddItem}

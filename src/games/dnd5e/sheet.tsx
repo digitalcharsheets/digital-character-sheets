@@ -580,7 +580,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                             [key]: parseInt(e.target.value) || 1,
                           })
                         }
-                        className="mt-1 h-6 w-12 p-0 text-center text-xs"
+                        className="mt-1 h-6 w-12 p-0 text-center text-xs max-md:h-10"
                       />
                     ) : (
                       <>
@@ -727,7 +727,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                           n[i] = e.target.value;
                           setOtherProf(n);
                         }}
-                        className="text-10px mr-2 h-6 flex-1"
+                        className="text-10px mr-2 h-6 flex-1 max-md:h-10"
                       />
                     ) : (
                       <span className="font-medium break-words">
@@ -759,11 +759,12 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                         placeholder={t('dnd.newItemPlaceholder')}
                         value={newProfItem}
                         onChange={(e) => setNewProfItem(e.target.value)}
-                        className="text-10px h-7"
+                        className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
                       />
                     )}
                     <Button
-                      size="icon-sm"
+                      size="icon-sm-touch"
+                      className="shrink-0"
                       aria-label={t('common.add')}
                       title={t('common.add')}
                       onClick={handlePhoneAddProf}

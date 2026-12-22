@@ -9,6 +9,7 @@ import {
   screenshotPage,
   sheetPath,
 } from '../../../../../tests/visual/helpers';
+import { expectTouchTargets } from './touch-targets';
 
 /**
  * Диалоги листа D&D 5e — собственные эталоны игры.
@@ -96,8 +97,18 @@ test.describe(
         const dialogBox = await dialog.boundingBox();
         expect(viewport, 'вьюпорт мобильного проекта').not.toBeNull();
         expect(dialogBox, 'у диалога есть геометрия').not.toBeNull();
+        // Футер закреплён: кнопки ищем именно в нём (у крестика диалога тоже
+        // доступное имя «Close»).
+        const footer = dialog.getByTestId('house-rules-footer');
+        await expect(footer).toBeVisible();
+        const footerBox = await footer.boundingBox();
+        expect(footerBox, 'у футера есть геометрия').not.toBeNull();
+        expect(
+          footerBox!.y + footerBox!.height,
+          'футер целиком внутри диалога',
+        ).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 0.5);
         for (const name of ['Close', 'Save Changes'] as const) {
-          const button = dialog.getByRole('button', { name, exact: true });
+          const button = footer.getByRole('button', { name, exact: true });
           await expect(button, `кнопка «${name}» видна`).toBeVisible();
           const box = await button.boundingBox();
           expect(box, `у «${name}» есть геометрия`).not.toBeNull();
@@ -115,6 +126,47 @@ test.describe(
         }
 
         await screenshotPage(page, 'dialog-dnd-mobile-house-rules-en.png');
+
+        // Тач-цели диалога на телефоне: вкладки, чекбоксы, удаление правила,
+        // поля и кнопки футера — не меньше 40×40 (UI-43).
+        await expectTouchTargets(dialog, 'House Rules — Custom Rules');
+        await dialog.getByRole('tab', { name: 'Official Rules' }).click();
+        await expectTouchTargets(dialog, 'House Rules — Official Rules');
+      },
+    );
+
+    test(
+      'домашние правила — ru (mobile): длинные строки не выталкивают футер',
+      { tag: '@mobile' },
+      async ({ page, context }) => {
+        await prepare(context, { language: 'ru' });
+        await openApp(page, sheetPath(gameCharacterId('dnd')));
+
+        const dialog = await openDialog(page, 'Домашние правила', true);
+        await dialog.getByRole('tab', { name: 'Собственные правила' }).click();
+        await expect(
+          dialog.getByText('Feat at level 1', { exact: true }),
+        ).toBeVisible();
+
+        const viewport = page.viewportSize();
+        const dialogBox = await dialog.boundingBox();
+        expect(viewport, 'вьюпорт мобильного проекта').not.toBeNull();
+        expect(dialogBox, 'у диалога есть геометрия').not.toBeNull();
+        const footer = dialog.getByTestId('house-rules-footer');
+        await expect(footer).toBeVisible();
+        for (const name of ['Закрыть', 'Сохранить изменения']) {
+          const button = footer.getByRole('button', { name, exact: true });
+          await expect(button, `кнопка «${name}» видна`).toBeVisible();
+          const box = await button.boundingBox();
+          expect(box, `у «${name}» есть геометрия`).not.toBeNull();
+          expect(
+            box!.y + box!.height,
+            `«${name}» целиком внутри диалога и экрана`,
+          ).toBeLessThanOrEqual(
+            Math.min(dialogBox!.y + dialogBox!.height, viewport!.height) + 0.5,
+          );
+        }
+        await expectTouchTargets(dialog, 'House Rules — RU (mobile)');
       },
     );
 
@@ -220,6 +272,7 @@ test.describe(
       ).toBeVisible();
 
       await screenshotPage(page, 'dialog-dnd-mobile-divine-boons-en.png');
+      await expectTouchTargets(dialog, 'Add Divine Boon (mobile)');
     });
 
     test(

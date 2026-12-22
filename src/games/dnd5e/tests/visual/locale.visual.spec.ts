@@ -144,8 +144,12 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           top: number;
           bottom: number;
         }
-        const box = (el: Element): Box => {
-          const rect = el.getBoundingClientRect();
+        // Рамка самого текста, а не ячейки: переполнение подписи вылезает за
+        // границы `label` и видно только по текстовому диапазону.
+        const textBox = (el: Element): Box => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const rect = range.getBoundingClientRect();
           return {
             left: rect.left,
             right: rect.right,
@@ -154,13 +158,13 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           };
         };
         const labels = [...root.querySelectorAll('label[title]')];
+        const boxes = labels.map(textBox);
         const overlaps: string[] = [];
         for (let i = 0; i < labels.length; i += 1) {
           for (let j = i + 1; j < labels.length; j += 1) {
-            const a = box(labels[i]);
-            const b = box(labels[j]);
-            const sameRow =
-              a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+            const a = boxes[i];
+            const b = boxes[j];
+            const sameRow = a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
             if (!sameRow) continue;
             const overlap =
               Math.min(a.right, b.right) - Math.max(a.left, b.left);
@@ -181,7 +185,7 @@ test.describe('D&D — русская локаль', { tag: '@plugin:dnd5e' }, (
           const value = cell?.lastElementChild;
           if (!cell || !row || !value) continue;
           const list = rowValues.get(row) ?? [];
-          list.push(box(value).top);
+          list.push(textBox(value).top);
           rowValues.set(row, list);
         }
         const misaligned: number[] = [];

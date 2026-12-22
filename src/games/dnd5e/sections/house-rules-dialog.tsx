@@ -5,7 +5,6 @@ import * as React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 
+import { SheetCheckbox } from '../kit';
 import type { DnD5eCharacter } from '../types';
 
 interface HouseRulesDialogProps {
@@ -121,17 +121,19 @@ export function HouseRulesDialog({
             onValueChange={(v) => setActiveTab(v as 'official' | 'custom')}
             className="mt-4"
           >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="official">
+            <TabsList className="grid w-full grid-cols-2 max-md:h-auto">
+              <TabsTrigger value="official" className="max-md:h-10">
                 {t('dnd.officialRules')}
               </TabsTrigger>
-              <TabsTrigger value="custom">{t('dnd.customRules')}</TabsTrigger>
+              <TabsTrigger value="custom" className="max-md:h-10">
+                {t('dnd.customRules')}
+              </TabsTrigger>
             </TabsList>
 
             {/* OFFICIAL RULES TAB */}
             <TabsContent value="official" className="mt-4 space-y-4">
               <div className="flex items-center space-x-2">
-                <Checkbox
+                <SheetCheckbox
                   id="more-than-1-inspiration"
                   checked={allowInspiration}
                   onCheckedChange={(checked) =>
@@ -146,7 +148,7 @@ export function HouseRulesDialog({
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
-                <Checkbox
+                <SheetCheckbox
                   id="divine-boons-before-20"
                   checked={allowDivineBoonsBefore20}
                   onCheckedChange={(checked) =>
@@ -229,7 +231,10 @@ export function HouseRulesDialog({
           </Tabs>
         </div>
 
-        <DialogFooter className="mt-6 shrink-0 max-sm:gap-2">
+        <DialogFooter
+          data-testid="house-rules-footer"
+          className="mt-6 shrink-0 max-sm:gap-2"
+        >
           <Button variant="outline" onClick={handleClose}>
             {t('common.close')}
           </Button>

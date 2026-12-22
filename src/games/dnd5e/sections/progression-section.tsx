@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -26,7 +25,7 @@ import { cn } from '@/lib/utils';
 
 import { DND_CLASS_NAMES } from '../classes';
 import { calculateLevelFromExp } from '../experience';
-import { AccordionSectionHeader, MicroTitle } from '../kit';
+import { AccordionSectionHeader, MicroTitle, SheetCheckbox } from '../kit';
 import {
   activeMulticlassLevel,
   addMulticlassEntry,
@@ -276,8 +275,8 @@ export function DndProgressionSection({
                 во вторую: в трёх равных колонках «Волшебник»/«Изобретатель»
                 не помещались ни значением, ни селектом.
               */}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                <div className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                <div className="col-span-2 flex min-w-0 flex-col gap-1 md:col-span-1">
                   <MicroTitle className="tracking-normal">
                     {t('common.class')}
                   </MicroTitle>
@@ -296,7 +295,7 @@ export function DndProgressionSection({
                     </Select>
                   ) : (
                     <span
-                      className="text-base font-bold break-words sm:truncate"
+                      className="text-base font-bold break-words md:truncate"
                       title={t(
                         CLASS_TRANSLATION_KEYS[data.characterClass] ||
                           data.characterClass,
@@ -330,7 +329,15 @@ export function DndProgressionSection({
               <div className="space-y-4 border-t pt-2">
                 <div
                   className="hover:bg-muted/50 flex cursor-pointer items-center justify-between rounded-md p-1.5 transition-colors"
-                  onClick={() => setIsMulticlassOpen(!isMulticlassOpen)}
+                  onClick={(event) => {
+                    // Клик по чекбоксу или его зоне нажатия не должен заодно
+                    // сворачивать строку: у зоны нажатия свой `for`.
+                    const target = event.target as HTMLElement;
+                    if (target.closest('label[for], [role="checkbox"]')) {
+                      return;
+                    }
+                    setIsMulticlassOpen(!isMulticlassOpen);
+                  }}
                 >
                   <div className="flex items-center gap-1.5">
                     {isMulticlassOpen ? (
@@ -358,7 +365,7 @@ export function DndProgressionSection({
                   {/* Тумблер виден и вне режима редактирования и не зависит
                       от уровня и характеристик: в просмотре включается сразу,
                       в правке меняет черновик. Класс выбирают в списке ниже. */}
-                  <Checkbox
+                  <SheetCheckbox
                     aria-label={t('dnd.multiclass')}
                     checked={data.isMulticlass}
                     disabled={readOnly}
@@ -368,7 +375,6 @@ export function DndProgressionSection({
                       persist(toggleMulticlass(data, isChecked));
                       if (isChecked) setIsMulticlassOpen(true);
                     }}
-                    onClick={(e) => e.stopPropagation()}
                   />
                 </div>
 
@@ -389,7 +395,7 @@ export function DndProgressionSection({
                                 }
                               >
                                 <SelectTrigger
-                                  className="h-8 flex-1 text-xs"
+                                  className="h-8 flex-1 text-xs max-md:h-10"
                                   aria-label={t('dnd.multiclass')}
                                 >
                                   <SelectValue
@@ -410,12 +416,12 @@ export function DndProgressionSection({
                                     e.target.value,
                                   )
                                 }
-                                className="h-8 w-16 text-center"
+                                className="h-8 w-16 text-center max-md:h-10"
                               />
                               <Button
                                 variant="ghost"
                                 size="icon-md"
-                                className="text-destructive-soft-foreground shrink-0"
+                                className="text-destructive-soft-foreground shrink-0 max-md:h-10 max-md:w-10"
                                 aria-label={`${t('common.delete')}: ${mc.class || t('dnd.multiclass')}`}
                                 onClick={() => handleRemoveMulticlass(idx)}
                               >
@@ -472,7 +478,7 @@ export function DndProgressionSection({
                       aria-label={t('dnd.experiencePoints')}
                       value={data.experiencePoints}
                       onChange={(v) => handleExperienceChange(v.target.value)}
-                      className="h-7 p-1 text-xs"
+                      className="h-7 p-1 text-xs max-md:h-10"
                     />
                   ) : (
                     <span className="truncate text-sm font-semibold">
@@ -493,7 +499,7 @@ export function DndProgressionSection({
                         onChange={(e) =>
                           setExpToCount(parseInt(e.target.value) || 0)
                         }
-                        className="h-8 text-xs"
+                        className="h-8 text-xs max-md:h-10"
                       />
                     )}
                     {!readOnly && (

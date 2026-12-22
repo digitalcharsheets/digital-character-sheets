@@ -22,7 +22,7 @@ export function SectionHeader({
       <Button
         variant="ghost"
         size="sm"
-        className="flex h-auto items-center gap-2 p-0 hover:bg-transparent"
+        className="flex h-auto items-center gap-2 p-0 hover:bg-transparent max-md:min-h-10"
       >
         <h2 className="font-headline text-2xl font-bold">{title}</h2>
         {open ? (

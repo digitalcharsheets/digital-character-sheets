@@ -1,3 +1,5 @@
+import type * as React from 'react';
+
 /**
  * Шкала плотности листа: имена ступеней вместо россыпи `h-*` по секциям.
  *
@@ -12,3 +14,21 @@ export const SHEET_HEIGHTS = {
   base: 28,
   control: 32,
 } as const;
+
+/**
+ * Телефонная тач-цель для интерактивных примитивов кита: видимые иконки и
+ * квадраты чекбоксов остаются 16–20 px, а зона нажатия на `<md` — 40 px.
+ * 32 px — дефект по стандарту, 44 — основные действия; плотный минимум — 40.
+ */
+export const SHEET_TOUCH_TARGET = 40;
+
+/**
+ * CSS-переменные для классов `max-md:h-[var(--sheet-touch)]`: inline-стиль
+ * размера утилитой не перебить, поэтому шкала и тач-цель живут в переменных,
+ * а не в `style.height`.
+ */
+export const SHEET_TOUCH_VARS = {
+  '--sheet-tiny': `${SHEET_HEIGHTS.tiny}px`,
+  '--sheet-micro': `${SHEET_HEIGHTS.micro}px`,
+  '--sheet-touch': `${SHEET_TOUCH_TARGET}px`,
+} as React.CSSProperties;

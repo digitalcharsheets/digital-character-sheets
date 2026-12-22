@@ -23,7 +23,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { MicroButton, MicroTitle, SectionHeader } from '../kit';
+import { MicroButton, MicroTitle, SectionHeader, SheetCheckbox } from '../kit';
 import type { Spell } from '../types';
 
 const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
@@ -308,7 +308,7 @@ export function DndSpellsSection({
             <div className="mt-1 flex items-center justify-center gap-2">
               {!readOnly && (
                 <Button
-                  size="icon-xs"
+                  size="icon-xs-touch"
                   variant="outline"
                   aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
                   onClick={() => {
@@ -343,7 +343,7 @@ export function DndSpellsSection({
               </span>
               {!readOnly && (
                 <Button
-                  size="icon-xs"
+                  size="icon-xs-touch"
                   variant="outline"
                   aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
                   onClick={() => {
@@ -400,7 +400,7 @@ export function DndSpellsSection({
                 {editMode ? (
                   <div className="bg-muted/30 flex flex-1 items-start gap-1 rounded p-1">
                     {level > 0 && (
-                      <Checkbox
+                      <SheetCheckbox
                         checked={spell.prepared ?? false}
                         aria-label={t('dnd.prepared')}
                         onCheckedChange={(v) =>
@@ -410,7 +410,7 @@ export function DndSpellsSection({
                             ),
                           )
                         }
-                        className="mt-1 h-4 w-4 shrink-0"
+                        className="mt-1 h-4 w-4 shrink-0 max-md:mt-0"
                       />
                     )}
                     <Input
@@ -425,12 +425,12 @@ export function DndSpellsSection({
                           ),
                         )
                       }
-                      className="h-7 flex-1 text-xs"
+                      className="h-7 flex-1 text-xs max-md:h-10"
                     />
                     {!readOnly && (
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="icon-sm-touch"
                         className="text-destructive-soft-foreground"
                         aria-label={
                           spell.name
@@ -468,7 +468,7 @@ export function DndSpellsSection({
                   placeholder={t('dnd.spellNamePlaceholder')}
                   value={newSpellName}
                   onChange={(e) => setNewSpellName(e.target.value)}
-                  className="h-7 text-xs"
+                  className="h-7 text-xs max-md:h-10"
                 />
               )}
               <Button

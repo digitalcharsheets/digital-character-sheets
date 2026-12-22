@@ -88,9 +88,13 @@ export function DivineBoonsDialog({
           onValueChange={(v) => setActiveTab(v as 'official' | 'custom')}
           className="mt-4"
         >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="official">{t('dnd.officialBoons')}</TabsTrigger>
-            <TabsTrigger value="custom">{t('dnd.customBoon')}</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 max-md:h-auto">
+            <TabsTrigger value="official" className="max-md:h-10">
+              {t('dnd.officialBoons')}
+            </TabsTrigger>
+            <TabsTrigger value="custom" className="max-md:h-10">
+              {t('dnd.customBoon')}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="official" className="mt-4 space-y-4">

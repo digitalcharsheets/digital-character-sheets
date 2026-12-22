@@ -5,13 +5,12 @@ import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { useCharacterContext, useTranslation } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
-import { MicroTitle, TinyIcon } from '../kit';
+import { MicroTitle, SheetCheckbox, TinyIcon } from '../kit';
 import type { DnDSavingThrow, DnDSkill } from '../types';
 
 // Внутренние имена навыков — английские, для UI нужны ключ словаря и
@@ -211,13 +210,13 @@ export function DndSavesSkillsSection({
                 key={st.name}
                 className="border-muted flex items-center gap-2 border-b py-1 last:border-0"
               >
-                <Checkbox
+                <SheetCheckbox
                   aria-label={t('dnd.proficient')}
                   checked={st.proficient}
                   disabled={readOnly}
                   onCheckedChange={(v) => handleSavingThrowProficient(i, !!v)}
                 />
-                <div className="w-10 text-center">
+                <div className="w-10 text-center max-md:w-12">
                   {editMode ? (
                     <div className="flex flex-col items-center gap-0.5">
                       <Input
@@ -231,7 +230,7 @@ export function DndSavesSkillsSection({
                         onChange={(e) =>
                           handleSavingThrowModifier(i, e.target.value)
                         }
-                        className="h-6 w-12 p-0 text-center text-xs"
+                        className="h-6 w-12 p-0 text-center text-xs max-md:h-10"
                         placeholder="+0"
                       />
                       {hasModifier && !readOnly && (
@@ -282,20 +281,20 @@ export function DndSavesSkillsSection({
                 key={sk.name}
                 className="border-muted flex items-center gap-1.5 border-b py-1 last:border-0"
               >
-                <Checkbox
+                <SheetCheckbox
                   aria-label={t('dnd.proficient')}
                   checked={sk.proficient}
                   disabled={readOnly}
                   onCheckedChange={(v) => handleSkillProficient(i, !!v)}
                 />
-                <Checkbox
+                <SheetCheckbox
                   aria-label={t('dnd.expertise')}
                   checked={sk.expertise || false}
                   disabled={!sk.proficient || readOnly}
                   onCheckedChange={(v) => handleSkillExpertise(i, !!v)}
                   className="border-primary/50 data-[state=checked]:bg-accent"
                 />
-                <div className="w-10 text-center">
+                <div className="w-10 text-center max-md:w-12">
                   {editMode ? (
                     <div className="flex flex-col items-center gap-0.5">
                       <Input
@@ -307,7 +306,7 @@ export function DndSavesSkillsSection({
                             : originalSk.manualModifier
                         }
                         onChange={(e) => handleSkillModifier(i, e.target.value)}
-                        className="h-6 w-12 p-0 text-center text-xs"
+                        className="h-6 w-12 p-0 text-center text-xs max-md:h-10"
                         placeholder="+0"
                       />
                       {hasModifier && !readOnly && (
