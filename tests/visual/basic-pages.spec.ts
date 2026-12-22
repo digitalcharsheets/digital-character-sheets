@@ -24,6 +24,27 @@ import { readGuestShare } from './state';
 
 const isMobile = () => test.info().project.name === 'mobile';
 
+/**
+ * Метрики подзаголовка шапки для UI-52: обрезка по ширине/высоте и число
+ * строк (по фактическому line-height). Полный текст дополнительно лежит в
+ * `title`.
+ */
+async function readSubtitleMetrics(subtitle: Locator) {
+  return subtitle.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const lineHeight =
+      Number.parseFloat(style.lineHeight) ||
+      Number.parseFloat(style.fontSize) * 1.4;
+    return {
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      lines: lineHeight > 0 ? Math.round(element.clientHeight / lineHeight) : 0,
+    };
+  });
+}
+
 const PAGES = [
   '/',
   '/new',
@@ -681,6 +702,122 @@ test.describe('адаптивность', () => {
     await expect(header.locator('.header-character-info p')).toBeHidden();
     await expectNoHorizontalOverflow(page);
   });
+
+  /*
+    ─── LANDMARK: HEADER_INSPIRATION_SHORT ────────────────────────────────
+    UI-52: на 1024 подзаголовок D&D не влезал в шапку. Владелец решил
+    сократить подпись вдохновения до «Insp.»/«Вдохн.» на md–lg (полная — с
+    xl), а на md–lg подзаголовку разрешён перенос до 2 строк. EN на 1024
+    остаётся в одну строку, RU переносится целиком; полный текст всегда в
+    `title`, полное имя группы — в `aria-label`.
+  */
+  test(
+    'шапка D&D: «Insp.»/«Вдохн.» и полный подзаголовок на 1024 (UI-52)',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const state = getState();
+      const header = page.locator('header.app-header');
+      const subtitle = header.locator('.header-character-info p');
+
+      await prepare(context, { language: 'en' });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await openApp(page, sheetPath(state.dndId));
+
+      const shortEn = header
+        .locator('.header-field-label')
+        .filter({ hasText: /^Insp\.$/ });
+      const fullEn = header
+        .locator('.header-field-label')
+        .filter({ hasText: /^Inspiration$/ });
+
+      // EN 1024: подзаголовок целиком в одну строку, подпись короткая.
+      await expect(subtitle).toHaveText('Lvl 7 Elf Wizard | Sage');
+      await expect(subtitle).toHaveAttribute(
+        'title',
+        'Lvl 7 Elf Wizard | Sage',
+      );
+      const en1024 = await readSubtitleMetrics(subtitle);
+      expect(
+        en1024.scrollWidth,
+        '1024 EN: подзаголовок не обрезан по ширине',
+      ).toBeLessThanOrEqual(en1024.clientWidth + 1);
+      expect(
+        en1024.scrollHeight,
+        '1024 EN: подзаголовок не обрезан по высоте',
+      ).toBeLessThanOrEqual(en1024.clientHeight + 1);
+      expect(en1024.lines, '1024 EN: подзаголовок в одну строку').toBe(1);
+      await expect(shortEn, '1024 EN: «Insp.» виден').toBeVisible();
+      await expect(fullEn, '1024 EN: полная подпись скрыта').toBeHidden();
+      await expect(
+        header.getByRole('group', { name: 'Inspiration' }),
+        'группа вдохновения сохраняет полное имя',
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+
+      // 1440 и 1920: полная подпись; подзаголовок по-прежнему в одну строку.
+      for (const width of [1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(shortEn, `${width} EN: «Insp.» скрыт`).toBeHidden();
+        await expect(fullEn, `${width} EN: «Inspiration» виден`).toBeVisible();
+        await expect(subtitle).toHaveText('Lvl 7 Elf Wizard | Sage');
+        const metrics = await readSubtitleMetrics(subtitle);
+        expect(
+          metrics.scrollWidth,
+          `${width} EN: подзаголовок не обрезан`,
+        ).toBeLessThanOrEqual(metrics.clientWidth + 1);
+        expect(metrics.lines, `${width} EN: одна строка`).toBe(1);
+      }
+
+      // RU 1024: «Вдохн.», подзаголовок переносится целиком (≤2 строк).
+      await prepare(context, { language: 'ru' });
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await openApp(page, sheetPath(state.dndId));
+
+      const shortRu = header
+        .locator('.header-field-label')
+        .filter({ hasText: /^Вдохн\.$/ });
+      const fullRu = header
+        .locator('.header-field-label')
+        .filter({ hasText: /^Вдохновение$/ });
+      const ruSubtitle = 'Ур. 7 Эльф Волшебник | Мудрец';
+
+      await expect(subtitle).toHaveText(ruSubtitle);
+      await expect(subtitle).toHaveAttribute('title', ruSubtitle);
+      const ru1024 = await readSubtitleMetrics(subtitle);
+      expect(
+        ru1024.scrollWidth,
+        '1024 RU: подзаголовок не обрезан по ширине',
+      ).toBeLessThanOrEqual(ru1024.clientWidth + 1);
+      expect(
+        ru1024.scrollHeight,
+        '1024 RU: подзаголовок не обрезан по высоте',
+      ).toBeLessThanOrEqual(ru1024.clientHeight + 1);
+      expect(
+        ru1024.lines,
+        '1024 RU: подзаголовок в 1–2 строки',
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        ru1024.lines,
+        '1024 RU: подзаголовок в 1–2 строки',
+      ).toBeLessThanOrEqual(2);
+      await expect(shortRu, '1024 RU: «Вдохн.» виден').toBeVisible();
+      await expect(fullRu, '1024 RU: полная подпись скрыта').toBeHidden();
+      await expect(
+        header.getByRole('group', { name: 'Вдохновение' }),
+        'группа вдохновения сохраняет полное имя (ru)',
+      ).toBeVisible();
+      await expect
+        .poll(async () => Math.round((await header.boundingBox())!.height))
+        .toBeLessThan(100);
+      await expectNoHorizontalOverflow(page);
+
+      // RU 1440: полная подпись «Вдохновение».
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(shortRu, '1440 RU: «Вдохн.» скрыт').toBeHidden();
+      await expect(fullRu, '1440 RU: «Вдохновение» виден').toBeVisible();
+      await expect(subtitle).toHaveText(ruSubtitle);
+    },
+  );
 
   test('переключение языка EN ↔ RU', async ({ page, context }) => {
     await prepare(context);

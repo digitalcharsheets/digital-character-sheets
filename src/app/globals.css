@@ -562,6 +562,22 @@ body > div:first-child {
   }
 }
 
+/* LANDMARK: HEADER_INSPIRATION_LABEL
+   Подпись вдохновения на md–lg — короткая «Insp.»/«Вдохн.», с 1300 px —
+   полная. Переключение сделано контейнерным правилом, а не парой
+   `md:`/`xl:`: `--breakpoint-xl` задан в px (1300px), а sm/md/lg — в rem,
+   поэтому Tailwind v4 ставит медиа-блок xl раньше md, и `md:inline` /
+   `md:hidden` перебивают `xl:*`. На 768–1023 обе подписи по-прежнему
+   скрыты правилом NARROW_TABLET_HEADER_LABELS выше. */
+@container (min-width: 1300px) {
+  .app-header.is-character-sheet .header-inspiration-short {
+    display: none;
+  }
+  .app-header.is-character-sheet .header-inspiration-full {
+    display: inline;
+  }
+}
+
 /* ==========================================================================
    LANDMARK: INDEPENDENT_TEXT_SCALING_V2
    Text scales, layout (rem-based padding/margins/sizes) does not.

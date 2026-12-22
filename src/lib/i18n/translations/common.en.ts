@@ -140,6 +140,7 @@ export const enCommon = {
   'common.showNotes': 'Show Notes',
   'common.done': 'Done',
   'common.inspiration': 'Inspiration',
+  'common.inspirationShort': 'Insp.',
   'common.decrease': 'Decrease',
   'common.increase': 'Increase',
   'common.characterName': 'Character Name',

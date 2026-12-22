@@ -139,6 +139,7 @@ export const ruCommon = {
   'common.showNotes': 'Показать заметки',
   'common.done': 'Готово',
   'common.inspiration': 'Вдохновение',
+  'common.inspirationShort': 'Вдохн.',
   'common.decrease': 'Уменьшить',
   'common.increase': 'Увеличить',
   'common.characterName': 'Имя персонажа',

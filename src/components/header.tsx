@@ -329,8 +329,14 @@ export function Header({
                   >
                     {displayCharacter.name}
                   </h2>
+                  {/* На md–lg подзаголовок переносится (до 2 строк) вместо
+                      обрезки: на 1024 длинный RU-подзаголовок D&D не влезал в
+                      одну строку даже с короткой подписью вдохновения (UI-52).
+                      На <md и xl+ — прежний truncate; полный текст также в
+                      title. */}
                   <p
-                    className={`text-muted-foreground truncate ${isPhoneView ? 'text-10px md:text-xs' : 'text-xs xl:text-sm'}`}
+                    title={characterSubtitle || undefined}
+                    className={`text-muted-foreground truncate md:overflow-visible md:whitespace-normal xl:truncate ${isPhoneView ? 'text-10px md:text-xs' : 'text-xs xl:text-sm'}`}
                   >
                     {characterSubtitle}
                   </p>

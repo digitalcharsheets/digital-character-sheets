@@ -88,10 +88,16 @@ export function DndHeaderActions({
         aria-label={t('common.inspiration')}
         className="border-primary/20 bg-primary/10 flex shrink-0 items-center gap-1 rounded-full border px-1 py-1 sm:gap-2 sm:px-2 md:ml-2 md:px-3"
       >
-        {/* На узком планшете (768..1023) подпись скрывается, чтобы имя
-            персонажа не сжималось: смысл «+/-» понятен по иконкам. */}
-        <span className="header-field-label text-primary text-10px hidden font-bold tracking-widest uppercase sm:inline">
+        {/* Подпись: на sm..md и с xl — полная; на md–lg (768–1279), где
+            подзаголовок шапки виден и делит место с действиями, — короткая
+            «Insp.»/«Вдохн.», иначе на 1024 он обрезался. На <sm подпись
+            скрыта: смысл «+/-» понятен по иконкам. Полное имя группы
+            остаётся в `aria-label`. */}
+        <span className="header-field-label header-inspiration-full text-primary text-10px hidden font-bold tracking-widest uppercase sm:inline md:hidden">
           {t('common.inspiration')}
+        </span>
+        <span className="header-field-label header-inspiration-short text-primary text-10px hidden font-bold tracking-widest uppercase md:inline">
+          {t('common.inspirationShort')}
         </span>
         <div className="flex items-center gap-0 sm:gap-1">
           {/* md:h-6: −/+ вдохновения в шапке; `icon-md` (32 px) на md+ её
