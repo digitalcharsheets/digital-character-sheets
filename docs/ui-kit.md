@@ -26,6 +26,7 @@ description: "UI kit inventory generated from kit.registry.ts: components, size 
 | `dialog` | `dialog.tsx` | — |
 | `dropdown-menu` | `dropdown-menu.tsx` | — |
 | `form` | `form.tsx` | — |
+| `info-tip` | `info-tip.tsx` | — |
 | `input` | `input.tsx` | — |
 | `label` | `label.tsx` | — |
 | `password-input` | `password-input.tsx` | — |

@@ -104,6 +104,7 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'form', file: 'form.tsx' },
   // Поля не имеют вариантов размера: высота живёт в базовых классах, поэтому
   // сверяем её наличие, а не `cva`.
+  { id: 'info-tip', file: 'info-tip.tsx' },
   { id: 'input', file: 'input.tsx', base: ['h-10'] },
   { id: 'label', file: 'label.tsx' },
   { id: 'password-input', file: 'password-input.tsx' },
