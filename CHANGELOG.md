@@ -28,6 +28,47 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.3] - 2026-12-23
+
+Follow-up to the rc.2 GM-RUN review: the air control is now one two-way badge,
+and an empty broadcast shows a TV placeholder. No API, storage, export, scene
+or party schema, Plugin SDK or plugin changes.
+
+### Changed
+
+- **GM-RUN: preview switching and one air toggle (D91).** Opening another scene
+  from the GM-RUN scene list now only opens it for the GM; the TV keeps the
+  previously active scene, so the next scene can be prepared without showing
+  it to the players. Portal transitions and “Run game” (`?scene=`) still send
+  their target live immediately. The header badge is the toggle for the
+  current scene — green «В эфире»/“Live” or grey «Не в эфире»/“Not live” —
+  clicking it turns the scene on air or takes it off air. The reason of an
+  inactive TV link stays in the badge's `title`. The separate “Show live”
+  button in the GM-RUN Initiative panel is removed.
+- **Editor and library: the same two-way air toggle.** On the editor's Scene
+  tab the badge is now the control: «В эфире» takes the scene off air and
+  «Не в эфире» sends it live; the separate «Показать в эфире» button is
+  removed from the Scene and Initiative tabs (the Initiative hint stays). The
+  circular activation button on library cards works both ways as well:
+  clicking the active card takes it off air. Read-only surfaces keep the badge
+  as a disabled status.
+- **TV placeholder for an empty broadcast.** When no scene is active, the TV
+  shows a centred placeholder — a monitor-off icon, «Сцена не в эфире»/“No
+  scene on air” and the hint “The GM is preparing the next scene — it will
+  appear here automatically.” / «Мастер готовит следующую сцену — она
+  появится здесь автоматически.» — in place of an empty frame; the header
+  scene title and the 2.5 s auto-refresh follow the same state, and the next
+  active scene replaces the placeholder. The party panels stay in place.
+
+### Notes
+
+- i18n: added `scenes.hideFromAir`, `scenes.hideFromAirNamed`; removed the
+  old TV link-status labels `scenes.runTvLive`, `scenes.runTvOff`,
+  `scenes.runTvChecking`; `display.emptyScene`/`display.emptySceneHint` now
+  carry the placeholder texts. Contract: **2 202** keys per locale.
+- No upgrade action: `/api/parties/{id}/active-scene` already accepted
+  `{ sceneId: null }`; existing tables and rc.2 data work as is.
+
 ## [0.57.1-rc.2] - 2026-12-23
 
 Owner review batch for 0.57.1-rc.1 (17 remarks: tablet layout, GM-RUN, table
