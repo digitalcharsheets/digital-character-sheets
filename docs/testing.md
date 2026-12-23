@@ -1975,6 +1975,22 @@ exports, test-only 225/225; dedupe 115 clones / 2 137 lines, ceiling 116 /
 `player-scenes-desktop-en.png`). Unit and full-pass counts are in the journal
 §11.
 
+**Follow-up 0.57.1-rc.9 (D97, TV screen on a phone at UI scale below 100%):**
+`tests/unit/viewport.test.ts` pins `ROOT_VIEWPORT` (`minimumScale: 1`,
+initial 1, maximum 5, user-scalable) — 24 tests; `tests/visual/display.spec.ts`
+adds the phone scenario `телефон: масштаб интерфейса 60% заполняет экран в обеих
+ориентациях`: `ui-scale=0.6`, viewport meta assertions, `visualViewport.scale
+=== 1`, shell and `display-screen` filling the viewport in portrait and
+landscape (839×412 after `setViewportSize`), no horizontal overflow, and two
+new baselines `display-tv-mobile-ui-scale-60-en.png` (412×839) and
+`display-tv-mobile-landscape-ui-scale-60-en.png` (839×412). `npm run verify` —
+exit 0 (895 unit files: 893/2; 7 762 tests: 7 759/3; smoke 100/100;
+deadcode 4 088 exports, test-only 225/225; dedupe 115 clones / 2 137 lines,
+ceiling 116 / 2 150; `rc9-final-verify.log`; `test:layout` 781 unit files).
+Full visual (`--update-snapshots=changed`, clean `npm ci`) — **815 passed /
+4 skipped / 0 failed** (9.2m); **535 baselines** (334 host + 201 plugin; 2 new,
+0 re-shot). Unit and full-pass counts are in the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
