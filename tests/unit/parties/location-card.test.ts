@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LocationCard } from '@/components/parties/location-card';
-import type { SceneSummaryView } from '@/lib/scene';
+import type { PlayerLocationSummaryView, SceneSummaryView } from '@/lib/scene';
 
 import {
   location as makeLocation,
@@ -18,6 +18,23 @@ vi.mock('@/context/language-context', () => ({
       vars?.name ? `${key}:${String(vars.name)}` : key,
   }),
 }));
+
+vi.mock('@/components/parties/player-location-preview', async () => {
+  const { createElement: h } = await import('react');
+  return {
+    PlayerLocationMapPreview: ({
+      location,
+    }: {
+      location: { name: string; cols: number; rows: number };
+    }) =>
+      h('div', {
+        'data-testid': 'player-location-map-mock',
+        'data-location-name': location.name,
+        'data-cols': location.cols,
+        'data-rows': location.rows,
+      }),
+  };
+});
 
 vi.mock('@/components/parties/location-map', async () => {
   const { createElement: h } = await import('react');
@@ -119,5 +136,87 @@ describe('LocationCard: просмотр и обзор', () => {
     expect(
       screen.getByTestId('location-map-mock').getAttribute('data-active-scene'),
     ).toBe('sc_hall');
+  });
+});
+
+/**
+ * Игрок видит тот же шаблон карточки локации (превью, название, счётчики,
+ * «Открыть локацию»), но без меню мастера: доступ и кнопки отличаются
+ * пропсами, а не второй вёрсткой (D96).
+ */
+describe('LocationCard: шаблон игрока', () => {
+  const playerLocation: PlayerLocationSummaryView = {
+    id: 'loc_AAAAAAAAAA',
+    name: 'Flooded crypt',
+    cols: 48,
+    rows: 32,
+    grid: { unit: 'ft', size: 5 },
+    background: 'stone-dark',
+    sceneCount: 3,
+  };
+
+  function renderPlayerCard() {
+    const onPreview = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      createElement(LocationCard, {
+        partyId: 'party_1',
+        audience: 'player',
+        location: playerLocation,
+        canManage: false,
+        onPreview,
+        onOpen,
+      }),
+    );
+    return { onPreview, onOpen };
+  }
+
+  it('рисует шаблон мастера без меню и GM-контролов', () => {
+    const { onPreview, onOpen } = renderPlayerCard();
+    const card = screen.getByTestId('player-location-card');
+    expect(card.getAttribute('data-audience')).toBe('player');
+    expect(screen.queryByTestId('location-card')).toBeNull();
+    expect(screen.queryByTestId('location-menu')).toBeNull();
+    expect(screen.queryByTestId('location-preview')).toBeNull();
+    expect(screen.queryByTestId('location-open-button')).toBeNull();
+    expect(screen.queryByTestId('location-edit')).toBeNull();
+    expect(screen.queryByTestId('location-delete')).toBeNull();
+    // Превью — композитная карта игрока (без токенов), а не GM-карта.
+    const preview = screen.getByTestId('player-location-map-mock');
+    expect(preview.getAttribute('data-location-name')).toBe('Flooded crypt');
+    expect(preview.getAttribute('data-cols')).toBe('48');
+    expect(screen.queryByTestId('location-map-mock')).toBeNull();
+    // Та же мета и та же вторая строка сетки/фона, что у мастера.
+    expect(screen.getByTestId('location-meta').textContent).toContain(
+      'scenes.locationMeta',
+    );
+    expect(card.textContent).toContain('scenes.unitFt');
+    expect(card.textContent).toContain('scenes.backgroundStone');
+    // Клик по превью — только просмотр, кнопка — только «Открыть локацию».
+    fireEvent.click(screen.getByTestId('player-location-preview'));
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('player-location-open'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onPreview).toHaveBeenCalledTimes(1);
+  });
+
+  it('игрок не получает меню, даже если canManage передан', () => {
+    render(
+      createElement(LocationCard, {
+        partyId: 'party_1',
+        audience: 'player',
+        location: playerLocation,
+        canManage: true,
+        onPreview: vi.fn(),
+        onOpen: vi.fn(),
+        onEdit: vi.fn(),
+        onMoveUp: vi.fn(),
+        onMoveDown: vi.fn(),
+        onDelete: vi.fn(),
+      }),
+    );
+    expect(screen.queryByTestId('location-menu')).toBeNull();
+    expect(screen.queryByTestId('location-edit')).toBeNull();
   });
 });

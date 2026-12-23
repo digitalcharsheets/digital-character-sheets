@@ -23,61 +23,91 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/context/language-context';
 import type { PartyLocationRecord } from '@/lib/parties/shared';
-import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
+import {
+  SCENE_PALETTE,
+  type PlayerLocationSummaryView,
+  type SceneSummaryView,
+} from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { backgroundLabel, gridCellLabel } from './layout-labels';
 import { LocationMap } from './location-map';
 import { fitCanvasRect } from './location-map-geometry';
+import { PlayerLocationMapPreview } from './player-location-preview';
 
 /**
  * ─── LANDMARK: LOCATION CARD ──────────────────────────────────────────────
- * Карточка локации в библиотеке: композитная карта на фиксированном холсте,
- * счётчики, полноэкранный просмотр по клику на карту и переход в обзор
- * отдельной кнопкой. Превью фиксировано 16:10, а холст (48×32 или 72×48, то
- * есть 3:2) вписывается в него по высоте и центрируется: карточки локаций,
- * сцен и создания в одной сетке одной высоты и не «прыгают».
+ * Один шаблон карточки локации для мастера и игрока (D96): превью 16:10,
+ * название, счётчики и кнопка «Открыть локацию»; у мастера поверх превью —
+ * меню действий (правка/порядок/удаление), у игрока его нет. Разный доступ
+ * и функционал выражаются пропсами, а не второй вёрсткой: мастер получает
+ * `LocationMap` с токенами и переходами, игрок — `PlayerLocationMapPreview`
+ * из allowlist-эндпоинта (композит без токенов/порталов, пустая локация — с
+ * тем же пустым состоянием). Клик по карте открывает полноэкранный просмотр,
+ * «Открыть локацию» — обзор (у мастера) или просмотр (у игрока).
+ *
+ * Превью фиксировано 16:10, а холст (48×32 или 72×48, то есть 3:2)
+ * вписывается в него по высоте и центрируется: карточки локаций, сцен и
+ * создания в одной сетке одной высоты и не «прыгают».
  * Активная сцена локации отмечена только на самой карте (кольцо плитки и
  * `aria-current`): отдельного бейджа «В эфире» на карточке нет, статус стола
  * показывает один индикатор в строке счётчика библиотеки.
  */
+export type LocationCardAudience = 'gm' | 'player';
+
+/**
+ * Что нужно карточке от локации: мастер присылает запись с размещениями
+ * сцен, игрок — allowlist-сводку (`sceneCount`, без сцен и токенов).
+ */
+export type LocationCardLocation =
+  PartyLocationRecord | PlayerLocationSummaryView;
 export function LocationCard({
   partyId,
   location,
-  scenes,
-  activeSceneId,
-  canManage,
+  audience = 'gm',
+  scenes = [],
+  activeSceneId = null,
+  canManage = false,
   dragHandle,
   onPreview,
   onOpen,
   onEdit,
   onMoveUp,
   onMoveDown,
-  canMoveUp,
-  canMoveDown,
+  canMoveUp = false,
+  canMoveDown = false,
   onDelete,
 }: {
   partyId: string;
-  location: PartyLocationRecord;
-  /** Все сцены стола: по ним собирается карта и подпись размеров. */
-  scenes: readonly SceneSummaryView[];
-  activeSceneId: string | null;
+  location: LocationCardLocation;
+  /** Мастер (`gm`, по умолчанию) или игрок (`player`, read-only шаблон). */
+  audience?: LocationCardAudience;
+  /** Все сцены стола: по ним собирается карта мастера. */
+  scenes?: readonly SceneSummaryView[];
+  activeSceneId?: string | null;
   /** Показывать меню действий (GM на десктопе и планшете). */
-  canManage: boolean;
+  canManage?: boolean;
   dragHandle?: ReactNode;
   /** Клик по картинке: полноэкранный read-only просмотр локации. */
   onPreview: () => void;
-  /** Кнопка «Открыть локацию»: переход в обзор/редактор. */
+  /** Кнопка «Открыть локацию»: обзор/редактор (GM) или просмотр (игрок). */
   onOpen: () => void;
-  onEdit: () => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation();
   const { cols, rows } = location;
+  const playerView = audience === 'player';
+  const gmLocation = !playerView && 'scenes' in location ? location : null;
+  const sceneCount = playerView
+    ? (location as PlayerLocationSummaryView).sceneCount
+    : (gmLocation?.scenes.length ?? 0);
+  // У игрока нет GM-действий: даже если пропсы переданы, меню не рисуется.
+  const showMenu = canManage && !playerView;
   // Холст шире 16:10 (нестандартный размер) вписываем по ширине, обычные
   // 48×32 и 72×48 — по высоте; направление выбирается по чистому расчёту fit.
   const fitBox = fitCanvasRect(
@@ -94,8 +124,9 @@ export function LocationCard({
 
   return (
     <article
-      data-testid="location-card"
+      data-testid={playerView ? 'player-location-card' : 'location-card'}
       data-location-id={location.id}
+      data-audience={audience}
       className="group border-border bg-card hover:border-foreground/20 flex min-w-0 flex-col overflow-hidden rounded-xl border transition-shadow hover:shadow-md"
     >
       <div
@@ -103,17 +134,24 @@ export function LocationCard({
         style={{ backgroundColor: previewBackground }}
       >
         <div className="absolute inset-0 flex items-center justify-center">
-          <LocationMap
-            partyId={partyId}
-            location={location}
-            scenes={scenes}
-            activeSceneId={activeSceneId}
-            interactive={false}
-            className={cn(
-              'border-border/60 max-h-full max-w-full rounded-none',
-              fillWidth ? 'h-auto w-full' : 'h-full w-auto',
-            )}
-          />
+          {playerView ? (
+            <PlayerLocationMapPreview
+              partyId={partyId}
+              location={location as PlayerLocationSummaryView}
+            />
+          ) : gmLocation ? (
+            <LocationMap
+              partyId={partyId}
+              location={gmLocation}
+              scenes={scenes}
+              activeSceneId={activeSceneId}
+              interactive={false}
+              className={cn(
+                'border-border/60 max-h-full max-w-full rounded-none',
+                fillWidth ? 'h-auto w-full' : 'h-full w-auto',
+              )}
+            />
+          ) : null}
         </div>
         {/* Прозрачная кнопка поверх карты: клик открывает полноэкранный
             просмотр локации, а SVG-превью не попадает под `[&_svg]` контрола
@@ -123,7 +161,9 @@ export function LocationCard({
           variant="ghost"
           onClick={onPreview}
           aria-label={t('scenes.previewLocationNamed', { name: location.name })}
-          data-testid="location-preview"
+          data-testid={
+            playerView ? 'player-location-preview' : 'location-preview'
+          }
           data-location-id={location.id}
           className="absolute inset-0 z-10 block! h-full! w-full! rounded-none! bg-transparent! p-0! hover:bg-transparent! focus-visible:ring-2 focus-visible:ring-inset"
         />
@@ -131,7 +171,7 @@ export function LocationCard({
           <div className="absolute top-2 left-2 z-20">{dragHandle}</div>
         ) : null}
 
-        {canManage ? (
+        {showMenu ? (
           <div className="absolute top-2 right-2 z-20">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -148,35 +188,48 @@ export function LocationCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={onEdit} data-testid="location-edit">
-                  <Pencil className="h-4 w-4" aria-hidden />
-                  {t('scenes.editLocation')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!canMoveUp}
-                  onClick={onMoveUp}
-                  data-testid="location-move-up"
-                >
-                  <ArrowUp className="h-4 w-4" aria-hidden />
-                  {t('scenes.locationOrderUp')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={!canMoveDown}
-                  onClick={onMoveDown}
-                  data-testid="location-move-down"
-                >
-                  <ArrowDown className="h-4 w-4" aria-hidden />
-                  {t('scenes.locationOrderDown')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={onDelete}
-                  data-testid="location-delete"
-                  className="text-destructive-soft-foreground"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                  {t('scenes.deleteLocation')}
-                </DropdownMenuItem>
+                {onEdit ? (
+                  <DropdownMenuItem
+                    onClick={onEdit}
+                    data-testid="location-edit"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                    {t('scenes.editLocation')}
+                  </DropdownMenuItem>
+                ) : null}
+                {onMoveUp ? (
+                  <DropdownMenuItem
+                    disabled={!canMoveUp}
+                    onClick={onMoveUp}
+                    data-testid="location-move-up"
+                  >
+                    <ArrowUp className="h-4 w-4" aria-hidden />
+                    {t('scenes.locationOrderUp')}
+                  </DropdownMenuItem>
+                ) : null}
+                {onMoveDown ? (
+                  <DropdownMenuItem
+                    disabled={!canMoveDown}
+                    onClick={onMoveDown}
+                    data-testid="location-move-down"
+                  >
+                    <ArrowDown className="h-4 w-4" aria-hidden />
+                    {t('scenes.locationOrderDown')}
+                  </DropdownMenuItem>
+                ) : null}
+                {onDelete ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={onDelete}
+                      data-testid="location-delete"
+                      className="text-destructive-soft-foreground"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                      {t('scenes.deleteLocation')}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -191,7 +244,7 @@ export function LocationCard({
             data-testid="location-meta"
           >
             {t('scenes.locationMeta', {
-              scenes: location.scenes.length,
+              scenes: sceneCount,
               cols,
               rows,
             })}
@@ -207,7 +260,9 @@ export function LocationCard({
           variant="outline"
           className="mt-auto w-full text-xs"
           onClick={onOpen}
-          data-testid="location-open-button"
+          data-testid={
+            playerView ? 'player-location-open' : 'location-open-button'
+          }
           data-location-id={location.id}
         >
           {t('scenes.openLocation')}

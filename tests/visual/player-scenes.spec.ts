@@ -48,8 +48,28 @@ test.describe('сцены игрока', () => {
         .getByTestId('player-location-card')
         .filter({ hasText: 'Flooded crypt' });
       await expect(locationCard).toHaveCount(1);
+      await expect(locationCard).toHaveAttribute('data-audience', 'player');
       await expect(locationCard).toContainText('Scenes: 3');
       await expect(locationCard).toContainText('48×32 cells');
+      // Карточка локации — тот же шаблон, что у мастера: превью 16:10,
+      // название, счётчики, «Открыть локацию»; но превью композитное и без
+      // токенов/порталов, а GM-меню и GM-карты нет (D96).
+      await expect(
+        locationCard.getByTestId('player-location-map'),
+      ).toHaveAttribute('data-preview-state', 'ready');
+      await expect(
+        locationCard.getByTestId('player-location-preview'),
+      ).toBeVisible();
+      await expect(
+        locationCard.getByTestId('player-location-open'),
+      ).toBeVisible();
+      await expect(locationCard.locator('[data-token-id]')).toHaveCount(0);
+      await expect(locationCard.getByTestId('scene-portal-marker')).toHaveCount(
+        0,
+      );
+      await expect(locationCard.getByTestId('location-menu')).toHaveCount(0);
+      await expect(locationCard.getByTestId('location-preview')).toHaveCount(0);
+      await expect(panel.getByTestId('location-map')).toHaveCount(0);
       // Редакторских контролов у игрока нет ни в карточке, ни на вкладке.
       await expect(panel.getByTestId('scene-gallery-edit')).toHaveCount(0);
       await expect(panel.getByTestId('scene-gallery-activate')).toHaveCount(0);
@@ -156,7 +176,14 @@ test.describe('сцены игрока', () => {
         .getByTestId('player-location-card')
         .filter({ hasText: 'Flooded crypt' });
       await expect(locationCard).toBeVisible();
-      await locationCard.getByTestId('player-location-open').click();
+      await expect(
+        locationCard.getByTestId('player-location-map'),
+      ).toHaveAttribute('data-preview-state', 'ready');
+      await expect(
+        locationCard.getByTestId('player-location-open'),
+      ).toBeVisible();
+      // Клик по превью открывает тот же просмотр, что и «Открыть локацию».
+      await locationCard.getByTestId('player-location-preview').click();
 
       const locationViewer = page.getByTestId('player-location-viewer');
       await expect(locationViewer).toBeVisible();

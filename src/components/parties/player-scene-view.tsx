@@ -7,7 +7,6 @@ import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import {
@@ -19,6 +18,7 @@ import {
   type PlayerSceneList,
 } from '@/lib/scene';
 
+import { LocationCard } from './location-card';
 import { PlayerLocationViewer } from './player-location-viewer';
 import { ScenesGallery } from './scenes-gallery';
 
@@ -149,37 +149,21 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
               {t('scenes.playerLocationsHint')}
             </p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Тот же шаблон карточки, что у мастера (превью 16:10, название,
+              счётчики, «Открыть локацию»), но read-only: без меню действий и
+              с композитной картой без токенов/портов (D96). Клик по превью и
+              кнопка одинаково открывают просмотр локации. */}
+          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))] gap-3">
             {locations.map((location) => (
-              <Card key={location.id} data-testid="player-location-card">
-                <CardContent className="flex h-full flex-col gap-2 p-4">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-sm font-semibold">
-                      {location.name}
-                    </h3>
-                    <p className="text-muted-foreground text-11px mt-0.5">
-                      {t('scenes.locationMeta', {
-                        scenes: location.sceneCount,
-                        cols: location.cols,
-                        rows: location.rows,
-                      })}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="mt-auto min-w-0 text-xs"
-                    onClick={() => setLocationViewerId(location.id)}
-                    aria-label={t('scenes.openLocationNamed', {
-                      name: location.name,
-                    })}
-                    data-testid="player-location-open"
-                  >
-                    {t('scenes.openLocation')}
-                  </Button>
-                </CardContent>
-              </Card>
+              <LocationCard
+                key={location.id}
+                partyId={partyId}
+                audience="player"
+                location={location}
+                canManage={false}
+                onPreview={() => setLocationViewerId(location.id)}
+                onOpen={() => setLocationViewerId(location.id)}
+              />
             ))}
           </div>
         </section>
