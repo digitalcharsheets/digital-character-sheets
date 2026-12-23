@@ -81,11 +81,14 @@ the gallery, and `?tab=scenes&scene=sc_…` still opens the editor once and
 clears the parameter; `tab`, foreign URL parameters and the hash are kept, and
 an in-app close of an overlay does not leave duplicate history records.
 In the overview, clicking a tile selects a scene and **Show** makes it live on
-the existing table display; the section header «Сцены в локации» carries the
-single status pill (`● Live: name` or `● Not live`), the active tile is marked
-by a green ring and `aria-current` (no text badge), the active row and the
-selected-scene panel use highlight/ring and `aria-current` and hide «Show»,
-and the read-only location viewer shows one indicator in its header (D81).
+the existing table display; the selected-scene panel sits above two sidebar
+tabs and stays visible on both, the **Scenes in this location** tab carries the
+single status pill (`● Live: name` or `● Not live`), and the **Transitions**
+tab holds the portal hint, «Add transition» and the transition list; the
+**Table screen** note stays under the tabs (D95). The active tile is marked by
+a green ring and `aria-current` (no text badge), the active row and the
+selected-scene panel use highlight/ring and `aria-current` and hide «Show», and
+the read-only location viewer shows one indicator in its header (D81).
 In the overview's scene and transition lists the scene name takes its own
 full-width line (up to two lines, full text in `title`) with Show/Edit/⋯ below
 it; transition routes and captions wrap instead of truncating, and chapter meta

@@ -1928,6 +1928,34 @@ the flat-cinematic overlay assertion/order check and the
 `scene-token-walls-{gm-run,tv-diorama-cinematic,tv-flat-cinematic}-desktop-en.png`;
 `scene-occlusion-tv-cinematic-dark-en.png` is unchanged). `npm run verify` — exit 0 (894 unit files: 892/2; 7 755 tests: 7 752/3; smoke 100/100); deadcode 4 084 exports (test-only 225/225); dedupe **115 clones / 2 138 lines** (ceiling 116 / 2 150, tightened this release); `test:layout` 780 unit files. Unit and full-pass counts are in the journal §11.
 
+**Follow-up 0.57.1-rc.7 (D95, location overview sidebar tabs):** no new host
+unit file; `tests/unit/parties/location-map-overview.test.ts` adds a
+tab-switching case and retargets the Live-status check to the scenes tab panel
+(+1 test); `tests/unit/i18n-split-equivalence.test.ts` pins **2 204** keys (EN
+`b1aec490a32aa4291f2a2d120da299551992acc1648f0eb5d9504039325f756d`, RU
+`06ac61aba9b8ae12955b8051775a0369ecc8a4c63fb7e3ffca56c1d6b1baf153`;
++`scenes.locationPanelTabs`). Visual: `location-label-helpers.ts` adds
+`openLocationPanel` and `expectLocationListsReadable` switches tabs (checking
+both lists and restoring the scenes tab); `locations.spec.ts` opens the
+transitions tab for its portal assertions and adds the new
+`locations-overview-portals-desktop-en.png` baseline; `locations-overview.spec.ts`
+(portal scenario), `scene-door-links.spec.ts` (+ helper),
+`scene-door-links.tablet.spec.ts` and `locations.tablet.spec.ts` open/expect
+the tabs. Full pass (`--update-snapshots=changed`, clean `npm ci`) — **814
+passed / 4 skipped / 0 failed** (9.1m); **533 baselines** (332 host + 201
+plugin; **1 new + 11 re-shot**: `locations-overview-portals-desktop-en.png`,
+`locations-overview-{desktop,dark,warm,mobile,tablet}-en.png`,
+`locations-overview-layout-{desktop,tablet}-en.png`,
+`locations-overview-resize-desktop-en.png`,
+`locations-overview-door-links-dialog-desktop-en.png`, `locations-add-scene-{dark,warm}-en.png`;
+the four library frames re-shot byte-noise by `--update-snapshots=all` in the
+targeted run were reverted to HEAD). The core unit suite is **894** files /
+**7 756** tests (7 753 passed / 3 skipped); `npm run verify` — exit 0 (894
+unit files: 892/2; 7 756 tests: 7 753/3; smoke 100/100; deadcode 4 084
+exports, test-only 225/225; dedupe 115 clones / 2 137 lines, ceiling 116 /
+2 150; `rc7-final-verify.log`). Unit and full-pass counts are in the journal
+§11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
