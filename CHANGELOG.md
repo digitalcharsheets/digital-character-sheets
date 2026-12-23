@@ -28,6 +28,26 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.10] - 2026-12-23
+
+Follow-up to rc.9: DH1/DH2 weapon add buttons moved under their own section
+headings. Visual-only fix; no API, storage, export, i18n or plugin changes.
+
+### Fixed
+
+- **Weapon add buttons inside their sections (D98).** In Dark Heresy 1e and 2e
+  the «Add melee weapon» and «Add ranged weapon» buttons rendered before the
+  `Melee Weapons` / `Ranged Weapons` headings, so they visually belonged to the
+  previous block and looked detached from the section they add to. Both buttons
+  in both games now render under their heading, above the weapon cards; the
+  equipped/unequipped groups, reordering and drop zones are unchanged, and
+  read-only mode still shows no add button.
+
+### Notes
+
+- No new i18n keys (2 204). Visual baselines for the DH equipment frames are
+  re-shot; unit counts stay at 895 files / 7 762 tests.
+
 ## [0.57.1-rc.9] - 2026-12-23
 
 Follow-up to rc.8: the TV display page now fills the phone screen outside
