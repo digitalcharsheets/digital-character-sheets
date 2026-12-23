@@ -1,5 +1,7 @@
 // src/lib/viewport.ts
 
+import type { Viewport } from 'next';
+
 /**
  * ─── LANDMARK: VIEWPORT_THRESHOLDS ──────────────────────────────────────────
  * Единственное место в коде, где объявлены числа порогов раскладки. Копии
@@ -70,3 +72,24 @@ export function resolveViewport(width: number): ViewportFlags {
     isTabletScreen: !isSmallScreen && width < DESKTOP_MIN,
   };
 }
+
+/**
+ * ─── LANDMARK: ROOT_VIEWPORT ──────────────────────────────────────────────
+ * Мета-тег viewport приложения. `minimum-scale=1` — не косметика: при
+ * масштабе интерфейса меньше 100% оболочка `UIScaleWrapper` раскладывается
+ * в `100/scale vw` (например, 166.7vw при 60%) и формально шире экрана.
+ * Chrome Android (Beta 160) без нижней границы масштаба ужимал страницу ниже
+ * 1.0x, чтобы «вписать» широкую оболочку: фиксированный корень оставался
+ * 100vw×100dvh и занимал только ~60% экрана, а справа и снизу оставалась
+ * пустота; в полноэкранном режиме масштаб сбрасывался и всё было хорошо.
+ * `minimum-scale=1` запрещает такое ужимание (pinch-зум внутрь до 5x
+ * сохраняется), поэтому ТВ-экран на телефоне заполняет вьюпорт в обеих
+ * ориентациях. См. D97.
+ */
+export const ROOT_VIEWPORT: Omit<Viewport, 'themeColor'> = {
+  width: 'device-width',
+  initialScale: 1,
+  minimumScale: 1,
+  maximumScale: 5,
+  userScalable: true,
+};

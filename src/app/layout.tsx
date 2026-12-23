@@ -2,6 +2,8 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies, headers } from 'next/headers';
 
+import { ROOT_VIEWPORT } from '@/lib/viewport';
+
 import './fonts/fonts.css';
 import './globals.css';
 
@@ -172,16 +174,15 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+/*
+  Мета-тег viewport (и `minimum-scale=1` против ужимания страницы на Android
+  при масштабе интерфейса меньше 100%) живёт в `lib/viewport.ts` — там же его
+  проверяет unit-тест и визуальный сценарий ТВ на телефоне (D97). Цвет
+  системной полосы и адресной строки остаётся здесь: это цвет плитки знака,
+  и ui-kit-гейт разрешает raw-цвет только в этом файле/манифесте.
+*/
 export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 5,
-  userScalable: true,
-  /*
-    Цвет системной полосы и адресной строки. Тот же цвет, что у плитки
-    знака: иконка во вкладке и полоса браузера не спорят. Манифест красит
-    им же экран запуска.
-  */
+  ...ROOT_VIEWPORT,
   themeColor: '#4F60C9',
 };
 

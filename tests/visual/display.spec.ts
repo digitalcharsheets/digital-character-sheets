@@ -478,6 +478,100 @@ test.describe('экран игроков', () => {
   );
 
   test(
+    'телефон: масштаб интерфейса 60% заполняет экран в обеих ориентациях',
+    { tag: ['@mobile'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной дисплейной ссылки (нужен data-dir)');
+
+      await context.addInitScript(() => {
+        try {
+          localStorage.setItem('ui-scale', '0.6');
+        } catch {
+          /* storage недоступен — не критично */
+        }
+      });
+      await prepare(context, {
+        authenticated: false,
+        language: 'en',
+        theme: 'dark',
+      });
+      await openApp(page, `/display/${display!.token}`);
+      await expect(page.getByTestId('display-screen')).toBeVisible();
+
+      // Храповик Chrome Android: без minimum-scale=1 широкая оболочка UI scale
+      // 60% (166.7vw) ужимала страницу ниже 100%, и фиксированный корень
+      // занимал ~60% экрана (D97). Проверяем мета-тег и фактический кадр.
+      const meta = page.locator('meta[name="viewport"]');
+      await expect(meta).toHaveAttribute('content', /initial-scale=1/);
+      await expect(meta).toHaveAttribute('content', /minimum-scale=1/);
+      await expect(meta).toHaveAttribute('content', /maximum-scale=5/);
+
+      const layout = async () =>
+        page.evaluate(() => {
+          const rect = (selector: string) => {
+            const el = document.querySelector(selector);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+          };
+          return {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            uiScale: getComputedStyle(document.documentElement)
+              .getPropertyValue('--ui-scale')
+              .trim(),
+            viewportScale: window.visualViewport?.scale ?? null,
+            wrapper: rect('[data-ui-scale-wrapper]'),
+            screen: rect('[data-testid="display-screen"]'),
+          };
+        });
+
+      for (const orientation of ['portrait', 'landscape'] as const) {
+        if (orientation === 'landscape') {
+          await page.setViewportSize({ width: 839, height: 412 });
+          await expect(page.getByTestId('display-screen')).toBeVisible();
+          await page.waitForTimeout(300);
+        }
+        const current = await layout();
+        expect(current.uiScale, `${orientation}: масштаб 60%`).toBe('0.6');
+        expect(current.viewportScale, `${orientation}: страница не ужата`).toBe(
+          1,
+        );
+        for (const [name, box] of [
+          ['оболочка', current.wrapper],
+          ['экран', current.screen],
+        ] as const) {
+          expect(box, `${orientation}: ${name}`).not.toBeNull();
+          expect(
+            Math.abs(box!.x),
+            `${orientation}: ${name} — левый край`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(box!.y),
+            `${orientation}: ${name} — верхний край`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(box!.w - current.width),
+            `${orientation}: ${name} — ширина`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(box!.h - current.height),
+            `${orientation}: ${name} — высота`,
+          ).toBeLessThanOrEqual(1);
+        }
+        await expectNoHorizontalOverflow(page);
+        await screenshotPage(
+          page,
+          orientation === 'portrait'
+            ? 'display-tv-mobile-ui-scale-60-en.png'
+            : 'display-tv-mobile-landscape-ui-scale-60-en.png',
+        );
+      }
+    },
+  );
+
+  test(
     'ТВ: 304-опрос не ломает диораму и не меняет кадр',
     { tag: ['@desktop'] },
     async ({ page, context }) => {

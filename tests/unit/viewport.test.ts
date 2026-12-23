@@ -5,6 +5,7 @@ import {
   MOBILE_MAX,
   resolveSheetPresentation,
   resolveViewport,
+  ROOT_VIEWPORT,
   TABLET_MIN,
 } from '@/lib/viewport';
 
@@ -94,5 +95,23 @@ describe('resolveSheetPresentation', () => {
 
   it('предпочтение не включает телефонную подачу', () => {
     expect(resolveSheetPresentation(false, true).isPhoneView).toBe(false);
+  });
+});
+
+/**
+ * Мета-тег viewport: `minimum-scale=1` не даёт Chrome Android ужать страницу
+ * ниже 100% из-за широкой оболочки UI scale < 100% (иначе фиксированный
+ * корень занимает ~60% экрана, а вокруг остаётся пустота — D97). Pinch-зум
+ * внутрь (до 5x) при этом сохраняется.
+ */
+describe('ROOT_VIEWPORT', () => {
+  it('фиксирует нижнюю границу масштаба 1.0 и разрешает зум внутрь', () => {
+    expect(ROOT_VIEWPORT).toEqual({
+      width: 'device-width',
+      initialScale: 1,
+      minimumScale: 1,
+      maximumScale: 5,
+      userScalable: true,
+    });
   });
 });
