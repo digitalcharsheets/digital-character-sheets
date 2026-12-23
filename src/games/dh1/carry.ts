@@ -12,6 +12,10 @@ import type { DH1Character } from './types';
  * Фактический вес — сумма инвентаря, надетой брони и экипированного оружия.
  * Вес оружия и брони хранится свободной строкой, поэтому перед сложением
  * приводится к килограммам; пустое поле считается нулём.
+ *
+ * Для шкалы нагрузки нужна разбивка по источникам (броня / оружие / инвентарь):
+ * `carriedWeightBreakdown` отдаёт её и общий итог, а `carriedWeight` остаётся
+ * его суммой для derive/Excel.
  */
 
 interface DH1CarryLimits {
@@ -53,35 +57,41 @@ export function carryLimits(sbPlusTb: number): DH1CarryLimits {
   return { carry, lift, push, capped: index > CARRY_TABLE.length - 1 };
 }
 
-/** Вес экипированного оружия и надетой брони; строки инвентаря — отдельно. */
-function equipmentWeight(character: {
-  equipment?: DH1Character['equipment'];
-}): number {
+/**
+ * Разбивка фактического веса по источникам. Броня — все заполненные слоты
+ * (у неё нет флага «надето»), оружие — только экипированное, инвентарь —
+ * строки «в наличии» с учётом количества. `total` — тот же фактический вес, что считает внутренний `carriedWeight` (derive/Excel).
+ */
+export function carriedWeightBreakdown(
+  character: Pick<DH1Character, 'inventory'> & {
+    equipment?: DH1Character['equipment'];
+  },
+): { armor: number; weapons: number; inventory: number; total: number } {
   const equipment = character.equipment;
-  if (!equipment) return 0;
-  let total = 0;
-  for (const weapon of [
-    ...(equipment.weapons?.melee ?? []),
-    ...(equipment.weapons?.ranged ?? []),
-  ]) {
-    if (weapon.equipped) total += parseWeightKg(weapon.weight) ?? 0;
+  let armor = 0;
+  let weapons = 0;
+  if (equipment) {
+    for (const piece of Object.values(equipment.armor ?? {})) {
+      if (piece) armor += parseWeightKg(piece.weight) ?? 0;
+    }
+    for (const weapon of [
+      ...(equipment.weapons?.melee ?? []),
+      ...(equipment.weapons?.ranged ?? []),
+    ]) {
+      if (weapon.equipped) weapons += parseWeightKg(weapon.weight) ?? 0;
+    }
   }
-  for (const piece of Object.values(equipment.armor ?? {})) {
-    if (piece) total += parseWeightKg(piece.weight) ?? 0;
-  }
-  return total;
+  const inventory = inventoryTotals(character.inventory ?? []).weight;
+  return { armor, weapons, inventory, total: armor + weapons + inventory };
 }
 
 /** Фактический вес: инвентарь, экипированное оружие и броня. */
-export function carriedWeight(
+function carriedWeight(
   character: Pick<DH1Character, 'inventory'> & {
     equipment?: DH1Character['equipment'];
   },
 ): number {
-  return (
-    inventoryTotals(character.inventory ?? []).weight +
-    equipmentWeight(character)
-  );
+  return carriedWeightBreakdown(character).total;
 }
 
 /** Перегруз — строго больше лимита переноса. */

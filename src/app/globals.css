@@ -160,6 +160,15 @@ body > div:first-child {
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
+    /*
+      ─── LANDMARK: CARRY_BAR_COLORS ───
+      Сегменты шкалы нагрузки DH1/DH2 (броня / оружие / инвентарь). Это
+      диаграммные, а не текстовые цвета: подписи и легенда остаются на
+      токенах текста, поэтому палитра работает и в тёмной, и в светлой теме.
+    */
+    --carry-armor: 194 52% 39%;
+    --carry-weapons: 14 51% 50%;
+    --carry-inventory: 41 68% 39%;
     --radius: 0.5rem;
     --sidebar-background: 240 18% 94%;
     --sidebar-foreground: 228 12% 13%;
@@ -207,6 +216,9 @@ body > div:first-child {
     --destructive-soft-foreground: 8 55% 30%;
     --border: 35 15% 72%;
     --input: 35 12% 52%;
+    --carry-armor: 194 50% 37%;
+    --carry-weapons: 12 53% 47%;
+    --carry-inventory: 40 64% 36%;
     --ring: 232 38% 42%;
     --sidebar-background: 38 38% 92%;
     --sidebar-foreground: 28 18% 16%;
@@ -260,6 +272,9 @@ body > div:first-child {
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    --carry-armor: 195 38% 63%;
+    --carry-weapons: 13 72% 68%;
+    --carry-inventory: 40 59% 63%;
     --sidebar-background: 228 9% 15%;
     --sidebar-foreground: 40 8% 96%;
     --sidebar-primary: 232 55% 55%;
@@ -287,6 +302,33 @@ body > div:first-child {
 @layer utilities {
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom, 1rem);
+  }
+  /* Сегменты шкалы груза и штриховка перегруза (D99). Цвета — из
+     `--carry-*`; штриховка берёт `--destructive`, маркер Ноши — `--foreground`. */
+  .carry-seg-armor {
+    background-color: hsl(var(--carry-armor));
+  }
+  .carry-seg-weapons {
+    background-color: hsl(var(--carry-weapons));
+  }
+  .carry-seg-inventory {
+    background-color: hsl(var(--carry-inventory));
+  }
+  .carry-dot-armor {
+    background-color: hsl(var(--carry-armor));
+  }
+  .carry-dot-weapons {
+    background-color: hsl(var(--carry-weapons));
+  }
+  .carry-dot-inventory {
+    background-color: hsl(var(--carry-inventory));
+  }
+  .carry-over-zone {
+    background: repeating-linear-gradient(
+      135deg,
+      hsl(var(--destructive) / 0.65) 0 5px,
+      hsl(var(--destructive) / 0.28) 5px 10px
+    );
   }
 }
 

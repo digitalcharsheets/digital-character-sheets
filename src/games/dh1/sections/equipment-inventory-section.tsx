@@ -50,7 +50,12 @@ import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
 import { ARMOR_TYPES, normalizeArmorType } from '../armor-types';
-import { carriedWeight, carryLimits, formatKg, isEncumbered } from '../carry';
+import {
+  carriedWeightBreakdown,
+  carryLimits,
+  formatKg,
+  isEncumbered,
+} from '../carry';
 import { statBonus, statTotal } from '../dh-stats';
 import {
   equipmentPrice,
@@ -730,17 +735,22 @@ export function EquipmentInventorySection({
   );
   const inventoryTotal = inventoryTotals(currentInventory);
   const totalPrice = inventoryTotal.price + equipmentPrice(currentEquipment);
-  const strengthBonus = statBonus(
-    statTotal(character.stats?.strength, character.statUpgrades?.strength),
+  const strengthTotal = statTotal(
+    character.stats?.strength,
+    character.statUpgrades?.strength,
   );
-  const toughnessBonus = statBonus(
-    statTotal(character.stats?.toughness, character.statUpgrades?.toughness),
+  const toughnessTotal = statTotal(
+    character.stats?.toughness,
+    character.statUpgrades?.toughness,
   );
+  const strengthBonus = statBonus(strengthTotal);
+  const toughnessBonus = statBonus(toughnessTotal);
   const carryValues = carryLimits(strengthBonus + toughnessBonus);
-  const carriedWeightValue = carriedWeight({
+  const carryBreakdown = carriedWeightBreakdown({
     inventory: currentInventory,
     equipment: currentEquipment,
   });
+  const carriedWeightValue = carryBreakdown.total;
   const carryEncumbered = isEncumbered(carriedWeightValue, carryValues.carry);
   const equippedMeleeWeapons = (currentEquipment.weapons?.melee ?? []).filter(
     (w) => w.equipped,
@@ -3026,16 +3036,52 @@ export function EquipmentInventorySection({
                     lift: formatKg(carryValues.lift),
                     push: formatKg(carryValues.push),
                   }}
+                  breakdown={carryBreakdown}
+                  carryLimit={carryValues.carry}
+                  formatWeight={formatKg}
                   labels={{
                     total: t('dh1.totalCarriedWeight'),
                     carry: t('dh1.carryWeight'),
                     lift: t('dh1.liftWeight'),
                     push: t('dh1.pushWeight'),
+                    armor: t('dh1.carryArmor'),
+                    weapons: t('dh1.carryWeapons'),
+                    inventory: t('dh1.carryInventory'),
+                    free: t('dh1.carryFree'),
+                    overload: t('dh1.carryOver'),
                     encumbered: t('dh1.encumbered'),
                     capped: t('dh1.carryCapped'),
                     notes: t('dh1.carryNotes'),
                     hint: t('dh1.carryHint'),
                     unit: t('dh1.carryUnit'),
+                    how: t('dh1.carryHow'),
+                    bar: t('dh1.carryBarLabel', {
+                      armor: formatKg(carryBreakdown.armor),
+                      weapons: formatKg(carryBreakdown.weapons),
+                      inventory: formatKg(carryBreakdown.inventory),
+                      carry: formatKg(carryValues.carry),
+                    }),
+                    howLimits: t('dh1.carryHowLimits'),
+                    howSb: t('dh1.carryHowSb'),
+                    howTb: t('dh1.carryHowTb'),
+                    howSbExample: t('dh1.carryHowSbExample', {
+                      value: strengthTotal,
+                      bonus: strengthBonus,
+                    }),
+                    howTbExample: t('dh1.carryHowTbExample', {
+                      value: toughnessTotal,
+                      bonus: toughnessBonus,
+                    }),
+                    howFormula: t('dh1.carryHowFormula', {
+                      sb: strengthBonus,
+                      tb: toughnessBonus,
+                      sum: strengthBonus + toughnessBonus,
+                      carry: formatKg(carryValues.carry),
+                      lift: formatKg(carryValues.lift),
+                      push: formatKg(carryValues.push),
+                    }),
+                    howOverload: t('dh1.carryHowOverload'),
+                    howEditions: t('dh1.carryHowEditions'),
                   }}
                   encumbered={carryEncumbered}
                   capped={carryValues.capped}

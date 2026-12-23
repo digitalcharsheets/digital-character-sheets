@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  carriedWeightBreakdown,
   carryFromCharacter,
   carryLimits,
   formatKg,
@@ -141,6 +142,87 @@ describe('DH2: грузоподъёмность по таблице SB+TB', () =
       },
     ];
     expect(carryFromCharacter(character).totalCarriedWeight).toBe('3.5');
+  });
+
+  it('разбивка веса: броня, экипированное оружие и инвентарь отдельно', () => {
+    const character = sheetWithSum(7);
+    character.equipment.armor.Head = {
+      ap: 4,
+      type: 'Flak',
+      mods: '',
+      quality: 'Common',
+      weight: '2 кг',
+    };
+    character.equipment.armor.Body = {
+      ap: 5,
+      type: 'Flak',
+      mods: '',
+      quality: 'Common',
+      weight: '5,5',
+    };
+    character.equipment.weapons.melee = [
+      {
+        id: 'm1',
+        name: 'Sword',
+        type: 'Melee',
+        range: '—',
+        penetration: '0',
+        damage: '1d10',
+        traits: '',
+        weight: '3',
+        equipped: true,
+      },
+    ];
+    character.equipment.weapons.ranged = [
+      {
+        id: 'r1',
+        name: 'Lasgun',
+        type: 'Basic',
+        range: '100 m',
+        rof: 'S/3/—',
+        damage: '1d10+3 E',
+        clip: 60,
+        clipSize: 60,
+        reload: 'Full',
+        traits: '',
+        weight: '2',
+        equipped: true,
+      },
+      {
+        id: 'r2',
+        name: 'Hunting rifle',
+        type: 'Solid projectile',
+        range: '150 m',
+        rof: 'S/—/—',
+        damage: '1d10+3',
+        clip: 4,
+        clipSize: 5,
+        reload: '2 Full',
+        traits: '',
+        weight: '9',
+        equipped: false,
+      },
+    ];
+    character.inventory = [
+      {
+        id: 'a',
+        name: 'Rations',
+        status: 'default',
+        quantity: 2,
+        weight: 10.5,
+      },
+      { id: 'b', name: 'Lost key', status: 'lost', quantity: 1, weight: 10 },
+    ];
+    // Броня — все заполненные слоты; оружие — только экипированное; инвентарь
+    // — с количеством и без «потеряно». Неэкипированная винтовка (9 кг) и
+    // потерянный ключ (10 кг) в разбивку не входят.
+    expect(carriedWeightBreakdown(character)).toEqual({
+      armor: 7.5,
+      weapons: 5,
+      inventory: 21,
+      total: 33.5,
+    });
+    expect(carryFromCharacter(character).totalCarriedWeight).toBe('33.5');
   });
 
   it('derive пишет carry и сохраняет заметку', () => {

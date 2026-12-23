@@ -108,6 +108,12 @@ const GAME_MENTION_ALLOWANCE = {
       'host-сценарий вкладок заметок: временный лист создаётся через API, правила редакции не проверяются',
     removeBy: 'остаётся: host-сценарий',
   },
+  'tests/visual/dh-carry.spec.ts': {
+    max: 15,
+    reason:
+      'общий компонент CarrySummary у DH1/DH2 (D99): один сценарий проверяет шкалу, легенду, «Как считается» и перегруз в обеих редакциях; по-плагинные копии дублировали бы seeded-фикстуры и 200 строк теста',
+    removeBy: 'остаётся: общий компонент CarrySummary',
+  },
   'tests/visual/basic-pages.spec.ts': {
     max: 3,
     reason:
