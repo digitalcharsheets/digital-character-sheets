@@ -28,6 +28,40 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.5] - 2026-12-23
+
+Follow-up to rc.4: applying old unsaved edits over a sheet that changed
+elsewhere no longer reverts newer changes (such as spell-slot levels or
+character levels), and the D&D sheet sends only the fields that actually
+changed. No API, storage, sheet schema, export or plugin changes.
+
+### Fixed
+
+- **«Применить» old unsaved edits respects newer saves (D93).** An unsaved
+  patch now stores the server values it was based on (`base`). When the sheet
+  changed in another window/device since then, «Применить» merges field by
+  field: fields already changed on the server keep the server value (and a
+  toast reports that some old edits were not applied); independent old edits
+  are applied on top of the current version. An old spell edit no longer
+  resets newer spell-slot levels, and an old progression edit no longer rolls
+  back newer levels/multiclasses. Entries from the previous format (without
+  `base`) are dropped instead of being applied blindly.
+- **D&D sheet: minimal section patches (D93).** The progression, spells and
+  combat sections now send only changed fields — a spell edit no longer
+  carries stale `spellSlots`, an XP/multiclass edit no longer carries stale
+  `level`/`multiclasses`, an HP edit no longer carries stale AC/attacks/
+  resources. This also keeps a live `409` retry from overwriting untouched
+  fields changed elsewhere.
+
+### Notes
+
+- i18n: added `common.unsavedPartialApply`; reworded `common.unsavedRestoreDesc`
+  to explain that fields changed elsewhere stay as on the server. Contract:
+  **2 203** keys per locale (EN `868f65437f2f5b4e71ff3d6207e0df7e232837f53eada6ecf7f98b2da9581099`,
+  RU `47fbab95efd988a50ae1f0cd30e9518a26a338452817183d7d3f7fd80d4f6b5e`).
+- Existing unsaved edits stored by earlier builds (TTL 24 h) are discarded on
+  read because they carry no base snapshot to merge safely.
+
 ## [0.57.1-rc.4] - 2026-12-23
 
 Follow-up to rc.3: the “Table screen” link block now belongs to the table page
