@@ -28,6 +28,33 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.7] - 2026-12-23
+
+Follow-up to rc.6: the location overview sidebar now splits scenes and
+transitions into two tabs instead of stacking both lists vertically. No API,
+storage, export, scene schema or plugin changes.
+
+### Changed
+
+- **Location overview: «Scenes in this location» and «Transitions» tabs (D95).**
+  The scene list and the transition list live in two tabs of the sidebar under
+  the selected-scene panel, so a location with many scenes no longer stretches
+  the editor down the page. The scenes tab keeps the location meta, the Live
+  status pill, «Add scene»/«New scene» and the scene rows; the transitions tab
+  keeps the hint, «Add transition» and the transition rows. The map, tile
+  selection, transition markers, layout actions, door links and read-only /
+  mobile behaviour are unchanged.
+
+### Notes
+
+- i18n: added `scenes.locationPanelTabs` (the tabs' accessible name); contract:
+  **2 204** keys per locale (EN `b1aec490a32aa4291f2a2d120da299551992acc1648f0eb5d9504039325f756d`,
+  RU `06ac61aba9b8ae12955b8051775a0369ecc8a4c63fb7e3ffca56c1d6b1baf153`).
+- Visual: overview frames (desktop dark/light/warm, mobile, tablet and layout
+  views) and the add-scene/door-links dialog frames are re-shot with the tabs;
+  a new `locations-overview-portals-desktop-en.png` frame shows the transitions
+  tab.
+
 ## [0.57.1-rc.6] - 2026-12-23
 
 Follow-up to rc.5: walls now block token placement and cover tokens on the TV
