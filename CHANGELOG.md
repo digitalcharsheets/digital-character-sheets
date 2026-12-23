@@ -28,6 +28,36 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.11] - 2026-12-23
+
+Follow-up to rc.10: the DH1/DH2 «Груз» zone gets a load bar with a weight
+breakdown and a «How it works» popover, built on top of the current zone.
+No API, storage, schema, export or host-i18n changes.
+
+### Added
+
+- **Load bar, breakdown and «How it works» (D99).** The carry zone now shows
+  one segmented bar above the existing four cards: armour, equipped weapons
+  and inventory in proportion to Carry, with one legend line (`Armour N kg`,
+  `Weapons N kg`, `Inventory N kg`, `Free N kg`). On overload the scale
+  stretches to the total weight, a marker stands on Carry and the excess is
+  hatched; the `Encumbered` badge is unchanged. An `ⓘ How it works` popover
+  explains that Carry / Lift / Push come from the SB+TB table (bonus = tens
+  digit of Strength / Toughness, with the sheet's live values and formula),
+  overload, and the DH1/DH2 rounding difference. The hint under the block now
+  states the real weight composition: inventory + armour + equipped weapons;
+  an empty «Weight, kg» field counts as 0.
+
+### Changed
+
+- **DH carry modules.** `carriedWeightBreakdown` in both editions returns
+  armour / equipped weapons / inventory / total; `totalCarriedWeight`,
+  exports and the stored schema are unchanged.
+- **DH dictionaries.** 14 new carry keys and a corrected `carryHint` in both
+  editions (EN/RU parity; host dictionaries stay at 2 204 keys).
+- **Visual baselines.** New `dh-carry.spec.ts` baselines for DH1/DH2 (normal,
+  popover, overload, 12/5/21 and 14/9/29 kg); DH equipment frames re-shot.
+
 ## [0.57.1-rc.10] - 2026-12-23
 
 Follow-up to rc.9: DH1/DH2 weapon add buttons moved under their own section
