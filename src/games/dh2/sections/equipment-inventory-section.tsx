@@ -917,24 +917,24 @@ export function EquipmentInventorySection({
                 }
               >
                 <div className="space-y-4" data-testid="melee-weapons">
-                  {!readOnly && (
-                    <Button
-                      data-testid="add-melee-weapon"
-                      onClick={addMeleeWeapon}
-                      size="sm"
-                      className="mb-2 w-full"
-                    >
-                      <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
-                      {t('dh2.meleeWeapons')}
-                    </Button>
-                  )}
-
                   <div>
                     <div className="mb-2 flex items-center justify-between">
                       <h4 className="text-lg font-semibold">
                         {t('dh2.meleeWeapons')}
                       </h4>
                     </div>
+                    {!readOnly && (
+                      <Button
+                        data-testid="add-melee-weapon"
+                        onClick={addMeleeWeapon}
+                        size="sm"
+                        className="mb-2 w-full"
+                      >
+                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
+                        {t('dh2.meleeWeapons')}
+                      </Button>
+                    )}
+
                     <div className="space-y-2">
                       {equippedMeleeWeapons.map((weapon) => (
                         <SortableItem
@@ -1545,24 +1545,24 @@ export function EquipmentInventorySection({
                 }
               >
                 <div className="space-y-4" data-testid="ranged-weapons">
-                  {!readOnly && (
-                    <Button
-                      data-testid="add-ranged-weapon"
-                      onClick={addRangedWeapon}
-                      size="sm"
-                      className="mb-2 w-full"
-                    >
-                      <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
-                      {t('dh2.rangedWeapons')}
-                    </Button>
-                  )}
-
                   <div>
                     <div className="mb-2 flex items-center justify-between">
                       <h4 className="text-lg font-semibold">
                         {t('dh2.rangedWeapons')}
                       </h4>
                     </div>
+                    {!readOnly && (
+                      <Button
+                        data-testid="add-ranged-weapon"
+                        onClick={addRangedWeapon}
+                        size="sm"
+                        className="mb-2 w-full"
+                      >
+                        <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
+                        {t('dh2.rangedWeapons')}
+                      </Button>
+                    )}
+
                     <div className="space-y-2">
                       {equippedRangedWeapons.map((weapon) => (
                         <SortableItem
