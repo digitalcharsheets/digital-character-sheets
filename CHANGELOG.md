@@ -28,6 +28,36 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.12] - 2026-12-23
+
+Follow-up to rc.11: the DH1/DH2 carry zone now explains its own texts and no
+longer mentions the other edition. No API, storage, schema, export or host-i18n
+changes.
+
+### Changed
+
+- **Own edition in «How it works» (D100).** DH1 now says only that Lift/Push
+  are rounded up to whole kilograms; DH2 now says only that they are exactly
+  ×2 and ×4 of Carry. The shared overload/cap line stays; a sheet no longer
+  mentions the other edition.
+- **Weight composition moved into «How it works».** The bottom hint («Вес:
+  инвентарь + броня + экипированное оружие. Пустое «Вес, кг» = 0») is removed
+  from under the block; the full sentence — inventory rows (weight × quantity,
+  «lost» excluded) + all filled armour slots + equipped weapons, empty weight =
+  0 — is now the first paragraph of the popover. One place explains the
+  calculation, without a cryptic duplicate.
+- **«Modifiers» explained.** The field remains (it stores `carry.notes`, shown
+  in history and exported) and now carries the line «Ручная заметка; на расчёт
+  не влияет» / “Manual note; does not affect calculations.” No calculation
+  reads it; situational modifiers are accounted for by hand.
+
+### Notes
+
+- DH dictionaries: DH1 987, DH2 840 (`carryHint` removed; `carryHowWeight` and
+  `carryNotesHint` added; `carryHowEditions` → `carryHowRounding`); host
+  dictionaries stay at 2 204 keys.
+- Visual: the 6 `dh-carry` baselines and the 7 DH inventory frames are re-shot.
+
 ## [0.57.1-rc.11] - 2026-12-23
 
 Follow-up to rc.10: the DH1/DH2 «Груз» zone gets a load bar with a weight
@@ -53,7 +83,7 @@ No API, storage, schema, export or host-i18n changes.
 - **DH carry modules.** `carriedWeightBreakdown` in both editions returns
   armour / equipped weapons / inventory / total; `totalCarriedWeight`,
   exports and the stored schema are unchanged.
-- **DH dictionaries.** 14 new carry keys and a corrected `carryHint` in both
+- **DH dictionaries.** 15 new carry keys and a corrected `carryHint` in both
   editions (EN/RU parity; host dictionaries stay at 2 204 keys).
 - **Visual baselines.** New `dh-carry.spec.ts` baselines for DH1/DH2 (normal,
   popover, overload, 12/5/21 and 14/9/29 kg); DH equipment frames re-shot.
