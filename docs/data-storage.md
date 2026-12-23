@@ -366,7 +366,9 @@ can be fractional. JSON and Excel recompute it from the sheet's characteristics,
 so an export cannot carry a creation-time snapshot. Carrying capacity is derived too: `carry` follows the SB+TB table
 and `totalCarriedWeight` is the sum of the inventory, worn armour and equipped
 weapons; `carry.notes` is the only free-text part. The same recomputation runs on save
-and at export. The read path does not heal a current-version sheet: a stale
+and at export. The UI computes the same sum as a breakdown (armour / equipped
+weapons / inventory) for the load bar and legend, but the breakdown is not
+stored — only `totalCarriedWeight` (D99). The read path does not heal a current-version sheet: a stale
 derived value is recomputed and persisted by the startup scan (with `.bak` and
 a `rev` bump) and by the next save. For D&D 5e the same step derives the
 level from `experiencePoints` (PHB advancement table) and the `hitDice` string

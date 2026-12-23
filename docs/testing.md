@@ -2005,6 +2005,26 @@ dedupe 115 clones / 2 137 lines, ceiling 116 / 2 150; `rc10-final-verify.log`;
 (desktop + mobile), DH2 mobile sheets ×1). Unit and full-pass counts are in the
 journal §11.
 
+**Follow-up 0.57.1-rc.11 (D99, carry zone load bar / breakdown / «How it
+works»):** DH1/DH2 `carry.test.ts` +1 each (breakdown: all armour slots,
+equipped weapons only, inventory × quantity without «lost»; total equals
+`carriedWeight`); new `tests/unit/carry-summary.test.ts` (5: segment widths
+from Carry, legend and free, overload marker at 45/52 + hatch + badge, empty,
+popover content, notes editing); new `tests/visual/dh-carry.spec.ts` (DH1 +
+DH2, dark EN, seeded 12/5/21 = 38/45 kg and 14/9/29 = 52/45 kg: bar/legend/
+free, popover with live Strength/Toughness examples and formula, overload
+marker/hatch; 6 new baselines; the shared host spec is listed in `GAME_MENTION_ALLOWANCE`
+because both editions use one component) and the DH inventory frames re-shot
+(7: DH1 editing inventory ×2, locale inventory ru, sheets inventory en; DH2
+sheets inventory en, mobile inventory, tablet compact). Full visual
+(`--update-snapshots=changed`, clean `npm ci`) — **816 passed / 1 flaky /
+4 skipped / 0 failed** (9.2m; the flaky `creation.spec` auth scenario passed on
+retry, unrelated); **541 baselines** (340 host + 201 plugin; 6 new, 7 re-shot).
+`npm run verify` — exit 0 (896 unit files: 894/2; 7 769 tests: 7 766/3;
+smoke 100/100; deadcode 4 088 exports, test-only 225/225; dedupe 115 clones /
+2 137 lines, ceiling 116 / 2 150; `rc11-final-verify.log`; `test:layout` 782
+unit files). Unit and full-pass counts are in the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):

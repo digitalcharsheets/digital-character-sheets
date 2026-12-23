@@ -470,6 +470,25 @@ sections.
   keeps the previous markup. `tests/unit/scene/scene-label-contrast.test.ts`
   and the `scene-texture` spec pin it; see [Scene map content palette](#scene-map-content-palette).
 
+## 2026-12 carry zone: load bar, breakdown and «How it works» (D99)
+
+- **DH1/DH2 «Груз».** The current header, four cards (`Total carried weight`,
+  `Carry`, `Lift`, `Push`), `Modifiers` notes and hint stay. Above the cards
+  sits a segmented load bar whose length is Carry: armour (steel/teal),
+  weapons (terracotta) and inventory (ochre) in proportion; the rest of the
+  track is free. On overload the scale stretches to the total weight, a marker
+  stands on Carry and the excess is hatched. One legend line under the bar
+  gives the three weights and `Free N` / `Overload +N`; the `Encumbered` badge
+  is unchanged and still appears only on overload. An `ⓘ How it works` button
+  opens a compact popover with the SB/TB table formula (bonus = tens digit,
+  live Strength/Toughness examples, Carry/Lift/Push, overload and the DH1/DH2
+  rounding difference); the hint under the block now states the real weight
+  composition (inventory + armour + equipped weapons, empty weight = 0). No
+  duplicated breakdown table, hero total, percentages or extra limit cells;
+  the old misleading hint is gone. Colours come from `--carry-*` tokens per
+  theme; the hatch uses `--destructive` and the marker `--foreground`.
+  See D99 and `src/games/shared/carry-summary.tsx`.
+
 ## 2026-12 RC-FIX: viewer shell, Markdown and player locations
 
 - **One viewer shell.** `ViewerShell`/`ViewerZoomControls`
