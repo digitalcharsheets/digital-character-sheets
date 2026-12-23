@@ -365,7 +365,9 @@ advance): `walkHalf` is the Agility Bonus, and its zero row is ½, so the field
 can be fractional. JSON and Excel recompute it from the sheet's characteristics,
 so an export cannot carry a creation-time snapshot. Carrying capacity is derived too: `carry` follows the SB+TB table
 and `totalCarriedWeight` is the sum of the inventory, worn armour and equipped
-weapons; `carry.notes` is the only free-text part. The same recomputation runs on save
+weapons; `carry.notes` is the only free-text part — a memo for manual modifiers
+(Unnatural Strength, power armour, carrying a body) that is stored, shown in
+history and exported with the sheet, but is never read by calculations (D100). The same recomputation runs on save
 and at export. The UI computes the same sum as a breakdown (armour / equipped
 weapons / inventory) for the load bar and legend, but the breakdown is not
 stored — only `totalCarriedWeight` (D99). The read path does not heal a current-version sheet: a stale

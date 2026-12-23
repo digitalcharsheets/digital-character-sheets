@@ -470,6 +470,22 @@ sections.
   keeps the previous markup. `tests/unit/scene/scene-label-contrast.test.ts`
   and the `scene-texture` spec pin it; see [Scene map content palette](#scene-map-content-palette).
 
+## 2026-12 carry zone: own edition and clear texts (D100)
+
+- **Own edition only.** The «How it works» popover no longer names the other
+  Dark Heresy edition: DH1 says only that Lift/Push are rounded up to whole
+  kilograms, DH2 says only that they are exactly ×2 and ×4 of Carry. The shared
+  overload/cap sentence stays. The visual scenario asserts that the other
+  edition's name is absent from the popover.
+- **Weight composition in the popover.** The bottom hint under the block is
+  gone; the full sentence (inventory rows: weight × quantity, «lost» excluded;
+  all filled armour slots; equipped weapons; empty weight = 0) now opens first
+  in `ⓘ How it works`, so the calculation is explained in one place.
+- **«Modifiers» is a note.** The field stays where it was, now with the line
+  «Ручная заметка; на расчёт не влияет» / “Manual note; does not affect
+  calculations.” It stores `carry.notes` (history/export keep it); no number is
+  derived from it. See D100.
+
 ## 2026-12 carry zone: load bar, breakdown and «How it works» (D99)
 
 - **DH1/DH2 «Груз».** The current header, four cards (`Total carried weight`,

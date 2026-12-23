@@ -2025,6 +2025,21 @@ smoke 100/100; deadcode 4 088 exports, test-only 225/225; dedupe 115 clones /
 2 137 lines, ceiling 116 / 2 150; `rc11-final-verify.log`; `test:layout` 782
 unit files). Unit and full-pass counts are in the journal §11.
 
+**Follow-up 0.57.1-rc.12 (D100, carry texts):** `tests/unit/carry-summary.test.ts`
+updated (popover carries the weight composition, no bottom hint, modifiers note
+explained); `tests/visual/dh-carry.spec.ts` asserts the composition in the
+popover, the edition's own rounding line and the absence of the other edition's
+name, plus the modifiers note; the 6 `dh-carry` baselines are re-shot (the DH
+inventory frames stay unchanged: the edits are below their 819 px crop). Full
+visual (`--update-snapshots=changed`, clean `npm ci`) — **817 passed / 4 skipped
+/ 0 failed** (9.2m); **541 baselines** (340 host + 201 plugin; 0 new, 6
+re-shot). `npm run verify` and `test:visual` share the remote `/work` runner —
+run them sequentially, never in parallel (a concurrent `npm ci` replaces
+`node_modules` mid-run). `npm run verify` — exit 0 (896 unit files: 894/2;
+7 769 tests: 7 766/3; smoke 100/100; deadcode 4 088 exports, test-only 225/225;
+dedupe 115 clones / 2 137 lines, ceiling 116 / 2 150; `rc12-final-verify.log`;
+`test:layout` 782 unit files). Unit and full-pass counts are in the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
