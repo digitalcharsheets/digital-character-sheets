@@ -194,7 +194,10 @@ test.describe('библиотека сцен', () => {
         await blockingViolations(page),
         'обзор локации: axe serious/critical',
       ).toEqual([]);
-      await screenshotPage(page, 'locations-overview-desktop-en.png');
+      await screenshotPage(page, 'locations-overview-desktop-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
 
       // Возврат в библиотеку возвращает фокус на карточку локации.
       await page.getByTestId('location-back').click();
@@ -266,7 +269,10 @@ test.describe('библиотека сцен', () => {
           await blockingViolations(page),
           `обзор (${theme}): axe serious/critical`,
         ).toEqual([]);
-        await screenshotPage(page, shots.overview);
+        await screenshotPage(page, shots.overview, {
+          mask: [page.getByTestId('display-link-url')],
+          maskColor: '#e2e2e6',
+        });
 
         await page.getByTestId('location-add-scene').click();
         const addDialog = page.getByTestId('add-scene-dialog');
@@ -362,7 +368,10 @@ test.describe('библиотека сцен', () => {
         await blockingViolations(page),
         'обзор (телефон): axe serious/critical',
       ).toEqual([]);
-      await screenshotPage(page, 'locations-overview-mobile-en.png');
+      await screenshotPage(page, 'locations-overview-mobile-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
       await page.getByTestId('location-back').click();
       await expect(page.getByTestId('scenes-library')).toBeVisible();
     },

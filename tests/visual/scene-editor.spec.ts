@@ -141,8 +141,9 @@ test.describe('редактор сцен', () => {
       await expect(page.getByText('125%')).toBeVisible();
       await page.getByRole('button', { name: 'Fit to view' }).click();
       await expect(page.getByText('100%')).toBeVisible();
-      // Настройки сцены живут на вкладке «Сцена»; «Экран стола» остался
-      // только в библиотеке сцен и в редактор не попадает.
+      // Настройки сцены живут на вкладке «Сцена»; «Экран стола» теперь на
+      // странице стола под вкладками (D92), в полноэкранный редактор не
+      // попадает и здесь не дублируется.
       const overlay = page.getByTestId('scene-editor-overlay');
       await overlay.getByRole('tab', { name: 'Scene' }).click();
       await expect(overlay.locator('#scene-name')).toBeVisible();

@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageLoader } from '@/components/loader';
+import { DisplayLinkBox } from '@/components/parties/display-link-box';
 import { useTableData } from '@/components/tables/data/use-table-data';
 import {
   HandoutsSection,
@@ -35,6 +36,7 @@ import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { useToast } from '@/hooks/use-toast';
+import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import { buildMemberGrantsPayload, type PartyView } from '@/lib/parties/shared';
 import { tablesPath } from '@/lib/routes';
 
@@ -49,6 +51,11 @@ import { tablesPath } from '@/lib/routes';
  * данные — в `useTableData`, разметка вкладок — в секциях. Данные карточки,
  * состава и документов приходят разными запросами и обновляются независимо:
  * правка заметки не должна перезагружать ростер.
+ *
+ * «Экран стола» (`DisplayLinkBox`) стоит здесь, под полосой вкладок, и виден
+ * на всех вкладках (D92), а не только в «Сценах»: ссылка относится к столу
+ * целиком. Мастер видит управление ссылкой (на архивном столе и телефоне —
+ * read-only), игрок — только активную ссылку с копированием/открытием.
  */
 export default function TablePage() {
   const { t, tUnsafe, language } = useTranslation();
@@ -61,6 +68,7 @@ export default function TablePage() {
   const [npcsOpen, setNpcsOpen] = useState(false);
 
   const page = useTablePage();
+  const { isSmallScreen } = useViewportFlags();
   const { detail, journal, roster, activeTab, reloadTableData } = useTableData(
     tableId,
     page.tab,
@@ -254,6 +262,13 @@ export default function TablePage() {
           isGm={isGm}
           showHandouts={showHandouts}
           showJournal={showJournal}
+        />
+
+        <DisplayLinkBox
+          partyId={party.id}
+          audience={isGm ? 'gm' : 'player'}
+          readOnly={!canEdit || isSmallScreen}
+          className="mb-4"
         />
 
         <OverviewSection

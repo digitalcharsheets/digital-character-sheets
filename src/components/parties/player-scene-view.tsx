@@ -19,7 +19,6 @@ import {
   type PlayerSceneList,
 } from '@/lib/scene';
 
-import { DisplayLinkBox } from './display-link-box';
 import { PlayerLocationViewer } from './player-location-viewer';
 import { ScenesGallery } from './scenes-gallery';
 
@@ -38,9 +37,9 @@ import { ScenesGallery } from './scenes-gallery';
  * включает видимость сцены или выпускает/отзывает ссылку во время игры, и
  * игрок видит это без перезагрузки вкладки.
  *
- * Блок «Экран стола» — тот же `DisplayLinkBox`, что у мастера: роль игрока
- * убирает выпуск/перевыпуск/отзыв, но оставляет открытие и копирование,
- * чтобы у обеих сторон был один и тот же контрол.
+ * Блок «Экран стола» теперь живёт на странице стола и виден на всех вкладках
+ * (D92): здесь его нет, чтобы не дублировать; у игрока это тот же
+ * `DisplayLinkBox` без управления ссылкой.
  *
  * «На экране» помечает активную сцену ТВ, но просмотр от неё не зависит:
  * игрок открывает ту локацию, которую хочет посмотреть, как раздатку.
@@ -124,8 +123,6 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     );
   }
 
-  // Экран стола зависит от ссылки, а не от наличия публичных сцен: если
-  // мастер открыл ТВ, но сцен игрокам не показывал — ссылка всё равно нужна.
   const activeLocation = locationViewerId
     ? (locations.find((location) => location.id === locationViewerId) ?? null)
     : null;
@@ -133,7 +130,6 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
   if (scenes.length === 0 && locations.length === 0) {
     return (
       <div className="space-y-3" data-testid="player-scenes">
-        <DisplayLinkBox partyId={partyId} audience="player" />
         <Alert data-testid="player-scenes-empty">
           <AlertDescription>
             {t('scenes.playerEmpty')} {t('scenes.playerEmptyHint')}
@@ -145,7 +141,6 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
 
   return (
     <div className="space-y-3" data-testid="player-scenes">
-      <DisplayLinkBox partyId={partyId} audience="player" />
       {locations.length > 0 ? (
         <section className="space-y-2" data-testid="player-locations">
           <div>

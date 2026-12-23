@@ -256,6 +256,9 @@ test.describe('стол: доступность и мобильный вид', (
 
       await openSeededPlayerTable(page, context, parties!.playerId);
       await expect(page.getByTestId('roster-card').first()).toBeVisible();
+      // Ссылка экрана здесь не выпущена, поэтому блока «Экран стола» у
+      // игрока нет вовсе (D92).
+      await expect(page.getByTestId('display-link-box')).toHaveCount(0);
       await screenshotPage(page, 'table-player-mobile-en.png');
     },
   );
@@ -1002,6 +1005,8 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
         .click();
       await expect(page.getByTestId('roster-remove-confirm')).toHaveCount(0);
       await expect(page.getByTestId('roster-card')).toHaveCount(3);
+      // Активной ссылки нет — блока «Экран стола» у игрока нет (D92).
+      await expect(page.getByTestId('display-link-box')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');
     },
   );

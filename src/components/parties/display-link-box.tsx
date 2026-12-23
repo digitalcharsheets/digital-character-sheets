@@ -23,6 +23,7 @@ import { useToast } from '@/hooks/use-toast';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildDisplayLink } from '@/lib/links/origin';
 import type { DisplayLinkState } from '@/lib/parties/shared';
+import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: DISPLAY LINK BOX ───────────────────────────────────────────
@@ -30,6 +31,13 @@ import type { DisplayLinkState } from '@/lib/parties/shared';
  * Роль меняет только возможности, а не вёрстку: мастер выпускает,
  * перевыпускает и отзывает ссылку, участник — открывает и копирует её.
  * Прятать приходится именно кнопки управления, поэтому разметка одна.
+ *
+ * Блок живёт на странице стола (D92) и виден на всех вкладках, а не только в
+ * «Сценах»: ссылка относится к столу целиком. Мастеру он доступен всегда —
+ * можно выпустить ссылку с любой вкладки; на архивном столе и телефоне
+ * мастера он read-only (управление disabled). Игрок видит блок, только когда
+ * ссылка активна, и только с открытием/копированием; без активной ссылки
+ * блока нет вовсе.
  *
  * Мастер читает токен из `/display` (ссылка восстанавливается HMAC-ом из
  * секрета и не теряется после перезагрузки), участник — из `/display/visible`,
@@ -60,11 +68,14 @@ export function DisplayLinkBox({
   partyId,
   audience,
   readOnly = false,
+  className,
 }: {
   partyId: string;
   /** `gm` — панель мастера с управлением ссылкой; `player` — только просмотр. */
   audience: 'gm' | 'player';
   readOnly?: boolean;
+  /** Отступы/раскладка места: блок сам по себе без внешних полей. */
+  className?: string;
 }) {
   const { t, language } = useTranslation();
   const { toast } = useToast();
@@ -181,7 +192,10 @@ export function DisplayLinkBox({
       data-testid="display-link-box"
       data-audience={audience}
       data-state={state}
-      className="border-border bg-background flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2"
+      className={cn(
+        'border-border bg-background flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2',
+        className,
+      )}
       title={
         active
           ? expiry

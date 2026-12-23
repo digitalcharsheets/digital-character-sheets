@@ -99,6 +99,22 @@ test.describe('архивный стол: read-only', () => {
       await openApp(page, `/tables/${parties!.archivedGmId}`);
 
       await expect(page.getByTestId('table-archived-banner')).toBeVisible();
+      // «Экран стола» на архивном столе виден и на «Обзоре» (D92), но только
+      // как read-only статус: ссылки нет — выпуск disabled, управления нет.
+      const linkBox = page.getByTestId('display-link-box');
+      await expect(linkBox).toBeVisible();
+      await expect(linkBox).toHaveAttribute('data-audience', 'gm');
+      await expect(linkBox).toHaveAttribute('data-state', 'none');
+      await expect(
+        linkBox.getByRole('button', { name: 'Create link' }),
+      ).toBeDisabled();
+      await expect(
+        linkBox.getByRole('button', { name: 'Reissue link' }),
+      ).toHaveCount(0);
+      await expect(linkBox.getByRole('button', { name: 'Revoke' })).toHaveCount(
+        0,
+      );
+      await expect(page.getByTestId('display-link-url')).toHaveCount(0);
       // Владелец архивного стола не получает действий: приглашение и правки
       // появятся только после восстановления.
       await expect(page.getByTestId('table-invite')).toHaveCount(0);
@@ -139,6 +155,16 @@ test.describe('архивный стол: read-only', () => {
 
       await expect(page.getByTestId('table-archived-banner')).toBeVisible();
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(0);
+      // На телефоне мастера блок тоже на «Обзоре» и тоже только read-only.
+      const linkBox = page.getByTestId('display-link-box');
+      await expect(linkBox).toBeVisible();
+      await expect(linkBox).toHaveAttribute('data-state', 'none');
+      await expect(
+        linkBox.getByRole('button', { name: 'Create link' }),
+      ).toBeDisabled();
+      await expect(linkBox.getByRole('button', { name: 'Revoke' })).toHaveCount(
+        0,
+      );
       await expectNoRawI18nKeys(page, 'архивный стол mobile (en)');
       await screenshotPage(page, 'table-archived-readonly-mobile-en.png');
     },

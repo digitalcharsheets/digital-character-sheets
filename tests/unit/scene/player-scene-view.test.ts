@@ -76,13 +76,6 @@ vi.mock('@/context/language-context', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('@/components/parties/display-link-box', async () => {
-  const { createElement: h } = await import('react');
-  return {
-    DisplayLinkBox: () => h('div', { 'data-testid': 'display-link-box' }),
-  };
-});
-
 vi.mock('@/components/parties/scenes-gallery', async () => {
   const { createElement: h } = await import('react');
   return {

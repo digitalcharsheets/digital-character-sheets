@@ -26,7 +26,6 @@ import {
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
-import { DisplayLinkBox } from './display-link-box';
 import { sceneRunPath } from './gm-run-routes';
 import { LocationOverview } from './location-overview';
 import { LocationViewer } from './location-viewer';
@@ -708,7 +707,6 @@ export function SceneEditor({
             </AlertDescription>
           </Alert>
         ) : null}
-        <DisplayLinkBox partyId={partyId} audience="gm" readOnly={readOnly} />
         <ScenesLibrary
           partyId={partyId}
           list={list}
