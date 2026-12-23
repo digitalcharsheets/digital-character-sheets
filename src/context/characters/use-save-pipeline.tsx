@@ -91,6 +91,12 @@ export function useSavePipeline({
   const toastRef = useRef(toast);
   const tRef = useRef(t);
   const seqRef = useRef<Map<string, number>>(new Map());
+  /**
+   * Базовые значения полей до первой несохранённой правки: нужны, чтобы
+   * записать `base` в запись несохранённых правок и потом честно слить её с
+   * более новой версией листа. Ключи живут только пока правка в очереди.
+   */
+  const baseRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   /** Листы, где двойной авто-повтор после `409` не помог: для текста тоста. */
   const revConflictRef = useRef<Set<string>>(new Set());
 
@@ -113,11 +119,17 @@ export function useSavePipeline({
         .find((item) => item.id === id);
       if (!snapshot) return;
       const local = charactersRef.current.find((item) => item.id === id);
+      const baseMap = baseRef.current.get(id) ?? {};
+      const base: Record<string, unknown> = {};
+      for (const key of Object.keys(snapshot.data)) {
+        if (key in baseMap) base[key] = baseMap[key];
+      }
       appendUnsaved(uid, {
         id,
         page: snapshot.meta?.page ?? PAGE_ID,
         seq: snapshot.meta?.seq ?? 0,
         data: snapshot.data as Record<string, unknown>,
+        base,
         baseRev: local ? readCharacterRevision(local) : 0,
         savedAt: Date.now(),
       });
@@ -285,7 +297,23 @@ export function useSavePipeline({
   }
 
   const enqueueSave = useCallback(
-    (id: string, data: Partial<Character>) => {
+    (id: string, data: Partial<Character>, base?: Record<string, unknown>) => {
+      // База для каждого ключа — значение до первой несохранённой правки.
+      // Уже стоящие в очереди ключи сохраняют прежнюю базу, новые получают
+      // переданную (снимок листа до этой правки).
+      const pending =
+        saveQueueRef.current?.snapshotAll().find((item) => item.id === id)
+          ?.data ?? {};
+      const previous = baseRef.current.get(id) ?? {};
+      const next: Record<string, unknown> = {};
+      for (const key of Object.keys(pending)) {
+        if (key in previous) next[key] = previous[key];
+      }
+      for (const key of Object.keys(data)) {
+        if (!(key in next) && base && key in base) next[key] = base[key];
+      }
+      if (Object.keys(next).length > 0) baseRef.current.set(id, next);
+      else baseRef.current.delete(id);
       saveQueueRef.current?.enqueue(id, data, {
         page: PAGE_ID,
         seq: nextSeq(id),

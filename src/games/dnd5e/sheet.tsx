@@ -20,10 +20,7 @@ import { cn } from '@/lib/utils';
 import { abilityNameLabel, abilityStatAbbrLabel } from './ability-labels';
 import { abilityModifier, deriveDnd5e } from './derive';
 import { MicroButton, MicroTitle } from './kit';
-import {
-  syncMulticlassDisabled,
-  type ProgressionData,
-} from './progression-rules';
+import { type ProgressionData } from './progression-rules';
 import { longRestPatch } from './rest';
 import { DndAttunementSection } from './sections/attunement-section';
 import {
@@ -42,6 +39,7 @@ import { DndProgressionSection } from './sections/progression-section';
 import { DndSavesSkillsSection } from './sections/saves-skills-section';
 import { DndSpellsSection } from './sections/spells-section';
 import { DndStatsSection } from './sections/stats-section';
+import { progressionPatch } from './sheet-patches';
 import styles from './sheet.module.css';
 import { DnD5eCharacter, type DnDSavingThrow, type DnDSkill } from './types';
 
@@ -297,14 +295,11 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
       source: progressionSource,
       syncKey: character.id,
       save: (value) => {
-        const synced = syncMulticlassDisabled(value);
-        queuePatch({
-          characterClass: synced.characterClass,
-          level: synced.level,
-          experiencePoints: synced.experiencePoints,
-          isMulticlass: synced.isMulticlass,
-          multiclasses: synced.multiclasses,
-        });
+        // Только изменённые поля: правка опыта не тащит устаревшие
+        // `multiclasses`, правка мультикласса — неизменённый `level`.
+        const patch = progressionPatch(progressionSource, value);
+        if (Object.keys(patch).length === 0) return;
+        queuePatch(patch);
       },
     });
     const statsDraft = useSectionDraft<StatsDraft>({

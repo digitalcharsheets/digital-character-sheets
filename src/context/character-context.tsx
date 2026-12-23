@@ -30,6 +30,8 @@ import type { Character } from '@/lib/types';
 import {
   classifyRestoredEntry,
   clearUnsaved,
+  mergeRestoredPatch,
+  pickBaseValues,
   readUnsaved,
   removeUnsaved,
   type UnsavedEntry,
@@ -266,7 +268,7 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
               : item,
           ),
         );
-        enqueueSave(entry.id, entry.data as Partial<Character>);
+        enqueueSave(entry.id, entry.data as Partial<Character>, entry.base);
       }
       if (conflicts.length > 0) setRestoredPatches(conflicts);
     },
@@ -423,12 +425,13 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
           data as Readonly<Record<string, unknown>>,
         );
         if (!updated) return;
+        const base = pickBaseValues(owner, Object.keys(updated.patch));
         applyCharacters((prev) =>
           prev.map((char) => (char.id === owner.id ? updated.character : char)),
         );
         // Побочный эффект вынесен из state-апдейтера: он выполняется ровно
         // один раз и не дублируется в StrictMode.
-        enqueueSave(owner.id, updated.patch);
+        enqueueSave(owner.id, updated.patch, base);
         return;
       }
 
@@ -437,10 +440,14 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
       // «не сохранено», хотя пользователь правил демо-превью.
       if (!charactersRef.current.some((c) => c.id === id)) return;
 
+      const current = charactersRef.current.find((c) => c.id === id);
+      const base = current
+        ? pickBaseValues(current, Object.keys(data))
+        : undefined;
       applyCharacters((prev) =>
         prev.map((c) => (c.id === id ? ({ ...c, ...data } as Character) : c)),
       );
-      enqueueSave(id, data);
+      enqueueSave(id, data, base);
     },
     [user, router, applyCharacters, enqueueSave],
   );
@@ -664,19 +671,39 @@ export function CharacterProvider({ children }: { children: ReactNode }) {
   );
 
   const applyRestoredPatches = useCallback(() => {
-    if (!userRef.current?.uid) return;
+    const uid = userRef.current?.uid;
+    if (!uid) return;
+    let skippedFields = 0;
     for (const entry of restoredPatches) {
+      // Запись с прошлой сессии могла нести не только правки пользователя,
+      // но и устаревшие «попутные» поля. Применяем её поверх текущего листа
+      // по полям: то, что сервер уже изменил, остаётся серверным.
+      const current = charactersRef.current.find(
+        (item) => item.id === entry.id,
+      );
+      removeUnsaved(uid, entry.id);
+      if (!current) continue;
+      const merged = mergeRestoredPatch(entry, current);
+      skippedFields += merged.skipped.length;
+      const keys = Object.keys(merged.data);
+      if (keys.length === 0) continue;
+      const base = pickBaseValues(current, keys);
+      // Показываем только применённые правки: пропущенные поля остаются как
+      // на сервере, и лист не мигает устаревшими значениями.
       applyCharacters((prev) =>
         prev.map((item) =>
           item.id === entry.id
-            ? ({ ...item, ...entry.data } as Character)
+            ? ({ ...item, ...merged.data } as Character)
             : item,
         ),
       );
-      enqueueSave(entry.id, entry.data as Partial<Character>);
+      enqueueSave(entry.id, merged.data as Partial<Character>, base);
     }
     setRestoredPatches([]);
-  }, [restoredPatches, enqueueSave, applyCharacters]);
+    if (skippedFields > 0) {
+      toast({ title: t('common.unsavedPartialApply') });
+    }
+  }, [restoredPatches, enqueueSave, applyCharacters, charactersRef, toast, t]);
 
   const discardRestoredPatches = useCallback(() => {
     const uid = userRef.current?.uid;

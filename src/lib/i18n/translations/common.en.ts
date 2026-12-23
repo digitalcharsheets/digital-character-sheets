@@ -205,7 +205,9 @@ export const enCommon = {
   'common.unsavedIndicator': 'Some changes are not saved yet.',
   'common.unsavedRestoreTitle': 'You have unsaved edits from last session',
   'common.unsavedRestoreDesc':
-    'The sheet was changed elsewhere since then. Apply the edits on top of the current version, or discard them.',
+    'The sheet was changed elsewhere since then. Apply your edits on top of the current version (fields already changed elsewhere stay as on the server), or discard them.',
+  'common.unsavedPartialApply':
+    'Some old edits were not applied: the fields you edited had already changed on the server.',
   'common.unsavedApply': 'Apply',
   'common.unsavedDiscard': 'Discard',
   'common.saveFailed': 'Could not save changes',

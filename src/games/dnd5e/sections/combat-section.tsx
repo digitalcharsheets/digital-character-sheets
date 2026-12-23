@@ -38,60 +38,23 @@ import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
 import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
+  combatPatch,
+  isUntouchedEntry,
+  normalizeAttacks,
+  type CombatDraft,
+  type CombatPersistPatch,
+  type CombatStats,
+} from '../sheet-patches';
+import {
   DAMAGE_TYPE_LABEL_KEYS,
   DND_DAMAGE_TYPES,
   type DnDAbility,
   type DnDAttack,
-  type DnDCompanion,
   type DnDDamageType,
   type SpellcastingEntry,
 } from '../types';
 
-export interface CombatStats {
-  armorClass: number;
-  /**
-   * У персонажа скорость — целое в футах, у спутника — строка вида
-   * «5 ft, fly 60 ft» (schema.ts: `speed` спутника = shortString). Секция
-   * обязана хранить оба варианта, иначе сохранение спутника отправляло в
-   * `companions[].speed` число и сервер отвечал 400.
-   */
-  speed: number | string;
-  /** Бонус инициативы сверх модификатора Ловкости (Alert и т.п.). */
-  initiative: number;
-  hitPoints: { current: number; max: number };
-  hitPointsNotes?: string;
-  hpTracking?: string;
-  temporaryHitPoints: number;
-  deathSaves: { successes: number; failures: number };
-}
-
-/** Поля боя, которые секция пишет одним патчем. */
-export type CombatPersistPatch = Partial<
-  Pick<
-    DnDCompanion,
-    | 'armorClass'
-    | 'initiative'
-    | 'hitPoints'
-    | 'temporaryHitPoints'
-    | 'deathSaves'
-    | 'hitPointsNotes'
-    | 'hpTracking'
-    | 'exhaustion'
-    | 'hitDiceUsed'
-    | 'attacks'
-    | 'combatResources'
-    | 'spellcastingEntries'
-  >
-> & { speed?: number | string };
-
-type CombatDraft = {
-  combatStats: CombatStats;
-  exhaustion: number;
-  hitDiceUsed: Record<string, number>;
-  attacks: DnDAttack[];
-  combatResources: CombatResource[];
-  spellcastingEntries: SpellcastingEntry[];
-};
+export type { CombatPersistPatch, CombatStats } from '../sheet-patches';
 
 interface CombatSectionProps {
   /**
@@ -139,134 +102,6 @@ const EMPTY_HIT_DICE: Record<string, number> = {};
 const EMPTY_ATTACKS: DnDAttack[] = [];
 const EMPTY_COMBAT_RESOURCES: CombatResource[] = [];
 const EMPTY_SPELLCASTING_ENTRIES: SpellcastingEntry[] = [];
-
-function normalizeAttacks(attacks: readonly DnDAttack[]): DnDAttack[] {
-  return attacks.map((atk) => ({
-    ...atk,
-    ability: atk.ability || 'strength',
-    useProficiencyBonus:
-      atk.useProficiencyBonus !== undefined ? atk.useProficiencyBonus : true,
-    damageDice: atk.damageDice || '1d6',
-    damageModifier: atk.damageModifier || '+0',
-  }));
-}
-
-function sameCombatStats(a: CombatStats, b: CombatStats): boolean {
-  return (
-    a.armorClass === b.armorClass &&
-    a.speed === b.speed &&
-    a.initiative === b.initiative &&
-    a.hitPoints.current === b.hitPoints.current &&
-    a.hitPoints.max === b.hitPoints.max &&
-    a.temporaryHitPoints === b.temporaryHitPoints &&
-    a.deathSaves.successes === b.deathSaves.successes &&
-    a.deathSaves.failures === b.deathSaves.failures &&
-    (a.hitPointsNotes ?? '') === (b.hitPointsNotes ?? '') &&
-    (a.hpTracking ?? '') === (b.hpTracking ?? '')
-  );
-}
-
-function sameHitDice(
-  a: Readonly<Record<string, number>>,
-  b: Readonly<Record<string, number>>,
-): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys) {
-    if ((a[key] ?? 0) !== (b[key] ?? 0)) return false;
-  }
-  return true;
-}
-
-function sameAttack(a: DnDAttack, b: DnDAttack): boolean {
-  return (
-    a.id === b.id &&
-    a.name === b.name &&
-    a.ability === b.ability &&
-    a.useProficiencyBonus === b.useProficiencyBonus &&
-    a.damageDice === b.damageDice &&
-    a.damageModifier === b.damageModifier &&
-    a.attackBonus === b.attackBonus &&
-    a.damageType === b.damageType &&
-    (a.notes ?? '') === (b.notes ?? '')
-  );
-}
-
-function sameAttackList(
-  a: readonly DnDAttack[],
-  b: readonly DnDAttack[],
-): boolean {
-  return a.length === b.length && a.every((atk, i) => sameAttack(atk, b[i]));
-}
-
-function sameResource(a: CombatResource, b: CombatResource): boolean {
-  return (
-    a.id === b.id &&
-    a.description === b.description &&
-    a.current === b.current &&
-    a.max === b.max &&
-    (a.notes ?? '') === (b.notes ?? '')
-  );
-}
-
-function sameResourceList(
-  a: readonly CombatResource[],
-  b: readonly CombatResource[],
-): boolean {
-  return a.length === b.length && a.every((res, i) => sameResource(res, b[i]));
-}
-
-function sameSpellcastingEntry(
-  a: SpellcastingEntry,
-  b: SpellcastingEntry,
-): boolean {
-  return (
-    a.id === b.id &&
-    a.ability === b.ability &&
-    (a.attackBonus ?? '') === (b.attackBonus ?? '') &&
-    a.saveDC === b.saveDC &&
-    (a.class ?? '') === (b.class ?? '') &&
-    (a.notes ?? '') === (b.notes ?? '')
-  );
-}
-
-function sameSpellcastingList(
-  a: readonly SpellcastingEntry[],
-  b: readonly SpellcastingEntry[],
-): boolean {
-  return (
-    a.length === b.length &&
-    a.every((entry, i) => sameSpellcastingEntry(entry, b[i]))
-  );
-}
-
-function sameCombatDraft(a: CombatDraft, b: CombatDraft): boolean {
-  return (
-    sameCombatStats(a.combatStats, b.combatStats) &&
-    a.exhaustion === b.exhaustion &&
-    sameHitDice(a.hitDiceUsed, b.hitDiceUsed) &&
-    sameAttackList(a.attacks, b.attacks) &&
-    sameResourceList(a.combatResources, b.combatResources) &&
-    sameSpellcastingList(a.spellcastingEntries, b.spellcastingEntries)
-  );
-}
-
-/**
- * Нетронутая новая запись заклинателя: `ability: none` и дефолтные поля.
- * В лист не уходит; существующие записи с такими же значениями не трогаем.
- */
-function isUntouchedEntry(
-  entry: SpellcastingEntry,
-  existing: readonly SpellcastingEntry[],
-): boolean {
-  if (existing.some((item) => item.id === entry.id)) return false;
-  return (
-    entry.ability === 'none' &&
-    !entry.class &&
-    !entry.notes &&
-    entry.attackBonus === '+0' &&
-    entry.saveDC === 10
-  );
-}
 
 export function DndCombatSection({
   characterId,
@@ -361,22 +196,10 @@ export function DndCombatSection({
         combatResources,
         spellcastingEntries,
       };
-      if (sameCombatDraft(normalized, source)) return;
-      const patch: CombatPersistPatch = {
-        armorClass: value.combatStats.armorClass,
-        speed: value.combatStats.speed,
-        initiative: value.combatStats.initiative,
-        hitPoints: value.combatStats.hitPoints,
-        temporaryHitPoints: value.combatStats.temporaryHitPoints,
-        deathSaves: value.combatStats.deathSaves,
-        hitPointsNotes: value.combatStats.hitPointsNotes ?? '',
-        hpTracking: value.combatStats.hpTracking ?? '',
-        exhaustion: value.exhaustion,
-        hitDiceUsed: value.hitDiceUsed,
-        attacks,
-        combatResources,
-        spellcastingEntries,
-      };
+      // Только реально изменённые поля: правка HP не тащит устаревшие AC,
+      // атаки или ресурсы, если лист успел измениться в другом окне.
+      const patch = combatPatch(source, normalized);
+      if (Object.keys(patch).length === 0) return;
       if (onPersist) {
         onPersist(patch);
         return;

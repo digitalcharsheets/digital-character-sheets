@@ -10,6 +10,8 @@ import {
   appendUnsaved,
   classifyRestoredEntry,
   clearUnsaved,
+  mergeRestoredPatch,
+  pickBaseValues,
   readUnsaved,
   removeUnsaved,
   type UnsavedEntry,
@@ -41,6 +43,7 @@ function entry(overrides: Partial<UnsavedEntry> = {}): UnsavedEntry {
     page: 'page-a',
     seq: 1,
     data: { name: 'Кайн' },
+    base: { name: 'Кайн' },
     baseRev: 1,
     savedAt: NOW - 1000,
     ...overrides,
@@ -88,6 +91,29 @@ describe('appendUnsaved / readUnsaved', () => {
 
     const read = readUnsaved(uid, NOW);
     expect(read.map((item) => item.id)).toEqual(['sheet-2']);
+  });
+
+  it('отбрасывает записи старого формата без base', () => {
+    const store = new MemoryStorage();
+    store.setItem(
+      storageKey,
+      JSON.stringify([
+        {
+          id: 'legacy',
+          page: 'page-old',
+          seq: 1,
+          data: { name: 'Старое' },
+          baseRev: 1,
+          savedAt: NOW - 1000,
+        },
+        entry({ id: 'new-format' }),
+      ]),
+    );
+    vi.stubGlobal('window', { localStorage: store });
+
+    expect(readUnsaved(uid, NOW).map((item) => item.id)).toEqual([
+      'new-format',
+    ]);
   });
 
   it('ограничивает число записей, вытесняя старые', () => {
@@ -148,5 +174,116 @@ describe('восстановление', () => {
       'conflict',
     );
     expect(classifyRestoredEntry(entry(), undefined)).toBe('applied');
+  });
+
+  it('pickBaseValues снимает только запрошенные поля', () => {
+    const character = {
+      id: 'sheet-1',
+      name: 'Сервер',
+      level: 7,
+      rev: 2,
+    } as Character;
+    expect(pickBaseValues(character, ['name', 'level'])).toEqual({
+      name: 'Сервер',
+      level: 7,
+    });
+  });
+});
+
+describe('mergeRestoredPatch: «Применить» поверх более новой версии', () => {
+  const server = (overrides: Record<string, unknown> = {}) =>
+    ({
+      id: 'sheet-1',
+      name: 'Сервер',
+      spellSlots: { 2: { max: 3, current: 3 } },
+      spells: [{ id: 'sp-1', name: 'Shield', level: 1, notes: '' }],
+      level: 7,
+      experiencePoints: 23000,
+      rev: 2,
+      ...overrides,
+    }) as Character;
+
+  it('применяет только реально изменённые поля, чужие не трогает', () => {
+    const stale = { 1: { max: 2, current: 2 } };
+    const current = server({
+      // Другое устройство уже изменило уровни ячеек; список заклинаний — нет.
+      spellSlots: { 2: { max: 3, current: 3 }, 3: { max: 2, current: 2 } },
+    });
+    // Старый широкий патч: правились только заклинания, ячейки — попутный
+    // устаревший снимок.
+    const result = mergeRestoredPatch(
+      entry({
+        data: {
+          spells: [{ id: 'sp-1', name: 'Shield+', level: 1, notes: '' }],
+          spellSlots: stale,
+        },
+        base: {
+          spells: [{ id: 'sp-1', name: 'Shield', level: 1, notes: '' }],
+          spellSlots: stale,
+        },
+      }),
+      current,
+    );
+    // Заклинания сервер не менял — локальная правка применяется; ячейки в
+    // патче не менялись относительно base и сервер их обновил — не трогаем.
+    expect(result.data).toEqual({
+      spells: [{ id: 'sp-1', name: 'Shield+', level: 1, notes: '' }],
+    });
+    expect(result.skipped).toEqual([]);
+  });
+
+  it('поле, изменённое и локально, и на сервере, не перетирает сервер', () => {
+    const baseSlots = { 1: { max: 2, current: 2 } };
+    const localSlots = { 1: { max: 2, current: 1 } };
+    const serverSlots = {
+      1: { max: 2, current: 2 },
+      2: { max: 3, current: 3 },
+    };
+    const result = mergeRestoredPatch(
+      entry({
+        data: { spellSlots: localSlots },
+        base: { spellSlots: baseSlots },
+      }),
+      server({ spellSlots: serverSlots }),
+    );
+    expect(result.data).toEqual({});
+    expect(result.skipped).toEqual(['spellSlots']);
+  });
+
+  it('прогрессия: чужие level/experiencePoints не сбрасываются старым патчем', () => {
+    const local = {
+      characterClass: 'Wizard',
+      level: 7,
+      experiencePoints: 23000,
+      isMulticlass: false,
+      multiclasses: [],
+    };
+    const result = mergeRestoredPatch(
+      entry({
+        data: { ...local, experiencePoints: 34000, level: 8 },
+        base: local,
+      }),
+      server({ level: 9, experiencePoints: 48000 }),
+    );
+    expect(result.data).toEqual({});
+    expect(result.skipped.sort()).toEqual(['experiencePoints', 'level']);
+  });
+
+  it('если сервер не менял поле, локальная правка применяется', () => {
+    const result = mergeRestoredPatch(
+      entry({ data: { name: 'Моё имя' }, base: { name: 'Сервер' } }),
+      server(),
+    );
+    expect(result.data).toEqual({ name: 'Моё имя' });
+    expect(result.skipped).toEqual([]);
+  });
+
+  it('уже применённая правка не отправляется повторно', () => {
+    const result = mergeRestoredPatch(
+      entry({ data: { name: 'Сервер' }, base: { name: 'Старое' } }),
+      server(),
+    );
+    expect(result.data).toEqual({});
+    expect(result.skipped).toEqual([]);
   });
 });

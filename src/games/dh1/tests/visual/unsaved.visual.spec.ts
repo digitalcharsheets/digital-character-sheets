@@ -87,7 +87,7 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
   );
 
   test(
-    'конфликт версий с прошлой сессии показывает выбор и применяет патч',
+    'конфликт версий с прошлой сессии показывает выбор и не перетирает чужие поля',
     { tag: '@desktop' },
     async ({ page, context }) => {
       await prepare(context);
@@ -97,15 +97,20 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
       const state = await page.evaluate(async (id) => {
         const current = (await (
           await fetch(`/api/characters/${id}`, { cache: 'no-store' })
-        ).json()) as { rev?: number };
+        ).json()) as { rev?: number; name?: string };
         const user = JSON.parse(
           localStorage.getItem('digital_charsheets_user') ?? '{}',
         ) as { uid?: string };
-        return { rev: current.rev ?? 0, uid: user.uid ?? null };
+        return {
+          rev: current.rev ?? 0,
+          name: current.name ?? '',
+          uid: user.uid ?? null,
+        };
       }, id);
       expect(state.uid).toBeTruthy();
 
-      // Другое устройство ушло вперёд, пока на этом лежал неотправленный патч.
+      // Другое устройство ушло вперёд, пока на этом лежал неотправленный
+      // патч: оно изменило то же поле `name`.
       const external = await page.evaluate(
         async ({ id, rev }) =>
           (
@@ -124,7 +129,7 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
 
       const localName = `Локальное ${Date.now().toString(36)}`;
       await page.evaluate(
-        ({ uid, id, rev, name }) => {
+        ({ uid, id, rev, name, baseName }) => {
           localStorage.setItem(
             `dcs:unsaved:v1:${uid}`,
             JSON.stringify([
@@ -133,13 +138,20 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
                 page: 'page-old',
                 seq: 1,
                 data: { name },
+                base: { name: baseName },
                 baseRev: rev,
                 savedAt: Date.now(),
               },
             ]),
           );
         },
-        { uid: state.uid, id, rev: state.rev, name: localName },
+        {
+          uid: state.uid,
+          id,
+          rev: state.rev,
+          name: localName,
+          baseName: state.name,
+        },
       );
 
       await openApp(page, sheetPath(id));
@@ -151,6 +163,9 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
 
       await banner.getByRole('button', { name: 'Apply' }).click();
       await expect(banner).toHaveCount(0);
+      // Поле менялось и локально, и на сервере: остаётся серверное значение,
+      // иначе «Применить» откатило бы чужое сохранение; пользователь видит
+      // предупреждение, что часть старых правок не применена.
       await expect
         .poll(
           async () =>
@@ -167,7 +182,108 @@ test.describe('несохранённые правки DH1', { tag: '@plugin:dh1
             ),
           { timeout: 15_000 },
         )
-        .toBe(localName);
+        .toBe('Внешнее имя');
+      await expect(
+        page.locator('li', { hasText: 'Some old edits were not applied' }),
+      ).toBeVisible();
+    },
+  );
+
+  test(
+    'конфликт версий применяет независимые старые правки поверх новых',
+    { tag: '@desktop' },
+    async ({ page, context }) => {
+      await prepare(context);
+      const id = gameCharacterId('dh');
+      await openApp(page, sheetPath(id));
+
+      const state = await page.evaluate(async (id) => {
+        const current = (await (
+          await fetch(`/api/characters/${id}`, { cache: 'no-store' })
+        ).json()) as {
+          rev?: number;
+          name?: string;
+          quirk?: string;
+        };
+        const user = JSON.parse(
+          localStorage.getItem('digital_charsheets_user') ?? '{}',
+        ) as { uid?: string };
+        return {
+          rev: current.rev ?? 0,
+          name: current.name ?? '',
+          quirk: current.quirk ?? '',
+          uid: user.uid ?? null,
+        };
+      }, id);
+      expect(state.uid).toBeTruthy();
+
+      // Другое устройство меняет другое поле (`quirk`), а на этом остался
+      // старый патч с именем: имя применится, чужой quirk сохранится.
+      const externalQuirk = `Внешняя причуда ${Date.now().toString(36)}`;
+      const external = await page.evaluate(
+        async ({ id, rev, quirk }) =>
+          (
+            await fetch(`/api/characters/${id}`, {
+              method: 'PUT',
+              headers: {
+                'content-type': 'application/json',
+                'if-match': `"${rev}"`,
+              },
+              body: JSON.stringify({ quirk }),
+            })
+          ).status,
+        { id, rev: state.rev, quirk: externalQuirk },
+      );
+      expect(external).toBe(200);
+
+      const localName = `Локальное ${Date.now().toString(36)}`;
+      await page.evaluate(
+        ({ uid, id, rev, name, baseName }) => {
+          localStorage.setItem(
+            `dcs:unsaved:v1:${uid}`,
+            JSON.stringify([
+              {
+                id,
+                page: 'page-old',
+                seq: 1,
+                data: { name },
+                base: { name: baseName },
+                baseRev: rev,
+                savedAt: Date.now(),
+              },
+            ]),
+          );
+        },
+        {
+          uid: state.uid,
+          id,
+          rev: state.rev,
+          name: localName,
+          baseName: state.name,
+        },
+      );
+
+      await openApp(page, sheetPath(id));
+      const banner = page.getByTestId('unsaved-restore-banner');
+      await expect(banner).toBeVisible({ timeout: 15_000 });
+      await banner.getByRole('button', { name: 'Apply' }).click();
+      await expect(banner).toHaveCount(0);
+      await expect
+        .poll(
+          async () =>
+            page.evaluate(
+              async (id) =>
+                (await (
+                  await fetch(`/api/characters/${id}`, { cache: 'no-store' })
+                ).json()) as { name?: string; quirk?: string },
+              id,
+            ),
+          { timeout: 15_000 },
+        )
+        .toMatchObject({ name: localName, quirk: externalQuirk });
+      await expect(
+        page.locator('li', { hasText: 'Some old edits were not applied' }),
+      ).toHaveCount(0);
     },
   );
 });

@@ -13,6 +13,12 @@ import type { Character } from './types';
  * `baseRev` — версия листа, на которой сделана правка. При следующей загрузке
  * она решает: дослать молча (версия совпала), показать выбор (сервер ушёл
  * вперёд) или удалить запись (правка уже на сервере).
+ *
+ * `base` — значения изменённых полей на сервере до локальной правки. Нужны
+ * для честного «Применить» поверх более новой версии: поле, которое сервер
+ * уже изменил после `baseRev`, не перетирается устаревшим снимком (иначе
+ * правка заклинаний из прошлой сессии сбрасывала чужие уровни ячеек). Записи
+ * старого формата без `base` отбрасываются: безопасно применить их нельзя.
  */
 
 const STORAGE_PREFIX = 'dcs:unsaved:v1:';
@@ -25,6 +31,8 @@ export interface UnsavedEntry {
   page: string;
   seq: number;
   data: Record<string, unknown>;
+  /** Значения этих же полей на сервере до правки (для трёхстороннего слияния). */
+  base: Record<string, unknown>;
   baseRev: number;
   savedAt: number;
 }
@@ -54,11 +62,14 @@ function parseUnsavedEntry(
   now = Date.now(),
 ): UnsavedEntry | null {
   if (!isRecord(raw)) return null;
-  const { id, page, seq, data, baseRev, savedAt } = raw;
+  const { id, page, seq, data, base, baseRev, savedAt } = raw;
   if (typeof id !== 'string' || !SAFE_ID.test(id)) return null;
   if (typeof page !== 'string' || page === '') return null;
   if (typeof seq !== 'number' || !Number.isFinite(seq)) return null;
   if (!isRecord(data) || Object.keys(data).length === 0) return null;
+  // Формат без базового снимка (старые записи v1) не восстанавливаем: нельзя
+  // отличить правку пользователя от устаревшего «попутного» поля.
+  if (!isRecord(base)) return null;
   if (typeof baseRev !== 'number' || !Number.isFinite(baseRev)) return null;
   if (typeof savedAt !== 'number' || !Number.isFinite(savedAt)) return null;
   if (now - savedAt > UNSAVED_TTL_MS || savedAt > now + 60_000) return null;
@@ -67,6 +78,7 @@ function parseUnsavedEntry(
     page,
     seq: Math.max(0, Math.trunc(seq)),
     data,
+    base: { ...base },
     baseRev: Math.max(0, Math.trunc(baseRev)),
     savedAt,
   };
@@ -159,6 +171,54 @@ function patchMatchesCharacter(
   return Object.entries(data).every(([key, value]) => {
     return JSON.stringify(source[key]) === JSON.stringify(value);
   });
+}
+
+/** Снимок значений полей листа до локальной правки — для `base` записи. */
+export function pickBaseValues(
+  character: Character,
+  keys: readonly string[],
+): Record<string, unknown> {
+  const source = character as unknown as Record<string, unknown>;
+  const base: Record<string, unknown> = {};
+  for (const key of keys) base[key] = source[key];
+  return base;
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Трёхстороннее слияние восстановленной записи с текущим листом:
+ *  - поле уже совпадает с патчем → ничего не делаем (правка уже на сервере);
+ *  - поле не менялось локально (патч равен `base`) → не трогаем сервер;
+ *  - сервер изменил поле после `baseRev` → оставляем серверное значение и
+ *    сообщаем ключ в `skipped` (иначе старое значение затрёт чужое сохранение);
+ *  - иначе применяем локальную правку.
+ *
+ * `base` неполный (поле было `undefined`) трактуется как отсутствие поля:
+ * если сервер уже что-то записал, это тоже конфликт.
+ */
+export function mergeRestoredPatch(
+  entry: UnsavedEntry,
+  character: Character,
+): { data: Record<string, unknown>; skipped: string[] } {
+  const source = character as unknown as Record<string, unknown>;
+  const data: Record<string, unknown> = {};
+  const skipped: string[] = [];
+  for (const [key, value] of Object.entries(entry.data)) {
+    const current = source[key];
+    if (sameValue(current, value)) continue;
+    const baseKnown = key in entry.base;
+    const base = entry.base[key];
+    if (baseKnown && sameValue(value, base)) continue;
+    if (baseKnown ? !sameValue(current, base) : current !== undefined) {
+      skipped.push(key);
+      continue;
+    }
+    data[key] = value;
+  }
+  return { data, skipped };
 }
 
 /**

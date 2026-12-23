@@ -23,7 +23,7 @@ import {
 } from '@/lib/pending-draft';
 import { characterPath, currentPathname, loginPath } from '@/lib/routes';
 import type { Character } from '@/lib/types';
-import { readUnsaved } from '@/lib/unsaved-store';
+import { pickBaseValues, readUnsaved } from '@/lib/unsaved-store';
 
 import {
   characterListUrl,
@@ -43,7 +43,11 @@ interface CharacterBootstrapDeps {
   router: ReturnType<typeof useRouter>;
   logout: () => void;
   applyCharacters: ApplyCharacters;
-  enqueueSave: (id: string, data: Partial<Character>) => void;
+  enqueueSave: (
+    id: string,
+    data: Partial<Character>,
+    base?: Record<string, unknown>,
+  ) => void;
   restoreUnsavedPatches: (uid: string, loaded: Character[]) => void;
   setPendingDraft: Dispatch<SetStateAction<DraftCharacter | null>>;
   setLoadError: Dispatch<SetStateAction<boolean>>;
@@ -154,13 +158,17 @@ export function useCharacterBootstrap({
       removeSession(PENDING_UPDATE_KEY);
       const update = resolvePendingUpdate(pendingUpdateRaw, loaded);
       if (!update) return;
+      const target = loaded.find((c) => c.id === update.id);
+      const base = target
+        ? pickBaseValues(target, Object.keys(update.data))
+        : undefined;
       applyCharacters((prev) =>
         prev.map((c) =>
           c.id === update.id ? ({ ...c, ...update.data } as Character) : c,
         ),
       );
       // Через очередь, а не напрямую: сохраняется порядок __seq и ретраи.
-      enqueueSave(update.id, update.data);
+      enqueueSave(update.id, update.data, base);
     };
 
     const loadCharacters = () => {

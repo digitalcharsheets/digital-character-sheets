@@ -24,6 +24,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { MicroButton, MicroTitle, SectionHeader, SheetCheckbox } from '../kit';
+import { spellsPatch, type SpellSlots } from '../sheet-patches';
 import type { Spell } from '../types';
 
 const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
@@ -39,8 +40,6 @@ const DEFAULT_SLOTS: Record<number, { max: number; current: number }> = {
 };
 
 const EMPTY_SPELLS: Spell[] = [];
-
-type SpellSlots = Record<number, { max: number; current: number }>;
 
 interface SpellsSectionProps {
   /**
@@ -66,38 +65,6 @@ interface SpellsSectionProps {
    * в этот же черновик, чтобы «Не сохранять» отменил и его.
    */
   registerSpellSlotsReset?: (reset: (() => void) | null) => void;
-}
-
-function sameSpells(
-  next: readonly Spell[],
-  current: readonly Spell[],
-): boolean {
-  if (next.length !== current.length) return false;
-  return next.every((spell, index) => {
-    const other = current[index];
-    return (
-      other !== undefined &&
-      spell.id === other.id &&
-      spell.name === other.name &&
-      spell.level === other.level &&
-      (spell.prepared ?? false) === (other.prepared ?? false) &&
-      (spell.notes ?? '') === (other.notes ?? '')
-    );
-  });
-}
-
-function sameSpellSlots(next: SpellSlots, current: SpellSlots): boolean {
-  const keys = new Set([...Object.keys(next), ...Object.keys(current)]);
-  for (const key of keys) {
-    const left = next[Number(key)];
-    const right = current[Number(key)];
-    if (!left || !right) {
-      if (left !== right) return false;
-      continue;
-    }
-    if (left.max !== right.max || left.current !== right.current) return false;
-  }
-  return true;
 }
 
 function resetSpellSlots(slots: SpellSlots): SpellSlots {
@@ -139,26 +106,16 @@ export function DndSpellsSection({
     source,
     syncKey: characterId,
     save: (value) => {
-      const meaningful = value.spells.filter(
-        (spell) => spell.name.trim() !== '',
-      );
-      if (
-        sameSpells(meaningful, source.spells) &&
-        sameSpellSlots(value.spellSlots, source.spellSlots)
-      ) {
-        return;
-      }
+      // Список заклинаний и ячейки — независимые поля: правка заклинания не
+      // отправляет старые уровни ячеек (и наоборот), иначе чужие сохранения
+      // ячеек затирались бы устаревшим снимком.
+      const patch = spellsPatch(source, value);
+      if (Object.keys(patch).length === 0) return;
       if (onPersist) {
-        onPersist({
-          spells: meaningful,
-          spellSlots: value.spellSlots,
-        });
+        onPersist(patch);
         return;
       }
-      updateCharacter(characterId, {
-        spells: meaningful,
-        spellSlots: value.spellSlots,
-      });
+      updateCharacter(characterId, patch);
     },
   });
   const spells = draft.spells;
