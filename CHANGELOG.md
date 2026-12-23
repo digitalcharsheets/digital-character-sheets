@@ -28,6 +28,29 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.9] - 2026-12-23
+
+Follow-up to rc.8: the TV display page now fills the phone screen outside
+fullscreen when the interface scale is below 100% (Android Chrome no longer
+shrinks the page below 1.0x). No API, storage, export, i18n or plugin changes.
+
+### Fixed
+
+- **TV screen on a phone with UI scale below 100% (D97).** With a smaller
+  interface scale the scaled shell is laid out wider than the phone viewport;
+  Android Chrome shrink-to-fit the page below 1.0x, so outside fullscreen the
+  content sat in the top-left ~60% of the screen with empty background to the
+  right and below, and landscape looked broken, while fullscreen worked. The
+  root viewport meta now includes `minimum-scale=1` (initial 1, maximum 5, pinch
+  zoom-in preserved): the page is never scaled below 100%, so UI scale 50–150%
+  fills the viewport in portrait and landscape exactly as in fullscreen.
+
+### Notes
+
+- `ROOT_VIEWPORT` lives in `src/lib/viewport.ts`; `display.spec.ts` adds
+  phone baselines at 60% UI scale in portrait and landscape.
+  `player-scenes-desktop-en.png` stays as in rc.8; no new i18n keys (2 204).
+
 ## [0.57.1-rc.8] - 2026-12-23
 
 Follow-up to rc.6/rc.7: players now see scene and location cards in the same
