@@ -406,7 +406,10 @@ item reuses the existing dropdown item, the maintenance **Check status**
 button is `Button variant="outline"` with a 32 px target, and the unsaved
 indicator/restore banner use `bg-card`, the standard border and
 `text-muted-foreground` only. The palette board and the contrast matrix are
-unchanged.
+unchanged. The restore banner's «Применить» merges the old patch field-by-field
+over the current sheet (server-changed fields stay; a toast
+`common.unsavedPartialApply` reports skipped fields) and its description says
+so — no visual change beyond the copy (D93).
 
 ## 2026-12 tables additions
 

@@ -102,7 +102,9 @@ Every client screen that writes goes through one engine in
 `error`, `conflict`), the current revision and the `If-Match` header; the
 adapter owns only transport and response parsing. The scene hook also keeps the
 draft in `sessionStorage` and the unload warning; the sheet pipeline keeps the
-patch drafts (`src/lib/unsaved-store.ts`) and the toast.
+patch drafts (`src/lib/unsaved-store.ts`: fields + their `base` values, base
+`rev`, TTL 24 h; `mergeRestoredPatch` applies an old patch field-by-field over
+a newer sheet, keeping server-changed fields — D93) and the toast.
 
 ## Revisions and `If-Match`
 

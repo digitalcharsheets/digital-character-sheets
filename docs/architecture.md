@@ -560,10 +560,18 @@ logged and reported, while preflight failures always stop the process.
   guest share runs `SharedCharacterProvider` (`readOnly: true`,
   `editMode: false`, no-op mutations), so the toggle and Add are absent.
 - The only sheet data kept in the browser is a patch that could not be sent:
-  `localStorage` key `dcs:unsaved:v1:<uid>` holds the changed fields, the base
-  `rev` and the time for at most 24 hours. It is removed once the save reaches
-  the server, on sign-out or on TTL expiry; it is never rendered as the sheet
-  itself and never leaves the device.
+  `localStorage` key `dcs:unsaved:v1:<uid>` holds the changed fields, their
+  server values before the edit (`base`), the base `rev` and the time for at
+  most 24 hours. It is removed once the save reaches the server, on sign-out or
+  on TTL expiry; it is never rendered as the sheet itself and never leaves the
+  device. When the sheet moved on meanwhile, «Применить» performs a three-way
+  merge per field: fields already changed on the server keep the server value
+  (and are reported with `common.unsavedPartialApply`), independent local
+  edits are applied (`mergeRestoredPatch`, D93). Entries of the old format
+  without `base` are dropped on read, because they cannot be merged safely.
+  D&D sheet sections send minimal patches (only changed fields), so a spell
+  edit does not carry stale spell-slot levels and an XP/multiclass edit does
+  not carry stale levels/classes (D93).
 - Windows of one device stay in sync through `BroadcastChannel`
   (`dcs:characters`): a save sends `{ type: "character", id, rev }`, and a
   create/delete/archive/order sends `{ type: "list" }`; the receiving tab
@@ -579,7 +587,9 @@ logged and reported, while preflight failures always stop the process.
   the incoming update instead of overwriting it — it is applied once, after the
   queue drains. A `409 rev_mismatch` from a save is not retried as `5xx`: the
   client takes the current `rev` from the response and repeats its partial
-  patch once, leaving the rest of the sheet untouched. Its own `PUT` updates
+  patch once, leaving the rest of the sheet untouched — D&D sections now send
+  minimal patches (only changed fields), so stale sibling fields are not part
+  of that retry (D93). Its own `PUT` updates
   only the stored `rev`; the keepalive flush at `pagehide` carries `If-Match`
   for the same reason.
 - The UI language is a `dcs_language` cookie (`en`/`ru`, one year,

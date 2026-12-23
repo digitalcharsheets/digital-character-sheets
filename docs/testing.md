@@ -1886,6 +1886,28 @@ archived desktop+mobile, location library/overview/add-scene/layout/resize
 desktop+dark+warm+mobile+tablet, scene galleries editor/arena/player/duplicate,
 tablet `table-scenes` 768/820/834). The run and counts are in the journal §11.
 
+**Follow-up 0.57.1-rc.5 (D93, restored unsaved edits merge and minimal D&D
+patches):** new plugin unit file
+`src/games/dnd5e/tests/unit/sheet-patches.test.ts` (16: minimal
+progression/spells/combat diffs, untouched spellcasting entries, attack
+normalization) and 7 new `tests/unit/unsaved-store.test.ts` cases (`base`
+parsing, legacy entry drop, `pickBaseValues`, `mergeRestoredPatch` — independent
+edits apply, server-changed spell levels/XP kept, already-applied skipped)
+bring the unit suite to **892** files / **7 734** tests (7 731 passed /
+3 skipped); `tests/unit/i18n-split-equivalence.test.ts` pins **2 203** keys (EN
+`868f65437f2f5b4e71ff3d6207e0df7e232837f53eada6ecf7f98b2da9581099`, RU
+`47fbab95efd988a50ae1f0cd30e9518a26a338452817183d7d3f7fd80d4f6b5e`).
+Visual: new `src/games/dnd5e/tests/visual/unsaved-restore.visual.spec.ts`
+(1: an old broad spell patch with stale `spellSlots` applied over the server's
+new slot levels keeps levels 1–2 and applies only the spell edit);
+`src/games/dh1/tests/visual/unsaved.visual.spec.ts` is now 3 tests (same-field
+name conflict keeps the server name and shows the partial warning; an
+independent name edit applies over an external `quirk`). The full pass
+(`--update-snapshots=changed`, clean `npm ci`) — **812 passed / 4 skipped /
+0 failed**, **528 baselines unchanged** (the change is behaviour/copy only;
+`common.unsavedRestoreDesc` is not on any baseline); the run and counts are in
+the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):

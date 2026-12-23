@@ -65,6 +65,13 @@ Both `kernel → characters` imports are gone from the allowlist.
   goes through `writeJsonAtomic` and `withSheetLock('sheet:<uid>/<id>')`.
 - `rev` is the content revision: a save must match it (`If-Match`), otherwise
   `409`, and the client keeps the unsaved draft. The revision is not portable.
+- An unsaved patch is stored with the server values it was based on (`base`)
+  and its base `rev` (D93). Restoring it over a newer sheet is a three-way
+  merge per field: fields changed on the server keep the server value and are
+  reported (`common.unsavedPartialApply`), independent local edits are applied;
+  entries without `base` are dropped rather than applied blindly. D&D sections
+  send only changed fields (progression, spells/slots, combat) so a save never
+  carries stale sibling fields.
 - Derived values are recomputed on the server (ADR 0003); the plugin returns
   the same values for the sheet and for export, so a stale client cannot
   persist a different total.
