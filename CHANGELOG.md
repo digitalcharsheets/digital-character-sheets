@@ -28,6 +28,39 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.6] - 2026-12-23
+
+Follow-up to rc.5: walls now block token placement and cover tokens on the TV
+with X-ray off, and tokens use a finer 0.25-cell placement grid. No schema, API,
+export or plugin changes.
+
+### Fixed
+
+- **Walls cover tokens with X-ray off (D94).** On the TV in flat, skew and
+  diorama a wall is now an obstruction: with X-ray off (`cinematic`) a token
+  behind or on a wall is drawn before the wall and is covered where they
+  overlap, while a token in front of the wall is drawn after it; a tall card
+  behind a wall keeps its top visible above the wall and its lower part hidden.
+  In flat/skew the wall shapes are drawn in a separate `wall-overlay` layer
+  after the regular tokens. With X-ray on (`tactical`) the previous cutaway,
+  ghost and aura behaviour is unchanged.
+- **Walls block token placement; tokens move on a 0.25 grid (D94).** Tokens
+  are placed on a quarter-cell grid while scene geometry stays on half cells.
+  Dragging, arrow keys, the GM-RUN X/Y fields, creating, duplicating or
+  resizing a token never leave it intersecting a wall: a position on a wall
+  snaps to the nearest free quarter cell (for example X=6 next to a wall at
+  x=6 becomes 6.25), and a group slides along a wall or stops instead of
+  pushing through. There is no modifier-key override. Existing half-cell tokens
+  and legacy tokens standing on a wall still load and save; such tokens keep
+  their place until moved and are covered by the wall with X-ray off.
+
+### Notes
+
+- Token `x`/`y` on the 0.25 grid are accepted by the API; legacy 0.5 values
+  remain valid. Wall clearance is an editor/GM-RUN rule, not a schema error.
+- No i18n, storage, export, schema or plugin changes; the dictionaries stay at
+  **2 203** keys per locale. The wall occlusion is a render-time presentation.
+
 ## [0.57.1-rc.5] - 2026-12-23
 
 Follow-up to rc.4: applying old unsaved edits over a sheet that changed
