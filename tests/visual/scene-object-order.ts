@@ -3,7 +3,7 @@ import type { Locator } from '@playwright/test';
 /**
  * Порядок объектов диорамы в `data-layer="objects"`: токены (`data-token-id`)
  * и стены (`data-wall-id`) в порядке отрисовки. Нужен для проверки
- * «перед/за стеной» в cinematic (D94).
+ * «перед/за стеной» в cinematic.
  */
 export async function sceneObjectOrder(scope: Locator): Promise<string[]> {
   return scope

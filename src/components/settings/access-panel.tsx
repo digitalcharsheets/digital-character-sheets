@@ -26,7 +26,7 @@ interface ReauthStateResponse {
  * в тексте. Состояние
  * читается только с сервера (`GET /api/auth/re-auth`), cookie не читается JS;
  * на focus и visibilitychange панель перепроверяется, чтобы вкладка не врала
- * после окна в другой вкладке (D8).
+ * после окна в другой вкладке.
  */
 export function AccessPanel({
   scope = 'settings',

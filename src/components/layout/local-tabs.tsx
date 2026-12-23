@@ -14,7 +14,7 @@ export interface LocalTab {
  * ─── LANDMARK: LOCAL TABS ───────────────────────────────────────────────────
  * Один паттерн локальных разделов для `/admin` и `/settings`: Button size="sm",
  * без иконок, flex-wrap, настоящие Link с `aria-current`. Один источник —
- * чтобы кабинет и админка не разъезжались по форме (D13).
+ * чтобы кабинет и админка не разъезжались по форме.
  */
 export function LocalTabs({
   active,

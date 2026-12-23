@@ -153,7 +153,7 @@ export async function POST(request: Request) {
     const portable = characters.map((character) =>
       portableExportCharacter(character as unknown as Record<string, unknown>),
     );
-    // Архивные листы — часть права на доступ (D16): отдаём и их, активными
+    // Архивные листы — часть права на доступ: отдаём и их, активными
     // при импорте (текст предупреждения это называет).
     const archived = (
       await Promise.all(

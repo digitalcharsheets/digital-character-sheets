@@ -35,9 +35,9 @@ import { dashArray, hasEdge, WALL_RECT } from '@tests/support/scene-wall-style';
 /**
  * ─── LANDMARK: DIORAMA WALL DASH RENDER ───────────────────────────────────
  * Пунктир стен на всех wall-формах (rect/ellipse/polygon/path/arc/polyline),
- * совместимость с D68/D69 и фактурами v9 и замер плотной сцены. Ключевой
- * инвариант: пунктир добавляет только `<path data-wall-dash>` внутри группы
- * стены — без `dash` разметка байт-в-байт прежняя, а маска ауры и opacity
+ * совместимость с перекрытиями, аурой и фактурами v9, замер плотной сцены.
+ * Ключевой инвариант: пунктир добавляет только `<path data-wall-dash>` внутри
+ * группы стены — без `dash` разметка не меняется, а маска ауры и opacity
  * группы действуют на кромки вместе с гранями.
  */
 
@@ -207,8 +207,8 @@ describe('пунктир стены в диораме: все формы и со
     );
     const render = (scene: SceneRenderModel, props = {}) =>
       renderToStaticMarkup(createElement(DioramaSvg, { scene, ...props }));
-    // Пунктир — единственное отличие: снимаем его пути и получаем прежнюю
-    // разметку (те же группы, порядок, ghost, аура, маска, паттерны граней).
+    // Пунктир — единственное отличие: без его путей разметка совпадает с
+    // обычной (те же группы, порядок, ghost, аура, маска, паттерны граней).
     const stripDash = (markup: string) =>
       markup.replace(
         /<path data-wall-dash="true" d="[^"]*"[^>]*><\/path>/gu,

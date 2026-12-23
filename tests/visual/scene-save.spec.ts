@@ -5,11 +5,12 @@ import { openApp } from './helpers';
 
 /**
  * Сохранение сцены редактором после удаления токена, участвующего в
- * инициативе. Регрессия: удаление токена не чистило `initiative.entries` и
- * `turnTokenId`, и PATCH отклонялся 400 «initiative entry references an
- * unknown token» — мастер видел «Сохранение не удалось». Сценарий идёт через
- * обычный UI (галерея → редактор → Delete → Save → перезагрузка) и проверяет
- * серверное состояние; свой временный стол, чтобы не задевать чужие снимки.
+ * инициативе. Токен в `initiative.entries` и `turnTokenId` должен удаляться
+ * вместе с токеном: иначе PATCH отклоняется 400 «initiative entry references
+ * an unknown token» и мастер видит «Сохранение не удалось». Сценарий идёт
+ * через обычный UI (галерея → редактор → Delete → Save → перезагрузка) и
+ * проверяет серверное состояние; свой временный стол, чтобы не задевать
+ * чужие снимки.
  */
 interface SceneBody {
   rev: number;
@@ -38,7 +39,7 @@ async function readScene(
 }
 
 function tokenOnCanvas(page: Page, label: string) {
-  // Подпись токена живёт в верхнем слое (D68), поэтому ищем по
+  // Подпись токена живёт в верхнем слое, поэтому ищем по
   // `data-token-label` на группе токена, а не по тексту внутри `[data-token-id]`.
   return page
     .locator(

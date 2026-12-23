@@ -177,7 +177,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /*
   Мета-тег viewport (и `minimum-scale=1` против ужимания страницы на Android
   при масштабе интерфейса меньше 100%) живёт в `lib/viewport.ts` — там же его
-  проверяет unit-тест и визуальный сценарий ТВ на телефоне (D97). Цвет
+  проверяет unit-тест и визуальный сценарий ТВ на телефоне. Цвет
   системной полосы и адресной строки остаётся здесь: это цвет плитки знака,
   и ui-kit-гейт разрешает raw-цвет только в этом файле/манифесте.
 */
@@ -187,9 +187,9 @@ export const viewport: Viewport = {
 };
 
 /**
- * Срез словаря по маршруту (Q14). `/login` и публичные документы живут на
+ * Срез словаря по маршруту. `/login` и публичные документы живут на
  * ядре; `/share/<token>` — ядро + словарь листа одной редакции; остальные
- * страницы (дашборд, админка) — все плагины, как раньше. Сам список путей —
+ * страницы (дашборд, админка) — все плагины. Сам список путей —
  * в `core-paths.ts`, общий с `LanguageProvider` (клиентская навигация).
  */
 async function resolvePluginScope(pathname: string): Promise<PluginScope> {
@@ -239,7 +239,7 @@ export default async function RootLayout({
     acceptLanguage: requestHeaders.get('accept-language'),
   });
   // SSR-first: первый HTML уже на активной локали; вторая локаль не грузится,
-  // а словари плагинов — только те, что нужны странице (Q14).
+  // а словари плагинов — только те, что нужны странице.
   const pluginScope = await resolvePluginScope(
     requestHeaders.get('x-dcs-pathname') ?? '',
   );

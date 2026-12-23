@@ -223,14 +223,11 @@ have no resize/rotate handles — only the move — and grouping never changes H
 initiative, visibility or sheet links; the GM run screen shows the group label
 but keeps those per token and is read-only for grouping. The TV and the players
 never see a token `groupId`: the display/player payload and render model omit
-it, so the TV/player screens are unchanged. The UI stage adds the keys
+it, so the TV/player screens are unchanged. The grouping keys are
 `scenes.selectGroup`, `groupActions`, `tokenGroupLabel`, `tokenGroupHint`,
-`tokenGroupAria`, `groupMixedHint` and rewords `scenes.runCanvasHint`
-(dictionaries: 2 217 keys per locale, `scenes.*` 585 + `scenes-g5` 83); the
-visual specs `scene-token-groups.spec.ts` (desktop 4) and
-`scene-token-groups.tablet.spec.ts` (1) add five new baselines and re-shoot 8 existing frames (GM-RUN desktop/tablet,
-occlusion GM-RUN, editor multiselect, `/docs` map); final gates: verify exit
-0, visual 760 → 756/4 (8.8m), 309 host / 505 total PNGs — journal §11.
+`tokenGroupAria` and `groupMixedHint`; `scenes.runCanvasHint` mentions the group
+move and single-token selection. The visual specs are
+`scene-token-groups.spec.ts` and `scene-token-groups.tablet.spec.ts`.
 
 **Wall thickness on every shape (D85).** Since scene v11 every shape has a
 thickness. The Properties tab shows **Stroke width** (`scenes.strokeWidth`,
@@ -245,11 +242,7 @@ map use the same `width` for the prism and the stroke (`wallWidthCells`), while
 default widths keep the existing TV/player look. `width` survives transforms,
 vertex editing, duplicate, copy/paste, templates and the knife; a Boolean
 result does not inherit it. The visual spec `scene-stroke-width.spec.ts`
-(desktop 1) checks the TV diorama/flat thickness at 1.2 vs 0.24 and the editor
-field/PATCH (3 new baselines; 4 existing frames re-shot: the two
-`scene-vertex-polygon*`, `scene-csg-result` and `docs-en`); final gates:
-verify exit 0, visual 761 → 757/4 (8.9m), 312 host / 508 total PNGs — journal
-§11.
+checks the TV diorama/flat thickness at 1.2 vs 0.24 and the editor field/PATCH.
 
 The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
 in the table header): full-bleed map with the active scene where geometry and

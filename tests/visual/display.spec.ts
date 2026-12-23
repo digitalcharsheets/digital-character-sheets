@@ -35,14 +35,14 @@ import { expectTurnRingSeparated } from './token-rings-helpers';
  * ни в карточки, ни в инициативу.
  */
 
-/** D18: минимальный экранный кегль имени токена на ТВ в 1920-раскладке. */
+/** Минимальный экранный кегль имени токена на ТВ в 1920-раскладке. */
 const TOKEN_LABEL_MIN_PX = 12;
 
 /**
  * Экранный кегль подписи токена: `font-size` в единицах viewBox × длина
  * вертикального вектора глифа в `getScreenCTM()`. В skew подпись наклонена
  * вместе с полом, и её AABB в два с лишним раза выше строки, поэтому
- * `boundingBox().height` там завышает кегль; D18 — про читаемый размер букв,
+ * `boundingBox().height` там завышает кегль; требование — про читаемый размер букв,
  * а не про прямоугольник.
  */
 async function tokenLabelFontPx(label: Locator): Promise<number> {
@@ -56,10 +56,10 @@ async function tokenLabelFontPx(label: Locator): Promise<number> {
 }
 
 /**
- * D18 на ТВ 1920: имя токена «Mira Voss» не меньше 12 px во всех трёх видах
- * (диорама, flat, skew). Плотная арена 24×24 остаётся известным пределом D67
- * (её кадры проверяет `scene-arena`) и в D18 не входит; здесь — Bridge, на
- * которой D18 и определён.
+ * На ТВ 1920 имя токена «Mira Voss» не меньше 12 px во всех трёх видах
+ * (диорама, flat, skew). Плотная арена 24×24 остаётся известным пределом
+ * читаемости подписей (её кадры проверяет `scene-arena`) и сюда не входит;
+ * здесь — Bridge, на которой требование и определено.
  */
 async function expectTokenLabelD18(
   page: Page,
@@ -78,7 +78,7 @@ async function expectTokenLabelD18(
 /**
  * UI-9: полное имя сцены в шапке. На <lg блок сцены занимает отдельную
  * строку и переносится (до двух строк), поэтому заголовок не обрезан ни по
- * ширине, ни по высоте и не сжат в «Bridg…»/«Transf…». На lg+ — прежний
+ * ширине, ни по высоте и не сжат в «Bridg…»/«Transf…». На lg+ —
  * центрированный блок в одну строку.
  */
 async function expectSceneTitleFull(
@@ -208,7 +208,7 @@ test.describe('экран игроков', () => {
       await openTv(page, context);
 
       // UI-9: на ТВ имя сцены видно целиком в одну строку (блок сцены —
-      // по центру, как раньше). UI-12: легенда остаётся оверлеем у нижнего
+      // по центру). UI-12: легенда остаётся оверлеем у нижнего
       // края карты, подкарточный ряд — только телефонный.
       await expectSceneTitleFull(page, 'Bridge over the canyon', 'inline');
       await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
@@ -253,7 +253,7 @@ test.describe('экран игроков', () => {
       for (const text of BRIDGE_EXPECTED.zoneTexts) {
         expect(dioramaText, `подпись зоны «${text}»`).toContain(text);
       }
-      // D18: имя токена читается на ТВ — не меньше 12 px по факту отрисовки.
+      // Имя токена читается на ТВ — не меньше 12 px по факту отрисовки.
       await expectTokenLabelD18(page, 'diorama-token-label', 'diorama');
       // На сцене: пять видимых NPC/врагов; скрытый шаман отсутствует.
       await expect(page.getByTestId('display-stage-card')).toHaveCount(
@@ -322,7 +322,7 @@ test.describe('экран игроков', () => {
       for (const text of BRIDGE_EXPECTED.zoneTexts) {
         expect(flatText, `flat: подпись зоны «${text}»`).toContain(text);
       }
-      // D18 для flat: кегль поднят до 0.32 клетки, на экране ≥ 12 px.
+      // Flat: кегль 0.32 клетки, на экране ≥ 12 px.
       await expectTokenLabelD18(page, 'token-label', 'flat');
       await expectTurnRingSeparated(page, {
         view: 'flat',
@@ -351,7 +351,7 @@ test.describe('экран игроков', () => {
       await expect(
         flat.locator('[data-testid="token-hidden-marker"]'),
       ).toHaveCount(0);
-      // D18 для skew: подпись наклонена, но кегль букв ≥ 12 px — ширина
+      // Skew: подпись наклонена, но кегль букв ≥ 12 px — ширина
       // изометрического кадра компенсирована в рендерере.
       await expectTokenLabelD18(page, 'token-label', 'skew');
       await expectTurnRingSeparated(page, {
@@ -416,10 +416,10 @@ test.describe('экран игроков', () => {
       await expect(page.getByTestId('display-legend-overlay')).toBeVisible();
       await expect(page.getByTestId('display-legend-inline')).toBeHidden();
 
-      // Планшет остаётся плоским (D12), группы видов нет.
+      // Планшет остаётся плоским, группы видов нет.
       await expect(page.getByTestId('display-view-group')).toHaveCount(0);
-      // Регресс: в md-диапазоне (768–1023) `md:aspect-auto` снимал пропорцию
-      // карты до включения `lg:h-full`, и она схлопывалась в нулевую высоту.
+      // В md-диапазоне (768–1023) `md:aspect-auto` снимает пропорцию карты до
+      // включения `lg:h-full`, и она может схлопнуться в нулевую высоту.
       const map = page.getByTestId('display-scene');
       await expect(map).toBeVisible();
       const box = await map.boundingBox();
@@ -501,7 +501,7 @@ test.describe('экран игроков', () => {
 
       // Храповик Chrome Android: без minimum-scale=1 широкая оболочка UI scale
       // 60% (166.7vw) ужимала страницу ниже 100%, и фиксированный корень
-      // занимал ~60% экрана (D97). Проверяем мета-тег и фактический кадр.
+      // занимал ~60% экрана. Проверяем мета-тег и фактический кадр.
       const meta = page.locator('meta[name="viewport"]');
       await expect(meta).toHaveAttribute('content', /initial-scale=1/);
       await expect(meta).toHaveAttribute('content', /minimum-scale=1/);

@@ -8,9 +8,9 @@ import { jobBlock } from '../support/ci-workflow';
 
 /**
  * ─── LANDMARK: PERF CI CONTRACT ─────────────────────────────────────────────
- * Один источник расписания ночного `@perf` — `perf.yml`; дублирующий perf-job
- * из `ci.yml` удалён (PERF3/D9). PR получает быстрый браузерный набор ≤5–7 мин
- * (`test:perf:pr`), нагрузка и bench остаются на стенде/ночью (Q3).
+ * Один источник расписания ночного `@perf` — `perf.yml`; в `ci.yml`
+ * дублирующего perf-job нет. PR получает быстрый браузерный набор ≤5–7 мин
+ * (`test:perf:pr`), нагрузка и bench остаются на стенде/ночью.
  */
 
 const ROOT = path.resolve(

@@ -225,7 +225,7 @@ function autoUpgradeDisabled(env) {
 // ── каталог данных ──────────────────────────────────────────────────────────
 
 /**
- * Каталог данных по умолчанию (Q2/D25) и переопределения:
+ * Каталог данных по умолчанию и переопределения:
  * `--data-dir` > `--portable` > `DCS_DATA_DIR` > профиль пользователя.
  * Относительные пользовательские пути считаются от каталога запуска.
  *
@@ -557,7 +557,7 @@ export function folderOpenCommand(platform, dir) {
 /**
  * Открывать ли браузер: только в интерактивном меню и без запретов.
  * `--open-connect` меняет только целевой URL (`buildBrowserUrl`), а не само
- * решение: `--no-open`, `--headless` и `--connect` по-прежнему не открывают.
+ * решение: `--no-open`, `--headless` и `--connect` не открывают.
  */
 export function shouldOpenBrowser({
   headless = false,
@@ -2310,7 +2310,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   // В интерфейсе лаунчера обновление идёт до старта сервера: так оператор
   // видит прогресс и бэкап, а ожидание /api/health не включает конвертацию.
   // Дочернему процессу ставим DCS_AUTO_UPGRADE=0, чтобы не сканировать data
-  // второй раз; systemd/прямой запуск start.js по-прежнему делает это сам.
+  // второй раз; systemd/прямой запуск start.js делает это сам.
   const upgradeScript = findUpgradeScript(ctx.appDir, ctx.layout.kind);
   if (upgradeScript && !autoUpgradeDisabled(envInfo.env)) {
     const upgrade = spawnSync(process.execPath, [upgradeScript, '--auto'], {

@@ -58,7 +58,7 @@ import type { SharePermissions } from './share-permissions';
  *
  * Модуль без `fs`, `crypto` и DOM: сервер отдаёт им `?tableId=`, клиент
  * разбирает вложенный стол при импорте, а серверный import-роут валидирует
- * тот же объект. Разбор и проверка вынесены в `transfer/portable-parse.ts`,
+ * тот же объект. Разбор и проверка живут в `transfer/portable-parse.ts`,
  * чтобы форма и валидация не раздували этот файл.
  *
  * ─── END PORTABLE TABLE ─────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ export interface PortableDoc {
   /**
    * `all` — документ видят все участники; `restricted` — исходно был ограничен
    * списком member ids, которые в файл не переносятся. Импорт ставит `all` и
-   * предупреждает (D12).
+   * предупреждает.
    */
   visibility?: 'all' | 'restricted';
 }

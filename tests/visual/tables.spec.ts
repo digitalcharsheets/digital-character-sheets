@@ -38,11 +38,11 @@ test.describe('столы: список', () => {
     // Экспорт и архивация — только владельцу: на карточке игрока их нет.
     await expect(page.getByTestId('party-export')).toHaveCount(1);
     await expect(page.getByTestId('party-archive')).toHaveCount(1);
-    // Архив вынесен из списка: секции `tables-archive` нет, badge ведёт во
-    // вкладку «Столы» в /archive.
+    // Архив живёт в /archive: в списке секции `tables-archive` нет, badge
+    // ведёт во вкладку «Столы».
     await expect(page.getByTestId('tables-archive')).toHaveCount(0);
-    // P0-008: на «Все столы» кнопка join в шапке остаётся; дубль убран с
-    // шапки карточки «Мои столы» на дашборде (проверяется в pages.spec).
+    // На «Все столы» кнопка join — в шапке; на дашборде её дубля в шапке
+    // карточки «Мои столы» нет (проверяется в pages.spec).
     await expect(
       page.getByRole('button', { name: 'Join by code', exact: true }),
     ).toHaveCount(1);
@@ -78,7 +78,7 @@ test.describe('столы: список', () => {
     await expect(page.getByTestId('tables-empty')).toBeVisible();
     await expect(page.getByText('No tables yet')).toBeVisible();
     await expect(page.getByTestId('party-card')).toHaveCount(0);
-    // P0-008: в пустом состоянии join только в блоке создания, не дублем в шапке.
+    // В пустом состоянии join только в блоке создания, не дублем в шапке.
     await expect(
       page.getByRole('button', { name: 'Join by code', exact: true }),
     ).toHaveCount(1);
@@ -257,7 +257,7 @@ test.describe('стол: доступность и мобильный вид', (
       await openSeededPlayerTable(page, context, parties!.playerId);
       await expect(page.getByTestId('roster-card').first()).toBeVisible();
       // Ссылка экрана здесь не выпущена, поэтому блока «Экран стола» у
-      // игрока нет вовсе (D92).
+      // игрока нет вовсе.
       await expect(page.getByTestId('display-link-box')).toHaveCount(0);
       await screenshotPage(page, 'table-player-mobile-en.png');
     },
@@ -579,7 +579,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         .getByRole('button', { name: 'Revoke code' })
         .click();
       await expect(page.getByTestId('invite-issue')).toBeVisible();
-      // В диалоге стола выпуск кода — по-прежнему главное действие.
+      // В диалоге стола выпуск кода — главное действие.
       await expect(page.getByTestId('invite-issue')).toHaveClass(/bg-primary/);
       await expect(page.getByTestId('invite-code')).toHaveCount(0);
       const revokedJoin = await page.request.post('/api/parties/join', {
@@ -631,7 +631,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
         .filter({ hasText: 'Аня' });
       await expect(reopened).toContainText('Waiting');
 
-      // Отзыв: код больше не вступает (API 404), а терминальная строка
+      // Отзыв: код не вступает (API 404), а терминальная строка
       // исчезает из UI сразу и не возвращается после переоткрытия диалога.
       // API при этом ещё отдаёт запись со статусом revoked (retention 7 дней).
       await reopened.getByTestId('named-invite-revoke').click();
@@ -684,8 +684,8 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await page.getByTestId('tab-overview').click();
       await expect(page).not.toHaveURL(/tab=/);
 
-      // Дублирующей кнопки «К столам» в контенте больше нет: навигацию
-      // держит одна стрелка в шапке; она фиксированно ведёт в /tables.
+      // Дублирующей кнопки «К столам» в контенте нет: навигацию держит одна
+      // стрелка в шапке; она фиксированно ведёт в /tables.
       await expect(page.getByTestId('table-back')).toHaveCount(0);
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
@@ -957,7 +957,7 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
       await expect(
         page.getByTestId('roster-add-character').first(),
       ).toBeVisible();
-      // Вход в доступ один — кнопка шапки ростера; на карточке его больше нет.
+      // Вход в доступ один — кнопка шапки ростера; на карточке его нет.
       await expect(page.getByTestId('roster-manage-access')).toHaveCount(0);
       await page.getByTestId('roster-add-character').first().click();
       await expect(page.getByTestId('grants-dialog')).toBeVisible();
@@ -1005,7 +1005,7 @@ test.describe('стол игрока', { tag: '@desktop' }, () => {
         .click();
       await expect(page.getByTestId('roster-remove-confirm')).toHaveCount(0);
       await expect(page.getByTestId('roster-card')).toHaveCount(3);
-      // Активной ссылки нет — блока «Экран стола» у игрока нет (D92).
+      // Активной ссылки нет — блока «Экран стола» у игрока нет.
       await expect(page.getByTestId('display-link-box')).toHaveCount(0);
       await screenshotPage(page, 'table-player-overview-en.png');
     },
@@ -1094,7 +1094,7 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(page.getByTestId('tables-back-tables')).toBeVisible();
       await screenshotPage(page, 'tables-new-game-en.png');
 
-      // P0-010: шаги мастера живут в URL и переживают F5.
+      // Шаги мастера живут в URL и переживают F5.
       await page.locator('[data-testid^="tables-game-"]').first().click();
       await expect(page).toHaveURL(/\/tables\/new\?game=/);
       await expect(page.getByTestId('tables-step-edition')).toBeVisible();
@@ -1128,7 +1128,7 @@ test.describe('создание стола и приглашение', { tag: '@
       await page.locator('[data-testid^="tables-edition-"]').first().click();
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
 
-      // P0-009: старт — лист, все четыре раздела сняты, ручной режим;
+      // Старт — лист, все четыре раздела сняты, ручной режим;
       // пресеты меняют набор одним кликом, подсказка объясняет «пожелание».
       await expect(page.getByTestId('table-default-notes-new')).toHaveAttribute(
         'data-state',
@@ -1240,7 +1240,7 @@ test.describe('создание стола и приглашение', { tag: '@
       await page.getByTestId('table-invite').click();
       await expect(page.getByTestId('invite-dialog')).toBeVisible();
       // Код, выпущенный при создании, восстанавливается и виден сразу:
-      // перевыпускать его только чтобы увидеть больше не нужно.
+      // перевыпускать его, чтобы увидеть, не нужно.
       await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
       await expect(page.getByTestId('invite-issue')).toHaveCount(0);
       await screenshotPage(page, 'table-invite-en.png', {
@@ -1425,7 +1425,7 @@ test.describe('создание стола и приглашение', { tag: '@
           party: { memberCount: number };
         };
         expect(detail.party.memberCount).toBe(1);
-        // Убранный игрок больше не видит стол.
+        // Убранный игрок не видит стол.
         const lost = await joinerPage.request.get(`/api/parties/${party.id}`);
         expect(lost.status()).toBe(404);
       } finally {

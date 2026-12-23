@@ -1224,10 +1224,10 @@ party 3), the 0.53+ versions (scene 5, party 3 or 4), v6 scenes (the
 location-canvas + scene-v6 baseline, party 4), v7 scenes (the scene-v7
 baseline, party 4), v8 scenes (the scene-v8 baseline, party 4), v9 scenes (the
 scene-v9 baseline, party 4), v10 scenes (the scene-v10 baseline, party 4) and
-v11 scenes (the scene-v11 baseline, party 4),
-plus documents/named invites/shares 1; the target is scene 11 / party 4. A file
+v11 scenes (the scene-v11 baseline, party 4 or 5),
+plus documents/named invites/shares 1; the target is scene 11 / party 5. A file
 on the baseline is a no-op; a lower version, a newer version
-(scene v12, party v5), a missing or non-numeric version, a sheet without
+(scene v12, party v6), a missing or non-numeric version, a sheet without
 `systemId` or an unreadable file is reported as an error and nothing is
 written (exit `1`). The only exception is scene v1: its small frozen converter
 (`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second

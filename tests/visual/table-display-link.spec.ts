@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 /**
- * ─── LANDMARK: TABLE DISPLAY LINK ON EVERY TAB (D92) ──────────────────────
+ * ─── LANDMARK: TABLE DISPLAY LINK ON EVERY TAB ────────────────────────────
  * «Экран стола» относится к столу целиком, а не к вкладке «Сцены»: блок
  * стоит под полосой вкладок и остаётся на месте при переключении.
  * Мастер видит управление ссылкой (выпуск/перевыпуск/отзыв) на любой
@@ -212,7 +212,7 @@ test.describe('«Экран стола» на всех вкладках', () => 
         await expect(box.getByRole('button', { name: 'Revoke' })).toHaveCount(
           0,
         );
-        // Вкладки мастера игроку по-прежнему недоступны.
+        // Вкладки мастера игроку недоступны.
         await expect(page.getByTestId('tab-notes')).toHaveCount(0);
         await expect(page.getByTestId('tab-settings')).toHaveCount(0);
       }

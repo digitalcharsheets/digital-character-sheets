@@ -9,7 +9,7 @@ export type { DisplayViewMode };
 
 /**
  * Режим карты на публичном экране: на ТВ (>=1300 px) по умолчанию диорама,
- * на планшете/телефоне — плоская карта (D12). На ТВ доступны три
+ * на планшете/телефоне — плоская карта. На ТВ доступны три
  * представления: плоское, «скос» и диорама; выбор устройства хранится только
  * в localStorage. ГМ из экрана ведения может переопределить вид на сессию
  * (`override` из payload): он побеждает локальный выбор, пока активен; снятие
@@ -60,7 +60,7 @@ function writeDisplayViewPreference(
 
 interface DisplayViewState {
   viewMode: DisplayViewMode;
-  /** Показывать ли переключатель: только на ТВ-ширине (D12). */
+  /** Показывать ли переключатель: только на ТВ-ширине. */
   canChooseView: boolean;
   /** Вид задан ГМ-переопределением; локальные кнопки заблокированы. */
   overridden: boolean;
@@ -94,7 +94,7 @@ export function useDisplayViewMode(
   const selectView = useCallback(
     (mode: DisplayViewMode) => {
       // Пока ГМ переопределил вид, локальный выбор не спорит с ним; вне
-      // ТВ-ширины переключателя нет (D12).
+      // ТВ-ширины переключателя нет.
       if (!wide || override !== null) return;
       writeDisplayViewPreference(mode, window.localStorage);
       setLocalView(mode);

@@ -288,7 +288,7 @@ export async function expectDoorLinksOverview(
   scratch: DoorLinksScratch,
   ids: DoorLinksAutoIds,
 ): Promise<void> {
-  // Список переходов — во вкладке «Переходы» (D95); стрелки на карте видны
+  // Список переходов — во вкладке «Переходы»; стрелки на карте видны
   // с любой вкладки.
   await openLocationPanel(page, 'portals');
   const rows = page.getByTestId('location-portal-row');

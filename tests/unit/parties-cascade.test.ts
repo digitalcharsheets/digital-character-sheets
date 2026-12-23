@@ -186,14 +186,14 @@ describe('каскад удаления аккаунта', () => {
       reason: 'account_deleted',
     });
 
-    // Чужой стол жив: владелец прежний, участника uid больше нет, грантов нет.
+    // Чужой стол жив: владелец тот же, участника uid нет, грантов нет.
     const after = (await readPartyRecord(foreign.id))!;
     expect(after.ownerUid).toBe(other);
     expect(after.members.some((member) => member.uid === uid)).toBe(false);
     expect(after.grants).toHaveLength(0);
     expect(after.rev).toBeGreaterThan(current.rev);
 
-    // Стол, где удалённого uid не было, не переписан.
+    // Стол, где удалённого uid нет, не переписан.
     const neutral = (await readPartyRecord(untouched.id))!;
     expect(neutral.members.some((member) => member.uid === uid)).toBe(false);
     expect(neutral.ownerUid).toBe(other);
@@ -320,7 +320,7 @@ describe('окончательная очистка листа снимает г
       expectedGrantsRev: current.grantsRev,
     });
 
-    // Архив и корзина обратимы — грант сохраняется (D10 ARCHIVE).
+    // Архив и корзина обратимы — грант сохраняется.
     await trashCharacterFromServer(player.uid, 'purge-grant');
     const trashed = (await readPartyRecord(party.id))!;
     expect(

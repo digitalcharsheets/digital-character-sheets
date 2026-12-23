@@ -85,7 +85,7 @@ export interface DioramaSvgProps {
   /** tactical — авто-cutaway/призраки; cinematic — только focused-логика. */
   occlusionMode?: OcclusionMode;
   /**
-   * Режим кадра: `grid` (дефолт) — прежний полный viewBox; `content` —
+   * Режим кадра: `grid` (дефолт) — полный viewBox; `content` —
    * авто-кадр по занятому месту (пол/стены/фигуры/подписи/стендики + маржа).
    * Гибрид: статика задаёт базу, токены расширяют кадр и не сжимают его.
    */
@@ -241,7 +241,7 @@ function WallObject({
       ))}
       {wall.dash ? (
         // Пунктир лежит внутри группы стены: opacity, cutaway-срез и
-        // аура-маска (D68/D69) применяются к кромкам вместе с гранями.
+        // аура-маска применяются к кромкам вместе с гранями.
         <path
           data-wall-dash="true"
           d={wallDashPath(wall.dash.edges)}
@@ -597,7 +597,7 @@ function DioramaSvgComponent({
     if (object.kind === 'token') tokenObjects.set(object.id, object);
   }
   // В cinematic occlusion.order учитывает «перед/за стеной»: длинный сегмент
-  // стены больше не может нарисоваться под токеном, который стоит за ним.
+  // стены не рисуется под токеном, который стоит за ним.
   const objectById = new Map(objects.map((object) => [object.id, object]));
   const orderedObjects = occlusion.order
     .map((id) => objectById.get(id))

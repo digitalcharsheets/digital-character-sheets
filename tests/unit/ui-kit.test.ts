@@ -14,8 +14,8 @@ import { ALLOWANCES, KIT } from '@/components/ui/kit.registry';
  * не новым тестом. Размеры проверяются через `cva`, а не парсинг исходников:
  * переименовали вариант, не обновили реестр — красный.
  *
- * Палитра переехала сюда из `ui-color-guard.test.ts` (прежнее имя маркера —
- * `ui-color-guard: allow`); маркер строки теперь `ui-kit: allow — <причина>`.
+ * Палитра проверяется здесь; разрешённая строка помечается маркером
+ * `ui-kit: allow — <причина>`.
  */
 
 // ─── I1: состав папки ───────────────────────────────────────────────────────
@@ -276,7 +276,7 @@ const CORE_PREFIXES = [
 /**
  * Гейт смотрит только ядро: `src/games/<id>/**` — территория плагина, его
  * раскладка живёт в `sheet.module.css`, и ядро не вправе диктовать листу
- * размеры (`_NEW_GAMEKIT_PROMPT.md`, D8 в `_NEW_UIKIT_PROMPT.md`).
+ * размеры.
  */
 export function isCoreFile(file: string): boolean {
   if (file.startsWith('src/components/ui/')) return false;

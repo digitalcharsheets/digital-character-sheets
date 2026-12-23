@@ -13,8 +13,8 @@ import {
 /**
  * Вкладка «Сцены» игрока: те же витрина и read-only просмотрщик, что у
  * мастера, но только сцены с флагом `visibleToPlayers`. Редактора, режима
- * правки и edit-контролов здесь быть не должно. Блок «Экран стола» теперь
- * живёт на странице стола под вкладками (D92) и виден на всех вкладках; у
+ * правки и edit-контролов здесь быть не должно. Блок «Экран стола»
+ * живёт на странице стола под вкладками и виден на всех вкладках; у
  * игрока это тот же `DisplayLinkBox`, что у мастера: статус, адрес, открытие
  * и копирование, но без выпуска/перевыпуска/отзыва ссылки.
  */
@@ -38,7 +38,7 @@ test.describe('сцены игрока', () => {
       await expect(card).not.toContainText('On screen');
       await expect(card).toHaveClass(/ring-2/);
       // У игрока на карточке только фигуры: токены в player-видах не
-      // показываются и не считаются вовсе (Q1).
+      // показываются и не считаются вовсе.
       const shapesMeta = BRIDGE_EXPECTED.cardMeta.split(' · ')[0];
       await expect(card).toContainText(shapesMeta);
       await expect(card).not.toContainText('tokens');
@@ -53,7 +53,7 @@ test.describe('сцены игрока', () => {
       await expect(locationCard).toContainText('48×32 cells');
       // Карточка локации — тот же шаблон, что у мастера: превью 16:10,
       // название, счётчики, «Открыть локацию»; но превью композитное и без
-      // токенов/порталов, а GM-меню и GM-карты нет (D96).
+      // токенов/порталов, а GM-меню и GM-карты нет.
       await expect(
         locationCard.getByTestId('player-location-map'),
       ).toHaveAttribute('data-preview-state', 'ready');
@@ -101,7 +101,7 @@ test.describe('сцены игрока', () => {
       await expect(
         linkBox.getByRole('button', { name: 'Copy link' }),
       ).toBeVisible();
-      // Ссылка экрана строится от серверного origin (Q5), а не от
+      // Ссылка экрана строится от серверного origin, а не от
       // `window.location`: на LAN-админке она ведёт на LAN-IP, а не на
       // localhost. В visual-прогоне публичный сервер отдаёт свой origin.
       await expect(
@@ -133,7 +133,7 @@ test.describe('сцены игрока', () => {
       await expect(
         page.getByRole('switch', { name: 'Initiative' }),
       ).toHaveCount(0);
-      // Игроку токены не показываются вовсе (Q1): ни видимых, ни скрытых,
+      // Игроку токены не показываются вовсе: ни видимых, ни скрытых,
       // ни подписей/колец; allowlist-вид приходит с пустым `tokens`.
       await expect(viewer.locator('[data-token-id]')).toHaveCount(0);
       await expect(viewer.locator('[data-testid="token-label"]')).toHaveCount(

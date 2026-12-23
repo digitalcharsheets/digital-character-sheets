@@ -46,8 +46,8 @@ import {
 /**
  * ─── LANDMARK: AFFINE DIORAMA WORLD ───────────────────────────────────────
  * Диорама для фигур с матрицей: мировые контуры/сэмплы (`toWorldContours`),
- * экструзия стен по мировым рёбрам с прежними `WALL_HEIGHT` и толщиной,
- * плотная сцена (240 фигур с матрицами) — замер. Подписи/viewBox и D68/D69 —
+ * экструзия стен по мировым рёбрам с `WALL_HEIGHT` и толщиной,
+ * плотная сцена (240 фигур с матрицами) — замер. Подписи/viewBox и перекрытия/аура —
  * в `scene-affine-diorama-labels`/`scene-affine-diorama-occlusion`.
  */
 
@@ -71,7 +71,7 @@ describe('диорама: мировые контуры и сэмплы', () => 
       world.map((point) => isoProject(point.x, point.y)),
     );
     expect(dioramaPrimitivePoints(rotated)).toEqual(contours[0].points);
-    // Без матрицы — прежний обход (4 угла, isoProject).
+    // Без матрицы — локальный обход (4 угла, isoProject).
     const plain = dioramaPrimitiveContours(dioramaRectShape());
     expect(plain[0].points[0]).toEqual(isoProject(4, 4));
     expect(plain[0].points).toHaveLength(4);

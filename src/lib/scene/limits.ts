@@ -77,7 +77,7 @@ function lastSegmentEndpoint(segment: ScenePathSegment): {
 }
 
 /**
- * Вклад примитива в бюджет точек сцены (D12). Один расчёт для сервера,
+ * Вклад примитива в бюджет точек сцены. Один расчёт для сервера,
  * `scenePointCount` и data:upgrade:
  * - `rect`/`ellipse` — 4; `polygon`/`polyline` — по точкам (дырки тоже);
  * - `arc` — 1 (параметрическая дуга не хранит точек);

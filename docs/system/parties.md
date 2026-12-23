@@ -125,7 +125,7 @@ the same compensated transaction, and `updateLocation applyToScenes` preserves
 them (D60).
 
 **Token groups (v10, D84)** are stored only as the optional `token.groupId`
-(`grp_` + 10 Crockford, the primitive-group id space) in the scene document v10:
+(`grp_` + 10 Crockford, the primitive-group id space) in the scene document (v10+):
 there is no `groups[]` registry in `party.json` and no party-layout change. The
 scene parser enforces the format and homogeneity (the same `groupId` may not be
 shared by primitives and tokens; `400 invalid_payload`), while the service
@@ -143,15 +143,14 @@ grouping (stack click/Alt/Ctrl rules, Shift, marquee, Ctrl+G/Ctrl+Shift+G,
 menu/toolbar/inspector, shared clamp, mixed-selection refusal) lives in
 `src/components/scene/`; GM-RUN shows the group label but is read-only for
 grouping. The offline
-`data:upgrade` reaches v10 by the identity 9→10 step (the current target is 11 —
-see the next paragraph); the exact UI keys and visual baselines are in the
-SCENE_ADVANCED tracker journal §11.
+`data:upgrade` reaches v11 through the 9→10 and 10→11 identity steps; token
+groups are validated on every write and preserved by the upgrade.
 
 **Wall thickness (v11, D85)** is stored only as the optional primitive `width`
 (`0.1–2` cells, default `0.24`; a door without `width` draws `0.2`) in the
 scene document v11: no field is added to `party.json`, the layout, the
 display/player payload or the render model. `rect`, `ellipse`, `polygon` and
-closed `arc` now join `polyline`, open `arc` and any `path`; a `label` never
+closed `arc` join `polyline`, open `arc` and any `path`; a `label` never
 stores it. The parser accepts `width` on every shape in strict v11
 (`400 invalid_payload` outside 0.1–2 or on a wrong type) and rejects it on the
 new shapes in older records; the service stores it through the ordinary PATCH
@@ -163,11 +162,10 @@ a visual effect (the inspector hides the field there, the stored value
 survives a role/`dash` change) and a `matrix` never scales it. Default widths
 keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
 the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
-record is refused; `details.strokeWidths`); `data-baseline` is scene 11, export
-5.9 and API 1.16.0. The inspector field, its i18n (no new keys — 2 217
-dictionaries) and the `scene-stroke-width` visual scenario are described in
-[scene.md](scene.md#wall-thickness-r-11-v11-d85); exact counts are in the
-SCENE_ADVANCED tracker journal §11.
+record is refused; `details.strokeWidths`); the current baseline is scene 11,
+party 5, export 5.10 and API 1.17.0. The inspector field, its i18n (no new keys)
+and the `scene-stroke-width` visual scenario are described in
+[scene.md](scene.md#wall-thickness-r-11-v11-d85).
 
 Client data for the scenes tab lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
@@ -220,17 +218,10 @@ rows with `data-mode="complete"` and the `scenes.doorLinkComplete` badge
 ignores the forward PATCH for them. On success the `doorLinksDone` toast uses
 `scenes.doorLinksDoneComplete` as its description when at least one reverse
 side was finished; `scenes.doorLinksPartial` appears as soon as at least one
-PATCH was saved (its count is the number of saved portals). `scenes.doorLinksDesc`
-was reworded; `scenes.doorLinkComplete` and `scenes.doorLinksDoneComplete`
-are new — the dictionaries were 2 110 keys per locale at D82, and after D83
-they are **2 211** keys (EN `7b01233e…`, RU `5e82be63…`, 662 `scenes.*`: 579
-plus 83 in the `scenes-g5` split), pinned by `i18n-split-equivalence`. D84
-brings the dictionaries to **2 217** keys (EN
-`4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
-`70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`; `scenes.*`
-= 585 = 579 + 6 new keys `selectGroup`, `groupActions`, `tokenGroupLabel`,
-`tokenGroupHint`, `tokenGroupAria`, `groupMixedHint`; `scenes-g5` = 83) and
-rewords `scenes.runCanvasHint`. Known limit: an unlabelled manual portal
+PATCH was saved (its count is the number of saved portals). `scenes.doorLinksDesc`,
+`scenes.runCanvasHint`, `scenes.doorLinkComplete` and
+`scenes.doorLinksDoneComplete` are the current keys; the split and the EN/RU
+parity are pinned by `i18n-split-equivalence`. Known limit: an unlabelled manual portal
 placed exactly at the planned door point is indistinguishable from an automatic
 one and is completed with a reverse portal; labelled or otherwise placed
 manual portals are untouched.
@@ -266,11 +257,8 @@ active scene card keeps its ring and the activation button its `aria-pressed`/ti
 (the player's read-only gallery marks the active card by the same ring). The
 scene editor's back action is `ChevronLeft` (16 px, `aria-hidden`) plus «Back
 to scenes», like the location overview, and keeps the `scene-editor-back` test
-id. Unit suites: `tests/unit/parties/scenes-on-air.test.ts` (5),
-`location-on-air.test.ts` (5) and `tests/unit/scene/gm-run-scenes-on-air.test.ts`
-(2); `tests/support/layout-fixtures.ts` provides the shared `sceneSummary`
-factory. The visual specs and their re-shot baselines are listed in the
-SCENE_TV tracker journal (§11).
+id. `tests/support/layout-fixtures.ts` provides the shared `sceneSummary`
+factory.
 
 ## Invariants
 
@@ -349,106 +337,90 @@ SCENE_TV tracker journal (§11).
 
 - `npm run systems:check` (`scripts/systems/`) enforces the parties boundary:
   the system is `enforced` in `systems.json` with `mayDependOn` equal to
-  storage, kernel, scene, characters, the plugin contract and the UI kit; `index.ts` and
-  `shared.ts` are the only public entries and the system has **no allowlist
-  entries**. The project-wide allowlist is empty: `parties` has no
-  `parties → display`, `parties → transfer` or deep-import edges, and the
-  display payload builder is composed by the display system through the
-  parties entry.
+  storage, kernel, scene, characters, the plugin contract and the UI kit;
+  `index.ts` and `shared.ts` are the only public entries and the system has no
+  allowlist entries. `parties` has no `parties → display`, `parties → transfer`
+  or deep-import edges, and the display payload builder is composed by the
+  display system through the parties entry.
 - Unit tests (`tests/unit/api/parties-*.test.ts`, the party support builders)
-  and visual regression cover behaviour; `plugins:imports` and `plugins:purity` keep
-  the kernel free of game knowledge; `npm run verify` runs lint, typecheck, unit
-  and layout. The door-links additions are covered by
-  `tests/unit/parties/layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (6),
-  `layout-door-links-complete.test.ts` (6), `location-door-links-ui.test.ts` (5)
-  and `location-door-links-complete-ui.test.ts` (2), with the shared
-  `tests/support/door-links-fixtures.ts` (97) and `door-links-ui-harness.ts`
-  (210); the other SCENE_WORKFLOW additions are `scene-library-url.test.ts` (24),
-  `scene-library-history.test.ts` (12), `tests/unit/api/party-if-match-lists.test.ts` (4)
-  and `tests/unit/parties-scenes-single-read.test.ts` (2), plus
-  `tests/unit/parties/location-map-overview.test.ts` for the button visibility.
-  The browser scenarios are `tests/visual/scene-door-links.spec.ts` +
-  `.tablet.spec.ts` (desktop 1 + tablet 1) and `tests/visual/scene-history.spec.ts`
-  (desktop 2 + phone 1), with `scene-door-links-helpers.ts` (357) and
-  `scene-history-helpers.ts` (368); the door-links button also re-shot three
-  overview baselines and added one dialog baseline.
-- The SCENE_TV status rules are covered by
-  `tests/unit/parties/scenes-on-air.test.ts` (5),
-  `tests/unit/parties/location-on-air.test.ts` (5),
-  `tests/unit/scene/gm-run-scenes-on-air.test.ts` (2), the updated
+  and visual regression cover behaviour; `plugins:imports` and `plugins:purity`
+  keep the kernel free of game knowledge; `npm run verify` runs lint, typecheck,
+  unit and layout.
+- Door links (D78/D82) are covered by
+  `tests/unit/parties/layout-door-links.test.ts`,
+  `layout-door-links-shapes.test.ts`, `layout-door-links-complete.test.ts`,
+  `location-door-links-ui.test.ts` and
+  `location-door-links-complete-ui.test.ts`, with
+  `tests/support/door-links-fixtures.ts` and `door-links-ui-harness.ts`.
+  `tests/unit/parties/scene-library-url.test.ts`,
+  `scene-library-history.test.ts`,
+  `tests/unit/api/party-if-match-lists.test.ts`,
+  `tests/unit/parties-scenes-single-read.test.ts` and
+  `tests/unit/parties/location-map-overview.test.ts` cover the Scenes-tab
+  URL/history, list consistency and overview controls. Browser scenarios:
+  `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` and
+  `tests/visual/scene-history.spec.ts`, with `scene-door-links-helpers.ts` and
+  `scene-history-helpers.ts`.
+- The Scenes-tab air-status rules (D81) are covered by
+  `tests/unit/parties/scenes-on-air.test.ts`, `location-on-air.test.ts`,
+  `tests/unit/scene/gm-run-scenes-on-air.test.ts`, the updated
   `location-card`, `location-map-overview`, `location-viewer`,
-  `gm-run-header-occlusion` and `scene-panel-texture` tests, and the updated
+  `gm-run-header-occlusion` and `scene-panel-texture` tests, and the
   `locations*`, `location-viewer`, `gm-run`, `player-scenes` and
-  `scene-editor` visual specs; the PNG baselines are re-shot in the SCENE_TV
-  stage (the exact list and final counts are in the SCENE_TV tracker journal
-  §11). `tests/support/layout-fixtures.ts` adds the shared `sceneSummary`
-  factory for these UI tests.
-- The SCENE_TAILS changes (D82): the door-link completion is covered by
-  `layout-door-links-complete.test.ts` (6) and
-  `location-door-links-complete-ui.test.ts` (2) plus the extended
-  `layout-door-links.test.ts` (13), `layout-door-links-shapes.test.ts` (6) and
-  `location-door-links-ui.test.ts` (5); `tests/support/door-links-fixtures.ts`
-  (97) and `door-links-ui-harness.ts` (210) hold the shared fixtures, and
-  `dedupe:check` reported 116/2 162. The `locations-overview.spec.ts` flake is
-  fixed test-side (`expect.poll` on saved placements, `expectEastAt` by the
-  tile `aria-label`; evidence `.temp/flake-evidence-tail-flake.md` in the
-  workspace) and the same spec re-shoots the existing door-links dialog
-  baseline because `scenes.doorLinksDesc` changed (the tracked set stays 288
-  host + 196 plugin PNGs; the final visual counts are in the SCENE_TAILS
-  tracker journal §11). `ToastClose` a11y and the Edge instrumentation split
-  are app-level: `tests/unit/toast-a11y.test.ts` (2),
-  `tests/unit/instrumentation-runtime.test.ts` (4) and
-  `tests/unit/instrumentation-node.test.ts` (2) are listed in
+  `scene-editor` visual specs. `tests/support/layout-fixtures.ts` provides the
+  shared `sceneSummary` factory.
+- Door-link completion (D82) is covered by
+  `layout-door-links-complete.test.ts` and
+  `location-door-links-complete-ui.test.ts` plus the extended
+  `layout-door-links.test.ts`, `layout-door-links-shapes.test.ts` and
+  `location-door-links-ui.test.ts`. `locations-overview.spec.ts` handles its
+  auto-layout/drag races test-side (`expect.poll` on saved placements,
+  `expectEastAt` by the tile `aria-label`). `ToastClose` a11y and the Edge
+  instrumentation split are app-level: `tests/unit/toast-a11y.test.ts`,
+  `tests/unit/instrumentation-runtime.test.ts` and
+  `tests/unit/instrumentation-node.test.ts` are listed in
   [testing.md](../testing.md).
-- The SCENE_ADVANCED additions (D83) stay in the scene system's UI and pure
-  modules except the two create/duplicate flows in `components/parties/`
-  (`use-scene-scene-actions.ts`, 495; `scene-create-dialog.tsx`, 305):
-  `tests/unit/scene/scene-create-dialog.test.ts`, `scene-create-flow.test.ts`,
-  `scene-duplicate-flow.test.ts` and `scene-panel-actions.test.ts` cover template
-  creation, location canvas rules, PATCH-failure rollback and duplication in a
-  chapter/location without portals; `scene-export-dialog`, `scene-layers-*`,
-  `scene-clipboard-*`, `scene-template*` and `scene-save-template-dialog` cover
-  the editor parts and are listed in [testing.md](../testing.md). The browser
-  scenarios `tests/visual/scene-templates.spec.ts` + `.tablet.spec.ts` (desktop
-  3 + tablet 1) and `scene-layers` / `scene-export` / `scene-vertex-edit` specs
-  cover the user paths; 16 new host baselines and 45 re-shot existing frames are
-  counted in the SCENE_ADVANCED tracker journal (§11). User templates live in
+- The D83 create/duplicate flows in `components/parties/`
+  (`use-scene-scene-actions.ts`, `scene-create-dialog.tsx`) are covered by
+  `tests/unit/scene/scene-create-dialog.test.ts`,
+  `scene-create-flow.test.ts`, `scene-duplicate-flow.test.ts` and
+  `scene-panel-actions.test.ts`; the editor parts are `scene-export-dialog`,
+  `scene-layers-*`, `scene-clipboard-*`, `scene-template*` and
+  `scene-save-template-dialog`, and the browser scenarios are
+  `tests/visual/scene-templates.spec.ts` + `.tablet.spec.ts` and
+  `scene-layers` / `scene-export` / `scene-vertex-edit`. User templates live in
   `localStorage` per table (at most 20) and never enter `party.json`, the scene
   files, backups, portable export or the API.
 - Token groups (D84) are a scene-system feature: the model/ops live in
   `src/lib/scene/` (`ops/token-group.ts`, `ops/group-membership.ts`,
   `ops/selection.ts`), the server contract in the scene parser and OpenAPI, and
   the click/stack/menu policy in `src/components/scene/`. Core tests are
-  `tests/unit/scene/scene-v10-token-groups`, `scene-token-groups*` (5 files),
+  `tests/unit/scene/scene-v10-token-groups`, `scene-token-groups*`,
   `scene-v10-migration`, `tests/unit/api/parties-scenes-token-groups`,
-  `tests/unit/api/import-scenes-v58` and `tests/unit/data-upgrade-scenes-v10`.
-  The UI stage adds nine host unit files (`scene-token-group-selection`,
-  `-press`, `-panel`, `scene-editor-canvas-token-groups`, `-menu`,
+  `tests/unit/api/import-scenes-v59` and
+  `tests/unit/data-upgrade-scenes-v10`; the UI tests are
+  `scene-token-group-selection`, `-press`, `-panel`,
+  `scene-editor-canvas-token-groups`, `-menu`,
   `scene-editor-controller-token-groups`, `scene-toolbar-token-groups`,
-  `scene-token-groups-gm-run`, `scene-draft-restore`), six support files and
-  the desktop/tablet visual specs `scene-token-groups.spec.ts` /
-  `scene-token-groups.tablet.spec.ts` with five new baselines; the
-  draft tests were split for the 400-line limit and pass 98 tests. See
-  [testing.md](../testing.md) and the SCENE_ADVANCED tracker journal §11.
+  `scene-token-groups-gm-run` and the draft suites, with the desktop/tablet
+  specs `scene-token-groups.spec.ts` / `scene-token-groups.tablet.spec.ts`.
   Nothing in `party.json`, the layout or the room rules changes: a token group
   is one optional scene field, validated like a primitive group, and it never
   reaches the TV/player payload.
 - Wall thickness (D85) is likewise a scene-system feature: `width` lives on the
-  primitive (`ops/stroke-width.ts` 55, `surface-style.ts` 327,
-  `diorama-world.ts` 566; strict v11 in `validation/parse.ts` 781,
-  `upgradeSceneV10` in `validation/upgrade.ts` 347), and the inspector field is
+  primitive (`ops/stroke-width.ts`, `surface-style.ts`, `diorama-world.ts`;
+  strict v11 in `validation/parse.ts`, `upgradeSceneV10` in
+  `validation/upgrade.ts`), and the inspector field is
   `editableStrokeWidth`/`visibleStrokeWidth`/`StrokeWidthField` in
-  `properties/fields.tsx` 286 and `properties-panel.tsx` 781. Core tests are
+  `properties/fields.tsx` and `properties-panel.tsx`. Core tests are
   `tests/unit/scene/scene-v11-width`, `scene-v11-width-ops`,
   `scene-v11-migration`, `tests/unit/data-upgrade-scenes-v11`,
   `tests/unit/api/import-scenes-v59`, `tests/unit/transfer-portable-v59` and
-  `tests/unit/openapi-scene-v11{,-matrix}`; the UI tests are
-  `scene-stroke-width-panel` (13 tests) and `scene-stroke-width-fixture`
-  (4 tests), and the visual spec is `tests/visual/scene-stroke-width.spec.ts`
-  (desktop 1, three new baselines; two `scene-vertex-polygon*` frames re-shot).
-  Nothing in `party.json`, the layout or the room rules changes, and the
-  display/player payload is not extended; see [testing.md](../testing.md) and
-  the SCENE_ADVANCED tracker journal §11.
+  `tests/unit/openapi-scene-v11{,-matrix}`; UI tests are
+  `scene-stroke-width-panel` and `scene-stroke-width-fixture`, and the visual
+  spec is `tests/visual/scene-stroke-width.spec.ts`. Nothing in `party.json`,
+  the layout or the room rules changes, and the display/player payload is not
+  extended.
 
 ## Known debt
 
@@ -456,104 +428,56 @@ SCENE_TV tracker journal (§11).
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
 - Scene UI moved out: the table keeps only the thin
-  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view
-  (718/800) and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
-  panel switcher (152, four tabs); panels, the vertex overlay, layers, export,
-  templates, clipboard, token-group selection (`scene-token-group-selection.ts`,
-  140) and the controller live in `src/components/scene/`.
+  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view and
+  [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+  panel switcher (four tabs); panels, the vertex overlay, layers, export,
+  templates, clipboard, token-group selection (`scene-token-group-selection.ts`)
+  and the controller live in `src/components/scene/`.
   The door-links control/dialog and the Scenes history/URL helpers stay in
   `components/parties/` because they belong to the location overview and the
-  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts` 493,
-  `scene-create-dialog.tsx` 305) stay there because they belong to the library
+  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts`,
+  `scene-create-dialog.tsx`) stay there because they belong to the library
   create dialog; `layout-door-links.ts` is a pure helper in
   `src/lib/parties/`. User templates are browser-local per table
-  (`dcs:scene-templates:<partyId>`, at most 20, D83): not in the data
-  directory, backups, portable export or API, so they do not sync across
-  devices and disappear with site data.
+  (`dcs:scene-templates:<partyId>`, at most 20, D83): not in the data directory,
+  backups, portable export or API, so they do not sync across devices and
+  disappear with site data.
 - Door links are a one-shot helper, not a subscription: moving, resizing or
   deleting a door leaves existing portals alone (the user removes stale ones).
   If the second PATCH of a pair fails, the first portal stays; the next run
-  completes only the missing reverse side when the saved forward portal
-  matches the planned door point (D82), so a partial failure no longer leaves
-  a permanent one-way portal. Known limit: an unlabelled manual portal placed
-  exactly at the planned door point is indistinguishable from an automatic
-  one and is completed with a reverse portal; a labelled manual portal, or one
-  at another point/edge/target, is never touched. `ToastClose` has a
-  localized accessible name (`common.close`, RU «Закрыть»/EN “Close”) and a
-  hidden `X` icon; axe `button-name` is covered by
-  `tests/unit/toast-a11y.test.ts`, and `ToastClose` now requires
-  `LanguageProvider`, like `DialogContent`/`SheetContent` (D82). The
-  `locations-overview` auto-layout/drag flake was a test-side timing race
-  fixed in `tests/visual/locations-overview.spec.ts` (`expect.poll` +
-  `expectEastAt`) without weakening assertions, timeouts or retries; the
-  evidence is in `.temp/flake-evidence-tail-flake.md` in the workspace (D82).
-- Budgets: `layout-door-links.ts` 519/800, `door-links-control.tsx` 231/800,
-  `door-links-dialog.tsx` 166/800; `surface-texture.ts` 687/800 (the dead
-  `texturePatterns.prefix` was removed), `scene-svg-texture.test.ts` 398/400,
-  and the support fixture `tests/support/scene-texture.ts` (804) is outside
-  the app budget (`systems:check` covers `src/` only). The D83 additions added
-  `use-scene-scene-actions.ts` 493/800, `scene-create-dialog.tsx` 305/800,
-  `layout-client.ts` 767/800 and `scene-inspector.tsx` 152/800, and moved
-  `scene-editor.tsx` to 718; `scene-canvas.tsx` is 843/911 and `ops/edit.ts`
-  1 166/1 176 (the only scene ratchets). D84 adds
-  `scene-token-group-selection.ts` 140/800 (UI) and `scene-draft-upgrade.ts`
-  193/800, and grows `properties-panel.tsx` to 793/800,
-  `scene-toolbar.tsx` to 779/800 and `scene-context-menu-model.ts` to
-  751/800. D85 adds
-  `ops/stroke-width.ts` 55/800 and `fields.tsx` 286/800, shrinks `ops/edit.ts`
-  1 166→1 145 (ceiling 1 176) and `properties-panel.tsx` 793→781, grows
-  `scene-draft-upgrade.ts` to 200/800, moves
-  `knife-curves.ts` to 800/800 (at ceiling) and keeps `model/index.ts` 427,
-  `validation/parse.ts` 781, `validation/upgrade.ts` 347, `openapi/scene.ts`
-  776 and `surface-style.ts` 327 under budget; `data-upgrade.mjs` is 5 877
-  lines outside the app budget. The D85 close passes `test:layout` 731,
-  `deadcode` **3 926** exports (used 2 993, dead 4, export-only 704, test-only
-  **225/225**; `TEST_ONLY_MAX` stays 225), `dedupe` 117/2 135 (threshold
-  118/2 259), `eol` 2 552 tracked files (PNG are not counted), `knip` exit 0,
-  `systems:check` 0, `tsc` 0 and eslint 0 errors; final gates: `verify` exit 0
-  (`verify-20261219T061157.log`, build `1768972-mxu0uraf`, smoke 100/100; unit
-  837 passed / 2 skipped of 839, 7 303 tests; eslint 0/217); full visual
-  761 → 757 passed / 4 skipped (8.9m); 3 new + 4 re-shot host PNGs → 312 host
-  / 508 total.
-  At the D83 close `deadcode:check` was
-  green at 3 906 exports (used 2 973, dead 4 — allowlisted `plugin-api`,
-  export-only 704, test-only 225/225): the three dead D83 exports
-  (`SceneSceneActions`, `SceneLayersController`, `arcStepsForProfile`) were
-  removed and `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims
-  (225 used); lowering the cap as the sims are wired or removed is debt. D84
-  adds token-group ops (`ops/token-group.ts` 145, `group-membership.ts` 125,
-  `selection.ts` 379, `model/index.ts` 418, `validation/parse.ts` 761,
-  `upgrade.ts` 283, `openapi/scene.ts` 774) and the UI stage adds the
-  token-group client modules and wires the four new ops exports; the D84 core
-  pass reported test-only 229/225; the UI stage wired the four token-group ops
-  exports, so at the D84 close the gate is green at **3 923** exports (used
-  2 990, dead 4 — allowlisted `plugin-api`, export-only 704, test-only
-  **225/225**; `TEST_ONLY_MAX` stays 225). `dedupe:check` is 117/2 137
-  (threshold 118/2 259), `knip --include unlisted` exits 0, `test:layout`
-  passes 724 files and `eol:check` passes on 2 538 tracked files. Final
-  release figures: `npm run verify` exit 0 (`verify-20261219T040508.log`, build
-  `4e0839e-mxtwbu2b`, smoke 100/100; unit 830 passed / 2 skipped of 832, 7 210
-  tests passed / 2 skipped; eslint 0 errors / 217 warnings); full visual 760 →
-  756 passed / 4 skipped (8.8m); 309 host / 505 total PNGs (5 new + 8 re-shot).
-- The table screen has one data layer now: panels use `useTableResource` and
+  completes only the missing reverse side when the saved forward portal matches
+  the planned door point (D82). Known limit: an unlabelled manual portal placed
+  exactly at the planned door point is indistinguishable from an automatic one
+  and is completed with a reverse portal; a labelled manual portal, or one at
+  another point/edge/target, is never touched. `ToastClose` has a localized
+  accessible name (`common.close`, RU «Закрыть»/EN “Close”) and a hidden `X`
+  icon; axe `button-name` is covered by `tests/unit/toast-a11y.test.ts`, and
+  `ToastClose` requires `LanguageProvider`, like
+  `DialogContent`/`SheetContent` (D82).
+- Budgets live in `scripts/systems/budgets.json` and are enforced by
+  `npm run systems:check`: new files stay under the 800-line default and the
+  listed ratchets may only shrink. `data-upgrade.mjs` runs outside the app
+  budget; the support fixture `tests/support/scene-texture.ts` is outside it too
+  (`systems:check` covers `src/` only). The test-layout, dead-code and visual
+  gates are described in [testing.md](../testing.md).
+- The table screen has one data layer: panels use `useTableResource` and
   the page uses `useTableData`; `usePartyResource` stays the internal polling
-  primitive. The page is 328 lines and its sections live in
-  `src/components/tables/`.
+  primitive. The page's sections live in `src/components/tables/`.
 - The panel hooks still name their URLs themselves (`journal`, `docs`,
   `invites`); a later change can move the URL map into `use-table-data` when a
   second screen needs the same resources.
 - `DisplayLinkBox` stays in `src/components/parties/` by design: issuing and
-  rotating the link is table settings, not part of the public screen. Since
-  D92 the table page renders it once under the tabs, so it is visible on every
-  tab: the GM manages the link anywhere, the player sees it only while the link
-  is active (open/copy only), and a player without an active link gets no
-  block. The GM block is `readOnly` on an archived table and on a phone
-  (`!canEdit || isSmallScreen`); the scene editor/player Scenes view no longer
+  rotating the link is table settings, not part of the public screen. The table
+  page renders it once under the tabs, so it is visible on every tab: the GM
+  manages the link anywhere, the player sees it only while the link is active
+  (open/copy only), and a player without an active link gets no block. The GM
+  block is `readOnly` on an archived table and on a phone
+  (`!canEdit || isSmallScreen`); the scene editor and player Scenes view do not
   render it, so there is no duplicate.
-- Export code no longer belongs to parties: the owner-table builder
+- Export code belongs to the transfer system: the owner-table builder
   (`src/lib/transfer/party-export.ts`) and the export dialog
-  (`src/components/transfer/table-export-dialog.tsx`) live in the transfer
-  system, which may depend on parties.
+  (`src/components/transfer/table-export-dialog.tsx`) live there, and the
+  transfer system may depend on parties.
 
 ## Related
 

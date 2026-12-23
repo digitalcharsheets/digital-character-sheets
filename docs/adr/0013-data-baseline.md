@@ -1,11 +1,11 @@
 ---
-title: "ADR 0013: data baseline, export 5.9 and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.9, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
+title: "ADR 0013: data baseline and offline data:upgrade"
+description: "ADR: the data baseline versions, export 5.10, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
-# ADR 0013: data baseline, export 5.9 and offline data:upgrade
+# ADR 0013: data baseline and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11; D86: launch-time automatic invocation of the same offline upgrade)
+- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11; D86: launch-time automatic invocation of the same offline upgrade; D88: party 5, export 5.10, API 1.17.0)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -684,24 +684,14 @@ old fields, personal data and guessing rules alive.
 - **i18n and UI are UI-only.** Token-group controls, hints and messages add
   six `scenes.*` keys (`selectGroup`, `groupActions`, `tokenGroupLabel`,
   `tokenGroupHint`, `tokenGroupAria`, `groupMixedHint`) and reword
-  `scenes.runCanvasHint`; both dictionaries are **2 217** keys (EN
-  `4a8926a18981decf2645c463338101fc5cf074f7034381ac56439d0dc608f9f1`, RU
-  `70b357bed72390174bc1620d47520abaebeea5ce8f8fdb4a6be75ee942245b9c`; `scenes.*`
-  = 585 = 579 + 6, `scenes-g5` = 83), pinned by `i18n-split-equivalence`. The
-  UI stage adds nine host unit files, six support files and two visual specs
-  (`scene-token-groups.spec.ts` desktop 4, `.tablet.spec.ts` 1) with five
-  new host baselines and 8 existing frames re-shot (GM-RUN desktop 3 + tablet
-  2, occlusion GM-RUN, editor multiselect, `/docs` map); the TV/player
-  baselines stay unchanged. Drafts restore
-  v5–v9 to v10 (`upgradeSceneV9` for v9, strict v10, v11+ future) and the
-  draft suites were split for the 400-line layout (98 tests). No API error
-  text, schema field or export field beyond `token.groupId` is affected; the
-  final gates: verify exit 0 (`verify-20261219T040508.log`, build
-  `4e0839e-mxtwbu2b`, smoke 100/100; unit 830 passed / 2 skipped of 832, 7 210
-  tests); deadcode 3 923 (test-only 225/225); dedupe 117/2 137; eol 2 538;
-  full visual 760 → 756 passed / 4 skipped (8.8m); 309 host + 196 plugin = 505
-  PNGs (5 new + 8 re-shot). G1 (nested groups) stays removed and
-  R-11 `width` for rect/ellipse/polygon/closed arc remains v11.
+  `scenes.runCanvasHint`; both dictionaries are pinned by
+  `i18n-split-equivalence`. The UI stage adds the token-group unit files and
+  two visual specs (`scene-token-groups.spec.ts`, `.tablet.spec.ts`); the
+  TV/player baselines stay unchanged. Drafts restore v5–v9 to v10
+  (`upgradeSceneV9` for v9, strict v10, v11+ future). No API error text, schema
+  field or export field beyond `token.groupId` is affected. G1 (nested groups)
+  stays removed and R-11 `width` for rect/ellipse/polygon/closed arc remains
+  v11.
 
 ### Update after 0.56: SCENE_ADVANCED (D85) — scene v11, portable 5.9, target 11
 
@@ -783,18 +773,11 @@ old fields, personal data and guessing rules alive.
   value, `readOnly` disables it, min/max/step are 0.1/2/0.05. Drafts restore
   v5–v10 to v11 (`upgradeSceneV10` for v10, strict v11, v12+ future; a v10
   draft with `width` on new shapes is corrupt). The new visual spec
-  `scene-stroke-width.spec.ts` (desktop 1) checks TV diorama prism thickness for
+  `scene-stroke-width.spec.ts` checks TV diorama prism thickness for
   the four forms at 1.2 vs 0.24, TV flat `stroke-width` 48 vs 9.6, and the
-  editor field/PATCH; new host baselines (3) are
-  `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`,
-  and 4 existing frames are re-shot: `scene-vertex-polygon{,-menu}-desktop-en.png`
-  (polygon wall `role: hazard`), `scene-csg-result-desktop-en.png` (CSG result
-  `role: hazard`) and `docs-en.png`; TV/player/GM-RUN and other baselines are
-  unchanged. Final gates: `verify` exit 0 (`verify-20261219T061157.log`, build
-  `1768972-mxu0uraf`, smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303
-  tests; eslint 0/217); deadcode 3 926 (test-only 225/225); dedupe 117/2 135;
-  eol 2 552; full visual 761 → 757 passed / 4 skipped (8.9m); host PNG 312 /
-  508 total. R-11 is closed and D85 closes `SCENE_ADVANCED` (G7).
+  editor field/PATCH; the polygon editor frames and the CSG result frame show
+  the thickness field on a hazard shape. TV/player/GM-RUN and other baselines
+  are unchanged. R-11 is closed and D85 closes `SCENE_ADVANCED` (G7).
 
 ## Consequences
 

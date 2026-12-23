@@ -49,7 +49,7 @@ deploying lives here, one topic per page.
 | [adr/0010-wave-3-boundaries.md](adr/0010-wave-3-boundaries.md) | ADR: five public entries, the kernel edges removed and one table data layer in wave 3 |
 | [adr/0011-storage.md](adr/0011-storage.md) | ADR: storage as the bottom system, one client save engine and the additive section SDK |
 | [adr/0012-plugin-sdk-2.md](adr/0012-plugin-sdk-2.md) | ADR: Plugin SDK 2.0 with one edit mode and autosave, the frozen public surface and the 2.x versioning policy |
-| [adr/0013-data-baseline.md](adr/0013-data-baseline.md) | ADR: the data baseline versions, export 5.9, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling |
+| [adr/0013-data-baseline.md](adr/0013-data-baseline.md) | ADR: the data baseline versions, export 5.10, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling |
 | [adr/0006-mail-channel.md](adr/0006-mail-channel.md) | ADR: an optional mail channel keyed by contactEmail copied from the login, with a config switch and no separate email input |
 | [admin.md](admin.md) | `/admin`, roles, first administrator, profile checks, block/delete rules |
 | [mail.md](mail.md) | Optional email channel: contactEmail, verification, reset, security/service letters, queue and operations |

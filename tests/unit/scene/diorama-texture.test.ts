@@ -26,7 +26,7 @@ import {
  * ─── LANDMARK: DIORAMA TEXTURE RENDER ─────────────────────────────────────
  * Фактуры диорамы: `<defs>` с паттернами только при `texture !== 'off'`,
  * заливка базы/пола/граней стен через `url(#…-tex-…)`, изометрический
- * `patternTransform` граней, `off` без паттернов и `url(#…)`. D68/D69
+ * `patternTransform` граней, `off` без паттернов и `url(#…)`. Перекрытия
  * (cutaway, призраки, аура-маска) и подписи с токенами от фактуры не зависят.
  */
 
@@ -106,7 +106,7 @@ const TEXTURE_PRIMITIVES: ScenePrimitive[] = [
   { id: 'l', kind: 'label', x: 12, y: 6, text: 'Hall', opacity: 1, size: 1 },
 ];
 
-/** Стена, перекрывающая токенов в сценарии D68/D69. */
+/** Стена, перекрывающая токенов в сценарии перекрытий. */
 const OCCLUSION_WALL: ScenePrimitive[] = [
   { ...RECT, id: 'w', role: 'wall', x: 4, y: 5, w: 4, h: 1 },
 ];
@@ -286,7 +286,7 @@ describe('DioramaSvg: фон и база', () => {
       expect(none).toMatch(
         /data-testid="diorama-base"[^>]*fill="transparent"/u,
       );
-      // Остальные поверхности при `none` по-прежнему текстурируются.
+      // Остальные поверхности при `none` текстурируются.
       expect(none).toContain('-tex-floor"');
     }
   });
@@ -339,7 +339,7 @@ describe('DioramaSvg: D68/D69 и подписи не зависят от фак�
     const strong = render(occlusionScene('strong'), props);
     const prefix = prefixOf(strong);
 
-    // D68/D69-атрибуты стен (cutaway/aura/mask/opacity) не изменились.
+    // Атрибуты стен (cutaway/aura/mask/opacity) совпадают в off и strong.
     const wallTags = (markup: string) =>
       markup.match(/<g data-testid="diorama-wall"[^>]*>/gu);
     expect(wallTags(off)).toEqual(wallTags(strong));

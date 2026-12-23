@@ -399,7 +399,7 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
 ```
 <!-- /ui-tokens -->
 
-## 2026-12 freshness additions
+## Freshness states
 
 The sheet-freshness UI introduces no new colours or tokens. The **Refresh**
 item reuses the existing dropdown item, the maintenance **Check status**
@@ -411,7 +411,7 @@ over the current sheet (server-changed fields stay; a toast
 `common.unsavedPartialApply` reports skipped fields) and its description says
 so — no visual change beyond the copy (D93).
 
-## 2026-12 tables additions
+## Tables and creation wizards
 
 The tables layer (dashboard "My Games", `/tables`, the table screen, invites and
 `/join`) reuses the existing components — `Card`, `Button`, `Badge`, `Alert`,
@@ -443,7 +443,7 @@ game/edition chip is one `EditionBadge` for a table card and a character card �
 the same pair of names must not get two different frames in neighbouring
 sections.
 
-## 2026-12 accent text, InfoTip and map labels
+## Accent text, InfoTip and map labels
 
 - **Accent links and «Saved».** Connect links/address (`connect-view.tsx`), the
   «Saved» badges (`scene-editor.tsx`, `gm-run-header.tsx`) and other accent
@@ -470,12 +470,13 @@ sections.
   keeps the previous markup. `tests/unit/scene/scene-label-contrast.test.ts`
   and the `scene-texture` spec pin it; see [Scene map content palette](#scene-map-content-palette).
 
-## 2026-12 carry zone: own edition and clear texts (D100)
+## Carry zone: own edition and clear texts (D100)
 
 - **Own edition only.** The «How it works» popover no longer names the other
   Dark Heresy edition: DH1 says only that Lift/Push are rounded up to whole
   kilograms, DH2 says only that they are exactly ×2 and ×4 of Carry. The shared
-  overload/cap sentence stays. The visual scenario asserts that the other
+  overload/cap sentence stays. The per-edition visual specs
+  (`src/games/dh{1,2}/tests/visual/carry.visual.spec.ts`) assert that the other
   edition's name is absent from the popover.
 - **Weight composition in the popover.** The bottom hint under the block is
   gone; the full sentence (inventory rows: weight × quantity, «lost» excluded;
@@ -486,7 +487,7 @@ sections.
   calculations.” It stores `carry.notes` (history/export keep it); no number is
   derived from it. See D100.
 
-## 2026-12 carry zone: load bar, breakdown and «How it works» (D99)
+## Carry zone: load bar, breakdown and «How it works» (D99)
 
 - **DH1/DH2 «Груз».** The current header, four cards (`Total carried weight`,
   `Carry`, `Lift`, `Push`), `Modifiers` notes and hint stay. Above the cards
@@ -498,23 +499,26 @@ sections.
   is unchanged and still appears only on overload. An `ⓘ How it works` button
   opens a compact popover with the SB/TB table formula (bonus = tens digit,
   live Strength/Toughness examples, Carry/Lift/Push, overload and the DH1/DH2
-  rounding difference); the hint under the block now states the real weight
-  composition (inventory + armour + equipped weapons, empty weight = 0). No
-  duplicated breakdown table, hero total, percentages or extra limit cells;
-  the old misleading hint is gone. Colours come from `--carry-*` tokens per
-  theme; the hatch uses `--destructive` and the marker `--foreground`.
-  See D99 and `src/games/shared/carry-summary.tsx`.
+  rounding difference); the weight composition (inventory + armour + equipped
+  weapons, empty weight = 0) opens first in that popover; the separate hint
+  under the block was dropped in D100. No duplicated breakdown table, hero
+  total, percentages or extra limit cells. Colours come from `--carry-*` tokens
+  per theme; the hatch uses `--destructive` and the marker `--foreground`.
+  See D99 and the per-edition components:
+  [`src/games/dh1/sections/carry-summary.tsx`](../src/games/dh1/sections/carry-summary.tsx)
+  and
+  [`src/games/dh2/sections/carry-summary.tsx`](../src/games/dh2/sections/carry-summary.tsx).
 
-## 2026-12 RC-FIX: viewer shell, Markdown and player locations
+## Viewer shell, Markdown and player locations
 
 - **One viewer shell.** `ViewerShell`/`ViewerZoomControls`
   (`src/components/scene/viewer-shell.tsx`) own the dark full-screen shell
   (`#15171d`, header with title/actions/close, body, zoom footer) and the
   dialog lifecycle (`useViewerDialog`: focus trap, Escape, scroll lock, focus
   return). The scene viewer, the GM location viewer and the player location
-  viewer all use it; the scene viewer's header/footer stayed pixel-identical,
-  and the location viewer no longer uses the floating `LocationMap` zoom. The
-  overview and editor keep `LocationMap`. See D89.
+  viewer all use it; the location viewer gets the same header and zoom footer
+  instead of the floating `LocationMap` zoom. The overview and editor keep
+  `LocationMap`. See D89.
 - **Markdown cards and dialog.** `NarrativeMarkdown` moved to the UI kit
   (`components/ui/narrative-markdown.tsx`, registered in
   `src/components/ui/kit.registry.ts`, documented in `docs/ui-kit.md`); note
@@ -556,7 +560,7 @@ sections.
   has Tokens/Initiative tabs, and the scene tree collapses chapters and
   locations with the current path expanded. The table page Scenes tab wraps
   its four header buttons under the title on 768–834 px and never overflows
-  horizontally. See D89 and RC-1/RC-5/RC-13/RC-14.
+  horizontally. See D89.
 
 ## Boot screen: the no-CSS exception
 

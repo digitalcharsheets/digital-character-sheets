@@ -465,7 +465,7 @@ sessions, mail queue, `consents.jsonl` when used, and the secrets
 ## Data baseline and upgrades
 
 The runtime reads only the current data baseline versions (profile 9; sheets
-4/11/9/5; scene 11; party 4). A data directory written by an older build is
+4/11/9/5; scene 11; party 5). A data directory written by an older build is
 never migrated on read or at startup by the Next.js runtime, but the archive's
 `start.js` and the launcher invoke the offline script with `--auto` before the
 server process starts, so a normal start converts old data (taking a full tar

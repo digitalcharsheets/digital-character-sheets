@@ -404,7 +404,7 @@ export async function openTextureViewer(
 ): Promise<void> {
   // Сцена лежит в локации: глубокий deep link открывает обзор локации и
   // SceneViewer поверх него (тот же путь, что F5/ссылка из истории), без
-  // клика по плитке — композитная карта плиток больше не имеет.
+  // клика по плитке: композитной карты плиток у обзора нет.
   const listResponse = await page.request.get(`/api/parties/${partyId}/scenes`);
   expect(listResponse.status(), 'список сцен и локаций').toBe(200);
   const list = (await listResponse.json()) as {
@@ -929,7 +929,7 @@ async function expectCanvasShapeFills(
     'path-пол с дыркой: evenodd',
   ).toBe('evenodd');
 
-  // matrix-фигуры — мировой `path` без transform, паттерн в мире (D13).
+  // matrix-фигуры — мировой `path` без transform, паттерн в мире.
   for (const [id, surface] of [
     [TEXTURE_IDS.matrixFloor, 'floor'],
     [TEXTURE_IDS.matrixWater, 'water'],

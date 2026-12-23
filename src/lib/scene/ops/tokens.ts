@@ -17,10 +17,10 @@ import { clampTokenLocation, findNearestTokenPlacement } from './walls';
 /**
  * ─── LANDMARK: SCENE TOKEN OPERATIONS ────────────────────────────────────
  * Токены: создание, привязка к листу, правка/перемещение/размер, удаление,
- * порядок отрисовки и попадание кликом. Вынесено из `ops/edit.ts`, чтобы
- * редакторский модуль не рос; публичный вход — по-прежнему `@/lib/scene`.
+ * порядок отрисовки и попадание кликом. Живёт отдельно от `ops/edit.ts`,
+ * чтобы редакторский модуль не рос; публичный вход — `@/lib/scene`.
  *
- * Расстановка (D94): токен живёт на сетке 0.25, а стена (`role: 'wall'`) —
+ * Расстановка: токен живёт на сетке 0.25, а стена (`role: 'wall'`) —
  * препятствие. Перемещение, смена размера и создание примагничивают токен к
  * ближайшей свободной четверть-клетке (`ops/walls.ts`); правка свойств
  * (подпись, видимость, HP) позицию не двигает — legacy-токен на стене
@@ -124,8 +124,7 @@ export function addToken(scene: SceneRecord, token: SceneToken): SceneRecord {
 /**
  * Связать токен с листом. `memberId` хранится только у PC: у NPC/врагов
  * сервер разрешает только `characterId`, иначе PATCH отклоняется
- * (`memberId is allowed for pc tokens only`). Раньше инспектор ставил
- * `memberId` всем видам — сцена с привязанным врагом не сохранялась.
+ * (`memberId is allowed for pc tokens only`).
  */
 export function linkTokenToSheet(
   scene: SceneRecord,
@@ -184,7 +183,7 @@ export function updateToken(
   const sizeChanged = patch.size !== undefined && patch.size !== target.size;
   if (positionChanged || sizeChanged) {
     // Перемещение/смена размера: снап 0.25, затем обход стен. Если новый
-    // размер не помещается (коридор уже), оставляем прежний размер и место,
+    // размер не помещается (коридор уже), оставляем текущий размер и место,
     // а не ставим токен на стену.
     const snapped = clampTokenLocation(scene.grid, size, next.x, next.y);
     const placed = findNearestTokenPlacement(scene, size, snapped, {
@@ -291,7 +290,7 @@ export function tokensAtPoint(
   ).reverse();
 }
 
-/** Верхний токен под точкой; совместим с прежним выбором по клику. */
+/** Верхний токен под точкой; совместим с выбором по клику. */
 export function tokenAtPoint(
   scene: SceneRecord,
   point: ScenePoint,

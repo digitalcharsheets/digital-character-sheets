@@ -39,12 +39,12 @@ are upgraded to v11 by the identity chain (no token groups appear), 5.6 (v8)
 scenes keep their `matrix` and are upgraded to v11 with `texture: 'off'`, 5.5
 (v7) scenes are upgraded to v11 without a matrix, 5.4 (v6) scenes are upgraded
 to v11 and 5.0–5.3 (v5) scenes go v5→v6→v7→v8→v9→v10→v11. A 5.7–5.10 scene
-without `texture` (or with an unknown value) or a 5.9 scene with an invalid
+without `texture` (or with an unknown value) or a 5.9/5.10 scene with an invalid
 `width` is `invalid_table`, a `width` on `rect`/`ellipse`/`polygon`/closed
 `arc` in a 5.0–5.8 file is `invalid_table`, and a token `groupId` in a 5.0–5.7
 file is `invalid_table` (flat token groups exist only since 5.8); old files
 without the field get `off`. It rejects 2.0–4.1, a minor newer than the current
-format (`5.10+`) and the old application name.
+format (`5.11+`) and the old application name.
 
 On the way out, the owner is the exporter: a sheet loses its owner id, legacy
 provenance and the server `rev`; a table loses member ids, other
@@ -78,23 +78,25 @@ now lives inside `src/lib/transfer/`.
 
 ## Invariants
 
-- One envelope for every JSON export. Exports always write format **5.9**;
-  import accepts major 5 — 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy
-  5.0 — and rejects 2.0–4.1, a minor newer than the current format (`5.10+`),
-  the old application name, a foreign envelope or a newer-major file with a
-  machine `reason`. Old exports are re-exported before the baseline; there is
-  no converter.
-- Scene content follows the envelope version: a 5.9 scene is written and read
-  as v11 with the required `texture` (`off | soft | strong`), `width` 0.1–2 on
-  every shape, the matrix as written, flat homogeneous groups (`arc`, `path`
-  contours L/C/A, `fillRule`, primitive and token `groupId`, portals and the
-  optional affine `matrix`) and is validated strictly as v11; a 5.9 scene
-  without `texture` (or with an unknown value) or with an invalid `width` is
-  rejected as `invalid_table` with the scene field named. A `width` on
-  `rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file is `invalid_table`
-  (`width` on those shapes exists only since 5.9 / v11), and a token `groupId`
-  in a 5.0–5.7 file is `invalid_table` (flat token groups exist only since
-  5.8). A 5.8 scene is v10: it keeps its matrix, `texture` and token groups and
+- One envelope for every JSON export. Exports always write format **5.10**;
+  import accepts major 5 — 5.10, 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and
+  legacy 5.0 — and rejects 2.0–4.1, a minor newer than the current format
+  (`5.11+`), the old application name, a foreign envelope or a newer-major file
+  with a machine `reason`. Old exports are re-exported before the baseline;
+  there is no converter.
+- Scene content follows the envelope version: a 5.10 (or 5.9) scene is written
+  and read as v11 with the required `texture` (`off | soft | strong`), `width`
+  0.1–2 on every shape, the matrix as written, flat homogeneous groups (`arc`,
+  `path` contours L/C/A, `fillRule`, primitive and token `groupId`, portals and
+  the optional affine `matrix`) and is validated strictly as v11; a 5.10
+  location must carry boolean `visibleToPlayers` and 5.9 and older locations
+  import hidden. A 5.7–5.10 scene without `texture` (or with an unknown value)
+  or a 5.9/5.10 scene with an invalid `width` is rejected as `invalid_table`
+  with the scene field named. A `width` on `rect`/`ellipse`/`polygon`/closed
+  `arc` in a 5.0–5.8 file is `invalid_table` (`width` on those shapes exists
+  only since 5.9 / v11), and a token `groupId` in a 5.0–5.7 file is
+  `invalid_table` (flat token groups exist only since 5.8). A 5.8 scene is v10:
+  it keeps its matrix, `texture` and token groups and
   is upgraded to v11 by the identity step (`upgradeSceneV10`, `width` on a new
   shape is refused at parse time). A 5.7 scene is v9: it keeps its matrix and
   `texture` and is upgraded to v11 by the identity chain (`upgradeSceneV9`, no
@@ -107,17 +109,17 @@ now lives inside `src/lib/transfer/`.
   stray `texture` field; the old formats never knew the field. The old shapes
   (rect/ellipse/polygon/polyline/label/tokens and v5/v6 `path` anchors) are
   snapped to the 0.5 grid before the upgrade; `arc` and v7 `path` geometry is
-  exact and never snapped, and in a 5.6–5.9 scene the local geometry of a
+  exact and never snapped, and in a 5.6–5.10 scene the local geometry of a
   primitive with an active (non-identity) matrix is never snapped or clamped
   either: a snap would move the figure in the world. Invalid matrix rules,
   off-grid local geometry under an active matrix, a world image outside the
-  canvas, a `texture` on a primitive/token/portal, (5.8/5.9) an invalid token
-  `groupId` / a `groupId` shared by primitives and tokens, or (5.9) an invalid
-  `width` make the strict scene PATCH refuse the scene, and the import reports
+  canvas, a `texture` on a primitive/token/portal, (5.8–5.10) an invalid token
+  `groupId` / a `groupId` shared by primitives and tokens, or (5.9/5.10) an
+  invalid `width` make the strict scene PATCH refuse the scene, and the import reports
   `scene_restore_failed` instead of silently normalizing it. An explicit
   identity matrix keeps the old snap. 5.5 scenes are read strictly by
   `import-layout` (no `lenientGeometry`; old 5.5 forms were already snapped by
-  `import-geometry`); `import-geometry` still snaps old shapes in a 5.9 file,
+  `import-geometry`); `import-geometry` still snaps old shapes in a 5.10 file,
   while `width`/`texture`/`matrix`/token `groupId` are passed through.
 - A table carries its layout: `chapters` (`ref`, `name`, `order`), `locations`
   (`ref`, `chapterRef`, `name`, `order`, `cols`, `rows`, `grid`, `background`,
@@ -136,7 +138,7 @@ now lives inside `src/lib/transfer/`.
   drops the portal with a `portal_restore_failed` warning. Legacy 5.0/5.1 files
   have no portals, and an older 0.52 importer accepts a 5.2 file as major 5 but
   ignores the portals.
-- `folder` is legacy 5.0 only: export 5.9 never writes it. Import converts a
+- `folder` is legacy 5.0 only: export 5.10 never writes it. Import converts a
   5.0 scene's `folder` into a chapter (unique trimmed names in first-appearance
   order); a 5.0 table without folders yields empty `chapters`/`locations`; a
   `folder` in a file that already has `chapters`/`locations` is ignored with a
@@ -202,10 +204,11 @@ party types through the client-safe `@/lib/parties/shared` entry.
   `sanitize-filter`) and
   `tests/unit/export-completeness.test.ts`, which enforces the manifest, plus
   `tests/unit/docs-manifest-examples.test.ts` for the documented examples and
-  `tests/unit/transfer-portable-v59.test.ts` for the 5.9 envelope, the `width`,
-texture, matrix, portal and token-group round-trip, `width` on new shapes only
-since 5.9, `groupId` only since 5.8, 5.0–5.6 → `off`, 5.8 → v11, and
-`5.10+`/`6.0`/`4.1` rejected. `tests/unit/transfer-portable-v56.test.ts`
+  `tests/unit/transfer-portable-v59.test.ts` for the current 5.10 envelope, the
+  `width`, texture, matrix, portal, token-group and location `visibleToPlayers`
+  round-trip, `width` on new shapes only since 5.9, `groupId` only since 5.8,
+  `visibleToPlayers` only since 5.10, 5.0–5.6 → `off`, 5.8 → v11, and newer
+  formats (`5.11+`/`6.0`/`4.1`) rejected. `tests/unit/transfer-portable-v56.test.ts`
   keeps the 5.6 envelope and matrix round-trip, now read as v11 with
   `texture: 'off'`. API
   import is covered by
@@ -232,19 +235,15 @@ since 5.9, `groupId` only since 5.8, 5.0–5.6 → `off`, 5.8 → v11, and
 
 ## Known debt
 
-- SCENE_WORKFLOW (D77–D80), SCENE_TV (D81), SCENE_TAILS (D82) and the no-bump
-  part of SCENE_ADVANCED (D83) did not change the portable envelope; D84 moved
-  it to 5.8 with scene v10, API 1.15.0 and `data:upgrade` target 10, and D85
-  moves it to **5.9** with scene v11, API 1.16.0 and `data:upgrade` target 11
-  (R-11 `width` 0.1–2 on every shape is now an ordinary scene field). Token
-  `manualVitals`, polygon `holes`, `width` and (since v10) token `groupId`
-  travel as ordinary scene fields (C-14a only documented them in OpenAPI and
-  `docs/api.md`); R-10's live sheet HP is read from the roster on the client
-  and is never stored in a scene or exported, drafts
-  (D77) and Scenes-tab history (D79) are browser-local, and door links (D78)
-  write ordinary `portals`. The frozen v5 `data:upgrade` converter's
-  off-grid pass-through (C-13) is described in
-  [data-storage.md](../data-storage.md); an export written after such an
+- The portable envelope is **5.10** with scene v11, party v5 and API 1.17.0;
+  R-11 `width` 0.1–2 on every shape, location `visibleToPlayers` and the
+  earlier token `groupId`, `manualVitals` and polygon `holes` travel as ordinary
+  scene/party fields (C-14a only documented some of them in OpenAPI and
+  `docs/api.md`). R-10's live sheet HP is read from the roster on the client and
+  is never stored in a scene or exported; drafts (D77) and Scenes-tab history
+  (D79) are browser-local, and door links (D78) write ordinary `portals`. The
+  frozen v5 `data:upgrade` converter's off-grid pass-through (C-13) is described
+  in [data-storage.md](../data-storage.md); an export written after such an
   upgrade keeps the fractional coordinates until the user edits the scene.
 - `import-layout` reads a 5.5 (v7) scene strictly: old 5.5 forms are already
   snapped by `import-geometry`, so a hand-edited 5.5 export with off-grid local
@@ -253,12 +252,13 @@ since 5.9, `groupId` only since 5.8, 5.0–5.6 → `off`, 5.8 → v11, and
   under an active matrix, world bounds outside the canvas or a `texture` on a
   primitive/token/portal are rejected by the strict scene PATCH and reported as
   `scene_restore_failed` — the rest of the table is still imported. A
-  5.7/5.8/5.9 scene without `texture` (or a 5.9 scene with an invalid `width`)
-  is rejected earlier as `invalid_table`, a `width` on `rect`/`ellipse`/
+  5.7–5.10 scene without `texture` (or a 5.9/5.10 scene with an invalid `width`)
+  is rejected earlier as `invalid_table`, a 5.10 location without boolean
+  `visibleToPlayers` is `invalid_table`, a `width` on `rect`/`ellipse`/
   `polygon`/closed `arc` in a 5.0–5.8 file and a token `groupId` in a 5.0–5.7
   file are `invalid_table`, and a stray `texture` in a 5.0–5.6 file is ignored
   (the scene gets `off`), because those formats never knew the field.
-  `import-geometry` still snaps old shapes in a 5.9 file; `width`, `matrix`,
+  `import-geometry` still snaps old shapes in a 5.10 file; `width`, `matrix`,
   `texture` and token `groupId` pass through.
 - `export-utils.ts` (548) assembles the client envelope and builds the Excel
   workbook; the worker split is the next step if the file grows.

@@ -92,7 +92,7 @@ const FILES = {
   ].join('\n'),
   // Мёртвый файл без импортёров
   'src/lib/orphan.ts': `export function orphanFn() { return 7; }\n`,
-  // Вендорный ui-кит: экспорт не гейтится (D10)
+  // Вендорный ui-кит: экспорт не гейтится
   'src/components/ui/kit.ts': `export const kitUnused = 8;\n`,
   // Плагин: точка входа и цель манифеста
   'src/games/demo/index.ts': `export const demoModule = {};\n`,

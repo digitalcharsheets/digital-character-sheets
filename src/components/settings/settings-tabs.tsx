@@ -23,7 +23,7 @@ export function isSettingsTab(value: string | null): value is SettingsTab {
  * Локальные разделы кабинета — тот же AdminTabs-паттерн, что в `/admin`:
  * Button size="sm", без иконок, flex-wrap; настоящие Link с `?tab=...` и
  * `aria-current`. На 390 кнопки переносятся на вторую строку, а не
- * скроллятся (D13).
+ * скроллятся.
  */
 export function SettingsTabs({ active }: { active: SettingsTab }) {
   const { t } = useTranslation();

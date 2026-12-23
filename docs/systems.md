@@ -179,7 +179,7 @@ status; `documented` systems are covered by their own gates instead of
   (`_RELEASE_RULES.md` in the workspace, outside the app repository); the
   version and the changelog are part of the release commit only.
 
-## Enforcement snapshot (2026-12-14)
+## Enforcement
 
 Fifteen systems are listed in `scripts/systems/systems.json`. Eleven are
 `enforced`: `storage`, `kernel`, `scene`, `display`, `parties`, `characters`,
@@ -189,12 +189,12 @@ Fifteen systems are listed in `scripts/systems/systems.json`. Eleven are
 The project-wide allowlist (`scripts/systems/allowlist.json`) is **empty**:
 every cross-system import and deep import goes through a public entry, there is
 no cycle among enforced systems, and no legacy violation is left. Budget
-exceptions are 5, all ratchet ceilings that may only shrink:
-`src/lib/scene/ops/edit.ts` (1 176), `src/lib/parties/docs.ts` (1 069),
-`src/components/scene/scene-canvas.tsx` (911), `src/lib/portable-table.ts`
-(880) and `src/lib/qr-codegen.ts` (1 055); every other application file is at
-most 800 lines. The raw-write boundary is a separate gate with an empty
-allowlist ([storage.md](storage.md#raw-writes)).
+exceptions are listed in `scripts/systems/budgets.json`; each is a ratchet
+ceiling that may only shrink (`src/lib/scene/ops/edit.ts`,
+`src/lib/parties/docs.ts`, `src/components/scene/scene-canvas.tsx`,
+`src/lib/qr-codegen.ts` and `src/lib/openapi/characters.ts`), and every other
+application file is at most 800 lines. The raw-write boundary is a separate gate
+with an empty allowlist ([storage.md](storage.md#raw-writes)).
 
 ## Related
 

@@ -21,7 +21,8 @@ import {
  * Граница payload (v10): `groupId` токена — GM-служебное поле. Оно не уходит
  * в display/player payload, не попадает в `toPlayerSceneRecord` и в
  * render-model (рендеры и occlusion `groupId` не читают), а `groupId`
- * примитивов остаётся прежним поведением (D5). ТВ/игрок не меняются.
+ * примитивов переносится как есть: группы примитивов — отдельная сущность.
+ * ТВ/игрок не меняются.
  */
 
 const T1 = testToken({ id: 'tk_0000000001', x: 1, y: 1 });
@@ -71,7 +72,7 @@ describe('display/player payload: groupId токена не уходит', () =>
       expect(token).not.toHaveProperty('groupId');
     }
     expect(JSON.stringify(record.tokens)).not.toContain('groupId');
-    // Примитивы переносятся как есть — группа примитивов сохраняется (D5).
+    // Примитивы переносятся как есть — группа примитивов сохраняется.
     expect(record.primitives.map((primitive) => primitive.groupId)).toEqual(
       view.primitives.map((primitive) => primitive.groupId),
     );
@@ -86,7 +87,7 @@ describe('display/player payload: groupId токена не уходит', () =>
     }
     expect(JSON.stringify(model.tokens)).not.toContain('groupId');
     expect(model.primitives[0].groupId).toBe(source.primitives[0].groupId);
-    // Токен-группа не меняет рендер: токены идут в прежнем порядке/виде.
+    // Токен-группа не меняет рендер: токены идут в том же порядке и виде.
     expect(model.tokens.map((token) => token.id)).toEqual(
       source.tokens.map((token) => token.id),
     );

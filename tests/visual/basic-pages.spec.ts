@@ -339,7 +339,7 @@ test.describe('адаптивность', () => {
     await openApp(page, '/');
 
     // Инструменты живут в одном меню шапки на всех ширинах (UI-3): отдельных
-    // кнопок на дашборде больше нет.
+    // кнопок на дашборде нет.
     const tools = page.getByTestId('tools-menu-trigger');
     const compactToggle = page.getByRole('button', {
       name: /switch to (compact|default) view/i,
@@ -409,11 +409,9 @@ test.describe('адаптивность', () => {
       const viewActions = header.locator('.header-view-actions');
       const account = header.getByRole('button', { name: /Open user menu/i });
 
-      // После перехода инструментов листа на иконки группа занимает ~180px
-      // (было 414–493px), поэтому шапка листа укладывается в ОДНУ строку
-      // вплоть до 768px. Ниже 768px включается мобильный компактный вид,
-      // где инструменты живут в сайдбаре. Раньше на 768..1299px шапка
-      // переносилась на две строки и съедала 125–141px высоты.
+      // Инструменты листа — иконки, поэтому группа занимает ~180px и шапка
+      // листа укладывается в ОДНУ строку вплоть до 768px. Ниже 768px
+      // включается мобильный компактный вид, где инструменты живут в сайдбаре.
       for (const width of [768, 800, 900, 1024, 1180, 1280, 1299]) {
         await page.setViewportSize({ width, height: 900 });
 
@@ -524,7 +522,7 @@ test.describe('адаптивность', () => {
   /*
     ─── LANDMARK: HEADER_PHONE_IDENTITY ──────────────────────────────────
     UI-45: на телефоне имя и подзаголовок D&D уезжают в «Информацию» —
-    шапке остаются логотип и действия (D4: скрываем только когда игра
+    шапке остаются логотип и действия (скрываем только когда игра
     реально рисует свои действия в шапке; у DH на телефоне слот пуст, поэтому
     имя остаётся). На планшете и десктопе имя и подзаголовок на месте,
     логотип их не перекрывает.
@@ -754,7 +752,7 @@ test.describe('адаптивность', () => {
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
 
-      // 1440 и 1920: полная подпись; подзаголовок по-прежнему в одну строку.
+      // 1440 и 1920: полная подпись; подзаголовок в одну строку.
       for (const width of [1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(shortEn, `${width} EN: «Insp.» скрыт`).toBeHidden();
@@ -1127,14 +1125,14 @@ test.describe('адаптивность', () => {
           `${label}: версия в футере`,
         ).toContainText('0.0.0-test');
         // На телефоне хеш коммита скрыт, чтобы строка ссылок осталась одной;
-        // данные сборки при этом по-прежнему в `title`.
+        // данные сборки при этом в `title`.
         await expect(footer.getByTestId('site-footer-version')).toHaveAttribute(
           'title',
           /0000000/,
         );
 
-        // Политика — обязательная ссылка и на телефоне: раньше она уезжала во
-        // вторую строку и выглядела отсутствующей.
+        // Политика — обязательная ссылка и на телефоне: она должна оставаться
+        // на виду, а не уезжать во вторую строку.
         const privacy = footer.getByRole('link', { name: 'Privacy' });
         await expect(privacy).toBeVisible();
         await expect(privacy).toHaveAttribute('href', '/privacy');
@@ -1277,8 +1275,8 @@ test.describe('адаптивность', () => {
           return response.status;
         }, href);
 
-      // Страницы ядра без DynamicFavicon — раньше здесь не было ни одной
-      // ссылки, и браузер получал 404 на /favicon.ico.
+      // Страницы ядра без DynamicFavicon должны отдавать ссылку на favicon:
+      // без неё браузер получает 404 на /favicon.ico.
       for (const path of ['/', '/login', '/settings', '/stats-editor']) {
         await openApp(page, path);
         const icons = await iconHrefs();
@@ -1363,8 +1361,8 @@ test.describe('адаптивность', () => {
     async ({ page, context }) => {
       await prepare(context, { authenticated: false });
 
-      // Версия раньше дублировалась в карточке логина, на лендинге и в меню
-      // профиля как временная подпись. Теперь единственное место — футер.
+      // Версия показывается только в футере: в карточке логина, на лендинге и
+      // в меню профиля её быть не должно.
       for (const path of ['/login', '/demo']) {
         await openApp(page, path);
         await expect(
@@ -1514,14 +1512,14 @@ test.describe('адаптивность', () => {
       await expect(page.getByTestId('edit-mode-toggle')).toHaveCount(1);
       await expect(page.getByRole('navigation')).toHaveCount(0);
 
-      // Кнопки остались доступными по имени, хотя видимого текста больше нет:
-      // на него опираются и openDialog(), и скриншот-тесты диалогов.
+      // Кнопки доступны по имени, хотя видимого текста нет: на имя опираются
+      // и openDialog(), и скриншот-тесты диалогов.
       for (const button of [notes, journal, notesToggle, editToggle]) {
         await expect(button).toBeVisible();
       }
       await expect(notes, 'у кнопки только иконка, без подписи').toHaveText('');
 
-      // Подсказка при наведении — вместо убранной подписи.
+      // Подсказка при наведении заменяет подпись.
       await notes.hover();
       await expect(page.getByRole('tooltip')).toHaveText('Notes');
 
@@ -1638,7 +1636,7 @@ test.describe('адаптивность', () => {
       // инлайном и перебивает наш `overflow: clip`; если оболочка приложения
       // остаётся в потоке, у body появляется прокручиваемый «излишек»
       // (125dvh при 80%) и корень можно сдвинуть — тогда «уезжают» шапка
-      // и левое меню. Оболочка вынесена из потока (position: fixed),
+      // и левое меню. Оболочка вне потока (position: fixed),
       // поэтому сдвигать нечего.
       await page.getByRole('button', { name: /Open user menu/i }).click();
       await page.getByRole('menuitem', { name: /Display Settings/i }).click();
@@ -1978,9 +1976,8 @@ test(
   async ({ page, context }) => {
     await prepare(context);
 
-    // 768..1299 — «планшетная» полоса: здесь жили последние вёрстко-баги
-    // (двухрядная шапка, «уезжание» левого меню), а пиксельного покрытия
-    // у неё до сих пор не было.
+    // 768..1299 — «планшетная» полоса: здесь возможны двухрядная шапка и
+    // «уезжание» левого меню, поэтому нужен пиксельный контроль.
     //
     // 45 переходов по страницам — штатно дольше стандартных 90 с на загруженном
     // стенде; это не повод резать покрытие, поэтому тест помечен медленным.
@@ -2379,8 +2376,8 @@ test.describe('вид листа: компактный и обычный', () =>
     { tag: '@desktop' },
     async ({ page }) => {
       // Отдельный аккаунт и персонаж: фикстуры и эталоны не затрагиваем.
-      // У компаньона включены ВСЕ необязательные секции — именно они раньше
-      // дублировали id (attunement-card, inventory-box, spells-section, ...).
+      // У компаньона включены ВСЕ необязательные секции: именно они дают дубли
+      // id (attunement-card, inventory-box, spells-section, ...).
       // Основа — сидированный D&D-лист, чтобы не импортировать фикстуру игры.
       const dndPayload = await seededCharacterPayload('dnd');
       const companions = dndPayload.companions as Array<
@@ -2636,8 +2633,8 @@ test.describe('содержимое листа', () => {
 
 /**
  * Знак в шапке — 40×40 на десктопе и телефоне, как соседние иконочные
- * кнопки. Проверка ловит две регрессии сразу: знак снова стал 24 px или
- * flex-строка сплющила его по ширине (`max-w-none`).
+ * кнопки. Проверка ловит два сбоя сразу: знак 24 px вместо 40×40 или
+ * сплющивание flex-строкой по ширине (`max-w-none`).
  */
 test('шапка: знак 40×40 и остаётся квадратным', async ({ page, context }) => {
   await prepare(context);

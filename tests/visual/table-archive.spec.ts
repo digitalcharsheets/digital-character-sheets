@@ -21,7 +21,7 @@ import {
  * порядка файлов). Снимки архивного стола — на воркерских фикстурах: нужен
  * стол, где спрашивающий действительно владелец.
  *
- * Спека вынесена отдельным файлом: `tables.spec.ts` и `archive.spec.ts` уже
+ * Спека живёт отдельным файлом: `tables.spec.ts` и `archive.spec.ts` уже
  * на пределе 400 строк, а сценарий принадлежит обоим экранам сразу.
  */
 
@@ -99,7 +99,7 @@ test.describe('архивный стол: read-only', () => {
       await openApp(page, `/tables/${parties!.archivedGmId}`);
 
       await expect(page.getByTestId('table-archived-banner')).toBeVisible();
-      // «Экран стола» на архивном столе виден и на «Обзоре» (D92), но только
+      // «Экран стола» на архивном столе виден и на «Обзоре», но только
       // как read-only статус: ссылки нет — выпуск disabled, управления нет.
       const linkBox = page.getByTestId('display-link-box');
       await expect(linkBox).toBeVisible();

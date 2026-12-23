@@ -91,7 +91,7 @@ export interface TableExport {
 export interface BackupExport {
   metadata: ExportMetadata;
   characters: Array<Partial<Character>>;
-  /** Архивные листы: право на доступ отдаёт и их (D16). */
+  /** Архивные листы: право на доступ отдаёт и их. */
   archivedCharacters?: Array<Partial<Character>>;
   tables: PortableTable[];
 }

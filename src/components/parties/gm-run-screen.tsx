@@ -219,7 +219,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { isSmallScreen, isTabletScreen } = useViewportFlags();
-  // Телефон — только просмотр (D14): без drag, правок, добавления и
+  // Телефон — только просмотр: без drag, правок, добавления и
   // переключения сцен. Планшет и десктоп — полный экран ведения.
   const readOnly = isSmallScreen;
   const run = useGmRun({ partyId, readOnly });
@@ -641,7 +641,7 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
   );
 
   // Карта, строка списка и панель токена берут HP связанных листов из
-  // контекста; без провайдера они ведут себя как раньше (ручные виталии).
+  // контекста; без провайдера они показывают ручные виталии.
   return (
     <SceneMemberColorsProvider
       memberColors={run.memberColors}

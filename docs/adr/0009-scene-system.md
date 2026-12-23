@@ -301,7 +301,8 @@ either source, or the display contract leaks back into the table.
     Verified by the affine geometry, render, diorama and CSG/knife suites, the
     independent affine oracle and corpus, editor transform tests, data-upgrade,
     portable and OpenAPI suites and the `scene-transform` visual spec; the
-    affine corpus/measurements are in the SCENE_TRANSFORM tracker journal. Risks
+    affine corpus and measurements are in `tests/support/affine-*` and the
+    `scene-affine-*` suites. Risks
     and known limits: no skew handles, no nested/token groups or vertex editing,
     heuristic marquee/hit for rotated labels, the rotate handle can clip near
     the top edge, the overlay sits under tokens/labels, identity
@@ -357,8 +358,7 @@ either source, or the display contract leaks back into the table.
     `texture: 'off'`; v9 no-op; v10+ untouched); strict PATCH v9 only (v8 →
     `400`), lazy v8→v9. Verified by the engine/renderer/UI/fixture unit suites,
     data-upgrade/portable/OpenAPI suites, the `scene-texture` visual scenario
-    on desktop/mobile/tablet and the re-shot `soft` fixtures (arena, occlusion,
-    the five visual-seed scenes, Bridge island). Known limits: patterns repeat
+    on desktop/mobile/tablet. Known limits: patterns repeat
     on large maps; no raster/biome/battlemap, per-primitive
     `texture`/`textureScale`, physical scale, local override, contour-hole
     helper or overview textures; `surface-texture.ts` 687/800 and
@@ -549,8 +549,7 @@ either source, or the display contract leaks back into the table.
     byte-identical. D67–D69 cutaway/ghost/aura, v9 textures, CSG/knife and
     wall stacking are preserved. A dense 240-shape/40-wall scene measured
     plain ≈97–205 ms → dashed ≈111–270 ms with 539→823 KB markup. Verified by
-    the R-10/R-11 unit suites, the `scene-walls` visual scenario (two tests,
-    four new baselines) and the 19 re-shot GM-preview/GM-RUN baselines. Known
+    the R-10/R-11 unit suites and the `scene-walls` visual scenario. Known
     limits: `width` on closed non-path walls is impossible without a schema
     change; the dashed edges add markup and cost on dense scenes; a linked
     NPC shares its sheet's HP; the 12-second deadline, frozen v5 converter
@@ -646,9 +645,7 @@ either source, or the display contract leaks back into the table.
     `use-fit-view` (6), `scene-svg-fit` (12), `scenes-on-air` (5),
     `location-on-air` (5), `gm-run-scenes-on-air` (2) and the updated
     display/location/GM-RUN/panel/preview/viewer suites; the visual specs
-    assert the new frame, controls and statuses and their PNG baselines are
-    re-shot in the SCENE_TV stage (the exact re-shot list and final counts are
-    in the SCENE_TV tracker journal §11). Known limits: the editor and GM-RUN
+    assert the new frame, controls and statuses. Known limits: the editor and GM-RUN
     intentionally stay on the full grid; an expanded hybrid frame does not
     shrink back until the scene/static geometry changes or the content becomes
     empty; the 6×6 minimum frame can leave an empty margin around tiny content;
@@ -739,9 +736,7 @@ either source, or the display contract leaks back into the table.
     (env validation, LAN warning, TOTP key check, startup maintenance, mail
     worker, memory watchdog, daily sweep). After the split the same dev run
     prints 0 Edge warnings, the startup logs are intact and `/api/health` and
-    `/` answer 200; a clean production build after the split succeeds
-    (`next build` exit 0 after removing the stale `.next`), and the final
-    verify, smoke and full visual run are in the SCENE_TAILS journal. `tests/unit/instrumentation-runtime.test.ts` (4) pins the
+    `/` answer 200; a clean production build after the split succeeds. `tests/unit/instrumentation-runtime.test.ts` (4) pins the
     runtime choice (edge/no env → no Node load; Node → awaited startup) and
     `tests/unit/instrumentation-node.test.ts` (2) pins the startup order and
     that the daily tick runs every cleanup. Known limits: the toast close
@@ -912,32 +907,20 @@ either source, or the display contract leaks back into the table.
     remembers the source table and toasts how many links were stripped;
     `use-scene-scene-actions.ts` (495) and the create/save-template/export
     dialogs wire the UI.
-    **i18n, tests and budgets.** The scene domain has 662 keys: 579 stay in
-    `scenes.{en,ru}.ts` and 83 moved to the new `scenes-g5.{en,ru}.ts` so the
-    domain file stays under 800 lines; both dictionaries are **2 211** keys
-    (EN `7b01233e…`, RU `5e82be63…`), pinned by `i18n-split-equivalence`.
-    New unit files: 44 in `tests/unit/scene/` (LOD/curve sampling, label
-    layout/dense fixtures, 8 vertex-edit suites, 13 G5 core suites and the
-    G4/G5 UI suites), fixtures under `tests/support/` (`scene-lod-*`,
-    `scene-label-*`, `vertex-edit-shapes`, `scene-*-fixtures`, harnesses) and
-    8 visual specs (`scene-vertex-edit`, `scene-layers`, `scene-export`,
-    `scene-templates`, each desktop + tablet; 13 tests) with 16 new PNG
-    baselines (7 vertex + 9 G5) and 45 re-shot existing frames (editor four
-    tabs/Scene panel, LOD/labels in diorama/TV/previews, vertex handles
-    instead of transform frames, plus the `/docs` map and CSG result frames after
-    the D83 docs/UI updates), bringing the tracked set to 304 host + 196
-    plugin PNGs. `test:layout` adds a ratchet exception for the parked
-    `visual-ai-review.test.ts` (542 lines, may only shrink; the Image AI
-    review is disabled by owner decision). New modules stay under 800 lines
-    (`label-layout` 790/800, `templates` 767/800); the only scene ratchets
-    remain `ops/edit.ts` 1156/1176 and `scene-canvas.tsx` 839/911;
-    `scene-editor.tsx` is 716 and `use-scene-editor.ts` 736. The dead-code
-    gate is green at 3 906 exports (used 2 973, dead 4 — allowlisted
-    `plugin-api`, export-only 704, test-only 225/225): the three dead D83
-    exports were removed, `arcStepsForSweep` became test-only, and
-    `TEST_ONLY_MAX` was raised 178→225 for 48 public-API test sims (lowering
-    the cap is debt). The exact verify/visual/eol counts are in the
-    SCENE_ADVANCED tracker journal §11.
+    **i18n, tests and budgets.** The scene domain keeps its keys split
+    (579 in `scenes.{en,ru}.ts` and 83 in `scenes-g5.{en,ru}.ts`), pinned by
+    `i18n-split-equivalence`. New unit files cover LOD/curve sampling, label
+    layout and dense fixtures, vertex editing, the G5 core (export, templates,
+    clipboard, duplicate) and the G4/G5 UI, with fixtures under
+    `tests/support/` (`scene-lod-*`, `scene-label-*`, `vertex-edit-shapes`,
+    `scene-*-fixtures`, harnesses). The visual specs are `scene-vertex-edit`,
+    `scene-layers`, `scene-export` and `scene-templates` (desktop + tablet),
+    with PNG baselines. `test:layout` carries a ratchet exception for the
+    parked `visual-ai-review.test.ts` (the Image AI review is disabled by owner
+    decision; it may only shrink). New modules stay under the 800-line default;
+    the only scene ratchets remain `ops/edit.ts` and `scene-canvas.tsx`. The
+    dead-code gate keeps its `TEST_ONLY_MAX` cap (a new test seam is a
+    deliberate, reasoned change; lowering the cap is tracked debt).
     **Known limits.** Export uses system fonts only (web fonts are not
     embedded, so another machine may substitute glyphs), PNG needs a browser
     canvas and is visually verified rather than pixel-pinned, hidden GM tokens
@@ -1055,17 +1038,9 @@ either source, or the display contract leaks back into the table.
     error, the upgrade chain, `data:upgrade` 9→10 and v10 no-op, the token
     group ops and common-clamp move, duplicate/clipboard/templates,
     portable 5.8 and 5.7→v10 import, OpenAPI 1.15.0 and the display/player
-    payload boundary. The UI stage adds nine host unit files and two visual
-    specs (`scene-token-groups.spec.ts` desktop 4, `.tablet.spec.ts` 1) with
-    five new PNGs and 8 re-shot existing frames (GM-RUN desktop 3 + tablet 2,
-    occlusion GM-RUN, editor multiselect, `/docs` map); the dictionaries are
-    2 217 keys per locale (`scenes.*` 585 = 579 + 6, `scenes-g5` 83; EN
-    `4a8926a1…`, RU `70b357be…`). Final gates: verify exit 0
-    (`verify-20261219T040508.log`, build `4e0839e-mxtwbu2b`, smoke 100/100;
-    unit 830 passed / 2 skipped of 832, 7 210 tests; eslint 0/217); deadcode
-    3 923 (used 2 990, dead 4, export-only 704, test-only 225/225); dedupe
-    117/2 137; eol 2 538; full visual 760 → 756 passed / 4 skipped (8.8m);
-    309 host + 196 plugin = 505 PNGs.
+    payload boundary. The UI stage adds the token-group unit files and two
+    visual specs (`scene-token-groups.spec.ts`, `.tablet.spec.ts`); the
+    dictionaries are pinned by `i18n-split-equivalence`.
     **Known limits.** Token groups are flat and homogeneous only: no nested
     groups (G1 removed), no mixed primitive+token group, no separate group
     object or group matrix. Token groups have no resize, rotate or skew
@@ -1078,8 +1053,7 @@ either source, or the display contract leaks back into the table.
     Only scene v10 is writable (an explicit `v: 9` in PATCH is `400`); older
     files need the offline upgrade. The display/player payload and allowlist
     are not extended — token `groupId` is deliberately dropped there — and the
-    TV/player visuals are unchanged. Final counts: 5 new + 8 re-shot PNGs, 309 host / 505 total;
-    deadcode 3 923 (test-only 225/225), eol 2 538, visual 760 → 756/4.
+    TV/player visuals are unchanged.
 
 26. **Wall thickness on every shape in scene v11 (amendment, D85).** This
     amendment closes R-11 and the `SCENE_ADVANCED` track (G7): the optional
@@ -1155,33 +1129,17 @@ either source, or the display contract leaks back into the table.
     `70b357be…`). `scene-draft-upgrade.ts` (200) upgrades a v10 draft with
     `upgradeSceneV10`, parses v11 strictly and treats v12+ as future; a v10
     draft with `width` on new shapes is corrupt; drafts v5–v10 restore to v11.
-    **Tests and visual.** New host unit files: `scene-v11-width` (228, 6),
-    `scene-v11-width-ops` (201, 8), `scene-v11-migration` (251, 7),
-    `data-upgrade-scenes-v11` (392), `api/import-scenes-v59` (218),
-    `scene-stroke-width-panel` (343, 13), `scene-stroke-width-fixture` (129,
-    4); renamed contract suites `transfer-portable-v59` (376),
-    `openapi-scene-v11` (375), `openapi-scene-v11-matrix` (229). The profile
-    batches pass 42 files / 452 tests (core), 32 / 335 (data-upgrade), 14 /
-    177, 36 / 311 and 12 / 98 (UI); `test:layout` is 731; `deadcode` is
-    **3 926** exports (used 2 993, dead 4, export-only 704, test-only
-    225/225, `TEST_ONLY_MAX` unchanged); `dedupe` 117/2 135; `knip` exit 0;
-    `systems:check` 0; `eol:check` covers 2 552 tracked files (PNG are not
-    counted). New `tests/visual/scene-stroke-width.spec.ts`
-    (desktop 1) checks TV diorama prism thickness for `rect`/`ellipse`/
-    `polygon`/closed `arc` at `width` 1.2 vs 0.24, TV flat `stroke-width` 48 vs
-    9.6, and the editor field 1.2 on all four forms, 0.24 on the default and
-    an edit 1.2→0.6 with PATCH and save; `scene-scratch-helpers.ts` is shared
-    and `scene-walls-helpers.ts` moved to it. New host baselines (3):
-    `scene-stroke-width-{tv-diorama-dark,tv-flat-dark,editor-desktop}-en.png`;
-    4 existing frames are re-shot (`scene-vertex-polygon{,-menu}-desktop-en.png`
-    — a polygon wall with `role: hazard` now shows the thickness field;
-    `scene-csg-result-desktop-en.png` — the CSG result is `hazard` too; and
-    `docs-en.png` — D85 docs map). The visual set is 761 tests / 113 files
-    (was 760/112); host PNGs 312 (desktop 184, mobile 80, tablet 48) + 196
-    plugin = 508; full visual 761 → 757 passed / 4 skipped (8.9m). Final gates:
-    `verify` exit 0 (`verify-20261219T061157.log`, build `1768972-mxu0uraf`,
-    smoke 100/100; unit 837 passed / 2 skipped of 839, 7 303 tests; eslint
-    0/217); deadcode 3 926 (test-only 225/225); dedupe 117/2 135; eol 2 552.
+    **Tests and visual.** New host unit files: `scene-v11-width`,
+    `scene-v11-width-ops`, `scene-v11-migration`,
+    `data-upgrade-scenes-v11`, `api/import-scenes-v59`,
+    `scene-stroke-width-panel`, `scene-stroke-width-fixture`; renamed contract
+    suites `transfer-portable-v59`, `openapi-scene-v11`,
+    `openapi-scene-v11-matrix`. New `tests/visual/scene-stroke-width.spec.ts`
+    checks TV diorama prism thickness for `rect`/`ellipse`/`polygon`/closed
+    `arc` at `width` 1.2 vs 0.24, TV flat `stroke-width` 48 vs 9.6, and the
+    editor field 1.2 on all four forms, 0.24 on the default and an edit
+    1.2→0.6 with PATCH and save; `scene-scratch-helpers.ts` is shared and
+    `scene-walls-helpers.ts` builds on it.
     **Known limits.** `width` is visible only where a stroke is drawn: a plain
     closed fill ignores it (the inspector hides the field there, the stored
     value survives a role/dash change), a Boolean/CSG result does not inherit

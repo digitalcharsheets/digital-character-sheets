@@ -30,7 +30,7 @@ import {
  * `width` новых фигур (rect/ellipse/polygon/замкнутая arc) как есть; 5.8 →
  * v11 тождественным `upgradeSceneV10` с группами токенов/примитивов и
  * `matrix`, но `width` новых фигур в 5.0–5.8 не существовал — это
- * `invalid_table`. Долг D84: битый/смешанный `token.groupId` в portable 5.8
+ * `invalid_table`. Битый/смешанный `token.groupId` в portable 5.8
  * доходит до strict-разбора и даёт `scene_restore_failed`, а не тихую потерю.
  */
 

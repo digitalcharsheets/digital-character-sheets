@@ -19,7 +19,7 @@ import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
  * ─── LANDMARK: SCENE OCCLUSION GEOMETRY ───────────────────────────────────
- * Чистая геометрия перекрытий (D68) и порядок flat-токенов: пересечения
+ * Чистая геометрия перекрытий и порядок flat-токенов: пересечения
  * многоугольников/квадратов, top-first порядок клика и фокус. Модель
  * cutaway/ghost/focus/dim для диорамы и flat — в `occlusion-model.test.ts`.
  */

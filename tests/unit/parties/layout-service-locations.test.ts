@@ -11,7 +11,7 @@ import {
 } from '@tests/support/layout-service';
 import { makeShape, makeToken, scenePath } from '@tests/support/party-scenes';
 
-/** Локации: дефолты, лимит, `grid`/`background`/холст, `applyToScenes`, порядок и D14. */
+/** Локации: дефолты, лимит, `grid`/`background`/холст, `applyToScenes`, порядок и отвязка сцен при удалении. */
 
 const NOW = LAYOUT_TEST_NOW;
 

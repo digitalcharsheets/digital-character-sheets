@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ============================================================================
-//  scripts/perf/run.mjs — единый прогон перф-проверок PERF3
+//  scripts/perf/run.mjs — единый прогон перф-проверок
 //
 //  Подкоманды: web | load | bench | all | report. Оркестратор не переписывает
 //  измерители: он вызывает `scripts/perf-web.mjs`, `scripts/load.mjs` и
@@ -280,7 +280,7 @@ function loadArgs(options, outDir, assertSingle) {
     '--warmup',
     String(options.warmup),
   ];
-  // Один прогон гейтится собственным --assert; серия (D6) гейтится медианой
+  // Один прогон гейтится собственным --assert; серия гейтится медианой
   // ниже, поэтому отдельные шумные прогоны не должны ронять шаг.
   if (assertSingle) args.push('--assert');
   if (options.bigShare) args.push('--big-share');
@@ -387,7 +387,7 @@ function runLoad(options, runDir) {
     return load;
   }
 
-  // Несколько прогонов: медиана по сценариям (D6).
+  // Несколько прогонов: медиана по сценариям.
   const byScenario = new Map();
   for (const run of perRun) {
     for (const item of run.results) {

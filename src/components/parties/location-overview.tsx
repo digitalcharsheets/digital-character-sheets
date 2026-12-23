@@ -51,7 +51,7 @@ interface PendingPortalMove {
  * Обзор локации для мастера: единая read-only карта на фиксированном холсте
  * (48×32 / 72×48) с токенами, HP и маркером скрытых, выбранная сцена с явной
  * кнопкой «Показать» и две вкладки боковой панели — «Сцены в локации» и
- * «Переходы» (D95). Клик по плитке только
+ * «Переходы». Клик по плитке только
  * выбирает сцену; в эфир её включает кнопка «Показать» (в строке и в панели
  * выбранной сцены), а активная сцена отмечена на карте кольцом и
  * `aria-current`; статус стола показан один раз — в шапке секции «Сцены в
@@ -292,7 +292,7 @@ export function LocationOverview({
       }
     } catch (error) {
       if (pendingPortalsRef.current.get(sourceSceneId)?.seq === seq) {
-        // Слоя ожидания больше нет: карта возвращается к `portalsByScene`.
+        // Карта показывает `portalsByScene`: отдельного слоя ожидания нет.
         setPendingPortalMove(sourceSceneId, null);
       }
       setNotice(library.reportError(error, errorContext));

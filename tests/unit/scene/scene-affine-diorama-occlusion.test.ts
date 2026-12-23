@@ -20,7 +20,7 @@ import {
 
 /**
  * ─── LANDMARK: AFFINE DIORAMA OCCLUSION ───────────────────────────────────
- * D68/D69 на трансформированной стене: грани стен уже мировые (из
+ * Перекрытия и аура на трансформированной стене: грани стен уже мировые (из
  * `dioramaObjects`), поэтому тактический cutaway/ghost, focused-аура и
  * cinematic-режим считаются по тем же видимым граням без отдельной ветки.
  * Заодно — разводка подписей с матрицами (выноска от мирового якоря).
@@ -63,7 +63,7 @@ describe('диорама: D68/D69 с трансформированной сте
       /data-wall-id="sp_wall:s0" data-cutaway="true"[^>]*opacity="0\.3"/,
     );
     expect((markup.match(/data-cutaway="true"/gu) ?? []).length).toBe(2);
-    // D68: призрак — отдельный элемент без второго data-token-id.
+    // Призрак — отдельный элемент без второго data-token-id.
     expect(
       (markup.match(/data-testid="diorama-token-ghost"/gu) ?? []).length,
     ).toBe(1);

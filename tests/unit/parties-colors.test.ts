@@ -7,7 +7,7 @@ import { removeDir, useTempDataDir } from '@tests/support';
 import { setupParty } from '@tests/support/party-http';
 
 /**
- * D45: цвет личности считается только из логина — профиль, участники, ТВ и
+ * Цвет личности считается только из логина — профиль, участники, ТВ и
  * PC-токен должны получать один и тот же hex. Наружу уходит цвет, не uid/логин.
  */
 

@@ -27,7 +27,7 @@ import {
  * Редактор сцен (вкладка `?tab=scenes` стола мастера): список, канвас,
  * инспектор и блок дисплейной ссылки. Аккаунт `visual-display` свой, поэтому
  * снимок не зависит от воркерских столов; на телефоне редактор только
- * читает (D7).
+ * читает.
  */
 test.describe('редактор сцен', () => {
   test(
@@ -115,7 +115,7 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
-      // На десктопе статус-бар по-прежнему подсказывает Ctrl+S.
+      // На десктопе статус-бар подсказывает Ctrl+S.
       await expect(page.getByTestId('scene-status-bar')).toContainText(
         'Ctrl+S',
       );
@@ -141,8 +141,8 @@ test.describe('редактор сцен', () => {
       await expect(page.getByText('125%')).toBeVisible();
       await page.getByRole('button', { name: 'Fit to view' }).click();
       await expect(page.getByText('100%')).toBeVisible();
-      // Настройки сцены живут на вкладке «Сцена»; «Экран стола» теперь на
-      // странице стола под вкладками (D92), в полноэкранный редактор не
+      // Настройки сцены живут на вкладке «Сцена»; «Экран стола» — на
+      // странице стола под вкладками, в полноэкранный редактор не
       // попадает и здесь не дублируется.
       const overlay = page.getByTestId('scene-editor-overlay');
       await overlay.getByRole('tab', { name: 'Scene' }).click();
@@ -286,7 +286,7 @@ test.describe('редактор сцен', () => {
         page.getByTestId('scene-gallery-open').first(),
       ).toBeFocused();
 
-      // Без выделения и активного инструмента Esc по-прежнему закрывает сцену:
+      // Без выделения и активного инструмента Esc закрывает сцену:
       // открываем редактор карандашом, а не просмотр карточки.
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
@@ -395,7 +395,7 @@ test.describe('редактор сцен', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await openSceneEditorTab(page, context, display!.id);
-      // D12: пара Undo/Redo осталась только в тулбаре.
+      // Пара Undo/Redo — только в тулбаре.
       await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(1);
       await expect(page.getByRole('button', { name: 'Redo' })).toHaveCount(1);
 

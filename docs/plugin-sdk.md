@@ -985,7 +985,7 @@ There are five separate axes; a bump on one does not move the others.
 
 | Axis | Where it lives | Current value | When it changes |
 | --- | --- | --- | --- |
-| App | `package.json#version` | `0.49.0` in the SDK 2.0 release | Owner's release rules in [development.md](development.md#versions-and-changelog) |
+| App | `package.json#version` | `0.57.1-rc.12` | Owner's release rules in [development.md](development.md#versions-and-changelog) |
 | Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs`; `plugin.json#pluginApi` declares a range | `2.0.0` / `^2.0.0` | Additive export → minor; deprecation warns ≥ 1 minor; removal/rename → major (D56) |
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | `3` | A breaking manifest schema change increments the integer |
 | Sheet format | `plugin.json#schemaVersion` + `schema-version.ts` | baseline `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox) | Only when the stored shape changes; `migrations: []` means the new version is the new baseline |
@@ -1026,8 +1026,8 @@ There are five separate axes; a bump on one does not move the others.
   deliberately; a failing `plugin-sdk-surface.test.ts` is a stop signal, never
   something to "fix" by weakening the assertion.
 - **The Plugin API is not the app version.** `PLUGIN_API_VERSION` is `2.0.0`
-  while the application is on `0.49.0`; a 2.1 SDK release may ship in any app
-  release. Plugin versions are a third, independent axis.
+  and moves independently of the app version; a 2.1 SDK release may ship in any
+  app release. Plugin versions are a third, independent axis.
 
 ### Migration from 1.x to 2.0
 

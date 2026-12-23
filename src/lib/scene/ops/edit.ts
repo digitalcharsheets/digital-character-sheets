@@ -41,7 +41,7 @@ import { labelStyle, type LabelStyleOptions } from './label-style';
  *
  * Примитив с активной `matrix` живёт в мире: габариты, move bounds и
  * попадание считает `world-geometry.ts`, сдвиг меняет `e`/`f` матрицы, а
- * локальная геометрия остаётся авторской. Без матрицы работает прежний
+ * локальная геометрия остаётся авторской. Без матрицы работает локальный
  * локальный путь — identity-сцены ведут себя как в v7.
  *
  * Правила совпадают с сервером: координаты с шагом 0.5 внутри сетки, токен
@@ -167,8 +167,8 @@ export function makeLabel(
 
 export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
   // Визуальный мировой AABB: матрица — через world-geometry, без неё —
-  // прежние локальные габариты (включая кривые и метку). Раньше эта функция
-  // повторяла `primitiveWorldBounds` телом; дубль убран (D94).
+  // локальные габариты (включая кривые и метку). Тот же расчёт, что
+  // `primitiveWorldBounds`: иначе габариты отрисовки и перемещения разошлись бы.
   return primitiveWorldBounds(primitive);
 }
 
@@ -520,7 +520,7 @@ export function addPrimitive(
   return { ...scene, primitives: [...scene.primitives, primitive] };
 }
 
-// Толщина обводки всех фигур (v11) вынесена в `ops/stroke-width.ts`, чтобы
+// Толщина обводки всех фигур (v11) живёт в `ops/stroke-width.ts`, чтобы
 // редакторский модуль не рос; публичный реэкспорт остаётся здесь.
 export { updatePolylineWidth } from './stroke-width';
 

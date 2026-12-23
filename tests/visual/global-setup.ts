@@ -56,7 +56,7 @@ const MAX_SEEDED_WORKERS = 8;
 
 /**
  * ─── LANDMARK: GAME FIXTURE DISCOVERY ───────────────────────────────────────
- * Игровые персонажи для сева больше не импортируются хостом напрямую: каждая
+ * Игровые персонажи для сева не импортируются хостом напрямую: каждая
  * игра держит фикстуру в `src/games/<id>/tests/fixtures/visual.ts`, а
  * global-setup находит файлы перебором каталогов. Удаление папки игры
  * убирает и фикстуру, и её спеки — хост при этом не падает, просто сеет
@@ -454,7 +454,7 @@ async function seedAccount(
         `Не удалось войти ${username}: HTTP ${auth.status} ${JSON.stringify(auth.body)}`,
       );
     }
-    // Сессия теперь cookie: сырые fetch не хранят cookie jar, таскаем вручную.
+    // Сессия — cookie, а сырые fetch не хранят cookie jar, поэтому таскаем вручную.
     const sessionCookie = (auth.headers.get('set-cookie') || '').split(';')[0];
     if (!sessionCookie) {
       throw new Error(`Не удалось получить сессионную cookie для ${username}`);
@@ -597,7 +597,7 @@ function findUidByUsername(dataDir: string, username: string): string | null {
 /**
  * Демо-аккаунты, заведённые в обход `/api/auth/register` (стартовый админ из
  * `.initial-admin.txt`), не имеют строки в журнале согласий, а вход без неё
- * теперь закрыт. Дописываем им согласие действующей редакции — как если бы
+ * закрыт. Дописываем им согласие действующей редакции — как если бы
  * они приняли её при первом входе.
  */
 function ensureFixtureConsents(dataDir: string): void {
@@ -679,7 +679,7 @@ async function signIn(
 
 /**
  * Открыть 10-минутное sudo-окно для служебного админа и вернуть cookie,
- * пригодную для PATCH в сиде. Админские мутации больше не принимают пароль
+ * пригодную для PATCH в сиде. Админские мутации не принимают пароль
  * из тела.
  */
 async function openSudoCookie(
@@ -1089,7 +1089,7 @@ function seedShareFixtures(
     const dndId = worker.characters.dnd;
     const dhId = worker.characters.dh;
     // Вторая редакция DH: сегмент-сосед по семейству, без литерала id игры
-    // в хосте, чтобы сценарий оставался общим (D24).
+    // в хосте, чтобы сценарий оставался общим.
     const dh2Segment = Object.keys(worker.characters).find(
       (segment) => segment.startsWith('dh') && segment !== 'dh',
     );
@@ -1558,7 +1558,7 @@ function seedPartyFixtures(
     if (!HOST_PARTY_PROJECTS.has(projectName)) return;
 
     // Редакции и листы берём из обнаруженных фикстур, а не из имён игр:
-    // host-сетап не должен знать конкретную редакцию (D24).
+    // host-сетап не должен знать конкретную редакцию.
     const published = fixtures.filter(
       (fixture) => fixture.defaultStatus !== 'test',
     );
