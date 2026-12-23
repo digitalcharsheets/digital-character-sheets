@@ -9,6 +9,14 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.32.0] - 2026-12-24
+
+### Changed
+
+- The inventory item schema now lives in this plugin instead of
+  `src/games/shared`; validation behavior is unchanged. No sheet data, API,
+  schema, export or visual behavior changes.
+
 ## [1.31.0] - 2026-12-23
 
 ### Changed
@@ -20,6 +28,14 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   change.
 - "Information" on tablets: field values no longer break mid-word, and the
   card uses two columns on a narrow layout and three on a wide one.
+
+### Fixed
+
+- Progression, spells and combat send only the fields that actually changed: a
+  spell edit no longer carries stale `spellSlots`, an XP/multiclass edit no
+  longer carries stale `level`/`multiclasses`, and an HP edit no longer carries
+  stale AC/attacks/resources. This also keeps a live `409` retry from
+  overwriting untouched fields changed elsewhere.
 
 ## [1.30.0] - 2026-12-22
 
@@ -62,6 +78,11 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 - Mobile edit mode no longer clips the sheet name in Character Info, the
   "Add" row in narrative/inventory/attunement sections, or the action buttons;
   the mobile header regression is covered in the sheet spec.
+- Icon-only buttons (dice steps, resources, spell slots, notes, deletes,
+  checkboxes) have accessible names, as do edit-mode fields and selects; the
+  sheet's axe budget for unnamed buttons dropped from 52 to 0.
+- The combat HP Tracking block follows the owner's "Hide Notes" toggle and is
+  omitted when notes are hidden.
 - Visual baselines for the shell, RU tables, phone and tablet frames were
   re-shot; the admin-created shell no longer duplicates a table heading.
 
@@ -115,6 +136,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 ### Changed
 
 - Plugin SDK 2.0: one edit mode and autosaving sections replace the nine per-block Edit/Save buttons; the five sheet areas are saved through one aggregate `useSectionSave` callback, and the companion uses the same draft contract.
+- View-mode controls follow the UI kit: full-width Add rows use the `dense` variant (44 px on phones, 32 px above) and icon-only Add buttons use `icon-sm`/`icon-md`; ad-hoc `h-7`/`h-8` overrides are gone from attunement, combat, inventory, narrative, progression, spells and stats. No data or schema changes.
 - Sheet baseline is schema 4 (`migrations: []`): migrations 1→2 and 2→3, legacy-import and the `gameSystem` / `edition` fields are removed; old sheets are converted by `data:upgrade`; export is 5.0 without legacy fields.
 
 ### Fixed

@@ -9,6 +9,48 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [1.44.0] - 2026-12-24
+
+### Changed
+
+- The carry summary, weight parser, skill-name splitter, point clamps and
+  inventory item schema now live in this plugin instead of `src/games/shared`.
+  No sheet data, API, schema, export or visual behaviour changes.
+- The `SB`/`TB` abbreviations in the carry popover come from this plugin's
+  dictionary (`carrySb`/`carryTb`) instead of a hardcoded constant; both locales
+  keep the book abbreviations.
+
+## [1.43.0] - 2026-12-23
+
+### Changed
+
+- **«How it works» speaks for its own edition (D100).** The popover now names
+  only this edition's rounding rule; DH2 is not mentioned. The weight
+  composition moved into the popover and the bottom hint is gone.
+  «Modifiers» is described as a manual note that does not affect calculations.
+  `carryHint` is removed; `carryHowWeight` and `carryNotesHint` are added.
+  No data, schema or API changes.
+
+## [1.42.0] - 2026-12-23
+
+### Added
+
+- **Carry zone load bar and breakdown (D99).** The «Load» block has a
+  segmented bar for armour, equipped weapons and inventory relative to Carry,
+  with a legend, Free/Overload line, marker and hatch. Armour, weapons and
+  inventory weights come from `carriedWeightBreakdown` in `carry.ts`.
+  `ⓘ How it works` explains the SB/TB table, the formula, overload and this
+  edition's rounding rule. The hint now states the real weight composition.
+  No data, schema or API changes.
+
+## [1.41.0] - 2026-12-23
+
+### Fixed
+
+- **Weapon add buttons under their section headings (D98).** The Add melee and
+  Add ranged weapon buttons now render beneath the Melee Weapons / Ranged
+  Weapons headings instead of above them. No data, schema or API changes.
+
 ## [1.40.0] - 2026-12-23
 
 ### Changed
@@ -52,11 +94,21 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 ## [1.38.1] - 2026-12-20
 
+### Added
+
+- A second skill row with the same name is rejected on save (`400
+  invalid_invariant`); legacy sheets that already contain duplicates still open
+  and accept unrelated edits. This uses the host `validate` hook (Plugin SDK
+  1.5).
+
 ### Changed
 
 - Creation and catalog hints no longer cite the rulebook table number:
   `dh1.sanctioningHint` just says to roll 1d100 and mark the effect. No
   mechanics, data or schemas changed.
+- Page and table citations were removed from the remaining hints, effects and
+  comments in the create, requisition and info files (LEGAL-4); the plugin
+  README carries the local trademark disclaimer.
 
 ### Fixed
 
@@ -65,6 +117,12 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   from saved sheets, so a Russian sheet shows «Флак» instead of the raw `Flak`.
   The normalization lives in `armor-types.ts` and is shared with the equipment
   section, which keeps the select in sync with the stored value.
+- The sheet's section triggers keep a visible `focus-visible` ring.
+- Icon-only buttons and form fields across the sheet have accessible names;
+  `PhoneSectionToggle` is a real button on phones.
+- In guest shares and party read-only views, the Backstory button, the XP log
+  button and the Skills/Equipment collapse toggles stay usable while editing
+  controls remain blocked.
 
 ## [1.38.0] - 2026-12-20
 
@@ -100,6 +158,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 ### Changed
 
 - The sheet uses Plugin SDK 2.0: one edit mode and autosaving section drafts (`useSectionDraft` / `useSectionSave`) replace the per-section Edit/Save buttons; characteristics, skills and talents, equipment, progression, house rules and the built-in cards follow the host contract. Sheet rules and markup outside the edit controls are unchanged.
+- View-mode controls follow the UI kit: custom-resource Add buttons use the `sm` and `icon-md`/`icon-sm` variants instead of ad-hoc heights, the inputs drop their fixed `h-8` overrides, and the new critical-condition fields are 40 px with 16 px text on phones. No data or schema changes.
 - Sheet baseline is schema 11 (`migrations: []`): the v6/v7/v10 migration chain, the legacy-import converter and the `gameSystem` / `edition` alias fields are gone; old sheets are converted by the host's `data:upgrade`. DH1 rank paths are stored only in `rankChoices` (`advancedPath` / `alternatePath` removed); export is format 5.0 and writes no legacy fields.
 
 ### Removed
@@ -117,6 +176,8 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 ### Changed
 
 - The visit card declares health for the public screen: `partySummary.healthVitalId` marks the vital the TV draws the HP bar and token ring from (`wounds`), so `showHp` works for the edition instead of the host looking for a hard-coded `hp` id (Plugin SDK 1.9).
+- Party visit cards show «Усталость» (fatigue current) instead of Insanity as the third vital, after wounds and fate; critical wounds remain, and the duplicate fatigue condition badge is gone.
+- The visit card subtitle is built from translatable facts (`partySummary.subtitleParts`): the home world and rank use the edition dictionary, and an unknown value is shown as stored. Critical wounds show up to four entries plus a “+N” overflow badge whose `title` lists every hidden name.
 
 ## [1.33.0] - 2026-12-08
 

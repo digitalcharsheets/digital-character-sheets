@@ -28,85 +28,47 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
-## [0.57.1-rc.12] - 2026-12-23
+## [0.58.0] - 2026-12-24
 
-Follow-up to rc.11: the DH1/DH2 carry zone now explains its own texts and no
-longer mentions the other edition. No API, storage, schema, export or host-i18n
-changes.
+**Stable release.** Consolidates the `0.57.1-rc.1`–`rc.12` line and the
+plugin-ownership and documentation cleanup described here; detailed per-change
+notes are in the sections below. Release assets: **8** — the seven base files
+plus the Windows per-user installer (`dcs-0.58.0-win-x64-setup.exe`).
+
+Game plugin changes: see the [Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md),
+[Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md) and
+[Dungeons & Dragons 5th Edition](src/games/dnd5e/CHANGELOG.md) changelogs.
 
 ### Changed
 
-- **Own edition in «How it works» (D100).** DH1 now says only that Lift/Push
-  are rounded up to whole kilograms; DH2 now says only that they are exactly
-  ×2 and ×4 of Carry. The shared overload/cap line stays; a sheet no longer
-  mentions the other edition.
-- **Weight composition moved into «How it works».** The bottom hint («Вес:
-  инвентарь + броня + экипированное оружие. Пустое «Вес, кг» = 0») is removed
-  from under the block; the full sentence — inventory rows (weight × quantity,
-  «lost» excluded) + all filled armour slots + equipped weapons, empty weight =
-  0 — is now the first paragraph of the popover. One place explains the
-  calculation, without a cryptic duplicate.
-- **«Modifiers» explained.** The field remains (it stores `carry.notes`, shown
-  in history and exported) and now carries the line «Ручная заметка; на расчёт
-  не влияет» / “Manual note; does not affect calculations.” No calculation
-  reads it; situational modifiers are accounted for by hand.
+- **Plugin-owned helpers stay in plugins.** The shared kernel no longer contains
+  game-only carry, weight, skill-name, point-clamp or inventory-item helpers;
+  each edition owns its copies, and the host visual/unit tests, baselines and
+  carry CSS moved with them. Host tests now enforce the no-D-comment rule and
+  the two-family shared-kernel rule. No API, storage, schema or export changes.
+- **Docs and comments describe the current state.** Per-release verification
+  journals were removed from `docs/`, code comments no longer carry D-numbers
+  or change-history narration, and ADR 0013's title and status now match the
+  current data baseline.
+- **Game-only changes point to the game changelogs.** Post-0.7.0 game-specific
+  change bullets and plugin version lists no longer appear in the root file;
+  the sections point to the DH1, DH2, D&D 5e and sandbox changelogs where
+  applicable.
 
-### Notes
+## [0.57.1-rc.12] - 2026-12-23
 
-- DH dictionaries: DH1 987, DH2 840 (`carryHint` removed; `carryHowWeight` and
-  `carryNotesHint` added; `carryHowEditions` → `carryHowRounding`); host
-  dictionaries stay at 2 204 keys.
-- Visual: the 6 `dh-carry` baselines and the 7 DH inventory frames are re-shot.
+This release changed only game plugins. See the [Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md)
+and [Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md) changelogs.
 
 ## [0.57.1-rc.11] - 2026-12-23
 
-Follow-up to rc.10: the DH1/DH2 «Груз» zone gets a load bar with a weight
-breakdown and a «How it works» popover, built on top of the current zone.
-No API, storage, schema, export or host-i18n changes.
-
-### Added
-
-- **Load bar, breakdown and «How it works» (D99).** The carry zone now shows
-  one segmented bar above the existing four cards: armour, equipped weapons
-  and inventory in proportion to Carry, with one legend line (`Armour N kg`,
-  `Weapons N kg`, `Inventory N kg`, `Free N kg`). On overload the scale
-  stretches to the total weight, a marker stands on Carry and the excess is
-  hatched; the `Encumbered` badge is unchanged. An `ⓘ How it works` popover
-  explains that Carry / Lift / Push come from the SB+TB table (bonus = tens
-  digit of Strength / Toughness, with the sheet's live values and formula),
-  overload, and the DH1/DH2 rounding difference. The hint under the block now
-  states the real weight composition: inventory + armour + equipped weapons;
-  an empty «Weight, kg» field counts as 0.
-
-### Changed
-
-- **DH carry modules.** `carriedWeightBreakdown` in both editions returns
-  armour / equipped weapons / inventory / total; `totalCarriedWeight`,
-  exports and the stored schema are unchanged.
-- **DH dictionaries.** 15 new carry keys and a corrected `carryHint` in both
-  editions (EN/RU parity; host dictionaries stay at 2 204 keys).
-- **Visual baselines.** New `dh-carry.spec.ts` baselines for DH1/DH2 (normal,
-  popover, overload, 12/5/21 and 14/9/29 kg); DH equipment frames re-shot.
+This release changed only game plugins. See the [Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md)
+and [Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md) changelogs.
 
 ## [0.57.1-rc.10] - 2026-12-23
 
-Follow-up to rc.9: DH1/DH2 weapon add buttons moved under their own section
-headings. Visual-only fix; no API, storage, export, i18n or plugin changes.
-
-### Fixed
-
-- **Weapon add buttons inside their sections (D98).** In Dark Heresy 1e and 2e
-  the «Add melee weapon» and «Add ranged weapon» buttons rendered before the
-  `Melee Weapons` / `Ranged Weapons` headings, so they visually belonged to the
-  previous block and looked detached from the section they add to. Both buttons
-  in both games now render under their heading, above the weapon cards; the
-  equipped/unequipped groups, reordering and drop zones are unchanged, and
-  read-only mode still shows no add button.
-
-### Notes
-
-- No new i18n keys (2 204). Visual baselines for the DH equipment frames are
-  re-shot; unit counts stay at 895 files / 7 762 tests.
+This release changed only game plugins. See the [Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md)
+and [Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md) changelogs.
 
 ## [0.57.1-rc.9] - 2026-12-23
 
@@ -219,8 +181,9 @@ export or plugin changes.
 
 Follow-up to rc.4: applying old unsaved edits over a sheet that changed
 elsewhere no longer reverts newer changes (such as spell-slot levels or
-character levels), and the D&D sheet sends only the fields that actually
-changed. No API, storage, sheet schema, export or plugin changes.
+character levels). No API, storage, sheet schema or export changes.
+
+Game plugin changes: see the [`dnd5e`](src/games/dnd5e/CHANGELOG.md) changelog.
 
 ### Fixed
 
@@ -233,12 +196,6 @@ changed. No API, storage, sheet schema, export or plugin changes.
   resets newer spell-slot levels, and an old progression edit no longer rolls
   back newer levels/multiclasses. Entries from the previous format (without
   `base`) are dropped instead of being applied blindly.
-- **D&D sheet: minimal section patches (D93).** The progression, spells and
-  combat sections now send only changed fields — a spell edit no longer
-  carries stale `spellSlots`, an XP/multiclass edit no longer carries stale
-  `level`/`multiclasses`, an HP edit no longer carries stale AC/attacks/
-  resources. This also keeps a live `409` retry from overwriting untouched
-  fields changed elsewhere.
 
 ### Notes
 
@@ -278,8 +235,7 @@ scene or party schema, i18n or plugin changes.
 ### Notes
 
 - No upgrade action and no new i18n keys (contract stays **2 202** keys);
-  plugins are unchanged (`dh1` 1.40.0, `dh2` 1.38.0, `dnd5e` 1.31.0,
-  `sandbox` 1.18.0).
+  plugins are unchanged.
 - Visual: new `table-gm-display-link-journal-en.png` and
   `table-player-display-link-overview-en.png` baselines; table tabs, location
   overview and archived-table frames re-shot because the block is now visible
@@ -329,12 +285,14 @@ or party schema, Plugin SDK or plugin changes.
 ## [0.57.1-rc.2] - 2026-12-23
 
 Owner review batch for 0.57.1-rc.1 (17 remarks: tablet layout, GM-RUN, table
-scenes, screen/TV, locations for players, viewer, i18n, GM notes). Game-sheet
-changes are in the plugin changelogs: `dh1` **1.40.0**, `dh2` **1.38.0**,
-`dnd5e` **1.31.0**, `sandbox` **1.18.0** (unchanged). Storage: party **v5**
-and portable **5.10** (offline `data:upgrade` 4→5 adds
+scenes, screen/TV, locations for players, viewer, i18n, GM notes). Storage:
+party **v5** and portable **5.10** (offline `data:upgrade` 4→5 adds
 `visibleToPlayers: false`); HTTP contract **1.17.0**. Scene schema stays v11,
 Plugin SDK and dependencies are unchanged.
+
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md) and
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) changelogs.
 
 ### Added
 
@@ -381,9 +339,6 @@ Plugin SDK and dependencies are unchanged.
 - **Tablet table page (RC-1).** On 768–834 px the Scenes tab no longer
   overflows horizontally; the header, eyebrow and meta stay readable and the
   four action buttons wrap under the title. ≥1280 px is unchanged.
-- **Game sheets: words and columns (RC-2).** “Information” values on tablets
-  no longer break mid-word; the card uses two columns on a narrow layout and
-  three on a wide one (DH1/DH2; D&D per Q8).
 - **Core i18n holds no game keys (RC-3).** Inspiration, proficiency and stat
   abbreviations, HP max/current, wounds/fate, creation review, sample badge
   and armor types moved to the plugins (`dnd.*`, `dh1.*`, `dh2.*`); shared
@@ -424,8 +379,10 @@ Plugin SDK and dependencies are unchanged.
 
 Visual-audit fix batch for 0.57.0 (`2026-12-21-01`): 49 UI findings and two
 baseline defects, plus the two owner-requested additions (O-1, O-2).
-Game-sheet changes are in the plugin changelogs: `dh1` **1.39.0**, `dh2`
-**1.37.0**, `dnd5e` **1.30.0**, `sandbox` **1.18.0**. No API, storage, schema,
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs. No API, storage, schema,
 export-format, Plugin API or dependency changes.
 
 ### Added
@@ -464,10 +421,10 @@ export-format, Plugin API or dependency changes.
 - **GM-RUN and sheet headers (UI-31, UI-45, UI-52).** GM-RUN keeps one TV
   status chip in the header (the duplicated live/not-live block is gone) and
   moves "Show live" to the initiative panel. When a game renders its own header
-  actions (D&D Inspiration, Sandbox boost), the phone header hides the sheet
-  name and subtitle so the logo and actions fit; DH and guest share keep the
-  name. On `md–lg` D&D shortens Inspiration to "Insp."/«Вдохн.» and lets the
-  subtitle wrap to two lines; the full label returns from `xl`.
+  actions, the phone header hides the sheet name and subtitle so the logo and
+  actions fit; guest shares keep the name. On `md–lg` a game's action label may
+  shorten and the subtitle may wrap to two lines; the full label returns from
+  `xl`.
 - **Admin and auth on phones (UI-16–UI-19, UI-32).** Admin user actions are
   44×44 on phones, the sheets dialog renders cards below `md` instead of a
   five-column table, its header reserves room for the close button and its
@@ -501,12 +458,11 @@ export-format, Plugin API or dependency changes.
 
 ### Fixed
 
-- **Ageing visual baselines (TEST-9, TEST-10).** 315 baselines were re-shot
+- **Ageing visual baselines (TEST-9).** 315 baselines were re-shot
   and one added (`stats-editor-dh-vitals-ru.png`); 69 frames whose only
   difference was sub-pixel text antialiasing were left untouched. TEST-9:
   `tables-en/ru`, `admin-block-en`, `admin-game-settings-en` and mobile
-  `admin-block-en` now match the UI; TEST-10: DH1 weapons/items and DH2
-  talents frames no longer duplicate their neighbours.
+  `admin-block-en` now match the UI.
 - **Admin create-user screenshot.** The recovery phrase and password are
   generated by Web Crypto on every run; masking them (as the avatar) removes
   the per-run flake while the textarea/content assertions stay above.
@@ -519,8 +475,7 @@ export-format, Plugin API or dependency changes.
   2 095 lines (budget 118 / 2 259); build ok; smoke 100/100.
 - Full `test:visual` — **796 passed / 4 skipped / 0 failed** (8.8m), 515
   baselines (314 host + 201 plugin); `@fast` stays the PR gate in CI.
-- Plugins: `plugins:check` confirms the registry and dictionaries are in sync
-  at `dh1@1.39.0`, `dh2@1.37.0`, `dnd5e@1.30.0`, `sandbox@1.18.0`.
+- Plugins: `plugins:check` confirms the registry and dictionaries are in sync.
 
 ## [0.57.0] - 2026-12-21
 
@@ -562,8 +517,8 @@ sections below. Release assets: **8** — the seven base files (node
   rotation runbooks, security hardening and load/soak runs (SEC3), perf gates,
   nightly load and trend (PERF3).
 - **Sheet UI and accessibility.** Dashboard summary (`?view=summary` /
-  `CardSummary`), lazy history, per-user admin count cache, axe gate for
-  DH1/DH2/D&D in view and edit mode (40 tests), phone card layout 641–767,
+  `CardSummary`), lazy history, per-user admin count cache, axe gate for sheet
+  view and edit mode (40 tests), phone card layout 641–767,
   `!important` removed from app/game CSS (79 → 0), share read-only rule and
   note-leak fix, I18N-6 dictionary reload, and the 0.56 scene-engine line
   (parametric curves, CSG, affine transforms, surface textures, TV viewer,
@@ -732,6 +687,11 @@ sections below. Release assets: **8** — the seven base files (node
 
 ## [0.57.0-rc.4] - 2026-12-20
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs.
+
 ### Added
 
 - **Dashboard summary and lazy history (PERF-8).** The dashboard now loads
@@ -745,11 +705,10 @@ sections below. Release assets: **8** — the seven base files (node
   `/api/admin/users` caches per-user sheet counts for 30 s with invalidation
   on sheet writes and admin delete/restore (200 users: first GET reads
   `characters/` once per profile, repeated GET — none).
-- **Axe gate for DH1/DH2 and edit mode.** All 12 sheet × mode × project
+- **Axe gate for sheets and edit mode.** All 12 sheet × mode × project
   combinations are checked (**40 axe tests**; 0 serious/critical). Unnamed
-  icon buttons and unlabeled fields in DH1/DH2 and D&D edit mode are labelled
-  using existing i18n keys; `PhoneSectionToggle` is a real button on phones;
-  DH fields/selects (armor, resources, XP, steps, notes, deletes) have names.
+  icon buttons and unlabeled fields found by the gate are labelled using
+  existing i18n keys.
 - **641–767 phone band.** The card layout switches at the same `< 768 px`
   threshold as `isPhoneView` (container query; was `max-width: 640px`).
   `mid-band.spec.ts` covers 641/767 with two new baselines
@@ -757,8 +716,7 @@ sections below. Release assets: **8** — the seven base files (node
   unchanged. Tailwind `sm:` utilities stay at 640, so "My Tables" still uses
   two columns in 641–767.
 - **Share read-only contract.** Reading controls now work in `/share` and
-  party read-only views: DH1/DH2 Backstory, XP log and Skills/Equipment
-  expand/collapse; sandbox notes tabs and Journal. The rule lives in
+  party read-only views. The rule lives in
   `src/lib/share-readonly.ts` (`data-readonly-block` > `data-readonly-allow` >
   combobox > tab > `aria-expanded`/`aria-haspopup`; default block); selects
   are blocked, locked fields are styled as read-only, and guest writes remain
@@ -772,14 +730,11 @@ sections below. Release assets: **8** — the seven base files (node
 - **RU render check and fonts (I18N-2).** `ru-render.spec.ts` checks the RU
   public pages for untranslated English phrases and verifies the cyrillic
   Inter/Manrope subsets; `docs/i18n.md` records the local-font decision
-  (PERF-10) and its residual CLS risk. Legacy armor `Flack` maps to canonical
-  `Flak` in both DH editions, so saved sheets render and select correctly in
-  RU and EN.
+  (PERF-10) and its residual CLS risk.
 - **Env table contract (DOC-9).** `docs/deployment.md` separates the 22-field
   runtime schema (`DCS_CONTENT_DIR`, `DCS_SERVER_DERIVE`,
   `DCS_QUIET_ADMIN_CREDS` added) from launch-wrapper variables, enforced by
-  `tests/unit/deploy-env-docs.test.ts`. Plugin versions: `dh1` **1.38.1**,
-  `dh2` **1.36.1** (text and armor-display fixes).
+  `tests/unit/deploy-env-docs.test.ts`.
 
 ### Changed
 
@@ -787,50 +742,42 @@ sections below. Release assets: **8** — the seven base files (node
   `hitPointsNotes` and `hpTracking` are stripped from the share payload,
   history and preview at any depth (including companions); quest notes stay
   available when `quests` is allowed. `hpTracking` is treated as inline sheet
-  notes, so it is also hidden by the owner's "Hide Notes" toggle; the D&D
-  combat HP Tracking block follows `hideNotes`.
+  notes, so it is also hidden by the owner's "Hide Notes" toggle.
 - **Share tests and UI tests:** `share.spec.ts` steps were factored into
   helpers (dedupe 114 clones / 2 095 lines); axe/visual specs refactored for
-  the DH and edit-mode matrix.
-- **DH hints/effects:** table numbers were removed from
-  `dh1.sanctioningHint`, `dh2.divinationHint` and divination effects (LEGAL-4);
-  remaining page-cites in DH create/requisition/info files were cleaned up.
+  the edit-mode matrix.
 
 ### Fixed
 
-- **Share buttons blocked:** Backstory, XP log, expand/collapse and sandbox
-  notes/journal were disabled by the read-only DOM guard; reading controls
-  now work and editing controls stay blocked.
+- **Share buttons blocked:** reading controls were disabled by the read-only
+  DOM guard and now work, while editing controls stay blocked.
 - **Share notes leak:** hidden sheet notes were still present in the RSC
   payload and history when `sheetNotes=false`; now removed (history/preview
   filter included).
-- **Armor display:** RU armor type showed raw `Flak`/`Flack`; both editions
-  now translate via plugin keys, with legacy alias support.
-- **Accessibility/CSS:** unnamed DH/D&D buttons and unlabeled edit fields;
-  phone card layout gap at 641–767; table references in player-facing text.
+- **Accessibility/CSS:** phone card layout gap at 641–767; table references
+  in player-facing text.
 
 ## [0.57.0-rc.3] - 2026-12-20
+
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs.
 
 ### Added
 
 - **Server-side game invariants.** All four game modules now expose a
-  `validate` hook: DH1 rejects a second skill row with the same name (matching
-  DH2), and the sandbox rejects empty item names, empty purchase labels and
-  duplicate ids in `items`/`purchases`/`conditions`. Legacy sheets with a
-  violation remain editable when another field changes. EXP/rank/bonus
-  derivations stay server-authoritative through `derive`; soft rules
-  (negative available EXP, open stat-upgrade steps, rank choices outside the
-  graph, elite requirements, custom resource overflow) stay permissive by
-  design. Adds tests for valid, invalid and legacy cases.
+  `validate` hook. Legacy sheets with a violation remain editable when another
+  field changes. EXP/rank/bonus derivations stay server-authoritative through
+  `derive`; soft rules stay permissive by design. Adds tests for valid,
+  invalid and legacy cases.
 - **Accessibility and CSS cleanup.** All `!important` declarations in the
   app and game sheet styles are gone (79 → 0): the cascade now relies on
   Tailwind v4 layers, the obsolete Radix scroll fix is removed, and arbitrary
   `text-[10/11px]` values moved to the existing `text-10px`/`text-11px` scale
-  tokens. DH section triggers get a visible `focus-visible` ring;
-  `aria-current` marks the active navigation item in the header, user/tools
-  menus, mobile rail and footer; D&D icon buttons (dice steps, resources,
-  spell slots, notes, deletes, checkboxes) have accessible names, and the
-  sheet axe budget for unnamed buttons drops from 52 to **0**.
+  tokens. `aria-current` marks the active navigation item in the header,
+  user/tools menus, mobile rail and footer; the sheet axe budget for unnamed
+  buttons drops to **0**.
 - **Uniform API errors and request log envelope.** The remaining raw
   `{error}` responses in characters/export moved to `jsonError` with machine
   `reason` codes (`not_found`, `invalid_invariant`, `write_failed`); the 2FA
@@ -878,8 +825,8 @@ sections below. Release assets: **8** — the seven base files (node
   directory mtime is now detected by the per-file signature.
 - **Excel export:** heavy SheetJS work is off the main thread; Scalar assets
   no longer defeat caching; Excel/Scalar budgets are enforced by `@perf`.
-- **A11y/CSS:** removed `!important` overrides, restored keyboard focus on DH
-  section triggers, labelled D&D icon buttons and active navigation items;
+- **A11y/CSS:** removed `!important` overrides, restored keyboard focus on
+  section triggers, labelled icon buttons and marked active navigation items;
   `SHEET_BUTTON_NAME_BUDGET` is now 0.
 - **API/i18n/legal:** raw error envelopes, manual placeholder replacements,
   stale page citations and obsolete Radix scroll CSS are removed.
@@ -2034,6 +1981,11 @@ scene-resize auto-fit, cropped boolean previews, draggable portals, viewer
 panning and Scenes-tab URL memory (D72), plus wall-aware knife modes, hand
 zoom presets and scene-viewer panning (D73).
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs.
+
 ### Added (D73)
 
 - **Knife modes for walls.** The knife second row now offers **Split** and
@@ -2217,8 +2169,7 @@ zoom presets and scene-viewer panning (D73).
   remains the dense all-roles case.
 - **Rich option hints.** `SelectItem` accepts an optional `hint` shown at the
   right edge of the option list and linked with `aria-describedby`; it is not
-  rendered in `SelectValue`, so the selected value stays short. The D&D 5e
-  multiclass picker uses it for ability prerequisites.
+  rendered in `SelectValue`, so the selected value stays short.
 
 ### Changed
 
@@ -2226,8 +2177,8 @@ zoom presets and scene-viewer panning (D73).
   render the grip only when the sheet is in edit mode (never in view or a
   guest share), and `ConditionsList` drops its view-mode drag list; the quest
   journal modal keeps reordering through a host-internal drag scope. This stops
-  accidental reordering when a phone is held in the left hand; DH1/DH2/sandbox
-  view baselines drop the handles.
+  accidental reordering when a phone is held in the left hand; view baselines
+  drop the handles.
 - **One surface style for flat and diorama.** `door` and `hazard` are dashed
   everywhere (including `polyline`), `wall` is solid unless the user set
   `dash`, and `decor` dashes use the `decor` colour. The TV legend now lists
@@ -2650,6 +2601,11 @@ archives. Public HTTPS deployments and the 0.49.0 data baseline are unchanged.
 
 ## [0.49.0] - 2026-12-14
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs.
+
 ### Added
 
 - **Plugin SDK 2.0: one edit mode and autosave for the whole sheet.** A sheet
@@ -2665,9 +2621,7 @@ archives. Public HTTPS deployments and the 0.49.0 data baseline are unchanged.
   is dropped on exit, and `SheetHandle.saveAll()` flushes the registry.
   `editMode`/`setEditMode` replace `showEditButtons`; `useSheetSave`,
   `EditSaveBar` and the `saving`/`autoRegister` options are gone. All four
-  shipped editions are on the new contract; details are in their changelogs:
-  [dh1](src/games/dh1/CHANGELOG.md), [dh2](src/games/dh2/CHANGELOG.md),
-  [dnd5e](src/games/dnd5e/CHANGELOG.md), [sandbox](src/games/sandbox/CHANGELOG.md).
+  shipped editions are on the new contract.
 
 - **Offline data upgrade `npm run data:upgrade` and a startup preflight.** The
   standalone script (`scripts/data-upgrade.mjs`, no project dependencies)
@@ -2758,12 +2712,11 @@ archives. Public HTTPS deployments and the 0.49.0 data baseline are unchanged.
   were updated for the new header/rail controls.
 
 - **New view-mode controls follow the UI kit.** Add buttons exposed in view
-  use the kit's variants instead of ad-hoc heights: `sm` (36 px) for DH1/DH2
-  and condition lists, `dense` (44 px on phones, 32 px above) for D&D
-  full-width rows, and `icon-sm` (28 px) / `icon-md` (32 px) for icon-only
-  Add buttons next to `h-7`/`h-8` fields. The new critical-condition fields
-  are 40 px with 16 px text on phones, and the leave dialog's discard action
-  is a destructive button; the affected baselines were re-captured.
+  use the kit's variants instead of ad-hoc heights: `sm` (36 px) for wide Add
+  buttons, `dense` (44 px on phones, 32 px above) for full-width rows, and
+  `icon-sm` (28 px) / `icon-md` (32 px) for icon-only Add buttons next to
+  fields. The leave dialog's discard action is a destructive button; the
+  affected baselines were re-captured.
 
 - **Documentation is current for the release.** `docs/plugin-sdk.md`,
   `docs/plugin-layout.md`, `docs/game-modules.md`, `docs/data-storage.md`,
@@ -2990,25 +2943,24 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 ## [0.45.0] - 2026-12-13
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md) and
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) changelogs.
+
 ### Added
 
-- **Visit cards on the table show a translated background and role.** The
-  `partySummary` contract gained `subtitleParts`: an array of translatable
-  facts (`labelKey?`, `valueKey?`, `value?`) that the host joins with ` · `.
-  Dark Heresy 2e now shows `Adeptus Mechanicus · Sage` instead of the raw
-  `Роль: sage` id, Dark Heresy 1e shows the home world and rank, and the public
-  display screen renders the same facts.
-- **Critical conditions no longer disappear behind the five-badge cap.**
-  Both Dark Heresy editions show up to four critical wounds plus a “+N”
-  overflow badge whose `title` lists every hidden name; the duplicate fatigue
-  badge is gone, since fatigue already has its own vital tile. The contract
-  gained an optional free-text `title` on a summary condition.
+- **Visit cards on the table show translated facts.** The `partySummary`
+  contract gained `subtitleParts`: an array of translatable facts (`labelKey?`,
+  `valueKey?`, `value?`) that the host joins with ` · `; the public display
+  screen renders the same facts.
+- **Summary conditions can carry a full-list title.** The contract gained an
+  optional free-text `title` on a summary condition, so an overflow badge can
+  list the hidden names it stands for.
 - **The table screen uses the health vital the plugin declares.**
   `partySummary` gained the optional `healthVitalId` (Plugin SDK 1.9,
-  additive): D&D 5e marks `hp`, both Dark Heresy editions mark `wounds`, and
-  the server tags this vital as `isHealth` in the public payload. The TV HP bar
-  and the token ring now follow the declared vital instead of a hard-coded
-  `hp` id, so `showHp` works for every edition.
+  additive), and the server tags this vital as `isHealth` in the public payload.
+  The TV HP bar and the token ring now follow the declared vital instead of a
+  hard-coded `hp` id, so `showHp` works for every edition.
 - **A player’s Scenes tab is a gallery, like the GM’s.** The visible-scenes
   endpoint now returns the folder, the active scene id and the counts of visible
   shapes and tokens; the tab renders the same `ScenesGallery` cards (with the
@@ -3055,11 +3007,6 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   **New scene** tile opens a dialog with a name and a folder
   (`scenes-gallery.tsx`, `scene-card.tsx`, `scene-create-dialog.tsx`,
   `scene-editor.tsx`; `scene-list.tsx` removed).
-- Game plugins: [DH1 1.34.0](src/games/dh1/CHANGELOG.md),
-  [DH2 1.32.0](src/games/dh2/CHANGELOG.md) and
-  [D&D 5e 1.25.0](src/games/dnd5e/CHANGELOG.md) declare the health vital for
-  the table screen (`healthVitalId`, Plugin SDK 1.9); each keeps its own
-  changelog and version.
 
 ### Fixed
 
@@ -3337,6 +3284,9 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 ## [0.42.0] - 2026-12-12
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md) and
+[`dh2`](src/games/dh2/CHANGELOG.md) changelogs.
+
 ### Added
 
 - **Scene folders, drag reorder and “last scene” memory.** The GM list can
@@ -3348,9 +3298,6 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 - **Initiative is grouped by token kind.** Rows are grouped under
   “Players / Enemies / NPCs” headings with fixed-height rows and a fixed value
   column, so the list stops jumping while values change.
-- **DH1/DH2 party cards show Fatigue instead of Insanity.** The third vital in
-  the character/TV card is “Усталость” (fatigue current); critical conditions
-  remain, the duplicate fatigue condition badge is gone.
 
 ### Changed
 
@@ -3921,6 +3868,8 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 ## [0.38.0] - 2026-12-09
 
+Game plugin changes: see the [`dnd5e`](src/games/dnd5e/CHANGELOG.md) changelog.
+
 ### Added
 
 - Server foundation for game tables (`parties`, plan P1): one
@@ -4002,11 +3951,11 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   the long-gone `form-validation`/`locale` host specs, added the missing
   host specs), `@fast` size, tablet coverage, and the schema versions in
   `game-modules.md`/`data-storage.md`.
-- Game plugin: [D&D 5e 1.24.0](src/games/dnd5e/CHANGELOG.md) adds sheet schema
-  v3 with a migration, server-side invariants, `derive` level and hit-dice
-  rules and RU Player's Handbook terms; it keeps its own changelog and version.
 
 ## [0.37.0] - 2026-12-08
+
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md) and
+[`dh2`](src/games/dh2/CHANGELOG.md) changelogs.
 
 ### Added
 
@@ -4036,10 +3985,6 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   sign-in instead of a second full-width button.
 - `ConditionsList` lets the owner reorder rows without entering the block's
   edit mode; guest shares keep the read-only list without drag handles.
-- Game plugins: [DH1 1.33.0](src/games/dh1/CHANGELOG.md) and
-  [DH2 1.31.0](src/games/dh2/CHANGELOG.md) ship the creation hints, the
-  experience-journal split and the psychic fixes; every plugin keeps its own
-  changelog and version.
 
 ### Fixed
 
@@ -4134,6 +4079,11 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 ## [0.34.0] - 2026-12-06
 
+Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
+[`dh2`](src/games/dh2/CHANGELOG.md),
+[`dnd5e`](src/games/dnd5e/CHANGELOG.md) and
+[`sandbox`](src/games/sandbox/CHANGELOG.md) changelogs.
+
 ### Added
 
 - Dependency licence gate: `npm run licenses:check` reads `package-lock.json`,
@@ -4156,7 +4106,7 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   `ChoiceTile` replaces the raw card buttons on the create page.
 - Game theme: a plugin may declare its own warm token set
   (`GameTheme.tokens.warm`); manifests without it keep the light set in the
-  warm theme. DH1, DH2, D&D 5e and Sandbox ship warm palettes.
+  warm theme.
 - Plugin template: a new plugin gets a local `kit/` entry (`index.ts`,
   `tokens.ts`); `docs/plugin-sdk.md` documents when to reuse it and why the
   gate does not require it.
@@ -4170,12 +4120,6 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   `SHA256SUMS` and its signature, unpack beside the current release, switch
   the symlink or `WorkingDirectory`, and keep data and config outside.
 - Dependencies updated: the npm minor/patch group and the GitHub Actions group.
-- Game plugins: [DH1 1.32.0](src/games/dh1/CHANGELOG.md),
-  [DH2 1.30.0](src/games/dh2/CHANGELOG.md),
-  [D&D 5e 1.23.0](src/games/dnd5e/CHANGELOG.md) and
-  [Sandbox 1.14.0](src/games/sandbox/CHANGELOG.md) build their collapsible
-  triggers from the local kit and add warm palettes; every plugin keeps its
-  own changelog and version.
 
 ### Fixed
 

@@ -11,12 +11,24 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 ## [1.18.0] - 2026-12-22
 
+### Added
+
+- Empty item names, empty purchase labels and duplicate ids in
+  `items`/`purchases`/`conditions` are rejected on save (`400
+  invalid_invariant`); legacy sheets with a violation remain editable when
+  another field changes. This uses the host `validate` hook (Plugin SDK 1.5).
+
 ### Changed
 
 - Section card headings of the reference sheet now use the display font
   (`font-headline`, DHForum), matching the sandbox README and pattern
   description; EN and RU frames and the section test were updated. No data,
   schema or SDK changes.
+
+### Fixed
+
+- In guest shares and party read-only views, the notes tabs and Journal stay
+  usable while editing controls remain blocked.
 
 
 ## [1.17.0] - 2026-12-17
@@ -43,6 +55,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 ### Changed
 
 - The reference plugin moved to Plugin SDK 2.0: `SectionCard` no longer draws Edit/Save pencils; sections autosave through `useSectionDraft`, and the kit exposes only the card and helpers. `README.md` and `PATTERNS.md` describe the 2.0 pattern.
+- The reference sheet's controls follow the UI-kit scale: item, derived and progression inputs drop ad-hoc heights, read-only values align to 40 px rows, row actions use the `icon` button, and the House Rules dialog uses the outline Close button. No data or schema changes.
 - Sheet baseline is schema 5 (`migrations: []`): migration v4 and legacy-import are removed; export is 5.0 without legacy fields.
 
 ### Added
