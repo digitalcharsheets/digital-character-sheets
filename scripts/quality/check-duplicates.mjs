@@ -29,8 +29,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
  * и замер снизился до 118 клонов / 2259 строк (из них 40 — старые файлы вне
  * scene); потолок опущен до фактического.
  */
-const MAX_DUPLICATED_LINES = 2259;
-const MAX_CLONES = 118;
+/*
+ * D94 (0.57.1-rc.6): новые тесты/хелперы стен и перекрытий вынесли общие
+ * куски в `tests/support/scene-svg-layer.ts`, `tests/visual/scene-object-order.ts`
+ * и `openDarkTv`, а `primitiveBounds`/`primitiveMoveBounds` в `ops/edit.ts`
+ * делегируют в `world-geometry`, поэтому замер снизился до 116 клонов /
+ * 2150 строк; потолок опущен до фактического.
+ */
+const MAX_DUPLICATED_LINES = 2150;
+const MAX_CLONES = 116;
 
 const ALLOWLIST = [
   { path: 'src/games/', reason: 'независимые редакции (D10)' },

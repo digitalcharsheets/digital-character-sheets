@@ -25,6 +25,15 @@
  * занимает у переднего».
  */
 
+import {
+  boundsOfPoints,
+  boundsOfRect,
+  boundsOverlap,
+  type OcclusionBounds,
+  type OcclusionPoint,
+  type OcclusionRect,
+} from './occlusion-geometry';
+import { orderDioramaObjects } from './occlusion-order';
 import { SCENE_PALETTE } from './palette';
 
 export type OcclusionMode = 'tactical' | 'cinematic';
@@ -72,26 +81,18 @@ export const DIORAMA_AURA = {
   ],
 } as const;
 
+export type {
+  OcclusionBounds,
+  OcclusionPoint,
+  OcclusionRect,
+} from './occlusion-geometry';
+export {
+  boundsOverlap,
+  boundsOfPoints,
+  boundsOfRect,
+} from './occlusion-geometry';
+
 export type OcclusionReason = 'wall' | 'token' | 'wall+token';
-
-export interface OcclusionPoint {
-  x: number;
-  y: number;
-}
-
-export interface OcclusionRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface OcclusionBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
 
 const EPSILON = 1e-9;
 
@@ -111,43 +112,6 @@ function signedArea(points: readonly OcclusionPoint[]): number {
 export function polygonArea(points: readonly OcclusionPoint[]): number {
   if (points.length < 3) return 0;
   return Math.abs(signedArea(points));
-}
-
-export function boundsOfPoints(
-  points: readonly OcclusionPoint[],
-): OcclusionBounds {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const point of points) {
-    minX = Math.min(minX, point.x);
-    minY = Math.min(minY, point.y);
-    maxX = Math.max(maxX, point.x);
-    maxY = Math.max(maxY, point.y);
-  }
-  return { minX, minY, maxX, maxY };
-}
-
-export function boundsOfRect(rect: OcclusionRect): OcclusionBounds {
-  return {
-    minX: rect.x,
-    minY: rect.y,
-    maxX: rect.x + rect.width,
-    maxY: rect.y + rect.height,
-  };
-}
-
-export function boundsOverlap(
-  first: OcclusionBounds,
-  second: OcclusionBounds,
-): boolean {
-  return (
-    first.minX < second.maxX &&
-    second.minX < first.maxX &&
-    first.minY < second.maxY &&
-    second.minY < first.maxY
-  );
 }
 
 export function rectToPolygon(rect: OcclusionRect): OcclusionPoint[] {
@@ -304,14 +268,40 @@ export interface DioramaOcclusionWall {
     kind: string;
     points: readonly OcclusionPoint[];
   }>;
+  /** Мировой центр/нормаль стены; у синтетических тестов может отсутствовать. */
+  occluder?: {
+    x: number;
+    y: number;
+    nx?: number;
+    ny?: number;
+    halfWidth?: number;
+  };
+}
+
+export interface DioramaOcclusionRing {
+  readonly cx: number;
+  readonly cy: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly strokeWidth: number;
 }
 
 export interface DioramaOcclusionToken {
   kind: 'token';
   id: string;
   depth: number;
-  token: { readonly id: string };
-  geometry: { readonly card: OcclusionRect };
+  token: {
+    readonly id: string;
+    readonly x?: number;
+    readonly y?: number;
+    readonly size?: number;
+  };
+  geometry: {
+    readonly card: OcclusionRect;
+    /** Кольца базы/HP: визуальный габарит токена для порядка со стенами. */
+    readonly base?: DioramaOcclusionRing;
+    readonly hp?: DioramaOcclusionRing;
+  };
 }
 
 export type DioramaOcclusionObject =
@@ -342,6 +332,8 @@ export interface DioramaTokenOcclusion {
 
 export interface DioramaOcclusionResult {
   readonly mode: OcclusionMode;
+  /** Итоговый painter order объектов (в cinematic — с учётом «перед/за стеной»). */
+  readonly order: readonly string[];
   readonly focusedTokenIds: readonly string[];
   readonly tokens: Readonly<Record<string, DioramaTokenOcclusion>>;
   readonly walls: Readonly<Record<string, DioramaWallOcclusion>>;
@@ -375,9 +367,12 @@ function coverageOfCardByWall(
  * объекты, которые рисуются ПОСЛЕ него (больший depth, при равенстве — id),
  * иначе стена позади токена считалась бы перекрытием. Стены срезаются
  * пообъектно: только те сегменты/кубы, что реально закрывают карточку.
+ * В cinematic порядок корректируется по мировому «перед/за стеной»
+ * (`orderDioramaObjects`), поэтому стена действительно перекрывает токен за
+ * ней, а не наоборот; tactical сохраняет прежний порядок и авто-срез/призраки.
  */
 export function computeDioramaOcclusion(
-  objects: readonly DioramaOcclusionObject[],
+  inputObjects: readonly DioramaOcclusionObject[],
   options: {
     focusTokenIds?: readonly string[] | null;
     hoveredTokenId?: string | null;
@@ -385,6 +380,10 @@ export function computeDioramaOcclusion(
   } = {},
 ): DioramaOcclusionResult {
   const mode = options.mode ?? DEFAULT_OCCLUSION_MODE;
+  // X-ray выключен (cinematic): стена — преграда, порядок «перед/за стеной»
+  // важнее приблизительной глубины длинных сегментов. Tactical — как раньше.
+  const objects =
+    mode === 'cinematic' ? orderDioramaObjects(inputObjects) : inputObjects;
 
   const tokenIndices: number[] = [];
   const tokenIds: string[] = [];
@@ -570,6 +569,7 @@ export function computeDioramaOcclusion(
 
   return {
     mode,
+    order: objects.map((object) => object.id),
     focusedTokenIds,
     tokens,
     walls,

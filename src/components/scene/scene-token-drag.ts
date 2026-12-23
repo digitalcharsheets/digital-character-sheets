@@ -70,7 +70,7 @@ export function tokenPress(
   scene: SceneRecord,
   selection: SceneSelection,
   token: SceneToken,
-  snapped: ScenePoint,
+  start: ScenePoint,
   pressSelection?: SceneSelection,
 ): { selection: SceneSelection; drag: TokenPressDrag } {
   const selectedTokenIds = tokenIdsOf(selection);
@@ -87,7 +87,7 @@ export function tokenPress(
         kind: 'move',
         preview: scene,
         selection: nextSelection,
-        start: snapped,
+        start,
       },
     };
   }
@@ -97,7 +97,7 @@ export function tokenPress(
       kind: 'token',
       preview: scene,
       tokenId: token.id,
-      start: snapped,
+      start,
       tokenX: token.x,
       tokenY: token.y,
     },
@@ -115,7 +115,7 @@ export function pressToken({
   scene,
   selection,
   token,
-  snapped,
+  start,
   pressSelection,
   toggle,
   onSelect,
@@ -127,7 +127,8 @@ export function pressToken({
   scene: SceneRecord;
   selection: SceneSelection;
   token: SceneToken;
-  snapped: ScenePoint;
+  /** Сырая точка нажатия: старт drag-а (0.25-сетка токенов). */
+  start: ScenePoint;
   /** Выделение, выбранное планом жеста (группа/одиночный/сохранённое). */
   pressSelection: SceneSelection;
   /** Shift-клик: только переключить выделение, drag не начинается. */
@@ -141,7 +142,7 @@ export function pressToken({
     onSelect(pressSelection);
     return;
   }
-  const press = tokenPress(scene, selection, token, snapped, pressSelection);
+  const press = tokenPress(scene, selection, token, start, pressSelection);
   onSelect(press.selection);
   if (event.pointerType !== 'mouse') {
     // Гасим совместимые mouse-события/выделение текста на тач-жесте; захват

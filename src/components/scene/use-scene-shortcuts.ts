@@ -2,7 +2,12 @@
 
 import { useEffect } from 'react';
 
-import { translateSelectionInGrid, type SceneRecord } from '@/lib/scene';
+import {
+  primitiveIdsOf,
+  tokenIdsOf,
+  translateSelectionInGrid,
+  type SceneRecord,
+} from '@/lib/scene';
 
 import type { SceneSelection, SceneTool } from './scene-editor-types';
 
@@ -148,7 +153,14 @@ export function useSceneShortcuts({
           event.key === 'ArrowDown')
       ) {
         event.preventDefault();
-        const step = event.shiftKey ? 2.5 : 0.5;
+        // Токены двигаются шагом 0.25 (сетка расстановки), смешанный набор с
+        // фигурами — 0.5 (шаг геометрии сцены). Shift — пять шагов.
+        const tokenOnly =
+          selection !== null &&
+          primitiveIdsOf(selection).length === 0 &&
+          tokenIdsOf(selection).length > 0;
+        const base = tokenOnly ? 0.25 : 0.5;
+        const step = event.shiftKey ? base * 5 : base;
         const dx =
           event.key === 'ArrowLeft'
             ? -step

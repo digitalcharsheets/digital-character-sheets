@@ -31,6 +31,7 @@ import {
 } from '@/components/scene/use-occlusion-mode';
 import { useTranslation } from '@/context/language-context';
 import {
+  clampMarqueePoint,
   clampScenePoint,
   moveToken,
   SCENE_PALETTE,
@@ -216,7 +217,9 @@ export function SceneRunCanvas({
     }
     const point = pointFromEvent(event);
     if (!point) return;
-    const target = clampScenePoint(point, scene.grid);
+    // Сырая цель: moveToken снапит токен на 0.25 и обойдёт стены; группа
+    // токенов — шаг 0.25, смешанный набор — 0.5 (внутри translateSelection).
+    const target = clampMarqueePoint(point, scene.grid);
     stack.noteMove(target);
     if (drag.kind === 'token') {
       // Тянем токен за точку захвата, а не за левый верхний угол: иначе

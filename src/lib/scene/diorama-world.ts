@@ -201,6 +201,17 @@ export interface DioramaWallDash {
   dashArray: string;
 }
 
+/** Мировые координаты и нормаль стены для порядка «перед/за токеном». */
+export interface DioramaWallOccluder {
+  x: number;
+  y: number;
+  /** Нормаль, обращённая к камере (+x/+y); у кубов/стыков не задана. */
+  nx?: number;
+  ny?: number;
+  /** Полуширина стены в клетках (для токенов, стоящих на стене). */
+  halfWidth: number;
+}
+
 export interface DioramaWallObject {
   kind: 'wall';
   id: string;
@@ -209,6 +220,8 @@ export interface DioramaWallObject {
   faces: DioramaWallFace[];
   /** Только у стены с `dash: true`; без `dash` поле отсутствует. */
   dash?: DioramaWallDash;
+  /** Мировой центр/нормаль стены — для корректного порядка с токенами. */
+  occluder: DioramaWallOccluder;
 }
 
 interface WallBox {
@@ -436,6 +449,33 @@ function wallContours(
       segmentPrefix: 's',
     },
   ];
+}
+
+/** Контуры стены в мировых клетках и её толщина — для обхода токенами. */
+export interface WallObstacleGeometry {
+  width: number;
+  contours: Array<{ points: ScenePoint[]; closed: boolean }>;
+}
+
+/**
+ * Геометрия стены для расстановки токенов: те же мировые контуры, что у
+ * диорамы (матрица, кривые, эллипсы, дырки), и толщина `wallWidthCells`.
+ * Число шагов эллипса ограничено: для зазора достаточно грубой аппроксимации,
+ * а точные призмы рисует `wallBoxes`.
+ */
+export function wallObstacleGeometry(
+  primitive: SceneShapePrimitive,
+  options: { ellipseMaxSteps?: number } = {},
+): WallObstacleGeometry {
+  return {
+    width: wallWidthCells(primitive),
+    contours: wallContours(primitive, {
+      ellipseMaxSteps: options.ellipseMaxSteps ?? 32,
+    }).map((contour) => ({
+      points: contour.points,
+      closed: contour.closed,
+    })),
+  };
 }
 
 /**
@@ -706,6 +746,32 @@ function wallDash(
  * перекрытия и аура считаются по тем же видимым граням без отдельной ветки.
  * У стены с `dash: true` объект несёт `dash` — кромки тех же видимых граней.
  */
+/**
+ * Мировой центр и нормаль стены: у сегмента — перпендикуляр к его оси,
+ * обращённый к камере (+x/+y); у кубов и стыков нормали нет, для них порядок
+ * с токеном решается по глубине. Токен, стоящий на полосе стены (в пределах
+ * её полуширины), считается «за стеной» — стена перекрывает его.
+ */
+function wallBoxOccluder(box: WallBox): DioramaWallOccluder {
+  const count = box.corners.length;
+  const x = box.corners.reduce((sum, corner) => sum + corner.x, 0) / count;
+  const y = box.corners.reduce((sum, corner) => sum + corner.y, 0) / count;
+  const halfWidth = box.width / 2;
+  const isSegment = !box.id.startsWith('cube:') && !box.id.startsWith('join:');
+  if (!isSegment || count < 2) return { x, y, halfWidth };
+  const dx = box.corners[1].x - box.corners[0].x;
+  const dy = box.corners[1].y - box.corners[0].y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) return { x, y, halfWidth };
+  let nx = -dy / length;
+  let ny = dx / length;
+  if (nx + ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  return { x, y, nx, ny, halfWidth };
+}
+
 export function dioramaWallObjects(
   scene: SceneRenderModel,
 ): DioramaWallObject[] {
@@ -718,6 +784,7 @@ export function dioramaWallObjects(
       depth: box.depth,
       opacity: box.opacity,
       faces,
+      occluder: wallBoxOccluder(box),
       ...(box.dash ? { dash: wallDash(box, faces) } : {}),
     });
   }

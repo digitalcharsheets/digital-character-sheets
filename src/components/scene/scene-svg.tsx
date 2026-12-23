@@ -563,6 +563,32 @@ function SceneSvgComponent({
   const shapePrimitives = scene.primitives.filter(
     (primitive) => primitive.kind !== 'label',
   );
+  // Рентген выключен (cinematic): стена — преграда и на плоской/скошенной
+  // карте тоже. Не-стены рисуются как обычно, стены — отдельным слоем поверх
+  // обычных токенов (focused остаётся выше, если он передан). При включённом
+  // рентгене порядок прежний: токены поверх стен.
+  const wallsOverTokens = occlusionMode === 'cinematic';
+  const isWallShape = (primitive: (typeof shapePrimitives)[number]) =>
+    primitive.role === 'wall';
+  const basePrimitives = wallsOverTokens
+    ? shapePrimitives.filter((primitive) => !isWallShape(primitive))
+    : shapePrimitives;
+  const overlayWalls = wallsOverTokens
+    ? shapePrimitives.filter(isWallShape)
+    : [];
+  const renderShape = (primitive: (typeof shapePrimitives)[number]) => (
+    <g
+      key={primitive.id}
+      data-primitive-id={primitive.id}
+      data-primitive-kind={primitive.kind}
+    >
+      <ShapePrimitive
+        primitive={primitive}
+        texture={scene.texture}
+        texturePrefix={texturePrefix}
+      />
+    </g>
+  );
   // Цель оверлея получает ориентированную рамку/ручки вместо прежней
   // `primitive-selection`; остальные выбранные (мультивыделение, read-only)
   // сохраняют пунктирный прямоугольник.
@@ -616,19 +642,7 @@ function SceneSvgComponent({
       <g transform={isSkew ? SKEW_MATRIX : undefined}>
         <rect width={width} height={height} fill={baseFill} />
         <rect width={width} height={height} fill={`url(#${gridId})`} />
-        {shapePrimitives.map((primitive) => (
-          <g
-            key={primitive.id}
-            data-primitive-id={primitive.id}
-            data-primitive-kind={primitive.kind}
-          >
-            <ShapePrimitive
-              primitive={primitive}
-              texture={scene.texture}
-              texturePrefix={texturePrefix}
-            />
-          </g>
-        ))}
+        {basePrimitives.map(renderShape)}
         {(selectedPrimitiveIds ?? []).map((selectedId) => {
           if (overlayIds.has(selectedId)) return null;
           const selected = scene.primitives.find(
@@ -680,6 +694,9 @@ function SceneSvgComponent({
             />
           ))}
         </g>
+        {overlayWalls.length > 0 ? (
+          <g data-layer="wall-overlay">{overlayWalls.map(renderShape)}</g>
+        ) : null}
         <g data-layer="focused">
           {focusedTokens.map((token) => (
             <TokenGlyph

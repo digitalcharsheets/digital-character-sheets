@@ -113,6 +113,11 @@ export function isHalfStep(value: number): boolean {
   return Number.isFinite(value) && Number.isInteger(value * 2);
 }
 
+/** Токены ставятся с шагом 0.25 клетки (сцена и стены — 0.5). */
+export function isQuarterStep(value: number): boolean {
+  return Number.isFinite(value) && Number.isInteger(value * 4);
+}
+
 /** Поле принимается, если оно на сетке, прочитано с диска или не менялось. */
 export function acceptsField(
   value: unknown,
@@ -137,6 +142,23 @@ export function coordinateInRange(
     value <= max &&
     acceptsField(value, field, ctx)
   );
+}
+
+/**
+ * Координата токена: шаг 0.25, но старые значения (0.5, legacy вне сетки)
+ * принимаются как есть — сохранённые сцены не ломаются. Для PATCH неизменённое
+ * legacy-значение проходит через тот же allowance, что и у фигур.
+ */
+export function tokenCoordinateInRange(
+  value: unknown,
+  max: number,
+  field: GeometryField,
+  ctx: GeometryContext,
+): value is number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  if (value < 0 || value > max) return false;
+  if (ctx.lenient || isQuarterStep(value)) return true;
+  return ctx.allowance?.[field].has(value) === true;
 }
 
 /** Число в диапазоне `min…max` без требования сетки (координаты эллипса). */

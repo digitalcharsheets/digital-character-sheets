@@ -198,8 +198,9 @@ export function moveCanvasDrag(
 
   if (drag.kind === 'token') {
     // Тянем токен за точку захвата, а не за левый верхний угол: иначе
-    // токен «прыгает» под курсор при первом же движении.
-    const target = clampScenePoint(point, scene.grid);
+    // токен «прыгает» под курсор при первом же движении. Цель — сырая
+    // точка: `moveToken` сам снапит её на 0.25 и обходит стены.
+    const target = clampMarqueePoint(point, scene.grid);
     stack.noteMove(target);
     setPreviewScene(
       moveToken(drag.preview, drag.tokenId, {
@@ -223,7 +224,9 @@ export function moveCanvasDrag(
   }
 
   if (drag.kind === 'move') {
-    const target = clampScenePoint(point, scene.grid);
+    // Сырая цель: сдвиг снапится внутри `translateSelectionInGrid`
+    // (0.25 для токенов, 0.5 для смешанного набора/фигур).
+    const target = clampMarqueePoint(point, scene.grid);
     stack.noteMove(target);
     setPreviewScene(
       translateSelectionInGrid(

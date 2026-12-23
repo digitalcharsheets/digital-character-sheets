@@ -303,7 +303,7 @@ export function GmRunTokenPanel({
                             0,
                             scene.grid.cols - selectedToken.size,
                           )}
-                          step={0.5}
+                          step={0.25}
                           value={selectedToken.x}
                           disabled={readOnly}
                           aria-label={t('scenes.runPositionX')}
@@ -336,7 +336,7 @@ export function GmRunTokenPanel({
                             0,
                             scene.grid.rows - selectedToken.size,
                           )}
-                          step={0.5}
+                          step={0.25}
                           value={selectedToken.y}
                           disabled={readOnly}
                           aria-label={t('scenes.runPositionY')}

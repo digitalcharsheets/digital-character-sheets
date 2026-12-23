@@ -596,8 +596,14 @@ function DioramaSvgComponent({
   for (const object of objects) {
     if (object.kind === 'token') tokenObjects.set(object.id, object);
   }
+  // В cinematic occlusion.order учитывает «перед/за стеной»: длинный сегмент
+  // стены больше не может нарисоваться под токеном, который стоит за ним.
+  const objectById = new Map(objects.map((object) => [object.id, object]));
+  const orderedObjects = occlusion.order
+    .map((id) => objectById.get(id))
+    .filter((object): object is DioramaObject => object !== undefined);
   const focusedSet = new Set(occlusion.focusedTokenIds);
-  const standingObjects = objects.filter(
+  const standingObjects = orderedObjects.filter(
     (object) => !(object.kind === 'token' && focusedSet.has(object.id)),
   );
   const ghostObjects = occlusion.ghostedTokenIds

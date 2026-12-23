@@ -305,13 +305,15 @@ export function useTokenStackGesture({
       const plan = planTokenPress(scene, point, selection, event, tolerance);
       if (!plan) return false;
       pendingClickRef.current = plan.clickSelection;
-      pressStartRef.current = snapped;
+      // Старт жеста — сырая точка: drag токена идёт по четверть-сетке (0.25),
+      // а не по полуклеточному снапу фигур.
+      pressStartRef.current = point;
       pressToken({
         event,
         scene,
         selection,
         token: plan.press,
-        snapped,
+        start: point,
         pressSelection: plan.pressSelection,
         toggle: plan.toggle,
         onSelect,

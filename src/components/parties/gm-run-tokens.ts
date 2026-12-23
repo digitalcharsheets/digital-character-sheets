@@ -3,8 +3,10 @@ import { avatarColor } from '@/lib/avatar';
 import type { TranslationKey } from '@/lib/i18n';
 import {
   clampScenePoint,
+  clampTokenLocation,
+  findNearestTokenPlacement,
   SCENE_PALETTE,
-  snapCell,
+  tokenPlacementAvailable,
   type SceneGrid,
   type ScenePoint,
   type ScenePortal,
@@ -41,32 +43,14 @@ export function clampTokenPosition(
   x: number,
   y: number,
 ): ScenePoint {
-  const maxX = Math.max(0, grid.cols - size);
-  const maxY = Math.max(0, grid.rows - size);
-  const snap = (value: number, max: number) =>
-    Math.min(max, Math.max(0, snapCell(Number.isFinite(value) ? value : 0)));
-  return { x: snap(x, maxX), y: snap(y, maxY) };
-}
-
-function overlaps(
-  scene: SceneRecord,
-  x: number,
-  y: number,
-  size: number,
-): boolean {
-  return scene.tokens.some(
-    (token) =>
-      x < token.x + token.size &&
-      x + size > token.x &&
-      y < token.y + token.size &&
-      y + size > token.y,
-  );
+  return clampTokenLocation(grid, size, x, y);
 }
 
 /**
- * Свободная клетка ближе всего к центру сцены: новый PC-токен не встаёт
- * поверх врагов и не прыгает в угол. Полный перебор детерминирован, поэтому
- * один и тот же сид даёт одну и ту же позицию.
+ * Свободная позиция ближе всего к центру сцены: новый PC-токен не встаёт
+ * поверх врагов, на стену и не прыгает в угол. Шаг — четверть клетки (0.25),
+ * полный перебор детерминирован, поэтому один и тот же сид даёт одну и ту же
+ * позицию.
  */
 export function findFreeTokenSpot(
   scene: SceneRecord,
@@ -78,17 +62,34 @@ export function findFreeTokenSpot(
   };
   let best: ScenePoint | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
-  for (let y = 0; y <= scene.grid.rows - size; y += 1) {
-    for (let x = 0; x <= scene.grid.cols - size; x += 1) {
-      if (overlaps(scene, x, y, size)) continue;
+  const maxX = scene.grid.cols - size;
+  const maxY = scene.grid.rows - size;
+  for (let y = 0; y <= maxY + 1e-6; y += 0.25) {
+    for (let x = 0; x <= maxX + 1e-6; x += 0.25) {
+      if (
+        !tokenPlacementAvailable(scene, size, x, y, { respectTokens: true })
+      ) {
+        continue;
+      }
       const distance = (x - center.x) ** 2 + (y - center.y) ** 2;
-      if (distance < bestDistance) {
+      if (
+        distance < bestDistance - 1e-9 ||
+        (Math.abs(distance - bestDistance) <= 1e-9 &&
+          best !== null &&
+          (y < best.y || (y === best.y && x < best.x)))
+      ) {
         best = { x, y };
         bestDistance = distance;
       }
     }
   }
-  return best ?? clampScenePoint(center, scene.grid);
+  // Если всё занято токенами/стенами — ближайшее место только по стенам
+  // (наложение на токены допустимо, на стену — нет).
+  return (
+    best ??
+    findNearestTokenPlacement(scene, size, center) ??
+    clampScenePoint(center, scene.grid)
+  );
 }
 
 /**

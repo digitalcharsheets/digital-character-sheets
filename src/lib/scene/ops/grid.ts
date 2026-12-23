@@ -6,8 +6,19 @@
 
 export const SCENE_SNAP = 0.5;
 
+/**
+ * Шаг расстановки токенов — 0.25 клетки: мельче сетки постройки сцены (0.5).
+ * Так токен 1×1 может встать вплотную к стене (толщина 0.24) без нахлёста:
+ * на полуклетке край токена попадает на полосу стены, а на четверти — нет.
+ */
+export const TOKEN_SNAP = 0.25;
+
 export function snapCell(value: number): number {
   return Math.round(value / SCENE_SNAP) * SCENE_SNAP;
+}
+
+export function snapTokenCell(value: number): number {
+  return Math.round(value / TOKEN_SNAP) * TOKEN_SNAP;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -24,14 +35,16 @@ export function snapShiftIntoRange(
   value: number,
   min: number,
   max: number,
+  step: number = SCENE_SNAP,
 ): number {
   if (min > max) return 0;
-  const lower = Math.ceil(min / SCENE_SNAP) * SCENE_SNAP;
-  const upper = Math.floor(max / SCENE_SNAP) * SCENE_SNAP;
-  // В диапазоне нет ни одной полуклетки (узкие legacy-габариты): сдвиг
+  const lower = Math.ceil(min / step) * step;
+  const upper = Math.floor(max / step) * step;
+  // В диапазоне нет ни одного шага (узкие legacy-габариты): сдвиг
   // невозможен, оставляем геометрию на месте, а не двигаем наугад.
   if (lower > upper) return 0;
-  return clamp(snapCell(value), lower, upper);
+  const snapped = Math.round(value / step) * step;
+  return clamp(snapped, lower, upper);
 }
 
 /**

@@ -11,7 +11,8 @@ import {
   primitiveMoveBounds,
   translatePrimitive,
 } from './edit';
-import { snapShiftIntoRange } from './grid';
+import { SCENE_SNAP, snapShiftIntoRange, TOKEN_SNAP } from './grid';
+import { findTokenSelectionShift } from './walls';
 
 /**
  * ─── LANDMARK: SCENE SELECTION ────────────────────────────────────────────
@@ -278,9 +279,11 @@ function allowedShift(
 }
 
 /**
- * Сдвинуть всё выделение на сетку одним шагом 0.5. Общий клэмп — пересечение
- * допустимых сдвигов всех участников (см. `allowedShift`): токен-группа и
- * смешанный набор двигаются целиком, без индивидуального поджатия у края.
+ * Сдвинуть всё выделение одним шагом: токены — 0.25, смешанный набор и
+ * фигуры — 0.5 (токены на полуклетке остаются на четверть-сетке). Общий
+ * клэмп — пересечение допустимых сдвигов всех участников (см. `allowedShift`),
+ * затем обход стен: группа/смешанный набор двигаются целиком, без деформации;
+ * при препятствии сдвиг скользит по оси или укорачивается вдоль направления.
  */
 export function translateSelectionInGrid(
   scene: SceneRecord,
@@ -293,21 +296,38 @@ export function translateSelectionInGrid(
   }
   const shift = allowedShift(scene, selection);
   if (!shift) return scene;
-  const limitedDx = snapShiftIntoRange(dx, shift.dx[0], shift.dx[1]);
-  const limitedDy = snapShiftIntoRange(dy, shift.dy[0], shift.dy[1]);
-  if (limitedDx === 0 && limitedDy === 0) return scene;
   const primitiveIds = new Set(primitiveIdsOf(selection));
   const tokenIds = new Set(tokenIdsOf(selection));
+  const step = primitiveIds.size > 0 ? SCENE_SNAP : TOKEN_SNAP;
+  const limitedDx = snapShiftIntoRange(dx, shift.dx[0], shift.dx[1], step);
+  const limitedDy = snapShiftIntoRange(dy, shift.dy[0], shift.dy[1], step);
+  if (limitedDx === 0 && limitedDy === 0) return scene;
+  const selectedTokens = scene.tokens
+    .filter((token) => tokenIds.has(token.id))
+    .map((token) => ({
+      id: token.id,
+      x: token.x,
+      y: token.y,
+      size: token.size,
+    }));
+  const { dx: appliedDx, dy: appliedDy } = findTokenSelectionShift(
+    scene,
+    selectedTokens,
+    limitedDx,
+    limitedDy,
+    step,
+  );
+  if (appliedDx === 0 && appliedDy === 0) return scene;
   return {
     ...scene,
     primitives: scene.primitives.map((primitive) =>
       primitiveIds.has(primitive.id)
-        ? translatePrimitive(primitive, limitedDx, limitedDy)
+        ? translatePrimitive(primitive, appliedDx, appliedDy)
         : primitive,
     ),
     tokens: scene.tokens.map((token) =>
       tokenIds.has(token.id)
-        ? { ...token, x: token.x + limitedDx, y: token.y + limitedDy }
+        ? { ...token, x: token.x + appliedDx, y: token.y + appliedDy }
         : token,
     ),
   };

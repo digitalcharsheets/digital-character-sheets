@@ -1,4 +1,4 @@
-import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
+import { newScenePrimitiveId } from '@/lib/storage/shared';
 
 import { countScenePoints, SCENE_LIMITS } from '../limits';
 import type {
@@ -11,11 +11,7 @@ import type {
   ScenePrimitiveRole,
   SceneRecord,
   SceneShapePrimitive,
-  SceneToken,
-  SceneTokenKind,
-  SceneTokenSize,
 } from '../model';
-import { flatTokenOrder } from '../occlusion';
 import {
   activeSceneMatrix,
   clampMatrixPrimitiveToGrid,
@@ -26,18 +22,13 @@ import {
   translateMatrixPrimitive,
 } from '../world-geometry';
 import {
-  curvePrimitiveBounds,
   curvePrimitiveContainsPoint,
-  curvePrimitiveMoveBounds,
   fitCurvePrimitiveToGrid,
   translateCurvePrimitive,
   type PlaneBounds,
 } from './curve-edit';
 import { SCENE_SNAP, snapCell, snapShiftIntoRange } from './grid';
-import {
-  pruneSingletonGroups,
-  pruneSingletonTokenGroups,
-} from './group-membership';
+import { pruneSingletonGroups } from './group-membership';
 import { polygonContainsPoint, polylineContainsPoint } from './hit-test';
 import { labelStyle, type LabelStyleOptions } from './label-style';
 
@@ -174,75 +165,11 @@ export function makeLabel(
   };
 }
 
-export interface MakeTokenOptions {
-  kind?: SceneTokenKind;
-  label: string;
-  size?: SceneTokenSize;
-  visible?: boolean;
-  showHp?: boolean;
-  memberId?: string;
-  characterId?: string;
-}
-
-export function makeToken(
-  grid: SceneGrid,
-  point: ScenePoint,
-  options: MakeTokenOptions,
-): SceneToken {
-  const size = options.size ?? 1;
-  const snapped = clampScenePoint(point, grid);
-  return {
-    id: newSceneTokenId(),
-    kind: options.kind ?? 'enemy',
-    ...(options.memberId === undefined ? {} : { memberId: options.memberId }),
-    ...(options.characterId === undefined
-      ? {}
-      : { characterId: options.characterId }),
-    label: options.label,
-    x: clamp(snapped.x, 0, grid.cols - size),
-    y: clamp(snapped.y, 0, grid.rows - size),
-    size,
-    visible: options.visible ?? true,
-    showHp: options.showHp ?? false,
-  };
-}
-
-function pointsBounds(points: ScenePoint[]): PlaneBounds {
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const minY = Math.min(...ys);
-  return {
-    x: minX,
-    y: minY,
-    w: Math.max(...xs) - minX,
-    h: Math.max(...ys) - minY,
-  };
-}
-
 export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
-  if (activeSceneMatrix(primitive)) return primitiveWorldBounds(primitive);
-  if (primitive.kind === 'label') return labelLocalBounds(primitive);
-  if (primitive.kind === 'rect') {
-    return {
-      x: primitive.x,
-      y: primitive.y,
-      w: primitive.w,
-      h: primitive.h,
-    };
-  }
-  if (primitive.kind === 'ellipse') {
-    return {
-      x: primitive.cx - primitive.rx,
-      y: primitive.cy - primitive.ry,
-      w: primitive.rx * 2,
-      h: primitive.ry * 2,
-    };
-  }
-  if (primitive.kind === 'arc' || primitive.kind === 'path') {
-    return curvePrimitiveBounds(primitive);
-  }
-  return pointsBounds(primitive.points);
+  // Визуальный мировой AABB: матрица — через world-geometry, без неё —
+  // прежние локальные габариты (включая кривые и метку). Раньше эта функция
+  // повторяла `primitiveWorldBounds` телом; дубль убран (D94).
+  return primitiveWorldBounds(primitive);
 }
 
 /**
@@ -253,14 +180,7 @@ export function primitiveBounds(primitive: ScenePrimitive): PlaneBounds {
  * дуги, который валидация требует держать в сетке (см. `curve-edit.ts`).
  */
 export function primitiveMoveBounds(primitive: ScenePrimitive): PlaneBounds {
-  if (activeSceneMatrix(primitive)) return primitiveWorldMoveBounds(primitive);
-  if (primitive.kind === 'label') {
-    return { x: primitive.x, y: primitive.y, w: 0, h: 0 };
-  }
-  if (primitive.kind === 'arc' || primitive.kind === 'path') {
-    return curvePrimitiveMoveBounds(primitive);
-  }
-  return primitiveBounds(primitive);
+  return primitiveWorldMoveBounds(primitive);
 }
 
 /**
@@ -604,32 +524,6 @@ export function addPrimitive(
 // редакторский модуль не рос; публичный реэкспорт остаётся здесь.
 export { updatePolylineWidth } from './stroke-width';
 
-/**
- * Ручные виталии токена без листа. Инспектор правит их по одному полю, поэтому
- * хелпер сам держит инвариант `0 ≤ current ≤ max ≤ 9999` и целые числа.
- */
-export function updateTokenManualVitals(
-  scene: SceneRecord,
-  id: string,
-  patch: { current?: number; max?: number },
-): SceneRecord {
-  const token = scene.tokens.find((item) => item.id === id);
-  if (!token) return scene;
-  const base = token.manualVitals ?? { current: 0, max: 1 };
-  const max = clamp(
-    Math.round(patch.max ?? base.max),
-    1,
-    SCENE_LIMITS.manualVitalsMax,
-  );
-  const current = clamp(Math.round(patch.current ?? base.current), 0, max);
-  return {
-    ...scene,
-    tokens: scene.tokens.map((item) =>
-      item.id === id ? { ...item, manualVitals: { current, max } } : item,
-    ),
-  };
-}
-
 export function removePrimitive(scene: SceneRecord, id: string): SceneRecord {
   const primitives = scene.primitives.filter(
     (primitive) => primitive.id !== id,
@@ -876,178 +770,6 @@ export function updateShapeGeometry(
     );
   }
   return scene;
-}
-
-/** Поднять/опустить токен в массиве отрисовки. */
-export function reorderToken(
-  scene: SceneRecord,
-  id: string,
-  direction: 'forward' | 'backward',
-): SceneRecord {
-  const index = scene.tokens.findIndex((token) => token.id === id);
-  if (index < 0) return scene;
-  const target = direction === 'forward' ? index + 1 : index - 1;
-  if (target < 0 || target >= scene.tokens.length) return scene;
-  const tokens = [...scene.tokens];
-  [tokens[index], tokens[target]] = [tokens[target], tokens[index]];
-  return { ...scene, tokens };
-}
-
-export function addToken(scene: SceneRecord, token: SceneToken): SceneRecord {
-  if (scene.tokens.length >= SCENE_LIMITS.tokensPerScene) return scene;
-  return { ...scene, tokens: [...scene.tokens, token] };
-}
-
-/**
- * Связать токен с листом. `memberId` хранится только у PC: у NPC/врагов
- * сервер разрешает только `characterId`, иначе PATCH отклоняется
- * (`memberId is allowed for pc tokens only`). Раньше инспектор ставил
- * `memberId` всем видам — сцена с привязанным врагом не сохранялась.
- */
-export function linkTokenToSheet(
-  scene: SceneRecord,
-  tokenId: string,
-  link: {
-    kind: SceneTokenKind;
-    memberId?: string;
-    characterId?: string;
-    characterName?: string;
-  },
-): SceneRecord {
-  if (link.characterId === undefined) {
-    return updateToken(scene, tokenId, {
-      memberId: undefined,
-      characterId: undefined,
-    });
-  }
-  return updateToken(scene, tokenId, {
-    // При смене вида связь с участником снимается: memberId допустим только
-    // у PC, иначе PATCH отклоняется.
-    ...(link.kind === 'pc'
-      ? link.memberId === undefined
-        ? {}
-        : { memberId: link.memberId }
-      : { memberId: undefined }),
-    characterId: link.characterId,
-    ...(link.characterName === undefined ? {} : { label: link.characterName }),
-  });
-}
-
-export function updateToken(
-  scene: SceneRecord,
-  id: string,
-  patch: Partial<SceneToken>,
-): SceneRecord {
-  return {
-    ...scene,
-    tokens: scene.tokens.map((token) => {
-      if (token.id !== id) return token;
-      const next: SceneToken = { ...token, ...patch };
-      // `undefined` в патче означает «отвязать»: JSON его всё равно выбросит,
-      // но в состоянии редактора поле не должно оставаться.
-      if (next.memberId === undefined) delete next.memberId;
-      // memberId сервер принимает только у PC: после смены вида старый
-      // владелец иначе остался бы в токене и PATCH упал бы с 400.
-      if (next.kind !== 'pc') delete next.memberId;
-      if (next.characterId === undefined) delete next.characterId;
-      if (next.groupId === undefined) delete next.groupId;
-      if (next.manualVitals === undefined) delete next.manualVitals;
-      if (next.opacity !== undefined) {
-        const raw = Number.isFinite(next.opacity)
-          ? next.opacity
-          : SCENE_LIMITS.opacityMax;
-        next.opacity = clamp(
-          raw,
-          SCENE_LIMITS.opacityMin,
-          SCENE_LIMITS.opacityMax,
-        );
-      }
-      const size = next.size;
-      return {
-        ...next,
-        x: clamp(snapCell(next.x), 0, scene.grid.cols - size),
-        y: clamp(snapCell(next.y), 0, scene.grid.rows - size),
-      };
-    }),
-  };
-}
-
-/**
- * Удалить один или несколько токенов, не оставляя инициативу со ссылками на
- * них: строка с исчезнувшим токеном или текущий ход на нём делают сцену
- * невалидной при следующем сохранении (`initiative entry references an
- * unknown token`), и PATCH отвечает 400. Поэтому записи инициативы и
- * `turnTokenId` очищаются здесь же; сам трекер (enabled/round) сохраняем.
- * Группа, от которой остался один токен, теряет `groupId`
- * (`pruneSingletonTokenGroups`): невидимого одиночного остатка быть не должно.
- */
-export function removeTokens(
-  scene: SceneRecord,
-  ids: readonly string[],
-): SceneRecord {
-  const removed = new Set(ids);
-  const tokens = scene.tokens.filter((token) => !removed.has(token.id));
-  const next: SceneRecord = !scene.initiative
-    ? { ...scene, tokens }
-    : {
-        ...scene,
-        tokens,
-        initiative: {
-          ...scene.initiative,
-          entries: scene.initiative.entries.filter(
-            (entry) => !removed.has(entry.tokenId),
-          ),
-          turnTokenId:
-            scene.initiative.turnTokenId !== null &&
-            removed.has(scene.initiative.turnTokenId)
-              ? null
-              : scene.initiative.turnTokenId,
-        },
-      };
-  return pruneSingletonTokenGroups(next);
-}
-
-export function removeToken(scene: SceneRecord, id: string): SceneRecord {
-  return removeTokens(scene, [id]);
-}
-
-export function moveToken(
-  scene: SceneRecord,
-  id: string,
-  point: ScenePoint,
-): SceneRecord {
-  const token = scene.tokens.find((item) => item.id === id);
-  if (!token) return scene;
-  return updateToken(scene, id, point);
-}
-
-/**
- * Все токены под точкой в порядке «сверху вниз» (top-first) для flat:
- * обратный порядок отрисовки (база `y+size`, затем `x+size/2`, затем id).
- * Края включительно — как у `tokenAtPoint`, иначе клик по крайнему пикселю
- * проваливался бы в пустое место.
- */
-export function tokensAtPoint(
-  scene: SceneRecord,
-  point: ScenePoint,
-): SceneToken[] {
-  return flatTokenOrder(
-    scene.tokens.filter(
-      (token) =>
-        point.x >= token.x &&
-        point.x <= token.x + token.size &&
-        point.y >= token.y &&
-        point.y <= token.y + token.size,
-    ),
-  ).reverse();
-}
-
-/** Верхний токен под точкой; совместим с прежним выбором по клику. */
-export function tokenAtPoint(
-  scene: SceneRecord,
-  point: ScenePoint,
-): SceneToken | null {
-  return tokensAtPoint(scene, point)[0] ?? null;
 }
 
 /** Переместить несколько фигур одним жестом: общий клэмп по их габаритам. */

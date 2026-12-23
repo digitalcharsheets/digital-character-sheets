@@ -458,7 +458,9 @@ function SceneEditCanvas({
 
     if (tool === 'token') {
       if (scene.tokens.length >= SCENE_LIMITS.tokensPerScene) return;
-      const token = makeToken(scene.grid, snapped, {
+      // Токен ставится по четверть-сетке (0.25), поэтому берём сырую точку
+      // курсора, а не полуклеточный снап фигур.
+      const token = makeToken(scene.grid, point, {
         kind: tokenKind,
         size: tokenSize,
         label: t('scenes.toolToken'),

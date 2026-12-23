@@ -11,9 +11,10 @@ import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   openApp,
-  prepare,
+  openDarkTv,
   screenshotPage,
 } from './helpers';
+import { sceneObjectOrder } from './scene-object-order';
 import { expectTurnRingSeparated } from './token-rings-helpers';
 
 /**
@@ -28,7 +29,9 @@ import { expectTurnRingSeparated } from './token-rings-helpers';
  * («Ash scout» за стеной): стена-экран не срезается, а получает ауру-маску
  * (`data-aura`, `mask`, `diorama-aura-mask`), focused-токен поднят наверх,
  * ghost остаётся только у стопки. В cinematic фокус не передаётся: стены
- * цельные, призраков, срезов и ауры нет.
+ * цельные, призраков, срезов и ауры нет; стена — преграда во всех видах:
+ * в диораме токен за стеной рисуется до неё (порядок «перед/за стеной»),
+ * а в flat стены идут отдельным слоем `wall-overlay` поверх обычных токенов.
  *
  * Селекторы — контракт рендера/UI: `data-occlusion-mode`,
  * `data-focused-token-ids`/`data-aura-focus-ids`, `data-aura`/`data-aura-for`/
@@ -130,13 +133,7 @@ test.describe('срез видимости и перекрытия', () => {
       const { token } = (await issued.json()) as { token: string };
 
       // ── ТВ 1920×1080, тёмная тема, английский ──────────────────────────
-      await page.setViewportSize({ width: 1920, height: 1080 });
-      await prepare(context, {
-        authenticated: false,
-        language: 'en',
-        theme: 'dark',
-      });
-      await openApp(page, `/display/${token}`);
+      await openDarkTv(page, context, token);
       const screen = page.getByTestId('display-screen');
       await expect(screen).toBeVisible();
       await expect(screen).toContainText(EXP.sceneName);
@@ -423,6 +420,18 @@ test.describe('срез видимости и перекрытия', () => {
         Number(await cinematicWall.getAttribute('opacity')),
         'стена в cinematic цельная',
       ).toBeCloseTo(0.95, 2);
+      // Порядок «перед/за стеной»: «Ash scout» за экраном рисуется ДО стены,
+      // иначе его карточка прорезала бы стену (длинный сегмент стены по
+      // центру глубже токена у дальнего конца).
+      const objectOrder = await sceneObjectOrder(diorama);
+      const scoutIndex = objectOrder.indexOf(EXP.turnTokenId);
+      const screenIndex = objectOrder.indexOf(`wall:${EXP.auraWallId}:s0`);
+      expect(scoutIndex, 'Ash scout в objects').toBeGreaterThanOrEqual(0);
+      expect(screenIndex, 'стена-экран в objects').toBeGreaterThanOrEqual(0);
+      expect(
+        scoutIndex,
+        'токен за стеной рисуется до стены в cinematic',
+      ).toBeLessThan(screenIndex);
       await expect(dioramaLabels).toHaveCount(EXP.visibleTokenIds.length);
       await expect(page.getByTestId('diorama-token-hp-ring')).toHaveCount(
         EXP.hpRingTokenIds.length,
@@ -570,7 +579,9 @@ test.describe('срез видимости и перекрытия', () => {
       await expectNoHorizontalOverflow(page);
       await screenshotPage(page, 'scene-occlusion-tv-flat-dark-en.png');
 
-      // Flat cinematic: без призраков и data-overlap.
+      // Flat cinematic: без призраков и data-overlap; стена — преграда:
+      // отдельный слой wall-overlay рисуется после обычных токенов и до
+      // focused/подписей. В tactical слоя нет, порядок прежний.
       await toggle.click();
       await expect(flat).toHaveAttribute('data-occlusion-mode', 'cinematic');
       await expect(page.getByTestId('token-ghost')).toHaveCount(0);
@@ -581,8 +592,37 @@ test.describe('срез видимости и перекрытия', () => {
       await expect(flat.getByTestId('token-label')).toHaveCount(
         EXP.visibleTokenIds.length,
       );
+      const flatOverlay = flat.locator('[data-layer="wall-overlay"]');
+      await expect(flatOverlay).toHaveCount(1);
+      await expect(
+        flatOverlay.locator(`[data-primitive-id="${EXP.auraWallId}"]`),
+        'стена-экран в слое поверх токенов',
+      ).toHaveCount(1);
+      const flatLayers = await flat
+        .locator('[data-layer]')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute('data-layer') ?? ''),
+        );
+      expect(
+        flatLayers.indexOf('tokens'),
+        'слой токенов',
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        flatLayers.indexOf('wall-overlay'),
+        'стена поверх токенов',
+      ).toBeGreaterThan(flatLayers.indexOf('tokens'));
+      expect(
+        flatLayers.indexOf('wall-overlay'),
+        'подписи выше стены',
+      ).toBeLessThan(flatLayers.indexOf('labels'));
+      await expectNoHorizontalOverflow(page);
+      await screenshotPage(
+        page,
+        'scene-occlusion-tv-flat-cinematic-dark-en.png',
+      );
       await toggle.click();
       await expect(flat).toHaveAttribute('data-occlusion-mode', 'tactical');
+      await expect(flat.locator('[data-layer="wall-overlay"]')).toHaveCount(0);
       await expect(page.getByTestId('token-ghost')).toHaveCount(1);
     },
   );

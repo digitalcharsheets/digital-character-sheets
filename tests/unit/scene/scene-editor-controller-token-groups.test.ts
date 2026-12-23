@@ -234,7 +234,7 @@ describe('группировка и разгруппировка токенов'
 });
 
 describe('стрелки: групповой сдвиг с общим клэмпом', () => {
-  it('оба участника двигаются на 0.5; у края сдвиг упирается и не даёт undo', async () => {
+  it('токены двигаются шагом 0.25; у края сдвиг упирается и не даёт undo', async () => {
     const { result } = await renderControllerWithScene(controllerEdgeScene());
     act(() => {
       result.current.setEditorOpen(true);
@@ -242,24 +242,25 @@ describe('стрелки: групповой сдвиг с общим клэмп
     });
     const right = () =>
       pressKey(document.body, { key: 'ArrowRight', code: 'ArrowRight' });
+    const positions = () =>
+      result.current.scene!.tokens.map((token) => [token.x, token.y]);
+
+    // Токены — четверть-сетка (D94): шаг 0.25, группа едет целиком; правый
+    // участник стоит на 22.5, поэтому второй шаг упирается в край x=23.
     act(() => {
       right();
     });
-    expect(
-      result.current.scene!.tokens.map((token) => [token.x, token.y]),
-    ).toEqual([
-      [2.5, 4],
-      [22.5, 4],
+    expect(positions()).toEqual([
+      [2.25, 4],
+      [22.75, 4],
     ]);
     expect(result.current.undo).toHaveLength(1);
 
     act(() => {
       right();
     });
-    expect(
-      result.current.scene!.tokens.map((token) => [token.x, token.y]),
-    ).toEqual([
-      [3, 4],
+    expect(positions()).toEqual([
+      [2.5, 4],
       [23, 4],
     ]);
     expect(result.current.undo).toHaveLength(2);
@@ -268,21 +269,17 @@ describe('стрелки: групповой сдвиг с общим клэмп
     act(() => {
       right();
     });
-    expect(
-      result.current.scene!.tokens.map((token) => [token.x, token.y]),
-    ).toEqual([
-      [3, 4],
+    expect(positions()).toEqual([
+      [2.5, 4],
       [23, 4],
     ]);
     expect(result.current.undo).toHaveLength(2);
 
     act(() => result.current.undoEdit());
     act(() => result.current.undoEdit());
-    expect(
-      result.current.scene!.tokens.map((token) => [token.x, token.y]),
-    ).toEqual([
+    expect(positions()).toEqual([
       [2, 4],
-      [22, 4],
+      [22.5, 4],
     ]);
     expect(result.current.selection).toEqual(GROUP_SELECTION);
   });

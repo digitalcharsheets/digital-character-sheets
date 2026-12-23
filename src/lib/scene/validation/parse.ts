@@ -59,6 +59,7 @@ import {
   geometryContext,
   numberInRange,
   snappedExtent,
+  tokenCoordinateInRange,
   type GeometryContext,
   type SceneParseOptions,
 } from './snap';
@@ -470,10 +471,10 @@ function normalizeToken(
   const size = value.size as SceneTokenSize;
   const maxX = grid.cols - size;
   const maxY = grid.rows - size;
-  if (!coordinateInRange(value.x, maxX, 'x', ctx)) {
+  if (!tokenCoordinateInRange(value.x, maxX, 'x', ctx)) {
     invalid(`token.x must be snapped inside 0…${maxX}`);
   }
-  if (!coordinateInRange(value.y, maxY, 'y', ctx)) {
+  if (!tokenCoordinateInRange(value.y, maxY, 'y', ctx)) {
     invalid(`token.y must be snapped inside 0…${maxY}`);
   }
 

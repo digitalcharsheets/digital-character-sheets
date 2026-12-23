@@ -1,14 +1,10 @@
 import { newScenePrimitiveId, newSceneTokenId } from '@/lib/storage/shared';
 
 import type { ScenePrimitive, SceneRecord, SceneToken } from '../model';
-import {
-  primitiveMoveBounds,
-  SCENE_SNAP,
-  snapCell,
-  translatePrimitive,
-} from './edit';
-import { fitShift } from './grid';
+import { primitiveMoveBounds, SCENE_SNAP, translatePrimitive } from './edit';
+import { fitShift, snapTokenCell } from './grid';
 import { remapCopiedGroupIds } from './group-membership';
+import { clampTokenLocation, findNearestTokenPlacement } from './walls';
 
 /**
  * ─── LANDMARK: SCENE DUPLICATION ──────────────────────────────────────────
@@ -42,11 +38,21 @@ export function duplicateTokens(
   if (selected.length === 0) return { scene, ids: [] };
   const copies = remapCopiedGroupIds(
     selected.map((token) => {
+      // Сдвиг кратен 0.5 (как у фигур), затем снап на четверть-сетку и обход
+      // стен: копия не встаёт на стену, а примагничивается к свободной точке.
+      const desired = clampTokenLocation(
+        scene.grid,
+        token.size,
+        token.x + offset,
+        token.y + offset,
+      );
+      const placed =
+        findNearestTokenPlacement(scene, token.size, desired) ?? desired;
       const copy: SceneToken = {
         ...token,
         id: newSceneTokenId(),
-        x: clamp(snapCell(token.x + offset), 0, scene.grid.cols - token.size),
-        y: clamp(snapCell(token.y + offset), 0, scene.grid.rows - token.size),
+        x: snapTokenCell(placed.x),
+        y: snapTokenCell(placed.y),
       };
       // Один лист — один связанный PC-токен: копия связанного игрока
       // становится несвязанной, иначе PATCH отверг бы дубль. Ручные виталии

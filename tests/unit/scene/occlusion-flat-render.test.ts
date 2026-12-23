@@ -12,6 +12,7 @@ import {
 } from '@/lib/scene';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
+import { svgLayer } from '@tests/support/scene-svg-layer';
 
 /**
  * ─── LANDMARK: FLAT OCCLUSION RENDER ──────────────────────────────────────
@@ -56,13 +57,6 @@ function count(markup: string, pattern: RegExp): number {
   return (markup.match(pattern) ?? []).length;
 }
 
-function layer(markup: string, name: string): string {
-  const start = markup.indexOf(`data-layer="${name}"`);
-  if (start < 0) throw new Error(`нет слоя ${name}`);
-  const next = markup.indexOf('<g data-layer="', start + 1);
-  return markup.slice(start, next < 0 ? undefined : next);
-}
-
 describe('SceneSvg: режим и фокус на корне', () => {
   it('data-occlusion-mode всегда на svg; tactical по умолчанию, cinematic по пропсу', () => {
     const tactical = render(model());
@@ -87,7 +81,7 @@ describe('SceneSvg: режим и фокус на корне', () => {
 describe('SceneSvg: tactical — порядок, призрак и подписи с выносками', () => {
   it('порядок по базе, ghost у заднего, подписи в верхнем слое после ghost', () => {
     const markup = render(model(), { turnTokenId: 'tk_a' });
-    const tokens = layer(markup, 'tokens');
+    const tokens = svgLayer(markup, 'tokens');
     expect(tokens.indexOf('data-token-id="tk_a"')).toBeLessThan(
       tokens.indexOf('data-token-id="tk_b"'),
     );
@@ -96,7 +90,7 @@ describe('SceneSvg: tactical — порядок, призрак и подпис�
     expect(count(markup, /data-token-id=/g)).toBe(2);
     expect(count(markup, /data-testid="token-ghost"/g)).toBe(1);
 
-    const ghosts = layer(markup, 'ghosts');
+    const ghosts = svgLayer(markup, 'ghosts');
     expect(ghosts).toMatch(
       /data-testid="token-ghost" data-ghost-token-id="tk_a" data-ghost-reason="token"[^>]*opacity="0\.38"/,
     );
@@ -125,7 +119,7 @@ describe('SceneSvg: tactical — порядок, призрак и подпис�
     expect(markup.indexOf('data-layer="labels"')).toBeGreaterThan(
       markup.indexOf('data-layer="focused"'),
     );
-    const labels = layer(markup, 'labels');
+    const labels = svgLayer(markup, 'labels');
     expect(labels).toMatch(
       /<text data-testid="token-label" x="[^"]+" y="[^"]+"/,
     );
@@ -149,10 +143,10 @@ describe('SceneSvg: tactical — порядок, призрак и подпис�
       ]),
     );
     expect(count(markup, /data-testid="token-hidden-marker"/g)).toBe(1);
-    const tokens = layer(markup, 'tokens');
+    const tokens = svgLayer(markup, 'tokens');
     expect(tokens).toContain('data-testid="token-hidden-marker"');
     expect(tokens).toMatch(/data-token-id="tk_a"[^>]*data-overlap="token"/);
-    const ghosts = layer(markup, 'ghosts');
+    const ghosts = svgLayer(markup, 'ghosts');
     expect(ghosts).toContain('token-ghost-base');
     expect(ghosts).not.toContain('token-hidden-marker');
     expect(count(markup, /data-token-id=/g)).toBe(2);
@@ -166,11 +160,11 @@ describe('SceneSvg: focused — подъём, притухание и рамка
       turnTokenId: 'tk_a',
     });
     expect(markup).toContain('data-focused-token-ids="tk_a"');
-    const focused = layer(markup, 'focused');
+    const focused = svgLayer(markup, 'focused');
     expect(focused).toMatch(/data-token-id="tk_a"[^>]*data-focused="true"/);
     expect(focused).not.toMatch(/data-token-id="tk_a"[^>]*data-overlap=/);
     expect(focused).toContain('data-testid="token-turn-ring"');
-    const tokens = layer(markup, 'tokens');
+    const tokens = svgLayer(markup, 'tokens');
     expect(tokens).not.toContain('data-token-id="tk_a"');
     expect(tokens).toMatch(
       /data-token-id="tk_b"[^>]*data-dimmed="true"[^>]*opacity="0\.55"/,
@@ -180,7 +174,7 @@ describe('SceneSvg: focused — подъём, притухание и рамка
 
     // Подпись focused остаётся на месте, подпись притушенного соседа уходит
     // вниз с выноской.
-    const labels = layer(markup, 'labels');
+    const labels = svgLayer(markup, 'labels');
     expect(labels).toMatch(
       /data-testid="token-label"[^>]*data-token-label-for="tk_a"[^>]*>/,
     );
@@ -202,10 +196,10 @@ describe('SceneSvg: focused — подъём, притухание и рамка
   it('hovered поднимает задний токен так же, как выделение', () => {
     const markup = render(model(), { hoveredTokenId: 'tk_a' });
     expect(markup).toContain('data-focused-token-ids="tk_a"');
-    expect(layer(markup, 'focused')).toMatch(
+    expect(svgLayer(markup, 'focused')).toMatch(
       /data-token-id="tk_a"[^>]*data-focused="true"/,
     );
-    expect(layer(markup, 'tokens')).toMatch(
+    expect(svgLayer(markup, 'tokens')).toMatch(
       /data-token-id="tk_b"[^>]*data-dimmed="true"/,
     );
     expect(count(markup, /data-testid="token-ghost"/g)).toBe(0);
@@ -213,14 +207,14 @@ describe('SceneSvg: focused — подъём, притухание и рамка
 
   it('фокус на переднем: задний остаётся призраком, тушить некого', () => {
     const markup = render(model(), { selectedTokenIds: ['tk_b'] });
-    const ghosts = layer(markup, 'ghosts');
+    const ghosts = svgLayer(markup, 'ghosts');
     expect(ghosts).toMatch(/data-ghost-token-id="tk_a"/);
     expect(ghosts).not.toContain('data-ghost-token-id="tk_b"');
-    expect(layer(markup, 'focused')).toMatch(
+    expect(svgLayer(markup, 'focused')).toMatch(
       /data-token-id="tk_b"[^>]*data-focused="true"/,
     );
     expect(markup).not.toContain('data-dimmed=');
-    expect(layer(markup, 'tokens')).not.toContain('data-dimmed="true"');
+    expect(svgLayer(markup, 'tokens')).not.toContain('data-dimmed="true"');
   });
 });
 
@@ -242,10 +236,10 @@ describe('SceneSvg: cinematic и скос', () => {
       selectedTokenIds: ['tk_a'],
     });
     expect(count(markup, /data-testid="token-ghost"/g)).toBe(0);
-    expect(layer(markup, 'focused')).toMatch(
+    expect(svgLayer(markup, 'focused')).toMatch(
       /data-token-id="tk_a"[^>]*data-focused="true"/,
     );
-    expect(layer(markup, 'tokens')).toMatch(
+    expect(svgLayer(markup, 'tokens')).toMatch(
       /data-token-id="tk_b"[^>]*data-dimmed="true"[^>]*opacity="0\.55"/,
     );
   });
@@ -256,8 +250,8 @@ describe('SceneSvg: cinematic и скос', () => {
     expect(markup).toContain(`transform="${SKEW_MATRIX}"`);
     expect(markup).toContain('data-occlusion-mode="tactical"');
     expect(count(markup, /data-testid="token-ghost"/g)).toBe(1);
-    expect(layer(markup, 'ghosts')).toContain('data-ghost-token-id="tk_a"');
-    expect(layer(markup, 'labels')).toContain('token-label-leader');
+    expect(svgLayer(markup, 'ghosts')).toContain('data-ghost-token-id="tk_a"');
+    expect(svgLayer(markup, 'labels')).toContain('token-label-leader');
     expect(count(markup, /data-token-id=/g)).toBe(2);
   });
 });

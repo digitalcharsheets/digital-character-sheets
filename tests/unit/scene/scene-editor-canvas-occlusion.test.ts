@@ -344,9 +344,11 @@ describe('SceneCanvas: клик по стопке перебирает токе�
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const moved = onChange.mock.calls[0][0] as SceneRecord;
+    // Drag идёт по сырой точке и снапится на четверть-сетку токенов (0.25):
+    // старт 4.75/4.75 → цель 8/8 дают сдвиг 3.25 к (4, 4.5) → 7.25/7.75.
     expect(moved.tokens.find((item) => item.id === 'tk_front')).toMatchObject({
-      x: 7,
-      y: 7.5,
+      x: 7.25,
+      y: 7.75,
     });
     expect(selected()).toBe('tk_front');
   });

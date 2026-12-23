@@ -36,7 +36,8 @@ export function controllerEdgeScene(): SceneRecord {
     name: 'A',
     tokens: [
       { ...T1, x: 2, y: 4, groupId: TOKEN_GROUP_ID },
-      { ...T2, x: 22, y: 4, groupId: TOKEN_GROUP_ID },
+      // Правый участник на 0.5 от края: два четверть-шага до x=23 (край).
+      { ...T2, x: 22.5, y: 4, groupId: TOKEN_GROUP_ID },
     ],
   });
 }

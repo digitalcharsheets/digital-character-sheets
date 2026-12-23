@@ -480,6 +480,21 @@ export async function expectNoRawI18nKeys(
   ).toEqual([]);
 }
 
+/** Открыть ТВ 1920×1080 в тёмной теме и английском как зритель. */
+export async function openDarkTv(
+  page: Page,
+  context: BrowserContext,
+  token: string,
+): Promise<void> {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await prepare(context, {
+    authenticated: false,
+    language: 'en',
+    theme: 'dark',
+  });
+  await openApp(page, `/display/${token}`);
+}
+
 export async function screenshotPage(
   page: Page,
   name: string,
