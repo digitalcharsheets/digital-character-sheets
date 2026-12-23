@@ -489,6 +489,15 @@ sections.
   tokens, HP, portals, initiative, Live or overview. Player handouts show the
   neutral “You have access” badge (no audience count/names); the GM sees
   “All” / “Selected (N)”. See D87/D88.
+- **Table screen block on every tab (D92).** `DisplayLinkBox` sits once under
+  the table tab strip and stays on every tab (and inside the location
+  overview), with the same layout for the GM and a player. The GM always gets
+  the block: «Create link» when there is no/expired link; «Reissue link»,
+  «Revoke», copy and open while active; on an archived table and on a phone
+  the management buttons are disabled and the block is a status. The player
+  gets the block only while the link is active, with copy/open and no
+  management controls; without an active link it is absent entirely. The
+  scene editor overlay never renders the block a second time.
 - **Air toggle (D91).** One badge controls the broadcast of the current scene
   in the GM-RUN header («Live»/«Not live», green/grey), on the editor Scene
   tab and as the circular button on library cards; it turns the scene on air

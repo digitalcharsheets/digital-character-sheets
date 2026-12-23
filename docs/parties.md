@@ -131,7 +131,7 @@ turning them into standalone scenes of that chapter. In the scene editor the Han
 presets (Fit is in the zoom section), the knife has Split and Window modes
 (walls become open pieces/arcs, Window cuts an opening of 1–3 cells, filled
 ellipses split smoothly), and the Scene tab no longer repeats the table-screen
-link (it lives in the Scenes library). The full-screen scene viewer can be
+link (it lives under the table tabs on every tab, D92). The full-screen scene viewer can be
 panned by dragging after zoom. A scene can be created in
 the selected chapter, added to a location from the same chapter, moved between
 chapters/locations or left without a parent; moving into another location
@@ -308,9 +308,9 @@ right panel has four tabs:
 list with order/move, eye/lock and group blocks, D83), **Scene** (name, grid,
 background,
 surface texture, player visibility and transitions; the active scene is marked
-«Live»/«В эфире»; the display link lives in the Scenes library, and the shared
-grid/background of a scene in a location is read-only and owned by the
-location) and **Turns** (initiative). Closing the editor via Done or `Esc`
+«Live»/«В эфире»; the display link is in the table-screen block under the tabs
+(D92); the shared grid/background of a scene in a location is read-only and
+owned by the location) and **Turns** (initiative). Closing the editor via Done or `Esc`
 saves a dirty draft first (conflict/error keeps the editor open) and returns
 to the gallery. Phone and
 archived tables stay read-only.
@@ -398,11 +398,19 @@ The panel reports the link honestly: `state` is `expired`, `archived` or
 `blocked` when the TV would answer `404`, and only an active link offers the
 address and the copy/open actions; a `stale` link (the instance secret changed)
 keeps working by hash but has to be reissued to show its address again.
-The GM’s Scenes tab and a player’s read-only Scenes tab share one “Table screen”
-block: the status, the address and the copy/open actions look the same, and the
-player only loses the issue, reissue and revoke controls (`audience` prop of
-`DisplayLinkBox`). A player without an active link sees no block at all, since
-there is nothing to open.
+The “Table screen” block (`DisplayLinkBox`) sits on the table page right under
+the tab strip and is visible on **every** tab (overview, characters, notes,
+handouts, journal, scenes, members, settings — D92), not only on Scenes: the
+link belongs to the table as a whole. The status, the address and the
+copy/open actions look the same for both roles, and the player only loses the
+issue, reissue and revoke controls (`audience` prop of `DisplayLinkBox`). A GM
+can issue, reissue or revoke the link from any tab; on an archived table and
+on a GM phone the block stays read-only (management buttons disabled; a stored
+link shows its archived status, no stored link shows a disabled «Create
+link»). A player sees the block only while the link is
+active (no active link — no block at all, since there is nothing to open). In
+the scene editor overlay the block is not duplicated: it stays on the page
+behind the full-screen editor.
 
 ## First run and dashboard
 
@@ -740,7 +748,8 @@ with `If-Match: <scenesRev>` and maps server reasons/codes to i18n keys. The
 editor, library and overview do not call the API themselves; they use these
 clients through `use-scene-data`, the scene controller, `use-scene-library` and
 the placement actions. `DisplayLinkBox` stays here: the link is table settings,
-not part of the public screen.
+not part of the public screen, and the table page renders it under the tabs on
+every tab (D92).
 
 ## Related
 

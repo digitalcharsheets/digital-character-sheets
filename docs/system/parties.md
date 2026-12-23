@@ -43,7 +43,7 @@ and are not party data; copy/paste memory also stays in the browser (D83).
 | Lifecycle | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts` | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore. |
 | Views | `roster.ts`, `table-tab.ts` | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system. |
 | Table client | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84) | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal). |
-| Table screen | `src/app/tables/[id]/page.tsx` (328), [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` (184) + section components (29–173) | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections. |
+| Table screen | `src/app/tables/[id]/page.tsx`, [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` + section components | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections; `DisplayLinkBox` is rendered once under the tabs on every tab (D92). |
 
 ## Storage
 
@@ -543,7 +543,13 @@ SCENE_TV tracker journal (§11).
   `invites`); a later change can move the URL map into `use-table-data` when a
   second screen needs the same resources.
 - `DisplayLinkBox` stays in `src/components/parties/` by design: issuing and
-  rotating the link is table settings, not part of the public screen.
+  rotating the link is table settings, not part of the public screen. Since
+  D92 the table page renders it once under the tabs, so it is visible on every
+  tab: the GM manages the link anywhere, the player sees it only while the link
+  is active (open/copy only), and a player without an active link gets no
+  block. The GM block is `readOnly` on an archived table and on a phone
+  (`!canEdit || isSmallScreen`); the scene editor/player Scenes view no longer
+  render it, so there is no duplicate.
 - Export code no longer belongs to parties: the owner-table builder
   (`src/lib/transfer/party-export.ts`) and the export dialog
   (`src/components/transfer/table-export-dialog.tsx`) live in the transfer

@@ -1864,6 +1864,28 @@ covers preview switching → toggle off → TV placeholder → on and
 air badge are re-shot in the full pass (`--update-snapshots=all`), recorded in
 the journal §11.
 
+**Follow-up 0.57.1-rc.4 (D92, «Экран стола» on every tab):** no new host unit
+file — `tests/unit/link-components.test.ts` gains 6 `DisplayLinkBox` role
+cases (player hidden without a link, player active without management, GM
+issue/active/read-only/archived) — host units stay **778** files, the unit
+suite is **891** files / **7 711** tests (7 708 passed / 3 skipped). Visual:
+new `tests/visual/table-display-link.spec.ts` (3 tests: GM scratch — block on
+all 8 tabs, issue from Settings, reissue/revoke from Journal, block persists
+on Scenes; GM demo — block on all 8 tabs with «Create link»; player — active
+link on all 6 tabs without management) with new baselines
+`table-gm-display-link-journal-en.png` and
+`table-player-display-link-overview-en.png`; `table-archive.spec` asserts the
+archived GM block is read-only on desktop and mobile (no stored link →
+`data-state="none"`, disabled «Create link», no management); `tables.spec`
+asserts the player table without an active link has no block; `locations.spec`
+masks the ephemeral display URL on the now-visible overview block. Full pass
+(`--update-snapshots=changed`, clean `npm ci`) — **810 passed / 4 skipped /
+0 failed** (9.1m), **528 baselines** (327 host + 201 plugin; 2 new + 28
+re-shot: GM table tabs overview/characters/notes/journal/members/settings,
+archived desktop+mobile, location library/overview/add-scene/layout/resize
+desktop+dark+warm+mobile+tablet, scene galleries editor/arena/player/duplicate,
+tablet `table-scenes` 768/820/834). The run and counts are in the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
