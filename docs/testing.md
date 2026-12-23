@@ -1850,6 +1850,20 @@ and **523 PNG baselines** (322 host + 201 plugin; 5 changed/new); the other
 editor/viewer/sheets/GM-RUN baselines did not change. The run and counts are
 also in the tracker journal §11.
 
+**Follow-up 0.57.1-rc.3 (D91, air toggle and TV placeholder):** one more host
+unit file — `tests/unit/scene/gm-run-tv-status.test.ts` (6 tests: «Live»/«Not
+live» toggle, `aria-pressed`, `title` link hint, read-only status) — brings the
+host set to **778** files; `gm-run-header-occlusion`, `scene-panel-texture`,
+`scene-panel-actions`, `scenes-on-air` and `i18n-split-equivalence` (2 202
+keys) are updated. Visual: new `tests/visual/scene-air.spec.ts` (editor Scene
+tab + library card toggle, TV placeholder; new baselines
+`display-empty-desktop-en.png`, `scene-air-editor-desktop-en.png`); `gm-run.spec`
+covers preview switching → toggle off → TV placeholder → on and
+`gm-run-off-air-desktop-en.png` is re-shot; `gm-run.tablet`, `scene-arena`,
+`scene-editor`, `scene-occlusion` and the GM-RUN/editor frames that show the
+air badge are re-shot in the full pass (`--update-snapshots=all`), recorded in
+the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):

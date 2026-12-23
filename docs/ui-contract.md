@@ -489,6 +489,13 @@ sections.
   tokens, HP, portals, initiative, Live or overview. Player handouts show the
   neutral “You have access” badge (no audience count/names); the GM sees
   “All” / “Selected (N)”. See D87/D88.
+- **Air toggle (D91).** One badge controls the broadcast of the current scene
+  in the GM-RUN header («Live»/«Not live», green/grey), on the editor Scene
+  tab and as the circular button on library cards; it turns the scene on air
+  or takes it off air (`activeSceneId: null`). There is no separate «Show
+  live» button in GM-RUN or on the editor Scene/Initiative tabs; the reason
+  of an inactive TV link stays in `title`. With nothing on air the TV shows
+  the `display-empty` placeholder with a message instead of an empty frame.
 - **GM-RUN on a tablet.** The right panel collapses from a labelled button
   (default collapsed, `localStorage`; always open ≥1300 px, absent on phones),
   has Tokens/Initiative tabs, and the scene tree collapses chapters and

@@ -264,11 +264,20 @@ for every shape since v11 (D85) — and dashed style as set in the editor. The r
 auto-fit frame of D81 is for the TV, the scene viewer and the previews) and
 lists the location's scenes: its header shows the current scene name and its
 location/chapter context (full text in `title`; readable in full at 1024 px)
-and the single TV link-status pill (`gm-run-tv-status`, «TV is live» / «TV is
-off»), while both scene lists show a green dot for the live scene and a
-highlight plus `aria-current` for the currently opened one (no text badge).
-The header carries no `Live: name` / `Not live` scene badge; «Show live» for
-the current scene stays in the Initiative panel (`SceneTurnsPanel`). It links
+and one air badge (`gm-run-tv-status`) that is a toggle for the **current**
+scene: green «Live»/«В эфире» when the scene is the active one, grey «Not
+live»/«Не в эфире» when it is not. Clicking it turns the current scene on air
+or takes it off air (the TV then shows the placeholder); at the GM it is a
+button, on a read-only phone it is a status. The reason of an inactive TV link
+is kept in the badge's `title` (`screenExpired`/`screenArchived`/`screenBlocked`/
+`screenIdleHint`). Opening a scene from the scene list only opens it for the
+GM: the broadcast stays on the previously active scene, so the GM can prepare
+the next scene without showing it to the players; portal transitions and
+“Run game” (`?scene=`) still activate the target scene immediately. Both scene
+lists show a green dot for the live scene and a highlight plus `aria-current`
+for the currently opened one (no text badge). The header carries no
+`Live: name` / `Not live` scene badge and there is no separate «Show live»
+button in the GM-RUN Initiative panel. It links
 to the editor for the current scene and back to the table; on a phone it is
 read-only. Scenes can contain **transitions**
 (`ScenePortal`: target scene in the same location, cell point, optional label).
@@ -286,7 +295,12 @@ straight into the editor from its header. The
 editor opens over the whole app. On a tablet (768–1299 px) the properties panel
 becomes a slide-over opened from the header, and the editor’s controls get 40 px
 touch targets; a phone still only gets the gallery and the read-only viewer.
-The editor header carries the back button (`ChevronLeft` + «Back to scenes»,
+On the Scene tab the air badge is the same two-way toggle («Live»/«Not live»):
+it sends the scene on air or takes it off air and replaces the old separate
+«Show live» button (also removed from the Initiative tab and the GM-RUN
+panel); the activation circle on library cards toggles the same way, and
+read-only surfaces keep it as a status. The editor header carries the back
+button (`ChevronLeft` + «Back to scenes»,
 like the location overview; the old raw `←` is gone), the save state,
 undo/redo, Save and Done, and the
 right panel has four tabs:
