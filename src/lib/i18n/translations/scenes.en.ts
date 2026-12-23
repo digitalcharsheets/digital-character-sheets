@@ -473,6 +473,8 @@ export const enScenes = {
   'scenes.onAirNamed': 'Live: {name}',
   'scenes.onAirScene': 'Live · {name}',
   'scenes.notOnAir': 'Not live',
+  'scenes.hideFromAir': 'Take off air',
+  'scenes.hideFromAirNamed': 'Take scene “{name}” off air',
   'scenes.showOnAir': 'Show live',
   'scenes.showOnAirNamed': 'Show scene “{name}” live',
   'scenes.activeOnAirNamed': 'Scene “{name}” is live',
@@ -608,9 +610,6 @@ export const enScenes = {
   'scenes.runArchivedTitle': 'The table is archived',
   'scenes.runArchivedDesc':
     'An archived table cannot be run. Restore the table to continue.',
-  'scenes.runTvLive': 'TV is live',
-  'scenes.runTvOff': 'TV is off',
-  'scenes.runTvChecking': 'Checking TV…',
   'scenes.runActivateError': 'Could not switch the active scene.',
   'scenes.runSceneError': 'Could not load the scene for running.',
   'scenes.runSceneMissing': 'The scene was deleted or is unavailable.',

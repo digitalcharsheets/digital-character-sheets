@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 
+import { MonitorOff } from 'lucide-react';
+
 import { BrandMark } from '@/components/brand-mark';
 import {
   DisplayControls,
@@ -421,13 +423,24 @@ export function DisplayScreen({
                 />
               )
             ) : (
-              <div className="flex h-full min-h-60 flex-col items-center justify-center gap-2 px-6 text-center">
-                <p className="text-lg font-semibold">
-                  {t('display.emptyScene')}
-                </p>
-                <p className="text-muted-foreground max-w-md text-sm">
-                  {t('display.emptySceneHint')}
-                </p>
+              <div
+                data-testid="display-empty"
+                className="flex h-full min-h-60 flex-col items-center justify-center gap-3 px-6 text-center"
+              >
+                <span
+                  aria-hidden
+                  className="border-border bg-muted/40 text-muted-foreground flex h-16 w-16 shrink-0 items-center justify-center rounded-full border"
+                >
+                  <MonitorOff className="h-8 w-8" />
+                </span>
+                <div className="space-y-1.5">
+                  <p className="text-2xl font-semibold tracking-tight">
+                    {t('display.emptyScene')}
+                  </p>
+                  <p className="text-muted-foreground mx-auto max-w-md text-sm leading-relaxed">
+                    {t('display.emptySceneHint')}
+                  </p>
+                </div>
               </div>
             )}
             {scene ? (

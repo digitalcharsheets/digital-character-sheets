@@ -83,11 +83,13 @@ test.describe('редактор сцен', () => {
       await page.getByTestId('scene-viewer-close').click();
       await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
 
-      // Кружок активации у активной сцены: зелёный индикатор и disabled;
-      // удаление спрятано за подтверждением, отмена ничего не удаляет.
+      // Кружок активации у активной сцены — зелёный тумблер: клик снимает
+      // сцену с эфира; удаление спрятано за подтверждением, отмена ничего не
+      // удаляет.
       const activate = page.getByTestId('scene-gallery-activate').first();
       await expect(activate).toHaveAttribute('aria-pressed', 'true');
-      await expect(activate).toBeDisabled();
+      await expect(activate).toBeEnabled();
+      await expect(activate).toHaveAttribute('aria-label', /off air$/);
       await expect(page.getByTestId('scene-gallery-activate')).toHaveCount(2);
       await page.getByTestId('scene-gallery-delete').first().click();
       await expect(page.getByRole('alertdialog')).toContainText(

@@ -30,17 +30,19 @@ function renderPanel(
     active?: boolean;
   } = {},
 ) {
-  return render(
+  const onToggleActive = vi.fn();
+  const view = render(
     createElement(SceneSettingsPanel, {
       scene,
       readOnly: options.readOnly ?? false,
       locationName: options.locationName,
       active: options.active ?? false,
       onSceneChange: vi.fn(),
-      onShowActive: vi.fn(),
+      onToggleActive,
       onDeleteScene: vi.fn(),
     }),
   );
+  return { ...view, onToggleActive };
 }
 
 describe('настройка фактуры сцены', () => {
@@ -73,22 +75,42 @@ describe('настройка фактуры сцены', () => {
     ).toBeDisabled();
   });
 
-  it('статус эфира: «В эфире» у активной и кнопка «Показать в эфире»', () => {
+  it('статус эфира: бейдж-тумблер «В эфире»/«Не в эфире», отдельной кнопки нет', () => {
     const activeView = renderPanel(makeTestScene(), { active: true });
-    expect(screen.getByTestId('scene-panel-on-air').textContent).toBe(
-      'scenes.onAir',
+    const activeBadge = screen.getByTestId('scene-panel-on-air');
+    expect(activeBadge.tagName).toBe('BUTTON');
+    expect(activeBadge.textContent).toBe('scenes.onAir');
+    expect(activeBadge).toHaveAttribute('aria-pressed', 'true');
+    expect(activeBadge).toHaveAttribute('data-state', 'live');
+    expect(activeBadge).toHaveAttribute(
+      'aria-label',
+      'scenes.hideFromAirNamed',
     );
+    expect(activeBadge).toBeEnabled();
     expect(
-      screen.getByRole('button', { name: 'scenes.showOnAir' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'scenes.showOnAir' }),
+    ).toBeNull();
     activeView.unmount();
 
-    renderPanel(makeTestScene(), { active: false });
-    expect(screen.queryByTestId('scene-panel-on-air')).toBeNull();
+    const { onToggleActive } = renderPanel(makeTestScene(), { active: false });
+    const inactiveBadge = screen.getByTestId('scene-panel-on-air');
+    expect(inactiveBadge.textContent).toBe('scenes.notOnAir');
+    expect(inactiveBadge).toHaveAttribute('aria-pressed', 'false');
+    expect(inactiveBadge).toHaveAttribute('data-state', 'off-air');
+    expect(inactiveBadge).toHaveAttribute(
+      'aria-label',
+      'scenes.showOnAirNamed',
+    );
     expect(
-      screen.getByRole('button', { name: 'scenes.showOnAir' }),
-    ).toBeEnabled();
-    expect(screen.queryByText('scenes.onScreen')).toBeNull();
+      screen.queryByRole('button', { name: 'scenes.showOnAir' }),
+    ).toBeNull();
+    inactiveBadge.click();
+    expect(onToggleActive).toHaveBeenCalledTimes(1);
+  });
+
+  it('read-only: бейдж эфира виден, но выключен', () => {
+    renderPanel(makeTestScene(), { readOnly: true, active: true });
+    expect(screen.getByTestId('scene-panel-on-air')).toBeDisabled();
   });
 
   it('сцена в локации: фон заблокирован, фактура доступна', () => {

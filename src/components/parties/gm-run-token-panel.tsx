@@ -66,7 +66,6 @@ export function GmRunTokenPanel({
   active,
   onSelectToken,
   onSceneChange,
-  onShowActive,
   onAddPlayer,
   panelOpen = true,
 }: {
@@ -75,11 +74,10 @@ export function GmRunTokenPanel({
   selection: SceneSelection;
   memberColors: Record<string, string>;
   readOnly: boolean;
-  /** Сцена сейчас на экране игроков: инициатива видна только у неё. */
+  /** Сцена сейчас в эфире: подсказка панели инициативы и бейдж ТВ. */
   active: boolean;
   onSelectToken: (tokenId: string | null) => void;
   onSceneChange: (scene: SceneRecord) => void;
-  onShowActive: () => void;
   onAddPlayer: () => void;
   /** На планшете панель можно свернуть; на десктопе всегда открыта. */
   panelOpen?: boolean;
@@ -478,7 +476,6 @@ export function GmRunTokenPanel({
               active={active}
               dirty={false}
               onSceneChange={onSceneChange}
-              onShowActive={onShowActive}
             />
           </div>
         )}

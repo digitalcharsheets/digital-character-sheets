@@ -35,9 +35,10 @@ import type { TvViewSetting } from './use-tv-view';
  * вкладку «Сцены»). На телефоне остаются только название, статус ТВ и возврат:
  * экран там read-only.
  *
- * Плашка «В эфире: имя сцены» здесь не дублируется: имя уже стоит слева, а
- * статус активной сцены виден по зелёной точке в списке сцен и в панели
- * инициативы; единственный статус в шапке — «ТВ в эфире/не подключён».
+ * Бейдж в шапке — тумблер эфира текущей сцены: зелёный «В эфире» и серый
+ * «Не в эфире». Клик включает сцену на ТВ или снимает её (тогда ТВ показывает
+ * заглушку); отдельной кнопки в панели инициативы нет. Причина неактивной
+ * ссылки ТВ видна в `title` бейджа.
  */
 export function GmRunHeader({
   partyId,
@@ -61,6 +62,8 @@ export function GmRunHeader({
   onToggleOcclusion,
   panelOpen,
   onTogglePanel,
+  activeSceneId,
+  onToggleActive,
 }: {
   partyId: string;
   scene: SceneRecord | null;
@@ -86,6 +89,10 @@ export function GmRunHeader({
   /** Панель токенов на планшете: состояние и переключатель (на десктопе нет). */
   panelOpen?: boolean;
   onTogglePanel?: () => void;
+  /** Активная сцена стола: бейдж-тумблер сравнивает её с текущей. */
+  activeSceneId?: string | null;
+  /** Клик по бейджу: включить текущую сцену в эфир или снять её. */
+  onToggleActive?: () => void;
 }) {
   const { t } = useTranslation();
   const showSaveState = Boolean(scene) && !readOnly;
@@ -202,7 +209,12 @@ export function GmRunHeader({
           )
         ) : null}
 
-        <GmRunTvStatus partyId={partyId} />
+        <GmRunTvStatus
+          partyId={partyId}
+          active={Boolean(scene && activeSceneId === scene.id)}
+          sceneName={scene?.name ?? null}
+          onToggleActive={readOnly ? undefined : onToggleActive}
+        />
 
         {!readOnly ? (
           <div className="hidden items-center gap-1 md:flex">

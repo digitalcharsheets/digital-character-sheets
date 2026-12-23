@@ -126,7 +126,6 @@ function Harness({ withProvider = true }: { withProvider?: boolean }) {
     onSelectToken: (tokenId) =>
       setSelection(tokenId === null ? null : { kind: 'token', id: tokenId }),
     onSceneChange: () => undefined,
-    onShowActive: () => undefined,
     onAddPlayer: () => undefined,
   });
   return withProvider

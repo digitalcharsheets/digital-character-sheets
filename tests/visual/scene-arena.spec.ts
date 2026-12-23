@@ -359,7 +359,12 @@ test.describe('сложная арена «Sunken arena»', () => {
         card.getByTestId('scene-gallery-activate'),
         'арена активна на ТВ',
       ).toHaveAttribute('aria-pressed', 'true');
-      await expect(card.getByTestId('scene-gallery-activate')).toBeDisabled();
+      // Активная сцена теперь снимается с эфира тем же кружком (тумблер).
+      await expect(card.getByTestId('scene-gallery-activate')).toBeEnabled();
+      await expect(card.getByTestId('scene-gallery-activate')).toHaveAttribute(
+        'aria-label',
+        `Take scene “${ARENA_EXPECTED.sceneName}” off air`,
+      );
       await expect(page.getByTestId('display-link-box')).toContainText(
         'The link is active.',
       );

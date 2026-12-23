@@ -110,7 +110,8 @@ export interface GmRunController {
   redoEdit: () => void;
   mutate: (next: SceneRecord) => void;
   openScene: (sceneId: string) => Promise<void>;
-  activateCurrent: () => Promise<void>;
+  /** Тумблер эфира для текущей сцены: включить её или снять (ТВ — заглушка). */
+  toggleCurrentActive: () => Promise<void>;
   transitionPortal: (portal: ScenePortal) => Promise<void>;
   addPlayerToken: (
     entry: SceneRosterEntry,
@@ -182,7 +183,7 @@ export function useGmRun({
 
   // Начальная загрузка: показываем сцену из `?scene=` (кнопки «Вести игру»
   // из просмотра/редактора), иначе активную сцену стола, а если её нет —
-  // первую в списке (активной она станет по явному «Показать на экране»).
+  // первую в списке (в эфир её отправит бейдж «ТВ не в эфире» в шапке).
   // Найденную сцену мастеру сразу делаем активной; `?scene=` чистим, чтобы
   // перезагрузка не повторяла активацию. На телефоне (readOnly) сцену
   // открываем, но активную не переключаем: экран там только для чтения.
@@ -498,7 +499,7 @@ export function useGmRun({
   }, [readOnly, redoEdit, undoEdit]);
 
   const activateScene = useCallback(
-    async (sceneId: string): Promise<boolean> => {
+    async (sceneId: string | null): Promise<boolean> => {
       const previous = listRef.current?.activeSceneId ?? null;
       if (previous === sceneId) return true;
       const current = listRef.current;
@@ -533,24 +534,24 @@ export function useGmRun({
       if (readOnly) return;
       const listNow = listRef.current;
       if (!listNow) return;
-      if (sceneId === currentSceneIdRef.current) {
-        if (listNow.activeSceneId !== sceneId) await activateScene(sceneId);
-        return;
-      }
+      if (sceneId === currentSceneIdRef.current) return;
       if (!(await flushSave())) return;
-      if (listRef.current?.activeSceneId !== sceneId) {
-        const ok = await activateScene(sceneId);
-        if (!ok) return;
-      }
+      // Переключение в списке — только предпросмотр у мастера: эфир остаётся
+      // на прежней сцене, пока ГМ не отправит текущую кликом по серому бейджу
+      // «ТВ не в эфире». Так можно готовить следующую сцену, не показывая её
+      // игрокам; переход по порталу и «Вести игру» по-прежнему сразу в эфире.
       setCurrentSceneId(sceneId);
     },
-    [activateScene, flushSave, readOnly],
+    [flushSave, readOnly],
   );
 
-  const activateCurrent = useCallback(async () => {
+  const toggleCurrentActive = useCallback(async () => {
     const id = currentSceneIdRef.current;
     if (!id) return;
-    await activateScene(id);
+    // В обе стороны: активная сцена снимается с эфира (ТВ показывает
+    // заглушку), неактивная — отправляется в эфир.
+    const onAir = listRef.current?.activeSceneId === id;
+    await activateScene(onAir ? null : id);
   }, [activateScene]);
 
   const transitionPortal = useCallback(
@@ -732,7 +733,7 @@ export function useGmRun({
     redoEdit,
     mutate,
     openScene,
-    activateCurrent,
+    toggleCurrentActive,
     transitionPortal,
     addPlayerToken,
     retryScene,

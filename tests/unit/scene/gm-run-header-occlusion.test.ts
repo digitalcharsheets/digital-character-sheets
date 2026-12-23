@@ -30,6 +30,7 @@ function renderHeader(
   overrides: Partial<Parameters<typeof GmRunHeader>[0]> = {},
 ) {
   const onToggleOcclusion = vi.fn();
+  const onToggleActive = vi.fn();
   render(
     createElement(GmRunHeader, {
       partyId: 'p_TEST',
@@ -51,10 +52,11 @@ function renderHeader(
       onTvViewChange: vi.fn(),
       occlusionMode: 'tactical',
       onToggleOcclusion,
+      onToggleActive,
       ...overrides,
     }),
   );
-  return { onToggleOcclusion };
+  return { onToggleOcclusion, onToggleActive };
 }
 
 describe('GmRunHeader: переключатель режима перекрытий', () => {
@@ -97,21 +99,35 @@ describe('GmRunHeader: переключатель режима перекрыт�
 });
 
 describe('GmRunHeader: статус эфира', () => {
-  it('не дублирует «В эфире: name»: единственный статус — плашка ТВ', () => {
+  it('не дублирует «В эфире: name»: единственный статус — бейдж ТВ', () => {
     renderHeader();
     // Название сцены уже стоит в шапке, поэтому чипа «Live: name» и его
-    // пары «Not live / Show live» здесь нет: статус активной сцены виден по
-    // зелёной точке в списке и в панели инициативы.
+    // пары «Not live / Show live» здесь нет: бейдж ТВ сам говорит, в эфире
+    // ли текущая сцена (зелёный/серый), и он же отправляет её в эфир.
     expect(screen.queryByTestId('gm-run-on-tv')).toBeNull();
     expect(screen.queryByTestId('gm-run-off-tv')).toBeNull();
     expect(screen.queryByTestId('gm-run-activate')).toBeNull();
     expect(screen.queryByText('scenes.onAirNamed')).toBeNull();
-    expect(screen.queryByText('scenes.notOnAir')).toBeNull();
     expect(screen.queryByText('scenes.showOnAir')).toBeNull();
-    // Остаётся один статус ТВ — он про подключение экрана, а не про сцену.
     expect(screen.getAllByTestId('gm-run-tv-status')).toHaveLength(1);
-    expect(
-      screen.getByTestId('gm-run-tv-status').getAttribute('data-state'),
-    ).toBe('checking');
+    // Сцена не активна — бейдж-тумблер показывает «Не в эфире» и ждёт клика.
+    const badge = screen.getByTestId('gm-run-tv-status');
+    expect(badge.getAttribute('data-state')).toBe('off-air');
+    expect(badge.textContent).toBe('scenes.notOnAir');
+    expect(badge.tagName).toBe('BUTTON');
+  });
+
+  it('бейдж ТВ в шапке — тумблер: клик вызывает onToggleActive', () => {
+    const scene = makeTestScene();
+    const { onToggleActive } = renderHeader({
+      scene,
+      activeSceneId: scene.id,
+    });
+    const badge = screen.getByTestId('gm-run-tv-status');
+    expect(badge.getAttribute('data-state')).toBe('live');
+    expect(badge.textContent).toBe('scenes.onAir');
+    expect(badge.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(badge);
+    expect(onToggleActive).toHaveBeenCalledTimes(1);
   });
 });

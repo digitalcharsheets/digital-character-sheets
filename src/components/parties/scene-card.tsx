@@ -148,18 +148,17 @@ export function SceneCard({
                 aria-pressed={active}
                 aria-label={
                   active
-                    ? t('scenes.activeOnAirNamed', { name: scene.name })
+                    ? t('scenes.hideFromAirNamed', { name: scene.name })
                     : t('scenes.showOnAirNamed', { name: scene.name })
                 }
-                title={active ? t('scenes.onAir') : t('scenes.showOnAir')}
-                disabled={active}
+                title={active ? t('scenes.hideFromAir') : t('scenes.showOnAir')}
                 onClick={onActivate}
                 data-testid="scene-gallery-activate"
                 data-active={active ? 'true' : undefined}
                 className={cn(
-                  'rounded-full shadow-sm disabled:opacity-100',
+                  'rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none',
                   active
-                    ? 'border-success/50 bg-success-soft hover:bg-success-soft'
+                    ? 'border-success/50 bg-success-soft text-success-soft-foreground hover:bg-success-soft/80'
                     : 'bg-black/55 text-white hover:bg-black/70 hover:text-white',
                 )}
               >

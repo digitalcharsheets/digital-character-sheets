@@ -67,7 +67,8 @@ export function ScenesGallery({
   audience?: 'gm' | 'player';
   onOpen: (id: string) => void;
   onEdit?: (id: string) => void;
-  onActivate?: (id: string) => void;
+  /** Клик по кружку активации: `nextActive` — включить или снять с эфира. */
+  onActivate?: (id: string, nextActive: boolean) => void;
   onDelete?: (id: string) => void;
   /** Открыть выбор главы/локации для переноса сцены. */
   onMove?: (id: string) => void;
@@ -156,7 +157,11 @@ export function ScenesGallery({
               audience={audience}
               onOpen={() => onOpen(scene.id)}
               onEdit={onEdit ? () => onEdit(scene.id) : undefined}
-              onActivate={onActivate ? () => onActivate(scene.id) : undefined}
+              onActivate={
+                onActivate
+                  ? () => onActivate(scene.id, scene.id !== activeSceneId)
+                  : undefined
+              }
               onMove={onMove ? () => onMove(scene.id) : undefined}
               onDelete={onDelete ? () => onDelete(scene.id) : undefined}
             />

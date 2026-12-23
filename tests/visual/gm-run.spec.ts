@@ -59,10 +59,12 @@ test.describe('экран ведения', () => {
       const corridorId = list.scenes.find(
         (s) => s.name === 'Collapsed corridor',
       )!.id;
+      const eastId = list.scenes.find((s) => s.name === 'East chamber')!.id;
       expect(list.activeSceneId).toBe(hallId);
 
       // Верхняя полоса: «Ведение», сцена, контекст, ТВ и статус. Дублирующей
-      // плашки «Live: name» нет: имя сцены уже слева, а статус ТВ — один.
+      // плашки «Live: name» нет: имя сцены уже слева, а бейдж один — тумблер
+      // эфира текущей сцены (здесь она активна, поэтому «В эфире»/Live).
       await expect(page.getByTestId('gm-run-title')).toHaveText('Run game');
       const sceneName = page.getByTestId('gm-run-scene-name');
       const sceneContext = page.getByTestId('gm-run-context');
@@ -529,6 +531,57 @@ test.describe('экран ведения', () => {
         CORRIDOR_EXPECTED.hiddenTokenLabel,
       );
       await expect(tv.getByTestId('scene-portal-marker')).toHaveCount(0);
+
+      // Бейдж «В эфире» — тумблер в обе стороны: клик снимает коридор с
+      // эфира, и ТВ показывает заглушку; повторный клик возвращает сцену.
+      const tvStatus = page.getByTestId('gm-run-tv-status');
+      await expect(tvStatus).toHaveAttribute('data-state', 'live');
+      await expect(tvStatus).toHaveText('Live');
+      await expect(tvStatus).toHaveAttribute('aria-pressed', 'true');
+      await expect(tvStatus).toHaveAccessibleName(
+        'Take scene “Collapsed corridor” off air',
+      );
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'off-air');
+      await expect(tvStatus).toHaveText('Not live');
+      await expect(tvStatus).toHaveAttribute('aria-pressed', 'false');
+      await expect(tvStatus).toHaveAccessibleName(
+        'Show scene “Collapsed corridor” live',
+      );
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'клик по бейджу не снял сцену с эфира',
+        })
+        .toBeNull();
+      await expect(tv.getByTestId('display-empty')).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(tv.getByTestId('display-empty')).toContainText(
+        'No scene on air',
+      );
+      await expect(tv.getByTestId('display-empty')).toContainText(
+        'The GM is preparing the next scene',
+      );
+      await expect(tv.getByTestId('display-screen')).not.toContainText(
+        'Collapsed corridor',
+      );
+      await expect(tv.getByTestId('display-screen')).not.toContainText(
+        'Hall of the drowned',
+      );
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'live');
+      await expect(tvStatus).toHaveText('Live');
+      await expect(corridorItem).toHaveAttribute('data-active', 'true');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'повторный клик не вернул коридор в эфир',
+        })
+        .toBe(corridorId);
+      await expect(tv.getByTestId('display-screen')).toContainText(
+        'Collapsed corridor',
+        { timeout: 15_000 },
+      );
+      await expect(tv.getByTestId('display-empty')).toHaveCount(0);
       await tv.close();
 
       // Токены и HP остались в своих сценах: в коридоре его враг и скрытый
@@ -580,23 +633,58 @@ test.describe('экран ведения', () => {
         })
         .toBe(hallId);
 
-      // Список сцен тоже переключает активную сцену; пустая сцена показывает
-      // пустое состояние токенов.
-      await sidebar
+      // Список сцен — предпросмотр у мастера: клик открывает сцену, но эфир
+      // остаётся на прежней. Бейдж-тумблер показывает «Не в эфире» и сам
+      // отправляет текущую сцену в эфир; отдельной кнопки в панели инициативы
+      // больше нет. Пустая сцена показывает пустое состояние.
+      const eastItem = sidebar
         .getByTestId('gm-run-scene-item')
-        .filter({ hasText: 'East chamber' })
-        .click();
+        .filter({ hasText: 'East chamber' });
+      await eastItem.click();
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'East chamber',
       );
       await expect(page.getByTestId('gm-run-tokens-empty')).toContainText(
         'No tokens on this scene yet.',
       );
+      // Эфир не переключился автоматически: активной осталась прежняя сцена.
       await expect
         .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
-          message: 'список сцен не переключил активную сцену',
+          message: 'список сцен не должен сам переключать эфир',
         })
-        .not.toBe(hallId);
+        .toBe(hallId);
+      await expect(eastItem).toHaveAttribute('data-active', 'false');
+      await expect(
+        sidebar
+          .getByTestId('gm-run-scene-item')
+          .filter({ hasText: 'Hall of the drowned' }),
+      ).toHaveAttribute('data-active', 'true');
+      await expect(tvStatus).toHaveAttribute('data-state', 'off-air');
+      await expect(tvStatus).toHaveText('Not live');
+      await expect(tvStatus).toHaveAccessibleName(
+        'Show scene “East chamber” live',
+      );
+      await expect(
+        page.getByRole('button', { name: 'Show live', exact: true }),
+      ).toHaveCount(0);
+      await screenshotPage(page, 'gm-run-off-air-desktop-en.png', {
+        maskAvatar: false,
+      });
+
+      // Клик по серому бейджу отправляет выбранную сцену в эфир: он зелёный,
+      // активная сцена сменилась (ТВ подхватит её на ближайшем опросе).
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'live');
+      await expect(tvStatus).toHaveText('Live');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'бейдж не отправил сцену в эфир',
+        })
+        .toBe(eastId);
+      await expect(eastItem).toHaveAttribute('data-active', 'true');
+
+      // Возврат в зал: снова предпросмотр, затем бейдж; и ещё раз в обе
+      // стороны — активный зал снимается с эфира и возвращается.
       await sidebar
         .getByTestId('gm-run-scene-item')
         .filter({ hasText: 'Hall of the drowned' })
@@ -607,6 +695,39 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
         HALL_EXPECTED.tokenCount + 1,
       );
+      await expect(tvStatus).toHaveAttribute('data-state', 'off-air');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'переход в зал не должен менять эфир',
+        })
+        .toBe(eastId);
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'live');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'бейдж не вернул зал в эфир',
+        })
+        .toBe(hallId);
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'off-air');
+      await expect(tvStatus).toHaveText('Not live');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'клик по «В эфире» не снял зал с эфира',
+        })
+        .toBeNull();
+      await expect(
+        page
+          .getByTestId('gm-run-scene-item')
+          .filter({ hasText: 'Hall of the drowned' }),
+      ).toHaveAttribute('data-active', 'false');
+      await tvStatus.click();
+      await expect(tvStatus).toHaveAttribute('data-state', 'live');
+      await expect
+        .poll(async () => (await runSceneList(page, partyId)).activeSceneId, {
+          message: 'бейдж не вернул зал в эфир после снятия',
+        })
+        .toBe(hallId);
 
       // Геометрия не изменилась ни от кликов, ни от панорамы/перетаскивания:
       // в ведении она только рисуется.

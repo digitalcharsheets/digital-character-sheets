@@ -80,18 +80,20 @@ function renderCard(active: boolean) {
 }
 
 describe('SceneCard: активация без текстового бейджа', () => {
-  it('активная: кнопка «Live» с aria-pressed, текста «On screen» нет', () => {
-    renderCard(true);
+  it('активная: кнопка «Live» с aria-pressed и снятием с эфира', () => {
+    const { onActivate } = renderCard(true);
     const card = screen.getByTestId('scene-gallery-card');
     expect(card.textContent).not.toContain('On screen');
     expect(card.className).toContain('ring-2');
     const button = screen.getByTestId('scene-gallery-activate');
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'Live');
-    expect(button).toHaveAttribute('aria-label', 'Scene “Hall” is live');
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('title', 'Take off air');
+    expect(button).toHaveAttribute('aria-label', 'Take scene “Hall” off air');
     // Статус не дублируется видимым текстом на карточке.
     expect(screen.queryByText('Live')).toBeNull();
+    fireEvent.click(button);
+    expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
   it('неактивная: «Show live» и aria-label по новому ключу', () => {

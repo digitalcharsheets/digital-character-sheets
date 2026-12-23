@@ -477,6 +477,8 @@ export const ruScenes = {
   'scenes.onAirNamed': 'В эфире: {name}',
   'scenes.onAirScene': 'В эфире · {name}',
   'scenes.notOnAir': 'Не в эфире',
+  'scenes.hideFromAir': 'Снять с эфира',
+  'scenes.hideFromAirNamed': 'Снять сцену «{name}» с эфира',
   'scenes.showOnAir': 'Показать в эфире',
   'scenes.showOnAirNamed': 'Показать сцену «{name}» в эфире',
   'scenes.activeOnAirNamed': 'Сцена «{name}» уже в эфире',
@@ -607,9 +609,6 @@ export const ruScenes = {
   'scenes.runArchivedTitle': 'Стол в архиве',
   'scenes.runArchivedDesc':
     'Архивный стол нельзя вести. Восстановите стол, чтобы продолжить.',
-  'scenes.runTvLive': 'ТВ в эфире',
-  'scenes.runTvOff': 'ТВ не подключён',
-  'scenes.runTvChecking': 'Проверяем ТВ…',
   'scenes.runActivateError': 'Не удалось переключить активную сцену.',
   'scenes.runSceneError': 'Не удалось загрузить сцену для ведения.',
   'scenes.runSceneMissing': 'Сцена удалена или недоступна.',

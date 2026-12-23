@@ -181,7 +181,7 @@ export async function deleteSceneRequest(
 /** Сделать сцену активной на экране; возвращает новую ревизию раскладки. */
 export async function setActiveSceneRequest(
   partyId: string,
-  sceneId: string,
+  sceneId: string | null,
 ): Promise<SceneActiveState> {
   const response = await fetch(`/api/parties/${partyId}/active-scene`, {
     method: 'PUT',

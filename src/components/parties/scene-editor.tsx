@@ -618,7 +618,9 @@ export function SceneEditor({
                   onExport={() => setExportOpen(true)}
                   onDuplicateScene={() => void duplicateScene(scene.id)}
                   onSaveTemplate={() => setSaveTemplateOpen(true)}
-                  onShowActive={() => void showActive(scene.id)}
+                  onToggleActive={() =>
+                    void showActive(active ? null : scene.id)
+                  }
                   onDeleteScene={() => void deleteScene(scene.id)}
                 />
               ) : null}
@@ -715,7 +717,9 @@ export function SceneEditor({
           onOpenViewer={openSceneViewer}
           onOpenLocationViewer={openLocationViewer}
           onOpenEditor={openSceneEditor}
-          onActivateScene={(id) => void showActive(id)}
+          onActivateScene={(id, nextActive) =>
+            void showActive(nextActive ? id : null)
+          }
           onDeleteScene={(id) => void deleteScene(id)}
           onCreateScene={() => setCreateOpen(true)}
           focusLocationId={focusLocationId}

@@ -22,6 +22,10 @@ import { setActiveSceneRequest, type SceneListData } from './scene-client';
  * цели не отправляются, `scenesRev` всегда берётся из ответа актуального
  * запроса, а ошибка откатывает к последней подтверждённой сцене — не к той,
  * что была до устаревшего запроса.
+ *
+ * Цель `null` — снять сцену с эфира (ТВ показывает заглушку). Поэтому
+ * «желания нет» отличается от «желаем снять»: `desired === undefined` —
+ * ожидания нет, `desired === null` — ждём пустой эфир.
  */
 
 export interface UseSceneActiveSceneOptions {
@@ -40,9 +44,9 @@ interface ConfirmedActiveState {
 interface ActiveSwitchState {
   /** Последнее состояние, подтверждённое сервером (или загруженным списком). */
   confirmed: ConfirmedActiveState;
-  /** Последний выбор пользователя, ещё не подтверждённый сервером. */
-  desired: string | null;
-  inFlight: { target: string; requestId: number } | null;
+  /** Последний выбор пользователя, ещё не подтверждённый сервером; `undefined` — нет ожидания. */
+  desired: string | null | undefined;
+  inFlight: { target: string | null; requestId: number } | null;
   requestId: number;
   unmounted: boolean;
 }
@@ -52,7 +56,9 @@ export function useSceneActiveScene({
   list,
   setList,
   onError,
-}: UseSceneActiveSceneOptions): { showActive: (sceneId: string) => void } {
+}: UseSceneActiveSceneOptions): {
+  showActive: (sceneId: string | null) => void;
+} {
   const stateRef = useRef<ActiveSwitchState | null>(null);
   if (stateRef.current === null) {
     stateRef.current = {
@@ -60,7 +66,7 @@ export function useSceneActiveScene({
         activeSceneId: list?.activeSceneId ?? null,
         scenesRev: list?.scenesRev ?? 0,
       },
-      desired: null,
+      desired: undefined,
       inFlight: null,
       requestId: 0,
       unmounted: false,
@@ -74,7 +80,9 @@ export function useSceneActiveScene({
   // перезагрузка/удаление сцены могли сменить активную и `scenesRev`.
   useEffect(() => {
     const state = stateRef.current;
-    if (!state || state.inFlight !== null || state.desired !== null) return;
+    if (!state || state.inFlight !== null || state.desired !== undefined) {
+      return;
+    }
     state.confirmed = { activeSceneId: listActive, scenesRev: listRev };
   }, [listActive, listRev]);
 
@@ -98,13 +106,13 @@ export function useSceneActiveScene({
     while (
       !state.unmounted &&
       state.inFlight === null &&
-      state.desired !== null
+      state.desired !== undefined
     ) {
       const target = state.desired;
       if (target === state.confirmed.activeSceneId) {
         // Пока запрос был в полёте, пользователь вернулся к подтверждённой
         // сцене: слать нечего, выравниваем подсветку по серверу.
-        state.desired = null;
+        state.desired = undefined;
         setList((current) =>
           current
             ? { ...current, activeSceneId: state.confirmed.activeSceneId }
@@ -123,8 +131,8 @@ export function useSceneActiveScene({
           activeSceneId: next.activeSceneId,
           scenesRev: next.scenesRev,
         };
-        if (state.desired === null || state.desired === target) {
-          state.desired = null;
+        if (state.desired === undefined || state.desired === target) {
+          state.desired = undefined;
           setList((current) =>
             current
               ? {
@@ -148,12 +156,12 @@ export function useSceneActiveScene({
       } catch {
         if (state.unmounted || state.requestId !== requestId) return;
         state.inFlight = null;
-        if (state.desired !== null && state.desired !== target) {
+        if (state.desired !== undefined && state.desired !== target) {
           // Ошибка устаревшего запроса: пользователь уже выбрал другое,
           // откатывать его подсветку и пугать тостом незачем.
           continue;
         }
-        state.desired = null;
+        state.desired = undefined;
         setList((current) =>
           current
             ? { ...current, activeSceneId: state.confirmed.activeSceneId }
@@ -166,13 +174,16 @@ export function useSceneActiveScene({
   }, [onError, partyId, setList]);
 
   const showActive = useCallback(
-    (sceneId: string) => {
+    (sceneId: string | null) => {
       const state = stateRef.current;
       if (!state || state.unmounted || !ready) return;
       // Уже показана (подтверждена или оптимистично выбрана) — дубль не шлём.
       // Сравниваем с желаемой, а не с `list`: в одном тике до перерисовки
       // список ещё старый, и клик «C, затем обратно B» потерялся бы.
-      const shown = state.desired ?? state.confirmed.activeSceneId;
+      const shown =
+        state.desired !== undefined
+          ? state.desired
+          : state.confirmed.activeSceneId;
       if (shown === sceneId) return;
       state.desired = sceneId;
       setList((current) =>

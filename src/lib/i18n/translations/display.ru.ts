@@ -26,9 +26,9 @@ export const ruDisplay = {
   'display.round': 'Раунд {round}',
   'display.turnOf': 'Ход: {name}',
   'display.noInitiative': 'Инициатива не ведётся',
-  'display.emptyScene': 'Активная сцена не выбрана',
+  'display.emptyScene': 'Сцена не в эфире',
   'display.emptySceneHint':
-    'Выберите сцену в панели мастера и откройте экран заново.',
+    'Мастер готовит следующую сцену — она появится здесь автоматически.',
   'display.autoRefresh': 'автообновление · {seconds} с',
   'display.hiddenHint':
     'Экран показывает только видимые токены. Скрытые враги и заметки мастера остаются в панели.',

@@ -32,7 +32,7 @@ export function SceneInspector({
   portalTargets,
   onSceneChange,
   onDeleteSelection,
-  onShowActive,
+  onToggleActive,
   onDeleteScene,
   onBoolean,
   canBoolean,
@@ -65,7 +65,7 @@ export function SceneInspector({
   portalTargets?: ScenePortalTarget[];
   onSceneChange: (scene: SceneRecord) => void;
   onDeleteSelection: () => void;
-  onShowActive: () => void;
+  onToggleActive: () => void;
   onDeleteScene: () => void;
   onBoolean: (kind: 'merge' | 'subtract', baseId?: string) => void;
   canBoolean: boolean;
@@ -99,7 +99,7 @@ export function SceneInspector({
           portalTargets={portalTargets}
           active={active}
           onSceneChange={onSceneChange}
-          onShowActive={onShowActive}
+          onToggleActive={onToggleActive}
           onDeleteScene={onDeleteScene}
           onExport={onExport}
           onDuplicateScene={onDuplicateScene}
@@ -124,7 +124,6 @@ export function SceneInspector({
           active={active}
           dirty={dirty ?? false}
           onSceneChange={onSceneChange}
-          onShowActive={onShowActive}
           onSave={onSave}
         />
       ) : null}

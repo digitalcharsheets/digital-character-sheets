@@ -183,7 +183,6 @@ function renderPanel(selection: SceneSelection, readOnly = false): void {
       active: false,
       onSelectToken: vi.fn(),
       onSceneChange: vi.fn(),
-      onShowActive: vi.fn(),
       onAddPlayer: vi.fn(),
     }),
   );

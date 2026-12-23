@@ -73,7 +73,8 @@ export function ScenesLibrary({
   /** Клик по картинке локации: полноэкранный read-only просмотр. */
   onOpenLocationViewer: (locationId: string) => void;
   onOpenEditor: (sceneId: string) => void;
-  onActivateScene: (sceneId: string) => void;
+  /** Кружок на карточке: включить сцену в эфир или снять её. */
+  onActivateScene: (sceneId: string, nextActive: boolean) => void;
   onDeleteScene: (sceneId: string) => void;
   /** Открыть диалог создания сцены в выбранной главе (или без главы). */
   onCreateScene: () => void;

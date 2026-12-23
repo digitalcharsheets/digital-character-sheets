@@ -41,7 +41,6 @@ export function SceneTurnsPanel({
   active,
   dirty,
   onSceneChange,
-  onShowActive,
   onSave,
 }: {
   scene: SceneRecord;
@@ -51,7 +50,6 @@ export function SceneTurnsPanel({
   /** Есть несохранённые правки: ТВ увидит изменения только после сохранения. */
   dirty: boolean;
   onSceneChange: (scene: SceneRecord) => void;
-  onShowActive?: () => void;
   onSave?: () => void;
 }) {
   const { t } = useTranslation();
@@ -113,22 +111,9 @@ export function SceneTurnsPanel({
         </div>
       ) : null}
       {!active ? (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="text-muted-foreground text-xs">
-            {t('scenes.initiativeInactive')}
-          </p>
-          {onShowActive ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={readOnly}
-              onClick={onShowActive}
-            >
-              {t('scenes.showOnAir')}
-            </Button>
-          ) : null}
-        </div>
+        <p className="text-muted-foreground mt-1 text-xs">
+          {t('scenes.initiativeInactive')}
+        </p>
       ) : null}
 
       {enabled ? (

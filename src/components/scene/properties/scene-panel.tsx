@@ -14,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,6 +35,7 @@ import {
   type SceneRecord,
   type SceneTexture,
 } from '@/lib/scene';
+import { cn } from '@/lib/utils';
 
 import { ScenePortalsPanel, type ScenePortalTarget } from './portals-panel';
 
@@ -66,7 +66,7 @@ export function SceneSettingsPanel({
   portalTargets,
   active,
   onSceneChange,
-  onShowActive,
+  onToggleActive,
   onDeleteScene,
   onExport,
   onDuplicateScene,
@@ -80,7 +80,8 @@ export function SceneSettingsPanel({
   portalTargets?: ScenePortalTarget[];
   active: boolean;
   onSceneChange: (scene: SceneRecord) => void;
-  onShowActive: () => void;
+  /** Бейдж «В эфире/Не в эфире» — тумблер: включить сцену или снять её. */
+  onToggleActive: () => void;
   onDeleteScene: () => void;
   /** Экспорт текущего вида (доступен и в read-only: файл не меняет сцену). */
   onExport?: () => void;
@@ -127,11 +128,42 @@ export function SceneSettingsPanel({
       <section className="border-border bg-background rounded-lg border p-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('scenes.sceneSection')}</h3>
-          {active ? (
-            <Badge variant="success" data-testid="scene-panel-on-air">
-              {t('scenes.onAir')}
-            </Badge>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={readOnly}
+            aria-pressed={active}
+            data-testid="scene-panel-on-air"
+            data-state={active ? 'live' : 'off-air'}
+            data-action={active ? 'hide' : 'show'}
+            aria-label={
+              active
+                ? t('scenes.hideFromAirNamed', { name: scene.name })
+                : t('scenes.showOnAirNamed', { name: scene.name })
+            }
+            title={
+              active
+                ? t('scenes.hideFromAirNamed', { name: scene.name })
+                : t('scenes.showOnAirNamed', { name: scene.name })
+            }
+            onClick={onToggleActive}
+            className={cn(
+              'gap-1.5 rounded-full px-2.5 text-xs font-semibold',
+              active
+                ? 'border-success/25 bg-success-soft text-success-soft-foreground hover:bg-success-soft/80'
+                : 'border-border bg-muted text-muted-foreground hover:bg-muted/70',
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'h-2 w-2 shrink-0 rounded-full',
+                active ? 'bg-success' : 'bg-muted-foreground/60',
+              )}
+            />
+            {active ? t('scenes.onAir') : t('scenes.notOnAir')}
+          </Button>
         </div>
         <div className="mt-2 space-y-2">
           <div className="space-y-1">
@@ -302,15 +334,6 @@ export function SceneSettingsPanel({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="default"
-              disabled={readOnly || active}
-              onClick={onShowActive}
-            >
-              {t('scenes.showOnAir')}
-            </Button>
             {onExport ? (
               <Button
                 type="button"

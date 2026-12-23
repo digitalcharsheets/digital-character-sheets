@@ -26,9 +26,9 @@ export const enDisplay = {
   'display.round': 'Round {round}',
   'display.turnOf': 'Turn: {name}',
   'display.noInitiative': 'Initiative is not tracked',
-  'display.emptyScene': 'No active scene',
+  'display.emptyScene': 'No scene on air',
   'display.emptySceneHint':
-    'Choose a scene in the GM panel and open this screen again.',
+    'The GM is preparing the next scene — it will appear here automatically.',
   'display.autoRefresh': 'auto-refresh · {seconds} s',
   'display.hiddenHint':
     'Only visible tokens are shown. Hidden enemies and GM notes stay in the panel.',

@@ -387,6 +387,8 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
         onToggleOcclusion={toggleOcclusion}
         panelOpen={isTabletScreen ? panelOpen : undefined}
         onTogglePanel={isTabletScreen && !readOnly ? togglePanel : undefined}
+        activeSceneId={run.activeSceneId}
+        onToggleActive={() => void run.toggleCurrentActive()}
       />
 
       {body ? (
@@ -612,7 +614,6 @@ function GmRunWorkspace({ partyId }: { partyId: string }) {
                 active={run.isActive}
                 onSelectToken={run.selectToken}
                 onSceneChange={run.mutate}
-                onShowActive={() => void run.activateCurrent()}
                 onAddPlayer={() => setAddOpen(true)}
                 panelOpen={panelVisible}
               />
