@@ -82,6 +82,17 @@ const SHOTS: Record<
   },
 };
 
+const ROUNDING: Record<Edition, { line: string; other: string }> = {
+  dh1: {
+    line: 'Lift and Push are rounded up to whole kilograms.',
+    other: 'DH2',
+  },
+  dh2: {
+    line: 'Lift and Push are exactly ×2 and ×4 of Carry.',
+    other: 'DH1',
+  },
+};
+
 const SEEDS: Record<
   Edition,
   { segment: string; name: string; normal: Seed; overload: Seed }
@@ -282,6 +293,12 @@ for (const edition of ['dh1', 'dh2'] as const) {
         await expect(carry.getByTestId('carry-marker')).toHaveCount(0);
         await expect(carry.getByTestId('carry-over-zone')).toHaveCount(0);
         await expect(carry).not.toContainText('Encumbered');
+        // «Модификаторы» — ручная заметка, и это написано рядом с полем.
+        await expect(carry).toContainText(
+          'Manual note; does not affect calculations.',
+        );
+        // Старой подсказки под блоком нет: состав веса — в «Как считается».
+        await expect(carry).not.toContainText('Total weight:');
 
         // Доли сегментов — от Ноши: 12/45, 5/45, 21/45.
         const widths = await bar.evaluate((element) => {
@@ -309,6 +326,10 @@ for (const edition of ['dh1', 'dh2'] as const) {
         const info = page.getByTestId('carry-info-content');
         await expect(info).toBeVisible();
         await expect(info).toContainText('How it works');
+        // Состав веса — в поповере: инвентарь × количество + броня + оружие.
+        await expect(info).toContainText(
+          'Total weight: inventory rows (weight × quantity; “lost” rows excluded) + all filled armour slots + equipped weapons. An empty weight field counts as 0.',
+        );
         await expect(info).toContainText(
           'Carry, Lift and Push come from the Strength and Toughness bonus table',
         );
@@ -323,8 +344,9 @@ for (const edition of ['dh1', 'dh2'] as const) {
         await expect(info).toContainText(
           `${config.normal.formula.bonuses} → Carry 45 · Lift 90 · Push 180 kg`,
         );
-        await expect(info).toContainText('DH1 rounds Lift/Push up');
-        await expect(info).toContainText('DH2 uses exactly ×2 and ×4');
+        // Внутри редакции — только её правило, без упоминания соседней.
+        await expect(info).toContainText(ROUNDING[edition].line);
+        await expect(info).not.toContainText(ROUNDING[edition].other);
         await screenshotPage(page, SHOTS[edition].tooltip);
 
         // ── Перегруз: 52 / 45 кг (14 + 9 + 29), риска Ноши и штриховка.

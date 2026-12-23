@@ -3052,9 +3052,10 @@ export function EquipmentInventorySection({
                     encumbered: t('dh1.encumbered'),
                     capped: t('dh1.carryCapped'),
                     notes: t('dh1.carryNotes'),
-                    hint: t('dh1.carryHint'),
+                    notesHint: t('dh1.carryNotesHint'),
                     unit: t('dh1.carryUnit'),
                     how: t('dh1.carryHow'),
+                    howWeight: t('dh1.carryHowWeight'),
                     bar: t('dh1.carryBarLabel', {
                       armor: formatKg(carryBreakdown.armor),
                       weapons: formatKg(carryBreakdown.weapons),
@@ -3081,7 +3082,7 @@ export function EquipmentInventorySection({
                       push: formatKg(carryValues.push),
                     }),
                     howOverload: t('dh1.carryHowOverload'),
-                    howEditions: t('dh1.carryHowEditions'),
+                    howRounding: t('dh1.carryHowRounding'),
                   }}
                   encumbered={carryEncumbered}
                   capped={carryValues.capped}

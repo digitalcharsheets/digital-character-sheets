@@ -51,9 +51,11 @@ const LABELS: CarrySummaryProps['labels'] = {
   encumbered: 'Перегружен',
   capped: 'SB+TB > 20: показан максимум таблицы',
   notes: 'Модификаторы',
-  hint: 'Вес: инвентарь + броня + экипированное оружие. Пустое «Вес, кг» = 0.',
+  notesHint: 'Ручная заметка; на расчёт не влияет.',
   unit: 'кг',
   how: 'Как считается',
+  howWeight:
+    'Общий вес: строки инвентаря (вес × количество) + броня + экипированное оружие. Пустое поле веса = 0.',
   bar: 'Шкала нагрузки: броня 12 кг, оружие 5 кг, инвентарь 21 кг из 45 кг',
   howLimits:
     'Ноша, Подъём и Толкание — по таблице от бонусов Силы и Выносливости:',
@@ -63,7 +65,7 @@ const LABELS: CarrySummaryProps['labels'] = {
   howTbExample: 'Выносливость 42 → 4',
   howFormula: 'SB 3 + TB 4 = 7 → Ноша 45 · Подъём 90 · Толкание 180 кг',
   howOverload: 'Перегруз — вес строго больше Ноши.',
-  howEditions: 'DH1 округляет вверх, DH2 — ровно ×2 и ×4.',
+  howRounding: 'Подъём и Толкание округляются вверх до целых кг.',
 };
 
 function renderSummary(overrides: Partial<CarrySummaryProps> = {}) {
@@ -134,7 +136,9 @@ describe('CarrySummary: шкала и легенда', () => {
     expect(root).toHaveTextContent('Толкание');
     expect(root).toHaveTextContent('180 кг');
     expect(root).toHaveTextContent('Модификаторы');
-    expect(root).toHaveTextContent(LABELS.hint);
+    expect(root).toHaveTextContent(LABELS.notesHint);
+    // Состав веса — только в поповере «Как считается»; снизу его больше нет.
+    expect(screen.queryByText(LABELS.howWeight)).toBeNull();
     expect(root).not.toHaveTextContent('Перегружен');
     expect(screen.getByTestId('carry-bar')).toHaveAttribute(
       'aria-label',
@@ -201,6 +205,7 @@ describe('CarrySummary: подсказка «Как считается»', () =>
     const content = await screen.findByTestId('carry-info-content');
     expect(content).toBeVisible();
     expect(content).toHaveAttribute('role', 'dialog');
+    expect(content).toHaveTextContent(LABELS.howWeight);
     expect(content).toHaveTextContent(LABELS.howLimits);
     expect(content).toHaveTextContent('SB');
     expect(content).toHaveTextContent(LABELS.howSb);
@@ -210,7 +215,7 @@ describe('CarrySummary: подсказка «Как считается»', () =>
     expect(content).toHaveTextContent(LABELS.howTbExample);
     expect(content).toHaveTextContent(LABELS.howFormula);
     expect(content).toHaveTextContent(LABELS.howOverload);
-    expect(content).toHaveTextContent(LABELS.howEditions);
+    expect(content).toHaveTextContent(LABELS.howRounding);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 

@@ -26,9 +26,14 @@ const BONUS_SHORT = { sb: 'SB', tb: 'TB' } as const;
  * оружие и инвентарь. Длина шкалы — Ноша; при перегрузе она растягивается до
  * общего веса, на «Ноше» стоит риска, а превышение заштриховано. Цвета сегментов
  * — диаграммные токены `--carry-*`, поэтому шкала читается в тёмной и светлой
- * темах; подписи и легенда остаются на обычных токенах текста. Формула
- * «Как считается» объясняет именно характеристики (SB/TB), состав веса — в
- * подсказке под блоком, чтобы не повторять одно и то же дважды.
+ * темах; подписи и легенда остаются на обычных токенах текста.
+ *
+ * «Как считается» — единственное место с полным расчётом: состав общего веса
+ * (инвентарь + броня + экипированное оружие), формула SB/TB и правило
+ * округления своей редакции. Подсказки под блоком больше нет, чтобы не
+ * повторять одно и то же и не оставлять двусмысленную строку. «Модификаторы» —
+ * свободная заметка для ручных поправок; рядом с полем так и написано, что на
+ * расчёт она не влияет.
  */
 interface CarrySummaryProps {
   title: string;
@@ -61,10 +66,11 @@ interface CarrySummaryProps {
     encumbered: string;
     capped: string;
     notes: string;
-    hint: string;
+    notesHint: string;
     unit: string;
     how: string;
     bar: string;
+    howWeight: string;
     howLimits: string;
     howSb: string;
     howTb: string;
@@ -72,7 +78,7 @@ interface CarrySummaryProps {
     howTbExample: string;
     howFormula: string;
     howOverload: string;
-    howEditions: string;
+    howRounding: string;
   };
   encumbered: boolean;
   capped: boolean;
@@ -172,7 +178,9 @@ export function CarrySummary({
               className="w-[22.5rem] max-w-[calc(100vw-1.5rem)] p-3 text-xs leading-relaxed"
             >
               <p className="text-sm font-semibold">{labels.how}</p>
-              <p className="text-muted-foreground mt-1">{labels.howLimits}</p>
+              <p className="text-muted-foreground mt-1">{labels.howWeight}</p>
+              <div className="bg-border my-2 h-px" />
+              <p className="text-muted-foreground">{labels.howLimits}</p>
               <div className="mt-2 space-y-1">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-baseline gap-1.5">
@@ -201,7 +209,7 @@ export function CarrySummary({
                 </div>
               </div>
               <p className="text-muted-foreground text-10px mt-2">
-                {labels.howOverload} {labels.howEditions}
+                {labels.howOverload} {labels.howRounding}
               </p>
             </PopoverContent>
           </Popover>
@@ -334,8 +342,10 @@ export function CarrySummary({
         ) : (
           <p className="text-sm break-words">{notes || '-'}</p>
         )}
+        <p className="text-muted-foreground text-10px mt-1">
+          {labels.notesHint}
+        </p>
       </div>
-      <p className="text-muted-foreground text-10px mt-1">{labels.hint}</p>
     </div>
   );
 }

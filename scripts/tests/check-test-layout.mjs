@@ -109,7 +109,7 @@ const GAME_MENTION_ALLOWANCE = {
     removeBy: 'остаётся: host-сценарий',
   },
   'tests/visual/dh-carry.spec.ts': {
-    max: 15,
+    max: 17,
     reason:
       'общий компонент CarrySummary у DH1/DH2 (D99): один сценарий проверяет шкалу, легенду, «Как считается» и перегруз в обеих редакциях; по-плагинные копии дублировали бы seeded-фикстуры и 200 строк теста',
     removeBy: 'остаётся: общий компонент CarrySummary',
