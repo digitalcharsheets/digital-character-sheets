@@ -369,7 +369,14 @@ again). Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes gallery
 of only the scenes the GM opened, with hidden tokens and `showHp: false`
 vitals filtered by the server — in fact player scene and location payloads
-carry no tokens at all (D88). Locations have their own `visibleToPlayers`
+carry no tokens at all (D88). Players see the **same card templates as the
+GM** (D96): scene cards are the shared `SceneCard` and location cards use the
+shared `LocationCard` in a read-only, player-audience mode — the same 16:10
+composite-map preview, title, counters and «Open location» button, but the
+player's preview is the token-free composite from `/locations/visible/:id`
+(empty locations show the same empty state), clicking the preview or the
+button opens the player location viewer, and no GM menu/edit controls appear;
+scene cards omit GM actions and count shapes only. Locations have their own `visibleToPlayers`
 switch in the location dialog; an opened location is shown as a composite of
 all its scenes, and a scene of an opened location is available to players even
 when its own switch is off. The GM scene viewer and the GM location viewer

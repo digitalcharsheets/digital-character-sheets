@@ -1956,6 +1956,25 @@ exports, test-only 225/225; dedupe 115 clones / 2 137 lines, ceiling 116 /
 2 150; `rc7-final-verify.log`). Unit and full-pass counts are in the journal
 §11.
 
+**Follow-up 0.57.1-rc.8 (D96, one card template for GM and player):** new host
+unit file `tests/unit/parties/player-location-preview.test.ts` (3: token-free
+composite from the allowlist detail, empty location without a request plus the
+empty state, failed load) and 2 new player-audience cases in
+`tests/unit/parties/location-card.test.ts` (shared template without GM controls,
+preview vs open separation, menu suppressed) — the unit suite becomes
+**895** files / **7 761** tests. Visual: `player-scenes.spec.ts` checks the
+unified location card (`data-audience="player"`, composite preview ready with
+no tokens/portals, no GM menu/map, no GM `location-card` test id) and opens the
+player location viewer from the preview; `player-scenes-desktop-en.png` is
+re-shot (no new baseline; GM frames unchanged). `npm run verify` — exit 0
+(895 unit files: 893/2; 7 761 tests: 7 758/3; smoke 100/100; deadcode 4 087
+exports, test-only 225/225; dedupe 115 clones / 2 137 lines, ceiling 116 /
+2 150; `rc8-final-verify.log`; `test:layout` 781 unit files). Full visual
+(`--update-snapshots=changed`, clean `npm ci`) — **814 passed / 4 skipped /
+0 failed** (9.1m); **533 baselines** (332 host + 201 plugin; 0 new, 1 re-shot:
+`player-scenes-desktop-en.png`). Unit and full-pass counts are in the journal
+§11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
