@@ -28,6 +28,42 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.4] - 2026-12-23
+
+Follow-up to rc.3: the “Table screen” link block now belongs to the table page
+and stays visible on every tab, not only on Scenes. No API, storage, export,
+scene or party schema, i18n or plugin changes.
+
+### Changed
+
+- **«Экран стола» on every table tab (D92).** `DisplayLinkBox` moved out of the
+  Scenes tab (the GM library and the player Scenes view) to the table page,
+  right under the tab strip, so the link block is visible on overview,
+  characters, notes, handouts, journal, scenes, members and settings — and
+  inside the location overview — instead of appearing only in Scenes. The
+  block is not duplicated in the scene editor overlay.
+  - **GM:** the same controls as before on any tab — «Create link» when there
+    is no/expired link; «Reissue link», «Revoke» (with confirmation), copy and
+    open while the link is active. On an archived table and on a GM phone the
+    block is read-only (management buttons disabled; a stored link shows its
+    archived status, no stored link shows a disabled «Create link»).
+  - **Player:** the same block on every tab, but only while the link is active
+    and only with copy/open (no issue/reissue/revoke); without an active link
+    the block is absent. Nothing is exposed to players beyond the existing
+    member-visible link (D44).
+- The player table without an active link still shows no block; the archived
+  GM table and the phone GM keep it as a read-only status.
+
+### Notes
+
+- No upgrade action and no new i18n keys (contract stays **2 202** keys);
+  plugins are unchanged (`dh1` 1.40.0, `dh2` 1.38.0, `dnd5e` 1.31.0,
+  `sandbox` 1.18.0).
+- Visual: new `table-gm-display-link-journal-en.png` and
+  `table-player-display-link-overview-en.png` baselines; table tabs, location
+  overview and archived-table frames re-shot because the block is now visible
+  on non-Scenes tabs.
+
 ## [0.57.1-rc.3] - 2026-12-23
 
 Follow-up to the rc.2 GM-RUN review: the air control is now one two-way badge,
