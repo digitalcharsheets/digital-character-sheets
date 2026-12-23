@@ -28,6 +28,30 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.57.1-rc.8] - 2026-12-23
+
+Follow-up to rc.6/rc.7: players now see scene and location cards in the same
+template as the GM, with read-only access and player-only actions. No API,
+storage, export, scene schema, i18n or plugin changes.
+
+### Changed
+
+- **One card template for GM and player (D96).** Location cards for the player
+  now use the same template as the GM: a 16:10 composite-map preview, the
+  location name, scene/size and cell/background counters, and the «Open
+  location» button. The player's preview is built from the server allowlist
+  without tokens or portals (an empty location shows the same empty state as
+  the GM's), and clicking the map or the button opens the read-only location
+  viewer. Player scene cards already used the shared scene-card template; they
+  keep the same preview, shape counter and «Open» button without GM actions.
+  The player never sees GM menus, edit/delete controls, tokens or portals.
+
+### Notes
+
+- No new i18n keys; the dictionaries stay at **2 204** keys per locale.
+- Visual: `player-scenes-desktop-en.png` re-shot with the unified location
+  card; GM scene/location frames are unchanged.
+
 ## [0.57.1-rc.7] - 2026-12-23
 
 Follow-up to rc.6: the location overview sidebar now splits scenes and
