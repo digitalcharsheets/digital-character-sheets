@@ -1908,6 +1908,26 @@ independent name edit applies over an external `quirk`). The full pass
 `common.unsavedRestoreDesc` is not on any baseline); the run and counts are in
 the journal §11.
 
+**Follow-up 0.57.1-rc.6 (D94, walls block tokens and cover them with X-ray off;
+tokens on a 0.25 grid):** new host unit files
+`tests/unit/scene/scene-token-placement.test.ts` (13: quarter-step validation,
+legacy 0.5 acceptance, wall-capsule clearance, `moveToken`/`addToken`/size/
+duplicate wall avoidance, rigid selection shift, `makeToken` snap) and
+`tests/unit/scene/wall-occlusion.test.ts` (8: flat/skew `wall-overlay` layer,
+diorama cinematic order for behind/on-wall/front tokens, focused aura,
+`DioramaSvg` object order); `scene-editor-canvas-occlusion` follows the raw
+pointer drag (quarter-cell result). The core unit suite is **894** files / **7 755** tests (7 752 passed / 3 skipped). Visual: new
+`tests/visual/scene-token-walls.spec.ts` (2 tests: GM-RUN X=6 → 6.25, drag into
+the wall holds, drag across lands on 4.25; TV cinematic diorama order and flat
+`wall-overlay` with a legacy on-wall token); `scene-occlusion.spec.ts` adds
+the flat-cinematic overlay assertion/order check and the
+`scene-occlusion-tv-flat-cinematic-dark-en.png` baseline. Full pass
+(`--update-snapshots=changed`, clean `npm ci`) — **813 passed / 4 skipped /
+0 failed** (1 flaky retried: D&D mobile theme font), 9.1m; **532 baselines**
+(331 host + 201 plugin; **4 new, 0 re-shot**: `scene-occlusion-tv-flat-cinematic-dark-en.png`,
+`scene-token-walls-{gm-run,tv-diorama-cinematic,tv-flat-cinematic}-desktop-en.png`;
+`scene-occlusion-tv-cinematic-dark-en.png` is unchanged). `npm run verify` — exit 0 (894 unit files: 892/2; 7 755 tests: 7 752/3; smoke 100/100); deadcode 4 084 exports (test-only 225/225); dedupe **115 clones / 2 138 lines** (ceiling 116 / 2 150, tightened this release); `test:layout` 780 unit files. Unit and full-pass counts are in the journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
