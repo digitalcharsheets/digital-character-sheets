@@ -1,5 +1,4 @@
-import { splitSkillName } from '@/games/shared/skill-name';
-
+import { splitSkillName } from './skill-name';
 import {
   DARK_HERESY_CORE_STATS,
   type CharacteristicCode,

@@ -5,11 +5,11 @@ import {
   idString,
   listOf,
   noteString,
+  numberIn,
   shortString,
 } from '../shared/limits';
 import {
   combatResourceSchema,
-  inventoryItemSchema,
   noteTabsSchema,
   questSchema,
 } from '../shared/schemas';
@@ -21,6 +21,20 @@ import { DND_DAMAGE_TYPES, type DnD5eCharacter } from './types';
  * заставляет TypeScript сверять схему с типом: если поле разъедется,
  * `tsc --noEmit` упадёт на этом файле, а не в рантайме импорта.
  */
+
+/** Предмет инвентаря: id, имя, статус, заметка и необязательные числовые поля. */
+const inventoryItemSchema = z.looseObject({
+  id: idString(),
+  name: z.string().max(FIELD_LIMITS.name),
+  status: z.enum(['default', 'lost']),
+  notes: noteString().optional(),
+  /** Количество в строке инвентаря; отсутствует у старых листов. */
+  quantity: z.number().int().min(1).max(FIELD_LIMITS.quantity).optional(),
+  /** Вес строки: допускает дробные значения. */
+  weight: numberIn(0, FIELD_LIMITS.weight).optional(),
+  /** Цена строки в целых единицах денег; редакции без цены поле не пишут. */
+  price: z.number().int().min(0).max(FIELD_LIMITS.money).optional(),
+});
 
 const abilitySchema = z.enum([
   'strength',

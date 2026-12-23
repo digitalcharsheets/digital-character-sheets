@@ -145,8 +145,9 @@ topic, not by plugin id:
   `elite.test.ts`, `psy.test.ts`, `influence.test.ts`, `acquisition-time.test.ts`,
   `rules.test.ts`;
 - sheet mechanics — `skill-training.test.ts`, `skill-characteristic.test.ts`,
-  `inventory.test.ts`, `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
-  `experience-log.test.ts`, `bulk-editor.test.ts`;
+  `skill-name.test.ts`, `inventory.test.ts`, `carry.test.ts`,
+  `carry-summary.test.ts`, `points.test.ts`, `movement.test.ts`,
+  `conditions.test.ts`, `experience-log.test.ts`, `bulk-editor.test.ts`;
 - party showcase and display — `party-summary.test.ts`,
   `display-conditions.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`,
@@ -162,7 +163,7 @@ format is v9 with `migrations: []`, and old files are converted by
 
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh2`: `create-form`, `creation`, `demo`,
-`sheets`, `editing` and `resources-reorder`.
+`sheets`, `editing`, `resources-reorder` and `carry`.
 [`tests/visual.json`](tests/visual.json) declares the screenshots the naming
 gate requires. Playwright writes the baselines next to the specs, in
 `tests/visual/__screenshots__/<project>/<spec>/*.png` (`<project>` is

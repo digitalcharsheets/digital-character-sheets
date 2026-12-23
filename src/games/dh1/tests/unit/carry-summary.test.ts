@@ -10,16 +10,17 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CarrySummary } from '@/games/shared/carry-summary';
+import { CarrySummary } from '@/games/dh1/sections/carry-summary';
 
 type CarrySummaryProps = Parameters<typeof CarrySummary>[0];
 
 /**
  * ─── LANDMARK: CARRY SUMMARY TESTS ────────────────────────────────────────
- * Шкала нагрузки DH1/DH2: сегменты «броня / оружие / инвентарь» в долях от
+ * Шкала нагрузки Dark Heresy 1-й редакции: сегменты «броня / оружие /
+ * инвентарь» в долях от
  * Ноши, легенда с весами, запас/перегруз и перегруз с риской «Ноши».
  * Отдельно проверяется поповер «Как считается»: он объясняет характеристики
- * (SB/TB), а состав веса остаётся в подсказке под блоком — без дублей.
+ * (SB/TB), а состав веса живёт в поповере — без дублей.
  */
 
 class ResizeObserverStub {
@@ -54,6 +55,8 @@ const LABELS: CarrySummaryProps['labels'] = {
   notesHint: 'Ручная заметка; на расчёт не влияет.',
   unit: 'кг',
   how: 'Как считается',
+  sb: 'SB',
+  tb: 'TB',
   howWeight:
     'Общий вес: строки инвентаря (вес × количество) + броня + экипированное оружие. Пустое поле веса = 0.',
   bar: 'Шкала нагрузки: броня 12 кг, оружие 5 кг, инвентарь 21 кг из 45 кг',
@@ -137,7 +140,7 @@ describe('CarrySummary: шкала и легенда', () => {
     expect(root).toHaveTextContent('180 кг');
     expect(root).toHaveTextContent('Модификаторы');
     expect(root).toHaveTextContent(LABELS.notesHint);
-    // Состав веса — только в поповере «Как считается»; снизу его больше нет.
+    // Состав веса есть только в поповере «Как считается».
     expect(screen.queryByText(LABELS.howWeight)).toBeNull();
     expect(root).not.toHaveTextContent('Перегружен');
     expect(screen.getByTestId('carry-bar')).toHaveAttribute(

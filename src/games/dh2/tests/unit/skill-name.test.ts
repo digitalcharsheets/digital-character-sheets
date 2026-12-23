@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitSkillName } from '@/games/shared/skill-name';
+import { splitSkillName } from '@/games/dh2/skill-name';
 
 /**
  * ─── LANDMARK: SKILL NAME PARTS TESTS ─────────────────────────────────────

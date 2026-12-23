@@ -44,9 +44,7 @@ import {
   useSheetCollapse,
   useTranslation,
 } from '@/games/plugin-host';
-import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
-import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
 import { ARMOR_TYPES, normalizeArmorType } from '../armor-types';
@@ -76,6 +74,8 @@ import {
   type InventoryItem,
 } from '../types';
 import { clampThrones, collectMonthlyIncome } from '../wealth';
+import { parseWeightKg } from '../weight';
+import { CarrySummary } from './carry-summary';
 import { CustomResourceCounter } from './custom-resource-counter';
 
 const defaultEquipment: DarkHeresyEquipment = {
@@ -3055,6 +3055,8 @@ export function EquipmentInventorySection({
                     notesHint: t('dh1.carryNotesHint'),
                     unit: t('dh1.carryUnit'),
                     how: t('dh1.carryHow'),
+                    sb: t('dh1.carrySb'),
+                    tb: t('dh1.carryTb'),
                     howWeight: t('dh1.carryHowWeight'),
                     bar: t('dh1.carryBarLabel', {
                       armor: formatKg(carryBreakdown.armor),

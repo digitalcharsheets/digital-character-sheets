@@ -127,9 +127,10 @@ topic, not by plugin id:
   `sororitas.test.ts`;
 - gender — `gender.test.ts`, `career-gender.test.ts`;
 - sheet mechanics — `rules.test.ts`, `skill-training.test.ts`,
-  `skill-characteristic.test.ts`, `inventory.test.ts`, `wealth.test.ts`,
-  `carry.test.ts`, `movement.test.ts`, `conditions.test.ts`,
-  `experience-log.test.ts`, `bulk-editor.test.ts`;
+  `skill-characteristic.test.ts`, `skill-name.test.ts`, `inventory.test.ts`,
+  `wealth.test.ts`, `carry.test.ts`, `carry-summary.test.ts`, `points.test.ts`,
+  `movement.test.ts`, `conditions.test.ts`, `experience-log.test.ts`,
+  `bulk-editor.test.ts`;
 - history and dictionary labels — `history-labels.test.ts`, `i18n-labels.test.ts`,
   `ru-labels.test.ts`;
 - party showcase — `party-summary.test.ts`;
@@ -143,8 +144,8 @@ format is v11 with `migrations: []`, and old files are converted by
 Visual specs live in [`tests/visual/`](tests/visual) and run with
 `npm run test:visual:plugin -- dh1`: `create-form`, `creation`, `demo`,
 `sheets`, `editing`, `dialogs`, `locale`, `themes`, `display-settings`,
-`unsaved`, `freshness`, `bulk-editor`, `conditions`, `reorder` and
-`weapons-reorder`. [`tests/visual.json`](tests/visual.json) declares the
+`unsaved`, `freshness`, `bulk-editor`, `conditions`, `reorder`,
+`weapons-reorder` and `carry`. [`tests/visual.json`](tests/visual.json) declares the
 screenshots the naming gate requires. Playwright writes the baselines next to the
 specs, in `tests/visual/__screenshots__/<project>/<spec>/*.png` (`<project>` is
 `desktop-games`, `mobile-games` or `tablet-games`); they are generated with

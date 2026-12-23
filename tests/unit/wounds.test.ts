@@ -1,41 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { listGameModules } from '@/games/registry';
-import { clampResourcePoints, clampWoundPoints } from '@/games/shared/points';
 import { validateCharacterPatch } from '@/lib/characters';
 
 import { makeCharacter } from '@tests/support';
 
-/**
- * Вунды DH: нижний предел `-max`. Проверяются и арифметика UI, и схема
- * редакций — иначе кнопка «−» уводит значение в минус, а сервер отвечает
- * `400 invalid_payload` (так и было до этого изменения).
- */
-describe('clampWoundPoints', () => {
-  it('опускает до -max и не ниже', () => {
-    expect(clampWoundPoints(0, 15)).toBe(0);
-    expect(clampWoundPoints(-15, 15)).toBe(-15);
-    expect(clampWoundPoints(-16, 15)).toBe(-15);
-    expect(clampWoundPoints(16, 15)).toBe(15);
-  });
-
-  it('при max = 0 не уходит в минус', () => {
-    expect(clampWoundPoints(-5, 0)).toBe(0);
-  });
-
-  it('защищает от NaN и дробей', () => {
-    expect(clampWoundPoints(Number.NaN, 10)).toBe(0);
-    expect(clampWoundPoints(2.9, 10)).toBe(2);
-  });
-});
-
-describe('clampResourcePoints', () => {
-  it('не опускается ниже нуля', () => {
-    expect(clampResourcePoints(-1, 10)).toBe(0);
-    expect(clampResourcePoints(11, 10)).toBe(10);
-  });
-});
-
+/** Вунды DH: нижний предел `-max` в схемах редакций и на патче PUT. */
 describe('wounds в схемах редакций', () => {
   for (const gameModule of listGameModules()) {
     const base = makeCharacter(gameModule.id);

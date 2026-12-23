@@ -13,7 +13,7 @@
 
 /*
   Tailwind v4: тёмная тема переключается классом `dark` на <html>
-  (next-themes, attribute="class"). Раньше это давал `darkMode: ['class']`.
+  (next-themes, attribute="class").
 */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -32,9 +32,9 @@
   --breakpoint-xl: 1300px;
   /*
     Широкий редактор сцен: три колонки от 1100 px. Значение в rem, а не px:
-    Tailwind v4 сортирует медиа-блоки по строке, и смешивание `48rem`/`1300px`
-    ставило `xl` раньше `md` — тогда `md:grid-cols-*` перебивал `xl`. С `rem`
-    порядок совпадает с числовым, и `desk` идёт после `md`.
+    Tailwind v4 сортирует медиа-блоки по строке, поэтому смешивание
+    `48rem`/`1300px` ставит `xl` раньше `md`, и `md:grid-cols-*` перебивает
+    `xl`. С `rem` порядок совпадает с числовым, и `desk` идёт после `md`.
   */
   --breakpoint-desk: 68.75rem;
 
@@ -56,10 +56,9 @@
   --text-4xl--line-height: calc(2.5rem * var(--text-scale));
   /*
     Служебные кегли ниже базовой ступени: в листах много подписей и плотных
-    таблиц на 8–15 px. Раньше это были произвольные `text-[10px]`, которые не
-    реагировали на «Размер шрифта»; теперь те же размеры, но через множитель,
-    как у остальных ступеней. Line-height не задаём: произвольный размер его
-    тоже не задавал, иначе поехала бы высота плотных строк.
+    таблиц на 8–15 px. Через множитель они реагируют на «Размер шрифта», как
+    остальные ступени. Line-height не задаём: иначе поехала бы высота плотных
+    строк.
   */
   --text-8px: calc(0.5rem * var(--text-scale));
   --text-9px: calc(0.5625rem * var(--text-scale));
@@ -160,15 +159,6 @@ body > div:first-child {
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    /*
-      ─── LANDMARK: CARRY_BAR_COLORS ───
-      Сегменты шкалы нагрузки DH1/DH2 (броня / оружие / инвентарь). Это
-      диаграммные, а не текстовые цвета: подписи и легенда остаются на
-      токенах текста, поэтому палитра работает и в тёмной, и в светлой теме.
-    */
-    --carry-armor: 194 52% 39%;
-    --carry-weapons: 14 51% 50%;
-    --carry-inventory: 41 68% 39%;
     --radius: 0.5rem;
     --sidebar-background: 240 18% 94%;
     --sidebar-foreground: 228 12% 13%;
@@ -216,9 +206,6 @@ body > div:first-child {
     --destructive-soft-foreground: 8 55% 30%;
     --border: 35 15% 72%;
     --input: 35 12% 52%;
-    --carry-armor: 194 50% 37%;
-    --carry-weapons: 12 53% 47%;
-    --carry-inventory: 40 64% 36%;
     --ring: 232 38% 42%;
     --sidebar-background: 38 38% 92%;
     --sidebar-foreground: 28 18% 16%;
@@ -272,9 +259,6 @@ body > div:first-child {
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --carry-armor: 195 38% 63%;
-    --carry-weapons: 13 72% 68%;
-    --carry-inventory: 40 59% 63%;
     --sidebar-background: 228 9% 15%;
     --sidebar-foreground: 40 8% 96%;
     --sidebar-primary: 232 55% 55%;
@@ -303,41 +287,14 @@ body > div:first-child {
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom, 1rem);
   }
-  /* Сегменты шкалы груза и штриховка перегруза (D99). Цвета — из
-     `--carry-*`; штриховка берёт `--destructive`, маркер Ноши — `--foreground`. */
-  .carry-seg-armor {
-    background-color: hsl(var(--carry-armor));
-  }
-  .carry-seg-weapons {
-    background-color: hsl(var(--carry-weapons));
-  }
-  .carry-seg-inventory {
-    background-color: hsl(var(--carry-inventory));
-  }
-  .carry-dot-armor {
-    background-color: hsl(var(--carry-armor));
-  }
-  .carry-dot-weapons {
-    background-color: hsl(var(--carry-weapons));
-  }
-  .carry-dot-inventory {
-    background-color: hsl(var(--carry-inventory));
-  }
-  .carry-over-zone {
-    background: repeating-linear-gradient(
-      135deg,
-      hsl(var(--destructive) / 0.65) 0 5px,
-      hsl(var(--destructive) / 0.28) 5px 10px
-    );
-  }
 }
 
 /*
-  Tailwind v4 изменил `space-y-*`: теперь `margin-block-end` ставится предыдущему
-  ребёнку, а не `margin-block-start` следующему (как было в v3). Для inline-детей
-  (`label`, `span`) вертикальный нижний margin не участвует в лейауте, поэтому
-  отступы между подписью и полем «схлопываются». Возвращаем семантику v3, чтобы
-  не менять вёрстку (эталоны визуальных тестов это фиксируют).
+  В Tailwind v4 `space-y-*` ставит `margin-block-end` предыдущему ребёнку, а не
+  `margin-block-start` следующему. Для inline-детей (`label`, `span`)
+  вертикальный нижний margin не участвует в лейауте, поэтому отступы между
+  подписью и полем «схлопываются». Задаём семантику v3, чтобы не менять вёрстку
+  (эталоны визуальных тестов это фиксируют).
 */
 @layer utilities {
   :where(.space-y-0\.5 > :not(:last-child)) {
@@ -497,12 +454,11 @@ body > div:first-child {
 ================================================================ */
 @container (min-width: 768px) and (max-width: 1299px) {
   /* LANDMARK: HEADER_SINGLE_ROW_ON_TABLET
-     Раньше шапка листа персонажа на планшете складывалась в две строки:
-     имя + параметры сверху, инструменты листа слева, иконки приложения
-     справа. После перехода инструментов листа на иконки (заметки, журнал,
-     тумблеры) группа занимает ~180px вместо 414–493px, и шапка спокойно
-     влезает в одну строку вплоть до 768px — там уже включается мобильный
-     компактный вид, где инструменты живут в сайдбаре.
+     Шапка листа персонажа на планшете держится в одну строку: имя +
+     параметры, инструменты листа слева, иконки приложения справа.
+     Инструменты листа — иконки (заметки, журнал, тумблеры), поэтому группа
+     занимает ~180px и влезает в одну строку вплоть до 768px — там уже
+     включается мобильный компактный вид, где инструменты живут в сайдбаре.
 
      `flex-wrap: nowrap` = «никогда не переносим»; `flex: 0 0 auto` у групп
      действий не даёт им сжиматься, поэтому ужимается (truncate) имя
@@ -609,8 +565,8 @@ body > div:first-child {
    полная. Переключение сделано контейнерным правилом, а не парой
    `md:`/`xl:`: `--breakpoint-xl` задан в px (1300px), а sm/md/lg — в rem,
    поэтому Tailwind v4 ставит медиа-блок xl раньше md, и `md:inline` /
-   `md:hidden` перебивают `xl:*`. На 768–1023 обе подписи по-прежнему
-   скрыты правилом NARROW_TABLET_HEADER_LABELS выше. */
+   `md:hidden` перебивают `xl:*`. На 768–1023 обе подписи скрыты правилом
+   NARROW_TABLET_HEADER_LABELS выше. */
 @container (min-width: 1300px) {
   .app-header.is-character-sheet .header-inspiration-short {
     display: none;
@@ -640,7 +596,7 @@ body > div:first-child {
     Ширины ядра живут отдельно от `--content-max`: его используют шапка и
     листы персонажей, менять его глобально нельзя. `--shell-max` — общая
     сетка шапки/подвала/контейнера; `--content-*` — колонка страницы внутри
-    неё. Узкие колонки центрируются в shell (D20), `standard` совпадает.
+    неё. Узкие колонки центрируются в shell, `standard` совпадает.
   */
   --shell-max: 1152px;
   --content-auth: 448px;

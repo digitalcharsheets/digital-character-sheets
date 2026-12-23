@@ -38,9 +38,7 @@ import {
   useSheetCollapse,
   useTranslation,
 } from '@/games/plugin-host';
-import { CarrySummary } from '@/games/shared/carry-summary';
 import { moveItem } from '@/games/shared/collection';
-import { parseWeightKg } from '@/games/shared/weight';
 import { cn } from '@/lib/utils';
 
 import { ARMOR_TYPES, normalizeArmorType } from '../armor-types';
@@ -63,6 +61,8 @@ import {
   type DH2Character,
   type InventoryItem,
 } from '../types';
+import { parseWeightKg } from '../weight';
+import { CarrySummary } from './carry-summary';
 import { CustomResourceCounter } from './custom-resource-counter';
 import { RequisitionBlock } from './requisition-block';
 
@@ -2699,6 +2699,8 @@ export function EquipmentInventorySection({
                     notesHint: t('dh2.carryNotesHint'),
                     unit: t('dh2.carryUnit'),
                     how: t('dh2.carryHow'),
+                    sb: t('dh2.carrySb'),
+                    tb: t('dh2.carryTb'),
                     howWeight: t('dh2.carryHowWeight'),
                     bar: t('dh2.carryBarLabel', {
                       armor: formatKg(carryBreakdown.armor),

@@ -41,7 +41,7 @@ export function readWeight(item: InventoryItem): number | undefined {
  * Сумма веса: только предметы «в наличии».
  *
  * `weight` — «за единицу»: итог умножается на `readQuantity`. Старые листы
- * не мигрируются, количество подставляется на чтении (D6); пустой вес — 0.
+ * не мигрируются, количество подставляется на чтении; пустой вес — 0.
  */
 export function inventoryTotals(items: readonly InventoryItem[]): {
   weight: number;

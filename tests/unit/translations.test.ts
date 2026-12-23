@@ -382,10 +382,11 @@ describe('переводы: целостность словарей', () => {
         ([key, value]) =>
           value === en[key] &&
           !SAME_VALUE_ALLOWED.has(key) &&
-          // S/M/L, проценты, маршрут, SVG/PNG, масштабы 1×/2× и размеры токенов — одинаковы.
+          // S/M/L, проценты, SVG/PNG, масштабы 1×/2×, размеры токенов и книжные сокращения SB/TB — одинаковы.
           !/^scenes\.(labelSize[ SML]|opacity(100|75|50)|zoomPercent|portalRoute|export(Format(Svg|Png)|Scale[12])|size[123])$/u.test(
             key,
-          ),
+          ) &&
+          !/\.carry(Sb|Tb)$/u.test(key),
       )
       .map(([key]) => key)
       .sort();

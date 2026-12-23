@@ -5,33 +5,20 @@ import {
   idString,
   listOf,
   noteString,
-  numberIn,
   shortString,
 } from './limits';
 
 /**
  * ─── LANDMARK: SHARED SCHEMAS ──────────────────────────────────────────────
  * Zod-схемы общих частей листа. Модули игр собирают из них свои схемы,
- * поэтому правила для инвентаря/квестов/ресурсов заданы в одном месте.
+ * поэтому правила для квестов, заметок и общих ресурсов заданы в одном месте.
+ * Форму предмета инвентаря каждая редакция объявляет сама.
  *
  * `z.looseObject` (а не `z.object`) — осознанно: старые файлы могут содержать
  * поля, которых уже нет в типе, и чтение не должно их молча выбрасывать.
  * Но поля, которые схема знает, обязаны иметь тип и границы: иначе строка
  * вместо числа или отрицательный предмет доезжают до файла.
  */
-
-export const inventoryItemSchema = z.looseObject({
-  id: idString(),
-  name: z.string().max(FIELD_LIMITS.name),
-  status: z.enum(['default', 'lost']),
-  notes: noteString().optional(),
-  /** Количество в строке инвентаря; отсутствует у старых листов. */
-  quantity: z.number().int().min(1).max(FIELD_LIMITS.quantity).optional(),
-  /** Вес строки: допускает дробные значения. */
-  weight: numberIn(0, FIELD_LIMITS.weight).optional(),
-  /** Цена строки в целых тронах; DH2 колонку не ведёт. */
-  price: z.number().int().min(0).max(FIELD_LIMITS.money).optional(),
-});
 
 export const noteTabSchema = z.looseObject({
   id: idString(),

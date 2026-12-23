@@ -12,9 +12,7 @@ import {
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
-/** Книжные сокращения бонусов Силы/Выносливости: одинаковы в RU и EN,
- * поэтому живут константой, а не дублируются в словарях (guard переводов). */
-const BONUS_SHORT = { sb: 'SB', tb: 'TB' } as const;
+import styles from '../sheet.module.css';
 
 /**
  * ─── LANDMARK: CARRY SUMMARY ───────────────────────────────────────────────
@@ -22,7 +20,7 @@ const BONUS_SHORT = { sb: 'SB', tb: 'TB' } as const;
  * флаг перегруза и заметка к модификаторам. Значения считает редакция, здесь
  * только раскладка и подписи; игры в компоненте нет.
  *
- * Шкала нагрузки (D99) собирается из разбивки веса: броня, экипированное
+ * Шкала нагрузки собирается из разбивки веса: броня, экипированное
  * оружие и инвентарь. Длина шкалы — Ноша; при перегрузе она растягивается до
  * общего веса, на «Ноше» стоит риска, а превышение заштриховано. Цвета сегментов
  * — диаграммные токены `--carry-*`, поэтому шкала читается в тёмной и светлой
@@ -30,10 +28,8 @@ const BONUS_SHORT = { sb: 'SB', tb: 'TB' } as const;
  *
  * «Как считается» — единственное место с полным расчётом: состав общего веса
  * (инвентарь + броня + экипированное оружие), формула SB/TB и правило
- * округления своей редакции. Подсказки под блоком больше нет, чтобы не
- * повторять одно и то же и не оставлять двусмысленную строку. «Модификаторы» —
- * свободная заметка для ручных поправок; рядом с полем так и написано, что на
- * расчёт она не влияет.
+ * округления своей редакции. «Модификаторы» — свободная заметка для ручных
+ * поправок; рядом с полем так и написано, что на расчёт она не влияет.
  */
 interface CarrySummaryProps {
   title: string;
@@ -69,6 +65,8 @@ interface CarrySummaryProps {
     notesHint: string;
     unit: string;
     how: string;
+    sb: string;
+    tb: string;
     bar: string;
     howWeight: string;
     howLimits: string;
@@ -185,7 +183,7 @@ export function CarrySummary({
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-baseline gap-1.5">
                     <span className="bg-muted text-10px inline-flex min-w-6 justify-center rounded px-1 py-0.5 font-semibold">
-                      {BONUS_SHORT.sb}
+                      {labels.sb}
                     </span>
                     {labels.howSb}
                   </span>
@@ -196,7 +194,7 @@ export function CarrySummary({
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="flex items-baseline gap-1.5">
                     <span className="bg-muted text-10px inline-flex min-w-6 justify-center rounded px-1 py-0.5 font-semibold">
-                      {BONUS_SHORT.tb}
+                      {labels.tb}
                     </span>
                     {labels.howTb}
                   </span>
@@ -230,24 +228,27 @@ export function CarrySummary({
         >
           <span
             data-carry-segment="armor"
-            className="carry-seg-armor absolute inset-y-0"
+            className={cn(styles.carrySegArmor, 'absolute inset-y-0')}
             style={{ left: `${armorLeft}%`, width: armorPct }}
           />
           <span
             data-carry-segment="weapons"
-            className="carry-seg-weapons absolute inset-y-0"
+            className={cn(styles.carrySegWeapons, 'absolute inset-y-0')}
             style={{ left: `${weaponsLeft}%`, width: weaponsPct }}
           />
           <span
             data-carry-segment="inventory"
-            className="carry-seg-inventory absolute inset-y-0"
+            className={cn(styles.carrySegInventory, 'absolute inset-y-0')}
             style={{ left: `${inventoryLeft}%`, width: inventoryPct }}
           />
           {markerPct !== null && (
             <>
               <span
                 data-testid="carry-over-zone"
-                className="carry-over-zone pointer-events-none absolute inset-y-0"
+                className={cn(
+                  styles.carryOverZone,
+                  'pointer-events-none absolute inset-y-0',
+                )}
                 style={{ left: `${markerPct}%`, right: 0 }}
               />
               <span
@@ -263,7 +264,12 @@ export function CarrySummary({
             data-testid="carry-legend-armor"
             className="inline-flex items-center gap-1.5"
           >
-            <span className="carry-dot-armor h-2 w-2 shrink-0 rounded-sm" />
+            <span
+              className={cn(
+                styles.carryDotArmor,
+                'h-2 w-2 shrink-0 rounded-sm',
+              )}
+            />
             {labels.armor}{' '}
             <span className="text-foreground font-semibold tabular-nums">
               {formatWeight(breakdown.armor)} {labels.unit}
@@ -273,7 +279,12 @@ export function CarrySummary({
             data-testid="carry-legend-weapons"
             className="inline-flex items-center gap-1.5"
           >
-            <span className="carry-dot-weapons h-2 w-2 shrink-0 rounded-sm" />
+            <span
+              className={cn(
+                styles.carryDotWeapons,
+                'h-2 w-2 shrink-0 rounded-sm',
+              )}
+            />
             {labels.weapons}{' '}
             <span className="text-foreground font-semibold tabular-nums">
               {formatWeight(breakdown.weapons)} {labels.unit}
@@ -283,7 +294,12 @@ export function CarrySummary({
             data-testid="carry-legend-inventory"
             className="inline-flex items-center gap-1.5"
           >
-            <span className="carry-dot-inventory h-2 w-2 shrink-0 rounded-sm" />
+            <span
+              className={cn(
+                styles.carryDotInventory,
+                'h-2 w-2 shrink-0 rounded-sm',
+              )}
+            />
             {labels.inventory}{' '}
             <span className="text-foreground font-semibold tabular-nums">
               {formatWeight(breakdown.inventory)} {labels.unit}

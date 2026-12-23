@@ -33,7 +33,6 @@ import {
   finishCreationReview,
   isCreationReview,
 } from '@/games/shared/creation-review';
-import { clampResourcePoints, clampWoundPoints } from '@/games/shared/points';
 import { cn } from '@/lib/utils';
 
 import { CreationReviewBanner } from './creation-review-banner';
@@ -41,6 +40,7 @@ import { STAT_UPGRADE_STEP, statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
 import { MicroButton, TinyIcon } from './kit';
 import { formatMovementValue, movementFromCharacter } from './movement';
+import { clampResourcePoints, clampWoundPoints } from './points';
 import { ArmorDisplay } from './sections/armor-display';
 import { CharacteristicsSection } from './sections/characteristics-section';
 import { MetricBox } from './sections/dh-ui-helpers';

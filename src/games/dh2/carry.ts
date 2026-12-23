@@ -1,7 +1,7 @@
-import { parseWeightKg } from '../shared/weight';
 import { statBonus, statTotal } from './dh-stats';
 import { inventoryTotals } from './inventory';
 import type { DH2Character } from './types';
+import { parseWeightKg } from './weight';
 
 /**
  * ─── LANDMARK: DH2 CARRY ───────────────────────────────────────────────────

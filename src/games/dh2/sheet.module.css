@@ -1,9 +1,9 @@
 /*
   Раскладка листа Dark Heresy (2-я редакция) на узком планшете (768–1299px).
 
-  Правила переехали из src/app/globals.css: раскладка листа принадлежит
-  плагину. Копия живёт и в dh1 — редакции независимы (D10): расходятся они
-  правкой в своей папке, а не общим файлом.
+  Раскладка листа принадлежит плагину, а не общему src/app/globals.css.
+  Копия живёт и в dh1 — редакции независимы: расходятся они правкой в своей
+  папке, а не общим файлом.
 
   CSS-модуль лежит вне `@layer`, поэтому перекрывает утилиты Tailwind v4
   (`@layer utilities`) по каскаду слоёв, даже если в разметке стоят
@@ -121,4 +121,51 @@
 
 :global([data-system='dh2']) :global(.font-headline) {
   font-family: 'DHCormorantSC', var(--font-headline), sans-serif;
+}
+
+/*
+  ─── LANDMARK: CARRY_BAR_COLORS ───
+  Цвета шкалы нагрузки диаграммные, а не текстовые: подписи и легенда
+  остаются на токенах текста, поэтому палитра читается в светлой, тёплой и
+  тёмной темах. Токены принадлежат листу, а не globals.css.
+*/
+.sheet {
+  --carry-armor: 194 52% 39%;
+  --carry-weapons: 14 51% 50%;
+  --carry-inventory: 41 68% 39%;
+}
+
+:global(.warm) .sheet {
+  --carry-armor: 194 50% 37%;
+  --carry-weapons: 12 53% 47%;
+  --carry-inventory: 40 64% 36%;
+}
+
+:global(.dark) .sheet {
+  --carry-armor: 195 38% 63%;
+  --carry-weapons: 13 72% 68%;
+  --carry-inventory: 40 59% 63%;
+}
+
+.carrySegArmor,
+.carryDotArmor {
+  background-color: hsl(var(--carry-armor));
+}
+
+.carrySegWeapons,
+.carryDotWeapons {
+  background-color: hsl(var(--carry-weapons));
+}
+
+.carrySegInventory,
+.carryDotInventory {
+  background-color: hsl(var(--carry-inventory));
+}
+
+.carryOverZone {
+  background: repeating-linear-gradient(
+    135deg,
+    hsl(var(--destructive) / 0.65) 0 5px,
+    hsl(var(--destructive) / 0.28) 5px 10px
+  );
 }
