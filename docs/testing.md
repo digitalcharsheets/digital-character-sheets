@@ -1991,6 +1991,20 @@ Full visual (`--update-snapshots=changed`, clean `npm ci`) — **815 passed /
 4 skipped / 0 failed** (9.2m); **535 baselines** (334 host + 201 plugin; 2 new,
 0 re-shot). Unit and full-pass counts are in the journal §11.
 
+**Follow-up 0.57.1-rc.10 (D98, DH1/DH2 weapon add buttons under headings):**
+visual-only fix in both DH equipment sections; `section-sdk.test.ts` regexes
+(`!readOnly && <Button data-testid="add-melee-weapon" …>`) still pass in both
+games, and `section-sdk`/`section-drag` unit files pass (23 tests). The DH1/DH2
+visual equipment frames with the add buttons are re-shot; unit counts stay
+895 files / 7 762 tests. `npm run verify` — exit 0 (895 unit files: 893/2;
+7 762 tests: 7 759/3; smoke 100/100; deadcode 4 088 exports, test-only 225/225;
+dedupe 115 clones / 2 137 lines, ceiling 116 / 2 150; `rc10-final-verify.log`;
+`test:layout` 781 unit files). Full visual (`--update-snapshots=changed`, clean
+`npm ci`) — **815 passed / 4 skipped / 0 failed** (9.2m); **535 baselines**
+(334 host + 201 plugin; 0 new, 8 re-shot: DH1 editing ×2, locale ×2, sheets ×3
+(desktop + mobile), DH2 mobile sheets ×1). Unit and full-pass counts are in the
+journal §11.
+
 ## Pre-deploy gate
 
 `npm run verify` runs [`scripts/predeploy.sh`](../scripts/predeploy.sh):
