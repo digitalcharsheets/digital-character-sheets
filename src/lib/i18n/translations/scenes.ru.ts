@@ -365,6 +365,7 @@ export const ruScenes = {
   'scenes.openInitiative': 'Открыть трекер ходов',
   'scenes.opacityValue': '{percent}% непрозрачности',
   'scenes.panelTabs': 'Вкладки панели сцены',
+  'scenes.locationPanelTabs': 'Вкладки панели локации',
   'scenes.actionLimit': 'Действие превысит лимиты сцены.',
   'scenes.libraryHint':
     'Главы объединяют локации и одиночные сцены. Экран стола по-прежнему показывает одну активную сцену.',

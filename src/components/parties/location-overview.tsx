@@ -6,6 +6,7 @@ import { ChevronLeft, Pencil, Plus } from 'lucide-react';
 
 import type { SceneListData } from '@/components/scene/scene-client';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/context/language-context';
 import type {
   PartyChapterRecord,
@@ -48,8 +49,9 @@ interface PendingPortalMove {
 /**
  * ─── LANDMARK: LOCATION OVERVIEW ──────────────────────────────────────────
  * Обзор локации для мастера: единая read-only карта на фиксированном холсте
- * (48×32 / 72×48) с токенами, HP и маркером скрытых, список сцен, выбранная
- * сцена с явной кнопкой «Показать» и переходы. Клик по плитке только
+ * (48×32 / 72×48) с токенами, HP и маркером скрытых, выбранная сцена с явной
+ * кнопкой «Показать» и две вкладки боковой панели — «Сцены в локации» и
+ * «Переходы» (D95). Клик по плитке только
  * выбирает сцену; в эфир её включает кнопка «Показать» (в строке и в панели
  * выбранной сцены), а активная сцена отмечена на карте кольцом и
  * `aria-current`; статус стола показан один раз — в шапке секции «Сцены в
@@ -505,139 +507,178 @@ export function LocationOverview({
             )}
           </div>
 
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 space-y-1">
-              <h3 className="text-sm font-semibold">
-                {t('scenes.locationScenes')}
-              </h3>
-              <p className="text-muted-foreground text-xs">
-                {t('scenes.locationMeta', {
-                  scenes: location.scenes.length,
-                  cols,
-                  rows,
-                })}
-              </p>
-              {/* Единственный статус эфира в обзоре: плитка, строка и панель
-                  выбранной сцены отмечают активную только кольцом/фоном. */}
-              <span
-                data-testid="overview-on-tv"
-                className="border-border bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+          {/* Сцены и переходы — две вкладки одной боковой панели: иначе
+              длинные списки бессмысленно растягивают обзор вниз. Активна
+              вкладка «Сцены в локации»; выбранная сцена и статус эфира
+              остаются над вкладками и видны с любой из них. */}
+          <Tabs defaultValue="scenes" className="space-y-2">
+            <TabsList
+              className="grid w-full grid-cols-2"
+              aria-label={t('scenes.locationPanelTabs')}
+            >
+              <TabsTrigger
+                value="scenes"
+                className="text-xs"
+                data-testid="location-tab-scenes"
               >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'h-2 w-2 shrink-0 rounded-full',
-                    activeScene
-                      ? 'bg-success'
-                      : 'border-muted-foreground/60 border',
-                  )}
-                />
-                <span className="truncate">
-                  {activeScene
-                    ? t('scenes.onAirNamed', { name: activeScene.name })
-                    : t('scenes.notOnAir')}
-                </span>
-              </span>
-            </div>
-            {canEdit ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={atLimit}
-                  title={
-                    atLimit
-                      ? t('scenes.locationScenesLimit', {
-                          limit: SCENE_LIMITS.scenesPerLocation,
-                        })
-                      : undefined
-                  }
-                  onClick={() => setAddOpen(true)}
-                  data-testid="location-add-scene"
-                >
-                  {t('scenes.addScene')}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={atLimit}
-                  title={
-                    atLimit
-                      ? t('scenes.locationScenesLimit', {
-                          limit: SCENE_LIMITS.scenesPerLocation,
-                        })
-                      : undefined
-                  }
-                  onClick={onCreateScene}
-                  data-testid="location-new-scene"
-                >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  {t('scenes.new')}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-          {atLimit && canEdit ? (
-            <p className="text-warning text-xs" data-testid="location-limit">
-              {t('scenes.locationScenesLimit', {
-                limit: SCENE_LIMITS.scenesPerLocation,
-              })}
-            </p>
-          ) : null}
-          {locationScenes.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {t('scenes.locationEmpty')} {t('scenes.locationEmptyHint')}
-            </p>
-          ) : (
-            <div className="space-y-1.5" data-testid="location-scene-list">
-              {locationScenes.map((scene) => {
-                const placement = placementById.get(scene.id);
-                if (!placement) return null;
-                return (
-                  <LocationSceneRow
-                    key={scene.id}
-                    partyId={partyId}
-                    scene={scene}
-                    x={placement.x}
-                    y={placement.y}
-                    active={scene.id === list.activeSceneId}
-                    selected={scene.id === selectedSceneId}
-                    layout={layout}
-                    canEdit={canEdit}
-                    onSelect={() => setSelectedSceneId(scene.id)}
-                    onShow={() => showScene(scene.id)}
-                    onEdit={() => onOpenEditor(scene.id)}
-                    onMove={() => setMoveSceneId(scene.id)}
-                    onPlace={placeAt}
-                    onNotice={(next) => setNotice(next)}
-                  />
-                );
-              })}
-            </div>
-          )}
+                {t('scenes.locationScenes')}
+              </TabsTrigger>
+              <TabsTrigger
+                value="portals"
+                className="text-xs"
+                data-testid="location-tab-portals"
+              >
+                {t('scenes.portalsTitle')}
+              </TabsTrigger>
+            </TabsList>
 
-          <LocationPortalsSection
-            entries={portalEntries}
-            loading={portalsLoading}
-            failed={portalsFailed}
-            noTargets={locationScenes.length < 2}
-            canEdit={canEdit}
-            selectedSceneId={selectedSceneId}
-            onSelectSource={setSelectedSceneId}
-            onAdd={() => setPortalDialog({ mode: 'create' })}
-            onEdit={(entry) =>
-              setPortalDialog({
-                mode: 'edit',
-                sourceSceneId: entry.sourceSceneId,
-                portal: entry.portal,
-              })
-            }
-            onDelete={(sourceSceneId, portalId) =>
-              void deletePortal(sourceSceneId, portalId)
-            }
-            onRetry={reloadPortals}
-          />
+            <TabsContent
+              value="scenes"
+              className="space-y-2"
+              data-testid="location-panel-scenes"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-muted-foreground text-xs">
+                    {t('scenes.locationMeta', {
+                      scenes: location.scenes.length,
+                      cols,
+                      rows,
+                    })}
+                  </p>
+                  {/* Единственный статус эфира в обзоре: плитка, строка и
+                      панель выбранной сцены отмечают активную только
+                      кольцом/фоном. */}
+                  <span
+                    data-testid="overview-on-tv"
+                    className="border-border bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'h-2 w-2 shrink-0 rounded-full',
+                        activeScene
+                          ? 'bg-success'
+                          : 'border-muted-foreground/60 border',
+                      )}
+                    />
+                    <span className="truncate">
+                      {activeScene
+                        ? t('scenes.onAirNamed', { name: activeScene.name })
+                        : t('scenes.notOnAir')}
+                    </span>
+                  </span>
+                </div>
+                {canEdit ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={atLimit}
+                      title={
+                        atLimit
+                          ? t('scenes.locationScenesLimit', {
+                              limit: SCENE_LIMITS.scenesPerLocation,
+                            })
+                          : undefined
+                      }
+                      onClick={() => setAddOpen(true)}
+                      data-testid="location-add-scene"
+                    >
+                      {t('scenes.addScene')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={atLimit}
+                      title={
+                        atLimit
+                          ? t('scenes.locationScenesLimit', {
+                              limit: SCENE_LIMITS.scenesPerLocation,
+                            })
+                          : undefined
+                      }
+                      onClick={onCreateScene}
+                      data-testid="location-new-scene"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden />
+                      {t('scenes.new')}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+              {atLimit && canEdit ? (
+                <p
+                  className="text-warning text-xs"
+                  data-testid="location-limit"
+                >
+                  {t('scenes.locationScenesLimit', {
+                    limit: SCENE_LIMITS.scenesPerLocation,
+                  })}
+                </p>
+              ) : null}
+              {locationScenes.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  {t('scenes.locationEmpty')} {t('scenes.locationEmptyHint')}
+                </p>
+              ) : (
+                <div className="space-y-1.5" data-testid="location-scene-list">
+                  {locationScenes.map((scene) => {
+                    const placement = placementById.get(scene.id);
+                    if (!placement) return null;
+                    return (
+                      <LocationSceneRow
+                        key={scene.id}
+                        partyId={partyId}
+                        scene={scene}
+                        x={placement.x}
+                        y={placement.y}
+                        active={scene.id === list.activeSceneId}
+                        selected={scene.id === selectedSceneId}
+                        layout={layout}
+                        canEdit={canEdit}
+                        onSelect={() => setSelectedSceneId(scene.id)}
+                        onShow={() => showScene(scene.id)}
+                        onEdit={() => onOpenEditor(scene.id)}
+                        onMove={() => setMoveSceneId(scene.id)}
+                        onPlace={placeAt}
+                        onNotice={(next) => setNotice(next)}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent
+              value="portals"
+              className="mt-2"
+              data-testid="location-panel-portals"
+            >
+              <LocationPortalsSection
+                entries={portalEntries}
+                loading={portalsLoading}
+                failed={portalsFailed}
+                noTargets={locationScenes.length < 2}
+                canEdit={canEdit}
+                selectedSceneId={selectedSceneId}
+                onSelectSource={setSelectedSceneId}
+                onAdd={() => setPortalDialog({ mode: 'create' })}
+                onEdit={(entry) =>
+                  setPortalDialog({
+                    mode: 'edit',
+                    sourceSceneId: entry.sourceSceneId,
+                    portal: entry.portal,
+                  })
+                }
+                onDelete={(sourceSceneId, portalId) =>
+                  void deletePortal(sourceSceneId, portalId)
+                }
+                onRetry={reloadPortals}
+              />
+            </TabsContent>
+          </Tabs>
 
           <div className="border-border bg-card rounded-lg border p-3">
             <p className="text-sm font-semibold">

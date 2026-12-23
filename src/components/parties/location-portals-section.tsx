@@ -10,8 +10,10 @@ import type { PortalListEntry } from './location-map-geometry';
 
 /**
  * ─── LANDMARK: LOCATION PORTALS SECTION ───────────────────────────────────
- * Секция «Переходы» в боковой панели обзора локации: список «откуда → куда»
+ * Вкладка «Переходы» в боковой панели обзора локации: список «откуда → куда»
  * с подписью или точкой, добавление/правка/удаление и состояния загрузки.
+ * Заголовок вкладки живёт в `TabsList` обзора (D95), поэтому секция несёт
+ * только подсказку, кнопку добавления и список.
  *
  * Пока GM-записи сцен не загружены или загрузка сорвалась, редактирование
  * заблокировано: собирать новый массив `portals` из неполной карты значило бы
@@ -51,15 +53,13 @@ export function LocationPortalsSection({
   return (
     <section
       data-testid="location-portals"
+      aria-label={t('scenes.portalsTitle')}
       className="border-border bg-card rounded-lg border p-3"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold">{t('scenes.portalsTitle')}</h3>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {t('scenes.locationPortalsHint')}
-          </p>
-        </div>
+        <p className="text-muted-foreground min-w-0 text-xs">
+          {t('scenes.locationPortalsHint')}
+        </p>
         {canEdit ? (
           <Button
             type="button"

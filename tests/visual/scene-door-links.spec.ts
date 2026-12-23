@@ -17,6 +17,7 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
+import { openLocationPanel } from './location-label-helpers';
 import {
   expectDoorLinksOverview,
   expectSavedDoorLinks,
@@ -45,7 +46,8 @@ test.describe('авто-связь соседних дверей', () => {
       await expectNoToasts(page);
       await expect(page.getByTestId('location-title')).toHaveText('Door links');
       await expect(page.getByTestId('location-scene-row')).toHaveCount(3);
-      // До авто-связи: только ручной переход Middle→East.
+      // До авто-связи: только ручной переход Middle→East (во вкладке «Переходы»).
+      await openLocationPanel(page, 'portals');
       await expect(page.getByTestId('location-portal-row')).toHaveCount(1);
       await expect(page.getByTestId('location-portal-link')).toHaveCount(1);
       await expect(page.getByTestId('location-portal-caption')).toHaveText(
@@ -148,6 +150,7 @@ test.describe('авто-связь соседних дверей', () => {
       await expectMapPreviewsReady(page, 3);
       await expect(page.getByTestId('location-link-doors')).toHaveCount(0);
       await expect(page.getByTestId('location-edit-layout')).toHaveCount(0);
+      await openLocationPanel(page, 'portals');
       await expect(page.getByTestId('location-portal-add')).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       expect(

@@ -16,6 +16,7 @@ import {
 import {
   expectLayoutTogglePrimary,
   expectLocationListsReadable,
+  openLocationPanel,
 } from './location-label-helpers';
 
 /**
@@ -652,6 +653,9 @@ test.describe('обзор локации', () => {
       await openScratchScenesTab(page, scratch.partyId);
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
+      // Список переходов живёт во вкладке «Переходы»; карта и её стрелки
+      // видны с любой вкладки.
+      await openLocationPanel(page, 'portals');
       const map = page.getByTestId('location-map');
       const sceneOf = async (sceneId: string) => {
         const response = await page.request.get(

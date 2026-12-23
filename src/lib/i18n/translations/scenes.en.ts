@@ -360,6 +360,7 @@ export const enScenes = {
   'scenes.openInitiative': 'Open turn tracker',
   'scenes.opacityValue': '{percent}% opacity',
   'scenes.panelTabs': 'Scene panel tabs',
+  'scenes.locationPanelTabs': 'Location panel tabs',
   'scenes.actionLimit': 'The action would exceed the scene limits.',
   'scenes.libraryHint':
     'Chapters hold locations and standalone scenes. The table screen still shows one active scene.',

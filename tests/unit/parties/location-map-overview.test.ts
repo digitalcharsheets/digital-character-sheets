@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocationOverview } from '@/components/parties/location-overview';
@@ -97,7 +104,8 @@ vi.mock('@/components/parties/location-portal-dialog', () => ({
   LocationPortalDialog: () => null,
 }));
 vi.mock('@/components/parties/location-portals-section', () => ({
-  LocationPortalsSection: () => null,
+  LocationPortalsSection: () =>
+    createElement('div', { 'data-testid': 'location-portals-mock' }),
 }));
 vi.mock('@/components/parties/location-scene-row', () => ({
   LocationSceneRow: () => null,
@@ -319,13 +327,14 @@ describe('перенос портала в обзоре', () => {
     expect(indicators).toHaveLength(1);
     const indicator = indicators[0];
     expect(indicator.textContent).toBe('scenes.onAirNamed:Hall');
-    // Не в шапке локации, а рядом с заголовком секции списка сцен.
+    // Не в шапке локации, а во вкладке «Сцены в локации» боковой панели.
     expect(indicator.closest('aside')).not.toBeNull();
     expect(screen.getByTestId('location-title').closest('aside')).toBeNull();
-    const heading = screen.getByRole('heading', {
-      name: 'scenes.locationScenes',
-    });
-    expect(heading.parentElement?.contains(indicator)).toBe(true);
+    expect(
+      screen.getByRole('tab', { name: 'scenes.locationScenes' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByTestId('location-panel-scenes');
+    expect(panel.contains(indicator)).toBe(true);
     // Старых бейджей и подписей «На ТВ» в обзоре нет.
     expect(screen.queryByTestId('location-on-tv')).toBeNull();
     expect(screen.queryByText('scenes.onTv')).toBeNull();
@@ -335,5 +344,32 @@ describe('перенос портала в обзоре', () => {
     expect(screen.getByTestId('overview-on-tv').textContent).toBe(
       'scenes.notOnAir',
     );
+  });
+
+  it('сцены и переходы — две вкладки: сцены по умолчанию, переходы по клику', () => {
+    const view = renderOverview();
+    const scenesTab = screen.getByRole('tab', {
+      name: 'scenes.locationScenes',
+    });
+    const portalsTab = screen.getByRole('tab', { name: 'scenes.portalsTitle' });
+    expect(scenesTab).toHaveAttribute('aria-selected', 'true');
+    expect(portalsTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('location-scene-list')).toBeTruthy();
+    expect(screen.queryByTestId('location-portals-mock')).toBeNull();
+
+    // Radix Tabs переключает вкладку по нажатию кнопки мыши.
+    fireEvent.mouseDown(portalsTab, { button: 0 });
+    expect(portalsTab).toHaveAttribute('aria-selected', 'true');
+    expect(scenesTab).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('location-portals-mock')).toBeTruthy();
+    expect(screen.getByTestId('location-panel-portals')).toBeTruthy();
+    expect(screen.queryByTestId('location-scene-list')).toBeNull();
+
+    // Обратно к сценам: панель переходов размонтируется, список сцен — нет.
+    fireEvent.mouseDown(scenesTab, { button: 0 });
+    expect(scenesTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('location-panel-scenes')).toBeTruthy();
+    expect(screen.queryByTestId('location-portals-mock')).toBeNull();
+    view.unmount();
   });
 });

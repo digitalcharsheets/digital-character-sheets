@@ -20,6 +20,7 @@ import {
   openScratchScenesTab,
   seedScratchParty,
 } from './editor-helpers';
+import { openLocationPanel } from './location-label-helpers';
 
 /**
  * ─── LANDMARK: SCENE DOOR LINKS VISUAL HELPERS ────────────────────────────
@@ -287,6 +288,9 @@ export async function expectDoorLinksOverview(
   scratch: DoorLinksScratch,
   ids: DoorLinksAutoIds,
 ): Promise<void> {
+  // Список переходов — во вкладке «Переходы» (D95); стрелки на карте видны
+  // с любой вкладки.
+  await openLocationPanel(page, 'portals');
   const rows = page.getByTestId('location-portal-row');
   await expect(rows).toHaveCount(3);
   const links = page.getByTestId('location-portal-link');

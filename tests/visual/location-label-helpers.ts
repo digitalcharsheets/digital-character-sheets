@@ -31,6 +31,23 @@ function intersects(a: VisualRect, b: VisualRect): boolean {
   return overlapX > OVERLAP_EPS && overlapY > OVERLAP_EPS;
 }
 
+/** Переключить вкладку боковой панели обзора локации: «Сцены»/«Переходы». */
+export async function openLocationPanel(
+  page: Page,
+  panel: 'scenes' | 'portals',
+): Promise<void> {
+  const tab = page.getByTestId(`location-tab-${panel}`);
+  await expect(tab, `вкладка ${panel}`).toBeVisible();
+  if ((await tab.getAttribute('aria-selected')) !== 'true') {
+    await tab.click();
+  }
+  await expect(tab, `вкладка ${panel} активна`).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByTestId(`location-panel-${panel}`)).toBeVisible();
+}
+
 export async function expectPortalLabelsReadable(
   page: Page,
   { expected }: { expected: number },
@@ -171,6 +188,7 @@ export async function expectLocationListsReadable(
   },
 ): Promise<void> {
   if (scenes !== undefined) {
+    await openLocationPanel(page, 'scenes');
     const items = await readTextClipState(
       page,
       '[data-testid="location-scene-row"] [data-testid="location-scene-select"]',
@@ -188,6 +206,7 @@ export async function expectLocationListsReadable(
   }
 
   if (transitions !== undefined) {
+    await openLocationPanel(page, 'portals');
     const routes = await readTextClipState(
       page,
       '[data-testid="location-portal-route"]',
@@ -236,6 +255,12 @@ export async function expectLocationListsReadable(
         `мета главы «${meta.text}» обрезана по высоте`,
       ).toBe(false);
     }
+  }
+
+  if (transitions !== undefined && scenes !== undefined) {
+    // После проверки обеих вкладок возвращаем обзор к «Сценам в локации»:
+    // вызывающие сценарии дальше работают со списком сцен и снимают кадр.
+    await openLocationPanel(page, 'scenes');
   }
 }
 

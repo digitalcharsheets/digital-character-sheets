@@ -18,6 +18,7 @@ import {
 import {
   expectLocationListsReadable,
   expectPortalLabelsReadable,
+  openLocationPanel,
 } from './location-label-helpers';
 
 /**
@@ -124,8 +125,9 @@ test.describe('библиотека сцен', () => {
           .getByTestId('location-scene-row')
           .locator('[data-preview-state="ready"]'),
       ).toHaveCount(3);
-      // Переходы локации: шесть связей (по два у каждой сцены) — и в списке,
-      // и стрелками на карте с подписями.
+      // Переходы локации: шесть связей (по два у каждой сцены) — и во
+      // вкладке «Переходы», и стрелками на карте с подписями.
+      await openLocationPanel(page, 'portals');
       await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-link')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-label')).toHaveCount(6);
@@ -143,8 +145,16 @@ test.describe('библиотека сцен', () => {
       // Чипы переходов разведены: не перекрывают друг друга, подписи сцен и
       // края карты, а текст каждого читается целиком.
       await expectPortalLabelsReadable(page, { expected: 6 });
-      // Списки сцен и переходов в узкой панели не обрезают имена и цели.
+      // Списки сцен и переходов в узкой панели не обрезают имена и цели
+      // (хелпер сам переключает вкладки и возвращает «Сцены в локации»).
       await expectLocationListsReadable(page, { scenes: 3, transitions: 6 });
+      // Кадр вкладки «Переходы»: список переходов и те же стрелки на карте.
+      await openLocationPanel(page, 'portals');
+      await screenshotPage(page, 'locations-overview-portals-desktop-en.png', {
+        mask: [page.getByTestId('display-link-url')],
+        maskColor: '#e2e2e6',
+      });
+      await openLocationPanel(page, 'scenes');
 
       // Клик по плитке только выбирает сцену и не включает ТВ.
       const tiles = page.getByTestId('location-map-tile');
@@ -251,6 +261,7 @@ test.describe('библиотека сцен', () => {
 
         await openLocationOverview(page, 'Flooded crypt');
         await expectMapPreviewsReady(page, 3);
+        await openLocationPanel(page, 'portals');
         await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
         await expectPortalLabelsReadable(page, { expected: 6 });
         await expectLocationListsReadable(page, { scenes: 3, transitions: 6 });
@@ -339,8 +350,10 @@ test.describe('библиотека сцен', () => {
       await expect(page.getByTestId('location-scene-edit')).toHaveCount(0);
       await expect(page.getByTestId('location-selected-show')).toHaveCount(0);
       await expect(page.getByTestId('location-map-zoom-in')).toHaveCount(0);
-      // Переходы на телефоне видны, но не редактируются. Все шесть подписей
-      // на тесном превью разведены и читаются, ничего не наложено.
+      // Переходы на телефоне видны во вкладке, но не редактируются. Все
+      // шесть подписей на тесном превью разведены и читаются, ничего не
+      // наложено.
+      await openLocationPanel(page, 'portals');
       await expect(page.getByTestId('location-portal-row')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-link')).toHaveCount(6);
       await expect(page.getByTestId('location-portal-add')).toHaveCount(0);
