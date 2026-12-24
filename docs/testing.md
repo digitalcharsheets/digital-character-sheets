@@ -296,21 +296,36 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   opt out with `ui-kit: allow — <reason>`. The core-only checks also reject raw
   height classes on `Button` and raw controls outside the kit.
 - `tests/unit/ui-rule10.test.ts` (6 tests) rejects bare `text-primary` (not
-  `-soft`/`-foreground`) in core files and kit primitives; the allowances list
-  is empty. The gate is core-only: game-sheet accent uses are not part of this
-  batch and remain a documented follow-up (about 60 occurrences, mostly large
-  values), even though they use the same core `--primary` token.
+  `-soft`/`-foreground`) in core files and kit primitives. Its single allowance
+  is `src/components/ui/note-button.tsx`: the note icon, not text — the game
+  accent is ≥ 3:1 (min 4.11:1), in the core dark theme 3.12:1 on
+  `--background` (above the icon threshold, below text); text still uses the
+  soft foreground. Game-sheet **text** accents are a documented follow-up
+  (about 60 occurrences, mostly large values), not covered by this gate; game
+  `primary`/`muted-foreground` accents on `card`/`background` are checked by
+  `games-ui-standards.test.ts` (icon threshold 3:1).
+- `tests/unit/sheet-action-buttons.test.ts` (7 tests) pins `NoteButton`
+  (ghost/no background, muted → primary, `data-note-state`, row 24/40 and
+  compact 16/32 classes, `touch=false`) and `AddButton` (view `outline`, edit
+  `primary`, `data-add-state`, size/disabled/type and prop pass-through).
+- `tests/unit/games-ui-standards.test.ts` (2 tests) is the static gate over
+  `src/games/**` and `src/components/sheets/**`: note popover triggers must be
+  `NoteButton` with explicit `hasNote`, Add controls must be `AddButton` with
+  explicit `editing` (only the D&D inspiration «+» counter and the sandbox
+  «Spend XP» expense are exempt); the second test checks icon contrast ≥ 3:1
+  for `primary` and `muted-foreground` on `card`/`background` in every game and
+  theme (min 4.11:1, muted ≥ 4.98:1).
 - `tests/unit/ui-contract.test.ts` (8 tests) guards the token JSON and prose of
   `docs/ui-contract.md`: the 26 documented roles against `globals.css`, the
-  mobile/stepper/sticky/Rule 10 sections and the prose contrast tuples
-  (`primary-soft-foreground/card` and the «Saved» alpha composite, light /
-  dark / warm).
+  mobile/stepper/notes-Add/sticky/Rule 10 sections and the prose contrast
+  tuples (`primary-soft-foreground/card` and the «Saved» alpha composite,
+  light / dark / warm).
 - `tests/unit/ui-board.test.ts` (17 tests) guards the palette board: every
   documented token on the board against the contract, the eight contrast
   numbers printed on the board recomputed from `globals.css`, the required
-  standards blocks (mobile windows, steppers, banners/sticky, anatomy), the
-  board-first inventory link, no hardcoded app version and no stale
-  `max-sm:h-11`.
+  standards blocks (mobile windows, steppers, notes/Add, banners/sticky,
+  anatomy), the board-first inventory link, no hardcoded app version and no
+  stale `max-sm:h-11`.
 - `tests/unit/stepper.test.ts` pins the shared counter (`Stepper`/`StepButton`):
   group and button names, `${testId}-decrease`/`-increase`/`-value`, click and
   disabled/readOnly behaviour, the vertical `+ value −` order, the 24 px visual
@@ -541,7 +556,8 @@ The rest of the host suite map covers the scene engine, display, tables and tran
 | `tests/unit/parties/scenes-on-air.test.ts`, `location-on-air.test.ts`, `tests/unit/scene/gm-run-scenes-on-air.test.ts` | D81 unified Live status: library counter row `Live: name · N / 200` / `Not live` without a duplicate pill, scene card activation (`aria-pressed`, `Show live`/`Live`, no «On screen» text), hidden activate button for players; overview/location viewer/GM-RUN single indicator, active tile ring + `aria-current`, active row/panel highlight, hidden «Show» on the active scene, GM-RUN lists: live scene by a green dot, open scene by highlight + `aria-current` (no text); GM-RUN's header has no `Live: name`/`Not live` scene badge — only the TV link-status pill (`gm-run-tv-status`) — and «Show live» lives in the Initiative panel |
 | `tests/unit/scene/gm-run-header-occlusion.test.ts` | GM-RUN header: occlusion toggle modes, TV-view selector, phone read-only, and the status rule: no duplicate `Live: name` / `Not live` chip and no header «Show live» — the only indicator is `gm-run-tv-status` (`data-state="checking"`) |
 | `tests/unit/info-tip.test.ts`, `theme-contrast.test.ts`, `connect-view.test.ts` | `InfoTip` (native button with `aria-label`/`aria-haspopup="dialog"`, popover `role="dialog"` with the same name, click/Esc with focus return/outside click, `data-info-tip-content` pause marker, no text in the DOM before opening); the contrast matrix in three themes incl. `primary-soft-foreground` on `background`/`card`/`card-raised`/`popover` (`primary-soft-foreground/card` = 9.38/9.54/9.94 in light/dark/warm), `primary-soft/primary-soft-foreground`, `destructive-soft-foreground/card` and the `bg-primary/5`, `/10`, `/15` alpha composites; Connect links use `text-primary-soft-foreground` on the card (the old `text-primary` was 2.78:1 in dark) |
-| `tests/unit/ui-contract.test.ts`, `ui-board.test.ts`, `ui-rule10.test.ts`, `stepper.test.ts` | Token/prose contract (26 roles; contrast tuples in light/dark/warm), board drift guard (board tokens, 8 contrast numbers, mobile/stepper/sticky/anatomy blocks, no hardcoded version, no `max-sm:h-11`), Rule 10 bare-`text-primary` gate (core + kit primitives, empty allowances list; game sheets are a documented follow-up) and `Stepper`/`StepButton` API (labels, testids, disabled/readOnly, vertical order, 24 px square / 40 px phone hit) |
+| `tests/unit/ui-contract.test.ts`, `ui-board.test.ts`, `ui-rule10.test.ts`, `stepper.test.ts` | Token/prose contract (26 roles; contrast tuples in light/dark/warm), board drift guard (board tokens, 8 contrast numbers, mobile/stepper/notes-add/sticky/anatomy blocks, no hardcoded version, no `max-sm:h-11`), Rule 10 bare-`text-primary` gate (core + kit primitives; single `note-button.tsx` icon allowance; game-sheet text is a documented follow-up) and `Stepper`/`StepButton` API (labels, testids, disabled/readOnly, vertical order, 24 px square / 40 px phone hit) |
+| `tests/unit/sheet-action-buttons.test.ts`, `games-ui-standards.test.ts` | `NoteButton`/`AddButton` contracts (ghost no background, muted → primary, row 24/40, compact 16/32, `data-note-state`; view outline vs edit primary, `data-add-state`, size/disabled/type) and the static sheet-standards gate over games + shared sheet sections plus game icon contrast (≥ 3:1; min 4.11:1 primary, muted ≥ 4.98:1); visual helpers live in `tests/visual/sheet-ui-standard.ts` |
 | `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts`, `skew-view.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; explicit HP arc (start/top, length, full circle), visible track, turn ring, `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot; skew matrix/viewBox and skewed `SceneSvg` |
 | `tests/unit/scene/render-model-vitals.test.ts`, `scene-member-vitals.test.ts`, `scene-preview-vitals.test.ts`, `gm-run-token-panel-vitals.test.ts`, `gm-run-readonly-vitals.test.ts`, `scene-run-canvas.test.ts` | R-10 live sheet HP: `hpFromSummaryVitals` by `healthVitalId`, `sceneMemberVitalsFromRoster`/`runTokenHp`, `toRenderModelFromRecord` third argument (linked `showHp` token gets sheet HP, manual fallback, unlinked manual, hidden unchanged, no provider = old behaviour), GM preview jsdom with a real `SceneSvg`, GM-RUN token panel/read-only list/run canvas, TV/player allowlist adapter untouched |
 | `tests/unit/scene/diorama-wall-style.test.ts`, `diorama-walls.test.ts`, `diorama-wall-dash-render.test.ts`, `scene-walls-fixture.test.ts`, `tests/support/scene-wall-style.ts`, `scene-walls.ts`, `tests/visual/scene-walls.spec.ts`, `scene-walls-helpers.ts` | R-11 walls: `wallWidthCells` (polyline/open `arc`/`path` width, 0.24 for rect/ellipse/polygon/closed arc), `wallDashArray` (`dashSpacing` only with `dash:true`), diorama prism thickness and dashed visible edges (top + vertical, deduplicated, canonical, cutaway/ghost/aura, soft textures, CSG), default markup byte-identical without `dash`; curved-wall joins: ellipse/arc smooth vertices get miter wedges (`join:`), sharp corners and straight walls keep `cube:` (ellipse 1.2 → 40 joins, closed arc → 20 joins + 2 cubes, straight path from `L` → cubes only); `Wall styles` fixture 24×16 (solid 0.24/0.45/0.8, dashed 0.24/0.45/0.7, closed rect/path wall, two tokens) and the TV diorama/flat + editor scenario |
@@ -886,7 +902,9 @@ stepper and the Rule 10 contrast work are committed separately as
 and mid-band frames, the desktop/mobile settings TOTP shots, the DH1 and DH2
 mobile sheet frames and the D&D spell/death-save frames on desktop, mobile and
 tablet (22 PNGs). `public/ui/theme-palette.png` is regenerated with the board
-(`npm run ui:palette`), not by Playwright.
+(`npm run ui:palette`), not by Playwright. The notes/Add sheet standard
+(transparent note icons, outline view Add buttons) refreshes the affected game
+sheet baselines in its own `test(visual): обновить эталоны …` commit.
 
 Coverage is intentionally tiered instead of a full
 theme × language × mode × viewport cross-product:
@@ -1034,7 +1052,22 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   specs pin both the visible square and the outer box (24 desktop / 40 phone).
   `sm` = 640 switches `dense` 32 / `touch` 40, while phone layout and the
   `icon-*-touch` / `icon-header` / close targets stay on `md` = 768; the
-  641–767 band is still the phone one.
+  641–767 band is still the phone one. A `NoteButton` row is 24×24 with a 40×40
+  phone hit (`icon-xs-touch`); its compact form is 16×16 with a 32×32 phone hit
+  (`::before`, `touch={false}` disables it for DH2 Influence). `AddButton`
+  keeps the caller's `Button` size and only changes the tone.
+- Sheet action standards in the game specs: `tests/visual/sheet-ui-standard.ts`
+  exports `expectNoteButtonStandard` (transparent background, no border, icon
+  colour equals the nearest `[data-system]` token for the empty/filled state,
+  row 24/40 or compact 16) and `expectAddButtonStandard` (view = `background` +
+  border, not `primary`; edit = `primary` + `primary-foreground`). DH1
+  (`ui-standard.visual.spec.ts`), DH2 (`ui-standards.visual.spec.ts`) and
+  D&D 5e (`ui-standard.visual.spec.ts`) use both helpers on a filled and an
+  empty note and on view/edit Add; sandbox checks view/edit Add in
+  `sheet.visual.spec.ts`, and D&D dialogs/editing reuse the helper. These are
+  assert-only scenarios (no new baseline PNGs). The component contract is
+  `tests/unit/sheet-action-buttons.test.ts`; the static per-game gate is
+  `tests/unit/games-ui-standards.test.ts` (see *Unit tests*).
 
 ### Admin screenshots
 
@@ -1265,6 +1298,7 @@ when no component code changed. When a docs edit changes the map or the
 | `mid-band.spec.ts` | The 641–767 phone band: dashboard cards use the phone layout (actions row `space-between`, 8 px gap, no overflow) and **My tables** is one column with compact action tiles (64–120 px, descriptions hidden) at 641 and 767 with baselines `dashboard-641-en.png` and `dashboard-767-en.png`; 390 stays on the phone layout; from 768 the tables grid is two columns (three at 1024) with 234 px cells where cards and tiles are equal, and the regular card renders without `compact-mobile-card` |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
 | `a11y-touch.spec.ts` | Touch target sizes of the compact shell, the `/connect` address link/home button and sheets below 768 px |
+| `src/games/<id>/tests/visual/ui-standard*.visual.spec.ts` | Plugin sheet action standard (assert-only, no baseline PNG): `NoteButton` empty/filled, row/compact, and `AddButton` view/edit on DH1, DH2 and D&D 5e; sandbox checks view/edit Add in `sheet.visual.spec.ts`. Uses `tests/visual/sheet-ui-standard.ts`; the static per-game gate is `tests/unit/games-ui-standards.test.ts` |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
 | `archive.spec.ts` | `/archive`: archived sheets, restore, delete and trash purge; archive/trash cards reuse the dashboard `CharacterCard` view and `PartyCard`; the **Tables** tab (owner and player cards, tab counts, restore, move to trash, clear archive, clear trash, `?tab=` deep links), an archived table returning Back to the Tables tab of `/archive`, and the read-only `/tables?archived=1` view with its back-like **Back to active tables** control |
 | `table-archive.spec.ts` | owner archives an active table from `/tables` through the confirmation and restores it from `/archive` (end-to-end); the archived table screen is read-only with the banner and no invite action, desktop and mobile |

@@ -6,6 +6,7 @@ import {
   cssTokens,
   DOC,
   DOC_FLAT,
+  DOC_HEADINGS,
   documentedTokens,
   REQUIRED_TOKENS,
   SELECTORS,
@@ -44,13 +45,8 @@ describe('контракт токенов', () => {
 });
 
 describe('docs/ui-contract.md: новые стандарты и исправленные числа', () => {
-  it('есть разделы mobile windows, steppers, banners/sticky и Rule 10 gate', () => {
-    for (const heading of [
-      '## Mobile windows: dashboard tables and characters',
-      '## Steppers (sheet counters)',
-      '## Banners, sticky and fixed layers',
-      '### Rule 10 gate',
-    ]) {
+  it('есть разделы mobile windows, steppers, notes/Add, banners/sticky и Rule 10 gate', () => {
+    for (const heading of DOC_HEADINGS) {
       expect(DOC, heading).toContain(heading);
     }
   });
@@ -63,6 +59,20 @@ describe('docs/ui-contract.md: новые стандарты и исправле
       'one column',
       '24 px desktop hit / 40 px',
       'bare `text-primary`',
+      'single allowance',
+      'NoteButton',
+      'AddButton',
+      'data-note-state',
+      'data-add-state',
+      '24×24',
+      '40×40',
+      '16×16',
+      '32×32',
+      '4.11:1',
+      '4.98:1',
+      'games-ui-standards.test.ts',
+      'sheet-action-buttons.test.ts',
+      'sheet-ui-standard.ts',
       'ui-rule10.test.ts',
       'a11y.spec.ts',
       'dark and warm',

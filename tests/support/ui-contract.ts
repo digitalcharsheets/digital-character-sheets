@@ -108,6 +108,24 @@ export const BOARD_ALIASES: Record<string, string> = {
 /** Роли, которые обязаны быть и в JSON контракта, и на доске. */
 export const REQUIRED_TOKENS = Object.values(BOARD_ALIASES);
 
+/** Блоки стандартов, которые обязана нести доска (порядок как на доске). */
+export const BOARD_BLOCKS = [
+  'mobile-windows',
+  'stepper',
+  'notes-add',
+  'banners-sticky',
+  'anatomy',
+] as const;
+
+/** Разделы контракта, которые обязаны существовать (заголовки как в docs). */
+export const DOC_HEADINGS = [
+  '## Mobile windows: dashboard tables and characters',
+  '## Steppers (sheet counters)',
+  '## Notes and Add on sheets',
+  '## Banners, sticky and fixed layers',
+  '### Rule 10 gate',
+] as const;
+
 /** Значения токенов, реально нарисованные на доске в блоке темы. */
 export function boardTokens(theme: Theme): Tokens {
   const block = new RegExp(`\\.${theme}\\s*\\{([^}]*)\\}`).exec(BOARD);

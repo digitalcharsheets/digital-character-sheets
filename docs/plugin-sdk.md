@@ -27,8 +27,9 @@ next to the scaffold when you want to see a finished plugin instead of a
 template. Its [`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) maps every
 copyable section pattern, and its own controls follow the component scale in
 [ui-contract.md](ui-contract.md) (40 px fields, `sm`/`icon`/`icon-md` buttons,
-`dense` rows, shared `Stepper`/`StepButton` for numeric counters; no raw
-heights), so a new game can copy the markup as well as the data flow.
+`dense` rows, shared `Stepper`/`StepButton` for numeric counters, `NoteButton`
+and `AddButton` for notes and Add; no raw heights), so a new game can copy the
+markup as well as the data flow.
 
 **External authors.** A new game is contributed as a pull request to this
 repository: fork, branch, scaffold, PR. There is no runtime loading, upload or
@@ -700,9 +701,21 @@ colour variables or import another game.
 core `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`, kit id `stepper`:
 24 px visible square, 16 px icon, 24 px desktop / 40 px phone hit) through
 `@/components/ui/stepper`, not a per-game `PointsStepper` or `MicroButton`.
-`MicroButton` stays for notes and icon actions. `ui-contract.md` («Steppers
+`MicroButton` stays for removal and icon actions. `ui-contract.md` («Steppers
 (sheet counters)») is the standard; `tests/unit/kit-parity.test.ts` keeps the
 DH1/DH2 kits aligned.
+
+**Notes and Add are shared too.** Sheet note icons use `NoteButton`
+(`src/components/ui/note-button.tsx`, kit id `note-button`: transparent ghost,
+`muted-foreground` when empty → the game's `primary` when filled, row 24/40 or
+compact 16/32, `data-note-state`) and inline Add uses `AddButton`
+(`add-button.tsx`: `editing={false}` outline, `editing` primary,
+`data-add-state`), not local copies. The static
+`tests/unit/games-ui-standards.test.ts` gate scans `src/games/**` and shared
+sheet sections; its icon contrast check covers game `primary`/`muted-foreground`
+on `card`/`background` (≥ 3:1; min 4.11:1 for `primary`, `muted-foreground`
+≥ 4.98:1). `ui-contract.md` («Notes and Add on sheets») is the standard;
+`InfoTip` stays a separate help hint.
 
 The third copy of another pattern moves into the kit — this is guidance, not a
 gate for sheet layout. The palette scan in `tests/unit/ui-kit.test.ts` does
@@ -711,10 +724,11 @@ walk all of `src/`, including `src/games/**`: raw palette classes,
 too, with explicit `ui-kit: allow — <reason>` markers as the only exception.
 The height-class, raw-control and kit-registry gates stop at the core, so a
 game's own layout sizes are not checked by them; the Rule 10 `text-primary`
-gate is core-only as well — game-sheet accent uses are not part of this batch
-and remain a documented follow-up (about 60 occurrences, mostly large values),
-even though they use the same core `--primary` token. The `sandbox` plugin is
-the reference sample: its `kit/` is
+gate is core-only as well — its single allowance is the game-themed
+`NoteButton` icon (not text; ≥ 3:1, min 4.11:1), while game-sheet text accent
+uses are not part of this batch and remain a documented follow-up (about 60
+occurrences, mostly large values), even though they use the same core
+`--primary` token. The `sandbox` plugin is the reference sample: its `kit/` is
 small on purpose and shows the shape a new game should copy. Layout bands in
 `sheet.module.css` must be **container queries** (`@container`), not `@media`:
 the host shell is laid out in `100/scale vw`, and only the container sees how

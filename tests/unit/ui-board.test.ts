@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   BOARD,
+  BOARD_BLOCKS,
   BOARD_HTML_PATH,
   BOARD_PNG_PATH,
   boardBlock,
@@ -128,16 +129,48 @@ describe('доска: шапка, версия и инвентарь', () => {
 });
 
 describe('доска: стандарты и анатомия', () => {
-  it('обязательные блоки на месте', () => {
-    for (const id of [
-      'mobile-windows',
-      'stepper',
-      'banners-sticky',
-      'anatomy',
-    ]) {
+  it('обязательные блоки на месте; заметки и «Добавить» описаны по стандарту', () => {
+    for (const id of BOARD_BLOCKS) {
       expect(BOARD, id).toContain(`data-board-block="${id}"`);
       expect(boardBlock(id).length, id).toBeGreaterThan(200);
     }
+    // Блок заметок и Add: состояния, размеры, тональность, исключения, контраст.
+    const notes = plain(boardBlock('notes-add'));
+    for (const phrase of [
+      'NoteButton',
+      'AddButton',
+      'data-note-state',
+      'data-add-state',
+      'empty',
+      'filled',
+      'view',
+      'edit',
+      '24×24',
+      '40×40',
+      '16×16',
+      '32×32',
+      'touch={false}',
+      'muted-foreground',
+      'primary',
+      'outline',
+      'bg-background',
+      'primary-foreground',
+      'editing',
+      'InfoTip',
+      'ConditionsList',
+      'NotesSheet',
+      'QuestJournalDialog',
+      '4.11:1',
+      '4.98:1',
+      '3:1',
+      'Spend XP',
+      'исключени',
+    ]) {
+      expect(notes, phrase).toContain(phrase);
+    }
+    // Rule 10: NoteButton — единственное исключение гейта (иконка, не текст).
+    expect(plain(BOARD)).toContain('NoteButton');
+    expect(plain(BOARD)).toContain('единственное исключение');
   });
 
   it('mobile windows: одна колонка, 234 / 64–72 / 218 и md+ 2/3 колонки', () => {
@@ -173,6 +206,8 @@ describe('доска: стандарты и анатомия', () => {
     // Стандарт — 16 px иконка, а не 12; и не капсула.
     expect(text.toLowerCase()).toContain('капсул');
     expect(text).not.toContain('12 px');
+    // Заметки больше не зона MicroButton: у них свой стандарт NoteButton.
+    expect(boardBlock('stepper')).not.toContain('для заметок, удаления');
   });
 
   it('sticky: только шапка и TOC, AccessPanel в потоке, fixed-баннеры обходят шапку', () => {

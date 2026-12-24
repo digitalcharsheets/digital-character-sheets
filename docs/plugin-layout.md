@@ -118,8 +118,10 @@ skeleton either.
   The kit composes `@/components/ui/*` and the game theme tokens — it
   never forks them and never imports another game. The second copy of a
   pattern may stay inline, the third belongs in `kit/`, except numeric
-  counters, which use the shared core `Stepper`/`StepButton`
-  (`@/components/ui/stepper`). This is guidance, not a gate for sheet layout:
+  counters, note icons and inline Add, which use the shared core
+  `Stepper`/`StepButton`, `NoteButton` and `AddButton`
+  (`@/components/ui/...`); the static `games-ui-standards.test.ts` gate checks
+  the note and Add call sites. This is guidance, not a gate for sheet layout:
   the palette scan walks all of `src/` including games, while the
   height-class, raw-control and kit-registry gates stop at the core.
 - **Tests are `<topic>.test.ts` under `tests/unit/`.** The folder already says

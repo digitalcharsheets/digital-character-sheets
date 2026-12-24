@@ -23,11 +23,11 @@ The agreed board is served with the app:
 ## When this contract applies
 
 - Any new page, card, dialog, alert, toast, badge, form field, table, counter,
-  stepper, banner or sticky layer.
+  stepper, note icon, «Add» button, banner or sticky layer.
 - Any change to `src/app/globals.css`, `tailwind.config.mts`, `Alert`, `Badge`,
   `Toast`, `Button`, `Input`, `Select`, `Card`, `Dialog`, `Checkbox`, `Switch`,
-  `Stepper`/`StepButton`, `PageHeader`, the dashboard grids or the board
-  (`public/ui/theme-palette.{html,png}`).
+  `Stepper`/`StepButton`, `NoteButton`, `AddButton`, `PageHeader`, the dashboard
+  grids or the board (`public/ui/theme-palette.{html,png}`).
 - Any light/dark/warm or width change: a token change is never “just CSS” — it
   needs the three themes and the visual matrix.
 
@@ -87,6 +87,12 @@ green, and the visual baselines are updated deliberately.
     characters are one column with compact action tiles; 234 px cells and 2/3
     columns start at `md` (see
     [Mobile windows](#mobile-windows-dashboard-tables-and-characters)).
+15. **Sheet notes and «Add» are one component each.** A note icon is
+    `NoteButton` (transparent ghost; `muted-foreground` when empty, the game's
+    `primary` when filled; row 24/hit 40 or compact 16/hit 32); an inline Add is
+    `AddButton` with an explicit `editing` (view `outline`, edit `primary`),
+    never `Button`/`MicroButton`/`TinyIcon`; `InfoTip` stays a separate help
+    hint (see [Notes and Add on sheets](#notes-and-add-on-sheets)).
 
 ## Surfaces, fields and borders
 
@@ -229,7 +235,9 @@ that pattern.
 | `Card` | `--card` surface, radius 8, `--border`; `CardHeader`/`Content`/`Footer` are `p-6`; `CardTitle` is Inter 24/600 and `CardDescription` 14 px muted; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, archive cards use `muted`; do not tint a card with a status colour except via the semantic soft surface |
 | `PageHeader` | one `h1` (Manrope 700, 24 px → 30 px at `sm`), title/description/meta/actions; width from the shell contract |
 | `Stepper`/`StepButton` | `src/components/ui/stepper.tsx` (kit id `stepper`): `Stepper` composes `− value +` (or vertical `+ value −`) from `value`, `onDecrease`/`onIncrease`, `decreaseLabel`/`increaseLabel`, `testId` and `orientation`; `StepButton` is the standalone button (`direction`, required `label`) used around pips/dots. Visible square 24 px, icon 16 px, outer hit 24 px desktop / 40 px below `md`; ghost button with `bg-background border-input` square; no capsule. See [Steppers (sheet counters)](#steppers-sheet-counters) |
-| `InfoTip` | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`) |
+| `NoteButton` | `src/components/ui/note-button.tsx` (kit id `note-button`): sheet note icon — `Info` 16 px, ghost with **no background/border** in any state; `hasNote` false = `muted-foreground` (hover `foreground`), true = the game's `primary` (hover `primary`); required `label` (`aria-label`); `data-note-button`, `data-note-state="empty|filled"`; `size="row"` (default) = 24×24, 40×40 phone hit (`icon-xs-touch`), `size="compact"` = 16×16, 32×32 phone hit via `::before`, `touch={false}` disables the 32 px zone. See [Notes and Add on sheets](#notes-and-add-on-sheets) |
+| `AddButton` | `src/components/ui/add-button.tsx` (kit id `add-button`): inline «Add» on sheets; `editing={false}` (default) = `outline` (`bg-background`, `border-input`), `editing` = `primary` (`bg-primary`, `text-primary-foreground`); `data-add-button`, `data-add-state="view|edit"`; the caller's `size`, icon, label and handlers are kept — the mode never changes geometry. See [Notes and Add on sheets](#notes-and-add-on-sheets) |
+| `InfoTip` | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`). This is a help hint, not a note icon — notes use `NoteButton` |
 
 ### Role and status badges
 
@@ -282,6 +290,8 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 | Dialog | radius 0 below 640, 8 from `sm`; `p-6` | — | surface `--background`, overlay `bg-black/80`, `max-w-lg`; close 40 phone / 16 desktop |
 | Checkbox / Switch | 16×16 (`dot` 12/24) / 44×24 | — | see [Components](#components) |
 | Stepper | visible 24×24, icon 16 | — | outer hit 24 desktop / 40 phone (`icon-xs-touch`); `Stepper`/`StepButton` |
+| NoteButton | row: 24×24, icon 16 | compact: 16×16, icon 16 | transparent ghost; row hit 40 phone (`icon-xs-touch`); compact hit 32 phone (`::before`), `touch={false}` disables |
+| AddButton | inherits the caller's `size` (40 `default`, 36 `sm`, 32 `icon`/`icon-md`, 28 `xs` …) | — | view = `outline` (`bg-background` + border), edit = `primary` (`bg-primary` + `text-primary-foreground`); mode changes tone only |
 
 ### Touch targets
 
@@ -297,6 +307,11 @@ One rule, measured on the phone (`< 768 px`: `isPhoneView` and the
 - **Close, destructive and counters** — the dialog/sheet close button
   (`dialog-close`/`sheet-close`), destructive icon buttons (`touch-icon`) and
   the stepper hit area are at least **40×40** on a phone.
+- **Notes and Add.** A `NoteButton` in a row is a 24×24 control whose phone hit
+  area grows to 40×40 (`icon-xs-touch`); in a compact cell it is 16×16 visible
+  with a 32×32 phone hit area made by `::before` (`touch={false}` where the
+  «+/−» zone starts right below, DH2 Influence). `AddButton` does not change
+  the size of its `Button`: `sm`/`icon`/`xs` keep their geometry in both modes.
 - **Two breakpoints, not one.** `sm` = 640 px switches density: `dense` becomes
   32 and `touch` becomes 40. Phone layout and the `icon-*-touch`,
   `icon-header` and close targets follow `md` = 768 px. In the **641–767
@@ -316,10 +331,17 @@ One rule, measured on the phone (`< 768 px`: `isPhoneView` and the
 | `icon-header` | 32, 36 from `md` | header actions (32 is the ordinary phone minimum) |
 | `dense` / `dense-icon` | 44 below `sm`, 32 from `sm` | dense card rows; paired with each other |
 | `touch` / `touch-icon` | 44 below `sm`, 40 from `sm` | card actions and any touch target |
-| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` (768) | dialog/list rows and steppers that need a phone hit area |
+| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` (768) | dialog/list rows, steppers and `NoteButton` row that need a phone hit area |
 | `xs` (text) | 28 | dense filters and list rows; paired with `icon-sm` |
 | `sm` (text) | 36 | text buttons, not icon-only |
 | `lg` (text) | 44 | prominent text buttons, not icon-only |
+
+Component exceptions on top of the size variants: `NoteButton` `row` uses
+`icon-xs-touch` (24/40) with a 16 px icon, and `compact` uses `icon` overridden
+to a 16×16 visible square with a 32×32 phone `::before` hit area (see
+[Notes and Add on sheets](#notes-and-add-on-sheets)); `AddButton` keeps the
+caller's `size` untouched and only switches the tone between `outline` and
+`primary`.
 
 Sizes come in pairs: a mixed row uses `default`+`icon`, `dense`+`dense-icon`,
 `touch`+`touch-icon` or `xs`+`icon-sm`; `sm` and `lg` are text-only. The base
@@ -337,10 +359,11 @@ only shrink.
 ### Board
 
 The palette board is the agreed visual reference for primitives and standards:
-themes and tokens, typography, sizes, anatomy, mobile windows, steppers and
-sticky rules: [theme-palette.html](/ui/theme-palette.html). The full inventory
-of primitives, size pairs and allowances lives in [ui-kit.md](ui-kit.md),
-generated from `kit.registry.ts`; the board does not draw every component.
+themes and tokens, typography, sizes, anatomy, mobile windows, steppers, sheet
+notes and Add, and sticky rules: [theme-palette.html](/ui/theme-palette.html).
+The full inventory of primitives, size pairs and allowances lives in
+[ui-kit.md](ui-kit.md), generated from `kit.registry.ts`; the board does not
+draw every component.
 
 Board-first means: a new visual primitive or layout standard is described on
 the board first (anatomy, sizes, states, layout), then implemented in the kit.
@@ -393,8 +416,8 @@ tokens and the prose ratios, `ui-board.test.ts` checks the board.
 - the contrast ratios quoted in prose here — `primary-soft-foreground/card` and
   the «Saved» alpha composite over `--card` / `--background` — are recomputed in
   light / dark / warm order, so the text cannot drift from the tokens;
-- the mobile-windows, steppers, banners/sticky and Rule 10 sections are
-  present, and the a11y/Rule 10 gate references are in place.
+- the mobile-windows, steppers, notes/Add, banners/sticky and Rule 10 sections
+  are present, and the a11y/Rule 10 gate references are in place.
 
 `tests/unit/ui-board.test.ts` checks the board:
 
@@ -404,9 +427,10 @@ tokens and the prose ratios, `ui-board.test.ts` checks the board.
   theme) is recomputed from `globals.css` and must match the rounded value and
   the documented minimum;
 - the board keeps its standards (mobile windows, steppers with 24 px visual /
-  16 px icon / 40 px phone hit, sticky and banner rules, anatomy), links to
-  this page and `ui-kit.md`, carries no hardcoded app version (the source is
-  `package.json`) and does not reintroduce the stale `max-sm:h-11` example.
+  16 px icon / 40 px phone hit, notes/Add states and sizes, sticky and banner
+  rules, anatomy), links to this page and `ui-kit.md`, carries no hardcoded app
+  version (the source is `package.json`) and does not reintroduce the stale
+  `max-sm:h-11` example.
 
 Other gates keep the direction:
 
@@ -420,9 +444,16 @@ Other gates keep the direction:
   `ui-kit: allow — <reason>` marker are the only exceptions), while the height,
   raw-control and registry checks stop at the core.
 - `tests/unit/ui-rule10.test.ts` rejects bare `text-primary` (not
-  `-soft`/`-foreground`) in core production files and kit primitives; the
-  allowances list is empty. Game-sheet accent uses are a documented follow-up
-  (see [Rule 10 gate](#rule-10-gate)), not covered by this gate.
+  `-soft`/`-foreground`) in core production files and kit primitives; its single
+  allowance is `src/components/ui/note-button.tsx`, the note icon (game accent,
+  not text — see [Rule 10 gate](#rule-10-gate)). Game-sheet **text** accent uses
+  are a documented follow-up, not covered by this gate.
+- `tests/unit/sheet-action-buttons.test.ts` pins `NoteButton`/`AddButton`
+  (classes, states, sizes, prop pass-through); `tests/unit/games-ui-standards.test.ts`
+  is the static gate over game and shared sheet sources plus the icon contrast
+  check (≥ 3:1; min `primary` 4.11:1, `muted-foreground` ≥ 4.98:1), and
+  `tests/visual/sheet-ui-standard.ts` provides the live geometry/colour checks
+  used by the game specs (see [Notes and Add on sheets](#notes-and-add-on-sheets)).
 - `node scripts/ui/kit-doc.mjs --check` (in `npm run verify`) keeps
   `docs/ui-kit.md` in sync with `kit.registry.ts`.
 - `npm run ui:palette` rewrites the board PNG; it is a manual step and is not
@@ -615,7 +646,9 @@ One counter standard for DH1, DH2, D&D 5e and the core: `Stepper` and
 `StepButton` in `src/components/ui/stepper.tsx`, registered as `stepper` in
 `kit.registry.ts` and generated into [ui-kit.md](ui-kit.md). It replaces the
 40×40 outline squares, `MicroButton` counters and per-edition `PointsStepper`
-copies; `MicroButton` remains for notes and icon actions, not for counters.
+copies; `MicroButton` remains for removal and icon actions, not for counters.
+Sheet notes use `NoteButton` and inline Add uses `AddButton` (see
+[Notes and Add on sheets](#notes-and-add-on-sheets)).
 
 - **Visible square 24 px, icon 16 px.** The inner square is 24×24 (`h-6 w-6`,
   radius 6, `bg-background`, border `--input`; hover/focus `bg-accent`) with a
@@ -648,6 +681,95 @@ copies; `MicroButton` remains for notes and icon actions, not for counters.
 The board block «Счётчики» shows horizontal, phone-hit and vertical/`StepButton`
 forms with the size table; `tests/unit/stepper.test.ts` pins the component,
 DH/D&D specs pin the rendered 24 px square inside the 40 px phone button.
+
+## Notes and Add on sheets
+
+Two sheet-level primitives in the core kit: `NoteButton`
+(`src/components/ui/note-button.tsx`, kit id `note-button`) and `AddButton`
+(`src/components/ui/add-button.tsx`, kit id `add-button`), both generated into
+[ui-kit.md](ui-kit.md). They replace the per-edition note triggers
+(`Button`/`MicroButton`/`TinyIcon` with `secondary` backgrounds) and the mixed
+Add buttons (filled accent next to outline). `ConditionsList`, `NotesSheet` and
+`QuestJournalDialog` are migrated; DH1, DH2, D&D 5e and sandbox follow in the
+same change-set (per-edition notes live in the game changelogs).
+
+### NoteButton
+
+The note icon is the same «i» everywhere; only its state changes:
+
+- **No background.** `NoteButton` is a `ghost` `Button` with
+  `hover:bg-transparent`, no border and no rounded plate in any state; the
+  `Info` icon is 16 px. State is only the icon colour: `hasNote={false}` →
+  `muted-foreground` (hover `foreground`), `hasNote` → the game's `primary`
+  (hover `primary`). No `secondary` pill, no `text-primary` workaround on a
+  `Button`.
+- **States are data hooks.** `data-note-button` marks the component and
+  `data-note-state="empty|filled"` follows `hasNote`; `aria-label` (`label`
+  prop) is required, and `data-testid`, `title`, `onClick` and `className` pass
+  through.
+- **Two densities.** `size="row"` (default) is a 24×24 visible control, 16 px
+  icon, 40×40 phone hit area via `icon-xs-touch` — for lists, rows, forms and
+  `MetricBox`. `size="compact"` is a 16×16 visible control (the `icon` size
+  overridden with `h-4 w-4`) with the same 16 px icon and a 32×32 phone hit area
+  drawn by `::before` (`max-md:before:h-8 w-8`) — for characteristic cards, the
+  compact strip and compact resource cells. `touch={false}` removes the 32 px
+  zone where the «+/−» stepper starts immediately below (DH2 Influence).
+- **Scope.** All note triggers in games and shared sheet sections are
+  `NoteButton`; the games-ui-standards gate requires a `PopoverTrigger asChild`
+  note trigger to contain `<NoteButton>` and every `<NoteButton>` to pass an
+  explicit `hasNote`. `InfoTip` remains a separate help hint (a dialog popover
+  with `data-info-tip-content`), not a note icon.
+
+### AddButton
+
+The inline «Add» is one component with two tones driven by the sheet mode:
+
+- **View vs edit.** `editing={false}` (default) renders `Button` `outline` —
+  `bg-background` with the `--input` border; `editing` renders `default` —
+  `bg-primary` with `text-primary-foreground`. `data-add-button` and
+  `data-add-state="view|edit"` expose the same state to tests and visual
+  checks. `AddButton` accepts `size`, icons, label, `onClick`, `disabled`,
+  `type`, `className` and test ids from the caller; the mode never changes the
+  geometry.
+- **Which `editing` to pass.** A button visible in both modes uses
+  `editing={editMode}`; an edit-only branch uses `editing`; a modal editor or
+  dialog uses `editing` (true); a view-only branch uses `editing={false}`. The
+  static gate requires an explicit `editing` prop on every `<AddButton>`.
+- **Exceptions.** The D&D 5e inspiration «+» in the sheet header is a counter,
+  not an Add, and stays a `Button`; the sandbox «Spend XP» button is an expense
+  (`Button variant="outline"`), not an Add. Both are exempted in the gate by
+  file and call shape; nothing else may stay a raw Add.
+
+### Gates and contrast
+
+- `tests/unit/sheet-action-buttons.test.ts` (7) pins the two component
+  contracts: ghost/no-background and state classes, row 24/40 and compact 16/32
+  classes, `data-note-state`, `data-add-state`, view/edit classes,
+  disabled/type/size and prop pass-through.
+- `tests/unit/games-ui-standards.test.ts` (2) is the static gate over
+  `src/games/**` and `src/components/sheets/**` (only `NoteButton` note
+  triggers and `AddButton` Adds; explicit `hasNote`/`editing`) plus the icon
+  contrast check: `primary` and `muted-foreground` on `card` and `background`
+  across every game and all three themes must be at least **3:1** (the WCAG
+  non-text threshold for icons). The measured minimum is **4.11:1** for
+  `primary` (D&D 5e dark on `card`); `muted-foreground` is **≥ 4.98:1**
+  everywhere.
+- `tests/visual/sheet-ui-standard.ts` provides `expectNoteButtonStandard` and
+  `expectAddButtonStandard` for the game specs: computed transparent background
+  and zero border; icon colour equals the nearest `[data-system]` token; row
+  24/40 or compact 16; view = `background` + border, edit = `primary` +
+  `primary-foreground`.
+- **Rule 10 stays core-only for text.** `NoteButton`'s filled icon uses the
+  game's `primary` on purpose — it is an icon, not text — so it is the single
+  allowance in `tests/unit/ui-rule10.test.ts` (the game accent is ≥ 3:1,
+  minimum 4.11:1; in the core dark theme the icon is 3.12:1 on `--background`,
+  above the 3:1 icon threshold but below the 4.5:1 text threshold). Text on
+  cards/background still uses `text-primary-soft-foreground`; the game sheet
+  text accents remain the documented follow-up.
+
+The board block «Заметки и „Добавить“» shows empty/filled, row/compact and
+view/edit samples with the size rules; the game specs pin the live geometry and
+colours.
 
 ## Banners, sticky and fixed layers
 
@@ -688,14 +810,21 @@ fixed banner; [parties.md](parties.md), [architecture.md](architecture.md) and
 ### Rule 10 gate
 
 Bare `text-primary` (not `-soft`/`-foreground`) is rejected in core production
-files and kit primitives by `tests/unit/ui-rule10.test.ts`; a remaining site
-may only exist as an explicit allowance with a reason (the list is currently
-empty). The Rule 10 check covers the core and kit primitives only: game-sheet
-accent uses are not part of this batch and remain a documented follow-up (about
-60 bare `text-primary` occurrences, mostly large values and accents, not yet
+files and kit primitives by `tests/unit/ui-rule10.test.ts`. Its single allowance
+is `src/components/ui/note-button.tsx`: the note icon, not text — it uses the
+game's `primary` accent on purpose (verified ≥ 3:1, minimum 4.11:1; in the core
+dark theme 3.12:1 on `--background`, above the 3:1 icon threshold but below the
+4.5:1 text threshold), while text still uses `text-primary-soft-foreground`.
+The Rule 10 check covers the core and kit primitives only: game-sheet **text**
+accents are not part of this batch and remain a documented follow-up (about 60
+bare `text-primary` occurrences, mostly large values and accents, not yet
 re-audited for contrast), even though they use the same core `--primary` token.
-The palette/hex scan still walks all of `src/`, including `src/games/**`.
-`tests/visual/a11y.spec.ts` runs axe on `/`, `/terms`,
+Game `primary`/`muted-foreground` accents on `card`/`background` are verified
+separately by `tests/unit/games-ui-standards.test.ts` (icon threshold 3:1; min
+4.11:1 for `primary`, `muted-foreground` ≥ 4.98:1; see
+[Notes and Add on sheets](#notes-and-add-on-sheets)). The palette/hex scan still
+walks all of `src/`, including `src/games/**`. `tests/visual/a11y.spec.ts` runs
+axe on `/`, `/terms`,
 `/privacy`, `/login`, `/reset-password` and both wizard done-steps
 (`/new?game=dnd`, `/tables/new?game=dnd`) in dark and warm, in addition to the
 light page matrix, so the dark-theme links and done-step chips that motivated

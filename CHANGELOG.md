@@ -41,10 +41,28 @@ the scene fixes it announced were not actually applied; they are corrected in
   the standalone button around dots/pips (death saves, spell slots). DH1, DH2
   and D&D 5e counters move from 40×40 outline squares, `MicroButton` and
   per-edition `PointsStepper` copies to the shared component; `MicroButton`
-  stays for notes, removal and icon actions. Existing aria-labels and test ids,
-  edit-mode inputs and the read-only guard are preserved, the game touch-target
-  checks keep the 40 px phone hit area and now pin the 24 px visible square and
-  24 px desktop hit. Per-edition notes live in the game changelogs.
+  stays for removal and icon actions (notes and Add have their own primitives
+  below). Existing aria-labels and test ids, edit-mode inputs and the read-only
+  guard are preserved, the game touch-target checks keep the 40 px phone hit
+  area and now pin the 24 px visible square and 24 px desktop hit.
+  Per-edition notes live in the game changelogs.
+- **Sheet actions: `NoteButton` and `AddButton`.** Two kit primitives under
+  `src/components/ui/` (ids `note-button`, `add-button`; generated into
+  `docs/ui-kit.md`) replace the per-edition note triggers and the mixed Add
+  buttons on character sheets. `NoteButton` is a background-free `Info` icon
+  (16 px): `hasNote={false}` is `muted-foreground`, `hasNote` is the game's
+  `primary`; `size="row"` is 24×24 with a 40×40 phone hit area
+  (`icon-xs-touch`), `size="compact"` is 16×16 with a 32×32 phone hit area via
+  `::before` (`touch={false}` where the stepper starts right below, DH2
+  Influence); `data-note-state="empty|filled"` and a required `aria-label`.
+  `AddButton` is the inline «Add»: `editing={false}` is `outline`
+  (`bg-background` + border), `editing` is `primary` with
+  `primary-foreground`, with `data-add-state="view|edit"`; its size, icon and
+  label stay with the caller. `ConditionsList`, `NotesSheet` and
+  `QuestJournalDialog` are migrated, and DH1, DH2, D&D 5e and sandbox follow in
+  the same change-set; `InfoTip` remains a separate help hint. Exceptions: the
+  D&D inspiration «+» (a counter) and the sandbox «Spend XP» (an expense) stay
+  ordinary `Button`s. Per-edition notes live in the game changelogs.
 
 ### Changed
 
@@ -78,11 +96,17 @@ the scene fixes it announced were not actually applied; they are corrected in
   `button` `variant="link"` and `NarrativeMarkdown` links follow, and the scene
   editor's «Saved» badge keeps its `bg-primary/10` decorative fill with the
   soft foreground token. `tests/unit/ui-rule10.test.ts` rejects bare
-  `text-primary` in core production files and kit primitives (the allowances
-  list is empty); game-sheet accent uses are not part of this batch and remain
-  a documented follow-up (about 60 occurrences, mostly large values and
-  accents, not yet re-audited for contrast), even though they use the same
-  core `--primary` token.
+  `text-primary` in core production files and kit primitives; its single
+  allowance is `src/components/ui/note-button.tsx` — the note icon, not text:
+  it uses the game's `primary` accent (verified ≥ 3:1, minimum 4.11:1; in the
+  core dark theme 3.12:1 on `--background`, above the 3:1 icon threshold but
+  below the 4.5:1 text threshold). Game-sheet **text** accent uses are not part
+  of this batch and remain a documented follow-up (about 60 occurrences, mostly
+  large values and accents, not yet re-audited for contrast), even though they
+  use the same core `--primary` token; game `primary`/`muted-foreground` accents
+  on `card`/`background` are verified by
+  `tests/unit/games-ui-standards.test.ts` (icon threshold 3:1; min 4.11:1,
+  muted ≥ 4.98:1).
   `tests/unit/theme-contrast.test.ts` covers the soft foreground on
   `background`/`card`/`card-raised`/`popover` plus the `bg-primary/5`, `/10`
   and `/15` alpha composites; `tests/visual/a11y.spec.ts` adds dark and warm
@@ -114,6 +138,14 @@ the scene fixes it announced were not actually applied; they are corrected in
   tuples, the required standards blocks, no hardcoded version and no
   `max-sm:h-11`; `npm run ui:palette` is documented as a manual step (not part
   of `verify`).
+- **Board and contract: `NoteButton` and `AddButton` standard.** The palette
+  board gains the «Заметки и „Добавить“» block (empty/filled, row 24/40,
+  compact 16/32, view/edit Add, exceptions and contrast) and the generated PNG
+  is refreshed. `docs/ui-contract.md` adds the `NoteButton`/`AddButton` rows,
+  the "Notes and Add on sheets" section, the touch/size updates, the
+  `NoteButton` Rule 10 allowance and the game-accent contrast numbers;
+  `AGENTS.md §9`, `docs/testing.md`, `docs/ui-kit.md` and
+  `scripts/ui/kit-doc.mjs` follow.
 
 ### Tests
 
@@ -133,6 +165,18 @@ the scene fixes it announced were not actually applied; they are corrected in
   sheets, D&D spells/death-saves on desktop, mobile and tablet — are refreshed
   in a separate `test(visual): обновить эталоны …` commit in the same
   change-set; `public/ui/theme-palette.png` is regenerated with the board.
+- **Sheet action standards.** New `tests/unit/sheet-action-buttons.test.ts` (7:
+  `NoteButton`/`AddButton` tones, states, sizes and prop pass-through) and
+  `tests/unit/games-ui-standards.test.ts` (2: static gate over `src/games/**`
+  and `src/components/sheets/**`, and icon contrast ≥ 3:1 across every
+  game/theme/surface — min 4.11:1 primary, muted ≥ 4.98:1), plus
+  `tests/visual/sheet-ui-standard.ts` (`expectNoteButtonStandard` /
+  `expectAddButtonStandard`) wired into the DH1, DH2, D&D 5e and sandbox visual
+  specs. `ui-contract` (8) and `ui-board` (17) also assert the notes/Add
+  section, block, states and sizes; `ui-rule10` keeps 6 tests with the single
+  `note-button.tsx` allowance. The notes/Add migration refreshes the affected
+  game-sheet baselines in a separate `test(visual): обновить эталоны …`
+  commit.
 
 ## [0.59.0-rc.1] - 2026-12-24
 

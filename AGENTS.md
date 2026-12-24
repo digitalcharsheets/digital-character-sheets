@@ -272,8 +272,22 @@ format → lint (+ границы и реестр плагинов) → typechec
   (`src/components/ui/stepper.tsx`, id `stepper` в `kit.registry.ts`): видимый
   квадрат 24 px, иконка 16 px, внешняя зона 24 px на десктопе и 40 px на
   телефоне (`icon-xs-touch`), без капсулы и без 40×40 outline-квадратов.
-  `MicroButton` остаётся для заметок и иконок, не для счётчиков; локальные
+  `MicroButton` остаётся для удаления и иконок, не для счётчиков; локальные
   копии `PointsStepper` в играх не заводить.
+- Заметки и «Добавить» — только общие `NoteButton`/`AddButton`
+  (`src/components/ui/note-button.tsx`, `add-button.tsx`; id `note-button`,
+  `add-button`). `NoteButton` — ghost без фона: пусто — `muted-foreground`,
+  записано — `primary` игры; row 24×24 / hit 40 на телефоне (`icon-xs-touch`),
+  compact 16×16 / hit 32 (`::before`; `touch={false}` у Влияния DH2), иконка
+  16 px, маркеры `data-note-state="empty|filled"`. `AddButton` — inline Add с
+  явным `editing`: view — `outline`, edit — `primary`/`primary-foreground`,
+  маркер `data-add-state="view|edit"`, размеры из `size`; модальные редакторы
+  и диалоги — `editing` (true). `InfoTip` — отдельная подсказка, не заметка.
+  Исключения: «+» вдохновения D&D 5e (счётчик) и «Spend XP» sandbox (расход).
+  Гейты — `tests/unit/sheet-action-buttons.test.ts`,
+  `tests/unit/games-ui-standards.test.ts`, визуально —
+  `tests/visual/sheet-ui-standard.ts`; контракт — `docs/ui-contract.md`
+  («Notes and Add on sheets»).
 - Залипает только навигация: шапка приложения (`sticky top-0 z-50`) и TOC
   юридического документа (`sticky top-24`, десктоп). `AccessPanel` на
   `/settings` и `/admin` — в потоке, без `sticky`; fixed-баннеры

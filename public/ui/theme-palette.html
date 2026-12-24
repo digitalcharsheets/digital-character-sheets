@@ -211,6 +211,28 @@
   .spec tr:last-child td { border-bottom:0; }
   .spec td:first-child { width:34%; color:#4c4f60; }
 
+  /* Заметки и «Добавить» */
+  .notes-add { display:grid; grid-template-columns:1.05fr 1.05fr 1.15fr; gap:14px; align-items:start; }
+  .na-demo { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; padding:10px 10px 4px; background:#f6f6f9; border-radius:8px; min-height:64px; }
+  .na-demo--states { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); justify-items:center; align-items:end; gap:8px 6px; }
+  .notes-add__rules { margin-top:12px; columns:2; column-gap:24px; font-size:9.5px; }
+  .notes-add__rules li { break-inside:avoid; }
+  .note-sample { display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .note-sample em { font-style:normal; font-size:8.5px; color:#6f7286; white-space:nowrap; }
+  .note-visual { display:grid; place-items:center; color:var(--muted-foreground); }
+  .note-visual--row { width:24px; height:24px; }
+  .note-visual--compact { width:16px; height:16px; }
+  .note-visual .ico { width:16px; height:16px; }
+  .note-visual--filled { color:var(--primary); }
+  .note-hit { position:relative; display:grid; place-items:center; border:1px dashed #b9bcd2; border-radius:8px; }
+  .note-hit--40 { width:40px; height:40px; }
+  .note-hit--32 { width:32px; height:32px; }
+  .addbtn { display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px; border-radius:6px; font-size:10px; font-weight:600; white-space:nowrap; }
+  .addbtn--view { background:var(--background); border:1px solid var(--input); color:var(--foreground); }
+  .addbtn--edit { background:var(--primary); border:1px solid var(--primary); color:var(--primary-foreground); }
+  .addbtn--icon { width:30px; padding:0; justify-content:center; }
+  .addbtn .ico { width:16px; height:16px; }
+
   .light {
     --bg:hsl(240 18% 94%); --fg:hsl(228 12% 13%); --card:hsl(240 12% 96%); --card-raised:hsl(240 16% 98%); --muted-foreground:hsl(228 10% 42%);
     --border:hsl(235 12% 78%); --input:hsl(235 10% 55%); --ring:hsl(232 53% 50%);
@@ -699,9 +721,56 @@
           <tr><td><code>Stepper</code></td><td>value + onDecrease/onIncrease + decreaseLabel/increaseLabel + testId + orientation; <code>readOnly</code> оставляет только значение (DH1); горизонтально <code>− value +</code>, вертикально <code>+ value −</code>; testid — <code>${testId}-decrease</code>/<code>-increase</code>/<code>-value</code>, маркеры <code>data-stepper</code>/<code>data-stepper-value</code>; <code>role="group"</code> при <code>groupLabel</code>.</td></tr>
           <tr><td><code>StepButton</code></td><td>отдельная кнопка: <code>direction</code> + обязательный <code>label</code> (aria-label); для шкал и пипсов между кнопками.</td></tr>
           <tr><td>Компонент</td><td><code>src/components/ui/stepper.tsx</code>, реестр <code>stepper</code>, <code>docs/ui-kit.md</code>; общий для ядра и игр.</td></tr>
-          <tr><td>Где</td><td>все числовые счётчики DH1/DH2/D&amp;D 5e (раны, судьба, усталость, безумие, порча, влияние, ресурсы, слоты); новые счётчики ядра — через него же. <code>MicroButton</code> — для заметок, удаления и иконок, не для счётчиков. В DH1 <code>readOnly</code> показывает только значение, в DH2 кнопки остаются под общим read-only стражем.</td></tr>
+          <tr><td>Где</td><td>все числовые счётчики DH1/DH2/D&amp;D 5e (раны, судьба, усталость, безумие, порча, влияние, ресурсы, слоты); новые счётчики ядра — через него же. <code>MicroButton</code> — для удаления и иконок, не для счётчиков; заметки и «Добавить» — <code>NoteButton</code>/<code>AddButton</code>. В DH1 <code>readOnly</code> показывает только значение, в DH2 кнопки остаются под общим read-only стражем.</td></tr>
         </tbody>
       </table>
+    </section>
+
+    <!-- NOTES & ADD -->
+    <section class="block" data-board-block="notes-add" id="notes-add">
+      <div class="block__head">
+        <h2>Заметки и «Добавить»: NoteButton и AddButton</h2>
+        <span class="tag">без фона · editing задаёт тон</span>
+      </div>
+      <p class="block__note">Два стандарта листов. <b>NoteButton</b> — иконка заметки «i» без фона: пусто — <code>muted-foreground</code>, записано — <code>primary</code> игры. <b>AddButton</b> — inline «Добавить»: в просмотре <code>outline</code> (<code>bg-background</code> + рамка), в правке <code>primary</code> с <code>primary-foreground</code>. Полный инвентарь — <a href="/docs/ui-kit">docs/ui-kit.md</a>, правила — <a href="/docs/ui-contract">docs/ui-contract.md</a>.</p>
+      <div class="notes-add">
+        <div>
+          <div class="phone__cap">NoteButton: состояния</div>
+          <div class="na-demo na-demo--states light">
+            <span class="note-sample"><span class="note-visual note-visual--row"><svg class="ico"><use href="#i-info"/></svg></span><em>empty · row</em></span>
+            <span class="note-sample"><span class="note-visual note-visual--row note-visual--filled"><svg class="ico"><use href="#i-info"/></svg></span><em>filled · row</em></span>
+            <span class="note-sample"><span class="note-visual note-visual--compact"><svg class="ico"><use href="#i-info"/></svg></span><em>empty · compact</em></span>
+            <span class="note-sample"><span class="note-visual note-visual--compact note-visual--filled"><svg class="ico"><use href="#i-info"/></svg></span><em>filled · compact</em></span>
+          </div>
+          <div class="phone__note">Без подложки, рамки и hover-квадрата (<code>ghost</code>, <code>hover:bg-transparent</code>): меняется только цвет иконки. Маркеры <code>data-note-button</code>, <code>data-note-state="empty|filled"</code>; <code>aria-label</code> обязателен.</div>
+        </div>
+        <div>
+          <div class="phone__cap">NoteButton: размеры и hit</div>
+          <div class="na-demo light">
+            <span class="note-sample"><span class="note-hit note-hit--40"><span class="note-visual note-visual--row"><svg class="ico"><use href="#i-info"/></svg></span></span><em>row: 24 / hit 40</em></span>
+            <span class="note-sample"><span class="note-hit note-hit--32"><span class="note-visual note-visual--compact"><svg class="ico"><use href="#i-info"/></svg></span></span><em>compact: 16 / hit 32</em></span>
+            <span class="note-sample"><span class="note-visual note-visual--compact note-visual--filled"><svg class="ico"><use href="#i-info"/></svg></span><em>compact, touch=false</em></span>
+          </div>
+          <div class="phone__note"><b>row</b> — 24×24, на телефоне зона 40×40 (<code>icon-xs-touch</code>); <b>compact</b> — 16×16, на телефоне зона 32×32 псевдоэлементом (<code>::before</code>); иконка везде 16 px. <code>touch={false}</code> убирает 32 у Влияния DH2, где «+/−» начинается сразу под иконкой.</div>
+        </div>
+        <div>
+          <div class="phone__cap">AddButton: view → edit</div>
+          <div class="na-demo light">
+            <span class="note-sample"><span class="addbtn addbtn--view"><svg class="ico"><use href="#i-plus"/></svg>Добавить</span><em>view · outline</em></span>
+            <span class="note-sample"><span class="addbtn addbtn--edit"><svg class="ico"><use href="#i-plus"/></svg>Добавить</span><em>edit · primary</em></span>
+            <span class="note-sample"><span class="addbtn addbtn--view addbtn--icon"><svg class="ico"><use href="#i-plus"/></svg></span><em>icon · view</em></span>
+            <span class="note-sample"><span class="addbtn addbtn--edit addbtn--icon"><svg class="ico"><use href="#i-plus"/></svg></span><em>icon · edit</em></span>
+          </div>
+          <div class="phone__note"><b>view</b>: <code>outline</code> — <code>bg-background</code> + рамка <code>--input</code>; <b>edit</b>: <code>primary</code> + <code>primary-foreground</code>. Маркеры <code>data-add-button</code>, <code>data-add-state="view|edit"</code>. Размер (<code>sm</code>/<code>icon</code>/<code>xs</code>…), иконка и подпись — от вызывающего; AddButton меняет только тон.</div>
+        </div>
+      </div>
+      <ul class="rules notes-add__rules">
+          <li><b>Заметки — только <code>NoteButton</code>:</b> не <code>Button</code>/<code>MicroButton</code>/<code>TinyIcon</code>, без <code>secondary</code>-подложки и <code>text-primary</code>-костылей. Row — списки, строки, формы, MetricBox; compact — карточки характеристик, компактная полоса, компактные ячейки ресурсов. <code>InfoTip</code> остаётся отдельной подсказкой, а не заметкой.</li>
+          <li><b>Add — только <code>AddButton</code> с явным <code>editing</code>:</b> строка видна в обоих режимах — <code>editing={editMode}</code>; только в правке — <code>editing</code>; модальные редакторы и диалоги — <code>editing</code> (true); view-ветка — <code>editing={false}</code>.</li>
+          <li><b>Исключения:</b> «+» вдохновения в шапке D&amp;D 5e — это счётчик, а не Add; «Spend XP» в sandbox — расход, а не добавление. Оба остаются обычным <code>Button</code>.</li>
+          <li><b>Контраст:</b> игровые <code>primary</code> и <code>muted-foreground</code> на <code>card</code>/<code>background</code> проверены во всех играх и темах: минимум <b>4.11:1</b> (<code>primary</code>, D&amp;D dark на карточке), <code>muted</code> ≥ <b>4.98:1</b>; для иконок порог <b>3:1</b> (WCAG non-text). Rule 10 остаётся core-only для текста; <code>NoteButton</code> — иконка игры, её <code>text-primary</code> — единственное исключение гейта.</li>
+          <li><b>Уже переведены:</b> <code>ConditionsList</code>, <code>NotesSheet</code>, <code>QuestJournalDialog</code>; игры — тем же изменением, их changelog'и — в плагинах. Гейты: <code>tests/unit/sheet-action-buttons.test.ts</code> (7), <code>tests/unit/games-ui-standards.test.ts</code> (2), визуально — <code>tests/visual/sheet-ui-standard.ts</code>.</li>
+      </ul>
     </section>
 
     <!-- BANNERS & STICKY -->
@@ -822,7 +891,7 @@
           <p>Нативная иконочная <code>Button</code> (<code>ghost</code>, <code>icon-sm-touch</code>: 28 desktop / 40 phone), <code>aria-label</code> + <code>aria-haspopup="dialog"</code>; поповер <code>role="dialog"</code> с тем же именем, <code>data-info-tip-content</code>; текста нет в DOM до открытия; Esc/клик вне — закрыть и вернуть фокус; <code>testId</code> → <code>${testId}-content</code>.</p>
         </div>
       </div>
-      <p class="block__note" style="margin:10px 0 0">В ките также: AlertDialog, Sheet, Tabs, Popover, DropdownMenu, Tooltip, Toast, Table, Textarea, Toggle-паттерны через Button, Accordion, Avatar, Skeleton, NarrativeMarkdown и др. — см. <a href="/docs/ui-kit">docs/ui-kit.md</a>. Доска не обязана рисовать все 33+ примитива: её объём — визуальные примитивы и стандарты, инвентарь — в реестре.</p>
+      <p class="block__note" style="margin:10px 0 0">В ките также: AlertDialog, Sheet, Tabs, Popover, DropdownMenu, Tooltip, Toast, Table, Textarea, Toggle-паттерны через Button, Accordion, Avatar, Skeleton, NarrativeMarkdown и др. — см. <a href="/docs/ui-kit">docs/ui-kit.md</a>. Доска не обязана рисовать все 36 примитивов: её объём — визуальные примитивы и стандарты, инвентарь — в реестре.</p>
     </section>
   </div>
 
@@ -876,7 +945,8 @@
         <li><b>Board-first:</b> новый визуальный примитив или стандарт сначала появляется на доске (анатомия, размеры, состояния, раскладка), потом в коде; инвентарь компонентов и размеров — <a href="/docs/ui-kit">docs/ui-kit.md</a>. Изменили токен, размер или правило — обновите доску (<code>npm run ui:palette</code>), <code>docs/ui-contract.md</code> и <code>docs/ui-kit.md</code> (<code>npm run ui:kit</code>).</li>
         <li><b>Тач-правило (единое):</b> телефон — <code>&lt;768</code>. Обычные кнопки, поля и иконки — <b>≥32×32</b>; крестик диалога/шторки (<code>dialog-close</code>/<code>sheet-close</code>), destructive-иконки и hit счётчиков — <b>≥40×40</b>. <code>sm</code> = 640 переключает <code>dense</code> 32 и <code>touch</code> 40; <code>md</code> = 768 — граница телефона/десктопа. В полосе <b>641–767</b> раскладка ещё телефонная, но <code>dense</code> уже 32, <code>touch</code> уже 40, <code>icon-header</code> ещё 32, <code>icon-*-touch</code> ещё 40.</li>
         <li><b>Счётчики:</b> только <code>Stepper</code>/<code>StepButton</code> — квадрат 24, иконка 16, hit 24 desktop / 40 phone; не капсула и не 40×40 outline.</li>
-        <li><b>Акцентный текст (Rule 10):</b> на <code>--card</code>/<code>--background</code> — <code>text-primary-soft-foreground</code>, не <code>text-primary</code> (в тёмной теме <code>primary</code> на карточке — 2.78:1); голый <code>text-primary</code> в ядре ловит гейт <code>tests/unit/ui-rule10.test.ts</code>. <code>bg-primary/10</code> — только декоративная заливка (иконки-медальоны, выбранные строки), текст и иконки на ней — <code>primary-soft-foreground</code>; статусные бейджи — <code>primary-soft</code>.</li>
+        <li><b>Акцентный текст (Rule 10):</b> на <code>--card</code>/<code>--background</code> — <code>text-primary-soft-foreground</code>, не <code>text-primary</code> (в тёмной теме <code>primary</code> на карточке — 2.78:1); голый <code>text-primary</code> в ядре ловит гейт <code>tests/unit/ui-rule10.test.ts</code>. Единственное исключение — <code>NoteButton</code>: это иконка игры, не текст (акцент темы ≥ 3:1, минимум 4.11:1). <code>bg-primary/10</code> — только декоративная заливка (иконки-медальоны, выбранные строки), текст и иконки на ней — <code>primary-soft-foreground</code>; статусные бейджи — <code>primary-soft</code>.</li>
+        <li><b>Заметки и «Добавить»:</b> заметки — только <code>NoteButton</code> (ghost без фона, <code>muted-foreground</code> → <code>primary</code> игры, row 24 / hit 40, compact 16 / hit 32, <code>touch={false}</code> у Влияния DH2); inline Add — только <code>AddButton</code> с явным <code>editing</code> (view — outline, edit — primary); <code>InfoTip</code> — отдельная подсказка. Исключения: «+» вдохновения D&amp;D и «Spend XP» sandbox. Подробности — в блоке «Заметки и „Добавить“».</li>
         <li><b>Таблицы:</b> <code>Table</code> — <code>p-4</code> в списках; плотные таблицы листов (в играх) переопределяют ячейки (<code>px-2</code>/<code>p-1</code>); отдельного «<code>p-2</code> в диалогах листов» размера в ките нет.</li>
         <li><b>Залипание:</b> sticky — только шапка приложения и TOC юридического документа. <code>AccessPanel</code> на <code>/settings</code> и <code>/admin</code> — в потоке; fixed-баннеры на <code>z-40</code> (ниже модалок <code>z-50</code>) и не прячутся под шапкой.</li>
         <li><b>Поверхность диалога — <code>--background</code></b>: радиус 0 ниже 640 / 8 с 640; карточка — 8, preview/viewer — 12; muted-диалогов нет.</li>
