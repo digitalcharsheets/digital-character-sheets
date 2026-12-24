@@ -36,7 +36,7 @@ export function WelcomeTracks({
       <CardContent className="p-6 sm:p-8">
         <div className="grid gap-4 md:grid-cols-2">
           <article className="bg-primary-soft border-primary/25 flex flex-col rounded-lg border p-5">
-            <span className="bg-background text-primary flex h-10 w-10 items-center justify-center rounded-lg">
+            <span className="bg-background text-primary-soft-foreground flex h-10 w-10 items-center justify-center rounded-lg">
               <Crown aria-hidden className="h-5 w-5" />
             </span>
             <h2 className="mt-4 text-lg font-semibold">

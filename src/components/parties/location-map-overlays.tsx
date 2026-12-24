@@ -618,7 +618,7 @@ export function LocationMapPortalHandles({
             aria-label={dragLabel}
             title={dragLabel}
             className={cn(
-              'border-primary bg-card text-primary focus-visible:ring-ring absolute z-40 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full border-2 shadow-sm select-none hover:scale-110 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing',
+              'border-primary bg-card text-primary-soft-foreground focus-visible:ring-ring absolute z-40 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full border-2 shadow-sm select-none hover:scale-110 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing',
               dragging &&
                 'ring-primary/40 z-50 scale-125 cursor-grabbing ring-4',
             )}

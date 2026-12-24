@@ -389,7 +389,10 @@ export function SceneContextMenu({
               </span>
             ) : null}
             {entry.checked ? (
-              <Check className="text-primary h-4 w-4" aria-hidden />
+              <Check
+                className="text-primary-soft-foreground h-4 w-4"
+                aria-hidden
+              />
             ) : null}
             {entry.submenu ? (
               <ChevronRight

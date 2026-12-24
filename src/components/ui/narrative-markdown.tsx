@@ -29,8 +29,9 @@ const STYLES = {
     ul: 'my-2 list-disc pl-5',
     ol: 'my-2 list-decimal pl-5',
     li: 'my-1',
-    // В заметке ссылку видно по цвету: вокруг текст игрока, контраст не гейтится.
-    a: 'text-primary underline-offset-2 hover:underline',
+    // В заметке ссылку видно по цвету: мягкий primary-foreground читается на
+    // карточке и фоне во всех трёх темах, а подчёркивание появляется на hover.
+    a: 'text-primary-soft-foreground underline-offset-2 hover:underline',
   },
   document: {
     root: 'text-15px leading-7 break-words md:text-base md:leading-8',
@@ -41,9 +42,9 @@ const STYLES = {
     ul: 'my-3 list-disc space-y-1.5 pl-5',
     ol: 'my-3 list-decimal space-y-1.5 pl-5',
     li: 'my-0',
-    // В документе ссылка остаётся цвета текста: `text-primary` на фоне страницы
-    // не проходит порог контраста WCAG AA для обычного кегля (ловит a11y-гейт),
-    // а подчёркивание и так отличает её от прозы.
+    // В документе ссылка остаётся цвета текста: `text-primary` на карточке и
+    // фоне в тёмной теме даёт 2.78–3.12:1 (ловит a11y-гейт dark/warm), а
+    // подчёркивание и так отличает её от прозы.
     a: 'text-foreground underline underline-offset-2',
   },
 } as const;

@@ -160,7 +160,7 @@ export default function ResetPasswordPage() {
         <div className="w-full max-w-md py-6">
           <div className="mb-6 text-center">
             <div className="border-primary/20 bg-primary/10 mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full border">
-              <Scroll className="text-primary h-8 w-8" />
+              <Scroll className="text-primary-soft-foreground h-8 w-8" />
             </div>
             <div className="font-headline text-2xl font-bold tracking-tight">
               Digital Character Sheets

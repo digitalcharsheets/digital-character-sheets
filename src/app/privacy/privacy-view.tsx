@@ -49,7 +49,7 @@ export function PrivacyView({
         <CardContent className="text-muted-foreground space-y-2 text-sm leading-relaxed">
           <p>{t('privacy.contactBody')}</p>
           <a
-            className="text-primary inline-flex min-h-8 items-center underline underline-offset-2"
+            className="text-primary-soft-foreground inline-flex min-h-8 items-center underline underline-offset-2"
             href={`mailto:${contactEmail}`}
           >
             {contactEmail}

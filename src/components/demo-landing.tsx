@@ -156,7 +156,7 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
         <Card className="hover:border-primary/50 transition-colors">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="text-primary h-5 w-5" />
+              <Sparkles className="text-primary-soft-foreground h-5 w-5" />
               {t('demo.createCardTitle')}
             </CardTitle>
             <CardDescription>{t('demo.createCardDesc')}</CardDescription>
@@ -174,7 +174,7 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
         <Card className="hover:border-primary/50 transition-colors">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sword className="text-primary h-5 w-5" />
+              <Sword className="text-primary-soft-foreground h-5 w-5" />
               {t('demo.exploreCardTitle')}
             </CardTitle>
             <CardDescription>{t('demo.exploreCardDesc')}</CardDescription>
@@ -202,7 +202,7 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
         <div className="animate-in fade-in slide-in-from-bottom-4 space-y-4 duration-500">
           <div className="border-primary/20 bg-primary/10 flex flex-col justify-between gap-4 rounded-lg border p-4 sm:flex-row sm:items-center">
             <div>
-              <h3 className="text-primary font-semibold">
+              <h3 className="text-primary-soft-foreground font-semibold">
                 {t('demo.modeActive')}
               </h3>
               <p className="text-muted-foreground text-sm">

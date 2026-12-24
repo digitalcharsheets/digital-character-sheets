@@ -231,7 +231,7 @@ export function ExperienceLogSheet({
                             'text-success-soft-foreground',
                           row.direction === 'spend' &&
                             'text-destructive-soft-foreground',
-                          !row.direction && 'text-primary',
+                          !row.direction && 'text-primary-soft-foreground',
                         )}
                       >
                         {formatSignedCost(row)}

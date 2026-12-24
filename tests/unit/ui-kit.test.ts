@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { buttonVariants } from '@/components/ui/button';
 import { ALLOWANCES, KIT } from '@/components/ui/kit.registry';
 
+import { isCoreFile, walk } from '@tests/support/ui-core';
+
 /**
  * Страж кита: реестр, размеры, пары и палитра.
  *
@@ -196,21 +198,6 @@ export function scanColours(source: string, file: string): Violation[] {
   return violations;
 }
 
-function walk(dir: string, base: string, out: string[]): void {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (
-        ['node_modules', '.next', '.git', 'test-results'].includes(entry.name)
-      )
-        continue;
-      walk(full, base, out);
-    } else {
-      out.push(path.relative(base, full));
-    }
-  }
-}
-
 describe('гейт цветов src', () => {
   it('production-код не содержит raw-цветов и text-destructive', () => {
     const files: string[] = [];
@@ -264,26 +251,6 @@ describe('гейт цветов src', () => {
 });
 
 // ─── I4: height-классы у Button и I5: сырые контролы ────────────────────────
-
-const CORE_PREFIXES = [
-  'src/app/',
-  'src/components/',
-  'src/context/',
-  'src/hooks/',
-  'src/lib/',
-];
-
-/**
- * Гейт смотрит только ядро: `src/games/<id>/**` — территория плагина, его
- * раскладка живёт в `sheet.module.css`, и ядро не вправе диктовать листу
- * размеры.
- */
-export function isCoreFile(file: string): boolean {
-  if (file.startsWith('src/components/ui/')) return false;
-  if (CORE_PREFIXES.some((prefix) => file.startsWith(prefix))) return true;
-  if (file.startsWith('src/games/shared/')) return true;
-  return /^src\/games\/plugin-[^/]+\.ts$/.test(file);
-}
 
 /** Открывающий JSX-тег от `<Button` до `>`, с учётом строк и `{}`. */
 export function openingTag(source: string, start: number): string | null {

@@ -3,6 +3,14 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  blend,
+  contrast,
+  contrastRgb,
+  hsl,
+  rgb,
+} from '@tests/support/ui-contrast';
+
 /**
  * Контраст тем ядра: значения читаются из `src/app/globals.css`, поэтому
  * таблица §5.6 трекера и код не могут разойтись. Проверяем только пары,
@@ -37,41 +45,6 @@ const themes: Record<Theme, Vars> = {
   dark: varsFor('.dark'),
 };
 
-function hsl(value: string): [number, number, number] {
-  const parts = value.trim().split(/\s+/);
-  if (parts.length !== 3) throw new Error(`не HSL-триплет: ${value}`);
-  const [h, s, l] = parts.map((part) => Number.parseFloat(part));
-  if (![h, s, l].every(Number.isFinite)) {
-    throw new Error(`не HSL-триплет: ${value}`);
-  }
-  return [h, s, l];
-}
-
-function rgb(value: string): [number, number, number] {
-  const [h, sRaw, lRaw] = hsl(value);
-  const s = sRaw / 100;
-  const l = lRaw / 100;
-  const a = s * Math.min(l, 1 - l);
-  const channel = (n: number) => {
-    const k = (n + h / 30) % 12;
-    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-  };
-  return [channel(0), channel(8), channel(4)];
-}
-
-function luminance([r, g, b]: [number, number, number]): number {
-  const linear = (channel: number) =>
-    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-}
-
-function contrast(foreground: string, background: string): number {
-  const a = luminance(rgb(foreground));
-  const b = luminance(rgb(background));
-  const [hi, lo] = a > b ? [a, b] : [b, a];
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 const textPairs: Array<[string, string, string]> = [
   ['background', 'foreground', 'фон / текст'],
   ['card', 'foreground', 'карточка / текст'],
@@ -81,9 +54,18 @@ const textPairs: Array<[string, string, string]> = [
   ['muted-foreground', 'card-raised', 'muted-текст / приподнятая карточка'],
   ['primary', 'primary-foreground', 'primary / primary-foreground'],
   ['primary-soft', 'primary-soft-foreground', 'primary-soft / fg'],
-  // Ссылки и бейдж «Saved»: `text-primary` в тёмной теме не дотягивает до
-  // 4.5:1, поэтому акцентный текст на карточке идёт мягким primary-foreground.
+  // Rule 10: `text-primary` в тёмной теме не дотягивает до 4.5:1 (2.78 на
+  // карточке и 3.12 на фоне), поэтому акцентный текст идёт мягким
+  // primary-foreground. Пара нужна на всех поверхностях, где он встречается:
+  // карточка/фон/приподнятая карточка/popover.
+  ['primary-soft-foreground', 'background', 'primary-soft-fg / фон'],
   ['primary-soft-foreground', 'card', 'primary-soft-fg / карточка'],
+  [
+    'primary-soft-foreground',
+    'card-raised',
+    'primary-soft-fg / приподнятая карточка',
+  ],
+  ['primary-soft-foreground', 'popover', 'primary-soft-fg / popover'],
   ['destructive', 'destructive-foreground', 'destructive / foreground'],
   ['success-soft', 'success-soft-foreground', 'success-soft / fg'],
   ['warning-soft', 'warning-soft-foreground', 'warning-soft / fg'],
@@ -91,6 +73,39 @@ const textPairs: Array<[string, string, string]> = [
   ['destructive-soft', 'destructive-soft-foreground', 'destructive-soft / fg'],
   ['destructive-soft-foreground', 'card', 'danger-текст / карточка'],
   ['destructive-soft-foreground', 'background', 'danger-текст / фон'],
+];
+
+/**
+ * Композитные поверхности ядра: `bg-primary/10` (иконки и бейджи, в том числе
+ * бейдж «Saved» на карточке), `bg-primary/15` (выполненный шаг мастера),
+ * `bg-primary/5` (баннер черновика). `text-primary` на них в тёмной теме даёт
+ * 2.74–3.00:1; мягкий primary-foreground держит порог во всех трёх темах.
+ */
+const alphaPairs: Array<[string, number, string, string]> = [
+  [
+    'primary-soft-foreground',
+    0.05,
+    'background',
+    'primary-soft-fg / primary-5 над фоном',
+  ],
+  [
+    'primary-soft-foreground',
+    0.1,
+    'background',
+    'primary-soft-fg / primary-10 над фоном',
+  ],
+  [
+    'primary-soft-foreground',
+    0.1,
+    'card',
+    'primary-soft-fg / primary-10 над карточкой',
+  ],
+  [
+    'primary-soft-foreground',
+    0.15,
+    'background',
+    'primary-soft-fg / primary-15 над фоном',
+  ],
 ];
 
 describe('контраст трёх тем ядра', () => {
@@ -101,6 +116,19 @@ describe('контраст трёх тем ядра', () => {
         expect(
           Math.round(ratio * 100) / 100,
           `${theme} ${fg}/${bg} = ${ratio.toFixed(2)}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+
+    for (const [fg, alpha, bg, label] of alphaPairs) {
+      it(`${theme}: ${label} ≥ 4.5:1`, () => {
+        const ratio = contrastRgb(
+          rgb(vars[fg]),
+          blend(vars.primary, alpha, vars[bg]),
+        );
+        expect(
+          Math.round(ratio * 100) / 100,
+          `${theme} ${fg} on primary/${Math.round(alpha * 100)} over ${bg} = ${ratio.toFixed(2)}`,
         ).toBeGreaterThanOrEqual(4.5);
       });
     }

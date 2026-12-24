@@ -205,7 +205,7 @@ export default function DashboardPage() {
             className="border-primary/30 bg-primary/5 mb-6"
             data-testid="pending-draft"
           >
-            <Scroll className="text-primary h-4 w-4" />
+            <Scroll className="text-primary-soft-foreground h-4 w-4" />
             <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
                 <p className="text-foreground font-medium">

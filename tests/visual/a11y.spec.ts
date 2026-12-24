@@ -197,6 +197,44 @@ test.describe('axe: русская локаль', { tag: '@fast' }, () => {
   });
 });
 
+/**
+ * Тёмная и тёплая темы на экранах, где Rule 10 проявлялся в тексте, а не в
+ * иконке. Axe проверяет `color-contrast` только у текстовых узлов, поэтому
+ * иконки на `bg-primary/10` стережёт гейт `text-primary` в
+ * `tests/unit/ui-rule10.test.ts`, а текстовые пары — `theme-contrast.test.ts`.
+ * В тёмной теме `text-primary` давал 2.78:1 на карточке, 3.12:1 на фоне и
+ * 2.74:1 на `bg-primary/15` — axe помечает это `serious`.
+ *
+ * Остальные PAGES в темах не дублируем: здесь важны затронутые Rule 10 места —
+ * ссылки правовых страниц и форм (`button` `variant="link"`), а также
+ * выполненный шаг обоих мастеров (`?game=dnd` открывает второй шаг, где
+ * первый уже несёт чип `bg-primary/15`). `reset-password` без токена в стенде
+ * с выключенной почтой показывает только ссылку возврата на фон.
+ */
+const THEMED_PAGES: {
+  name: string;
+  path: string;
+  account: 'guest' | 'worker';
+  readyTestId?: string;
+}[] = [
+  { name: 'terms', path: '/terms', account: 'guest' },
+  { name: 'privacy', path: '/privacy', account: 'guest' },
+  { name: 'login', path: '/login', account: 'guest' },
+  { name: 'reset-password', path: '/reset-password', account: 'guest' },
+  {
+    name: 'wizard-done-step',
+    path: '/new?game=dnd',
+    account: 'worker',
+    readyTestId: 'create-step-edition',
+  },
+  {
+    name: 'tables-wizard-done-step',
+    path: '/tables/new?game=dnd',
+    account: 'worker',
+    readyTestId: 'tables-step-edition',
+  },
+];
+
 // Акцент редакции на карточках задаётся цветом плагина (`--card-accent`) и в
 // тёмной/тёплой теме берётся другой набор токенов — контраст проверяем там же.
 for (const theme of ['dark', 'warm'] as const) {
@@ -208,21 +246,33 @@ for (const theme of ['dark', 'warm'] as const) {
       await prepare(context, { theme });
       await openApp(page, '/');
 
-      const results = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa'])
-        .analyze();
-      const blocking = results.violations
-        .filter(
-          (violation) =>
-            violation.impact === 'serious' || violation.impact === 'critical',
-        )
-        .map((violation) => ({
-          id: violation.id,
-          nodes: violation.nodes
-            .map((node) => node.target.join(' '))
-            .slice(0, 5),
-        }));
+      const blocking = await blockingViolations(page);
       expect(blocking, `/ (${theme}): axe serious/critical`).toEqual([]);
     });
+
+    for (const entry of THEMED_PAGES) {
+      test(`${entry.name} (${theme}): нет serious/critical`, async ({
+        page,
+        context,
+      }) => {
+        await prepare(context, {
+          theme,
+          authenticated: entry.account !== 'guest',
+          account: 'worker',
+        });
+        await openApp(page, entry.path);
+        if (entry.readyTestId) {
+          // Ждём нужный шаг мастера: иначе axe проверит загрузку без
+          // выполненного шага и чипа `bg-primary/15`.
+          await expect(page.getByTestId(entry.readyTestId)).toBeVisible();
+        }
+
+        const blocking = await blockingViolations(page);
+        expect(
+          blocking,
+          `${entry.path} (${theme}): axe serious/critical`,
+        ).toEqual([]);
+      });
+    }
   });
 }

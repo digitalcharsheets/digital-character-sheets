@@ -205,7 +205,7 @@ export default function ManualCharacterCreationPage() {
                     isActive
                       ? 'bg-primary text-primary-foreground flex h-7 items-center gap-1.5 rounded-full px-3 font-medium'
                       : isDone
-                        ? 'bg-primary/15 text-primary flex h-7 items-center gap-1.5 rounded-full px-3'
+                        ? 'bg-primary/15 text-primary-soft-foreground flex h-7 items-center gap-1.5 rounded-full px-3'
                         : 'bg-muted text-muted-foreground flex h-7 items-center gap-1.5 rounded-full px-3'
                   }
                 >

@@ -239,7 +239,7 @@ export function QuestJournalSheet({
       <SheetContent className="flex w-full flex-col p-0 sm:max-w-2xl">
         <SheetHeader className="border-b px-6 pt-6 pb-4">
           <SheetTitle className="flex items-center gap-2">
-            <ScrollText className="text-primary h-5 w-5" />{' '}
+            <ScrollText className="text-primary-soft-foreground h-5 w-5" />{' '}
             {t('common.questJournalTitle')}
           </SheetTitle>
           <SheetDescription>{t('common.questJournalDesc')}</SheetDescription>

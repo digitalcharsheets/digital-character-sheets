@@ -85,11 +85,11 @@ export default function VerifyEmailPage() {
           <div className="mb-4 flex justify-center">
             <div className="border-primary/20 bg-primary/10 inline-flex h-12 w-12 items-center justify-center rounded-full border">
               {state === 'success' ? (
-                <CheckCircle2 className="text-primary h-6 w-6" />
+                <CheckCircle2 className="text-primary-soft-foreground h-6 w-6" />
               ) : state === 'error' ? (
                 <XCircle className="text-destructive-soft-foreground h-6 w-6" />
               ) : (
-                <MailQuestion className="text-primary h-6 w-6" />
+                <MailQuestion className="text-primary-soft-foreground h-6 w-6" />
               )}
             </div>
           </div>
