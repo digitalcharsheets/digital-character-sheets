@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { BookOpen, Lock, Minus, Plus, ScrollText, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1524,12 +1525,12 @@ export const ProgressionSection = ({
               <>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button
+                    <AddButton
                       type="button"
-                      variant="outline"
                       size="icon-md"
                       className="shrink-0"
                       aria-label={t('dh2.addExperience')}
+                      editing={editMode}
                       onClick={() => {
                         setAwardAmount('100');
                         setAwardWhat('');
@@ -1537,7 +1538,7 @@ export const ProgressionSection = ({
                       }}
                     >
                       <Plus className="h-4 w-4" />
-                    </Button>
+                    </AddButton>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
                     {t('dh2.addExperience')}
@@ -1903,15 +1904,15 @@ export const ProgressionSection = ({
                   </ul>
                 </div>
               )}
-              <Button
+              <AddButton
                 type="button"
                 size="sm"
-                variant="outline"
+                editing={editMode}
                 onClick={handleAddElite}
                 disabled={!selectedElite}
               >
                 {t('dh2.addEliteAdvance')}
-              </Button>
+              </AddButton>
             </div>
           )}
         </div>
@@ -1979,9 +1980,9 @@ export const ProgressionSection = ({
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" onClick={handleAwardExp}>
+            <AddButton type="button" editing onClick={handleAwardExp}>
               {t('dh2.addExperienceConfirm')}
-            </Button>
+            </AddButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

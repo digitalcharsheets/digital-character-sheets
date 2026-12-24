@@ -9,6 +9,7 @@ import {
   AccordionContent,
   AccordionItem,
 } from '@/components/ui/accordion';
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -452,8 +453,8 @@ export function DndProgressionSection({
                       ))}
                     </div>
                     {!readOnly && (
-                      <Button
-                        variant="outline"
+                      <AddButton
+                        editing={editMode}
                         size="dense"
                         className="text-10px mt-2 w-full"
                         disabled={
@@ -462,7 +463,7 @@ export function DndProgressionSection({
                         onClick={handleAddClass}
                       >
                         <Plus className="mr-1 h-3 w-3" /> {t('dnd.addClass')}
-                      </Button>
+                      </AddButton>
                     )}
                   </div>
                 )}
@@ -506,13 +507,14 @@ export function DndProgressionSection({
                         }
                         className="h-8 text-xs max-md:h-10"
                       />
-                      <Button
+                      <AddButton
+                        editing={editMode}
                         size="dense"
                         disabled={!expToCount}
                         onClick={handleAddExperience}
                       >
                         {t('dnd.addExperience')}
-                      </Button>
+                      </AddButton>
                     </div>
                   </div>
                 )}

@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -35,7 +37,7 @@ import { abilityNameLabel, abilityShortLabel } from '../ability-labels';
 import { DND_CLASS_NAMES, hitDieForClass } from '../classes';
 import { abilityModifier, spellAttackBonus, spellSaveDc } from '../derive';
 import { clampInt, formatSpeed } from '../form-values';
-import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
+import { MicroTitle, SheetCheckbox } from '../kit';
 import { isChosenMulticlass } from '../progression-rules';
 import { longRestPatch } from '../rest';
 import {
@@ -785,13 +787,13 @@ export function DndCombatSection({
             {!hideNotes && (
               <Popover>
                 <PopoverTrigger asChild>
-                  <MicroButton
-                    variant={combatStats.hitPointsNotes ? 'secondary' : 'ghost'}
+                  <NoteButton
+                    hasNote={Boolean(combatStats.hitPointsNotes)}
+                    label={t('dnd.healthNotes')}
+                    size="row"
                     className="shrink-0"
                     title={t('dnd.healthNotes')}
-                  >
-                    <Info className="h-3 w-3" />
-                  </MicroButton>
+                  />
                 </PopoverTrigger>
                 <PopoverContent className="w-64">
                   <Label className="mb-2 block text-xs">
@@ -1247,13 +1249,17 @@ export function DndCombatSection({
                   {!hideNotes && (
                     <Popover>
                       <PopoverTrigger asChild>
-                        <MicroButton
-                          variant={entry.notes ? 'secondary' : 'ghost'}
+                        <NoteButton
+                          hasNote={Boolean(entry.notes)}
+                          label={`${t('common.notes')}: ${
+                            entry.ability === 'none'
+                              ? t('dnd.spellcasting')
+                              : abilityNameLabel(t, entry.ability)
+                          }`}
+                          size="row"
                           className="shrink-0 max-md:absolute max-md:top-0 max-md:right-0"
                           title={t('common.notes')}
-                        >
-                          <Info className="h-3 w-3" />
-                        </MicroButton>
+                        />
                       </PopoverTrigger>
                       <PopoverContent className="w-64">
                         <Label className="mb-2 block text-xs">
@@ -1468,15 +1474,15 @@ export function DndCombatSection({
             </div>
           ))}
           {!readOnly && (
-            <Button
-              variant="outline"
+            <AddButton
+              editing={editMode}
               size="dense"
               className="text-10px mt-2 w-full"
               onClick={addSpellcastingEntry}
               disabled={usedAbilities.size >= 6}
             >
               <Plus className="mr-1 h-3 w-3" /> {t('dnd.addSpellcastingEntry')}
-            </Button>
+            </AddButton>
           )}
 
           <div className="border-t pt-4">
@@ -1790,14 +1796,14 @@ export function DndCombatSection({
               </div>
             ))}
             {!readOnly && (
-              <Button
-                variant="outline"
+              <AddButton
+                editing={editMode}
                 size="dense"
                 className="text-10px mt-2 w-full"
                 onClick={addAttack}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('dnd.addAttack')}
-              </Button>
+              </AddButton>
             )}
           </div>
         </CardContent>
@@ -1849,14 +1855,12 @@ export function DndCombatSection({
                     {!hideNotes && (
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button
-                            variant={res.notes ? 'secondary' : 'ghost'}
-                            size="icon-xs-touch"
+                          <NoteButton
+                            hasNote={Boolean(res.notes)}
+                            label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
+                            size="row"
                             className="shrink-0"
-                            aria-label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
-                          >
-                            <Info className="h-3 w-3" />
-                          </Button>
+                          />
                         </PopoverTrigger>
                         <PopoverContent className="w-64">
                           <Label className="mb-2 block text-xs">
@@ -1884,13 +1888,12 @@ export function DndCombatSection({
                   {!hideNotes && (
                     <Popover>
                       <PopoverTrigger asChild>
-                        <MicroButton
-                          variant={res.notes ? 'secondary' : 'ghost'}
+                        <NoteButton
+                          hasNote={Boolean(res.notes)}
+                          label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
+                          size="row"
                           className="shrink-0"
-                          aria-label={`${t('common.notesFor')} ${res.description || t('common.resourceName')}`}
-                        >
-                          <Info className="h-3 w-3" />
-                        </MicroButton>
+                        />
                       </PopoverTrigger>
                       <PopoverContent className="w-64">
                         <Label className="mb-2 block text-xs">
@@ -1962,7 +1965,8 @@ export function DndCombatSection({
                   />
                 </>
               )}
-              <Button
+              <AddButton
+                editing={editMode}
                 size="icon-md"
                 className="max-md:h-10 max-md:w-10"
                 aria-label={t('common.add')}
@@ -1970,7 +1974,7 @@ export function DndCombatSection({
                 onClick={addResource}
               >
                 <Plus className="h-4 w-4" />
-              </Button>
+              </AddButton>
             </div>
           )}
         </CardContent>

@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { FileText, Plus } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import {
   NarrativeSheet,
@@ -106,16 +107,15 @@ export function NarrativeSection({ character }: SandboxSectionProps) {
       </ul>
 
       {!readOnly && (
-        <Button
-          type="button"
-          variant="outline"
+        <AddButton
+          editing={editMode}
           size="sm"
           onClick={addTab}
           data-testid="sandbox-add-note-tab"
         >
           <Plus className="mr-1 h-4 w-4" />
           {t('sandbox.addNoteTab')}
-        </Button>
+        </AddButton>
       )}
 
       {active && (

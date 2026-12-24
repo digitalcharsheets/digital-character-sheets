@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { Plus, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { AddButton } from '@/components/ui/add-button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -758,7 +758,8 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                         className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
                       />
                     )}
-                    <Button
+                    <AddButton
+                      editing={editMode}
                       size="icon-sm-touch"
                       className="shrink-0"
                       aria-label={t('common.add')}
@@ -766,7 +767,7 @@ export const DndSheet = React.forwardRef<SheetHandle, DndSheetProps>(
                       onClick={handlePhoneAddProf}
                     >
                       <Plus className="h-4 w-4" />
-                    </Button>
+                    </AddButton>
                   </div>
                 )}
               </CardContent>

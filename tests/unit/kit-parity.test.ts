@@ -67,12 +67,6 @@ describe('API китов DH1 и DH2', () => {
     >();
   });
 
-  it('TinyIcon: одинаковые пропсы', () => {
-    expectTypeOf<ComponentProps<typeof dh1Kit.TinyIcon>>().toEqualTypeOf<
-      ComponentProps<typeof dh2Kit.TinyIcon>
-    >();
-  });
-
   it('PhoneSectionToggle: одинаковые пропсы', () => {
     expectTypeOf<
       ComponentProps<typeof dh1Kit.PhoneSectionToggle>

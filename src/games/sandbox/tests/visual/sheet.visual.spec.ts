@@ -18,6 +18,7 @@ import {
   sheetPath,
   startEditing,
 } from '../../../../../tests/visual/helpers';
+import { expectAddButtonStandard } from '../../../../../tests/visual/sheet-ui-standard';
 import sandboxFixture from '../fixtures/visual';
 
 /**
@@ -144,8 +145,16 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
           `${section.id}: текстовых полей нет`,
         ).toHaveCount(0);
       }
-      await expect(page.getByTestId('sandbox-add-item')).toBeVisible();
-      await expect(page.getByTestId('sandbox-add-note-tab')).toBeVisible();
+      await expectAddButtonStandard(
+        page.getByTestId('sandbox-add-item'),
+        'view',
+        'Add предмета в просмотре',
+      );
+      await expectAddButtonStandard(
+        page.getByTestId('sandbox-add-note-tab'),
+        'view',
+        'Add вкладки заметки в просмотре',
+      );
       await expect(
         page.getByRole('button', { name: 'Add condition' }),
       ).toBeVisible();
@@ -190,6 +199,17 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
       await expect(
         page.locator('#info-section:visible input').first(),
       ).toBeVisible();
+      // В правке те же Add-кнопки получают акцент игры, а не остаются outline.
+      await expectAddButtonStandard(
+        page.getByTestId('sandbox-add-item'),
+        'edit',
+        'Add предмета в правке',
+      );
+      await expectAddButtonStandard(
+        page.getByTestId('sandbox-add-note-tab'),
+        'edit',
+        'Add вкладки заметки в правке',
+      );
 
       for (const section of EDIT_SECTIONS) {
         await screenshotElement(
@@ -404,10 +424,11 @@ test.describe('лист песочницы', { tag: '@plugin:sandbox' }, () => {
       });
 
       const addCompanion = page.getByTestId('sandbox-add-companion');
-      await expect(
+      await expectAddButtonStandard(
         addCompanion,
-        'Add компаньона виден в просмотре',
-      ).toBeVisible();
+        'view',
+        'Add компаньона в просмотре',
+      );
       const nameField = page.locator('#sandbox-companion-name');
       const kindField = page.locator('#sandbox-companion-kind');
 

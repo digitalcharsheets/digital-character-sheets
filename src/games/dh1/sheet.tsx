@@ -2,13 +2,15 @@
 
 import * as React from 'react';
 
-import { ChevronLeft, ChevronRight, Info, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -32,7 +34,6 @@ import { cn } from '@/lib/utils';
 import { CreationReviewBanner } from './creation-review-banner';
 import { STAT_UPGRADE_STEP, statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
-import { TinyIcon } from './kit';
 import { formatMovementValue, movementFromCharacter } from './movement';
 import { clampResourcePoints, clampWoundPoints } from './points';
 import { ArmorDisplay } from './sections/armor-display';
@@ -577,13 +578,12 @@ export const Dh1Sheet = React.forwardRef<
                       {!hideNotes && (
                         <Popover>
                           <PopoverTrigger asChild>
-                            <TinyIcon
-                              variant={notes ? 'secondary' : 'ghost'}
-                              aria-label={`${char.label} - ${t('common.notes')}`}
+                            <NoteButton
+                              hasNote={Boolean(notes)}
+                              label={`${char.label} - ${t('common.notes')}`}
+                              size="compact"
                               className="absolute top-0.5 right-0.5"
-                            >
-                              <Info className="h-2.5 w-2.5" />
-                            </TinyIcon>
+                            />
                           </PopoverTrigger>
                           <PopoverContent
                             className="w-64 p-3"
@@ -859,15 +859,15 @@ export const Dh1Sheet = React.forwardRef<
                   ))}
                   {!readOnly && (
                     <div className="flex gap-2 pt-2">
-                      <Button
+                      <AddButton
+                        editing={editMode}
                         type="button"
-                        variant="outline"
                         size="sm"
                         onClick={addCriticalCondition}
                         aria-label={t('dh1.addCriticalCondition')}
                       >
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                      </Button>
+                      </AddButton>
                     </div>
                   )}
                 </div>
@@ -1369,16 +1369,16 @@ export const Dh1Sheet = React.forwardRef<
                           ))}
                           {!readOnly && (
                             <div className="flex gap-2 pt-2">
-                              <Button
+                              <AddButton
+                                editing={editMode}
                                 type="button"
-                                variant="outline"
                                 size="sm"
                                 onClick={addCriticalCondition}
                                 aria-label={t('dh1.addCriticalCondition')}
                               >
                                 <Plus className="mr-2 h-4 w-4" />{' '}
                                 {t('common.add')}
-                              </Button>
+                              </AddButton>
                             </div>
                           )}
                         </div>
@@ -1466,13 +1466,12 @@ export const Dh1Sheet = React.forwardRef<
                           {!hideNotes && (
                             <Popover>
                               <PopoverTrigger asChild>
-                                <TinyIcon
-                                  variant={notes ? 'secondary' : 'ghost'}
-                                  aria-label={`${char.label} - ${t('common.notes')}`}
+                                <NoteButton
+                                  hasNote={Boolean(notes)}
+                                  label={`${char.label} - ${t('common.notes')}`}
+                                  size="compact"
                                   className="absolute top-0.5 right-0.5"
-                                >
-                                  <Info className="h-2.5 w-2.5" />
-                                </TinyIcon>
+                                />
                               </PopoverTrigger>
                               <PopoverContent
                                 className="w-64 p-3"

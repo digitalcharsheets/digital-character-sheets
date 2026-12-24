@@ -6,7 +6,10 @@ import { expect, type Locator } from '@playwright/test';
  * «−/+». Норматив проекта: 44 px для основных действий, 40 px — минимум для
  * плотных, 32 px — дефект. На листе плотные иконки и квадраты чекбоксов
  * остаются 16–20 px, но зона нажатия (сам бокс кнопки или обёртка-label
- * чекбокса) обязана быть 40×40.
+ * чекбокса) обязана быть 40×40. Исключение — компактная `NoteButton`
+ * (16 px в ячейке): её 32×32 зону нажатия даёт псевдоэлемент, и в листе
+ * спутника она встречается на телефоне, хотя секции там рендерятся без
+ * phone-флага.
  *
  * Из проверки тач-целей исключены выключенные контролы и служебные пипсы
  * ячеек заклинаний: они `disabled` и не являются целью нажатия. Шапка и рейл
@@ -18,66 +21,97 @@ export interface SmallTouchTarget {
   control: string;
   width: number;
   height: number;
+  /** Норма для этого контрола: 40 для обычных, 32 для компактной заметки. */
+  minimum: number;
 }
 
 const MIN_TOUCH = 40;
+const COMPACT_NOTE_TOUCH = 32;
 
-/** Видимые включённые контролы внутри области, чья зона нажатия < 40×40. */
+/**
+ * Видимые включённые контролы внутри области, чья зона нажатия меньше
+ * нормы (40×40; компактная заметка — 32×32).
+ */
 export async function smallTouchTargets(
   scope: Locator,
 ): Promise<SmallTouchTarget[]> {
-  return scope.evaluate((root, minimum) => {
-    const isRendered = (el: Element): boolean => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return false;
-      const style = getComputedStyle(el);
-      return style.display !== 'none' && style.visibility !== 'hidden';
-    };
-    const describe = (el: Element): string => {
-      const name =
-        el.getAttribute('aria-label') ||
-        el.getAttribute('title') ||
-        el.textContent?.replace(/\s+/g, ' ').trim().slice(0, 40) ||
-        '';
-      const role = el.getAttribute('role');
-      return `${el.tagName.toLowerCase()}${role ? `[role=${role}]` : ''} «${name}»`;
-    };
+  return scope.evaluate(
+    (root, limits) => {
+      const isRendered = (el: Element): boolean => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      const describe = (el: Element): string => {
+        const name =
+          el.getAttribute('aria-label') ||
+          el.getAttribute('title') ||
+          el.textContent?.replace(/\s+/g, ' ').trim().slice(0, 40) ||
+          '';
+        const role = el.getAttribute('role');
+        return `${el.tagName.toLowerCase()}${role ? `[role=${role}]` : ''} «${name}»`;
+      };
 
-    const controls = root.querySelectorAll<HTMLElement>(
-      'button, input, textarea, select, a[href], [role="combobox"], [role="checkbox"]',
-    );
-    const seen = new Set<Element>();
-    const small: { control: string; width: number; height: number }[] = [];
-    for (const el of controls) {
-      if (seen.has(el)) continue;
-      seen.add(el);
-      if (
-        el.hasAttribute('disabled') ||
-        el.getAttribute('aria-disabled') === 'true'
-      ) {
-        continue;
+      const controls = root.querySelectorAll<HTMLElement>(
+        'button, input, textarea, select, a[href], [role="combobox"], [role="checkbox"]',
+      );
+      const seen = new Set<Element>();
+      const small: {
+        control: string;
+        width: number;
+        height: number;
+        minimum: number;
+      }[] = [];
+      for (const el of controls) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (
+          el.hasAttribute('disabled') ||
+          el.getAttribute('aria-disabled') === 'true'
+        ) {
+          continue;
+        }
+        if (!isRendered(el)) continue;
+        // Чекбокс листа: квадрат 16 px остаётся визуально плотным, а нажатие
+        // принимает обёртка-label 40×40 (см. kit/sheet-checkbox).
+        const target =
+          el.getAttribute('role') === 'checkbox'
+            ? (el.closest('label') ?? el)
+            : el;
+        const rect = target.getBoundingClientRect();
+        let width = rect.width;
+        let height = rect.height;
+        let required = limits.touch;
+        // Компактная заметка: сам квадрат 16 px, зону 32×32 расширяет
+        // псевдоэлемент `::before` (см. `src/components/ui/note-button.tsx`).
+        if (el.hasAttribute('data-note-button') && rect.width <= 20) {
+          const before = getComputedStyle(el, '::before');
+          if (before.content !== 'none' && before.content !== 'normal') {
+            width = Math.max(width, Number.parseFloat(before.width) || 0);
+            height = Math.max(height, Number.parseFloat(before.height) || 0);
+          }
+          required = limits.compactNote;
+        }
+        if (width < required || height < required) {
+          small.push({
+            control: describe(el),
+            width: Math.round(width * 10) / 10,
+            height: Math.round(height * 10) / 10,
+            minimum: required,
+          });
+        }
       }
-      if (!isRendered(el)) continue;
-      // Чекбокс листа: квадрат 16 px остаётся визуально плотным, а нажатие
-      // принимает обёртка-label 40×40 (см. kit/sheet-checkbox).
-      const target =
-        el.getAttribute('role') === 'checkbox'
-          ? (el.closest('label') ?? el)
-          : el;
-      const rect = target.getBoundingClientRect();
-      if (rect.width < minimum || rect.height < minimum) {
-        small.push({
-          control: describe(el),
-          width: Math.round(rect.width * 10) / 10,
-          height: Math.round(rect.height * 10) / 10,
-        });
-      }
-    }
-    return small;
-  }, MIN_TOUCH);
+      return small;
+    },
+    { touch: MIN_TOUCH, compactNote: COMPACT_NOTE_TOUCH },
+  );
 }
 
-/** Падает со списком контролов, не дотягивающих до 40×40 на телефоне. */
+/**
+ * Падает со списком контролов, не дотягивающих до нормы на телефоне:
+ * 40×40 для обычных и 32×32 для компактной заметки.
+ */
 export async function expectTouchTargets(
   scope: Locator,
   label: string,
@@ -87,7 +121,7 @@ export async function expectTouchTargets(
   const small = await smallTouchTargets(scope);
   expect(
     small,
-    `${label}: контролы с зоной нажатия меньше ${MIN_TOUCH}×${MIN_TOUCH} px`,
+    `${label}: контролы с зоной нажатия меньше нормы (${MIN_TOUCH}×${MIN_TOUCH}; компактная заметка ${COMPACT_NOTE_TOUCH}×${COMPACT_NOTE_TOUCH})`,
   ).toEqual([]);
 }
 

@@ -42,14 +42,26 @@ export interface BareTextPrimaryViolation {
 }
 
 /**
- * Исключения Rule 10 в ядре. Сейчас их нет: все акцентные места переведены
- * на мягкий primary-foreground. Запись допустима только с причиной, почему
+ * Исключения Rule 10 в ядре. Запись допустима только с причиной, почему
  * `text-primary` нельзя заменить.
+ *
+ * `NoteButton` — единственное исключение и только для иконки: в играх
+ * `--primary` переопределён темой редакции (`games-ui-standards.test.ts`
+ * проверяет accent на card/background ≥ 3:1, минимум 4.11:1), а в ядре
+ * 3.12:1 на фоне проходит порог нетекстового элемента 3:1. Это не текст:
+ * если заметка когда-нибудь станет текстовой, цвет обязан стать
+ * `text-primary-soft-foreground`.
  */
 export const BARE_TEXT_PRIMARY_ALLOWANCES: readonly {
   file: string;
   reason: string;
-}[] = [];
+}[] = [
+  {
+    file: 'src/components/ui/note-button.tsx',
+    reason:
+      'иконка заметки, не текст: accent темы игры проверен на ≥3:1 (мин. 4.11:1), в ядре 3.12:1 на фоне; для текста — только soft-foreground',
+  },
+];
 
 /**
  * Диапазоны комментариев: строчных, блочных и JSX-комментариев. `text-primary`

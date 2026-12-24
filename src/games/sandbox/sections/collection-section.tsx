@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -210,16 +211,15 @@ export function CollectionSection({ character }: SandboxSectionProps) {
       )}
 
       {!readOnly && (
-        <Button
-          type="button"
-          variant="outline"
+        <AddButton
+          editing={editMode}
           size="sm"
           onClick={addRow}
           data-testid="sandbox-add-item"
         >
           <Plus className="mr-1 h-4 w-4" />
           {t('sandbox.addItem')}
-        </Button>
+        </AddButton>
       )}
 
       <div className="text-muted-foreground border-t pt-2 text-xs">

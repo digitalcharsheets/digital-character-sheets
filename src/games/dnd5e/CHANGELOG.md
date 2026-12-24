@@ -22,6 +22,16 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   values are kept. The header inspiration pill remains a separate compact
   header control. No sheet data, schema, API, export or plugin-contract
   changes.
+- **Notes and Add buttons use the shared core primitives.** Every note trigger
+  renders `NoteButton` (`src/components/ui/note-button.tsx`): a transparent
+  ghost icon (muted when empty, the game accent when a note exists), 24×24
+  with a 40×40 phone hit area in rows and 16×16 with a 32×32 phone hit area in
+  the ability cells; every Add control renders `AddButton`
+  (`src/components/ui/add-button.tsx`): outline in view mode and primary in
+  edit mode, with modal editors always primary.
+  Labels, `title` hints, popovers, read-only gating, edit-mode inputs and the
+  header inspiration counter are preserved. No sheet data, schema, API, export
+  or plugin-contract changes.
 
 ## [1.32.0] - 2026-12-24
 

@@ -21,6 +21,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { AddButton } from '@/components/ui/add-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -276,13 +277,14 @@ export function QuestJournalSheet({
                   onKeyDown={(e) => e.key === 'Enter' && handleAddQuest()}
                   className="flex-1"
                 />
-                <Button
+                <AddButton
+                  editing
                   onClick={handleAddQuest}
                   size="icon"
                   className="shrink-0"
                 >
                   <PlusCircle className="h-4 w-4" />
-                </Button>
+                </AddButton>
               </div>
             )}
 
@@ -522,13 +524,13 @@ export function QuestJournalSheet({
                                     }
                                     className="h-7 flex-1 text-xs"
                                   />
-                                  <Button
+                                  <AddButton
+                                    editing
                                     size="xs"
-                                    variant="outline"
                                     onClick={() => addObjective(quest.id)}
                                   >
                                     <PlusCircle className="h-3 w-3" />
-                                  </Button>
+                                  </AddButton>
                                 </div>
                               </div>
 

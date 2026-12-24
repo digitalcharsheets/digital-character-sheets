@@ -2,14 +2,16 @@
 
 import * as React from 'react';
 
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -24,7 +26,7 @@ import {
 } from '@/games/plugin-host';
 import { cn } from '@/lib/utils';
 
-import { MicroButton, MicroTitle, SectionHeader, SheetCheckbox } from '../kit';
+import { MicroTitle, SectionHeader, SheetCheckbox } from '../kit';
 import { spellsPatch, type SpellSlots } from '../sheet-patches';
 import type { Spell } from '../types';
 
@@ -318,13 +320,12 @@ export function DndSpellsSection({
                 {!hideNotes && (
                   <Popover>
                     <PopoverTrigger asChild>
-                      <MicroButton
-                        variant={spell.notes ? 'secondary' : 'ghost'}
+                      <NoteButton
+                        hasNote={Boolean(spell.notes)}
+                        label={`${t('common.notesFor')} ${spell.name || t('common.notes')}`}
+                        size="row"
                         className="shrink-0"
-                        aria-label={`${t('common.notesFor')} ${spell.name || t('common.notes')}`}
-                      >
-                        <Info className="h-3 w-3" />
-                      </MicroButton>
+                      />
                     </PopoverTrigger>
                     <PopoverContent className="w-64">
                       <Label className="mb-2 block text-xs">
@@ -416,13 +417,14 @@ export function DndSpellsSection({
                   className="h-7 text-xs max-md:h-10"
                 />
               )}
-              <Button
+              <AddButton
+                editing={editMode}
                 size="dense"
                 className="text-10px w-full"
                 onClick={() => handleAddSpell(level)}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
-              </Button>
+              </AddButton>
             </div>
           )}
         </CardContent>

@@ -34,6 +34,9 @@ export type KitPrimitive = {
 
 export const KIT: readonly KitPrimitive[] = [
   { id: 'accordion', file: 'accordion.tsx' },
+  // Кнопка «Добавить»: просмотр — outline, правка — primary; единый тон для
+  // всех игр и общих секций листа.
+  { id: 'add-button', file: 'add-button.tsx' },
   { id: 'alert-dialog', file: 'alert-dialog.tsx' },
   {
     id: 'alert',
@@ -114,6 +117,9 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'separator', file: 'separator.tsx' },
   { id: 'sheet', file: 'sheet.tsx' },
   { id: 'narrative-markdown', file: 'narrative-markdown.tsx' },
+  // Иконка заметки: без фона, muted → primary при записи; row 24/40,
+  // compact 16/32.
+  { id: 'note-button', file: 'note-button.tsx' },
   { id: 'skeleton', file: 'skeleton.tsx' },
   // Счётчик «− значение +»: видимый квадрат 24 px, зона нажатия 40 px на
   // телефоне; анатомия — на доске и в docs/ui-contract.md.

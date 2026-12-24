@@ -3,10 +3,8 @@
 
 import * as React from 'react';
 
-import { Info } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -45,14 +43,12 @@ export const MetricBox = ({
           {!hideNotes && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button
-                  variant={notes ? 'secondary' : 'ghost'}
-                  size="icon-xs-touch"
+                <NoteButton
+                  hasNote={Boolean(notes)}
+                  label={`${t('common.notesFor')} ${title}`}
+                  size="row"
                   className="shrink-0"
-                  aria-label={`${t('common.notesFor')} ${title}`}
-                >
-                  <Info className="h-3 w-3" />
-                </Button>
+                />
               </PopoverTrigger>
               <PopoverContent className="w-64">
                 <Label className="mb-2 block text-xs">

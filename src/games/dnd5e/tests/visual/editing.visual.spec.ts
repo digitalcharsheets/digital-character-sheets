@@ -19,6 +19,7 @@ import {
   signInViaUI,
   startEditing,
 } from '../../../../../tests/visual/helpers';
+import { expectAddButtonStandard } from '../../../../../tests/visual/sheet-ui-standard';
 import { expectStepperStandard, expectTouchTargets } from './touch-targets';
 
 /**
@@ -355,7 +356,16 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       // её селект, поле уровня и удаление ветки тоже обязаны быть 40×40.
       await openMobileSection(page, 'Info', 'info-section');
       await sheet.getByRole('checkbox', { name: 'Multiclass' }).click();
-      await sheet.getByRole('button', { name: 'Add Class' }).click();
+      const addClass = sheet.getByRole('button', {
+        name: 'Add Class',
+        exact: true,
+      });
+      await expectAddButtonStandard(
+        addClass,
+        'edit',
+        'D&D: «Add Class» (mobile, правка)',
+      );
+      await addClass.click();
       await expectTouchTargets(sheet, 'правка — мультикласс');
     },
   );

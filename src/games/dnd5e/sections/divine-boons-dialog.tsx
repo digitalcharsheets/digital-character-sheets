@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -152,7 +153,8 @@ export function DivineBoonsDialog({
           <Button variant="outline" onClick={handleClose}>
             {t('common.cancel')}
           </Button>
-          <Button
+          <AddButton
+            editing
             onClick={
               activeTab === 'official' ? handleAddOfficial : handleAddCustom
             }
@@ -161,7 +163,7 @@ export function DivineBoonsDialog({
             }
           >
             {t('dnd.addBoon')}
-          </Button>
+          </AddButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -9,6 +9,19 @@ reference plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- **Add buttons use the shared core `AddButton`.** The item, companion and
+  note-tab adds in the sandbox sections render `AddButton`
+  (`src/components/ui/add-button.tsx`) with `editing={editMode}`: outline in
+  view and the game accent in edit mode, with `data-add-button`/`data-add-state`
+  for the UI-standard gates. The companion add is only rendered in view (edit
+  mode shows the form), so it uses the view tone and switches to edit on click.
+  `Spend XP` stays an outline `Button` because it spends rather than adds. No
+  sheet data, schema, API, export or plugin-contract changes.
+
 ## [1.18.0] - 2026-12-22
 
 ### Added

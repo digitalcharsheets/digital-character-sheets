@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { BookOpen, Lock, Minus, Plus, ScrollText } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ChoiceDialog } from '@/components/ui/choice-dialog';
@@ -1275,9 +1276,9 @@ export const ProgressionSection = ({
               {!readOnly && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Button
+                    <AddButton
+                      editing={editMode}
                       type="button"
-                      variant="outline"
                       size="icon-md"
                       className="shrink-0"
                       aria-label={t('dh1.addExperience')}
@@ -1288,7 +1289,7 @@ export const ProgressionSection = ({
                       }}
                     >
                       <Plus className="h-4 w-4" />
-                    </Button>
+                    </AddButton>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
                     {t('dh1.addExperience')}
@@ -1575,9 +1576,9 @@ export const ProgressionSection = ({
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" onClick={handleAwardExp}>
+            <AddButton editing type="button" onClick={handleAwardExp}>
               {t('dh1.addExperienceConfirm')}
-            </Button>
+            </AddButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

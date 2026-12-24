@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -239,16 +240,15 @@ export function ConditionsList<TEntry extends ConditionEntry = ConditionEntry>({
           <span />
         )}
         {!readOnly && (
-          <Button
-            type="button"
-            variant="outline"
+          <AddButton
+            editing={editing}
             size="sm"
             className="gap-1.5"
             onClick={add}
           >
             <Plus className="h-4 w-4" />
             {labels.add}
-          </Button>
+          </AddButton>
         )}
       </div>
 

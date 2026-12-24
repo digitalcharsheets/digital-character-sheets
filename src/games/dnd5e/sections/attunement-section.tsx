@@ -2,12 +2,13 @@
 
 import * as React from 'react';
 
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { AddButton } from '@/components/ui/add-button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -194,14 +195,13 @@ export function DndAttunementSection({
               {!hideNotes && (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <MicroButton
-                      variant={it.notes ? 'secondary' : 'ghost'}
+                    <NoteButton
+                      hasNote={Boolean(it.notes)}
+                      label={`${t('common.notesFor')} ${it.description || t('dnd.item')}`}
+                      size="row"
                       className="shrink-0"
-                      aria-label={`${t('common.notesFor')} ${it.description || t('dnd.item')}`}
                       title={t('common.notes')}
-                    >
-                      <Info className="h-3 w-3" />
-                    </MicroButton>
+                    />
                   </PopoverTrigger>
                   <PopoverContent className="w-64">
                     <Label className="mb-2 block text-xs">
@@ -260,7 +260,8 @@ export function DndAttunementSection({
                 className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
               />
             )}
-            <Button
+            <AddButton
+              editing={editMode}
               size="icon-sm-touch"
               className="shrink-0"
               aria-label={t('common.add')}
@@ -268,7 +269,7 @@ export function DndAttunementSection({
               onClick={handleAddItem}
             >
               <Plus className="h-4 w-4" />
-            </Button>
+            </AddButton>
           </div>
         )}
       </CardContent>

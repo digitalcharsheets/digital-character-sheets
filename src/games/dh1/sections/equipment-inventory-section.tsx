@@ -4,24 +4,20 @@
 import * as React from 'react';
 
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
-import {
-  ChevronDown,
-  Coins,
-  Info as InfoIcon,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronDown, Coins, Plus, Trash2 } from 'lucide-react';
 
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
 } from '@/components/ui/accordion';
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -1103,7 +1099,8 @@ export function EquipmentInventorySection({
                       </h4>
                     </div>
                     {!readOnly && (
-                      <Button
+                      <AddButton
+                        editing={editMode}
                         data-testid="add-melee-weapon"
                         onClick={addMeleeWeapon}
                         size="sm"
@@ -1111,7 +1108,7 @@ export function EquipmentInventorySection({
                       >
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
                         {t('dh1.meleeWeapons')}
-                      </Button>
+                      </AddButton>
                     )}
 
                     <div className="space-y-2">
@@ -1148,15 +1145,11 @@ export function EquipmentInventorySection({
                                   {!hideNotes && (
                                     <Popover>
                                       <PopoverTrigger asChild>
-                                        <Button
-                                          variant={
-                                            weapon.notes ? 'secondary' : 'ghost'
-                                          }
-                                          size="icon-sm-touch"
-                                          aria-label={`${t('common.notesFor')} ${weapon.name}`}
-                                        >
-                                          <InfoIcon className="h-4 w-4" />
-                                        </Button>
+                                        <NoteButton
+                                          hasNote={Boolean(weapon.notes)}
+                                          label={`${t('common.notesFor')} ${weapon.name}`}
+                                          size="row"
+                                        />
                                       </PopoverTrigger>
                                       <PopoverContent className="w-64">
                                         <Label className="mb-2 block text-xs">
@@ -1463,17 +1456,11 @@ export function EquipmentInventorySection({
                                       {!hideNotes && (
                                         <Popover>
                                           <PopoverTrigger asChild>
-                                            <Button
-                                              variant={
-                                                weapon.notes
-                                                  ? 'secondary'
-                                                  : 'ghost'
-                                              }
-                                              size="icon-sm-touch"
-                                              aria-label={`${t('common.notesFor')} ${weapon.name}`}
-                                            >
-                                              <InfoIcon className="h-4 w-4" />
-                                            </Button>
+                                            <NoteButton
+                                              hasNote={Boolean(weapon.notes)}
+                                              label={`${t('common.notesFor')} ${weapon.name}`}
+                                              size="row"
+                                            />
                                           </PopoverTrigger>
                                           <PopoverContent className="w-64">
                                             <Label className="mb-2 block text-xs">
@@ -1751,7 +1738,8 @@ export function EquipmentInventorySection({
                       </h4>
                     </div>
                     {!readOnly && (
-                      <Button
+                      <AddButton
+                        editing={editMode}
                         data-testid="add-ranged-weapon"
                         onClick={addRangedWeapon}
                         size="sm"
@@ -1759,7 +1747,7 @@ export function EquipmentInventorySection({
                       >
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
                         {t('dh1.rangedWeapons')}
-                      </Button>
+                      </AddButton>
                     )}
 
                     <div className="space-y-2">
@@ -1796,15 +1784,11 @@ export function EquipmentInventorySection({
                                   {!hideNotes && (
                                     <Popover>
                                       <PopoverTrigger asChild>
-                                        <Button
-                                          variant={
-                                            weapon.notes ? 'secondary' : 'ghost'
-                                          }
-                                          size="icon-sm-touch"
-                                          aria-label={`${t('common.notesFor')} ${weapon.name}`}
-                                        >
-                                          <InfoIcon className="h-4 w-4" />
-                                        </Button>
+                                        <NoteButton
+                                          hasNote={Boolean(weapon.notes)}
+                                          label={`${t('common.notesFor')} ${weapon.name}`}
+                                          size="row"
+                                        />
                                       </PopoverTrigger>
                                       <PopoverContent className="w-64">
                                         <Label className="mb-2 block text-xs">
@@ -2207,17 +2191,11 @@ export function EquipmentInventorySection({
                                       {!hideNotes && (
                                         <Popover>
                                           <PopoverTrigger asChild>
-                                            <Button
-                                              variant={
-                                                weapon.notes
-                                                  ? 'secondary'
-                                                  : 'ghost'
-                                              }
-                                              size="icon-sm-touch"
-                                              aria-label={`${t('common.notesFor')} ${weapon.name}`}
-                                            >
-                                              <InfoIcon className="h-4 w-4" />
-                                            </Button>
+                                            <NoteButton
+                                              hasNote={Boolean(weapon.notes)}
+                                              label={`${t('common.notesFor')} ${weapon.name}`}
+                                              size="row"
+                                            />
                                           </PopoverTrigger>
                                           <PopoverContent className="w-64">
                                             <Label className="mb-2 block text-xs">
@@ -2616,16 +2594,11 @@ export function EquipmentInventorySection({
                     {!hideNotes && (
                       <Popover>
                         <PopoverTrigger asChild>
-                          <Button
-                            variant={
-                              currentWealth.notes ? 'secondary' : 'ghost'
-                            }
-                            size="icon-xs"
-                            className="shrink-0"
-                            aria-label={`${t('common.notesFor')} ${t('dh1.wealthNotes')}`}
-                          >
-                            <InfoIcon className="h-4 w-4" />
-                          </Button>
+                          <NoteButton
+                            hasNote={Boolean(currentWealth.notes)}
+                            label={`${t('common.notesFor')} ${t('dh1.wealthNotes')}`}
+                            size="row"
+                          />
                         </PopoverTrigger>
                         <PopoverContent className="w-64">
                           <Label className="mb-2 block text-xs">
@@ -2819,16 +2792,11 @@ export function EquipmentInventorySection({
                                 {!hideNotes && (
                                   <Popover>
                                     <PopoverTrigger asChild>
-                                      <Button
-                                        variant={
-                                          item.notes ? 'secondary' : 'ghost'
-                                        }
-                                        size="icon-sm"
-                                        className="shrink-0"
-                                        aria-label={`${t('common.notesFor')} ${item.name}`}
-                                      >
-                                        <InfoIcon className="h-4 w-4" />
-                                      </Button>
+                                      <NoteButton
+                                        hasNote={Boolean(item.notes)}
+                                        label={`${t('common.notesFor')} ${item.name}`}
+                                        size="row"
+                                      />
                                     </PopoverTrigger>
                                     <PopoverContent className="w-64">
                                       <Label className="mb-2 block text-xs">
@@ -2874,9 +2842,9 @@ export function EquipmentInventorySection({
                         value={newInventoryItem}
                         onChange={(e) => setNewInventoryItem(e.target.value)}
                       />
-                      <Button onClick={addInventoryItem} size="sm">
+                      <AddButton editing onClick={addInventoryItem} size="sm">
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                      </Button>
+                      </AddButton>
                     </div>
                   </div>
                 ) : (
@@ -2939,16 +2907,11 @@ export function EquipmentInventorySection({
                                     {!hideNotes && (
                                       <Popover>
                                         <PopoverTrigger asChild>
-                                          <Button
-                                            variant={
-                                              item.notes ? 'secondary' : 'ghost'
-                                            }
-                                            size="icon-xs"
-                                            className="shrink-0"
-                                            aria-label={`${t('common.notesFor')} ${item.name}`}
-                                          >
-                                            <InfoIcon className="h-3.5 w-3.5" />
-                                          </Button>
+                                          <NoteButton
+                                            hasNote={Boolean(item.notes)}
+                                            label={`${t('common.notesFor')} ${item.name}`}
+                                            size="row"
+                                          />
                                         </PopoverTrigger>
                                         <PopoverContent className="w-64">
                                           <Label className="mb-2 block text-xs">
@@ -3016,14 +2979,14 @@ export function EquipmentInventorySection({
                     )}
                     {!readOnly && (
                       <div className="pt-2">
-                        <Button
+                        <AddButton
+                          editing={false}
                           type="button"
-                          variant="outline"
                           size="sm"
                           onClick={addEmptyInventoryItem}
                         >
                           <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                        </Button>
+                        </AddButton>
                       </div>
                     )}
                   </>

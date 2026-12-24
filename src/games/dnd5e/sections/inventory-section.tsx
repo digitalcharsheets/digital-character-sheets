@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -23,7 +25,7 @@ import { FIELD_LIMITS } from '@/games/shared/limits';
 import { cn } from '@/lib/utils';
 
 import { clampInt } from '../form-values';
-import { MicroButton, MicroTitle, SheetCheckbox } from '../kit';
+import { MicroTitle, SheetCheckbox } from '../kit';
 import type { InventoryItem } from '../types';
 
 type Currency = {
@@ -161,26 +163,15 @@ export function DndInventorySection({
     flushEquipment();
   };
 
-  const renderNotesPopover = (it: InventoryItem, compact: boolean) => (
+  const renderNotesPopover = (it: InventoryItem) => (
     <Popover>
       <PopoverTrigger asChild>
-        {compact ? (
-          <Button
-            variant={it.notes ? 'secondary' : 'ghost'}
-            size="icon-xs-touch"
-            className="shrink-0"
-            title={t('common.notes')}
-          >
-            <Info className="h-3 w-3" />
-          </Button>
-        ) : (
-          <MicroButton
-            variant={it.notes ? 'secondary' : 'ghost'}
-            title={t('common.notes')}
-          >
-            <Info className="h-3 w-3" />
-          </MicroButton>
-        )}
+        <NoteButton
+          hasNote={Boolean(it.notes)}
+          label={`${t('common.notesFor')} ${it.name || t('dnd.item')}`}
+          size="row"
+          title={t('common.notes')}
+        />
       </PopoverTrigger>
       <PopoverContent className="w-64">
         <Label className="mb-2 block text-xs">
@@ -275,7 +266,7 @@ export function DndInventorySection({
                       className="h-7 flex-1 text-xs max-md:h-10"
                     />
 
-                    {!hideNotes && renderNotesPopover(it, true)}
+                    {!hideNotes && renderNotesPopover(it)}
 
                     {!readOnly && (
                       <Button
@@ -293,7 +284,7 @@ export function DndInventorySection({
                   </div>
                 ) : (
                   <div className="flex flex-1 items-center gap-2">
-                    {!hideNotes && renderNotesPopover(it, false)}
+                    {!hideNotes && renderNotesPopover(it)}
                     <span
                       className={cn(
                         'flex-1 truncate',
@@ -317,7 +308,8 @@ export function DndInventorySection({
                   className="h-8 min-w-0 flex-1 text-xs max-md:h-10"
                 />
               )}
-              <Button
+              <AddButton
+                editing={editMode}
                 size="icon-md"
                 className="shrink-0 max-md:h-10 max-md:w-10"
                 aria-label={t('common.add')}
@@ -325,7 +317,7 @@ export function DndInventorySection({
                 onClick={handleAddItem}
               >
                 <Plus className="h-4 w-4" />
-              </Button>
+              </AddButton>
             </div>
           )}
         </div>

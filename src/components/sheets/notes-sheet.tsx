@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -241,9 +242,8 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
             </Button>
           ))}
           {!readOnly && tabs.length < MAX_EXTRA_TABS && (
-            <Button
-              type="button"
-              variant="ghost"
+            <AddButton
+              editing={mode === 'edit'}
               size="icon-md"
               className="shrink-0"
               onClick={() => setAdding(true)}
@@ -252,7 +252,7 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
               data-testid="notes-tab-add"
             >
               <Plus className="h-4 w-4" />
-            </Button>
+            </AddButton>
           )}
           {activeTab && !readOnly && (
             <>
@@ -300,9 +300,9 @@ export function NotesSheet({ character, open, onOpenChange }: NotesSheetProps) {
               autoFocus
               data-testid="notes-tab-title-input"
             />
-            <Button type="button" size="sm" onClick={addTab}>
+            <AddButton editing size="sm" onClick={addTab}>
               {t('common.add')}
-            </Button>
+            </AddButton>
             <Button
               type="button"
               variant="ghost"

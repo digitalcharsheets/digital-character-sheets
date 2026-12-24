@@ -13,6 +13,25 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 ### Changed
 
+- **Notes use the shared core `NoteButton`.** All note triggers in DH1 render
+  `NoteButton` (`src/components/ui/note-button.tsx`): a ghost icon with a
+  transparent background, `muted-foreground` when empty and `primary` when a
+  note is written. Characteristic cards, the phone characteristic strip and
+  compact custom-resource cells use `size="compact"` (16×16), while lists,
+  rows and `MetricBox` use `size="row"` (24×24, 40×40 hit area on a phone).
+  The `secondary` background, `text-primary` colour hacks and local
+  `MicroButton`/`TinyIcon` note copies are gone and the now-unused local
+  `TinyIcon` is removed from the kit; aria labels, popovers, notes
+  visibility, `onBlur`/`onChange` and read-only guards are kept. The skills
+  notes column widens to 40 px on a phone so the touch target fits the table.
+- **Add buttons use the shared core `AddButton`.** Inline Add controls for
+  weapons, inventory, skills, talents, custom resources, critical conditions,
+  experience and the house-rules dialog render `AddButton`
+  (`src/components/ui/add-button.tsx`): light `outline` in view and the game
+  accent in edit, with `editing` set explicitly per branch. Sizes, labels,
+  test ids and add behaviour are unchanged; the Spend XP minus button stays a
+  regular outline button. Visual checks for both standards live in
+  `tests/visual/ui-standard.visual.spec.ts`.
 - **Counters use the shared core `Stepper`.** Wounds, Fate Points, Fatigue,
   Insanity, Corruption and custom resources render the shared
   `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`): a 24×24 visible

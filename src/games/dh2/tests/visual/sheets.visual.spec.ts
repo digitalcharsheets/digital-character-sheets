@@ -973,8 +973,8 @@ test(
     await expect(page.getByText('WS - Notes', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // В просмотре навыков колонка заметок 32 px: кнопка 32×32 — плотный
-    // минимум без перестройки таблицы.
+    // В просмотре навыков row-заметка — тот же стандарт: на телефоне зона
+    // 40×40 с иконкой 16 px, поэтому колонка заметок расширена.
     await openMobileSection(page, 'Skills', 'skills-section');
     const skillNotes = page.locator(
       '#skills-section button[aria-label^="Notes for"]:visible',
@@ -983,8 +983,8 @@ test(
     for (const note of await skillNotes.all()) {
       const box = await note.boundingBox();
       expect(box, 'заметка навыка: геометрия').not.toBeNull();
-      expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(32);
-      expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(32);
+      expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(40);
+      expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(40);
     }
   },
 );

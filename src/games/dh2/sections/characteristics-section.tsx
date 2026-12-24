@@ -3,12 +3,11 @@
 
 import * as React from 'react';
 
-import { Info } from 'lucide-react';
-
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -31,7 +30,6 @@ import {
 } from '../characteristics-draft';
 import { upgradeBonus } from '../dh-stats';
 import { DH2E_STAT_STEPS } from '../dh2e-rules';
-import { MicroButton } from '../kit';
 import { formatMovementValue, movementFromCharacter } from '../movement';
 import type { DarkHeresyStatKey } from '../stats';
 import type { DH2Character } from '../types';
@@ -96,13 +94,12 @@ const CharacteristicStat = ({
       {!hideNotes && (
         <Popover>
           <PopoverTrigger asChild>
-            <MicroButton
-              variant={notes ? 'secondary' : 'ghost'}
-              aria-label={`${label} - ${t('common.notes')}`}
+            <NoteButton
+              hasNote={Boolean(notes)}
+              label={`${label} - ${t('common.notes')}`}
+              size="compact"
               className="absolute top-0.5 right-0.5"
-            >
-              <Info className="h-3 w-3" />
-            </MicroButton>
+            />
           </PopoverTrigger>
           <PopoverContent className="w-64">
             {/* LANDMARK 2: Using translated strings inside the notes popover */}

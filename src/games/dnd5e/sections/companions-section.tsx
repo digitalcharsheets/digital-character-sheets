@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { AddButton } from '@/components/ui/add-button';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import {
   useCharacterContext,
@@ -137,15 +137,15 @@ export function DndCompanionsSection({
         <SectionHeader open={isCompanionsOpen} title={t('dnd.companions')} />
         {!readOnly && (
           <div className="md:absolute md:top-1/2 md:right-0 md:-translate-y-1/2">
-            <Button
+            <AddButton
+              editing={editMode}
               size="sm"
-              variant="outline"
               className="max-md:h-10"
               title={t('dnd.newCompanion')}
               onClick={handleAddCompanion}
             >
               <Plus className="mr-2 h-4 w-4" /> {t('dnd.addCompanion')}
-            </Button>
+            </AddButton>
           </div>
         )}
       </div>
@@ -168,15 +168,15 @@ export function DndCompanionsSection({
             <p className="text-muted-foreground mb-4">
               {t('dnd.noCompanionsAdded')}
             </p>
-            <Button
+            <AddButton
+              editing={editMode}
               size="sm"
-              variant="outline"
               className="max-md:h-10"
               title={t('dnd.newCompanion')}
               onClick={handleAddCompanion}
             >
               <Plus className="mr-2 h-4 w-4" /> {t('dnd.addYourFirstCompanion')}
-            </Button>
+            </AddButton>
           </div>
         )}
       </CollapsibleContent>

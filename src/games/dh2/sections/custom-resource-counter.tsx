@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 
-import { Info, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -24,7 +26,7 @@ import {
 } from '@/games/plugin-host';
 import { moveItem } from '@/games/shared/collection';
 
-import { MicroButton, TinyIcon } from '../kit';
+import { MicroButton } from '../kit';
 import type { DH2Character } from '../types';
 
 type CustomResource = {
@@ -216,14 +218,12 @@ export function CustomResourceCounter({
                           {!hideNotes && (
                             <Popover>
                               <PopoverTrigger asChild>
-                                <Button
-                                  variant={res.notes ? 'secondary' : 'ghost'}
-                                  size="icon-xs-touch"
-                                  aria-label={`${t('common.notesFor')} ${res.description}`}
+                                <NoteButton
+                                  hasNote={Boolean(res.notes)}
+                                  label={`${t('common.notesFor')} ${res.description}`}
+                                  size="row"
                                   className="shrink-0"
-                                >
-                                  <Info className="h-3 w-3" />
-                                </Button>
+                                />
                               </PopoverTrigger>
                               <PopoverContent className="w-64">
                                 <Label className="mb-2 block text-xs">
@@ -266,12 +266,11 @@ export function CustomResourceCounter({
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <MicroButton
-                                variant={res.notes ? 'secondary' : 'ghost'}
-                                aria-label={`${t('common.notesFor')} ${res.description}`}
-                              >
-                                <Info className="h-3 w-3" />
-                              </MicroButton>
+                              <NoteButton
+                                hasNote={Boolean(res.notes)}
+                                label={`${t('common.notesFor')} ${res.description}`}
+                                size="row"
+                              />
                             </PopoverTrigger>
                             <PopoverContent className="w-64">
                               <Label className="mb-2 block text-xs">
@@ -343,26 +342,27 @@ export function CustomResourceCounter({
                 className="h-8 w-16 text-center text-xs"
                 min={1}
               />
-              <Button
+              <AddButton
+                editing
                 size="icon-md"
                 onClick={addResource}
                 aria-label={t('dh2.addResource')}
               >
                 <Plus className="h-4 w-4" />
-              </Button>
+              </AddButton>
             </div>
           ) : (
             !readOnly && (
               <div className="border-t pt-2">
-                <Button
-                  variant="outline"
+                <AddButton
+                  editing={false}
                   size="sm"
                   className="w-full"
                   onClick={addEmptyResource}
                   aria-label={t('dh2.addResource')}
                 >
                   <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                </Button>
+                </AddButton>
               </div>
             )
           )}
@@ -420,14 +420,12 @@ export function CustomResourceCounter({
                           {!hideNotes && (
                             <Popover>
                               <PopoverTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon-xs-touch"
+                                <NoteButton
+                                  hasNote={Boolean(res.notes)}
+                                  label={`${t('common.notes')}: ${res.description}`}
+                                  size="compact"
                                   className="shrink-0"
-                                  aria-label={`${t('common.notes')}: ${res.description}`}
-                                >
-                                  <Info className="h-3 w-3" />
-                                </Button>
+                                />
                               </PopoverTrigger>
                               <PopoverContent className="w-56">
                                 <Label className="mb-2 block text-xs">
@@ -470,12 +468,11 @@ export function CustomResourceCounter({
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <TinyIcon
-                                variant={res.notes ? 'secondary' : 'ghost'}
-                                aria-label={`${t('common.notesFor')} ${res.description}`}
-                              >
-                                <Info className="h-2.5 w-2.5" />
-                              </TinyIcon>
+                              <NoteButton
+                                hasNote={Boolean(res.notes)}
+                                label={`${t('common.notesFor')} ${res.description}`}
+                                size="compact"
+                              />
                             </PopoverTrigger>
                             <PopoverContent className="w-56">
                               <Label className="mb-2 block text-xs">
@@ -546,26 +543,27 @@ export function CustomResourceCounter({
                 className="text-10px h-7 w-12 text-center max-md:h-10"
                 min={1}
               />
-              <Button
+              <AddButton
+                editing
                 size="icon-sm-touch"
                 onClick={addResource}
                 aria-label={t('dh2.addResource')}
               >
                 <Plus className="h-4 w-4" />
-              </Button>
+              </AddButton>
             </div>
           ) : (
             !readOnly && (
               <div className="border-t pt-1">
-                <Button
-                  variant="outline"
+                <AddButton
+                  editing={false}
                   size="sm"
                   className="w-full"
                   onClick={addEmptyResource}
                   aria-label={t('dh2.addResource')}
                 >
                   <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                </Button>
+                </AddButton>
               </div>
             )
           )}

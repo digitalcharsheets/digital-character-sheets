@@ -3,19 +3,15 @@
 
 import * as React from 'react';
 
-import {
-  Check,
-  ChevronDown,
-  Info as InfoIcon,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Check, ChevronDown, Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { NoteButton } from '@/components/ui/note-button';
 import {
   Popover,
   PopoverContent,
@@ -259,17 +255,11 @@ const SkillTable = ({
                       {!hideNotes && (
                         <Popover>
                           <PopoverTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm-touch"
-                              className={cn(
-                                'shrink-0',
-                                skill.notes && 'text-primary',
-                              )}
-                              aria-label={`${t('common.notesFor')} ${displayName}`}
-                            >
-                              <InfoIcon className="h-4 w-4" />
-                            </Button>
+                            <NoteButton
+                              hasNote={Boolean(skill.notes)}
+                              label={`${t('common.notesFor')} ${displayName}`}
+                              size="row"
+                            />
                           </PopoverTrigger>
                           <PopoverContent className="w-64">
                             <Label className="mb-2 block text-xs">
@@ -359,7 +349,12 @@ const SkillTable = ({
               {showHandleColumn && (
                 <TableHead className="w-8 p-0" aria-hidden />
               )}
-              <TableHead className="w-8 p-0" aria-hidden />
+              {/* На телефоне row-заметка — зона 40 px: колонка шире, иначе
+                  тач-цель обрезалась бы рамкой таблицы. */}
+              <TableHead
+                className={cn('p-0', compact ? 'w-10' : 'w-8')}
+                aria-hidden
+              />
               <TableHead
                 className={cn('px-2 text-xs', compact && 'w-[35%] p-1')}
               >
@@ -448,24 +443,20 @@ const SkillTable = ({
                           {handle}
                         </TableCell>
                       )}
-                      <TableCell className={cn('w-8 p-0 text-center')}>
+                      <TableCell
+                        className={cn(
+                          'p-0 text-center',
+                          compact ? 'w-10' : 'w-8',
+                        )}
+                      >
                         {!hideNotes && (
                           <Popover>
                             <PopoverTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                // На телефоне колонка заметок 32 px: кнопка
-                                // 28 px была ниже плотного минимума, 32 px
-                                // встаёт в неё без перестройки таблицы.
-                                size={compact ? 'icon-md' : 'icon-sm'}
-                                className={cn(
-                                  'shrink-0',
-                                  skill.notes && 'text-primary',
-                                )}
-                                aria-label={`${t('common.notesFor')} ${displayName}`}
-                              >
-                                <InfoIcon className="h-4 w-4" />
-                              </Button>
+                              <NoteButton
+                                hasNote={Boolean(skill.notes)}
+                                label={`${t('common.notesFor')} ${displayName}`}
+                                size="row"
+                              />
                             </PopoverTrigger>
                             <PopoverContent className="w-64">
                               <Label className="mb-2 block text-xs">
@@ -1002,15 +993,15 @@ export function SkillsTalentsSection({
                     />
                     {!readOnly && !editMode && (
                       <div className="mt-4">
-                        <Button
+                        <AddButton
+                          editing={false}
                           type="button"
-                          variant="outline"
                           size="sm"
                           onClick={() => addEmptySkill('basic')}
                         >
                           <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
                           {t('dh1.basic')}
-                        </Button>
+                        </AddButton>
                       </div>
                     )}
                     {!readOnly && editMode && (
@@ -1042,9 +1033,9 @@ export function SkillsTalentsSection({
                               </option>
                             ))}
                           </select>
-                          <Button onClick={addBasicSkill} size="sm">
+                          <AddButton editing onClick={addBasicSkill} size="sm">
                             <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
+                          </AddButton>
                         </div>
                       </div>
                     )}
@@ -1073,15 +1064,15 @@ export function SkillsTalentsSection({
                     />
                     {!readOnly && !editMode && (
                       <div className="mt-4">
-                        <Button
+                        <AddButton
+                          editing={false}
                           type="button"
-                          variant="outline"
                           size="sm"
                           onClick={() => addEmptySkill('advanced')}
                         >
                           <Plus className="mr-2 h-4 w-4" /> {t('common.add')}{' '}
                           {t('dh1.advanced')}
-                        </Button>
+                        </AddButton>
                       </div>
                     )}
                     {!readOnly && editMode && (
@@ -1113,9 +1104,13 @@ export function SkillsTalentsSection({
                               </option>
                             ))}
                           </select>
-                          <Button onClick={addAdvancedSkill} size="sm">
+                          <AddButton
+                            editing
+                            onClick={addAdvancedSkill}
+                            size="sm"
+                          >
                             <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                          </Button>
+                          </AddButton>
                         </div>
                       </div>
                     )}
@@ -1170,17 +1165,11 @@ export function SkillsTalentsSection({
                                 {!hideNotes && (
                                   <Popover>
                                     <PopoverTrigger asChild>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon-md"
-                                        aria-label={`${t('common.notesFor')} ${talent.name}`}
-                                        className={cn(
-                                          'shrink-0',
-                                          talent.notes && 'text-primary',
-                                        )}
-                                      >
-                                        <InfoIcon className="h-4 w-4" />
-                                      </Button>
+                                      <NoteButton
+                                        hasNote={Boolean(talent.notes)}
+                                        label={`${t('common.notesFor')} ${talent.name}`}
+                                        size="row"
+                                      />
                                     </PopoverTrigger>
                                     <PopoverContent className="w-64">
                                       <Label className="mb-2 block text-xs">
@@ -1251,9 +1240,9 @@ export function SkillsTalentsSection({
                       onChange={(e) => setNewTalentDescription(e.target.value)}
                       className="min-h-[60px] text-sm"
                     />
-                    <Button onClick={addTalent} className="w-full">
+                    <AddButton editing onClick={addTalent} className="w-full">
                       <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                    </Button>
+                    </AddButton>
                   </div>
                 </div>
               ) : (
@@ -1287,17 +1276,12 @@ export function SkillsTalentsSection({
                                 {!hideNotes && (
                                   <Popover>
                                     <PopoverTrigger asChild>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon-xs"
-                                        aria-label={`${t('common.notesFor')} ${talent.name}`}
-                                        className={cn(
-                                          'mt-0.5 shrink-0',
-                                          talent.notes && 'text-primary',
-                                        )}
-                                      >
-                                        <InfoIcon className="h-4 w-4" />
-                                      </Button>
+                                      <NoteButton
+                                        hasNote={Boolean(talent.notes)}
+                                        label={`${t('common.notesFor')} ${talent.name}`}
+                                        size="row"
+                                        className="mt-0.5"
+                                      />
                                     </PopoverTrigger>
                                     <PopoverContent className="w-64">
                                       <Label className="mb-2 block text-xs">
@@ -1357,14 +1341,14 @@ export function SkillsTalentsSection({
                   )}
                   {!readOnly && (
                     <div className="mt-4">
-                      <Button
+                      <AddButton
+                        editing={false}
                         type="button"
-                        variant="outline"
                         size="sm"
                         onClick={addEmptyTalent}
                       >
                         <Plus className="mr-2 h-4 w-4" /> {t('common.add')}
-                      </Button>
+                      </AddButton>
                     </div>
                   )}
                 </div>

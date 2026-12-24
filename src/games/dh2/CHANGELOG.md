@@ -13,6 +13,22 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 ### Changed
 
+- **Notes use the shared `NoteButton`.** Every note trigger on the sheet now
+  renders `NoteButton` (`src/components/ui/note-button.tsx`): a ghost icon
+  without a background, muted when empty and the game's primary colour when a
+  note is written. Characteristics, the compact strip and compact resource
+  cells use the 16 px compact density (Influence in the compact strip keeps
+  `touch={false}`), while rows, lists and `MetricBox` use the 24/40 row
+  density. Aria labels, popover contents, placeholders and hide-notes
+  behaviour are unchanged; the now-unused local `TinyIcon` is removed from the
+  kit.
+- **Add buttons follow `AddButton`.** Every add action — skills, talents,
+  critical conditions, weapons, inventory, custom resources, XP and elite
+  advances, house rules and the XP award dialog — uses `AddButton`
+  (`src/components/ui/add-button.tsx`) with an explicit `editing` mode:
+  outline in view, primary in edit; modal Add buttons are primary. Sizes,
+  classes, aria labels and test ids are kept, and «Spend XP» remains a minus
+  action. No sheet data, schema, API or plugin-contract changes.
 - **Counters use the shared core `Stepper`.** Wounds, Fate Points, Fatigue,
   Insanity, Corruption, Influence and custom resources render the shared
   `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`): a 24×24 visible

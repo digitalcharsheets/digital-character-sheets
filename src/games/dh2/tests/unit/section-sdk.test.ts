@@ -108,10 +108,10 @@ describe('dh2: секции на общем SDK', () => {
   it('Add видны в просмотре: кнопки не заперты в editMode и скрыты только readOnly', () => {
     const equipment = read('sections/equipment-inventory-section.tsx');
     expect(equipment).toMatch(
-      /!readOnly\s*&&\s*\(\s*<Button\s+data-testid="add-melee-weapon"/,
+      /!readOnly\s*&&\s*\(\s*<AddButton\s+editing=\{editMode\}\s+data-testid="add-melee-weapon"/,
     );
     expect(equipment).toMatch(
-      /!readOnly\s*&&\s*\(\s*<Button\s+data-testid="add-ranged-weapon"/,
+      /!readOnly\s*&&\s*\(\s*<AddButton\s+editing=\{editMode\}\s+data-testid="add-ranged-weapon"/,
     );
     expect(equipment).toContain('addEmptyInventoryItem');
 
@@ -125,7 +125,12 @@ describe('dh2: секции на общем SDK', () => {
     // Критические состояния: Add в просмотре включает правку и пишет в черновик.
     const sheet = read('sheet.tsx');
     expect(sheet).toContain('addCriticalCondition');
-    expect(sheet).toMatch(/!readOnly\s*&&\s*\(\s*<Button/);
+    expect(
+      sheet.match(
+        /!readOnly\s*&&\s*\(\s*<AddButton\s+editing=\{editMode\}[\s\S]*?onClick=\{addCriticalCondition\}/g,
+      ),
+      'Add критических состояний скрыт в readOnly',
+    ).toHaveLength(2);
 
     // Условия правятся общим списком ядра: Add там виден при !readOnly,
     // а в просмотре клик включает editMode и добавляет строку в черновик.

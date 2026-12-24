@@ -10,6 +10,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import { AddButton } from '@/components/ui/add-button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -128,10 +129,10 @@ export function DndDivineBoonsSection({
           <Card className="flex h-full flex-col overflow-hidden border-2">
             <AccordionSectionHeader title={t('dnd.divineBoons')}>
               {!readOnly && (
-                <Button
+                <AddButton
+                  editing={editMode}
                   data-testid="add-boon-button"
                   size="sm"
-                  variant="outline"
                   className="max-md:h-10"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -140,7 +141,7 @@ export function DndDivineBoonsSection({
                 >
                   <Plus className="mr-1 h-3 w-3" />
                   {t('common.add')}
-                </Button>
+                </AddButton>
               )}
             </AccordionSectionHeader>
             <AccordionContent>

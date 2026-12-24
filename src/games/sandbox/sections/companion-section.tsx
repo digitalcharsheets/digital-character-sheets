@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { Plus } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { AddButton } from '@/components/ui/add-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -156,16 +156,15 @@ export function CompanionSection({ character }: SandboxSectionProps) {
             {t('sandbox.companionEmpty')}
           </p>
           {!readOnly && (
-            <Button
-              type="button"
-              variant="outline"
+            <AddButton
+              editing={editMode}
               size="sm"
               onClick={beginCompanion}
               data-testid="sandbox-add-companion"
             >
               <Plus className="mr-1 h-4 w-4" />
               {t('sandbox.companionAdd')}
-            </Button>
+            </AddButton>
           )}
         </div>
       )}

@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -109,14 +110,15 @@ export function DhHouseRulesDialog({
                 className="min-h-[80px]"
               />
             </div>
-            <Button
+            <AddButton
+              editing
               onClick={handleAddCustomRule}
               disabled={!newRuleName.trim()}
               className="w-full"
             >
               <Plus className="mr-2 h-4 w-4" />
               {t('common.addCustomRule')}
-            </Button>
+            </AddButton>
           </div>
 
           {customRules.length > 0 && (

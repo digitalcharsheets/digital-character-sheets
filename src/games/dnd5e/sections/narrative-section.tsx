@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { Plus, Trash2 } from 'lucide-react';
 
+import { AddButton } from '@/components/ui/add-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -197,7 +198,8 @@ const NarrativeListCard = ({
                 className="text-10px h-7 min-w-0 flex-1 max-md:h-10"
               />
             )}
-            <Button
+            <AddButton
+              editing={editMode}
               size="icon-sm-touch"
               className="shrink-0"
               aria-label={t('common.add')}
@@ -205,7 +207,7 @@ const NarrativeListCard = ({
               onClick={handleAdd}
             >
               <Plus className="h-4 w-4" />
-            </Button>
+            </AddButton>
           </div>
         )}
       </CardContent>
@@ -475,14 +477,14 @@ export function DndNarrativeSection({
               <span className="text-sm font-semibold">-</span>
             )}
             {!readOnly && (
-              <Button
-                variant="outline"
+              <AddButton
+                editing={editMode}
                 size="dense"
                 className="text-10px w-full"
                 onClick={handleAddAlly}
               >
                 <Plus className="mr-1 h-3 w-3" /> {t('common.add')}
-              </Button>
+              </AddButton>
             )}
           </div>
         </CardContent>

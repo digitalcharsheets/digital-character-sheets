@@ -9,6 +9,7 @@ import {
   screenshotPage,
   sheetPath,
 } from '../../../../../tests/visual/helpers';
+import { expectAddButtonStandard } from '../../../../../tests/visual/sheet-ui-standard';
 import { expectTouchTargets } from './touch-targets';
 
 /**
@@ -70,6 +71,12 @@ test.describe(
         await expect(
           dialog.getByText('Feat at level 1', { exact: true }),
         ).toBeVisible();
+        // Модальный редактор — всегда edit-тональность Add-кнопки.
+        await expectAddButtonStandard(
+          dialog.getByRole('button', { name: 'Add Custom Rule', exact: true }),
+          'edit',
+          'D&D: «Add Custom Rule» в диалоге',
+        );
 
         await screenshotPage(page, 'dialog-dnd-house-rules-en.png');
       },
@@ -256,6 +263,12 @@ test.describe(
         await expect(
           dialog.getByRole('heading', { name: 'Add Divine Boon' }),
         ).toBeVisible();
+        // Модальный редактор — всегда edit-тональность Add-кнопки.
+        await expectAddButtonStandard(
+          dialog.getByRole('button', { name: 'Add Boon', exact: true }),
+          'edit',
+          'D&D: «Add Boon» в диалоге',
+        );
 
         await screenshotPage(page, 'dialog-dnd-divine-boons-en.png');
       },

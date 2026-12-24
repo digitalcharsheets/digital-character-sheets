@@ -9,4 +9,3 @@ export { IconTrigger, RowTrigger, SectionTrigger } from './collapsible';
 export { MicroButton } from './micro-button';
 export { PanelTrigger } from './panel-trigger';
 export { PhoneSectionToggle } from './phone-section-toggle';
-export { TinyIcon } from './tiny-icon';
