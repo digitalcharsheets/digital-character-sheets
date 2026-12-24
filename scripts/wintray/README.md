@@ -1,0 +1,487 @@
+# dcs-tray.exe — нативный Win32-трей Digital Character Sheets
+
+Тонкий C++17/Win32 helper для Windows: скрыто запускает Node-агента
+`runtime\node.exe launcher.mjs --desktop-agent`, держит иконку и меню трея,
+управляет базовым жизненным циклом сервера и умеет штатно остановить
+приложение (`--shutdown`) и добавить/удалить правило брандмауэра для LAN.
+
+Контракт протокола трей ↔ агент — [PROTOCOL.md](PROTOCOL.md); он источник
+истины по NDJSON. Этот файл описывает сборку, поставку, CLI, окно/мутекс, коды
+возврата, логи и ограничения **этапа 3**.
+
+## Что уже есть (этап 3)
+
+- `dcs-tray.exe` (x64, GUI-subsystem, без окна в панели задач, без консоли):
+  запуск агента без окна, Job Object с `KILL_ON_JOB_CLOSE`, pipe stdin/stdout,
+  NDJSON-читатель в отдельном потоке, скрытое окно-приёмник, single-instance
+  mutex, иконка/меню EN/RU, состояния `stopped`/`starting`/`running`/
+  `degraded`/`stopping`/`error`.
+- Меню: «Открыть Digital Character Sheets», «Открыть страницу подключения»,
+  строка состояния, «Запустить»/«Остановить»/«Перезапустить», «Разрешить
+  доступ из локальной сети», «Открыть папку данных», «Открыть журнал», «Выход».
+  Структура полного меню уже собрана; пункты этапов 4/7/8 показаны disabled.
+- Жизненный цикл: обычный запуск поднимает агента и сервер и открывает браузер
+  после `running`; `--background` поднимает сервер без браузера; двойной клик
+  по иконке открывает приложение; «Выход» штатно останавливает сервер
+  (`stop` → `stopped`), затем `quit`, ждёт выхода агента и закрывает job;
+  `WM_QUERYENDSESSION`/`WM_ENDSESSION` идут тем же путём.
+- `--shutdown`: находит окно трея по классу, просит штатно выйти, ждёт выхода;
+  при отсутствии окна адресно проверяет процессы из папки приложения.
+- `--allow-lan` / `--remove-lan`: правило брандмауэра
+  `Digital Character Sheets (LAN)` для `<appDir>\runtime\node.exe`,
+  `profile=private`; self-elevation через `ShellExecuteExW` `runas`,
+  внутренние флаги `--allow-lan-elevated`/`--remove-lan-elevated`.
+- CLI: `--help`, `--version`, `--app-dir PATH` (для `--shutdown` и LAN).
+- Сборка `build-wintray.mjs` (MinGW-w64, без npm-зависимостей) и проверка PE
+  `verify-pe.mjs` (x64, GUI, импорты, ресурсы, версия/издатель, манифест DPI).
+
+## Состав каталога
+
+| Файл | Назначение |
+| --- | --- |
+| `build-wintray.mjs` | Сборка PE: версия/издатель из `package.json`, `windres`, компиляция, линковка, `verify-pe.mjs`. |
+| `verify-pe.mjs` | Разбор PE без внешних утилит: machine/subsystem/импорты/ресурсы/`VERSIONINFO`/манифест. |
+| `tray.rc`, `tray.manifest`, `resource.h` | Иконки, манифест (PerMonitorV2, `asInvoker`), `VERSIONINFO`. |
+| `assets/app.ico` | Иконка приложения (копия `src/app/favicon.ico`). |
+| `assets/tray-{neutral,running,stopped,degraded,error}.ico` | Иконки состояний трея (16/20/24/32/48/64/256). |
+| `assets/badge-*.svg`, `assets/make-icons.mjs` | Мастера бейджей и dev-утилита их перерисовки (в сборку PE не входит). |
+| `json.{h,cpp}` | Плоский JSON-парсер/сериализатор (UTF-8, экранирование, числа, вложенные объекты для `error`). |
+| `protocol.{h,cpp}` | Разбор NDJSON-сообщений агента и сборка команд (protocol v1). |
+| `strings.{h,cpp}` | Единая таблица строк EN/RU и текстов по кодам ошибок/причинам. |
+| `agent.{h,cpp}` | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог. |
+| `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, выход. |
+| `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
+| `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
+| `win-util.{h,cpp}` | Пути, UTF-8↔UTF-16, `tray.log`, адресный поиск процессов. |
+| `tests/selftest.cpp` | Host-самопроверка `json`/`protocol`/`strings` (+ режимы сверки с Node). |
+| `tests/windows/` | Фейковый kit, PS-сценарии Win11-smoke и оркестратор через `win11-stand` (см. `tests/windows/README.md`). |
+| `build/` | Артефакты сборки (`dcs-tray.exe`, `tray-version.h`, объекты). В git не входит: каталог `build/` в корневом `.gitignore`. |
+
+## Сборка
+
+Нужен MinGW-w64: `x86_64-w64-mingw32-g++` (GCC >= 12; проверено на
+`GCC 12-win32`) и `x86_64-w64-mingw32-windres`. Node — только для скрипта
+сборки; npm-зависимости не нужны.
+
+```bash
+# из корня репозитория
+node scripts/wintray/build-wintray.mjs
+```
+
+Скрипт:
+
+1. проверяет наличие исходников/ассетов, читает `package.json` (версия,
+   `author` → издатель, ProductName `Digital Character Sheets`);
+2. находит компилятор и `windres` (можно переопределить `MINGW_CXX`,
+   `MINGW_WINDRES`), проверяет цель `x86_64-w64-mingw32` и GCC >= 12;
+   **отсутствие компилятора — явная ошибка, не тихий пропуск**;
+3. генерирует `build/tray-version.h` из `package.json` (его включают `tray.rc`
+   и C++), собирает `tray.rc` через `windres` (иконки, манифест, `VERSIONINFO`);
+4. параллельно компилирует `*.cpp` (`-std=c++17 -O2 -municode -mwindows
+   -DUNICODE -finput-charset=UTF-8`, Win32-потоки, без `std::thread`/`std::mutex`);
+5. линкует `-static -static-libgcc -static-libstdc++ -Wl,--subsystem,windows
+   -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1`, библиотеки
+   только системные (`comctl32`, `shell32`, `user32`, `gdi32`, `advapi32`);
+6. запускает `verify-pe.mjs` и печатает размер, SHA-256, импорты, ресурсы.
+
+Выход: `scripts/wintray/build/dcs-tray.exe`. Каталог `build/` игнорируется git:
+в коммит попадают исходники, ассеты и скрипты, а PE собирает release/CI.
+
+Проверка готового PE вручную:
+
+```bash
+node scripts/wintray/verify-pe.mjs scripts/wintray/build/dcs-tray.exe
+node scripts/wintray/verify-pe.mjs scripts/wintray/build/dcs-tray.exe --json
+```
+
+`verify-pe.mjs` проверяет: PE32+ x86_64, `Subsystem = 2` (Windows GUI, без
+консоли), версию subsystem >= 6.0, импорты (нет `libstdc++`/`libgcc`/
+`libwinpthread`; есть `KERNEL32.dll`), ресурсы `RT_ICON`/`RT_GROUP_ICON`/
+`RT_MANIFEST`/`RT_VERSION`, строки `VERSIONINFO` (`CompanyName` = `author`,
+`ProductName`, `FileVersion`/`ProductVersion` = версия `package.json`,
+`OriginalFilename`, `InternalName`), числовые `FILEVERSION`/`PRODUCTVERSION`,
+манифест: `PerMonitorV2`, `dpiAware true/pm`, `asInvoker`, без
+`requireAdministrator`/`highestAvailable`, Common-Controls 6.
+
+Для CI: тот же шаг в `portable.yml`/release — установить MinGW-w64 (GCC 12,
+`x86_64-w64-mingw32`) и вызвать `node scripts/wintray/build-wintray.mjs`.
+Release-интеграция (вне этого каталога, делает lead): после сборки положить
+`scripts/wintray/build/dcs-tray.exe` в корень `win-x64` kit рядом с
+`launcher.mjs` и `runtime\node.exe`; L1 zip и L2 `setup.exe` содержат один и
+тот же helper. Статический MinGW runtime требует строки в
+`THIRD-PARTY-NOTICES.md` (по плану §5.7).
+
+### Иконки
+
+Сборка PE читает только закоммиченные `.ico`; ImageMagick, rsvg и sharp ей не
+нужны. Мастера: `assets/brand/icon-16.svg` (16 px) и `assets/brand/icon.svg`
+(остальные размеры) + `assets/badge-*.svg`; `app.ico` — копия
+`src/app/favicon.ico`. Перерисовать иконки после смены бейджей/мастеров:
+
+```bash
+node scripts/wintray/assets/make-icons.mjs   # devDependency sharp, из корня репозитория
+```
+
+Смысл состояния передаётся формой бейджа и текстом (tooltip/меню/строка
+состояния), а не только цветом:
+
+| Состояние | Иконка | Бейдж |
+| --- | --- | --- |
+| `running` | `tray-running.ico` | зелёный круг с треугольником «play» |
+| `stopped` | `tray-stopped.ico` | серый круг с квадратом «stop» |
+| `degraded` | `tray-degraded.ico` | янтарный треугольник с «!» |
+| `error` (и локальные ошибки агента) | `tray-error.ico` | красный круг с крестом |
+| `starting`/`stopping`/запуск агента | `tray-neutral.ico` | базовый знак без бейджа |
+
+## Что нужно в kit
+
+В папке приложения (рядом с `dcs-tray.exe`) обязательны:
+
+- `dcs-tray.exe` — в корне kit;
+- `launcher.mjs` — в корне kit (рядом с `start.js`, `server.js`, `package.json`);
+- `runtime\node.exe` — из `scripts/runtime.json` (win-x64);
+- остальные файлы kit (`package.json`, `start.js`, `server.js`, `scripts/`,
+  `data`-каталог создаётся агентом и т.д.) — как обычно.
+
+Трей ищет агента **только** в своей папке: `runtime\node.exe` и
+`launcher.mjs` рядом с `dcs-tray.exe`. При отсутствии любого из них он не
+падает молча: иконка `error`, в меню/строке состояния — локализованная причина,
+в интерактивном запуске — диалог с путём и подсказкой; «Запустить» повторяет
+попытку. В `--background` диалог не показывается (только balloon).
+
+Для CLI-режимов `--shutdown` и LAN папка приложения по умолчанию — папка
+самого `dcs-tray.exe`; `--app-dir PATH` переопределяет её (установщик может
+запустить helper из `$PLUGINSDIR`, а `$INSTDIR` передать аргументом).
+
+## Процессы, job, pipe, логи
+
+```text
+dcs-tray.exe (GUI, per-user, без окна)
+  ├─ Job Object: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+  │    └─ runtime\node.exe launcher.mjs --desktop-agent
+  │         └─ start.js (Next standalone) и ops/*.mjs — тоже в job
+  ├─ stdin агента  ← NDJSON-команды (pipe, пишет UI-поток)
+  ├─ stdout агента → NDJSON-события/ответы (pipe, читает отдельный поток)
+  └─ stderr агента → %LOCALAPPDATA%\DigitalCharsheets\desktop-agent.log
+```
+
+- Агент стартует с `CREATE_NO_WINDOW | CREATE_SUSPENDED`, назначается в job и
+  только потом возобновляется (`ResumeThread`): сервер и его дети рождаются уже
+  внутри job. Дочерним передаются только три хэндла (`PROC_THREAD_ATTRIBUTE_
+  HANDLE_LIST`): stdin-pipe, stdout-pipe и лог stderr.
+- При закрытии job (выход трея, `--shutdown`, аварийное завершение) всё дерево
+  процессов завершается. Перед закрытием job трей пытается штатно остановить
+  сервер.
+- Поток-читатель разбирает stdout по `\n` (терпит `\r\n`), режет строки длиннее
+  1 МиБ (сообщает в `tray.log`, пропускает), складывает строки в очередь под
+  `CRITICAL_SECTION` и будит UI-поток через `PostMessage`. UI-поток разбирает
+  NDJSON и обновляет состояние; блокирующих чтений в UI-потоке нет.
+- `desktop-agent.log`: append, перед запуском агента дописывается заголовок
+  `=== <время> dcs-tray <версия>: запуск агента ... ===`; файл больше 2 МиБ
+  ротируется в `desktop-agent.log.1`. Агент пишет туда только stderr; stdout —
+  строго NDJSON (PROTOCOL.md).
+- `tray.log`: диагностика самого трея (запуск/выход, PID агента, имена команд
+  и id, коды ошибок, LAN, `--shutdown`); append, ротация в `tray.log.1` при
+  размере больше 1 МиБ. Секреты и содержимое ответа `credentials` не пишутся;
+  сырые строки от агента (в т.ч. битые) не логируются — только факт/причина.
+- Сетевых слушателей и HTTP-эндпоинтов у трея нет; управление — только
+  унаследованные pipe того же пользователя.
+
+## Жизненный цикл и single instance
+
+- **Обычный запуск** (`dcs-tray.exe`): создаётся mutex
+  `Local\DigitalCharsheets.Tray`; трей запускает агента, ждёт `hello` и
+  стартовое `state` (fallback — `status` через 3 с после `hello`, общий
+  таймаут 10 с), затем шлёт `start`. Браузер открывается командой агента
+  `open` (`target: "app"`) только после состояния `running`. При `degraded`
+  браузер автоматически не открывается (пользователь видит предупреждение и
+  может открыть вручную); при `error` — диалог с причиной.
+- **`--background`** (автозапуск): то же самое, но браузер не открывается;
+  ошибки авто-старта показываются balloon, без модальных диалогов.
+- **Второй экземпляр**: mutex уже существует → второй процесс не создаёт
+  дерево. Без `--background` он находит окно трея по классу
+  `DigitalCharsheets.Tray.Window`, шлёт зарегистрированное сообщение
+  `DigitalCharsheets.Tray.Open` и выходит с кодом 0; с `--background` просто
+  выходит (браузер не открывает). Если окно ещё не создано, второй экземпляр
+  ждёт его до 2 с.
+- **Двойной клик по иконке**: если сервер `running`/`degraded` — открывает
+  приложение (`open`); если `stopped`/`error` — поднимает сервер и открывает
+  после `running`; если запуск уже идёт — откроет, когда станет `running`.
+- **Меню**: правый клик по иконке. Строка состояния (disabled) показывает
+  порт/версию, причину `degraded` или ошибку. «Пункты с недоступными данными
+  disable»: например, «Открыть журнал» недоступен, пока файла
+  `<effectiveDataDir>\logs\server.log` нет; «Открыть папку данных» — пока нет
+  каталога; «Остановить» — пока сервер не запущен/останавливается.
+- **«Остановить»** (`stop`): агент штатно гасит сервер, трей показывает
+  `stopping` → `stopped`. «Остановить» доступна и во время долгого `start`:
+  `stop` встанет в очередь агента после `start` (команды последовательны).
+- **«Перезапустить»** (`restart`): при `running`/`degraded`/`error`; если агент
+  не запущен — запускает агента и шлёт `restart`. Браузер при рестарте не
+  открывается (если пользователь не запросил открытие).
+- **«Выход»**: штатный путь `stop` (ожидание `stopped`/ответа, таймаут 30 с) →
+  `quit` (таймаут 20 с; агент сам останавливает сервер и выходит) → ожидание
+  выхода агента (до 40 с после `quit`) → закрытие job. Если агент ещё не готов
+  (запуск), закрывается его stdin (EOF) — по контракту это штатная остановка и
+  выход; ожидание до 30 с. Общий предел выхода — 90 с, после чего job
+  закрывается принудительно. При `WM_QUERYENDSESSION` запускается тот же
+  штатный путь (без UI), `WM_ENDSESSION` даёт ему до 6 с, затем job закрывается
+  принудительно (KILL_ON_JOB_CLOSE гарантирует отсутствие сирот).
+- **Завершение Windows**: `WM_QUERYENDSESSION` → `BeginExit` (stop → quit, без
+  диалогов); `WM_ENDSESSION` → ограниченное по времени доведение выхода.
+  Если Windows отменит завершение сеанса (`WM_ENDSESSION` с `wParam=FALSE`),
+  уже начатый штатный выход продолжится (трей остановит сервер и завершится) —
+  это осознанное упрощение этапа 3.
+- **`explorer.exe` перезапустился**: трей обрабатывает широковещательное
+  `TaskbarCreated` и заново добавляет иконку (до этого повторяет `NIM_ADD`).
+- После выхода трея не остаётся дочерних процессов: job закрыт, агент
+  завершён, поток-читатель джойнен, pipe-хэндлы закрыты.
+
+### Меню (EN/RU)
+
+Язык: русский, если основной язык Windows (`GetUserDefaultUILanguage()`)
+русский (`LANG_RUSSIAN`), иначе английский. Все строки — в одной таблице
+`strings.cpp` (EN + RU на каждый id; self-check проверяет полноту).
+
+| Пункт (RU / EN) | Этап 3 |
+| --- | --- |
+| Открыть Digital Character Sheets / Open Digital Character Sheets | работает (`open target=app`), enabled при `running`/`degraded` |
+| Открыть страницу подключения / Open connect page | работает (`open target=connect`) |
+| Строка состояния (disabled) | порт/версия, причина `degraded`/`error`, операция |
+| Запустить сервер / Start server | работает (`start`) |
+| Остановить сервер / Stop server | работает (`stop`) |
+| Перезапустить сервер / Restart server | работает (`restart`) |
+| Создать резервную копию / Create backup | показан, disabled — этап 8 |
+| Восстановить из копии… / Restore from backup… | показан, disabled — этап 8 |
+| Разрешить доступ из локальной сети / Allow access from local network | работает: `--allow-lan` с UAC, сообщение о результате/отмене |
+| Параметры… / Settings… | показан, disabled — этап 7 |
+| Открыть папку данных / Open data folder | работает, если `effectiveDataDir` существует |
+| Открыть журнал / Open log | работает, если `<effectiveDataDir>\logs\server.log` существует |
+| Данные первого входа / First-run credentials | показывается, только если `hasCredentials=true`; disabled — этап 4 |
+| Выход / Exit | штатный выход |
+
+Уведомления (balloon) показываются только при переходе в `degraded`/`error`
+(и при фоновых ошибках старта/агента), не на каждый старт; модальные диалоги —
+только по действию пользователя и при ошибке интерактивного запуска.
+
+## CLI-режимы и коды возврата
+
+GUI-subsystem не имеет консоли. `--help`/`--version` подключаются к
+родительской консоли (`AttachConsole`) и печатают текст; при запуске без
+консоли они возвращают код без окна. Ошибки CLI пишутся в stderr (если он
+есть/перенаправлен). Установщику/скриптам достаточно кодов возврата.
+
+| Режим | Поведение | Коды возврата |
+| --- | --- | --- |
+| `dcs-tray.exe [--background]` | Обычный трей / трей без браузера | `0` — штатный выход; `1` — не удалось создать mutex/окно |
+| `dcs-tray.exe --shutdown [--app-dir PATH]` | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева | `0` — остановлено или не запущено; `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка |
+| `dcs-tray.exe --allow-lan [--app-dir PATH]` | Добавить/обновить правило брандмауэра; не elevated — self-elevation UAC | `0` — готово; `2` — UAC отменён; `3` — не найден `runtime\node.exe`; `1` — ошибка |
+| `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило (отсутствие правила — успех) | `0` — готово; `2` — UAC отменён; `1` — ошибка |
+| `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
+| `dcs-tray.exe --help`, `-h`, `/?` | Текст помощи (EN/RU по языку Windows) | `0` |
+| `dcs-tray.exe --version` | `Digital Character Sheets tray <версия> (protocol 1)` | `0` |
+| неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help` | `64` |
+
+`--app-dir PATH` должен быть абсолютным (`C:\...` или UNC); применяется к
+`--shutdown` и LAN-режимам (включая elevated-шаг: внешний процесс передаёт
+его повышенному). `--background` не сочетается с CLI-режимами.
+
+### `--shutdown`: как ищется и что считается старой версией
+
+1. `FindWindowW("DigitalCharsheets.Tray.Window", nullptr)` с повторами до 3 с
+   (окно ищется **по классу**, а не по пути своего exe: установщик может
+   запустить новый helper из `$PLUGINSDIR`, пока работает старый трей из
+   `$INSTDIR`).
+2. Окну шлётся зарегистрированное сообщение `DigitalCharsheets.Tray.Shutdown`;
+   трей выполняет штатный `stop` → `quit` → закрытие job. `--shutdown` ждёт
+   выхода процесса трея (до 100 с; штатный путь трея ограничен 90 с).
+3. После выхода (или если окна нет) — адресный скан процессов, чей **image
+   path** лежит внутри `appDir` (по умолчанию папка `dcs-tray.exe`, либо
+   `--app-dir`): `runtime\node.exe` и т.п. Исключаются сам текущий процесс,
+   `dcs-tray.exe`, `setup.exe`, `uninstall.exe` (они законно работают из
+   папки приложения при обновлении/удалении).
+4. Найдены такие процессы → код `2` (в stderr — список image path и PID;
+   ничего не убивается). Нет ни окна, ни процессов → `0`. Таймаут/ошибка → `1`.
+
+Ограничение: определяются процессы по пути исполняемого файла. `cmd.exe`,
+запущенный из `start.cmd`, сам лежит в `System32` и по image path не
+определяется; его дочерний `runtime\node.exe` (из комплекта) — определяется.
+Чужие `node.exe`/`cmd.exe` по имени не ищутся и не убиваются.
+
+### LAN-правило и UAC
+
+Имя правила: `Digital Character Sheets (LAN)`. Программа:
+`<appDir>\runtime\node.exe`. Профиль: `private` (только частные сети), входящее
+разрешение. Порт не фиксируется (он может быть авто или выбранным в
+настройках), поэтому правило привязано к `runtime\node.exe`, а не к порту.
+
+- `--allow-lan`: если процесс не elevated — `ShellExecuteExW` с `lpVerb="runas"`
+  запускает себя же с `--allow-lan-elevated --app-dir "<appDir>"`, внешний
+  процесс ждёт завершения (до 90 с) и возвращает код. Отмена UAC
+  (`ERROR_CANCELLED`) → код `2`, без падения. Elevated-шаг: `netsh advfirewall
+  firewall delete rule name="Digital Character Sheets (LAN)"` (best-effort,
+  чтобы обновить путь после переустановки), затем `add rule ... dir=in
+  action=allow program="<node>" profile=private enable=yes`, затем проверка
+  `show rule`: правило должно существовать. `netsh` запускается скрыто
+  (`CREATE_NO_WINDOW`), exit code пишется в `tray.log`; итог определяется по
+  `show`, а не только по коду `add`.
+- `--remove-lan`: `show rule` → если правила нет, успех (`0`); иначе `delete
+  rule name="Digital Character Sheets (LAN)"` → `show rule` подтверждает
+  отсутствие. Elevated-шаг не требует `runtime\node.exe`.
+- Если `--allow-lan` вызван из уже elevated процесса (установщик, консоль
+  администратора) — UAC не запрашивается, правило применяется напрямую.
+- Меню трея вызывает ту же операцию и показывает сообщение: успех, отмена UAC,
+  отсутствие `node.exe` или ошибка `netsh`.
+
+## Окно, мутекс и сообщения (контракт для тестов)
+
+| Сущность | Значение |
+| --- | --- |
+| Класс окна | `DigitalCharsheets.Tray.Window` |
+| Заголовок окна | `Digital Character Sheets Tray` (окно скрытое, не в панели задач) |
+| Mutex одного экземпляра | `Local\DigitalCharsheets.Tray` (namespace `Local\` — сессия/пользователь) |
+| Запрос штатного выхода (`--shutdown`) | `RegisterWindowMessageW("DigitalCharsheets.Tray.Shutdown")`, `PostMessage` |
+| Запрос открытия (второй экземпляр / двойной клик) | `RegisterWindowMessageW("DigitalCharsheets.Tray.Open")` |
+| `TaskbarCreated` | `RegisterWindowMessageW("TaskbarCreated")` — пересоздание иконки |
+| Трей-колбэк | `WM_APP+1`; сообщения агента: `WM_APP+2` (строки), `WM_APP+3` (EOF stdout) |
+| Иконка трея | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк) |
+| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню, выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+
+`--shutdown` не требует mutex и не создаёт окно; второй экземпляр ищет окно
+`FindWindowW(класс, nullptr)` в своей сессии. Другие пользователи/сессии
+получают собственные трей, агента, сервер и порт.
+
+## Протокол: что использует трей на этапе 3
+
+- Команды: `start`, `stop`, `restart`, `open` (`target: "app"|"connect"`),
+  `quit`, `status` (страховочный запрос стартового состояния). Все команды
+  трея имеют целочисленный `id` и `protocol: 1`; ответы сопоставляются по `id`.
+- События: `hello` (версия/PID), `state` (все поля контракта), `operation`
+  (фазы; трей показывает `Операция: <name> (<phase>)` и блокирует
+  start/stop/restart/open на время активной операции), `response` (`ok`/`error`).
+  Неизвестные события и неизвестные поля игнорируются.
+- Ошибки: `error.code` локализуется по таблице `strings.cpp` (все коды из
+  PROTOCOL.md + локальные коды трея); неизвестный код → общий локализованный
+  заголовок + `error.message` агента. `error.message` пишется в `tray.log`
+  только как код/краткая причина; полный текст — у агента в stderr.
+- `version: null` в событиях агента (если версия не прочитана) трактуется как
+  отсутствие версии.
+- `credentials`, `backup`, `restore`, `moveData`, `getSettings`, `setPort`,
+  `setFirstRunSeen`, `logTail` на этапе 3 трей не вызывает (кроме `open`,
+  `status`, `start`, `stop`, `restart`, `quit`). `getSettings` не нужен:
+  `effectiveDataDir`/`effectiveBackupDir`/`hasCredentials` приходят в каждом
+  `state`; при необходимости этапы 4/7/8 добавят вызовы.
+
+Локальные коды ошибок трея (не из протокола, для строки состояния/лога):
+`agent_missing`, `agent_launch_failed`, `agent_exited`, `agent_timeout`,
+`agent_protocol`, `agent_pipe`.
+
+### Таймауты трея (страховочные)
+
+Агент сам возвращает ошибки (`health_timeout`, `stop_timeout` и т.д.);
+таймауты трея — верхняя граница на случай зависшего агента/pipe.
+
+| Что | Значение |
+| --- | --- |
+| `hello`/первое `state` после запуска агента | 10 с (`status` fallback через 3 с после `hello`, ответ до 5 с) |
+| `start` | 90 с (агент: READY_TIMEOUT_MS 60 с + data-upgrade) |
+| `restart` | 120 с |
+| `stop` | 30 с (агент: SHUTDOWN_GRACE 10 + FALLBACK 2 + KILL 3 + порт 5 = 20 с) |
+| `quit` (ответ) | 20 с |
+| `open` | 10 с |
+| ожидание выхода агента после `quit` | 40 с |
+| выход до готовности агента (EOF) | 30 с |
+| общий предел штатного выхода | 90 с |
+| ожидание `--shutdown` | 100 с |
+| бюджет `WM_ENDSESSION` на штатный путь | 6 с, затем принудительное закрытие job |
+| период тика UI (таймауты/проверка процесса агента) | 250 мс |
+
+## Проверки
+
+```bash
+# 1) сборка + PE-проверка
+node scripts/wintray/build-wintray.mjs
+node scripts/wintray/verify-pe.mjs scripts/wintray/build/dcs-tray.exe
+
+# 2) host-самопроверка C++ (JSON/протокол/строки)
+g++ -std=c++17 -O2 -Wall -Wextra -I scripts/wintray \
+  scripts/wintray/json.cpp scripts/wintray/protocol.cpp \
+  scripts/wintray/strings.cpp scripts/wintray/tests/selftest.cpp \
+  -o /tmp/wintray-selftest && /tmp/wintray-selftest
+/tmp/wintray-selftest --emit-commands
+/tmp/wintray-selftest --parse-stdin < events.ndjson
+
+# 3) unit-тесты (из корня; входят в общий vitest)
+npx vitest run tests/unit/wintray-selftest.test.ts \
+  tests/unit/wintray-pe.test.ts tests/unit/wintray-contract.test.ts
+```
+
+Unit-тесты:
+
+- `tests/unit/wintray-selftest.test.ts` — собирает host-самопроверку
+  (`g++` или `WINTRAY_HOST_CXX`, иначе условный skip с причиной), проверяет
+  команды C++ Node-парсером `scripts/desktop-protocol.mjs` и события/ответы
+  Node-форматтера — C++-парсером.
+- `tests/unit/wintray-pe.test.ts` — ICO-ассеты (PNG-кадры, размеры, различие
+  состояний), отсутствие ImageMagick/sharp в сборке, явная ошибка без
+  компилятора, сборка PE + `verify-pe` (если установлен MinGW-w64; иначе
+  условный skip с причиной).
+- `tests/unit/wintray-contract.test.ts` — каждый код ошибки/состояние/причина
+  `degraded` из `PROTOCOL.md` покрыт C++-таблицами; README фиксирует внешний
+  контракт (окно/мутекс/CLI/коды/логи/ограничения).
+
+Полный `npm run verify` — на стороне lead/CI; локальный Windows-прогон UI
+согласуется с lead (стенд Win11 ведёт `win11-stand`). Этап 3 проверен на
+Linux: сборка PE, `verify-pe`, `file`/`objdump`, host-самопроверка,
+unit-тесты.
+
+### Windows-smoke (фейковый kit)
+
+`tests/windows/` содержит компактный фейковый kit (трей + `launcher.mjs`-
+заглушка NDJSON-агента + `runtime/node.exe` из кэша win-x64) и PS-сценарии
+для `win11-stand`: CLI, обычный запуск с `open app`, второй экземпляр,
+`stop`/`restart`/`exit` через тестовый хук, `--background`, `--shutdown` → 0,
+старый консольный `runtime\node.exe` → 2, отсутствие `node.exe` → 3,
+LAN/UAC (отмена → 2, allow → 0 + правило, remove → 0 без правила).
+Подробности, команды и ожидаемые результаты — в
+[`tests/windows/README.md`](tests/windows/README.md). RDP-сессию открывает
+`win11-stand`/lead; оркестратор `run-win11-smoke.sh` лишь использует уже
+поднятую сессию (или `--with-session`).
+
+**Ручной запуск на реальном kit и визуальная приёмка** (иконка/tooltip/
+balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный шаг приёмки; до
+него визуальное поведение UI считается непроверенным на живой Windows.
+
+## Ограничения этапа 3 и что осталось
+
+- Меню «Создать резервную копию», «Восстановить из копии…», «Параметры…»,
+  «Данные первого входа» показаны disabled — этапы 4/7/8.
+- Нет диалога первого входа (`credentials`/`setFirstRunSeen`), автозапуска
+  (Startup-ярлык), окна параметров (`getSettings`/`setPort`), выбора архива
+  restore, переноса данных (`moveData`), `--uninstall-data` — этапы 4–10.
+- LAN: меню не проверяет, существует ли правило, и не предлагает «удалить
+  доступ»; `--remove-lan` доступен из CLI/установщика. Правило привязано к
+  `runtime\node.exe` (не к порту).
+- `--shutdown` не ловит сам `cmd.exe` из `start.cmd` (см. ограничение выше);
+  для старой консольной версии из комплекта ловится её `runtime\node.exe`.
+- При отмене завершения Windows после `WM_QUERYENDSESSION` трей всё равно
+  завершает штатный выход (см. выше).
+- Модальные диалоги (ошибки действий, LAN-сообщения) блокируют UI-поток на
+  время показа; события агента в это время копятся в очереди и обрабатываются
+  после закрытия диалога.
+- `tray.log`/`desktop-agent.log` ротируются только в `.1` (одна старая копия);
+  секреты не логируются, но полный текст ошибок агента может содержать пути.
+- В бинарник включён env-gated тестовый хук меню (`DCS_TRAY_TEST_HOOK=1`,
+  сообщение `DigitalCharsheets.Tray.TestCommand`) — только для Windows-smoke
+  (`tests/windows/`); без переменной окружения он не активен. Это не
+  сетевой/HTTP-канал: сообщение может послать только процесс того же
+  пользователя/сессии, как и `Open`/`Shutdown`. Если хук не нужен в
+  поставке — его можно исключить из релизной сборки отдельным флагом
+  (обсудить с lead).
+- PE не подписан (подпись `setup.exe` и вложенных exe — отдельное решение
+  владельца); SmartScreen для `dcs-tray.exe` возможен до подписи.
+- `--help`/`--version` без родительской консоли ничего не показывают (код 0);
+  это GUI-subsystem, а не консольная утилита.
+- Иконки трея загружаются через `LoadIconMetric` (системный DPI); отдельная
+  перерисовка под per-monitor DPI при перемещении между мониторами не делалась.
+- Уведомления проверяются только по коду; на Windows нужно убедиться, что
+  balloon не спамит и не показывается при каждом старте (он и не должен).

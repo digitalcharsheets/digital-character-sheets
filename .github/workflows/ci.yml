@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Нативные тесты трея (wintray-pe/selftest) собирают dcs-tray.exe и
+      # host-самопроверку; без MinGW-w64 они условно пропускаются, а с ним
+      # verify проверяет и PE/ресурсы/протокол.
+      - name: Install MinGW-w64 (dcs-tray.exe tests)
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64
+
       - name: Verify
         run: npm run verify
 

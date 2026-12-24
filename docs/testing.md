@@ -27,8 +27,8 @@ gate. None of them touch your real `./data` directory.
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
 | Dev / stand smoke | Node + Chromium | `scripts/dev-smoke.mjs`, `scripts/stand-smoke.mjs` | no | — |
 | LAN login e2e | Node + Playwright Chromium | `scripts/lan-login.mjs` against a throwaway production server on the LAN IP | no | ~35 s |
-| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64); macOS has one retry job (`smoke-mac-retry`) and an alert | no (separate workflow) | — |
-| Windows installer (L2) | Node + Windows runner (`.github/workflows/portable.yml`) | `dcs-<version>-win-x64-setup.exe` installed silently (`/S`) into `%LOCALAPPDATA%\DigitalCharsheets\app`; checks files, version, no `data/`, Start Menu/desktop shortcuts and the HKCU uninstall entry, then `scripts/kit-smoke.mjs` through the installed `runtime\node.exe`, update over the install, and `uninstall.exe /S` (app/shortcuts removed, `data/` kept); `smoke-installer` job on `windows-latest`, logs artifact `l2-installer-smoke` on failure | no (separate workflow) | — |
+| Portable kits (L1) | Node + OS matrix (`.github/workflows/portable.yml`) | `scripts/kit-smoke.mjs` against the unpacked kit through its own `runtime/node` on `ubuntu-latest`, `windows-latest`, `macos-15` (arm64); Windows additionally runs `scripts/tray-smoke.mjs` against `dcs-tray.exe`; macOS has one retry job (`smoke-mac-retry`) and an alert | no (separate workflow) | — |
+| Windows installer (L2) | Node + Windows runner (`.github/workflows/portable.yml`) | `dcs-<version>-win-x64-setup.exe` installed silently (`/S`) into `%LOCALAPPDATA%\DigitalCharsheets\app`; checks files (including `dcs-tray.exe`), version, no `data/`, Start Menu/desktop shortcuts and the HKCU uninstall entry, then `scripts/kit-smoke.mjs` through the installed `runtime\node.exe`, update over the install, and `uninstall.exe /S` (app/shortcuts removed, `data/` kept); `smoke-installer` job on `windows-latest`, logs artifact `l2-installer-smoke` on failure | no (separate workflow) | — |
 | Backup, release and archive links | Vitest, Node, temporary data dirs and real `tar` | `tests/unit/dcs-backup-script.test.ts`, `tests/unit/release-*.test.ts` (archive docs, link-check, unit, start preflight), `tests/unit/ci-portable.test.ts` (kits workflow and download docs) | yes | part of the host unit run |
 | Launcher | Vitest, Node, temporary dirs and fake health/process seams | `tests/unit/launcher*.test.ts` (data-dir, port, IP, credentials, flags, quiet log, IPC stop) | yes | part of the host unit run |
 | Desktop agent | Vitest, Node, fake app/health/locks, temporary XDG dirs | `tests/unit/desktop-*.test.ts` (NDJSON protocol, `desktop.json`, agent lifecycle, failures/degraded) | yes | part of the host unit run |
@@ -1641,9 +1641,11 @@ workflow, `.github/workflows/portable.yml`.
 ### CI matrix
 
 - **`build`** (`ubuntu-latest`): checkout, Node from `.nvmrc`, `npm ci`,
-  `sudo apt-get install -y nsis` (NSIS 3 for the Windows `setup.exe`), then
-  `npm run release -- --kits --installer`. `release.mjs` builds the three kits
-  and `dcs-<version>-win-x64-setup.exe` before `SHA256SUMS`, so
+  `sudo apt-get install -y nsis g++-mingw-w64-x86-64` (NSIS 3 for the
+  Windows `setup.exe`, MinGW-w64 for `dcs-tray.exe`), then
+  `npm run release -- --kits --installer`. `release.mjs` builds the native tray
+  first, then the three kits and `dcs-<version>-win-x64-setup.exe` before
+  `SHA256SUMS`, so
   `sha256sum -c dist/SHA256SUMS` verifies the installer too. The
   `portable-kits` artifact then carries the three kit archives
   (`dcs-<version>-win-x64.zip`, `dcs-<version>-mac-arm64.zip`,
@@ -1669,6 +1671,14 @@ workflow, `.github/workflows/portable.yml`.
     `<extracted>/runtime/node scripts/kit-smoke.mjs --app-dir <extracted> --node <extracted>/runtime/node`
   - Windows:
     `<extracted>\runtime\node.exe scripts\kit-smoke.mjs --app-dir <extracted> --node <extracted>\runtime\node.exe`
+  The Windows leg then runs `scripts\tray-smoke.mjs --app-dir <extracted>` with
+  the same kit runtime: `--background` must start the tray, the hidden agent
+  and the server (health 200, version matches `package.json`), the tray must
+  have no visible window, a second `--background` must not create a second
+  tree, and `--shutdown` must stop everything (exit 0, no leftover processes,
+  free port, released `.instance.lock`, `shutdown.start`/`done` in
+  `server.log`, no `shutdown.fallback`); see
+  [What tray-smoke checks](#what-tray-smoke-checks).
   The leg installs no npm dependencies and never calls `npm run verify`; it
   uses the kit's `runtime/node` directly. Console output is teed to
   `smoke-logs/`; on failure the job uploads the `kit-smoke-<target>` artifact.
@@ -1769,6 +1779,34 @@ and logs and prints the path. Exit code 0 means all checks passed, 1 means any
 failure or timeout. On failure the redacted tails of `server.log` and the
 launcher log are printed. `--help` documents `--app-dir`, `--node`, `--port`
 and `--keep`.
+
+### What tray-smoke checks
+
+`scripts/tray-smoke.mjs` is the Windows smoke for the native tray
+(`dcs-tray.exe`, 0.60.0+) from the `win-x64` kit or an installed app. It runs
+with the kit's `runtime\node.exe` from the checkout, isolates `LOCALAPPDATA`
+and `APPDATA` in a temporary directory (the user profile and `data/` are not
+touched), and:
+
+1. starts `dcs-tray.exe --background` and waits for exactly one tray process,
+   one agent (`runtime\node.exe launcher.mjs --desktop-agent`) and one server
+   (`runtime\node.exe start.js`) whose executable paths lie inside the app
+   directory; the tray must have `MainWindowHandle = 0` (no taskbar window);
+2. reads `desktop.json` and `launcher.json` from the temporary profile, waits
+   for `/api/health` 200 and checks `/api/version` against `package.json`;
+3. runs a second `dcs-tray.exe --background`, expects exit 0 and an unchanged
+   process tree (no second server);
+4. runs `dcs-tray.exe --shutdown --app-dir <app>`, expects exit 0, no leftover
+   processes, a free port, no `.instance.lock`, `shutdown.start`/`shutdown.done`
+   in `server.log` and no `shutdown.fallback`; `desktop.json` stays;
+5. runs `--shutdown` again with nothing running and expects exit 0.
+
+On failure the redacted tails of `tray.log`, `desktop-agent.log` and
+`server.log` are printed, leftover processes under the app directory are
+terminated with `taskkill /PID ... /T /F`, and the temporary profile is
+removed unless `--keep` is passed. The script needs Windows and only
+`node:*` plus `scripts/kit-smoke.mjs` from the checkout; `--help` documents
+`--app-dir` and `--keep`.
 
 ### Local run
 

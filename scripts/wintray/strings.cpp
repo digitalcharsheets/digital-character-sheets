@@ -1,0 +1,408 @@
+#include "strings.h"
+
+namespace dcs {
+namespace strings {
+namespace {
+
+struct Entry {
+  Str id;
+  const wchar_t* en;
+  const wchar_t* ru;
+};
+
+// Одна таблица на оба языка: добавил строку — добавил обе локали, иначе
+// self-check падает на неполной записи.
+const Entry kEntries[] = {
+    {Str::AppName, L"Digital Character Sheets", L"Digital Character Sheets"},
+
+    {Str::MenuOpenApp, L"Open Digital Character Sheets",
+     L"Открыть Digital Character Sheets"},
+    {Str::MenuOpenConnect, L"Open connect page",
+     L"Открыть страницу подключения"},
+    {Str::MenuStart, L"Start server", L"Запустить сервер"},
+    {Str::MenuStop, L"Stop server", L"Остановить сервер"},
+    {Str::MenuRestart, L"Restart server", L"Перезапустить сервер"},
+    {Str::MenuBackup, L"Create backup", L"Создать резервную копию"},
+    {Str::MenuRestore, L"Restore from backup…", L"Восстановить из копии…"},
+    {Str::MenuAllowLan, L"Allow access from local network",
+     L"Разрешить доступ из локальной сети"},
+    {Str::MenuSettings, L"Settings…", L"Параметры…"},
+    {Str::MenuOpenDataFolder, L"Open data folder", L"Открыть папку данных"},
+    {Str::MenuOpenLog, L"Open log", L"Открыть журнал"},
+    {Str::MenuFirstRun, L"First-run credentials", L"Данные первого входа"},
+    {Str::MenuExit, L"Exit", L"Выход"},
+
+    {Str::StatusStopped, L"Server stopped", L"Сервер остановлен"},
+    {Str::StatusStarting, L"Starting server…", L"Запуск сервера…"},
+    {Str::StatusRunning, L"Server running", L"Сервер работает"},
+    {Str::StatusDegraded, L"Server degraded",
+     L"Сервер работает с ограничениями"},
+    {Str::StatusStopping, L"Stopping server…", L"Остановка сервера…"},
+    {Str::StatusError, L"Error", L"Ошибка"},
+    {Str::StatusAgentLaunching, L"Starting agent…", L"Запуск агента…"},
+    {Str::StatusAgentNotRunning, L"Agent is not running",
+     L"Агент не запущен"},
+    {Str::LabelPort, L"port", L"порт"},
+    {Str::LabelVersion, L"version", L"версия"},
+    {Str::LabelExitCode, L"exit code", L"код выхода"},
+    {Str::LabelOperation, L"Operation", L"Операция"},
+    {Str::LabelSeconds, L"s", L"с"},
+    {Str::LabelCode, L"code", L"код"},
+
+    {Str::ReasonDataDir, L"data folder is unavailable",
+     L"каталог данных недоступен"},
+    {Str::ReasonDisk, L"low disk space", L"мало свободного места на диске"},
+    {Str::ReasonDataDirAndDisk,
+     L"data folder is unavailable and disk space is low",
+     L"каталог данных недоступен и мало свободного места на диске"},
+    {Str::ReasonHealthUnreachable, L"server health check is not responding",
+     L"сервер не отвечает на проверку состояния"},
+
+    {Str::ErrorBadJson, L"Agent received an invalid JSON line",
+     L"Агент получил некорректную строку JSON"},
+    {Str::ErrorBadRequest, L"Agent rejected an invalid request",
+     L"Агент отклонил некорректный запрос"},
+    {Str::ErrorProtocolUnsupported, L"Protocol version is not supported",
+     L"Версия протокола не поддерживается"},
+    {Str::ErrorUnknownCommand, L"Unknown command", L"Неизвестная команда"},
+    {Str::ErrorInvalidPort, L"Invalid port", L"Недопустимый порт"},
+    {Str::ErrorPortBusy, L"Port is in use by another process",
+     L"Порт занят другим процессом"},
+    {Str::ErrorPortUnavailable,
+     L"No free port available in the automatic range",
+     L"В автоматическом диапазоне нет свободного порта"},
+    {Str::ErrorDataDirBusy,
+     L"Data folder is in use by another running instance",
+     L"Каталог данных занят другим запущенным экземпляром"},
+    {Str::ErrorDataDirUnwritable, L"Data folder is not writable",
+     L"Каталог данных недоступен для записи"},
+    {Str::ErrorStartFailed, L"Failed to start the server",
+     L"Не удалось запустить сервер"},
+    {Str::ErrorDataUpgradeFailed, L"Failed to upgrade application data",
+     L"Не удалось обновить данные приложения"},
+    {Str::ErrorStateWriteFailed, L"Failed to save the launch state",
+     L"Не удалось сохранить состояние запуска"},
+    {Str::ErrorLogUnwritable, L"Failed to open the server log for writing",
+     L"Не удалось открыть журнал сервера на запись"},
+    {Str::ErrorHealthTimeout, L"Server health check timed out",
+     L"Сервер не ответил на проверку состояния за отведённое время"},
+    {Str::ErrorServerExited, L"Server exited unexpectedly",
+     L"Сервер неожиданно завершился"},
+    {Str::ErrorServerNotRunning, L"Server is not running",
+     L"Сервер не запущен"},
+    {Str::ErrorOpenFailed, L"Failed to open the browser",
+     L"Не удалось открыть браузер"},
+    {Str::ErrorNoCredentials, L"First-run credentials are not available",
+     L"Данные первого входа не найдены"},
+    {Str::ErrorBusy, L"Agent is busy with another operation",
+     L"Агент занят другой операцией"},
+    {Str::ErrorConfigError, L"Configuration or environment error",
+     L"Ошибка конфигурации или окружения"},
+    {Str::ErrorSettingsCorrupt, L"Settings file is corrupt",
+     L"Файл настроек повреждён"},
+    {Str::ErrorSettingsUnsupported,
+     L"Settings file was created by a newer version",
+     L"Файл настроек создан более новой версией"},
+    {Str::ErrorInvalidPath, L"Invalid path", L"Недопустимый путь"},
+    {Str::ErrorTargetNotEmpty, L"Target folder is not empty",
+     L"Целевая папка не пуста"},
+    {Str::ErrorNotEnoughSpace, L"Not enough free space",
+     L"Недостаточно свободного места"},
+    {Str::ErrorMoveFailed, L"Failed to move the data",
+     L"Не удалось перенести данные"},
+    {Str::ErrorUnsupportedEntry,
+     L"The data folder contains a symlink or special file that cannot be moved",
+     L"В каталоге данных есть симлинк или особый файл, который нельзя перенести"},
+    {Str::ErrorCopyFailed, L"Failed to copy the files",
+     L"Не удалось скопировать файлы"},
+    {Str::ErrorVerifyFailed,
+     L"The new copy does not match the source (manifest/SHA-256 mismatch)",
+     L"Новая копия не совпала с источником (манифест/SHA-256)"},
+    {Str::ErrorSwitchFailed,
+     L"Failed to switch settings or start the server on the new path",
+     L"Не удалось переключить настройки или запустить сервер на новом пути"},
+    {Str::ErrorHealthFailed,
+     L"Server failed to start on the new data folder",
+     L"Сервер не запустился на новом каталоге данных"},
+    {Str::ErrorDeleteFailed, L"Failed to delete the old folders",
+     L"Не удалось удалить старые каталоги"},
+    {Str::ErrorBackupFailed, L"Failed to create a backup",
+     L"Не удалось создать резервную копию"},
+    {Str::ErrorRestoreFailed, L"Failed to restore from the backup",
+     L"Не удалось восстановить из копии"},
+    {Str::ErrorStopTimeout, L"Server did not stop within the timeout",
+     L"Сервер не остановился за отведённое время"},
+    {Str::ErrorRollbackFailed, L"Failed to restore the previous state",
+     L"Не удалось вернуть прежнее состояние"},
+    {Str::ErrorPortNotReleased,
+     L"Port was not released after the server stopped",
+     L"Порт не освободился после остановки сервера"},
+    {Str::ErrorNotImplemented, L"Command is not implemented yet",
+     L"Команда пока не реализована"},
+    {Str::ErrorInternalError, L"Agent internal error",
+     L"Внутренняя ошибка агента"},
+
+    {Str::ErrorAgentMissing, L"Desktop agent was not found",
+     L"Скрытый агент не найден"},
+    {Str::ErrorAgentLaunchFailed, L"Failed to start the desktop agent",
+     L"Не удалось запустить скрытого агента"},
+    {Str::ErrorAgentExited, L"Desktop agent exited unexpectedly",
+     L"Скрытый агент неожиданно завершился"},
+    {Str::ErrorAgentTimeout, L"Desktop agent is not responding",
+     L"Скрытый агент не отвечает"},
+    {Str::ErrorAgentProtocol, L"Agent sent an invalid message",
+     L"Агент прислал некорректное сообщение"},
+    {Str::ErrorAgentPipe, L"Failed to send a command to the agent",
+     L"Не удалось отправить команду агенту"},
+    {Str::ErrorUnknown, L"Unknown agent error",
+     L"Неизвестная ошибка агента"},
+
+    {Str::NotifyErrorTitle, L"Server error", L"Ошибка сервера"},
+    {Str::NotifyDegradedTitle, L"Server degraded",
+     L"Сервер работает с ограничениями"},
+    {Str::NotifyAgentTitle, L"Desktop agent", L"Скрытый агент"},
+    {Str::AgentMissingNode,
+     L"runtime\\node.exe was not found next to dcs-tray.exe",
+     L"Не найден runtime\\node.exe рядом с dcs-tray.exe"},
+    {Str::AgentMissingLauncher,
+     L"launcher.mjs was not found next to dcs-tray.exe",
+     L"Не найден launcher.mjs рядом с dcs-tray.exe"},
+    {Str::AgentMissingHint,
+     L"The tray must run from the kit folder that contains dcs-tray.exe, "
+     L"launcher.mjs and runtime\\node.exe.",
+     L"Трей должен запускаться из папки комплекта, где лежат dcs-tray.exe, "
+     L"launcher.mjs и runtime\\node.exe."},
+    {Str::AgentExitedHint, L"Click Start to retry.",
+     L"Нажмите «Запустить», чтобы повторить."},
+    {Str::DetailsInTrayLog, L"See tray.log for details.",
+     L"Подробности — в tray.log."},
+    {Str::LanSuccessAllow,
+     L"Access from the local network is allowed.\n\n"
+     L"The firewall rule \"Digital Character Sheets (LAN)\" was added for "
+     L"runtime\\node.exe (private profile).",
+     L"Доступ из локальной сети разрешён.\n\n"
+     L"Правило брандмауэра «Digital Character Sheets (LAN)» добавлено для "
+     L"runtime\\node.exe (профиль «частная сеть»)."},
+    {Str::LanSuccessRemove,
+     L"The firewall rule \"Digital Character Sheets (LAN)\" was removed.",
+     L"Правило брандмауэра «Digital Character Sheets (LAN)» удалено."},
+    {Str::LanCancelled,
+     L"Cancelled: elevation (UAC) was not confirmed. "
+     L"The firewall rule was not changed.",
+     L"Отменено: повышение прав (UAC) не подтверждено. "
+     L"Правило брандмауэра не изменено."},
+    {Str::LanFailed,
+     L"Failed to change the firewall rule. Check administrator rights and "
+     L"the Windows Firewall service.",
+     L"Не удалось изменить правило брандмауэра. Проверьте права "
+     L"администратора и службу брандмауэра Windows."},
+    {Str::LanNodeMissing,
+     L"runtime\\node.exe was not found next to dcs-tray.exe; "
+     L"the firewall rule was not changed.",
+     L"Не найден runtime\\node.exe рядом с dcs-tray.exe — правило "
+     L"брандмауэра не изменено."},
+    {Str::OpenDataFolderFailed, L"Failed to open the data folder.",
+     L"Не удалось открыть папку данных."},
+    {Str::OpenLogFailed, L"Failed to open the server log.",
+     L"Не удалось открыть журнал сервера."},
+
+    {Str::CliErrorPrefix, L"Error: ", L"Ошибка: "},
+    {Str::CliUnknownArgument, L"Unknown argument", L"Неизвестный аргумент"},
+    {Str::CliTryHelp, L"Run dcs-tray.exe --help for the list of modes.",
+     L"Запустите dcs-tray.exe --help для списка режимов."},
+    {Str::CliShutdownTimeout, L"The tray did not exit within the timeout.",
+     L"Трей не завершился за отведённое время."},
+    {Str::CliShutdownOldProcesses,
+     L"Processes from the application folder were found (old console "
+     L"version); they cannot be stopped gracefully.",
+     L"Найдены процессы из папки приложения (старая консольная версия); "
+     L"штатно остановить их нельзя."},
+    {Str::CliShutdownOldHint, L"Stop them manually and try again.",
+     L"Остановите их вручную и повторите."},
+    {Str::CliUacCancelled, L"Elevation (UAC) was cancelled.",
+     L"Повышение прав (UAC) отменено."},
+    {Str::CliElevationFailed, L"Failed to start the elevated process.",
+     L"Не удалось запустить процесс с повышением прав."},
+    {Str::CliShutdownAccessDenied, L"Failed to open the tray process.",
+     L"Не удалось открыть процесс трея."},
+    {Str::CliAppDirMissing, L"Missing value for --app-dir.",
+     L"Не указано значение --app-dir."},
+    {Str::CliAppDirInvalid, L"--app-dir must be an absolute path.",
+     L"--app-dir должен быть абсолютным путём."},
+    {Str::CliConflictingArguments, L"Conflicting arguments.",
+     L"Несовместимые аргументы."},
+    {Str::CliVersionSuffix, L"tray", L"трей"},
+
+    {Str::CliHelp,
+     L"Digital Character Sheets tray helper (protocol 1)\n"
+     L"\n"
+     L"Usage:\n"
+     L"  dcs-tray.exe [--background]\n"
+     L"      Start the tray and the hidden desktop agent, start the server and\n"
+     L"      open the browser after it is running. --background: no browser\n"
+     L"      (used by autostart).\n"
+     L"\n"
+     L"  dcs-tray.exe --shutdown [--app-dir PATH]\n"
+     L"      Ask the running tray to stop the server and exit gracefully, then\n"
+     L"      wait for its exit. Exit codes: 0 - stopped or not running;\n"
+     L"      2 - old console processes from the app folder were found and\n"
+     L"      cannot be stopped gracefully; 1 - timeout or error.\n"
+     L"\n"
+     L"  dcs-tray.exe --allow-lan [--app-dir PATH]\n"
+     L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"
+     L"      Add or remove the firewall rule \"Digital Character Sheets (LAN)\"\n"
+     L"      for <app-dir>\\runtime\\node.exe (private profile). Requests\n"
+     L"      elevation (UAC) when needed. Exit codes: 0 - done;\n"
+     L"      2 - UAC cancelled; 3 - runtime\\node.exe not found; 1 - error.\n"
+     L"\n"
+     L"  dcs-tray.exe --help\n"
+     L"  dcs-tray.exe --version\n"
+     L"\n"
+     L"--app-dir PATH overrides the application folder for --shutdown and the\n"
+     L"LAN modes (default: the folder of dcs-tray.exe). The tray itself runs\n"
+     L"from the kit folder with launcher.mjs and runtime\\node.exe next to it.\n"
+     L"The tray window class is DigitalCharsheets.Tray.Window; the single\n"
+     L"instance mutex is Local\\DigitalCharsheets.Tray.\n"
+     L"\n"
+     L"Logs: %LOCALAPPDATA%\\DigitalCharsheets\\tray.log (tray) and\n"
+     L"desktop-agent.log (agent stderr). Secrets are never written there.\n"
+     L"Exit code 64 means invalid arguments.\n",
+     L"Нативный помощник трея Digital Character Sheets (протокол 1)\n"
+     L"\n"
+     L"Режимы:\n"
+     L"  dcs-tray.exe [--background]\n"
+     L"      Запустить трей и скрытого агента, поднять сервер и открыть\n"
+     L"      браузер после состояния running. --background — без браузера\n"
+     L"      (автозапуск).\n"
+     L"\n"
+     L"  dcs-tray.exe --shutdown [--app-dir PATH]\n"
+     L"      Попросить работающий трей штатно остановить сервер и выйти,\n"
+     L"      дождаться выхода. Коды возврата: 0 — остановлено или не\n"
+     L"      запущено; 2 — найдены процессы из папки приложения (старая\n"
+     L"      консольная версия), штатно остановить нельзя; 1 — таймаут или\n"
+     L"      ошибка.\n"
+     L"\n"
+     L"  dcs-tray.exe --allow-lan [--app-dir PATH]\n"
+     L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"
+     L"      Добавить или удалить правило брандмауэра «Digital Character\n"
+     L"      Sheets (LAN)» для <app-dir>\\runtime\\node.exe (профиль\n"
+     L"      «частная сеть»). При необходимости запрашивает повышение прав\n"
+     L"      (UAC). Коды возврата: 0 — готово; 2 — UAC отменён;\n"
+     L"      3 — не найден runtime\\node.exe; 1 — ошибка.\n"
+     L"\n"
+     L"  dcs-tray.exe --help\n"
+     L"  dcs-tray.exe --version\n"
+     L"\n"
+     L"--app-dir PATH задаёт папку приложения для --shutdown и LAN-режимов\n"
+     L"(по умолчанию — папка dcs-tray.exe). Сам трей запускается из папки\n"
+     L"комплекта, где рядом лежат launcher.mjs и runtime\\node.exe.\n"
+     L"Класс окна трея — DigitalCharsheets.Tray.Window; mutex одного\n"
+     L"экземпляра — Local\\DigitalCharsheets.Tray.\n"
+     L"\n"
+     L"Журналы: %LOCALAPPDATA%\\DigitalCharsheets\\tray.log (трей) и\n"
+     L"desktop-agent.log (stderr агента). Секреты туда не пишутся.\n"
+     L"Код возврата 64 — неверные аргументы.\n"},
+};
+
+struct ErrorEntry {
+  const char* code;
+  Str text;
+};
+
+const ErrorEntry kErrorCodes[] = {
+    {"bad_json", Str::ErrorBadJson},
+    {"bad_request", Str::ErrorBadRequest},
+    {"protocol_unsupported", Str::ErrorProtocolUnsupported},
+    {"unknown_command", Str::ErrorUnknownCommand},
+    {"invalid_port", Str::ErrorInvalidPort},
+    {"port_busy", Str::ErrorPortBusy},
+    {"port_unavailable", Str::ErrorPortUnavailable},
+    {"data_dir_busy", Str::ErrorDataDirBusy},
+    {"data_dir_unwritable", Str::ErrorDataDirUnwritable},
+    {"start_failed", Str::ErrorStartFailed},
+    {"data_upgrade_failed", Str::ErrorDataUpgradeFailed},
+    {"state_write_failed", Str::ErrorStateWriteFailed},
+    {"log_unwritable", Str::ErrorLogUnwritable},
+    {"health_timeout", Str::ErrorHealthTimeout},
+    {"server_exited", Str::ErrorServerExited},
+    {"server_not_running", Str::ErrorServerNotRunning},
+    {"open_failed", Str::ErrorOpenFailed},
+    {"no_credentials", Str::ErrorNoCredentials},
+    {"busy", Str::ErrorBusy},
+    {"config_error", Str::ErrorConfigError},
+    {"settings_corrupt", Str::ErrorSettingsCorrupt},
+    {"settings_unsupported", Str::ErrorSettingsUnsupported},
+    {"invalid_path", Str::ErrorInvalidPath},
+    {"target_not_empty", Str::ErrorTargetNotEmpty},
+    {"not_enough_space", Str::ErrorNotEnoughSpace},
+    {"move_failed", Str::ErrorMoveFailed},
+    {"unsupported_entry", Str::ErrorUnsupportedEntry},
+    {"copy_failed", Str::ErrorCopyFailed},
+    {"verify_failed", Str::ErrorVerifyFailed},
+    {"switch_failed", Str::ErrorSwitchFailed},
+    {"health_failed", Str::ErrorHealthFailed},
+    {"delete_failed", Str::ErrorDeleteFailed},
+    {"backup_failed", Str::ErrorBackupFailed},
+    {"restore_failed", Str::ErrorRestoreFailed},
+    {"stop_timeout", Str::ErrorStopTimeout},
+    {"rollback_failed", Str::ErrorRollbackFailed},
+    {"port_not_released", Str::ErrorPortNotReleased},
+    {"not_implemented", Str::ErrorNotImplemented},
+    {"internal_error", Str::ErrorInternalError},
+
+    // Локальные коды трея: агент их не присылает, но UI показывает их так же.
+    {"agent_missing", Str::ErrorAgentMissing},
+    {"agent_launch_failed", Str::ErrorAgentLaunchFailed},
+    {"agent_exited", Str::ErrorAgentExited},
+    {"agent_timeout", Str::ErrorAgentTimeout},
+    {"agent_protocol", Str::ErrorAgentProtocol},
+    {"agent_pipe", Str::ErrorAgentPipe},
+};
+
+struct ReasonEntry {
+  const char* reason;
+  Str text;
+};
+
+const ReasonEntry kReasons[] = {
+    {"data_dir", Str::ReasonDataDir},
+    {"disk", Str::ReasonDisk},
+    {"data_dir_and_disk", Str::ReasonDataDirAndDisk},
+    {"health_unreachable", Str::ReasonHealthUnreachable},
+};
+
+}  // namespace
+
+const wchar_t* Get(Str id, Lang lang) {
+  for (const Entry& entry : kEntries) {
+    if (entry.id == id) return lang == Lang::Ru ? entry.ru : entry.en;
+  }
+  return L"";
+}
+
+Lang DetectLang(unsigned langId) {
+  // PRIMARYLANGID(LANG_RUSSIAN) == 0x19; остальные языки, включая
+  // украинский/белорусский, получают английский fallback по контракту.
+  return (langId & 0x3FFu) == 0x19u ? Lang::Ru : Lang::En;
+}
+
+const wchar_t* ErrorCodeText(const std::string& code, Lang lang) {
+  for (const ErrorEntry& entry : kErrorCodes) {
+    if (code == entry.code) return Get(entry.text, lang);
+  }
+  return nullptr;
+}
+
+const wchar_t* DegradedReasonText(const std::string& reason, Lang lang) {
+  for (const ReasonEntry& entry : kReasons) {
+    if (reason == entry.reason) return Get(entry.text, lang);
+  }
+  return nullptr;
+}
+
+size_t TableSize() {
+  return sizeof(kEntries) / sizeof(kEntries[0]);
+}
+
+}  // namespace strings
+}  // namespace dcs

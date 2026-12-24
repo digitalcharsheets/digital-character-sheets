@@ -66,6 +66,7 @@ export const REQUIRED_KIT_FILES = [
   'start.cmd',
   'start.command',
   'start.sh',
+  'dcs-tray.exe',
   'NOTICE',
   'runtime/node.exe',
 ];

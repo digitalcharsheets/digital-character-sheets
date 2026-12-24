@@ -53,6 +53,8 @@ describe.skipIf(!hasTar || !hasPython3)(
       const win = makeZipRuntime();
       seedCache(cacheDir, [linux, mac, win]);
       const manifest = manifestFor([win, mac, linux]);
+      const trayExe = path.join(tempDir('dcs-tray-'), 'dcs-tray.exe');
+      fs.writeFileSync(trayExe, 'MZfake-tray');
       const oracle = (async () => {
         throw new Error('сеть не должна вызываться');
       }) as unknown as typeof fetch;
@@ -66,6 +68,7 @@ describe.skipIf(!hasTar || !hasPython3)(
         cacheDir,
         manifest,
         fetchImpl: oracle,
+        trayExe,
       });
 
       expect(report.targets).toEqual(['win-x64', 'mac-arm64', 'linux-x64']);
@@ -117,6 +120,13 @@ describe.skipIf(!hasTar || !hasPython3)(
       expect(winByName.get(`${winRoot}runtime/LICENSE`)?.text).toBe(
         'fake Node.js license for win-x64',
       );
+      // dcs-tray.exe — только в win-x64 и с режимом 0755 в zip.
+      expect(winByName.get(`${winRoot}dcs-tray.exe`)?.mode).toBe(0o755);
+      expect(winByName.get(`${winRoot}dcs-tray.exe`)?.text).toBe('MZfake-tray');
+      expect(
+        report.kits.find((kit: { target: string }) => kit.target === 'win-x64')
+          ?.tray,
+      ).toMatchObject({ file: 'dcs-tray.exe', bytes: 11 });
 
       // ── mac-arm64: runtime/node (0755), start.command (0755), свой Node.js ──
       const macZip = inspectZip(path.join(distDir, `${FOLDER}-mac-arm64.zip`));
@@ -125,6 +135,12 @@ describe.skipIf(!hasTar || !hasPython3)(
         expect(entry.name.startsWith(macRoot), entry.name).toBe(true);
       }
       const macByName = new Map(macZip.map((entry) => [entry.name, entry]));
+      expect(macZip.some((entry) => entry.name.endsWith('/dcs-tray.exe'))).toBe(
+        false,
+      );
+      expect(macZip.some((entry) => entry.name.endsWith('/dcs-tray.exe'))).toBe(
+        false,
+      );
       expect(macByName.get(`${macRoot}runtime/node`)?.mode).toBe(0o755);
       expect(macByName.get(`${macRoot}start.command`)?.mode).toBe(0o755);
       expect(macByName.get(`${macRoot}start.sh`)?.mode).toBe(0o755);
@@ -147,6 +163,8 @@ describe.skipIf(!hasTar || !hasPython3)(
         expect(name.startsWith(`${FOLDER}-linux-x64/`), name).toBe(true);
       }
       const linuxDir = path.join(distDir, `${FOLDER}-linux-x64`);
+      expect(fs.existsSync(path.join(linuxDir, 'dcs-tray.exe'))).toBe(false);
+      expect(fs.existsSync(path.join(linuxDir, 'dcs-tray.exe'))).toBe(false);
       expect(modeOf(path.join(linuxDir, 'runtime/node'))).toBe(0o755);
       expect(modeOf(path.join(linuxDir, 'start.sh'))).toBe(0o755);
       expect(modeOf(path.join(linuxDir, 'start.command'))).toBe(0o755);
@@ -164,6 +182,32 @@ describe.skipIf(!hasTar || !hasPython3)(
 
       // Stage не изменился после сборки трёх комплектов.
       expect(snapshotTree(stage)).toEqual(before);
+    });
+
+    it('win-x64 без trayExe — понятная ошибка до создания комплекта', async () => {
+      const stage = makeStage();
+      const distDir = path.join(tempDir('dcs-kit-dist-'), 'dist');
+      const cacheDir = tempDir('dcs-kit-cache-');
+      const win = makeZipRuntime();
+      seedCache(cacheDir, [win]);
+      await expect(
+        buildKits({
+          root: tempDir('dcs-kit-root-'),
+          stageDir: stage,
+          distDir,
+          folder: FOLDER,
+          version: VERSION,
+          targets: ['win-x64'],
+          cacheDir,
+          manifest: manifestFor([win]),
+          fetchImpl: (async () => {
+            throw new Error('сеть не должна вызываться');
+          }) as unknown as typeof fetch,
+        }),
+      ).rejects.toThrow(/dcs-tray\.exe/);
+      expect(fs.existsSync(path.join(distDir, `${FOLDER}-win-x64`))).toBe(
+        false,
+      );
     });
   },
 );

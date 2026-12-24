@@ -54,11 +54,12 @@ jobs:
 
       # L2 Windows: per-user NSIS setup.exe собирается из комплекта win-x64 тем
       # же release.mjs до SHA256SUMS, поэтому setup.exe входит в контрольную
-      # сумму. makensis ставится из пакета nsis (7z для сборки больше не нужен).
+      # сумму. makensis ставится из пакета nsis; MinGW-w64 — для нативного
+      # dcs-tray.exe (C++17/Win32, статический runtime; 7z не нужен).
       - name: Build portable kits and Windows installer
         run: |
           sudo apt-get update
-          sudo apt-get install -y nsis
+          sudo apt-get install -y nsis g++-mingw-w64-x86-64
           npm run release -- --kits --installer
 
       - name: Verify SHA256SUMS
@@ -174,6 +175,21 @@ jobs:
           # Native stderr не должен становиться terminating error: решение по коду.
           $ErrorActionPreference = 'Continue'
           & $node 'scripts\kit-smoke.mjs' --app-dir $app --node $node 2>&1 | Tee-Object -FilePath 'smoke-logs\kit-smoke-win-x64.log'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke win-x64 tray (background, second instance, --shutdown)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kit = Get-ChildItem -Path portable-kits -Recurse -File -Filter 'dcs-*-win-x64.zip' | Select-Object -First 1
+          if (-not $kit) { throw 'в артефакте portable-kits нет win-x64 комплекта' }
+          $app = Join-Path (Get-Location) (Join-Path 'extracted' $kit.BaseName)
+          $node = Join-Path $app 'runtime\node.exe'
+          if (-not (Test-Path $node)) { throw "runtime\node.exe в комплекте не найден: $node" }
+          $ErrorActionPreference = 'Continue'
+          & $node 'scripts\tray-smoke.mjs' --app-dir $app --keep 2>&1 | Tee-Object -FilePath 'smoke-logs\tray-smoke-win-x64.log'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload smoke logs
@@ -335,7 +351,7 @@ jobs:
           if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA не задан' }
           $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
           $app = Join-Path $installRoot 'app'
-          $required = @('server.js', 'start.js', 'launcher.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd', 'uninstall.exe')
+          $required = @('server.js', 'start.js', 'launcher.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd', 'uninstall.exe', 'dcs-tray.exe')
           $missing = @()
           foreach ($relative in $required) {
             $path = Join-Path $app $relative

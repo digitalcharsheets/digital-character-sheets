@@ -25,8 +25,9 @@ const l2Readme = read('scripts/l2/README.md');
 describe('portable.yml: L2 Windows installer собирается в build', () => {
   const build = jobBlock(portable, 'build');
 
-  it('ставит nsis и запускает release --kits --installer до SHA256SUMS', () => {
+  it('ставит nsis и MinGW-w64 и запускает release --kits --installer до SHA256SUMS', () => {
     expect(build).toContain('apt-get install -y nsis');
+    expect(build).toContain('g++-mingw-w64-x86-64');
     expect(build).toContain('npm run release -- --kits --installer');
     expect(build.indexOf('apt-get install -y nsis')).toBeLessThan(
       build.indexOf('npm run release -- --kits --installer'),
@@ -59,8 +60,9 @@ describe('release.yml: L2 installer только в stable 0.57.0+', () => {
     expect(releaseJob).not.toContain('p7zip-full');
   });
 
-  it('ставит nsis только при --installer и передаёт необязательный DCS_SIGN_CMD', () => {
+  it('ставит nsis и MinGW-w64 при --installer и передаёт необязательный DCS_SIGN_CMD', () => {
     expect(releaseJob).toContain('sudo apt-get install -y nsis');
+    expect(releaseJob).toContain('g++-mingw-w64-x86-64');
     expect(releaseJob).toContain('DCS_SIGN_CMD: ${{ secrets.DCS_SIGN_CMD }}');
     expect(releaseJob.indexOf('DCS_SIGN_CMD')).toBeLessThan(
       releaseJob.indexOf('node scripts/release.mjs --kits $installer_flag'),
@@ -119,6 +121,7 @@ describe('portable.yml: job smoke-installer проверяет установщ�
       'package.json',
       'lan-access.cmd',
       'uninstall.exe',
+      'dcs-tray.exe',
     ]) {
       expect(job, file).toContain(file);
     }

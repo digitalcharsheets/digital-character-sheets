@@ -37,7 +37,8 @@ With `--kits` (`npm run release -- --kits` or `node scripts/release.mjs
 --kits`) the same build additionally packs the L1 bundled kits for machines
 without Node.js:
 
-- `dcs-<version>-win-x64.zip` — Windows x64, `runtime/node.exe`;
+- `dcs-<version>-win-x64.zip` — Windows x64, `runtime/node.exe` and (from
+  0.60.0) the native tray helper `dcs-tray.exe`;
 - `dcs-<version>-mac-arm64.zip` — macOS on Apple silicon, `runtime/node`;
 - `dcs-<version>-linux-x64.tar.gz` — Linux x64 (glibc), `runtime/node`.
 
@@ -53,6 +54,17 @@ not built by this release. The runtime is downloaded from nodejs.org into
 `.cache/runtime` (or `RUNTIME_CACHE`) and checked against the pinned SHA-256;
 packaging a kit needs `python3` (or `zip`) and `tar` on the build host, not
 on the user's machine.
+
+From 0.60.0 `--kits` also builds the native Windows tray helper
+`dcs-tray.exe` (C++17/Win32, statically linked MinGW-w64 runtime) and copies
+it only into the `win-x64` kit: the helper starts the hidden Node agent
+(`launcher.mjs --desktop-agent`) without a console and owns the tray icon,
+menu and graceful shutdown. The sources, protocol and build notes are under
+`scripts/wintray/` (from the repository). The build host needs MinGW-w64
+(`g++-mingw-w64-x86-64`, which provides `x86_64-w64-mingw32-g++` and
+`windres`) next to NSIS; a missing compiler is a build error, not a silent
+skip. The L0 archives, the macOS kit and the Linux kit never carry
+`dcs-tray.exe`.
 
 `--installer` (Windows L2, 0.57.0+; requires `--kits`) additionally builds
 `dcs-<version>-win-x64-setup.exe` from the win-x64 kit: a per-user NSIS

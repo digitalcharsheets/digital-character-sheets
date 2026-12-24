@@ -836,6 +836,7 @@ function packTarGz({ distDir, root, archivePath }) {
  *   cacheDir?: string,
  *   manifest?: ReturnType<typeof validateRuntimeManifest>,
  *   fetchImpl?: typeof fetch,
+ *   trayExe?: string путь к собранному dcs-tray.exe (обязателен для win-x64),
  *   log?: (message: string) => void,
  * }} options
  */
@@ -850,6 +851,7 @@ export async function buildKits(options) {
     cacheDir,
     manifest: providedManifest,
     fetchImpl,
+    trayExe,
     log = () => {},
   } = options ?? {};
   if (typeof folder !== 'string' || folder.trim() === '') {
@@ -877,6 +879,23 @@ export async function buildKits(options) {
   }
   const uniqueTargets = [...new Set(targets)];
   for (const target of uniqueTargets) resolveTargetSpec(manifest, target);
+
+  // dcs-tray.exe — Windows-only helper; в win-x64 kit он обязателен, в
+  // mac/linux комплекты не попадает. Собирается до buildKits (release.mjs).
+  let resolvedTrayExe = null;
+  if (uniqueTargets.includes('win-x64')) {
+    if (typeof trayExe !== 'string' || trayExe.trim() === '') {
+      throw new RuntimeError(
+        'win-x64 kit: не передан trayExe (соберите dcs-tray.exe: node scripts/wintray/build-wintray.mjs)',
+      );
+    }
+    resolvedTrayExe = resolve(trayExe);
+    if (!existsSync(resolvedTrayExe) || !statSync(resolvedTrayExe).isFile()) {
+      throw new RuntimeError(
+        `win-x64 kit: нет собранного dcs-tray.exe (${resolvedTrayExe})`,
+      );
+    }
+  }
   mkdirSync(resolvedDistDir, { recursive: true });
 
   const kits = [];
@@ -923,6 +942,12 @@ export async function buildKits(options) {
         renderRuntimeReadme({ manifest, spec, folder }),
       );
 
+      if (target === 'win-x64') {
+        const trayTarget = join(kitDir, 'dcs-tray.exe');
+        cpSync(resolvedTrayExe, trayTarget);
+        chmodSync(trayTarget, 0o755);
+      }
+
       // start.cmd в репозитории и L0-архиве — LF; cmd.exe разбирает LF
       // многострочные файлы со сдвигом, поэтому только в комплекте — CRLF.
       const cmdSource = readFileSync(
@@ -966,6 +991,16 @@ export async function buildKits(options) {
         target,
         root: kitRoot,
         dir: kitDir,
+        tray:
+          target === 'win-x64'
+            ? {
+                file: 'dcs-tray.exe',
+                bytes: statSync(join(kitDir, 'dcs-tray.exe')).size,
+                sha256: createHash('sha256')
+                  .update(readFileSync(join(kitDir, 'dcs-tray.exe')))
+                  .digest('hex'),
+              }
+            : null,
         runtime: {
           version: manifest.version,
           archive: spec.archive,

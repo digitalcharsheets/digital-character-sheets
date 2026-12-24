@@ -165,6 +165,39 @@ if (withKits) {
   }
 }
 
+/*
+  L1/L2: нативный трей собирается до `next build` и до очистки dist. Без
+  MinGW-w64 это явная ошибка сборки (не тихий пропуск): win-x64 kit без
+  dcs-tray.exe неполон. L0-архив трей не требует.
+*/
+let trayExePath = null;
+if (withKits) {
+  const trayScript = join(root, 'scripts', 'wintray', 'build-wintray.mjs');
+  if (!existsSync(trayScript)) {
+    fail(
+      'L1/L2: нет scripts/wintray/build-wintray.mjs (нужен для dcs-tray.exe)',
+    );
+  }
+  console.log('release: сборка dcs-tray.exe (MinGW-w64)');
+  const trayBuild = spawnSync(process.execPath, [trayScript], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  if (trayBuild.error) {
+    fail(`dcs-tray.exe: сборщик не запущен: ${trayBuild.error.message}`);
+  }
+  if (trayBuild.status !== 0) {
+    fail(
+      `dcs-tray.exe не собран (код ${trayBuild.status}): установите MinGW-w64 ` +
+        '(g++-mingw-w64-x86-64, windres) или проверьте scripts/wintray/README.md',
+    );
+  }
+  trayExePath = join(root, 'scripts', 'wintray', 'build', 'dcs-tray.exe');
+  if (!existsSync(trayExePath)) {
+    fail(`dcs-tray.exe не найден после сборки: ${trayExePath}`);
+  }
+}
+
 let archiveDocs;
 try {
   archiveDocs = renderArchiveDocs({
@@ -567,6 +600,7 @@ if (withKits) {
       cacheDir:
         runtimeCacheArg ?? (process.env.RUNTIME_CACHE?.trim() || undefined),
       manifest: runtimeManifest,
+      trayExe: trayExePath,
       log: (message) => console.log(`release: ${message}`),
     });
   } catch (error) {

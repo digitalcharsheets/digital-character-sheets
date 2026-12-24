@@ -96,7 +96,8 @@ jobs:
           printf '%s' "$DCS_RELEASE_SIGNING_KEY" | tr -d '\r' > "$key"
           chmod 600 "$key"
           # L2 Windows (per-user NSIS setup.exe) входит в stable 0.57.0+; для
-          # 0.56.x его нет. makensis ставится из пакета nsis; 7z не нужен.
+          # 0.56.x его нет. makensis ставится из пакета nsis; MinGW-w64 нужен
+          # для dcs-tray.exe в комплекте win-x64 (сборка из Linux); 7z не нужен.
           version="${TAG#v}"
           installer_flag=""
           case "$version" in
@@ -104,7 +105,7 @@ jobs:
           esac
           if [ -n "$installer_flag" ]; then
             sudo apt-get update
-            sudo apt-get install -y nsis
+            sudo apt-get install -y nsis g++-mingw-w64-x86-64
           fi
           DCS_RELEASE_SIGNING_KEY="$key" \
           DCS_RELEASE_SIGNER="$signer" \

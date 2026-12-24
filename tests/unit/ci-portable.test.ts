@@ -90,8 +90,9 @@ describe('portable.yml: job build собирает комплекты на Linux
     expect(build).toContain('if-no-files-found: error');
   });
 
-  it('собирает Windows installer тем же release --kits --installer (nsis)', () => {
+  it('собирает Windows installer и трей тем же release --kits --installer (nsis, MinGW)', () => {
     expect(build).toContain('apt-get install -y nsis');
+    expect(build).toContain('g++-mingw-w64-x86-64');
     expect(build).toContain('npm run release -- --kits --installer');
     expect(build).toContain('dist/dcs-*-win-x64-setup.exe');
   });
@@ -133,7 +134,7 @@ describe('portable.yml: job smoke гоняет каждый комплект н�
     expect(smoke).toContain('win-x64.zip');
   });
 
-  it('запускает kit-smoke из checkout через runtime комплекта', () => {
+  it('запускает kit-smoke и tray-smoke из checkout через runtime комплекта', () => {
     expect(smoke).toContain('actions/checkout@');
     expect(smoke).toContain('scripts/kit-smoke.mjs');
     expect(smoke).toContain('scripts\\kit-smoke.mjs');
@@ -141,6 +142,8 @@ describe('portable.yml: job smoke гоняет каждый комплект н�
     expect(smoke).toContain('--node');
     expect(smoke).toContain('runtime/node');
     expect(smoke).toContain('runtime\\node.exe');
+    expect(smoke).toContain('scripts\\tray-smoke.mjs');
+    expect(smoke).toContain('tray-smoke-win-x64.log');
   });
 
   it('не зовёт npm/verify: только node из комплекта', () => {

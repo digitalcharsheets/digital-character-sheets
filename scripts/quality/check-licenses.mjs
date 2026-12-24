@@ -243,6 +243,18 @@ function attributionNotes() {
     '  тексты лежат рядом со шрифтами (`src/app/fonts/OFL-*.txt`,',
     '  `src/games/*/assets/OFL.txt`), в архиве — `licenses/fonts/`.',
   );
+  lines.push(
+    '- **MinGW-w64 runtime (GCC 12, win32 threads)** — в Windows-поставку',
+    '  (`dcs-tray.exe`, `win-x64` kit и `setup.exe`) статически линкуются',
+    '  `libgcc` и `libstdc++` из MinGW-w64; `winpthreads` не используется.',
+    '  Это не npm-пакет: байты runtime попадают в PE, поэтому раздел добавлен',
+    '  сюда отдельно от таблицы пакетов. `libgcc`/`libstdc++` распространяются',
+    '  по GPL-3.0-or-later с GCC Runtime Library Exception (компиляция и',
+    '  линковка бинарника не делают его производным произведением GPL);',
+    '  заголовки и импортные библиотеки MinGW-w64 — по их permissive-лицензии',
+    '  (ZPL/MIT-подобные). Исходники runtime: https://gcc.gnu.org/ и',
+    '  https://www.mingw-w64.org/; `LICENSE`/`NOTICE` проекта не меняются.',
+  );
 
   return lines;
 }
