@@ -26,14 +26,48 @@ import {
   sheetPath,
   signInViaUI,
   startEditing,
+  waitForScrollSettled,
 } from './helpers';
-import { readSandboxAdminState } from './state';
+import { readAdminState, readSandboxAdminState } from './state';
+
+const isMobile = () => test.info().project.name === 'mobile';
 
 /** Размер ячейки в CSS-пикселях: сетка столов обязана быть одинаковой. */
 async function boxSize(locator: Locator) {
   const box = await locator.boundingBox();
   if (!box) throw new Error('У элемента нет размеров');
   return { width: Math.round(box.width), height: Math.round(box.height) };
+}
+
+/**
+ * Сколько колонок в первом ряду сетки «Мои столы». Считаем по геометрии
+ * ячеек, а не по `grid-template-columns`: на телефоне колонка одна и явного
+ * шаблона в CSS нет.
+ */
+async function tableColumns(page: Page) {
+  return page.getByTestId('create-table-tile').evaluate((tile) => {
+    const grid = tile.parentElement;
+    if (!grid) return 0;
+    const tops = [...grid.children].map((child) =>
+      Math.round(child.getBoundingClientRect().top),
+    );
+    const firstTop = Math.min(...tops);
+    return tops.filter((top) => Math.abs(top - firstTop) < 2).length;
+  });
+}
+
+/** Плитка действия на телефоне компактная, как создание персонажа. */
+async function expectCompactTile(locator: Locator, label: string) {
+  const { height } = await boxSize(locator);
+  expect(height, `${label}: высота компактной плитки`).toBeLessThanOrEqual(120);
+  expect(height, `${label}: плитка не схлопнулась`).toBeGreaterThanOrEqual(64);
+}
+
+/** Карточка стола на телефоне сохраняет натуральную высоту (~234 px). */
+async function expectTableCardHeight(locator: Locator, label: string) {
+  const { height } = await boxSize(locator);
+  expect(height, `${label}: карточка стола`).toBeGreaterThanOrEqual(220);
+  expect(height, `${label}: карточка стола`).toBeLessThanOrEqual(250);
 }
 
 /**
@@ -380,14 +414,46 @@ test.describe('общие страницы', () => {
         'Create character',
       );
 
-      // Карточка и плитки — одна ячейка: одинаковые ширина и высота.
-      const allCardSize = await boxSize(page.getByTestId('party-card').first());
-      expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
-        allCardSize,
-      );
-      expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
-        allCardSize,
-      );
+      // На телефоне «Мои столы» — одна колонка: карточка стола остаётся
+      // высокой, а плитки действий компактные, как у персонажей. С `md`
+      // карточка и плитки снова занимают одну ячейку 234 px.
+      if (isMobile()) {
+        expect(await tableColumns(page), 'телефон: одна колонка').toBe(1);
+        await expectTableCardHeight(
+          page.getByTestId('party-card').first(),
+          'вкладка «Все»',
+        );
+        await expectCompactTile(
+          page.getByTestId('create-table-tile'),
+          'создание стола',
+        );
+        await expectCompactTile(
+          page.getByTestId('join-table-tile'),
+          'вход по коду',
+        );
+        await expect(
+          page.getByText('Invite players and open the table on a TV'),
+        ).toBeHidden();
+        await expect(
+          page.getByText('Enter the invite code from your GM'),
+        ).toBeHidden();
+      } else {
+        const allCardSize = await boxSize(
+          page.getByTestId('party-card').first(),
+        );
+        expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
+          allCardSize,
+        );
+        expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
+          allCardSize,
+        );
+        await expect(
+          page.getByText('Invite players and open the table on a TV'),
+        ).toBeVisible();
+        await expect(
+          page.getByText('Enter the invite code from your GM'),
+        ).toBeVisible();
+      }
 
       // Плитка присоединения открывает диалог ввода кода.
       await page.getByTestId('join-table-tile').click();
@@ -400,9 +466,20 @@ test.describe('общие страницы', () => {
       await expect(page.getByTestId('party-card')).toHaveCount(1);
       await expect(page.getByTestId('create-table-tile')).toBeVisible();
       await expect(page.getByTestId('join-table-tile')).toHaveCount(0);
-      expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
-        await boxSize(page.getByTestId('party-card').first()),
-      );
+      if (isMobile()) {
+        await expectTableCardHeight(
+          page.getByTestId('party-card').first(),
+          'вкладка «Веду»',
+        );
+        await expectCompactTile(
+          page.getByTestId('create-table-tile'),
+          'создание стола во вкладке «Веду»',
+        );
+      } else {
+        expect(await boxSize(page.getByTestId('create-table-tile'))).toEqual(
+          await boxSize(page.getByTestId('party-card').first()),
+        );
+      }
 
       // «Играю» — два последних чужих стола и только присоединение.
       await page.getByTestId('tables-filter-player').click();
@@ -410,9 +487,20 @@ test.describe('общие страницы', () => {
       await expect(page.getByText('The Sunken Cathedral')).toBeVisible();
       await expect(page.getByTestId('create-table-tile')).toHaveCount(0);
       await expect(page.getByTestId('join-table-tile')).toBeVisible();
-      expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
-        await boxSize(page.getByTestId('party-card').first()),
-      );
+      if (isMobile()) {
+        await expectTableCardHeight(
+          page.getByTestId('party-card').first(),
+          'вкладка «Играю»',
+        );
+        await expectCompactTile(
+          page.getByTestId('join-table-tile'),
+          'вход по коду во вкладке «Играю»',
+        );
+      } else {
+        expect(await boxSize(page.getByTestId('join-table-tile'))).toEqual(
+          await boxSize(page.getByTestId('party-card').first()),
+        );
+      }
 
       await page.getByTestId('tables-filter-all').click();
       await expect(page.getByTestId('party-card')).toHaveCount(1);
@@ -466,6 +554,36 @@ test.describe('общие страницы', () => {
       await expect(page.getByTestId('create-character-tile')).toContainText(
         'Создать персонажа',
       );
+
+      // Русские подписи длиннее, поэтому компактность плиток и скрытие
+      // описания проверяем и здесь: перенос подписи не должен вернуть 234 px.
+      if (isMobile()) {
+        await expectTableCardHeight(
+          page.getByTestId('party-card').first(),
+          'RU: вкладка «Все»',
+        );
+        await expectCompactTile(
+          page.getByTestId('create-table-tile'),
+          'RU: создание стола',
+        );
+        await expectCompactTile(
+          page.getByTestId('join-table-tile'),
+          'RU: вход по коду',
+        );
+        await expect(
+          page.getByText('Пригласить игроков и открыть экран на ТВ'),
+        ).toBeHidden();
+        await expect(
+          page.getByText('Введите код приглашения от мастера'),
+        ).toBeHidden();
+      } else {
+        await expect(
+          page.getByText('Пригласить игроков и открыть экран на ТВ'),
+        ).toBeVisible();
+        await expect(
+          page.getByText('Введите код приглашения от мастера'),
+        ).toBeVisible();
+      }
 
       await expectNoRawI18nKeys(page, 'dashboard (ru)');
       await screenshotPage(page, 'dashboard-ru.png');
@@ -557,6 +675,18 @@ test.describe('общие страницы', () => {
       const allCreate = await boxSize(page.getByTestId('create-table-tile'));
       const allJoin = await boxSize(page.getByTestId('join-table-tile'));
       expect(allJoin).toEqual(allCreate);
+      if (isMobile()) {
+        // На телефоне пустая вкладка не раздувает плитки до 234 px: они
+        // остаются компактными и одинаковыми во всех трёх вкладках.
+        await expectCompactTile(
+          page.getByTestId('create-table-tile'),
+          'пустая вкладка «Все»',
+        );
+        await expectCompactTile(
+          page.getByTestId('join-table-tile'),
+          'пустая вкладка «Все»',
+        );
+      }
 
       await page.getByTestId('tables-filter-gm').click();
       await expect(page.getByTestId('create-table-tile')).toBeVisible();
@@ -1403,6 +1533,90 @@ test.describe('демо и настройки профиля', () => {
 });
 
 /**
+ * ─── LANDMARK: ACCESS_PANEL_IN_FLOW ─────────────────────────────────────────
+ * Панель подтверждения личности идёт в потоке страницы и на `/settings`, и в
+ * админке. Закреплённая панель при прокрутке оставалась поверх формы и
+ * накрывала поля и QR-код, поэтому проверяем, что после ухода вниз она
+ * уезжает за верх `main`, а не держится в кадре.
+ */
+test.describe('панель подтверждения личности', () => {
+  test(
+    'settings — панель доступа уезжает при прокрутке',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'canonical' });
+      await openApp(page, '/settings?tab=security');
+
+      const panel = page.getByTestId('access-panel');
+      await expect(panel).toBeVisible();
+      await expect(panel).toBeInViewport();
+
+      const scroller = page.locator('main');
+      // Карточка 2FA ниже формы безопасности: прокрутка к ней гарантированно
+      // больше высоты панели, поэтому закреплённый блок остался бы в кадре.
+      await page.getByTestId('second-factor-card').evaluate((card) => {
+        card.scrollIntoView({ block: 'start' });
+      });
+      await waitForScrollSettled(page);
+
+      expect(
+        await scroller.evaluate((element) => element.scrollTop),
+        'страница прокрутилась',
+      ).toBeGreaterThan(0);
+      await expect(panel).not.toBeInViewport();
+      // Геометрия, а не только пересечение с вьюпортом: низ панели выше
+      // верхней границы скролл-контейнера, поля под ней не перекрыты.
+      const panelBox = await panel.boundingBox();
+      const mainBox = await scroller.boundingBox();
+      expect(panelBox).not.toBeNull();
+      expect(mainBox).not.toBeNull();
+      expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(mainBox!.y);
+      expect(
+        await panel.evaluate((element) => getComputedStyle(element).position),
+        'панель не закреплена',
+      ).not.toBe('sticky');
+    },
+  );
+
+  test(
+    'admin — панель доступа остаётся в потоке',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      test.skip(!readAdminState(), 'нет админского аккаунта: нужен data-dir');
+      await prepare(context, { account: 'admin' });
+      // «Управление» длиннее списка пользователей: страница прокручивается и
+      // на десктопе, поэтому панель проверяется в обоих проектах.
+      await openApp(page, '/admin/manage');
+
+      const panel = page.getByTestId('access-panel');
+      await expect(panel).toBeVisible();
+      expect(
+        await panel.evaluate((element) => getComputedStyle(element).position),
+        'в админке панель не закреплена',
+      ).not.toBe('sticky');
+
+      // Обе секции подгружаются отдельно; дожидаемся их, иначе высота
+      // страницы вырастет уже после прокрутки.
+      await expect(page.getByTestId('admin-site-settings')).toBeVisible();
+      await expect(
+        page.getByText('Games & editions', { exact: true }),
+      ).toBeVisible();
+
+      const scroller = page.locator('main');
+      await scroller.evaluate((element) => {
+        element.scrollTo({ top: element.scrollHeight });
+      });
+      await waitForScrollSettled(page);
+      expect(
+        await scroller.evaluate((element) => element.scrollTop),
+        'страница управления прокрутилась',
+      ).toBeGreaterThan(0);
+      await expect(panel).not.toBeInViewport();
+    },
+  );
+});
+
+/**
  * Sandbox — единственная боевая игра без собственного visual-набора: её лист
  * виден только сотрудникам, поэтому шрифт проверяем под админом. Персонажа
  * создаём через API, чтобы не заводить фикстуру ради одного теста.
@@ -1482,15 +1696,14 @@ test('settings — QR двухфакторной аутентификации (e
   await frame.scrollIntoViewIfNeeded();
   await expectNoRawI18nKeys(page, 'QR TOTP (en)');
   // Панель доступа показывает живой отсчёт «осталось MM:SS»; проверяем, что
-  // он действительно тикает, а в снимке маскируем, чтобы эталон был
-  // детерминированным.
+  // он действительно тикает. Панель идёт в потоке, поэтому при прокрутке к
+  // QR она уезжает за кадр и в снимок не попадает — маскировать её не нужно.
   const accessPanel = page.getByTestId('access-panel');
+  await expect(accessPanel).not.toBeInViewport();
   await expect(accessPanel).toContainText(/left \d+:\d{2}/);
   await expect(accessPanel).toContainText(/until /i);
   const firstTick = await accessPanel.innerText();
   await page.waitForTimeout(1100);
   expect(await accessPanel.innerText()).not.toBe(firstTick);
-  await screenshotPage(page, 'settings-totp-qr-en.png', {
-    mask: [accessPanel],
-  });
+  await screenshotPage(page, 'settings-totp-qr-en.png');
 });

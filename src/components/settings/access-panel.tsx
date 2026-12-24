@@ -20,20 +20,19 @@ interface ReauthStateResponse {
 
 /**
  * ─── LANDMARK: ACCESS PANEL (/settings) ─────────────────────────────────────
- * Закреплённая панель под вкладками: locked → «Подтвердить личность»,
- * unlocked → обратный отсчёт MM:SS и «Заблокировать», expired → снова locked.
- * Точное время окончания остаётся в title бейджа, чтобы не дублировать его
- * в тексте. Состояние
- * читается только с сервера (`GET /api/auth/re-auth`), cookie не читается JS;
- * на focus и visibilitychange панель перепроверяется, чтобы вкладка не врала
- * после окна в другой вкладке.
+ * Панель под вкладками: locked → «Подтвердить личность», unlocked → обратный
+ * отсчёт MM:SS и «Заблокировать», expired → снова locked. Идёт в потоке
+ * страницы, как в админке: закреплённая панель при прокрутке накрывала поля
+ * и QR-код формы. Точное время окончания остаётся в title бейджа, чтобы не
+ * дублировать его в тексте. Состояние читается только с сервера
+ * (`GET /api/auth/re-auth`), cookie не читается JS; на focus и
+ * visibilitychange панель перепроверяется, чтобы вкладка не врала после окна
+ * в другой вкладке.
  */
 export function AccessPanel({
   scope = 'settings',
-  sticky = true,
 }: {
   scope?: 'settings' | 'admin';
-  sticky?: boolean;
 } = {}) {
   const { t, language } = useTranslation();
   const { requestSudo } = useSudo();
@@ -169,8 +168,7 @@ export function AccessPanel({
     <section
       data-testid="access-panel"
       className={cn(
-        'z-20 mb-6 rounded-lg border p-3 shadow-sm',
-        sticky && 'sticky top-0',
+        'mb-6 rounded-lg border p-3 shadow-sm',
         unlocked
           ? 'border-success/40 bg-success-soft text-success-soft-foreground'
           : 'border-warning/40 bg-warning-soft text-warning-soft-foreground',

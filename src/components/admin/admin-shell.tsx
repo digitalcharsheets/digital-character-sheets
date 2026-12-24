@@ -56,7 +56,7 @@ export function AdminShell({
       <div className="mx-auto max-w-6xl space-y-6">
         <PageHeader title={title} description={description} />
         <AdminTabs active={active} />
-        <AccessPanel scope="admin" sticky={false} />
+        <AccessPanel scope="admin" />
         {children}
       </div>
     </AppFrame>
