@@ -28,6 +28,19 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.59.0-rc.2] - 2026-12-25
+
+Second pre-release candidate of the 0.59 line. It brings the owner's mobile UI
+polish: compact table and character tiles on the phone, the in-flow access
+panel, shared 24 px counters, one note icon and one Add tone for every game,
+the core Rule 10 contrast fixes, and the UI board and contract brought to fact
+and extended. No API, storage, schema, export or plugin-contract changes;
+existing data needs no conversion. Game plugin changes: see the
+[Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md),
+[Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md),
+[Dungeons & Dragons 5th Edition](src/games/dnd5e/CHANGELOG.md) and
+[Sandbox](src/games/sandbox/CHANGELOG.md) changelogs.
+
 ### Added
 
 - **Shared counter: `Stepper` and `StepButton`.** `src/components/ui/stepper.tsx`
