@@ -15,14 +15,20 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { getGameDefinition } from '@/games/games';
 import { listPluginManifests } from '@/games/plugin-manifests';
 import { useGameModule } from '@/hooks/use-game-module';
+import { useBackNavigation } from '@/hooks/use-smart-back';
 import { characterPath } from '@/lib/routes';
 
 /**
  * ─── LANDMARK: CREATE WIZARD ───────────────────────────────────────────────
  * Три шага: игра → редакция → форма модуля. Шаг редакции показывается всегда,
  * даже если у игры она одна: это единообразно и готово к появлению новых
- * редакций. Шаги адресуемые (`/new?game=…&edition=…`), поэтому кнопка «назад»
- * браузера работает ожидаемо.
+ * редакций. Шаги адресуемые (`/new?game=…&edition=…`), поэтому F5 и deep link
+ * открывают тот же шаг.
+ *
+ * Мастер занимает одну запись истории: вперёд и step Back меняют URL через
+ * `replace`, а заголовок шапки не показывает стрелку. Поэтому browser Back
+ * выходит из мастера туда, откуда его открыли, а успешное создание заменяет
+ * запись на лист — шаги мастера не остаются целью «назад».
  *
  * Список игр/редакций и их видимость приходят из `/api/games` (роль читается
  * на сервере). Если запрос не удался, показываем fallback по defaultStatus
@@ -79,6 +85,7 @@ export default function ManualCharacterCreationPage() {
   const { user, isUserLoading } = useLocalAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { canGoBack, navigateBackTo } = useBackNavigation();
 
   const editionParam = searchParams.get('edition');
   const gameParam = searchParams.get('game');
@@ -114,6 +121,30 @@ export default function ManualCharacterCreationPage() {
   const edition = game?.editions.find((item) => item.id === editionParam);
   const { gameModule: selectedModule } = useGameModule(edition?.id);
 
+  // Неизвестные/скрытые/выключенные игру или редакцию не оставляем в адресе:
+  // иначе F5 и трейл повторяют состояние, которого на экране нет. Канонический
+  // шаг — ближайший видимый, как в `/tables/new`.
+  useEffect(() => {
+    if (!games) return;
+    if (gameParam && !game) {
+      router.replace('/new');
+      return;
+    }
+    if (editionParam && !edition) {
+      router.replace(
+        game ? `/new?game=${encodeURIComponent(game.id)}` : '/new',
+      );
+      return;
+    }
+    if (game && gameParam && game.id !== gameParam) {
+      router.replace(
+        `/new?game=${encodeURIComponent(game.id)}${
+          edition ? `&edition=${encodeURIComponent(edition.id)}` : ''
+        }`,
+      );
+    }
+  }, [games, gameParam, editionParam, game, edition, router]);
+
   const step: WizardStep = edition ? 3 : game ? 2 : 1;
   // Форма выбранной редакции грузится динамически вместе с движком.
   const Form = useMemo(
@@ -124,7 +155,9 @@ export default function ManualCharacterCreationPage() {
     [selectedModule],
   );
 
-  const go = (query = '') => router.push(`/new${query}`);
+  // Шаги не плодят записи истории: мастер — одна запись, browser Back выходит
+  // к странице, откуда мастер открыли.
+  const go = (query = '') => router.replace(`/new${query}`);
 
   const steps: { number: WizardStep; label: string; icon: typeof Gamepad2 }[] =
     [
@@ -135,14 +168,21 @@ export default function ManualCharacterCreationPage() {
 
   if (!games) {
     return (
-      <AppFrame variant="centered" width="wide" header={{}} footer={false}>
+      <AppFrame
+        variant="centered"
+        width="wide"
+        header={{ back: false }}
+        footer={false}
+      >
         <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
       </AppFrame>
     );
   }
 
   return (
-    <AppFrame width="wide" header={{}}>
+    // У мастера свой Back в заголовке шага; стрелка шапки скрыта, чтобы на
+    // экране не было двух кнопок «назад» с разными целями.
+    <AppFrame width="wide" header={{ back: false }}>
       <PageHeader
         title={t('common.createNew')}
         description={t('common.buildCharacterDesc')}
@@ -183,7 +223,7 @@ export default function ManualCharacterCreationPage() {
               title={t('games.chooseGame')}
               description={t('games.chooseGameDesc')}
               backLabel={t('common.backToDashboard')}
-              onBack={() => router.push('/')}
+              onBack={() => navigateBackTo('/')}
               testId="create-back-dashboard"
             />
             <Card data-testid="create-step-game">
@@ -275,16 +315,23 @@ export default function ManualCharacterCreationPage() {
                   // Отмена рядом с основной кнопкой — общий паттерн мастера.
                   // Пропадала после merge-рефакторинга мастера: плагины рисуют
                   // кнопку только при наличии колбэка (dnd5e, dh1, dh2).
-                  onCancel={() => router.push('/')}
-                  onCreated={(characterId, completion) =>
+                  onCancel={() => navigateBackTo('/')}
+                  onCreated={(characterId, completion) => {
                     // Плагин сам просит панель после создания (SDK:
                     // CreateFormCompletion); ядро не знает правил игры.
-                    router.push(
-                      `${characterPath(characterId)}${
-                        completion?.openNotes ? '?panel=notes' : ''
-                      }`,
-                    )
-                  }
+                    // Замена, а не push: запись мастера становится листом,
+                    // поэтому Back ведёт к странице до мастера, а не в форму.
+                    // На холодном входе (origin нет) явно передаём `/` как
+                    // холодный fallback: тогда Back на листе ведёт на дашборд,
+                    // а в тёплом сценарии `from` игнорируется историей.
+                    const params = new URLSearchParams();
+                    if (!canGoBack) params.set('from', '/');
+                    if (completion?.openNotes) params.set('panel', 'notes');
+                    const query = params.toString();
+                    router.replace(
+                      `${characterPath(characterId)}${query ? `?${query}` : ''}`,
+                    );
+                  }}
                 />
               </Suspense>
             ) : (

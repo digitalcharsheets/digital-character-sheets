@@ -39,7 +39,8 @@ import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import type { GameUiSlots } from '@/games/types';
 import { useSiteTitle } from '@/hooks/use-site-title';
-import { useSmartBack } from '@/hooks/use-smart-back';
+import { useBackNavigation, useSmartBack } from '@/hooks/use-smart-back';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 import { type Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -68,9 +69,10 @@ import {
  *   • гость видит «Вход / Регистрация» (`authAction="login"`), на самой
  *     /login кнопка скрыта (`authAction="none"`), в остальных случаях —
  *     `UserNav` с меню профиля;
- *   • `back` добавляет стрелку «назад» слева от бренда; по умолчанию цель
- *     выводится из трейла вкладки (`useSmartBack`), поэтому страницы её не
- *     расставляют. Явная строка — редкий override, `false` — запрет.
+ *   • `back` добавляет стрелку «назад» слева от бренда; в тёплом сценарии
+ *     цель — предыдущее место истории браузера (`useSmartBack`), поэтому
+ *     страницы её не расставляют. Строка — холодный fallback (например,
+ *     `?from=`), `false` — запрет.
  */
 interface HeaderProps {
   onNotesClick?: () => void;
@@ -106,9 +108,9 @@ interface HeaderProps {
   /** Подзаголовок страницы в шапке. */
   subtitle?: string;
   /**
-   * Явная цель стрелки «назад»: `false` — не показывать, строка — перебить
-   * автоматику (например, `?from=` на `/settings`). По умолчанию кнопка
-   * решается трейлом; страница про неё не знает.
+   * Явная цель стрелки «назад»: `false` — не показывать, строка — холодный
+   * fallback (например, `?from=` на `/settings`). В тёплом сценарии цель —
+   * предыдущее место истории; страница про неё не знает.
    */
   back?: string | false;
   /**
@@ -173,9 +175,10 @@ export function Header({
     }
   }, [isLoaded, params.id, getCharacter]);
 
-  // Цель стрелки выводится из трейла вкладки, а не задаётся страницей:
-  // страницы передают только редкий override.
+  // Цель стрелки — предыдущее место истории браузера; страницы передают
+  // только редкий холодный fallback или запрет.
   const backTarget = useSmartBack(back);
+  const { navigateBackTo } = useBackNavigation();
 
   // На гостевой странице id в адресе — это токен, а не лист: override важнее
   // поиска по контексту. На обычном листе override не задан.
@@ -276,7 +279,18 @@ export function Header({
           <div className="header-identity flex min-w-0 flex-1 items-center gap-2 md:gap-4">
             {backTarget && (
               <Button variant="ghost" size="icon" asChild className="shrink-0">
-                <Link href={backTarget} aria-label={t('common.back')}>
+                <Link
+                  href={backTarget}
+                  aria-label={t('common.back')}
+                  onClick={(event) => {
+                    // Обычный клик — шаг по истории или замена записи, а не
+                    // новый push: иначе стрелка после возврата вела бы вперёд.
+                    // Модификаторы оставляем браузеру (новая вкладка/окно).
+                    if (!isPlainLeftClick(event)) return;
+                    event.preventDefault();
+                    navigateBackTo(backTarget);
+                  }}
+                >
                   <ArrowLeft className="h-5 w-5" />
                 </Link>
               </Button>

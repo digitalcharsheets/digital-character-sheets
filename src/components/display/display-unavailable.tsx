@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { MonitorOff } from 'lucide-react';
 
 import { LanguageToggle } from '@/components/layout/language-toggle';
@@ -36,6 +38,15 @@ export function DisplayUnavailable() {
           <p className="text-muted-foreground mt-3 text-base">
             {t('display.unavailableDesc')}
           </p>
+          {/* Киоск-экран не имеет шапки приложения; без ссылки недоступная
+              ссылка оставляла бы устройство без выхода на главную. */}
+          <Link
+            href="/"
+            data-testid="display-home"
+            className="border-border hover:bg-muted mt-6 inline-flex items-center rounded-md border px-4 py-2 text-sm font-medium"
+          >
+            {t('display.home')}
+          </Link>
         </div>
       </main>
     </div>

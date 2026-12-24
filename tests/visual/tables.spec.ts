@@ -278,7 +278,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(
         page.getByRole('heading', { name: 'The Glass Canyon', level: 1 }),
       ).toBeVisible();
-      // Умная кнопка назад: холодный вход в стол ведёт к списку столов.
+      // Холодный вход в стол: истории нет, цель даёт родительский маршрут.
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
       ).toHaveAttribute('href', '/tables');
@@ -685,7 +685,8 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(page).not.toHaveURL(/tab=/);
 
       // Дублирующей кнопки «К столам» в контенте нет: навигацию держит одна
-      // стрелка в шапке; она фиксированно ведёт в /tables.
+      // стрелка в шапке; после холодного входа она ведёт к родителю `/tables`,
+      // а в тёплом сценарии — по истории (см. проверки возврата из листа).
       await expect(page.getByTestId('table-back')).toHaveCount(0);
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
@@ -698,7 +699,7 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
   );
 
   test(
-    'P0-010: стрелка стола из дашборда ведёт в /tables',
+    'P0-010: стрелка стола из дашборда ведёт обратно в дашборд',
     { tag: '@fast' },
     async ({ page, context }) => {
       await prepare(context);
@@ -708,13 +709,22 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await cards.first().locator('a').first().click();
       await expect(page).toHaveURL(/\/tables\/[^/?]+/);
 
+      // Пришли из дашборда — Back ведёт туда, откуда пришли, а не в /tables:
+      // иначе стрелка расходилась бы с браузерной кнопкой «назад».
       const back = page.getByRole('link', { name: 'Back', exact: true });
-      await expect(back).toHaveAttribute('href', '/tables');
+      await expect(back).toHaveAttribute('href', '/');
       await back.click();
-      await expect(page).toHaveURL(/\/tables$/);
+      await expect(page).toHaveURL(/\/$/);
       await expect(
-        page.getByRole('heading', { name: 'My Tables', level: 1 }),
+        page.getByRole('heading', { name: 'My Games', level: 1 }),
       ).toBeVisible();
+
+      // После возврата стрелка не ведёт «вперёд»: на дашборде её нет, а новый
+      // вход в стол снова даёт целью дашборд.
+      await expect(back).toHaveCount(0);
+      await cards.first().locator('a').first().click();
+      await expect(page).toHaveURL(/\/tables\/[^/?]+/);
+      await expect(back).toHaveAttribute('href', '/');
     },
   );
 
@@ -934,6 +944,76 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
       await expect(partyBackstory).toHaveAttribute('aria-expanded', 'false');
     },
   );
+
+  test(
+    'вкладка «Персонажи» восстанавливается после листа',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      const parties = getState().parties;
+      test.skip(!parties, 'столы не посеяны: нет data-dir');
+      const tablePathname = `/tables/${parties!.gmId}`;
+
+      await prepare(context);
+      await openApp(page, tablePathname);
+      await expect(page.getByTestId('latest-session-card')).toBeVisible();
+
+      // Вкладка — часть URL и места, но переключение заменяет запись, а не
+      // плодит шаги: иначе Back из листа вёл бы на обзор, а не на вкладку.
+      const tableEntry = await page.evaluate(() => window.history.length);
+      await page.getByTestId('tab-characters').click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === tablePathname &&
+          url.searchParams.get('tab') === 'characters',
+      );
+      await expect(page.getByTestId('roster-card')).toHaveCount(5);
+      expect(await page.evaluate(() => window.history.length)).toBe(tableEntry);
+
+      // Read-only лист участника со вкладки «Персонажи»: Back возвращает ту же
+      // вкладку, а не обзор стола и не /tables.
+      await page.getByTestId('roster-open').nth(1).click();
+      await page.waitForURL(/\/tables\/[^/]+\/character\/[^/]+\/[^/]+/);
+      const back = page.getByRole('link', { name: 'Back', exact: true });
+      await expect(back).toHaveAttribute(
+        'href',
+        `${tablePathname}?tab=characters`,
+      );
+      await back.click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === tablePathname &&
+          url.searchParams.get('tab') === 'characters',
+      );
+      await expect(page.getByTestId('tab-characters')).toHaveAttribute(
+        'data-state',
+        'active',
+      );
+      await expect(page.getByTestId('roster-card')).toHaveCount(5);
+
+      // После возврата стрелка не ведёт «вперёд» на лист: холодный вход в
+      // стол даёт целью родителя `/tables`.
+      await expect(back).toHaveAttribute('href', '/tables');
+
+      // Свой лист открывается в `/character/<id>`: стрелка и браузерная
+      // «назад» совпадают и возвращают вкладку.
+      await page.getByTestId('roster-open').first().click();
+      await page.waitForURL((url) => url.pathname.startsWith('/character/'));
+      await expect(back).toHaveAttribute(
+        'href',
+        `${tablePathname}?tab=characters`,
+      );
+      await page.goBack();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === tablePathname &&
+          url.searchParams.get('tab') === 'characters',
+      );
+      await expect(page.getByTestId('tab-characters')).toHaveAttribute(
+        'data-state',
+        'active',
+      );
+    },
+  );
 });
 
 test.describe('стол игрока', { tag: '@desktop' }, () => {
@@ -1086,19 +1166,28 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(
         page.getByRole('heading', { name: 'Create a table', level: 1 }),
       ).toBeVisible();
+      // В мастере стрелки шапки нет: «назад» у шага свой, иначе на экране
+      // две кнопки с разными целями. Тот же паттерн шага, что у создания
+      // персонажа: заголовок + «Назад» справа, без второй кнопки у submit.
       await expect(
         page.getByRole('link', { name: 'Back', exact: true }),
-      ).toHaveAttribute('href', '/tables');
-      // Тот же паттерн шага, что у создания персонажа: заголовок + «Назад»
-      // справа, без второй кнопки рядом с submit.
+      ).toHaveCount(0);
       await expect(page.getByTestId('tables-back-tables')).toBeVisible();
+      const wizardEntry = await page.evaluate(() => window.history.length);
       await screenshotPage(page, 'tables-new-game-en.png');
 
-      // Шаги мастера живут в URL и переживают F5.
+      // Шаги мастера живут в URL и переживают F5; переходы вперёд заменяют
+      // запись, а не плодят шаги истории.
       await page.locator('[data-testid^="tables-game-"]').first().click();
       await expect(page).toHaveURL(/\/tables\/new\?game=/);
       await expect(page.getByTestId('tables-step-edition')).toBeVisible();
       await expect(page.getByTestId('tables-back-games')).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveCount(0);
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        wizardEntry,
+      );
       await page.reload();
       await expect(page.getByTestId('tables-step-edition')).toBeVisible();
       await screenshotPage(page, 'tables-new-edition-en.png');
@@ -1107,6 +1196,12 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(page).toHaveURL(/\/tables\/new\?game=.*&edition=/);
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
       await expect(page.getByTestId('tables-back-editions')).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveCount(0);
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        wizardEntry,
+      );
       await page.reload();
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
       await expect(
@@ -1124,6 +1219,9 @@ test.describe('создание стола и приглашение', { tag: '@
       await page.getByTestId('tables-back-games').click();
       await expect(page).toHaveURL(/\/tables\/new$/);
       await expect(page.getByTestId('tables-step-game')).toBeVisible();
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        wizardEntry,
+      );
       await page.locator('[data-testid^="tables-game-"]').first().click();
       await page.locator('[data-testid^="tables-edition-"]').first().click();
       await expect(page.getByTestId('tables-step-details')).toBeVisible();
@@ -1193,6 +1291,12 @@ test.describe('создание стола и приглашение', { tag: '@
       await page.getByTestId('table-create-submit').click();
       const createdCard = page.getByTestId('table-created');
       await expect(createdCard).toBeVisible();
+      // Созданный экран — обычное место: стрелка шапки снова появляется и
+      // ведёт на исходную страницу (при холодном входе — к родителю `/tables`),
+      // а не обратно в мастер.
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', '/tables');
       await expect(page.getByTestId('invite-code')).toHaveValue(INVITE_CODE);
       await expect(page.getByTestId('invite-qr')).toBeVisible();
       // Одна primary-кнопка на карточку: «Open the table» главная, выпуск
@@ -1224,6 +1328,11 @@ test.describe('создание стола и приглашение', { tag: '@
       await expect(
         page.getByRole('heading', { name: 'Visual Campaign', level: 1 }),
       ).toBeVisible();
+      // «Открыть стол» заменил запись подтверждения: Back со стола ведёт к
+      // origin/родителю, а не обратно на экран создания с локальным состоянием.
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', '/tables');
       // Новый стол без сессий: в Latest session одно пустое сообщение.
       const emptyLatest = page.getByTestId('latest-session-card');
       await expect(emptyLatest).toBeVisible();
@@ -1250,6 +1359,78 @@ test.describe('создание стола и приглашение', { tag: '@
           page.getByTestId('invite-qr'),
         ],
       });
+    },
+  );
+
+  test(
+    'шаги мастера не плодят записи, Back ведёт на исходную страницу',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { account: 'tables' });
+      await openApp(page, '/tables');
+      await expect(
+        page.getByRole('heading', { name: 'My Tables', level: 1 }),
+      ).toBeVisible();
+
+      // В мастер пришли из /tables: он и будет исходной страницей.
+      await page.getByTestId('tables-new').click();
+      await expect(page).toHaveURL(/\/tables\/new$/);
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveCount(0);
+      const wizardEntry = await page.evaluate(() => window.history.length);
+
+      // Шаги вперёд и назад заменяют одну запись мастера.
+      await page.locator('[data-testid^="tables-game-"]').first().click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=/);
+      await page.locator('[data-testid^="tables-edition-"]').first().click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=.*&edition=/);
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        wizardEntry,
+      );
+      await page.getByTestId('tables-back-editions').click();
+      await expect(page).toHaveURL(/\/tables\/new\?game=/);
+      await page.getByTestId('tables-back-games').click();
+      await expect(page).toHaveURL(/\/tables\/new$/);
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        wizardEntry,
+      );
+
+      // Browser Back после шагов ведёт на исходную страницу, а не на шаг
+      // мастера: в истории осталась одна запись мастера.
+      await page.goBack();
+      await expect(page).toHaveURL(/\/tables$/);
+      await expect(
+        page.getByRole('heading', { name: 'My Tables', level: 1 }),
+      ).toBeVisible();
+
+      // Back первого шага — back-like: возвращает по истории туда, откуда
+      // пришли, и не добавляет запись (проверяем по длине истории).
+      const beforeFirstBack = await page.evaluate(() => window.history.length);
+      await page.getByTestId('tables-new').click();
+      await expect(page).toHaveURL(/\/tables\/new$/);
+      await page.getByTestId('tables-back-tables').click();
+      await expect(page).toHaveURL(/\/tables$/);
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        beforeFirstBack,
+      );
+
+      // Созданный экран: стрелка шапки ведёт на исходную страницу /tables и
+      // возвращает туда шагом по истории.
+      await page.getByTestId('tables-new').click();
+      await page.locator('[data-testid^="tables-game-"]').first().click();
+      await page.locator('[data-testid^="tables-edition-"]').first().click();
+      await page.getByTestId('table-name-input').fill('Wizard Back Campaign');
+      await page.getByTestId('table-create-submit').click();
+      await expect(page.getByTestId('table-created')).toBeVisible();
+      await expect(page).toHaveURL(/\/tables\/new\?game=.*&edition=/);
+      const back = page.getByRole('link', { name: 'Back', exact: true });
+      await expect(back).toHaveAttribute('href', '/tables');
+      await back.click();
+      await expect(page).toHaveURL(/\/tables$/);
+      await expect(
+        page.getByRole('heading', { name: 'My Tables', level: 1 }),
+      ).toBeVisible();
     },
   );
 

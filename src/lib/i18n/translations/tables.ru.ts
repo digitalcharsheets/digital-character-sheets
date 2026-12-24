@@ -364,6 +364,7 @@ export const ruTables = {
   'tables.joinSuccess': 'Вы вступили в стол.',
   'tables.joinNoCode': 'В ссылке нет кода приглашения.',
   'tables.backToTables': 'К столам',
+  'tables.backToTable': 'К столу',
   'tables.notFoundTitle': 'Стол не найден',
   'tables.notFoundDesc':
     'Возможно, его удалили или вы не участник этого стола.',

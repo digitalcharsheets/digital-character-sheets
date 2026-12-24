@@ -65,14 +65,15 @@ export function historyPath(characterId: string): string {
 /**
  * Родительская страница для холодного входа (прямой URL, новая вкладка, F5):
  * `/new/manual` → `/new`, `/character/<id>/history` → `/character/<id>`.
+ * В тёплом сценарии возврат идёт по истории браузера, а не по этой таблице.
  *
  * Возвращает `null`, если родителя нет или он не является страницей: у
  * `/share/<token>`, `/character/<id>` и корневых маршрутов его нет — «назад»
- * не должна вести на 404 или дублировать логотип. Вкладки админки сюда не
- * входят: это равноправные разделы, и на первом экране любого из них стрелки
- * быть не должно — навигация по разделу уже есть в самих вкладках. Таблица
- * явная, а не «отрезать последний сегмент»: у `/share/token` такого родителя
- * не существует.
+ * не должна вести на 404 или на экран, которого не было. Вкладки админки
+ * сюда не входят: это равноправные разделы, и на первом экране любого из них
+ * стрелки быть не должно — навигация по разделу уже есть в самих вкладках.
+ * Таблица явная, а не «отрезать последний сегмент»: у `/share/token` такого
+ * родителя не существует.
  */
 export function parentRoute(pathname: string): string | null {
   const segments = pathname.split('/').filter(Boolean);
@@ -86,6 +87,10 @@ export function parentRoute(pathname: string): string | null {
 
   if (segments.length === 3 && first === 'character' && third === 'history') {
     return `${CHARACTERS_ROUTE}/${second}`;
+  }
+
+  if (segments.length === 3 && first === 'tables' && third === 'run') {
+    return tablePath(second);
   }
 
   if (segments.length === 5 && first === 'tables' && third === 'character') {

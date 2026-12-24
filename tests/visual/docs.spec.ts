@@ -30,6 +30,14 @@ test.describe('документация', () => {
       await expect(
         page.getByRole('link', { name: 'API reference', exact: true }),
       ).toBeVisible();
+      // У документации своя оболочка без шапки приложения: ссылка возвращает
+      // в приложение, а не оставляет пользователя в тупике.
+      await expect(
+        page.getByRole('link', {
+          name: 'Back to Dashboard',
+          exact: true,
+        }),
+      ).toHaveAttribute('href', '/');
     }
     await screenshotPage(page, 'docs-en.png');
   });

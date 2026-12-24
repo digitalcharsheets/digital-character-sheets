@@ -30,6 +30,13 @@ test.describe('история изменений', () => {
       await expect(page.getByTestId('history-session')).toHaveCount(2);
       await expect(page.getByTestId('history-change').first()).toBeVisible();
       await expect(page.getByText('Change history')).toBeVisible();
+      // Один основной Back — стрелка шапки; дублирующей кнопки в карточке нет.
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveAttribute('href', `/character/${getState().dndId}`);
+      await expect(
+        page.getByRole('link', { name: 'Back to sheet', exact: true }),
+      ).toHaveCount(0);
       await expectNoRawI18nKeys(page, 'история (en)');
       await screenshotPage(page, 'history-timeline-en.png');
     },

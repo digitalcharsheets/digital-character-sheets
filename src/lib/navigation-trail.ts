@@ -1,75 +1,73 @@
 /**
  * ─── LANDMARK: SMART BACK TRAIL ─────────────────────────────────────────────
- * Стрелка «назад» в шапке — не «уровень вверх», а «вернуться туда, откуда
- * пришёл». Решение принимается по трейлу посещений, а не страницей: логотип
- * в шапке уже ведёт на `/`, поэтому кнопка нужна только тогда, когда её цель
- * отличается от `/` и от текущего места.
+ * Модель возврата «назад»: не список посещённых страниц, а стек мест,
+ * синхронизированный с записями истории браузера. Курсор указывает на
+ * текущую запись; `dcsIdx` в `history.state` связывает запись браузера с
+ * элементом стека. Поэтому стрелка «назад» и браузерная кнопка «назад»
+ * всегда видят одну и ту же предыдущую страницу.
  *
- * Модуль чистый: без React и без `window`. Хранилище передаётся снаружи,
- * поэтому правила проверяются юнит-тестами на голых массивах.
+ * Модуль чистый: без React, `window` и `history`. Хранилище и обёртки
+ * истории передаются снаружи, поэтому правила проверяются юнит-тестами на
+ * голых массивах.
  */
 
 import { parentRoute } from '@/lib/routes';
 
-const TRAIL_STORAGE_KEY = 'dcs.nav.trail.v1';
+/** Версия ключа: старый трейл `dcs.nav.trail.v1` не читается. */
+const NAVIGATION_STORAGE_KEY = 'dcs.nav.places.v2';
+/** Ключ индекса записи в `history.state`; не пересекается с полями Next. */
+const HISTORY_INDEX_KEY = 'dcsIdx';
+/** Предел стека: защищает sessionStorage от бесконечного роста. */
+const MAX_PLACES = 200;
 
-/** Двадцати шагов достаточно: для показа нужен только предыдущий. */
-const TRAIL_LIMIT = 20;
+const PLACE_ORIGIN = 'http://dcs.invalid';
 
 /**
- * Служебные маршруты не попадают в трейл и не показывают стрелку: после входа
- * возврат на `/login` бессмысленен, а ошибка или обслуживание — не место,
- * куда стоит вести «назад» из следующего экрана.
+ * Маршруты, которые не являются местом возврата: служебные, ошибки и
+ * киоск-экран. `/join` и `/docs` сюда намеренно не входят: это обычные
+ * страницы, на которые можно вернуться.
  */
-const SERVICE_PREFIXES = [
+const NON_PLACE_PREFIXES = [
   '/login',
   '/reset-password',
   '/verify-email',
   '/maintenance',
   '/error',
+  '/display',
 ] as const;
 
-function isServicePath(pathname: string): boolean {
-  return SERVICE_PREFIXES.some(
+function isNonPlacePath(pathname: string): boolean {
+  return NON_PLACE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
-/** `pathname` + `search` в одном ключе; hash в место не входит. */
-export function toHref(pathname: string, search = ''): string {
-  if (!search || search === '?') return pathname;
-  return `${pathname}${search.startsWith('?') ? search : `?${search}`}`;
-}
-
 /**
- * Параметры экрана стола — состояние вкладки, а не отдельное место: по ним
- * «назад» не должна вести на ту же страницу с другой вкладкой. Поэтому в
- * трейл и в сравнение текущего места они не попадают, хотя URL их хранит
- * (F5 и deep link). `welcome` — тоже состояние экрана, а не адрес.
+ * Нормализовать адрес в место: `pathname + search`, без hash и origin.
+ * Принимает относительный путь или абсолютный URL того же origin (если
+ * `origin` передан). Внешние адреса, `//host`, обратные слэши и не-HTTP
+ * схемы отбрасываются.
  */
-const TABLE_STATE_PARAMS = ['tab', 'session', 'welcome'] as const;
+export function normalizePlace(value: string, origin?: string): string | null {
+  if (typeof value !== 'string' || value === '') return null;
 
-function isTableScreen(pathname: string): boolean {
-  const segments = pathname.split('/').filter(Boolean);
-  return (
-    segments.length === 2 && segments[0] === 'tables' && segments[1] !== 'new'
-  );
-}
+  let url: URL;
+  try {
+    if (value.startsWith('/')) {
+      if (value.startsWith('//') || value.includes('\\')) return null;
+      url = new URL(value, PLACE_ORIGIN);
+    } else {
+      if (!origin) return null;
+      url = new URL(value, origin);
+      if (url.origin !== origin) return null;
+    }
+  } catch {
+    return null;
+  }
 
-/** Query без параметров-состояния экрана стола; на прочих страницах — как есть. */
-function navigationSearch(pathname: string, search = ''): string {
-  if (!isTableScreen(pathname)) return search;
-  const raw = search.startsWith('?') ? search.slice(1) : search;
-  if (!raw) return '';
-  const params = new URLSearchParams(raw);
-  for (const key of TABLE_STATE_PARAMS) params.delete(key);
-  const rest = params.toString();
-  return rest ? `?${rest}` : '';
-}
-
-/** Место для трейла и сравнения: адрес страницы без её внутреннего состояния. */
-export function navigationPlace(pathname: string, search = ''): string {
-  return toHref(pathname, navigationSearch(pathname, search));
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.origin !== PLACE_ORIGIN && url.origin !== origin) return null;
+  return `${url.pathname}${url.search}`;
 }
 
 function pathnameOf(href: string): string {
@@ -77,123 +75,321 @@ function pathnameOf(href: string): string {
   return query === -1 ? href : href.slice(0, query);
 }
 
-/**
- * Один шаг навигации:
- *   • тот же экран — трейл не меняется (повторный рендер, дребезг query);
- *   • возврат ровно на предыдущий пункт — это шаг назад, а не новый визит:
- *     иначе после «назад» кнопка вела бы вперёд;
- *   • всё остальное — новый шаг, хвост ограничен TRAIL_LIMIT.
- */
-export function recordPlace(trail: string[], href: string): string[] {
-  if (isServicePath(pathnameOf(href))) return trail;
+/** Место, достойное быть целью возврата, или `null` для служебного экрана. */
+export function placeForHref(href: string, origin?: string): string | null {
+  const place = normalizePlace(href, origin);
+  if (!place || isNonPlacePath(pathnameOf(place))) return null;
+  return place;
+}
 
-  const last = trail.at(-1);
-  if (last === href) return trail;
-  if (trail.at(-2) === href) return trail.slice(0, -1);
-  return [...trail, href].slice(-TRAIL_LIMIT);
+/** Можно ли записывать этот путь в стек мест. */
+function isRecordablePath(pathname: string): boolean {
+  return !isNonPlacePath(pathname);
+}
+
+export interface NavigationState {
+  /** Нормализованные места; `null` — запись истории, не являющаяся местом. */
+  readonly places: ReadonlyArray<string | null>;
+  /** Индекс текущей записи; `-1` — после сброса до следующей навигации. */
+  readonly cursor: number;
+}
+
+export const EMPTY_NAVIGATION_STATE: NavigationState = {
+  places: [],
+  cursor: -1,
+};
+
+export interface BackTarget {
+  href: string;
+  /**
+   * `history` — цель уже есть среди предыдущих записей, клик делает шаг по
+   * истории; `replace` — холодный родитель/override, текущая запись
+   * заменяется, чтобы не появилась стрелка «вперёд».
+   */
+  kind: 'history' | 'replace';
+  /** Индекс цели в стеке для `kind: 'history'`. */
+  index?: number;
+}
+
+/** Умещается ли индекс в стек. */
+function isValidCursor(state: NavigationState, index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < state.places.length;
+}
+
+/** Начальное состояние для холодного входа: одна текущая запись. */
+export function initialState(
+  href: string | null | undefined,
+  origin?: string,
+): NavigationState {
+  const place = href ? placeForHref(href, origin) : null;
+  if (!place) return EMPTY_NAVIGATION_STATE;
+  return { places: [place], cursor: 0 };
 }
 
 /**
- * Разбор сохранённого трейла. Битое хранилище не должно ронять старт: мусор
- * отбрасываем, ключ чистим только при невалидном JSON или не-массиве.
+ * Новая запись истории. Хвост после курсора отбрасывается: как и в браузере,
+ * новый переход из середины истории стирает «вперёд».
  */
-export function readTrail(storage: Storage | null): string[] {
-  if (!storage) return [];
-  const raw = storage.getItem(TRAIL_STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      storage.removeItem(TRAIL_STORAGE_KEY);
-      return [];
+export function pushPlaceAt(
+  state: NavigationState,
+  href: string | null | undefined,
+  index: number,
+  origin?: string,
+): NavigationState {
+  const place = href ? placeForHref(href, origin) : null;
+  const safeIndex = Math.max(0, index);
+  const places = state.places.slice(0, safeIndex);
+  while (places.length < safeIndex) places.push(null);
+  places[safeIndex] = place;
+  return trimState({ places, cursor: safeIndex });
+}
+
+/** Замена текущей записи (вкладка, слой, redirect, чистка query). */
+export function replacePlaceAt(
+  state: NavigationState,
+  href: string | null | undefined,
+  index: number,
+  origin?: string,
+): NavigationState {
+  const place = href ? placeForHref(href, origin) : null;
+  const safeIndex = Math.max(0, index);
+  if (state.cursor < 0 || state.places.length === 0) {
+    return { places: [place], cursor: 0 };
+  }
+  const places = [...state.places];
+  while (places.length <= safeIndex) places.push(null);
+  places[safeIndex] = place;
+  return trimState({ places, cursor: safeIndex });
+}
+
+/**
+ * Переход по истории (browser Back/Forward). Место восстанавливается из
+ * фактического URL: запись могла быть служебной (тогда `null`), ошибкой
+ * (страница сама инвалидирует её) или обычной страницей.
+ */
+export function popPlaceAt(
+  state: NavigationState,
+  href: string | null | undefined,
+  index: number | null,
+  origin?: string,
+): NavigationState {
+  const place = href ? placeForHref(href, origin) : null;
+  if (index !== null && isValidCursor(state, index)) {
+    const places = [...state.places];
+    places[index] = place;
+    return { places, cursor: index };
+  }
+  return { places: [place], cursor: 0 };
+}
+
+/** Текущую запись нельзя считать местом (404, ошибка, недоступность). */
+export function invalidateCurrentPlace(
+  state: NavigationState,
+): NavigationState {
+  if (!isValidCursor(state, state.cursor)) return state;
+  if (state.places[state.cursor] === null) return state;
+  const places = [...state.places];
+  places[state.cursor] = null;
+  return { places, cursor: state.cursor };
+}
+
+/** Предыдущее валидное место (ближайшее слева от курсора). */
+export function previousValidIndex(state: NavigationState): number | null {
+  return previousValidIndexFrom(state, state.cursor - 1);
+}
+
+function previousValidIndexFrom(
+  state: NavigationState,
+  from: number,
+): number | null {
+  for (
+    let index = Math.min(from, state.places.length - 1);
+    index >= 0;
+    index -= 1
+  ) {
+    if (state.places[index] !== null) return index;
+  }
+  return null;
+}
+
+/**
+ * Индекс предыдущего места, равного цели. Сначала ищем точное совпадение
+ * (pathname+search), затем — если у цели нет query — ближайшее предыдущее
+ * место с тем же pathname: так «Back to table» с read-only листа возвращает
+ * вкладку, с которой лист открыли.
+ */
+export function findPreviousIndex(
+  state: NavigationState,
+  href: string | null | undefined,
+  origin?: string,
+): number | null {
+  const target = href ? normalizePlace(href, origin) : null;
+  if (!target) return null;
+
+  for (let index = state.cursor - 1; index >= 0; index -= 1) {
+    if (state.places[index] === target) return index;
+  }
+
+  if (!target.includes('?') && state.cursor > 0) {
+    const current = state.places[state.cursor];
+    // Если текущая страница — тот же pathname (например, /tables?archived=1),
+    // «Back to active tables» не должен уводить в archived-вариант по истории:
+    // здесь цель — конкретный /tables, а не «та же страница с другим query».
+    const samePathnameAsCurrent =
+      current !== null && pathnameOf(current) === pathnameOf(target);
+    if (!samePathnameAsCurrent) {
+      const previous = previousValidIndex(state);
+      if (previous !== null) {
+        const place = state.places[previous];
+        if (place && pathnameOf(place) === pathnameOf(target)) return previous;
+      }
     }
-    return parsed
-      .filter(
-        (item): item is string =>
-          typeof item === 'string' && item.startsWith('/'),
-      )
-      .slice(-TRAIL_LIMIT);
-  } catch {
-    storage.removeItem(TRAIL_STORAGE_KEY);
-    return [];
   }
-}
 
-/** Пустой трейл не храним: ключ не должен переживать выход из аккаунта. */
-export function writeTrail(storage: Storage | null, trail: string[]): void {
-  if (!storage) return;
-  if (trail.length === 0) {
-    storage.removeItem(TRAIL_STORAGE_KEY);
-    return;
-  }
-  storage.setItem(TRAIL_STORAGE_KEY, JSON.stringify(trail));
+  return null;
 }
 
 /**
  * ─── LANDMARK: SMART BACK RESOLVER ──────────────────────────────────────────
- * Порядок: явная цель страницы → предыдущее место в трейле → родительский
- * маршрут (холодный вход: прямой URL, новая вкладка, F5). Родитель берётся
- * только там, где он существует: `/share/<token>` и `/character/<id>` в него
- * не входят, иначе кнопка вела бы на 404.
+ * Порядок: явный запрет → главная/служебный экран → предыдущее место из
+ * истории → холодный fallback (`override` или `parentRoute`).
+ *
+ * В тёплом сценарии `override` не используется: стрелка обязана совпадать с
+ * browser Back; явная цель (`?from=`) нужна только на холодном входе.
  */
-export function resolveBackHref({
-  trail,
-  pathname,
-  search = '',
+export function resolveBackTarget({
+  state,
+  currentHref,
   override,
-  allowHome = false,
+  origin,
 }: {
-  trail: string[];
-  pathname: string;
-  search?: string;
-  /** `false` запрещает кнопку, строка перебивает трейл (например, `?from=`). */
+  state: NavigationState;
+  currentHref: string | null | undefined;
+  /** `false` запрещает кнопку, строка — холодный fallback. */
   override?: string | false;
-  /**
-   * Разрешить целью главную. Обычно стрелка молчит, когда предыдущее место —
-   * `/`: цель дублирует логотип. Экрану стола, куда приходят из дашборда, эта
-   * цель нужна явно: «назад» в понимании пользователя — вернуться к списку
-   * игр, а не искать логотип.
-   */
-  allowHome?: boolean;
-}): string | null {
+  origin?: string;
+}): BackTarget | null {
   if (override === false) return null;
 
-  // Сравниваем места без внутреннего состояния экрана: иначе `?tab=journal`
-  // выглядел бы другой страницей, и «назад» вела бы на этот же стол.
-  const current = navigationPlace(pathname, search);
-  if (override) return override === current ? null : override;
+  const current = currentHref ? normalizePlace(currentHref, origin) : null;
+  if (!current) return null;
 
-  if (pathname === '/' || isServicePath(pathname)) return null;
+  const pathname = pathnameOf(current);
+  if (pathname === '/' || isNonPlacePath(pathname)) return null;
+  if (state.cursor < 0) return null;
 
-  const previous = findPreviousPlace(trail, current);
+  const previous = previousValidIndex(state);
+  if (previous !== null) {
+    const target = state.places[previous];
+    if (!target || target === current) return null;
+    return { href: target, kind: 'history', index: previous };
+  }
 
-  // Предыдущее место известно — решаем только по нему. Если это главная,
-  // стрелка дублировала бы логотип: молчим, а не проваливаемся к родителю.
-  const target =
-    previous === undefined
-      ? parentRoute(pathname)
-      : previous === '/'
-        ? allowHome
-          ? '/'
-          : null
-        : previous;
+  const explicit = override ? normalizePlace(override, origin) : null;
+  const cold =
+    explicit && isRecordablePath(pathnameOf(explicit))
+      ? explicit
+      : parentRoute(pathname);
 
-  if (!target || target === current) return null;
-  return target;
+  if (!cold || cold === current) return null;
+  return { href: cold, kind: 'replace' };
+}
+
+/** Прочитать `dcsIdx` из `history.state` (или события popstate). */
+export function readHistoryIndex(value: unknown): number | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const index = (value as Record<string, unknown>)[HISTORY_INDEX_KEY];
+  return typeof index === 'number' && Number.isInteger(index) ? index : null;
+}
+
+/** Добавить `dcsIdx` в состояние истории, сохранив поля Next и сцены. */
+export function withHistoryIndex(
+  value: unknown,
+  index: number,
+): Record<string, unknown> {
+  const base =
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  return { ...base, [HISTORY_INDEX_KEY]: index };
 }
 
 /**
- * Предыдущее место. Если текущая страница уже есть в трейле, берём пункт
- * перед её последним вхождением: в этот момент мы либо стоим на ней, либо
- * только что вернулись на неё, и брать хвост трейла (страницу, с которой
- * ушли) нельзя — стрелка указывала бы вперёд. Если страницы в трейле ещё нет
- * (первый рендер после перехода), предыдущее — последний записанный пункт.
+ * Прочитать стек из sessionStorage. Битое хранилище не должно ронять старт:
+ * мусор отбрасываем, ключ чистим только при невалидном JSON или форме.
  */
-function findPreviousPlace(
-  trail: string[],
-  current: string,
-): string | undefined {
-  const index = trail.lastIndexOf(current);
-  if (index >= 0) return index > 0 ? trail[index - 1] : undefined;
-  return trail.at(-1);
+export function readNavigationState(
+  storage: Storage | null,
+): NavigationState | null {
+  if (!storage) return null;
+  let raw: string | null;
+  try {
+    raw = storage.getItem(NAVIGATION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) {
+      storage.removeItem(NAVIGATION_STORAGE_KEY);
+      return null;
+    }
+    const record = parsed as Record<string, unknown>;
+    const placesRaw = record.places;
+    const cursor = record.cursor;
+    if (
+      !Array.isArray(placesRaw) ||
+      typeof cursor !== 'number' ||
+      !Number.isInteger(cursor) ||
+      cursor < -1 ||
+      cursor >= placesRaw.length
+    ) {
+      storage.removeItem(NAVIGATION_STORAGE_KEY);
+      return null;
+    }
+    const places = placesRaw.map((item): string | null => {
+      if (item === null) return null;
+      return typeof item === 'string' ? placeForHref(item) : null;
+    });
+    if (places.length === 0) return null;
+    return trimState({ places, cursor });
+  } catch {
+    try {
+      storage.removeItem(NAVIGATION_STORAGE_KEY);
+    } catch {
+      // Хранилище недоступно и на запись — работаем без него.
+    }
+    return null;
+  }
+}
+
+/** Сохранить стек; пустой стек удаляет ключ. */
+export function writeNavigationState(
+  storage: Storage | null,
+  state: NavigationState,
+): void {
+  if (!storage) return;
+  try {
+    if (state.places.length === 0 || state.cursor < 0) {
+      storage.removeItem(NAVIGATION_STORAGE_KEY);
+      return;
+    }
+    storage.setItem(
+      NAVIGATION_STORAGE_KEY,
+      JSON.stringify({ v: 2, places: state.places, cursor: state.cursor }),
+    );
+  } catch {
+    // Квота/приватный режим: стек живёт в памяти до перезагрузки.
+  }
+}
+
+/** Обрезать слишком длинный стек; старые записи истории уйдут в fallback. */
+function trimState(state: NavigationState): NavigationState {
+  if (state.places.length <= MAX_PLACES) return state;
+  const drop = state.places.length - MAX_PLACES;
+  return {
+    places: state.places.slice(drop),
+    cursor: Math.max(0, state.cursor - drop),
+  };
 }

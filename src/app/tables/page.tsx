@@ -37,9 +37,16 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { usePartyAccent } from '@/hooks/use-party-accent';
 import { usePartyList } from '@/hooks/use-party-list';
+import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 import type { PartyView } from '@/lib/parties/shared';
-import { currentPathname, loginPath, newTablePath } from '@/lib/routes';
+import {
+  currentPathname,
+  loginPath,
+  newTablePath,
+  tablesPath,
+} from '@/lib/routes';
 
 /**
  * ─── LANDMARK: TABLES PAGE (/tables) ───────────────────────────────────────
@@ -59,6 +66,12 @@ import { currentPathname, loginPath, newTablePath } from '@/lib/routes';
  * `useSearchParams`: страница клиентская, но первый кадр рендерится на сервере,
  * и Suspense-обвязка ради одного query-флага только усложняла бы дерево.
  *
+ * «К активным столам» из архивного вида — back-like: обычный клик возвращает
+ * к предыдущему месту истории (обычно `/tables`), а холодный deep link
+ * заменяет текущую запись на `/tables`, не добавляя шаг и не оставляя стрелку
+ * «вперёд». Вид архива синхронизируется с URL по `popstate`, поэтому возврат
+ * стрелкой шапки и браузерной кнопкой показывает тот же список.
+ *
  * Роль — своя на каждом столе, поэтому мастер видит приглашение и архивацию
  * не на всех карточках: у стола, где он игрок, таких действий нет.
  */
@@ -67,6 +80,7 @@ export default function TablesPage() {
   const { user, isUserLoading } = useLocalAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const { navigateBackTo } = useBackNavigation();
   const active = usePartyList(Boolean(user));
   const archived = usePartyList(Boolean(user), true);
   const [archivedView, setArchivedView] = useState(false);
@@ -165,9 +179,19 @@ export default function TablesPage() {
               <>
                 <Button variant="outline" size="sm" asChild>
                   <Link
-                    href="/tables"
+                    href={tablesPath()}
                     data-testid="tables-back-active"
-                    onClick={() => setArchivedView(false)}
+                    onClick={(event) => {
+                      // Обычный клик — назад по истории: из архива возвращаемся
+                      // туда, откуда пришли, а холодный deep link заменяет
+                      // запись на /tables, не добавляя шаг и не оставляя
+                      // стрелку «вперёд». Модификаторы (новая вкладка) отдаём
+                      // браузеру.
+                      if (!isPlainLeftClick(event)) return;
+                      event.preventDefault();
+                      setArchivedView(false);
+                      navigateBackTo(tablesPath());
+                    }}
                   >
                     {t('tables.backToActive')}
                   </Link>

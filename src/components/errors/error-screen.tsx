@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 import {
   AlertTriangle,
@@ -20,10 +19,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
 import {
+  useBackNavigation,
+  useInvalidateCurrentPlace,
+} from '@/hooks/use-smart-back';
+import {
   ERROR_PAGE_ACTIONS,
   errorHeaderAction,
   type ErrorPageCode,
 } from '@/lib/error-pages';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 
 /**
  * ─── LANDMARK: ERROR SCREEN ────────────────────────────────────────────────
@@ -35,6 +39,12 @@ import {
  * `retry` — не перезагрузка: граница рендера перерисовывает сегмент и
  * сохраняет несохранённый ввод. `reload` нужен там, где состояние вкладки
  * уже разошлось с сервером (обновление сборки, конфликт версий).
+ *
+ * Экран ошибки — не место возврата: текущая запись инвалидируется, стрелка
+ * шапки скрыта, а действия живут в карточке. «Back» показывается только при
+ * наличии предыдущего места и ведёт к нему; «Back to Dashboard» —
+ * back-like (шаг по истории к `/`, иначе замена записи), чтобы не оставлять
+ * мёртвый адрес ошибки в истории.
  */
 export function ErrorScreen({
   code,
@@ -55,8 +65,9 @@ export function ErrorScreen({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const actions = ERROR_PAGE_ACTIONS[code];
+  const { canGoBack, goToPrevious, navigateBackTo } = useBackNavigation();
+  useInvalidateCurrentPlace();
 
   const heading = title ?? t(`error.${code}.title`);
   const hint = description ?? t(`error.${code}.description`);
@@ -65,7 +76,7 @@ export function ErrorScreen({
     <AppFrame
       variant="plain"
       width="compact"
-      header={{ authAction: errorHeaderAction(code) }}
+      header={{ authAction: errorHeaderAction(code), back: false }}
     >
       <div className="flex flex-1 items-center justify-center py-6">
         <Card
@@ -115,13 +126,22 @@ export function ErrorScreen({
               )}
               {actions.home && (
                 <Button variant="outline" asChild className="w-full sm:w-auto">
-                  <Link href="/">{t('common.backToDashboard')}</Link>
+                  <Link
+                    href="/"
+                    onClick={(event) => {
+                      if (!isPlainLeftClick(event)) return;
+                      event.preventDefault();
+                      navigateBackTo('/');
+                    }}
+                  >
+                    {t('common.backToDashboard')}
+                  </Link>
                 </Button>
               )}
-              {actions.back && (
+              {actions.back && canGoBack && (
                 <Button
                   variant="ghost"
-                  onClick={() => router.back()}
+                  onClick={goToPrevious}
                   className="w-full sm:w-auto"
                 >
                   {t('common.back')}

@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
 import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { AppFrame } from '@/components/layout/app-frame';
@@ -38,6 +38,7 @@ import {
   currentPathname,
   historyPath,
   loginPath,
+  safeInternalPath,
 } from '@/lib/routes';
 
 export default function CharacterPage() {
@@ -54,6 +55,13 @@ export default function CharacterPage() {
   const registry = useSheetSaveRegistryStore();
   const { t } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
+  const searchParams = useSearchParams();
+  // Явный холодный fallback (например, `?from=/` после создания на холодном
+  // входе). В тёплом сценарии история важнее, поэтому параметр не мешает.
+  const rawFrom = searchParams.get('from');
+  const fromTarget = rawFrom
+    ? safeInternalPath(rawFrom, '') || undefined
+    : undefined;
   const { gameThemeEnabled, isLoaded: uiSettingsLoaded } = useUISettings();
   const [activeCompactSection, setActiveCompactSection] =
     useState('info-section');
@@ -253,6 +261,7 @@ export default function CharacterPage() {
           header={{
             uiSlots: headerUiSlots,
             readOnly: isReadOnly,
+            back: fromTarget,
             // Попап показывает только столы владельца: API отвечает по uid
             // сессии, поэтому мастер из стола этот список не получит.
             tablesAction: <CharacterTablesPopover characterId={character.id} />,

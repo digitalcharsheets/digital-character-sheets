@@ -24,7 +24,9 @@ import {
 } from '@/components/scene/scene-save-errors';
 import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useTranslation } from '@/context/language-context';
+import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
+import { tablePath } from '@/lib/routes';
 import {
   addToken,
   makeToken,
@@ -36,7 +38,7 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
-import { tableSceneEditorPath, tableScenesPath } from './gm-run-routes';
+import { tableSceneEditorPath } from './gm-run-routes';
 import {
   findFreeTokenSpot,
   portalProblem,
@@ -135,6 +137,7 @@ export function useGmRun({
   const { t } = useTranslation();
   const { toast } = useToast();
   const router = useRouter();
+  const { navigateBackTo } = useBackNavigation();
 
   const [list, setList] = useState<SceneListData | null>(null);
   const listRef = useRef<SceneListData | null>(null);
@@ -223,10 +226,16 @@ export function useGmRun({
           (current) => requestedId ?? initialSceneIdOf(next, current),
         );
         if (requested !== null) {
+          // `?scene=` одноразовый: убираем только его заменой текущей записи,
+          // чтобы F5 не повторял активацию, а «назад» не вёл на адрес с
+          // параметром. Остальные параметры, hash и history.state (поля Next и
+          // индекс истории) сохраняем, иначе ломается возврат по истории.
+          const url = new URL(window.location.href);
+          url.searchParams.delete('scene');
           window.history.replaceState(
-            null,
+            window.history.state,
             '',
-            `${window.location.pathname}${window.location.hash}`,
+            `${url.pathname}${url.search}${url.hash}`,
           );
         }
       })();
@@ -681,8 +690,12 @@ export function useGmRun({
 
   const goBack = useCallback(async () => {
     if (!(await flushSave())) return;
-    router.push(tableScenesPath(partyId));
-  }, [flushSave, partyId, router]);
+    // Ведение — отдельный маршрут, но «назад» ведёт туда, откуда пришёл:
+    // обычно это стол с той же вкладкой и слоем сцены, чей URL лежит в
+    // истории. Холодный вход (закладка/F5) заменяет запись на обзор стола,
+    // а не добавляет шаг и не открывает поверх истории вкладку «Сцены».
+    navigateBackTo(tablePath(partyId));
+  }, [flushSave, navigateBackTo, partyId]);
 
   const retryList = useCallback(async () => {
     const next = await loadList();

@@ -60,9 +60,14 @@ function ProfileSettingsContent() {
   const tab = isSettingsTab(rawTab) ? rawTab : 'account';
 
   // LANDMARK: BACK_NAVIGATION_LOGIC
-  // Только внутренний путь: `//evil.example` — уже внешний URL.
-  const backTarget = safeInternalPath(searchParams.get('from'));
-  const isFromDashboard = backTarget === '/';
+  // `?from=` — только холодный fallback (например, ссылка из другой вкладки):
+  // в тёплом сценарии цель стрелки — предыдущее место истории браузера, а не
+  // этот параметр. Без `from` fallback-цели нет; `/` — допустимая явная цель.
+  // `safeInternalPath` отсекает внешние адреса, `//host` и обратные слэши.
+  const rawFrom = searchParams.get('from');
+  const fromTarget = rawFrom
+    ? safeInternalPath(rawFrom, '') || undefined
+    : undefined;
 
   const { isLoaded } = useUISettings();
 
@@ -189,11 +194,7 @@ function ProfileSettingsContent() {
     username.trim().toLowerCase() !== user.username;
 
   return (
-    <AppFrame
-      variant="wide"
-      width="narrow"
-      header={{ back: !isFromDashboard ? backTarget : undefined }}
-    >
+    <AppFrame variant="wide" width="narrow" header={{ back: fromTarget }}>
       <div className="mx-auto max-w-2xl">
         <PageHeader
           title={t('settings.profileSettings')}

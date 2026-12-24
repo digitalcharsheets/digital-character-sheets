@@ -72,6 +72,12 @@ const GAME_MENTION_ALLOWANCE = {
       'host-страница на поставляемом наборе (D13/D24): снимается страница, лист — фикстура',
     removeBy: 'остаётся: host-страница',
   },
+  'tests/visual/smart-back.spec.ts': {
+    max: 4,
+    reason:
+      'host-сценарий возврата после создания проверяет Back, openNotes и канонизацию на реальных формах плагинов (D&D, DH1); правила редакций не проверяются',
+    removeBy: 'остаётся: host-контракт создания и Back',
+  },
   'tests/visual/a11y.spec.ts': {
     max: 1,
     reason:

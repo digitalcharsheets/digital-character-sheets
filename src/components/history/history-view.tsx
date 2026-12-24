@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 
 import { Loader2, Trash2 } from 'lucide-react';
 
@@ -40,7 +39,6 @@ import type {
   HistoryStorageInfo,
   StoredValue,
 } from '@/lib/history-types';
-import { characterPath } from '@/lib/routes';
 import { diffTextLines, type TextDiff } from '@/lib/text-diff';
 import type { Character } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -422,13 +420,10 @@ export function HistoryView({ character }: { character: Character }) {
           storage={storage ?? undefined}
           note={t('history.notBackup')}
         >
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link href={characterPath(character.id)}>
-                {t('history.backToSheet')}
-              </Link>
-            </Button>
-            {sessions.length > 0 && (
+          {/* Основной Back — стрелка шапки; отдельная кнопка «Back to sheet»
+              дублировала бы её и вела туда же. */}
+          {sessions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="destructive"
@@ -439,8 +434,8 @@ export function HistoryView({ character }: { character: Character }) {
                 <Trash2 className="mr-2 h-4 w-4" />
                 {t('history.clear')}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </HistorySummaryCard>
 
         {error && (

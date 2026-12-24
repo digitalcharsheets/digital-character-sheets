@@ -37,6 +37,16 @@ export function DocsLayoutShell({
           tree={tree}
           themeSwitch={{ enabled: false }}
           nav={{ title: t('docs.title'), url: '/docs' }}
+          // Документация — отдельная оболочка без шапки приложения. Явная
+          // ссылка возвращает в приложение, а не оставляет пользователя в
+          // тупике с одной кнопкой браузера.
+          links={[
+            {
+              type: 'button',
+              text: t('common.backToDashboard'),
+              url: '/',
+            },
+          ]}
         >
           {children}
         </DocsLayout>

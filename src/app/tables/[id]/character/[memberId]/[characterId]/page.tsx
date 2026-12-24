@@ -127,7 +127,7 @@ export default function PartyCharacterPage() {
         title={t('parties.summaryOnly')}
         description={t('parties.summaryOnlyHint')}
         backHref={tablePath(tableId)}
-        backLabel={t('tables.backToTables')}
+        backLabel={t('tables.backToTable')}
       />
     );
   }
@@ -139,7 +139,7 @@ export default function PartyCharacterPage() {
         title={t('common.characterNotFound')}
         description={t('common.characterNotFoundDesc')}
         backHref={tablePath(tableId)}
-        backLabel={t('tables.backToTables')}
+        backLabel={t('tables.backToTable')}
       />
     );
   }
@@ -150,7 +150,7 @@ export default function PartyCharacterPage() {
       title={t('common.loadErrorTitle')}
       description={t('parties.loadSectionFailed')}
       backHref={tablePath(tableId)}
-      backLabel={t('tables.backToTables')}
+      backLabel={t('tables.backToTable')}
     />
   );
 }

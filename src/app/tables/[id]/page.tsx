@@ -241,7 +241,10 @@ export default function TablePage() {
     : undefined;
 
   return (
-    <AppFrame width="standard" header={{ back: '/tables' }}>
+    // Явную цель стрелки не задаём: в тёплом сценарии она ведёт по истории
+    // (дашборд, архив, вкладка стола), а на холодном входе — к списку столов
+    // по `parentRoute`.
+    <AppFrame width="standard" header={{}}>
       <TableHeader
         joined={page.joined}
         canAttach={canAttach}

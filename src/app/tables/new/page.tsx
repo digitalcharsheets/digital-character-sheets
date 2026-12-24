@@ -39,6 +39,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { useGameCatalog } from '@/hooks/use-game-catalog';
+import { useBackNavigation } from '@/hooks/use-smart-back';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 import {
   DEFAULT_PARTY_GRANT,
   PARTY_LIMITS,
@@ -53,10 +55,13 @@ import { currentPathname, loginPath, tablePath } from '@/lib/routes';
  * ростер теряют смысл.
  *
  * Шаги живут в query: `/tables/new` → `?game=…` → `?game=…&edition=…`.
- * Ссылка на шаг переживает F5 и deep link, а браузерная история идёт по
- * шагам; кнопка «Назад» возвращает на предыдущий шаг каноническим URL.
- * Созданный стол показывает код приглашения сразу — сервер отдаёт его один
- * раз, и второй возможности увидеть тот же код не будет.
+ * Ссылка на шаг переживает F5 и deep link. Переходы и Back меняют запись
+ * через `replace`, поэтому мастер занимает одну запись истории, а browser Back
+ * выходит из мастера туда, откуда его открыли. Шаги скрывают стрелку шапки
+ * (у них свой Back); созданный экран оставляет URL деталей и снова показывает
+ * стрелку к origin (или `/tables` на холодном входе). Созданный стол
+ * показывает код приглашения сразу — сервер отдаёт его один раз, и второй
+ * возможности увидеть тот же код не будет.
  */
 type Step = 'game' | 'edition' | 'details';
 
@@ -64,6 +69,7 @@ export default function NewTablePage() {
   const { t, tUnsafe } = useTranslation();
   const { user, isUserLoading } = useLocalAuth();
   const router = useRouter();
+  const { navigateBackTo } = useBackNavigation();
 
   const games = useGameCatalog();
   const searchParams = useSearchParams();
@@ -216,7 +222,18 @@ export default function NewTablePage() {
                 onIssue={() => void issueInvite()}
               />
               <Button asChild data-testid="table-created-open">
-                <Link href={tablePath(created.party.id)}>
+                <Link
+                  href={tablePath(created.party.id)}
+                  onClick={(event) => {
+                    // Созданный экран — подтверждение, а не место, куда стоит
+                    // возвращаться: его состояние локальное, и Back на него
+                    // открыл бы пустой шаг мастера. Поэтому «Открыть стол»
+                    // заменяет запись, а Back со стола ведёт к origin/родителю.
+                    if (!isPlainLeftClick(event)) return;
+                    event.preventDefault();
+                    router.replace(tablePath(created.party.id));
+                  }}
+                >
                   {t('tables.openCreated')}
                 </Link>
               </Button>
@@ -228,7 +245,9 @@ export default function NewTablePage() {
   }
 
   return (
-    <AppFrame width="wide" header={{}}>
+    // У шагов свой Back в заголовке; стрелка шапки скрыта, чтобы не было двух
+    // кнопок «назад» с разными целями. На созданном экране (выше) стрелка есть.
+    <AppFrame width="wide" header={{ back: false }}>
       <PageHeader
         title={t('tables.newTitle')}
         description={t('tables.newDescription')}
@@ -269,7 +288,7 @@ export default function NewTablePage() {
               title={t('tables.stepGameTitle')}
               description={t('tables.stepGameDesc')}
               backLabel={t('tables.backToTables')}
-              onBack={() => router.push('/tables')}
+              onBack={() => navigateBackTo('/tables')}
               testId="tables-back-tables"
             />
             <Card data-testid="tables-step-game">
@@ -283,7 +302,7 @@ export default function NewTablePage() {
                       .map((item) => tUnsafe(item.nameKey))
                       .join(' · ')}
                     testId={`tables-game-${catalogGame.id}`}
-                    onClick={() => router.push(gameUrl(catalogGame.id))}
+                    onClick={() => router.replace(gameUrl(catalogGame.id))}
                   />
                 ))}
               </CardContent>
@@ -308,7 +327,7 @@ export default function NewTablePage() {
                     title={tUnsafe(item.nameKey)}
                     description={tUnsafe(item.descriptionKey)}
                     testId={`tables-edition-${item.id}`}
-                    onClick={() => router.push(editionUrl(game.id, item.id))}
+                    onClick={() => router.replace(editionUrl(game.id, item.id))}
                   />
                 ))}
               </CardContent>
@@ -408,7 +427,16 @@ export default function NewTablePage() {
 
                 <CardFooter className="flex flex-wrap justify-end gap-2">
                   <Button type="button" variant="outline" asChild>
-                    <Link href="/tables">{t('common.cancel')}</Link>
+                    <Link
+                      href="/tables"
+                      onClick={(event) => {
+                        if (!isPlainLeftClick(event)) return;
+                        event.preventDefault();
+                        navigateBackTo('/tables');
+                      }}
+                    >
+                      {t('common.cancel')}
+                    </Link>
                   </Button>
                   <Button
                     type="submit"

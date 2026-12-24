@@ -361,6 +361,7 @@ export const enTables = {
   'tables.joinSuccess': 'You joined the table.',
   'tables.joinNoCode': 'The link has no invite code.',
   'tables.backToTables': 'Back to tables',
+  'tables.backToTable': 'Back to table',
   'tables.notFoundTitle': 'Table not found',
   'tables.notFoundDesc': 'It may have been deleted, or you are not a member.',
 } satisfies Record<string, string>;

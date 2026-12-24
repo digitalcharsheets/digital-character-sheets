@@ -317,6 +317,24 @@ test.describe('архив: вкладка «Столы»', () => {
       await expectNoRawI18nKeys(page, 'архив столов (en)');
       await screenshotPage(page, 'archive-tables-desktop-en.png');
 
+      // Архив → архивный стол → Back ведёт обратно во вкладку «Столы», а не
+      // в /tables: цель — предыдущее место истории.
+      await playerCard
+        .getByTestId(`archive-table-open-${parties!.archivedPlayerId}`)
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tables/${parties!.archivedPlayerId}$`),
+      );
+      const back = page.getByRole('link', { name: 'Back', exact: true });
+      await expect(back).toHaveAttribute('href', '/archive?tab=tables');
+      await back.click();
+      await expect(page).toHaveURL(/\/archive\?tab=tables$/);
+      await expect(page.getByTestId('tables-tab')).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      await expect(page.getByTestId('archive-tables')).toBeVisible();
+
       // Переключение синхронизирует адрес; «Персонажи» — вкладка по умолчанию.
       await page.getByTestId('trash-tab').click();
       await expect(page).toHaveURL(/\/archive\?tab=trash$/);
@@ -486,6 +504,20 @@ test.describe('/tables?archived=1: архив только для чтения',
         '/tables',
       );
       await expectNoRawI18nKeys(page, '/tables?archived=1 (en)');
+
+      // «К активным столам» — back-like: холодный deep link заменяет запись
+      // на /tables, а не добавляет шаг и не оставляет стрелку «вперёд».
+      const historyBefore = await page.evaluate(() => window.history.length);
+      await page.getByTestId('tables-back-active').click();
+      await expect(page).toHaveURL(/\/tables$/);
+      await expect(page.getByTestId('tables-archived-view')).toHaveCount(0);
+      await expect(page.getByTestId('tables-new')).toBeVisible();
+      expect(await page.evaluate(() => window.history.length)).toBe(
+        historyBefore,
+      );
+      await expect(
+        page.getByRole('link', { name: 'Back', exact: true }),
+      ).toHaveCount(0);
     },
   );
 });

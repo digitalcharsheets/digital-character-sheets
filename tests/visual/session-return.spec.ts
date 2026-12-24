@@ -39,6 +39,35 @@ test.describe('возврат после входа по прямой ссылк
     expect(new URL(page.url()).pathname).toBe(sheetPath(characterId));
   });
 
+  test('гость с ссылкой на историю листа возвращается в историю', async ({
+    page,
+    context,
+  }) => {
+    const state = getState();
+    const characterId = state.characters.dnd;
+    const historyHref = `${sheetPath(characterId)}/history`;
+
+    await prepare(context, { authenticated: false });
+    await openApp(page, historyHref);
+
+    // История — owner-only маршрут: гостя уводит на вход с целью возврата,
+    // а не показывает «лист не найден».
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get('next')).toBe(historyHref);
+    await expect(page.getByTestId('history-character-not-found')).toHaveCount(
+      0,
+    );
+
+    await page.getByLabel('Username or Email').fill(state.username);
+    await page.getByLabel('Password', { exact: true }).fill(state.password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+
+    await page.waitForURL((url) => url.pathname === historyHref, {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId('history-page')).toBeVisible();
+  });
+
   test('старая ссылка с next на мастер создания ведёт на главную', async ({
     page,
     context,

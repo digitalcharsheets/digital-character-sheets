@@ -14,6 +14,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useTranslation } from '@/context/language-context';
+import {
+  useBackNavigation,
+  useInvalidateCurrentPlace,
+} from '@/hooks/use-smart-back';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 
 /**
  * ─── LANDMARK: UNAVAILABLE STATE ──────────────────────────────────────────
@@ -21,6 +26,11 @@ import { useTranslation } from '@/context/language-context';
  * персонажей не загрузился. Всегда есть выход — «Повторить» (если ошибка
  * сетевая) и «Вернуться на главную». Без этого сбой сети/прокси выглядел как
  * зависшее приложение.
+ *
+ * Экран недоступности — не место возврата: текущая запись инвалидируется, а
+ * стрелка шапки скрыта, чтобы не дублировать кнопку карточки. Кнопка ведёт к
+ * цели back-like: шаг по истории, если она уже была предыдущим местом, иначе
+ * замена записи (чтобы не осталось стрелки «вперёд» на ошибку).
  */
 export function UnavailableState({
   testId,
@@ -50,12 +60,14 @@ export function UnavailableState({
 }) {
   const { t } = useTranslation();
   const shell = layout === 'shell';
+  const { navigateBackTo } = useBackNavigation();
+  useInvalidateCurrentPlace();
 
   return (
     <AppFrame
       width={shell ? 'standard' : 'full'}
       variant={shell ? 'compact' : 'plain'}
-      header={{}}
+      header={{ back: false }}
     >
       <div className="flex flex-1 items-center justify-center">
         <Card className="w-full max-w-md" data-testid={testId}>
@@ -71,7 +83,14 @@ export function UnavailableState({
               <Button onClick={onAction}>{actionLabel}</Button>
             )}
             <Button variant="outline" asChild>
-              <Link href={backHref}>
+              <Link
+                href={backHref}
+                onClick={(event) => {
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                  navigateBackTo(backHref);
+                }}
+              >
                 {backLabel ?? t('common.backToDashboard')}
               </Link>
             </Button>

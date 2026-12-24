@@ -26,6 +26,8 @@ import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
+import { useBackNavigation } from '@/hooks/use-smart-back';
+import { isPlainLeftClick } from '@/lib/navigation-click';
 import { formatInviteCode, normalizeInviteCode } from '@/lib/parties/shared';
 import {
   currentPathname,
@@ -51,6 +53,7 @@ export default function JoinTablePage() {
   const { user, isUserLoading } = useLocalAuth();
   const userUid = user?.uid ?? null;
   const router = useRouter();
+  const { navigateBackTo } = useBackNavigation();
   const params = useParams<{ code: string }>();
   const rawCode = params?.code ?? '';
   const code = normalizeInviteCode(rawCode);
@@ -141,7 +144,9 @@ export default function JoinTablePage() {
   };
 
   return (
-    <AppFrame width="auth" header={{}}>
+    // У приглашения своя явная кнопка «К списку столов»; стрелка шапки
+    // скрыта, чтобы не дублировать её и не уводить в лист из попапа «Столы».
+    <AppFrame width="auth" header={{ back: false }}>
       <PageHeader
         center
         title={t('tables.joinTitle')}
@@ -231,7 +236,19 @@ export default function JoinTablePage() {
               {joining ? t('tables.joining') : t('tables.joinButton')}
             </Button>
             <Button variant="outline" asChild>
-              <Link href={tablesPath()}>{t('tables.backToTables')}</Link>
+              <Link
+                href={tablesPath()}
+                onClick={(event) => {
+                  // Back-like: если пришли со списка столов — шаг по истории;
+                  // иначе (например, из попапа «Столы» на листе) заменяем
+                  // запись приглашения на /tables, чтобы не было петли.
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                  navigateBackTo(tablesPath());
+                }}
+              >
+                {t('tables.backToTables')}
+              </Link>
             </Button>
           </div>
         </CardContent>

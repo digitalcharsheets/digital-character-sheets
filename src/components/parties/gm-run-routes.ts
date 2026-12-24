@@ -10,11 +10,6 @@ export function tableRunPath(tableId: string): string {
 }
 
 /**
- * «Назад в стол» из ведения: вкладка «Сцены» — рабочее место мастера, откуда
- * он пришёл в ведение. Это явный адрес, а не smart-back: контракт возврата
- * предсказуем при прямом входе и после перезагрузки.
- */
-/**
  * Вход в ведение сразу на нужной сцене (кнопки «Вести игру» в просмотре и
  * редакторе): `?scene=` читает GM-RUN при загрузке, валидирует и чистит
  * адрес, чтобы F5 не повторял активацию.
@@ -23,6 +18,12 @@ export function sceneRunPath(tableId: string, sceneId: string): string {
   return `${tableRunPath(tableId)}?scene=${encodeURIComponent(sceneId)}`;
 }
 
+/**
+ * Вкладка «Сцены» стола. Это не цель кнопки «Назад» из ведения: возврат идёт
+ * по истории (`useBackNavigation().navigateBackTo(tablePath)`), поэтому
+ * восстанавливает ту вкладку и слой, откуда мастер пришёл в ведение. Адрес
+ * нужен явным переходам — например, «Перейти к сценам» из пустого ведения.
+ */
 export function tableScenesPath(tableId: string): string {
   return `${tablePath(tableId)}?tab=scenes`;
 }

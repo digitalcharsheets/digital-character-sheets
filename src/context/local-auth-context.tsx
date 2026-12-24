@@ -362,6 +362,9 @@ export function LocalAuthProvider({ children }: { children: ReactNode }) {
         clearLocalAccountData();
         setUser(null);
         setLastAuthKind(null);
+        // Удаление аккаунта — потеря сессии: история вкладки не должна
+        // предлагать вернуться на страницы удалённого пользователя.
+        resetNavigationTrail();
         return { success: true };
       } catch (error) {
         logFailure('client.auth.account_delete.failed', error);
