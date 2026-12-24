@@ -160,6 +160,24 @@ export interface Launcher {
     help: boolean;
   };
   buildHelpText(): string;
+  stopChild(
+    child: unknown,
+    tracker: {
+      exitPromise: Promise<unknown>;
+      exited: boolean;
+      stopPromise?: Promise<unknown> | null;
+    },
+    options?: {
+      graceMs?: number;
+      fallbackMs?: number;
+      killMs?: number;
+      logFile?: string | null;
+      platform?: string;
+    },
+  ): Promise<{ method: string; exited: boolean }>;
+  SHUTDOWN_GRACE_MS: number;
+  FALLBACK_GRACE_MS: number;
+  KILL_GRACE_MS: number;
   resolveAppLayout(options: {
     launcherDir: string;
     exists?: (file: string) => boolean;
@@ -283,6 +301,8 @@ const STRIP_ENV = [
   'FAKE_ENV_OUT',
   'FAKE_STOP_OUT',
   'FAKE_PASSWORD',
+  'FAKE_IGNORE_IPC',
+  'FAKE_IGNORE_SIGNALS',
   'UPGRADE_MARKER',
   'UPGRADE_EXIT',
 ];
@@ -341,12 +361,25 @@ export function fakeStartSource(): string {
     '  if (stopping) return;',
     '  stopping = true;',
     "  if (process.env.FAKE_STOP_OUT) fs.appendFileSync(process.env.FAKE_STOP_OUT, signal + '\\n');",
+    "  console.log(JSON.stringify({ event: 'shutdown.start', signal }));",
     "  console.log(JSON.stringify({ event: 'fake.stop', signal }));",
-    '  server.close(() => process.exit(0));',
+    '  server.close(() => {',
+    "    console.log(JSON.stringify({ event: 'shutdown.done', signal }));",
+    '    process.exit(0);',
+    '  });',
+    '  if (typeof server.closeAllConnections === "function") server.closeAllConnections();',
     '  setTimeout(() => process.exit(0), 1000).unref();',
     '}',
-    "process.on('SIGTERM', () => stop('SIGTERM'));",
-    "process.on('SIGINT', () => stop('SIGINT'));",
+    "if (process.env.FAKE_IGNORE_IPC !== '1') {",
+    "  process.on('message', (message) => {",
+    "    if (message && message.type === 'shutdown') stop('ipc');",
+    '  });',
+    "  process.on('disconnect', () => stop('disconnect'));",
+    '}',
+    "if (process.env.FAKE_IGNORE_SIGNALS !== '1') {",
+    "  process.on('SIGTERM', () => stop('SIGTERM'));",
+    "  process.on('SIGINT', () => stop('SIGINT'));",
+    '}',
     "server.listen(Number(process.env.PORT), '0.0.0.0');",
   ].join('\n');
 }
@@ -378,6 +411,22 @@ export interface LauncherProc {
   wait(timeoutMs?: number): Promise<RunResult>;
 }
 
+/** Копить stdout/stderr дочернего процесса для проверок и сообщений. */
+export function collectOutput(child: ChildProcess): {
+  stdout(): string;
+  stderr(): string;
+} {
+  let out = '';
+  let err = '';
+  child.stdout?.on('data', (chunk: Buffer) => {
+    out += chunk.toString('utf8');
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    err += chunk.toString('utf8');
+  });
+  return { stdout: () => out, stderr: () => err };
+}
+
 export function startLauncher(
   launcherPath: string,
   args: string[],
@@ -393,14 +442,7 @@ export function startLauncher(
     // порт и каталог). На Windows группа не используется.
     detached: process.platform !== 'win32',
   });
-  let out = '';
-  let err = '';
-  child.stdout?.on('data', (chunk: Buffer) => {
-    out += chunk.toString('utf8');
-  });
-  child.stderr?.on('data', (chunk: Buffer) => {
-    err += chunk.toString('utf8');
-  });
+  const output = collectOutput(child);
   const wait = (timeoutMs = 20_000): Promise<RunResult> =>
     new Promise((resolve, reject) => {
       let settled = false;
@@ -409,14 +451,21 @@ export function startLauncher(
         settled = true;
         child.kill('SIGKILL');
         reject(
-          new Error(`timeout waiting launcher; stdout=${out}\nstderr=${err}`),
+          new Error(
+            `timeout waiting launcher; stdout=${output.stdout()}\nstderr=${output.stderr()}`,
+          ),
         );
       }, timeoutMs);
       child.once('close', (code, signal) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        resolve({ status: code, signal, stdout: out, stderr: err });
+        resolve({
+          status: code,
+          signal,
+          stdout: output.stdout(),
+          stderr: output.stderr(),
+        });
       });
       child.once('error', (error) => {
         if (settled) return;
@@ -425,7 +474,7 @@ export function startLauncher(
         reject(error);
       });
     });
-  return { child, stdout: () => out, stderr: () => err, wait };
+  return { child, ...output, wait };
 }
 
 export async function runLauncher(

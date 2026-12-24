@@ -132,6 +132,33 @@ describe('scripts/start.mjs: preload и аргументы next start', () => {
     expect(source).toContain('DCS_AUTO_UPGRADE');
     expect(source).toContain('data-upgrade --auto завершился с кодом');
   });
+
+  it('передаёт shutdown в next start по IPC и не оставляет его сиротой', () => {
+    expect(source).toMatch(/stdio: \['inherit', 'inherit', 'inherit', 'ipc'\]/);
+    expect(source).toContain("process.on('message'");
+    expect(source).toContain("process.on('disconnect'");
+    expect(source).toContain("child.send({ type: 'shutdown' })");
+    expect(source).toContain("child.kill('SIGTERM')");
+  });
+});
+
+describe('scripts/graceful-shim.cjs: остановка по IPC и сигналам', () => {
+  const source = fs.readFileSync(
+    path.join(ROOT, 'scripts', 'graceful-shim.cjs'),
+    'utf8',
+  );
+
+  it('слушает команду shutdown и обрыв канала, сохраняя SIGTERM/SIGINT', () => {
+    expect(source).toContain("process.on('message'");
+    expect(source).toContain("message.type === 'shutdown'");
+    expect(source).toContain("shutdown('ipc')");
+    expect(source).toContain("process.on('disconnect'");
+    expect(source).toContain("shutdown('ipc-disconnect')");
+    expect(source).toContain("process.on('SIGTERM'");
+    expect(source).toContain("process.on('SIGINT'");
+    expect(source).toContain("event: 'shutdown.start'");
+    expect(source).toContain("event: 'shutdown.done'");
+  });
 });
 
 describe('scripts/release.mjs: LAN-шим и start.js архива', () => {

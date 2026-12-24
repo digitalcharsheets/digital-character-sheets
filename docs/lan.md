@@ -328,6 +328,13 @@ waits for in-flight responses, logs `shutdown.start`/`shutdown.done`, and
 force-closes connections after 10 seconds. On a clean stop the data directory
 is released; a second start takes the instance lock again.
 
+When the launcher manages the server, a normal stop sends the `{type:'shutdown'}`
+command over Node IPC: Windows does not deliver `SIGTERM`, so IPC is the primary
+path there, while a signal or forced kill is only a fallback. The launcher waits
+for the server to exit and the port to be released; a forced kill after the
+timeout is logged as `shutdown.fallback`. If the IPC channel closes because the
+parent died, the server shuts down as well instead of staying orphaned.
+
 - **Stop**: `Ctrl+C` in the terminal, or `kill -TERM <pid>`; under systemd,
   `sudo systemctl stop dcs-prod`.
 - **Restart**: stop, then run the start command again; under systemd,

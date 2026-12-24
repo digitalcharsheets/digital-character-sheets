@@ -1758,15 +1758,16 @@ checks `/privacy` 404 (private preset), registers an account over HTTP without
 consent, checks that the LAN `Set-Cookie` has no `Secure` or `__Host-`, signs
 in, reads `/api/characters` (and checks `401` without the cookie), and checks
 that the generated administrator password never reaches
-`<data-dir>/logs/server.log`. It then stops the server: Linux/macOS send
-SIGTERM and expect exit 0, a released instance lock and a free port; Windows
-terminates the process tree and waits for the port to be free (the launcher's
-exit code is not asserted as 0 there). The temporary data directory is removed
-at the end, on failure too unless `--keep` is passed; `--keep` keeps the
-temporary directory and logs and prints the path. Exit code 0 means all checks
-passed, 1 means any failure or timeout. On failure the redacted tails of
-`server.log` and the launcher log are printed. `--help` documents `--app-dir`,
-`--node`, `--port` and `--keep`.
+`<data-dir>/logs/server.log`. It then stops the launcher with the
+`{type:'shutdown'}` command over Node IPC on every OS and expects exit 0, a
+released instance lock, a free port and `shutdown.start`/`shutdown.done` in
+`server.log`; SIGTERM and `taskkill /T /F` are fallback only, and a fallback
+fails the smoke. The temporary data directory is removed at the end, on
+failure too unless `--keep` is passed; `--keep` keeps the temporary directory
+and logs and prints the path. Exit code 0 means all checks passed, 1 means any
+failure or timeout. On failure the redacted tails of `server.log` and the
+launcher log are printed. `--help` documents `--app-dir`, `--node`, `--port`
+and `--keep`.
 
 ### Local run
 

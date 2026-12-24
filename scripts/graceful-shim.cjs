@@ -16,9 +16,12 @@ http.createServer = function createServer(...args) {
   return server;
 };
 
-function shutdown(signal) {
+function shutdown(reason) {
   if (shuttingDown) return;
   shuttingDown = true;
+  // Поле события называется signal, чтобы формат лога не разъезжался с
+  // прямыми запусками; для IPC там будет 'ipc' или 'ipc-disconnect'.
+  const signal = reason;
   console.log(
     JSON.stringify({
       ts: new Date().toISOString(),
@@ -72,3 +75,9 @@ function shutdown(signal) {
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+// Node IPC от обёртки/лаунчера: на Windows SIGTERM не доставляется, поэтому
+// штатная остановка идёт командой; обрыв канала означает смерть родителя.
+process.on('message', (message) => {
+  if (message && message.type === 'shutdown') shutdown('ipc');
+});
+process.on('disconnect', () => shutdown('ipc-disconnect'));

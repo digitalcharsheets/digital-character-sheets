@@ -77,8 +77,36 @@ const child = spawn(
     'start',
     ...nextArgs,
   ],
-  { stdio: 'inherit', env: process.env },
+  // IPC-канал нужен для штатной остановки на Windows, где SIGTERM не
+  // доставляется; graceful-shim в дочернем процессе слушает команду shutdown
+  // и обрыв канала (смерть обёртки).
+  { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], env: process.env },
 );
+
+let shutdownForwarded = false;
+function forwardShutdown() {
+  if (shutdownForwarded || child.exitCode !== null) return;
+  shutdownForwarded = true;
+  if (child.connected) {
+    try {
+      child.send({ type: 'shutdown' });
+      return;
+    } catch {
+      /* канал закрылся между проверкой и send — ниже сигнал */
+    }
+  }
+  // Старый/неподключённый процесс: на POSIX SIGTERM ещё даёт graceful-путь.
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    /* уже завершился */
+  }
+}
+
+process.on('message', (message) => {
+  if (message && message.type === 'shutdown') forwardShutdown();
+});
+process.on('disconnect', () => forwardShutdown());
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {

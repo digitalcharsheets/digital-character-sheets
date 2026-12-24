@@ -158,7 +158,7 @@ describe('launcher: --headless', () => {
       proc.child.kill('SIGTERM');
       const result = await proc.wait();
       expect(result.status).toBe(0);
-      expect(fs.readFileSync(stopOut, 'utf8')).toContain('SIGTERM');
+      expect(fs.readFileSync(stopOut, 'utf8')).toContain('ipc');
       await waitUntil(async () => !(await portBusy(port)), 'port free');
     } finally {
       stopQuietly(proc.child);

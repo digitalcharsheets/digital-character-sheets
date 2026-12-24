@@ -1,10 +1,12 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
+
+import { collectOutput } from '@tests/support/launcher';
 
 /**
  * ─── LANDMARK: ARCHIVE START SCRIPT ────────────────────────────────────────
@@ -162,6 +164,11 @@ describe('start.js архива: шаблон и синтаксис', () => {
     const script = renderStartScript();
     expect(script).toContain("process.on('SIGTERM'");
     expect(script).toContain("process.on('SIGINT'");
+    expect(script).toContain("process.on('message'");
+    expect(script).toContain("message.type === 'shutdown'");
+    expect(script).toContain("shutdown('ipc')");
+    expect(script).toContain("process.on('disconnect'");
+    expect(script).toContain("shutdown('ipc-disconnect')");
     expect(script).toContain("event: 'shutdown.start'");
     expect(script).toContain("event: 'shutdown.done'");
     expect(script).toContain("event: 'shutdown.timeout'");
@@ -171,6 +178,86 @@ describe('start.js архива: шаблон и синтаксис', () => {
     expect(script).toContain("require('./lan-edge-shim.cjs');");
     expect(script).toContain("require('./server.js');");
   });
+});
+
+/** Runtime с настоящим http-сервером: shutdown закрывает его и выходит 0. */
+function makeIpcRuntimeDir(): string {
+  const dir = makeRuntimeDir(renderStartScript());
+  fs.writeFileSync(
+    path.join(dir, 'server.js'),
+    [
+      "const http = require('node:http');",
+      'const server = http.createServer((req, res) => {',
+      '  res.writeHead(200);',
+      "  res.end('ok');",
+      '});',
+      "server.listen(0, '127.0.0.1', () => console.log('SERVER_LISTENING'));",
+    ].join('\n'),
+  );
+  return dir;
+}
+
+function startStartWithIpc(dir: string) {
+  const child = spawn(process.execPath, ['start.js'], {
+    cwd: dir,
+    env: { ...process.env, DCS_AUTO_UPGRADE: '0' },
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
+  const output = collectOutput(child);
+  const exited = new Promise<{
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }>((resolve) => {
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+  const waitFor = async (needle: string): Promise<void> => {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      if (output.stdout().includes(needle)) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error(
+      `timeout waiting ${needle}; out=${output.stdout()} err=${output.stderr()}`,
+    );
+  };
+  return { child, exited, waitFor, out: output.stdout };
+}
+
+describe('start.js архива: штатная остановка по IPC', () => {
+  it('команда shutdown закрывает сервер и пишет shutdown.start/done', async () => {
+    const dir = makeIpcRuntimeDir();
+    const proc = startStartWithIpc(dir);
+    try {
+      await proc.waitFor('SERVER_LISTENING');
+      proc.child.send({ type: 'shutdown' });
+      const { code, signal } = await proc.exited;
+      expect(signal).toBeNull();
+      expect(code).toBe(0);
+      expect(proc.out()).toContain('"event":"shutdown.start"');
+      expect(proc.out()).toContain('"signal":"ipc"');
+      expect(proc.out()).toContain('"event":"shutdown.done"');
+      expect(proc.out()).not.toContain('shutdown.timeout');
+    } finally {
+      proc.child.kill('SIGKILL');
+    }
+  });
+
+  it('обрыв канала (смерть родителя) тоже гасит сервер, а не оставляет сироту', async () => {
+    const dir = makeIpcRuntimeDir();
+    const proc = startStartWithIpc(dir);
+    try {
+      await proc.waitFor('SERVER_LISTENING');
+      proc.child.disconnect();
+      const { code, signal } = await proc.exited;
+      expect(signal).toBeNull();
+      expect(code).toBe(0);
+      expect(proc.out()).toContain('"event":"shutdown.start"');
+      expect(proc.out()).toContain('"signal":"ipc-disconnect"');
+      expect(proc.out()).toContain('"event":"shutdown.done"');
+    } finally {
+      proc.child.kill('SIGKILL');
+    }
+  }, 10_000);
 });
 
 describe('start.js архива: preflight Node >= 22.12', () => {

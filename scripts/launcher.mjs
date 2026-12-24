@@ -57,6 +57,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   accessSync,
+  appendFileSync,
   closeSync,
   existsSync,
   constants as fsConstants,
@@ -88,7 +89,14 @@ export const LAST_SCAN_PORT = 3010;
 export const READY_TIMEOUT_MS = 60_000;
 export const HEALTH_TIMEOUT_MS = 1500;
 export const HEALTH_POLL_MS = 350;
-export const STOP_GRACE_MS = 15_000;
+/** Сколько ждать штатного выхода по IPC до сигнала/принудительного завершения. */
+export const SHUTDOWN_GRACE_MS = 10_000;
+/** Сколько ждать выхода после fallback-сигнала (POSIX, старый сервер). */
+export const FALLBACK_GRACE_MS = 2_000;
+/** Сколько ждать после принудительного kill, прежде чем сдаться. */
+export const KILL_GRACE_MS = 3_000;
+export const STOP_GRACE_MS =
+  SHUTDOWN_GRACE_MS + FALLBACK_GRACE_MS + KILL_GRACE_MS;
 export const LOG_TAIL_LINES = 60;
 export const LOG_TAIL_BYTES = 256 * 1024;
 export const DEFAULT_CONFIG_PATH = './dcs.config.private.example.json';
@@ -1097,7 +1105,8 @@ export function buildHelpText() {
                      запущенном экземпляре — его /connect; --no-open и
                      --headless браузер не открывают
   --headless         foreground без меню и браузера; SIGINT/SIGTERM
-                     пересылаются серверу, лаунчер ждёт его выхода
+                     запускают штатную остановку сервера (IPC), лаунчер ждёт
+                     его выхода и освобождения порта
   --connect          показать адреса и ссылку на /connect и выйти; сервер не
                      запускает и браузер не открывает; чтобы открыть /connect,
                      используйте --open-connect
@@ -1152,7 +1161,7 @@ export function buildHelpText() {
 Меню (только в терминале; без TTY без --headless лаунчер работает как
 --headless, без меню и браузера):
   1) Запустить        поднять сервер (если ещё не запущен)
-  2) Остановить       SIGTERM, дождаться выхода, освободить порт
+  2) Остановить       штатная остановка (IPC), дождаться выхода, освободить порт
   3) Перезапустить    остановить и запустить заново
   4) Бэкап            ops/dcs-backup.mjs --data-dir <data-dir>
                       --out <data-dir>/../backups (в чекауте —
@@ -2088,6 +2097,9 @@ function createChildTracker(child) {
   child.once('error', (error) => settle({ code: 1, signal: null, error }));
   return {
     exitPromise,
+    // Promise остановки: повторный вызов stopChild (контроллер сигналов и
+    // abort-ветка launchServer) не должен слать shutdown/kill второй раз.
+    stopPromise: null,
     get exited() {
       return exitInfo !== null;
     },
@@ -2123,22 +2135,118 @@ function waitWithTimeout(promise, timeoutMs) {
   });
 }
 
-async function stopChild(child, tracker, { graceMs = STOP_GRACE_MS } = {}) {
-  if (!child || !tracker || tracker.exited) return;
+/** Дописать событие лаунчера в server.log, не роняя остановку из-за лога. */
+function logLauncherEvent(logFile, event) {
+  if (!logFile) return;
   try {
-    child.kill('SIGTERM');
+    appendFileSync(
+      logFile,
+      `${JSON.stringify({
+        ts: new Date().toISOString(),
+        severity: 'warn',
+        ...event,
+      })}\n`,
+    );
   } catch {
-    /* процесс уже завершился */
+    /* диск или лог недоступен — остановка важнее записи */
   }
-  const exited = await waitWithTimeout(tracker.exitPromise, graceMs);
-  if (!exited && !tracker.exited) {
+}
+
+/**
+ * Остановить сервер: сначала команда `shutdown` по Node IPC, затем fallback.
+ *
+ * На Windows SIGTERM не доставляется, поэтому штатный путь — IPC; POSIX-сигнал
+ * остаётся первым fallback для старого сервера без обработчика IPC, а
+ * принудительный kill — последним средством и пишется в журнал событием
+ * `shutdown.fallback`, чтобы его было видно в диагностике.
+ *
+ * @param {import('node:child_process').ChildProcess} child
+ * @param {{ exitPromise: Promise<unknown>, exited: boolean, stopPromise?: Promise<unknown> | null }} tracker
+ * @param {{ graceMs?: number, fallbackMs?: number, killMs?: number, logFile?: string | null, platform?: string }} [options]
+ * @returns {Promise<{ method: 'none' | 'ipc' | 'signal' | 'forced', exited: boolean }>}
+ */
+export function stopChild(
+  child,
+  tracker,
+  {
+    graceMs = SHUTDOWN_GRACE_MS,
+    fallbackMs = FALLBACK_GRACE_MS,
+    killMs = KILL_GRACE_MS,
+    logFile = null,
+    platform = process.platform,
+  } = {},
+) {
+  if (!child || !tracker || tracker.exited) {
+    return Promise.resolve({ method: 'none', exited: true });
+  }
+  if (tracker.stopPromise) return tracker.stopPromise;
+  tracker.stopPromise = (async () => {
+    const waitForExit = (timeoutMs) =>
+      waitWithTimeout(tracker.exitPromise, timeoutMs);
+    const forceKill = async () => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* уже завершился */
+      }
+      const exited = await waitForExit(killMs);
+      logLauncherEvent(logFile, {
+        event: 'shutdown.fallback',
+        method: 'forced',
+        pid: child.pid ?? null,
+      });
+      return { method: 'forced', exited };
+    };
+
+    let sentIpc = false;
+    if (child.connected && typeof child.send === 'function') {
+      try {
+        child.send({ type: 'shutdown' });
+        sentIpc = true;
+      } catch {
+        sentIpc = false;
+      }
+    }
+    if (sentIpc) {
+      if (await waitForExit(graceMs)) return { method: 'ipc', exited: true };
+      // Старый сервер мог не знать команду: на POSIX пробуем SIGTERM.
+      // На Windows сигнал не доставляется — сразу принудительное завершение.
+      if (platform !== 'win32') {
+        try {
+          child.kill('SIGTERM');
+        } catch {
+          /* уже завершился */
+        }
+        if (await waitForExit(fallbackMs)) {
+          logLauncherEvent(logFile, {
+            event: 'shutdown.fallback',
+            method: 'signal',
+            pid: child.pid ?? null,
+          });
+          return { method: 'signal', exited: true };
+        }
+      }
+      return forceKill();
+    }
+
+    // Канала IPC нет: старый сервер или процесс уже отключился.
+    if (platform === 'win32') return forceKill();
     try {
-      child.kill('SIGKILL');
+      child.kill('SIGTERM');
     } catch {
       /* уже завершился */
     }
-    await waitWithTimeout(tracker.exitPromise, 5000);
-  }
+    if (await waitForExit(graceMs)) {
+      logLauncherEvent(logFile, {
+        event: 'shutdown.fallback',
+        method: 'signal',
+        pid: child.pid ?? null,
+      });
+      return { method: 'signal', exited: true };
+    }
+    return forceKill();
+  })();
+  return tracker.stopPromise;
 }
 
 function signalExitCode(signal) {
@@ -2151,13 +2259,17 @@ function signalExitCode(signal) {
  * Единый обработчик SIGINT/SIGTERM на время запуска и работы сервера.
  * Сигнал может прийти ещё до готовности (пока лаунчер ждёт health), поэтому
  * обработчики ставятся до spawn, а дочерний процесс прикрепляется сразу после
- * создания: SIGTERM в этот момент пересылается серверу, а не убивает лаунчер,
+ * создания: сигнал запускает штатную остановку сервера, а не убивает лаунчер,
  * оставляя сервер сиротой. Лаунчер ждёт выхода сервера.
  */
-function createStopController() {
+function createStopController({ logFile = null } = {}) {
   let signal = null;
   let child = null;
   let tracker = null;
+  const beginStop = () => {
+    if (!child || !tracker || tracker.exited) return;
+    void stopChild(child, tracker, { logFile });
+  };
   const controller = {
     get signal() {
       return signal;
@@ -2166,13 +2278,7 @@ function createStopController() {
     attach(nextChild, nextTracker) {
       child = nextChild;
       tracker = nextTracker;
-      if (signal && tracker && !tracker.exited) {
-        try {
-          child.kill(signal);
-        } catch {
-          /* уже завершился */
-        }
-      }
+      if (signal) beginStop();
     },
     detach() {
       child = null;
@@ -2181,13 +2287,9 @@ function createStopController() {
     handle(nextSignal) {
       if (signal) return;
       signal = nextSignal;
-      if (child && tracker && !tracker.exited) {
-        try {
-          child.kill(nextSignal);
-        } catch {
-          /* уже завершился */
-        }
-      }
+      // Сигнал тоже идёт через штатную остановку (IPC), а не убивает процесс
+      // сразу: в `--headless`/меню это даёт shutdown.start/shutdown.done.
+      beginStop();
       controller.onSignal?.(nextSignal);
     },
     dispose() {
@@ -2379,7 +2481,9 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
       child = spawn(process.execPath, [entryPath], {
         cwd: ctx.appDir,
         env: envInfo.env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        // Четвёртый канал — Node IPC: штатная команда shutdown и признак
+        // «родитель умер» для сервера (особенно на Windows, где SIGTERM нет).
+        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,
       });
       teeChildOutput(child, logFd);
@@ -2388,7 +2492,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
       child = spawn(process.execPath, [entryPath], {
         cwd: ctx.appDir,
         env: envInfo.env,
-        stdio: ['ignore', logFd, logFd],
+        stdio: ['ignore', logFd, logFd, 'ipc'],
         windowsHide: true,
       });
       try {
@@ -2440,7 +2544,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   }
 
   if (controller?.signal) {
-    await stopChild(child, tracker);
+    await stopChild(child, tracker, { logFile: ctx.logFile });
     controller.detach();
     const info = tracker.exitInfo;
     // Если сервер успел штатно обработать сигнал и вышел с кодом 0, лаунчер
@@ -2453,7 +2557,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   }
 
   if (degraded) {
-    await stopChild(child, tracker);
+    await stopChild(child, tracker, { logFile: ctx.logFile });
     controller?.detach();
     return {
       outcome: 'degraded',
@@ -2476,7 +2580,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     };
   }
 
-  await stopChild(child, tracker);
+  await stopChild(child, tracker, { logFile: ctx.logFile });
   controller?.detach();
   return {
     outcome: 'error',
@@ -2666,34 +2770,15 @@ async function runConnect(ctx) {
 }
 
 function waitForServerExit(child, tracker, controller) {
+  // Принудительный fallback и таймауты живут в stopChild: контроллер сигналов
+  // запускает ту же штатную остановку; здесь только ждём выхода сервера.
   return new Promise((resolve) => {
     let finished = false;
-    let killTimer = null;
-    const cleanup = () => {
-      if (killTimer) clearTimeout(killTimer);
-      controller.onSignal = null;
-    };
     const finish = (code) => {
       if (finished) return;
       finished = true;
-      cleanup();
       resolve(code);
     };
-    // Сигнал уже переслан серверу контроллером; если он завис — добиваем.
-    const armKillTimer = () => {
-      if (killTimer || finished || tracker.exited) return;
-      killTimer = setTimeout(() => {
-        if (finished || tracker.exited) return;
-        try {
-          child.kill('SIGKILL');
-        } catch {
-          /* уже завершился */
-        }
-      }, STOP_GRACE_MS);
-      killTimer.unref?.();
-    };
-    controller.onSignal = armKillTimer;
-    if (controller.signal) armKillTimer();
     tracker.exitPromise.then((info) => {
       if (controller.signal) {
         finish(info.code ?? signalExitCode(controller.signal));
@@ -2707,7 +2792,15 @@ function waitForServerExit(child, tracker, controller) {
 }
 
 async function runHeadless(ctx) {
-  const controller = createStopController();
+  const controller = createStopController({ logFile: ctx.logFile });
+  // Родитель (kit-smoke, тесты, обёртка) может штатно остановить лаунчер
+  // командой по IPC; обрыв канала тоже гасит сервер, чтобы не оставить сироту.
+  const onParentMessage = (message) => {
+    if (message && message.type === 'shutdown') controller.handle('ipc');
+  };
+  const onParentDisconnect = () => controller.handle('ipc-disconnect');
+  process.on('message', onParentMessage);
+  process.on('disconnect', onParentDisconnect);
   try {
     const result = await launchServer(ctx, { mirror: true, controller });
     if (result.outcome === 'aborted') {
@@ -2731,11 +2824,13 @@ async function runHeadless(ctx) {
     printCredentials(ctx, { hintIfMissing: true });
     if (result.backupReminder) printBackupReminder(ctx);
     console.log(
-      '  Сервер работает в foreground; остановка — Ctrl+C или SIGTERM.',
+      '  Сервер работает в foreground; остановка — Ctrl+C или SIGTERM (штатная).',
     );
     console.log('');
     return await waitForServerExit(result.child, result.tracker, controller);
   } finally {
+    process.removeListener('message', onParentMessage);
+    process.removeListener('disconnect', onParentDisconnect);
     controller.dispose();
   }
 }
@@ -2769,8 +2864,10 @@ async function stopSession(ctx, session, { quiet = false } = {}) {
   const wasRunning = !session.tracker?.exited;
   if (wasRunning) {
     if (!quiet)
-      console.log('  Останавливаю сервер (SIGTERM, жду завершения)...');
-    await stopChild(session.child, session.tracker);
+      console.log(
+        '  Останавливаю сервер (штатная остановка, жду завершения)...',
+      );
+    await stopChild(session.child, session.tracker, { logFile: ctx.logFile });
   }
   session.child = null;
   session.tracker = null;
@@ -3146,7 +3243,7 @@ function menuOpenFolder(ctx) {
 }
 
 async function runMenu(ctx) {
-  const controller = createStopController();
+  const controller = createStopController({ logFile: ctx.logFile });
   const session = { child: null, tracker: null, port: null };
   let rl = null;
   let shuttingDown = false;
@@ -3290,7 +3387,7 @@ function prepareContext(args) {
 
 /**
  * Точка входа CLI. Возвращает код выхода; не вызывает process.exit, чтобы
- * stdout/stderr успели дописаться (кроме аварийного SIGKILL в waitForServerExit).
+ * stdout/stderr успели дописаться (принудительный fallback живёт в stopChild).
  */
 export async function main(argv = process.argv.slice(2)) {
   let args;

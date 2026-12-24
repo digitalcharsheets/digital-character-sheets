@@ -121,7 +121,7 @@ describe('launcher: single-instance', () => {
     expect(result.stderr).toContain('Запущенный сервер остановлен');
     expect(markerCount(marker)).toBe(1);
     await waitUntil(async () => !(await portBusy(port)), 'port free');
-    expect(fs.readFileSync(stopOut, 'utf8')).toContain('SIGTERM');
+    expect(fs.readFileSync(stopOut, 'utf8')).toContain('ipc');
   });
 });
 

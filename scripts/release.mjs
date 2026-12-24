@@ -432,6 +432,12 @@ function shutdown(signal) {
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
+// Windows не доставляет SIGTERM, поэтому лаунчер/агент шлют команду по Node IPC.
+// Обрыв канала — смерть родителя: сервер не должен оставаться сиротой.
+process.on('message', (message) => {
+  if (message && message.type === 'shutdown') shutdown('ipc');
+});
+process.on('disconnect', () => shutdown('ipc-disconnect'));
 // LAN-режим: шим ставит x-real-ip из сокета и убирает клиентский XFF;
 // в proxy он ничего не меняет.
 require('./lan-edge-shim.cjs');

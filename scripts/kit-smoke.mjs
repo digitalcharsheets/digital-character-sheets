@@ -21,11 +21,12 @@
  *      с cookie входа → 200;
  *   7. пароль первого администратора из `.initial-admin.txt` (и пароль
  *      smoke-пользователя) отсутствует в `<data-dir>/logs/server.log`;
- *   8. остановка: Linux/macOS — SIGTERM, лаунчер обязан выйти с кодом 0,
- *      `.instance.lock` снят, порт свободен; Windows — `taskkill /PID <launcher>
- *      /T /F`, проверяются свободный порт и отсутствие дочернего сервера
- *      (жёсткое завершение и невозможность проверить код выхода — осознанное
- *      отличие Windows: SIGTERM там не доставляется как POSIX-сигнал).
+ *   8. остановка: штатная команда `{type:'shutdown'}` по Node IPC на всех ОС
+ *      (на Windows SIGTERM не доставляется, поэтому IPC — основной путь);
+ *      лаунчер обязан выйти с кодом 0, в `logs/server.log` есть
+ *      `shutdown.start`/`shutdown.done`, `.instance.lock` снят, порт свободен.
+ *      SIGTERM/`taskkill /T /F` остаются только аварийным fallback и в
+ *      успешном прогоне не используются.
  *
  * Секреты (пароль smoke-пользователя, пароль первого администратора, значения
  * `dcs_session`) не печатаются: хвосты логов при ошибке редактируются, а
@@ -51,7 +52,7 @@ const STEP_TIMEOUT_MS = 30_000;
 /** Ожидание штатного выхода лаунчера после SIGTERM. */
 const STOP_TIMEOUT_MS = 30_000;
 const FORCE_KILL_TIMEOUT_MS = 5_000;
-/** Windows: taskkill /T /F и ожидание освобождения порта. */
+/** Windows fallback: taskkill /T /F и ожидание освобождения порта. */
 const WINDOWS_KILL_TIMEOUT_MS = 20_000;
 const PORT_FREE_TIMEOUT_MS = 15_000;
 const LOCK_TIMEOUT_MS = 3_000;
@@ -82,10 +83,9 @@ const HELP = `Kit smoke L1-комплекта: запуск launcher.mjs, health
   * GET /api/characters с cookie -> 200, без cookie -> 401;
   * POST /api/auth (вход) -> 200, cookie входа; GET /api/characters -> 200;
   * пароль из .initial-admin.txt отсутствует в <data-dir>/logs/server.log;
-  * остановка: Linux/macOS — SIGTERM, exit 0, .instance.lock снят, порт
-    свободен; Windows — taskkill /PID <launcher> /T /F, порт свободен,
-    дочерний сервер не остался (код выхода лаунчера на Windows не проверяется:
-    SIGTERM не доставляется как POSIX-сигнал, это осознанное отличие).
+  * остановка: команда shutdown по IPC на всех ОС, exit 0, shutdown.start/done
+    в server.log, .instance.lock снят, порт свободен; SIGTERM и taskkill /T /F
+    — только аварийный fallback (в успешном прогоне не используются).
 
 Временный data-dir создаётся в системном temp и удаляется в конце (кроме
 --keep). Пароли и значения сессий не печатаются; при ошибке показываются
@@ -655,67 +655,47 @@ function waitForExit(watcher, timeoutMs) {
   });
 }
 
-/** Linux/macOS: SIGTERM лаунчеру → ждём exit; при зависании — SIGKILL. */
-async function stopPosix({ child, watcher, dataDir }) {
-  if (watcher.exited) return { ...watcher.info, forced: false };
-  try {
-    child.kill('SIGTERM');
-  } catch {
-    /* процесс уже завершился */
-  }
-  const info = await waitForExit(watcher, STOP_TIMEOUT_MS);
-  if (info) return { ...info, forced: false };
-  const serverPid = readLockPid(dataDir);
-  signalPid(serverPid, 'SIGKILL');
-  signalPid(child.pid, 'SIGKILL');
-  const killed = await waitForExit(watcher, FORCE_KILL_TIMEOUT_MS);
-  return {
-    ...(killed ?? { code: null, signal: 'SIGKILL' }),
-    forced: true,
-  };
-}
-
 /**
- * Windows: `taskkill /PID <launcher> /T /F` гасит дерево; затем проверяем, что
- * сервер из `.instance.lock` не жив и порт свободен. Код выхода лаунчера не
- * проверяем: принудительное завершение — осознанное отличие Windows.
+ * Штатная остановка лаунчера: команда `{type:'shutdown'}` по IPC (все ОС).
+ * Лаунчер сам гасит сервер через IPC и ждёт его выхода. SIGTERM (POSIX) и
+ * `taskkill /T /F` (Windows) — только fallback, если IPC не сработал; в
+ * успешном прогоне fallback не ожидается.
  */
-async function stopWindows({ child, watcher, dataDir, port }) {
-  const launcherPid = child.pid ?? null;
-  const serverPid = readLockPid(dataDir);
-  const forced = [];
-  if (launcherPid && !watcher.exited) {
-    const kill = taskkillTree(launcherPid);
-    if (!kill.ok) {
-      forced.push(
-        `taskkill launcher ${launcherPid}: ${kill.message || 'ошибка'}`,
-      );
+async function stopLauncher({ child, watcher, dataDir, platform }) {
+  if (watcher.exited)
+    return { ...watcher.info, forced: false, method: 'exited' };
+  let sent = false;
+  if (child.connected && typeof child.send === 'function') {
+    try {
+      child.send({ type: 'shutdown' });
+      sent = true;
+    } catch {
+      sent = false;
     }
   }
-  let info = await waitForExit(watcher, 10_000);
-  if (serverPid && isPidAlive(serverPid)) {
-    const kill = taskkillTree(serverPid);
-    if (!kill.ok) {
-      forced.push(`taskkill server ${serverPid}: ${kill.message || 'ошибка'}`);
+  let info = sent ? await waitForExit(watcher, STOP_TIMEOUT_MS) : null;
+  if (info) return { ...info, forced: false, method: 'ipc' };
+  if (platform === 'win32') {
+    if (child.pid) taskkillTree(child.pid);
+    info = await waitForExit(watcher, WINDOWS_KILL_TIMEOUT_MS);
+  } else {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      /* процесс уже завершился */
     }
-  }
-  if (!info && launcherPid && isPidAlive(launcherPid)) {
-    taskkillTree(launcherPid);
-    info = await waitForExit(watcher, 5_000);
-  }
-  let portFree = await waitForPortFree(port, WINDOWS_KILL_TIMEOUT_MS);
-  if (!portFree && serverPid && isPidAlive(serverPid)) {
-    taskkillTree(serverPid);
-    portFree = await waitForPortFree(port, 5_000);
+    info = await waitForExit(watcher, 10_000);
+    if (!info) {
+      const serverPid = readLockPid(dataDir);
+      signalPid(serverPid, 'SIGKILL');
+      signalPid(child.pid, 'SIGKILL');
+      info = await waitForExit(watcher, FORCE_KILL_TIMEOUT_MS);
+    }
   }
   return {
-    info: info ?? watcher.info,
-    launcherPid,
-    launcherAlive: launcherPid ? isPidAlive(launcherPid) : false,
-    serverPid,
-    serverAlive: serverPid ? isPidAlive(serverPid) : false,
-    portFree,
-    forced,
+    ...(info ?? { code: null, signal: null }),
+    forced: true,
+    method: platform === 'win32' ? 'taskkill' : 'signal',
   };
 }
 
@@ -894,7 +874,7 @@ async function main(argv) {
         {
           cwd: args.appDir,
           env: buildSmokeEnv(),
-          stdio: ['ignore', logFd, logFd],
+          stdio: ['ignore', logFd, logFd, 'ipc'],
           windowsHide: true,
         },
       );
@@ -1058,64 +1038,57 @@ async function main(argv) {
       `пароль из .initial-admin.txt отсутствует в server.log (${serverLog.length} байт)`,
     );
 
-    // Остановка и проверки после неё.
-    const stopContext = { child, watcher, dataDir, port };
-    if (process.platform === 'win32') {
-      const stop = await stopWindows(stopContext);
-      for (const message of stop.forced) note(message);
-      if (stop.launcherAlive) {
-        fail(
-          `лаунчер (PID ${stop.launcherPid}) остался жив после taskkill /T /F`,
-        );
-      }
-      if (stop.serverAlive) {
-        fail(
-          `дочерний сервер (PID ${stop.serverPid}) остался жив после taskkill /T /F`,
-        );
-      }
-      let portFree = stop.portFree;
-      if (!portFree) portFree = await waitForPortFree(port, 5_000);
-      if (!portFree) {
-        fail(`порт ${port} всё ещё занят после остановки дерева процессов`);
-      }
-      ok(
-        `Windows: taskkill /PID ${stop.launcherPid ?? '?'} /T /F; дочерний сервер не остался, порт ${port} свободен`,
+    // Остановка и проверки после неё: штатная команда по IPC, без fallback.
+    const stop = await stopLauncher({
+      child,
+      watcher,
+      dataDir,
+      platform: process.platform,
+    });
+    if (stop.forced) {
+      fail(
+        `лаунчер не остановился штатно по IPC (${stop.method}); ` +
+          `ждём ${Math.round(STOP_TIMEOUT_MS / 1000)} с, затем fallback ${formatExit(stop)}`,
       );
-      ok(
-        'Windows: код выхода лаунчера не проверяется (жёсткое завершение — осознанное отличие)',
-      );
-    } else {
-      const stop = await stopPosix(stopContext);
-      if (stop.forced) {
-        fail(
-          `лаунчер не завершился по SIGTERM за ${Math.round(STOP_TIMEOUT_MS / 1000)} с; процесс добит принудительно`,
-        );
-      }
-      if (stop.code !== 0) {
-        fail(
-          `лаунчер завершился после SIGTERM не с кодом 0: ${formatExit(stop)}`,
-        );
-      }
-      // Лок снимается обработчиком exit; даём пару секунд на запись ФС.
-      const lockPath = path.join(dataDir, '.instance.lock');
-      const lockDeadline = Date.now() + LOCK_TIMEOUT_MS;
-      while (fs.existsSync(lockPath) && Date.now() < lockDeadline) {
-        await sleep(100);
-      }
-      if (fs.existsSync(lockPath)) {
-        fail(`.instance.lock не снят после остановки: ${lockPath}`);
-      }
-      if (isPidAlive(serverPid)) {
-        fail(`дочерний сервер (PID ${serverPid}) остался жив после остановки`);
-      }
-      const portFree = await waitForPortFree(port, PORT_FREE_TIMEOUT_MS);
-      if (!portFree) {
-        fail(
-          `порт ${port} всё ещё занят после остановки (остался дочерний сервер?)`,
-        );
-      }
-      ok(`SIGTERM -> exit 0, .instance.lock снят, порт ${port} свободен`);
     }
+    if (stop.code !== 0) {
+      fail(
+        `лаунчер завершился после shutdown по IPC не с кодом 0: ${formatExit(stop)}`,
+      );
+    }
+    // Лок снимается обработчиком exit; даём пару секунд на запись ФС.
+    const lockPath = path.join(dataDir, '.instance.lock');
+    const lockDeadline = Date.now() + LOCK_TIMEOUT_MS;
+    while (fs.existsSync(lockPath) && Date.now() < lockDeadline) {
+      await sleep(100);
+    }
+    if (fs.existsSync(lockPath)) {
+      fail(`.instance.lock не снят после остановки: ${lockPath}`);
+    }
+    if (isPidAlive(serverPid)) {
+      fail(`дочерний сервер (PID ${serverPid}) остался жив после остановки`);
+    }
+    const portFree = await waitForPortFree(port, PORT_FREE_TIMEOUT_MS);
+    if (!portFree) {
+      fail(
+        `порт ${port} всё ещё занят после остановки (остался дочерний сервер?)`,
+      );
+    }
+    const shutdownLog = readTextFile(logFile) ?? '';
+    if (
+      !shutdownLog.includes('"event":"shutdown.start"') ||
+      !shutdownLog.includes('"event":"shutdown.done"')
+    ) {
+      fail(`в ${logFile} нет shutdown.start/shutdown.done после IPC-остановки`);
+    }
+    if (shutdownLog.includes('shutdown.fallback')) {
+      fail(
+        `в ${logFile} есть shutdown.fallback: штатная остановка ушла в fallback`,
+      );
+    }
+    ok(
+      `shutdown по IPC -> exit 0, shutdown.start/done, .instance.lock снят, порт ${port} свободен`,
+    );
   } catch (error) {
     failure = error instanceof Error ? error : new Error(String(error));
   } finally {
