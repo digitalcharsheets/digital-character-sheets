@@ -5,23 +5,28 @@ description: "Core UI palette: light/dark/warm tokens, surfaces, fields, borders
 
 # UI contract: palette and statuses
 
-This page is the implementation contract for the core UI. Use it together with
-[architecture.md](architecture.md) (shell and `PageHeader`) and
-[testing.md](testing.md) (visual proof): a new badge, alert, button, field or
-page must use these tokens, not a local colour.
+This page is the implementation contract for the core UI: palette and status
+families, typography, the component scale, touch targets, mobile windows,
+steppers and sticky layers. Use it together with
+[architecture.md](architecture.md) (shell, `PageHeader` and widths),
+[ui-kit.md](ui-kit.md) (the full component inventory generated from
+`kit.registry.ts`) and [testing.md](testing.md) (visual proof): a new badge,
+alert, button, field or page must use these tokens, not a local colour.
 
 The agreed board is served with the app:
 
 - [Open the palette board](/ui/theme-palette.html)
 - [PNG reference](/ui/theme-palette.png)
 
-![Light, dark and warm themes](/ui/theme-palette.png)
+![Light, dark and warm themes, mobile windows, steppers and sticky rules](/ui/theme-palette.png)
 
 ## When this contract applies
 
-- Any new page, card, dialog, alert, toast, badge, form field or table.
+- Any new page, card, dialog, alert, toast, badge, form field, table, counter,
+  stepper, banner or sticky layer.
 - Any change to `src/app/globals.css`, `tailwind.config.mts`, `Alert`, `Badge`,
-  `Toast`, `Button`, `Input`, `Card`, `PageHeader` or the board
+  `Toast`, `Button`, `Input`, `Select`, `Card`, `Dialog`, `Checkbox`, `Switch`,
+  `Stepper`/`StepButton`, `PageHeader`, the dashboard grids or the board
   (`public/ui/theme-palette.{html,png}`).
 - Any light/dark/warm or width change: a token change is never “just CSS” — it
   needs the three themes and the visual matrix.
@@ -49,23 +54,39 @@ green, and the visual baselines are updated deliberately.
    [architecture.md](architecture.md#page-shell-and-widths); narrow columns are
    centered (D35).
 8. **Change is paired.** If a value changes, update this page, the palette
-   board (`npm run ui:palette`), `globals.css` and the contrast test in the
-   same change.
+   board (`npm run ui:palette`), `globals.css`, the kit page when the inventory
+   changes (`npm run ui:kit`) and the contrast test in the same change.
 9. **Danger text is not a fill.** Text and icons on any surface use
    `destructive-soft-foreground`; the strong `destructive` is a fill for
    buttons and dots. A literal `text-destructive` class is a defect — the
    color gate rejects it.
-10. **Accent text on a card is soft.** Accent links and badges on `--card` /
-    `--background` use `text-primary-soft-foreground`, never `text-primary`:
-    `primary` on a card is only 2.78:1 in dark. The contrast matrix pins the
-    `primary-soft-foreground/card` pair (9.38 / 9.94 / 9.54 in light / dark /
-    warm); Connect links, the Connect address and the «Saved» badges use it.
+10. **Accent text on a card is soft.** Accent links, icons and text on `--card`
+    / `--background` / `bg-primary/10` use `text-primary-soft-foreground`,
+    never `text-primary`: `primary` on a card is only 2.78:1 in dark. The
+    contrast matrix pins the `primary-soft-foreground/card` pair (9.38 / 9.54 /
+    9.94 in light / dark / warm); Connect links, the Connect address and the
+    «Saved» badges use it. A bare `text-primary` in core production code fails
+    the Rule 10 gate (`tests/unit/ui-rule10.test.ts`), and the visual a11y suite
+    covers dark and warm for `/terms`, `/privacy` and a wizard done-step; see
+    [Rule 10 gate](#rule-10-gate).
 11. **Help hints are popovers, not hover titles.** Long inline explanations
     that would inflate a row use `InfoTip` (see [Components](#components)):
     a native icon `Button` with `aria-label` and `aria-haspopup="dialog"` that
     opens a `role="dialog"` popover with the same accessible name; click/tap
     and Enter/Space open it, Esc and an outside click close it and return focus
     to the icon, and the text is not in the DOM until opened.
+12. **Only navigation is sticky.** The app header and the legal document TOC
+    are the only sticky layers; `AccessPanel` and every status banner stay in
+    flow or are fixed (see
+    [Banners, sticky and fixed layers](#banners-sticky-and-fixed-layers)).
+13. **Counters are one component.** Numeric «−/+» controls use `Stepper` /
+    `StepButton` (24 px visible square, 16 px icon, 24 px desktop hit / 40 px
+    phone hit), never a capsule or a 40×40 outline square (see
+    [Steppers (sheet counters)](#steppers-sheet-counters)).
+14. **Phone windows are one column.** Below 768 px the dashboard tables and
+    characters are one column with compact action tiles; 234 px cells and 2/3
+    columns start at `md` (see
+    [Mobile windows](#mobile-windows-dashboard-tables-and-characters)).
 
 ## Surfaces, fields and borders
 
@@ -80,17 +101,21 @@ green, and the visual baselines are updated deliberately.
 | Field border | `--input` | `235 10% 55%` | `228 8% 46%` | `35 12% 52%` |
 | Primary action | `--primary` | `232 53% 50%` | `232 55% 55%` | `232 38% 42%` |
 | On primary | `--primary-foreground` | `0 0% 100%` | `0 0% 100%` | `0 0% 100%` |
+| Secondary surface | `--secondary` | `240 12% 91%` | `228 8% 20%` | `38 22% 89%` |
+| On secondary | `--secondary-foreground` | `228 12% 13%` | `40 8% 96%` | `28 18% 16%` |
 | Soft primary | `--primary-soft` | `232 53% 91%` | `232 55% 22%` | `232 30% 90%` |
 | On soft primary | `--primary-soft-foreground` | `232 45% 34%` | `232 70% 86%` | `232 35% 30%` |
 | Focus ring | `--ring` | `232 53% 50%` | `232 60% 66%` | `232 38% 42%` |
 
 `primary-soft` is a real token, not a board-only reference: role badges and any
-soft primary emphasis use it. Do not approximate it with `bg-primary/10` — the
-alpha mix drifts between themes and fails the contrast test in dark. The one
-deliberate exception is the scene editor's «Saved» badge, which keeps the light
-`bg-primary/10` fill with `text-primary-soft-foreground` (7.68 / 8.11 / 9.83 in
-light / dark / warm, above 4.5:1 in every theme); the GM-RUN «Saved» badge uses
-the regular `bg-primary-soft text-primary-soft-foreground`.
+soft primary emphasis use it. Do not approximate it with `bg-primary/10` for a
+status surface — the alpha mix drifts between themes and is not the soft token.
+`bg-primary/10` remains a deliberate decorative fill (icon medallions, selected
+rows, the scene marquee and the scene editor's «Saved» badge); text and icons on
+it must use `text-primary-soft-foreground`, never `text-primary`. Over `--card`
+the «Saved» composite is 8.11 / 8.77 / 8.56 in light / dark / warm (over
+`--background`: 7.68 / 9.83 / 8.11), above 4.5:1 in every theme; the GM-RUN
+«Saved» badge uses the regular `bg-primary-soft text-primary-soft-foreground`.
 
 ### Raised list surface
 
@@ -100,9 +125,10 @@ list cards read as flat strips on the page. The semantic token `--card-raised` i
 `primary-soft`, which means an action). It is opt-in: a list card sets
 `data-card-surface="raised"` and `globals.css` paints the surface with the
 unlayered `[data-card-surface='raised']` rule. Only the party and character
-cards on `/` and `/tables` opt in. Dialogs keep the default `Card` on `--card`:
-a raised dialog surface would add a surface level that the modal already
-provides.
+cards on `/` and `/tables` opt in. Dialogs are not cards: `DialogContent`,
+`AlertDialogContent` and `SheetContent` paint on `--background` (the modal
+overlay already provides the extra level), so a raised dialog surface would add
+a surface level that the modal already provides.
 
 The same attribute has a muted mode for the archive:
 `data-card-surface="muted"` paints the card with `--muted`, so an archived
@@ -127,18 +153,22 @@ alike.
 
 ## Status families
 
-### Deltas from the board worth knowing
+### Board names and role-specific values
 
-The board is the agreed visual reference; a few role-specific values differ
-from the start values:
+The board is the agreed visual reference for primitives and standards. It
+shows the production token names; the UI copy sometimes says «danger» where
+the token is `destructive`:
 
-- `muted-foreground` is slightly adjusted per theme (`228 10% 42%` light,
-  `228 8% 64%` dark, `28 12% 38%` warm) to keep 4.5:1 on the real surfaces.
-- `--destructive` in dark is `0 55% 48%` (filled button); the board's pale
-  `danger` `0 55% 82%` is the text/icon colour and maps to
-  `destructive-soft-foreground`.
+- `muted-foreground` is kept per theme (`228 10% 42%` light, `228 8% 64%`
+  dark, `28 12% 38%` warm) to stay at or above 4.5:1 on the real surfaces.
+- In dark, `--destructive` (`0 55% 48%`) is the filled-button colour; the
+  `danger` text/icon colour on `--card` is `destructive-soft-foreground`
+  (`0 55% 82%`, 8.87:1). The board's `danger/on-danger` row is
+  `destructive/destructive-foreground` (the button), and `danger-text/card` is
+  `destructive-soft-foreground/card`; a bare `destructive` on a card is only
+  2.79:1 in dark.
 - Warm `--destructive` is `8 55% 40%` for the filled button; the text colour
-  on the soft surface is `8 55% 30%`.
+  on the soft surface is `8 55% 30%` (`destructive-soft-foreground`).
 - `primary-soft` is a production token (the board's lavender pill); the
   neutral “cancel” button is still `secondary`/`outline`, not a soft primary.
 
@@ -187,13 +217,18 @@ that pattern.
 
 | Component | Contract |
 | --- | --- |
-| `Alert` | `variant="success" / "warning" / "info" / "destructive"`, soft surface + matching icon; text is not colour-only |
-| `Badge` | soft fill only: `default` = primary-soft role, `success`/`warning`/`info`/`destructive` = status families, `secondary` = neutral, `outline` = marker such as “you”. Never `bg-primary`/`bg-destructive` on a badge |
+| `Alert` | `role="alert"`, soft surface + 25% family border; the icon is passed by the caller (`absolute left-4 top-4`, 16 px) and the text is `AlertDescription` (14 px). The component has no built-in circle or title — a caller heading is ordinary markup (`font-medium`). Text is never colour-only |
+| `Badge` | 22 px pill (12/600 + `py-0.5` + border); soft fill only: `default` = primary-soft role, `success`/`warning`/`info`/`destructive` = status families, `secondary` = neutral, `outline` = marker such as “you”. Never `bg-primary`/`bg-destructive` on a badge |
+| `Checkbox` | 16×16, radius 4, `border-primary`; checked is a `primary` fill with **no check glyph** (Radix `aria-checked` carries the state); `dot` = 12 px visible square inside a 24×24 hit area for DH characteristics |
+| `Switch` | 44×24 track, 20 px thumb; `primary` when checked, `input` when off; link the row label (`label htmlFor` or a wrapping label) so the row is the hit area |
+| `Dialog`/`AlertDialog`/`Sheet` | `--background` surface, `--border`, `p-6`, `gap-4`, `max-w-lg`; radius 0 below 640 and 8 from `sm` (`sm:rounded-lg`); overlay `bg-black/80`; close button 40×40 below `md` and 16×16 from `md`; no muted dialog |
+| `Select` | trigger 40 px, radius 6, `--background`, `--input` border; `bg-popover` list; 14 px at rest, 16 px on phone focus (iOS zoom guard); `Input`/`Textarea` are 16 px on phones |
 | `Toast` | semantic variant, soft surface, strong icon; destructive keeps a clear action |
 | `Button` | `default` = primary, `destructive` = strong danger, `outline`/`secondary` = neutral surface; no ad-hoc hex |
-| `Input`/`Textarea` | `--input` border, `--ring` focus, `--background`/`--card` surface; 16px on mobile |
-| `Card` | `--card` surface, `--border`; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, dialogs stay on `--card`; do not tint a card with a status colour except via the semantic soft surface |
-| `PageHeader` | one `h1`, title/description/meta/actions; width from the shell contract |
+| `Input`/`Textarea` | 40 px (Textarea `min-h-[80px]`), radius 6, `--background`, `--input` border, `--ring` focus; 16 px below `md`, 14 from `md` |
+| `Card` | `--card` surface, radius 8, `--border`; `CardHeader`/`Content`/`Footer` are `p-6`; `CardTitle` is Inter 24/600 and `CardDescription` 14 px muted; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, archive cards use `muted`; do not tint a card with a status colour except via the semantic soft surface |
+| `PageHeader` | one `h1` (Manrope 700, 24 px → 30 px at `sm`), title/description/meta/actions; width from the shell contract |
+| `Stepper`/`StepButton` | `src/components/ui/stepper.tsx` (kit id `stepper`): `Stepper` composes `− value +` (or vertical `+ value −`) from `value`, `onDecrease`/`onIncrease`, `decreaseLabel`/`increaseLabel`, `testId` and `orientation`; `StepButton` is the standalone button (`direction`, required `label`) used around pips/dots. Visible square 24 px, icon 16 px, outer hit 24 px desktop / 40 px below `md`; ghost button with `bg-background border-input` square; no capsule. See [Steppers (sheet counters)](#steppers-sheet-counters) |
 | `InfoTip` | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`) |
 
 ### Role and status badges
@@ -238,42 +273,83 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 
 | Element | Default | Compact | Notes |
 | --- | --- | --- | --- |
-| Button | 40px (`h-10`) | 36px (`size="sm"`) for text; 32px (`dense`) in dense rows | icon-only sizes are separate; phone touch target ≥40px |
-| Input / Select | 40px | — | border `--input`, focus ring `--ring`, 16px font on phones |
-| Badge | 20px pill | `text-10px` for dense sheet rows | full radius, soft fill, 25% hairline border |
-| Table header | 48px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
-| Table row | `p-4` | `p-2` in sheet dialogs | bottom border, hover `muted/50` |
-| Card | radius 8px, `p-6` | `p-4` for stat cards | surface `--card`, border `--border` |
+| Button (text) | 40 px (`default`) | 36 px (`sm`), 28 px (`xs`), 44 px (`lg`) | `dense` 44 phone → 32 from `sm`; `touch` 44 phone → 40 from `sm`; icon-only sizes are separate |
+| Input / Select | 40 px | — | border `--input`, focus ring `--ring`; `Input`/`Textarea` are 16 px on phones; `Select` is 14 px at rest and 16 px on phone focus (iOS zoom guard) |
+| Badge | **22 px** pill (12/600 + `py-0.5` + border) | `text-10px` override in dense sheet rows (e.g. `conditions-list`) | full radius, soft fill, 25% hairline border |
+| Table header | 48 px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
+| Table row | `p-4` | dense sheet/game tables override cells (`px-2`/`p-1`); there is no kit `p-2` dialog size | bottom border, hover `muted/50` |
+| Card | radius 8 px, `p-6` | `p-4` for stat cards | surface `--card`; raised/muted opt-in; `CardTitle` Inter 24/600, `CardDescription` 14 |
+| Dialog | radius 0 below 640, 8 from `sm`; `p-6` | — | surface `--background`, overlay `bg-black/80`, `max-w-lg`; close 40 phone / 16 desktop |
+| Checkbox / Switch | 16×16 (`dot` 12/24) / 44×24 | — | see [Components](#components) |
+| Stepper | visible 24×24, icon 16 | — | outer hit 24 desktop / 40 phone (`icon-xs-touch`); `Stepper`/`StepButton` |
+
+### Touch targets
+
+One rule, measured on the phone (`< 768 px`: `isPhoneView` and the
+`@container (max-width: 767px)` band):
+
+- **Ordinary controls** — buttons, fields, links and icon buttons — are at
+  least **32×32** on a phone: `icon-md` 32, `icon-header` 32, `dense` 32 from
+  `sm`, fields 40. `Switch` (44×24) and `Checkbox` (16×16; `dot` 12×12 in a
+  24×24 hit box) are compact form controls: keep their visible size and link
+  the row label (`label htmlFor` or a wrapping label) so the row is the hit
+  area.
+- **Close, destructive and counters** — the dialog/sheet close button
+  (`dialog-close`/`sheet-close`), destructive icon buttons (`touch-icon`) and
+  the stepper hit area are at least **40×40** on a phone.
+- **Two breakpoints, not one.** `sm` = 640 px switches density: `dense` becomes
+  32 and `touch` becomes 40. Phone layout and the `icon-*-touch`,
+  `icon-header` and close targets follow `md` = 768 px. In the **641–767
+  band** the layout is still the phone one (one column, compact cards/tiles,
+  40 px icon targets, `icon-header` 32) while `dense` is already 32, `touch`
+  already 40 and the dialog is already rounded 8 from `sm`. Desktop sizes stay
+  on `md:`/`sm:` and are never changed for a phone fix.
 
 ### Icon-only sizes
 
 | Variant | Size | Use |
 | --- | --- | --- |
-| `icon-xs` | 24 | dense sheet rows, counters, conditions |
-| `icon-sm` | 28 | DH equipment/skills, dense dnd5e steppers |
-| `icon-md` | 32 | admin/archive tables, dialogs, notes |
-| `icon` | 40 | header, toolbars, default actions |
-| `sm` (text) | 36 | text buttons, not icon-only |
-| `dense` / `dense-icon` | 32 (44 on phones) | dense card rows; paired with each other |
-| `touch` / `touch-icon` | 44 on phones, 40 above | card actions and any touch target |
+| `icon-xs` | 24 | dense sheet rows, conditions, compact icon slots |
+| `icon-sm` | 28 | small icon actions in lists and dialogs (chapter list, display controls, GM-RUN header), `InfoTip` on desktop; paired with `xs` |
+| `icon-md` | 32 | admin/archive tables, dialogs, notes, header inspiration |
+| `icon` | 40 | header, toolbars, default actions; paired with `default` |
+| `icon-header` | 32, 36 from `md` | header actions (32 is the ordinary phone minimum) |
+| `dense` / `dense-icon` | 44 below `sm`, 32 from `sm` | dense card rows; paired with each other |
+| `touch` / `touch-icon` | 44 below `sm`, 40 from `sm` | card actions and any touch target |
+| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` (768) | dialog/list rows and steppers that need a phone hit area |
 | `xs` (text) | 28 | dense filters and list rows; paired with `icon-sm` |
-| `icon-header` | 32, 36 from `md` | header actions |
-| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` | dialog and list rows that need a phone touch target |
+| `sm` (text) | 36 | text buttons, not icon-only |
+| `lg` (text) | 44 | prominent text buttons, not icon-only |
 
 Sizes come in pairs: a mixed row uses `default`+`icon`, `dense`+`dense-icon`,
-`touch`+`touch-icon` or `xs`+`icon-sm`. The base size comes from the variant: a
-raw `h-6`/`h-7`/`h-8`/`h-9` on a `Button` is a defect — density and touch
-targets live in the variant, and `tests/unit/ui-kit.test.ts` fails on any
-height class left in `className`. Until the core is migrated, the remaining
-height classes are listed in the kit registry (`ALLOWANCES.buttonHeights`) with
-a reason and a removal target; the gate fails both on a new one and on a stale
-entry, so the list can only shrink.
+`touch`+`touch-icon` or `xs`+`icon-sm`; `sm` and `lg` are text-only. The base
+size comes from the variant: a raw `h-6`/`h-7`/`h-8`/`h-9` on a `Button` is a
+defect — density and touch targets live in the variant, and
+`tests/unit/ui-kit.test.ts` fails on any height class left in `className`. The
+real responsive classes are `max-md:h-10` (`icon-xs-touch`/`icon-sm-touch`),
+`h-11 sm:h-8` (`dense`/`dense-icon`), `h-11 sm:h-10` (`touch`/`touch-icon`) and
+`h-8 md:h-9` (`icon-header`); the old `max-sm:h-11` example was never a real
+class. Until the core is migrated, the remaining height classes are listed in
+the kit registry (`ALLOWANCES.buttonHeights`) with a reason and a removal
+target; the gate fails both on a new one and on a stale entry, so the list can
+only shrink.
 
 ### Board
 
-The palette board mirrors this page and the tokens above; open it
-when building a new screen, and copy the component anatomy rather than a
-one-off class: [theme-palette.html](/ui/theme-palette.html).
+The palette board is the agreed visual reference for primitives and standards:
+themes and tokens, typography, sizes, anatomy, mobile windows, steppers and
+sticky rules: [theme-palette.html](/ui/theme-palette.html). The full inventory
+of primitives, size pairs and allowances lives in [ui-kit.md](ui-kit.md),
+generated from `kit.registry.ts`; the board does not draw every component.
+
+Board-first means: a new visual primitive or layout standard is described on
+the board first (anatomy, sizes, states, layout), then implemented in the kit.
+A token, size or rule change updates the board (`npm run ui:palette`), this
+page and `ui-kit.md` (`npm run ui:kit`) in the same change.
+`tests/unit/ui-contract.test.ts` (tokens and prose) and
+`tests/unit/ui-board.test.ts` (the board) check it against the documented
+tokens and rules; the board carries no hardcoded app version (the source is
+`package.json`) and links to the kit inventory.
 
 ## Scene map content palette
 
@@ -304,15 +380,58 @@ the screen switches the same global light/dark/warm.
 ## Drift guard
 
 The table below is machine-readable and checked against `src/app/globals.css`
-by `tests/unit/ui-contract.test.ts`. If a token changes, update this JSON and
-the CSS together; the test fails on a mismatch.
+by `tests/unit/ui-contract.test.ts` and `tests/unit/ui-board.test.ts`. If a
+token changes, update this JSON, the CSS and the board together; the tests fail
+on a mismatch. The two files split the guard: `ui-contract.test.ts` checks the
+tokens and the prose ratios, `ui-board.test.ts` checks the board.
 
-Two more gates keep the direction:
-`tests/unit/theme-contrast.test.ts` checks text and border contrast in all
-three themes, and `tests/unit/ui-kit.test.ts` rejects raw palette
-classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
-`text-destructive` in production `src/` (standalone files and an explicit
-`ui-kit: allow — <reason>` line are the only exceptions).
+`tests/unit/ui-contract.test.ts` checks this page:
+
+- every documented token (26 per theme, including `secondary`,
+  `secondary-foreground` and `primary-foreground`) equals `globals.css`, and
+  the JSON lists all 26 roles;
+- the contrast ratios quoted in prose here — `primary-soft-foreground/card` and
+  the «Saved» alpha composite over `--card` / `--background` — are recomputed in
+  light / dark / warm order, so the text cannot drift from the tokens;
+- the mobile-windows, steppers, banners/sticky and Rule 10 sections are
+  present, and the a11y/Rule 10 gate references are in place.
+
+`tests/unit/ui-board.test.ts` checks the board:
+
+- every documented token is rendered on the board and equals this JSON and
+  `globals.css`; the board and this JSON must list the same token set;
+- every contrast number printed on the board (`data-contrast`, 8 pairs per
+  theme) is recomputed from `globals.css` and must match the rounded value and
+  the documented minimum;
+- the board keeps its standards (mobile windows, steppers with 24 px visual /
+  16 px icon / 40 px phone hit, sticky and banner rules, anatomy), links to
+  this page and `ui-kit.md`, carries no hardcoded app version (the source is
+  `package.json`) and does not reintroduce the stale `max-sm:h-11` example.
+
+Other gates keep the direction:
+
+- `tests/unit/theme-contrast.test.ts` checks text and border contrast in all
+  three themes, the soft foreground on every surface it appears on and the
+  `bg-primary/5|10|15` alpha composites.
+- `tests/unit/ui-kit.test.ts` rejects raw palette classes, literal
+  `hex`/`rgb()`/`hsl()` colours, the strong `text-destructive`, raw height
+  classes on `Button` and raw controls in the core. The colour scan walks all of
+  `src/`, including `src/games/**` (standalone files and an explicit
+  `ui-kit: allow — <reason>` marker are the only exceptions), while the height,
+  raw-control and registry checks stop at the core.
+- `tests/unit/ui-rule10.test.ts` rejects bare `text-primary` (not
+  `-soft`/`-foreground`) in core production files and kit primitives; the
+  allowances list is empty. Game-sheet accent uses are a documented follow-up
+  (see [Rule 10 gate](#rule-10-gate)), not covered by this gate.
+- `node scripts/ui/kit-doc.mjs --check` (in `npm run verify`) keeps
+  `docs/ui-kit.md` in sync with `kit.registry.ts`.
+- `npm run ui:palette` rewrites the board PNG; it is a manual step and is not
+  part of `verify` or CI (see [testing.md](testing.md)).
+- `tests/visual/a11y.spec.ts` runs axe on `/`, `/terms`, `/privacy`, `/login`,
+  `/reset-password` and both wizard done-steps (`/new?game=dnd`,
+  `/tables/new?game=dnd`) in dark and warm, in addition to the light page
+  matrix, so the accent-text failures that motivated Rule 10 are covered
+  visually (see [Rule 10 gate](#rule-10-gate)).
 
 <!-- ui-tokens -->
 ```json
@@ -329,6 +448,8 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "primary-foreground": "0 0% 100%",
     "primary-soft": "232 53% 91%",
     "primary-soft-foreground": "232 45% 34%",
+    "secondary": "240 12% 91%",
+    "secondary-foreground": "228 12% 13%",
     "ring": "232 53% 50%",
     "success": "152 45% 22%",
     "success-soft": "150 30% 94%",
@@ -355,6 +476,8 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "primary-foreground": "0 0% 100%",
     "primary-soft": "232 55% 22%",
     "primary-soft-foreground": "232 70% 86%",
+    "secondary": "228 8% 20%",
+    "secondary-foreground": "40 8% 96%",
     "ring": "232 60% 66%",
     "success": "152 35% 82%",
     "success-soft": "152 25% 18%",
@@ -381,6 +504,8 @@ classes, literal `hex`/`rgb()`/`hsl()` colours and the strong
     "primary-foreground": "0 0% 100%",
     "primary-soft": "232 30% 90%",
     "primary-soft-foreground": "232 35% 30%",
+    "secondary": "38 22% 89%",
+    "secondary-foreground": "28 18% 16%",
     "ring": "232 38% 42%",
     "success": "145 30% 22%",
     "success-soft": "80 25% 92%",
@@ -451,16 +576,142 @@ game/edition chip is one `EditionBadge` for a table card and a character card �
 the same pair of names must not get two different frames in neighbouring
 sections.
 
+## Mobile windows: dashboard tables and characters
+
+The dashboard has one phone rule for both grids. The threshold is the phone
+breakpoint `< 768 px` (`isPhoneView` / `useViewportFlags` and the
+`@container (max-width: 767px)` rules in `globals.css`), not `sm` = 640.
+
+- **Phone (`< 768`):** **My tables** and **My characters** are both one
+  column. Action tiles are compact: a 20 px icon plus the label, with the
+  description hidden; the tile is at least 64 px high and renders at 64–72 px.
+  The table card (`PartyCard`) keeps its natural 234 px height (220–250 px in
+  the visual guard), the character card uses the compact phone layout
+  (`compact-mobile-card p-2`, about 218 px), and the import tile stays 80 px
+  (`h-20`). There is no 234 px auto-row on the phone, so switching tabs no
+  longer fixes the section height; tiles stay compact and equal in every tab.
+- **Tablet/desktop (`md` = 768 and up):** the tables grid is
+  `grid gap-3 md:auto-rows-[minmax(234px,auto)] md:grid-cols-2 lg:grid-cols-3`
+  — two columns from 768, three from 1024, and every cell 234 px high, so a
+  card and a tile are equal and switching tabs does not change the section
+  height. `CreateCardTile` switches to `md:min-h-[200px]`, a 32 px icon and a
+  visible description; the 234 px row stretches it to the cell height. An
+  empty tab keeps the create and join tiles equal.
+- **The 641–767 band is still the phone.** `CreateCardTile` and the table grid
+  use `md:`, not `sm:`, so 641–767 gets one column and compact tiles; only
+  density (`dense` 32, `touch` 40) and dialog rounding switch at `sm` 640.
+- **Other hosts.** `CreateCardTile` is also used by scenes and locations, so
+  its `md:` switch applies there too: below 768 those tiles are compact as
+  well, while their grids are unchanged. The character grid on `md+` keeps
+  `repeat(auto-fill, minmax(18rem, 1fr))` (16rem in compact view).
+
+The board block «Мобильные окна» shows both phone windows and the `md+` grid;
+`tests/visual/pages.spec.ts` (phone one column, compact tiles, card 220–250,
+desktop equality) and `tests/visual/mid-band.spec.ts` (390/641/767/768) pin it.
+
+## Steppers (sheet counters)
+
+One counter standard for DH1, DH2, D&D 5e and the core: `Stepper` and
+`StepButton` in `src/components/ui/stepper.tsx`, registered as `stepper` in
+`kit.registry.ts` and generated into [ui-kit.md](ui-kit.md). It replaces the
+40×40 outline squares, `MicroButton` counters and per-edition `PointsStepper`
+copies; `MicroButton` remains for notes and icon actions, not for counters.
+
+- **Visible square 24 px, icon 16 px.** The inner square is 24×24 (`h-6 w-6`,
+  radius 6, `bg-background`, border `--input`; hover/focus `bg-accent`) with a
+  `Minus`/`Plus` icon rendered at 16 px (the `Button` base sets
+  `[&_svg]:size-4`). The same visible square is used on desktop and phone, so
+  counters no longer grow into 40×40 boxes.
+- **Hit area: 24 desktop / 40 phone.** The outer `StepButton` is `ghost` and
+  `icon-xs-touch`: 24×24 at `md+`, 40×40 below `md` (768) via `max-md:h-10`.
+  Only the transparent hit area grows on the phone. There is no capsule and no
+  segmented `[−][value][+]` pill.
+- **Composition.** `Stepper` takes `value`, `onDecrease`/`onIncrease`,
+  `decreaseLabel`/`increaseLabel`, optional `decreaseDisabled`/
+  `increaseDisabled`, `readOnly`, `testId`, `orientation` (`horizontal` =
+  `− value +`, `vertical` = `+ value −` for the narrow Influence cell),
+  `groupLabel` and `valueClassName`; the buttons get `${testId}-decrease` /
+  `${testId}-increase`, the value gets `${testId}-value` and
+  `data-stepper-value`, and the group carries `data-stepper`. `readOnly` renders
+  the value alone (DH1); DH2 keeps its counter buttons under the shared
+  read-only guard. `StepButton` is the standalone button (`direction`, required
+  `label`) used where dots or pips sit between the buttons (death saves, spell
+  slots).
+- **Where.** Wounds, Fate, Fatigue, Insanity and Corruption in DH1/DH2;
+  Influence in DH2; death saves, exhaustion, hit dice, resources and spell
+  slots in D&D 5e. New core counters use the same component. Keep existing
+  aria-labels and test ids; edit-mode inputs stay.
+- **Accessibility.** Every icon-only button keeps its `aria-label` (the old
+  labels and test ids are preserved), disabled buttons stay disabled, and the
+  hit area still passes the 40 px phone target tests.
+
+The board block «Счётчики» shows horizontal, phone-hit and vertical/`StepButton`
+forms with the size table; `tests/unit/stepper.test.ts` pins the component,
+DH/D&D specs pin the rendered 24 px square inside the 40 px phone button.
+
+## Banners, sticky and fixed layers
+
+Only navigation is sticky. The allowlist is two entries:
+
+- the app header (`src/components/header.tsx`): `sticky top-0 z-50`;
+- the legal document TOC (`src/components/legal/legal-document.tsx`):
+  `sticky top-24` in the desktop gutter; below 1024 it is a `<details>` block in
+  flow.
+
+Everything else is in flow or fixed:
+
+- **Access panel.** `AccessPanel` (`src/components/settings/access-panel.tsx`)
+  is the same in-flow banner on `/settings` and `/admin`: `mb-6 rounded-lg
+  border p-3 shadow-sm`, warning-soft when locked and success-soft when
+  unlocked, with icon, title, badge/countdown and action. It has no `sticky`
+  prop and no `z-20`/`sticky top-0`; scrolling moves it away so it never covers
+  cards or the TOTP QR. `tests/visual/pages.spec.ts` asserts it is out of the
+  viewport after scrolling on `/settings` and `/admin` (and that its computed
+  position is not `sticky`).
+- **Fixed banners.** `update-banner` (`fixed bottom-4 z-40`) and
+  `unsaved-indicator` (`fixed bottom-20 z-40`) are `bg-card` + border, and stay
+  at `z-40` below Radix dialogs (`z-50`), so a modal never sits under them.
+  `unsaved-restore-banner` is `fixed top-4 z-40`; it must clear the header
+  (`sticky top-0 z-50`) rather than hide under it. The current `top-4 z-40`
+  position is a known observation to verify in the browser and lift below the
+  header; it is not changed here.
+- **Meaning.** Banners use the semantic soft family or `bg-card` with the
+  standard border; no new colours. Toasts and fixed banners never become
+  sticky and never cover dialogs.
+
+The board block «Баннеры и залипание» shows the in-flow access panel and a
+fixed banner; [parties.md](parties.md), [architecture.md](architecture.md) and
+`AGENTS.md §9` repeat the rule.
+
 ## Accent text, InfoTip and map labels
+
+### Rule 10 gate
+
+Bare `text-primary` (not `-soft`/`-foreground`) is rejected in core production
+files and kit primitives by `tests/unit/ui-rule10.test.ts`; a remaining site
+may only exist as an explicit allowance with a reason (the list is currently
+empty). The Rule 10 check covers the core and kit primitives only: game-sheet
+accent uses are not part of this batch and remain a documented follow-up (about
+60 bare `text-primary` occurrences, mostly large values and accents, not yet
+re-audited for contrast), even though they use the same core `--primary` token.
+The palette/hex scan still walks all of `src/`, including `src/games/**`.
+`tests/visual/a11y.spec.ts` runs axe on `/`, `/terms`,
+`/privacy`, `/login`, `/reset-password` and both wizard done-steps
+(`/new?game=dnd`, `/tables/new?game=dnd`) in dark and warm, in addition to the
+light page matrix, so the dark-theme links and done-step chips that motivated
+the rule are covered visually.
 
 - **Accent links and «Saved».** Connect links/address (`connect-view.tsx`), the
   «Saved» badges (`scene-editor.tsx`, `gm-run-header.tsx`) and other accent
   text on `--card` use `text-primary-soft-foreground` (Rule 10). The contrast
   matrix in `tests/unit/theme-contrast.test.ts` includes the
-  `primary-soft-foreground/card` pair: 9.38 / 9.94 / 9.54 in light / dark /
-  warm. The scene editor's «Saved» badge is the documented exception that keeps
-  `bg-primary/10` with that text token (7.68 / 8.11 / 9.83); the soft-fill rule
-  in Rule 3 still applies to every other badge. `tests/unit/connect-view.test.ts`
+  `primary-soft-foreground/card` pair: 9.38 / 9.54 / 9.94 in light / dark /
+  warm. The scene editor's «Saved» badge keeps `bg-primary/10` with that text
+  token; the alpha composite is 8.11 / 8.77 / 8.56 over `--card` and
+  7.68 / 9.83 / 8.11 over `--background` (light / dark / warm), above 4.5:1 in
+  every theme. `bg-primary/10` is a decorative fill, not a substitute for
+  `primary-soft`: icons and text on it use `primary-soft-foreground`, and
+  status badges still use the soft tokens. `tests/unit/connect-view.test.ts`
   pins the Connect link class; the scene-toolbar tests pin the InfoTip.
 - **InfoTip (scene toolbar).** The tooltip pattern from Rule 11 is implemented
   once as `src/components/ui/info-tip.tsx` (registered in the UI-kit registry;

@@ -7,21 +7,24 @@
 <style>
   * { box-sizing:border-box; }
   body { margin:0; background:#e9e9ef; color:#1c1d22; font-family:Inter, system-ui, sans-serif; }
+  a { color:#35418f; }
+  code { font-family:ui-monospace, SFMono-Regular, monospace; }
   .board { max-width:1480px; margin:0 auto; padding:26px 28px 34px; }
   .head { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:16px; }
-  h1 { margin:0; font-family:Manrope, system-ui, sans-serif; font-size:27px; font-weight:800; letter-spacing:-.02em; }
-  .sub { color:#6f7286; font-size:11px; text-align:right; line-height:1.45; }
+  h1 { margin:0; font-family:Manrope, system-ui, sans-serif; font-size:30px; font-weight:700; letter-spacing:-.02em; }
+  .sub { color:#6f7286; font-size:11px; text-align:right; line-height:1.5; }
   .sub--left { text-align:left; margin-top:5px; }
+  .sub a { text-decoration:underline; }
   .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
   .theme { border:1px solid #c7c8d6; border-radius:12px; overflow:hidden; background:var(--bg); color:var(--fg); box-shadow:0 18px 40px -32px rgba(20,20,40,.55); }
   .theme__head { padding:11px 14px 9px; border-bottom:1px solid var(--border); display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
-  .theme__title { font-family:Manrope, system-ui, sans-serif; font-size:16px; font-weight:800; }
+  .theme__title { font-family:Manrope, system-ui, sans-serif; font-size:16px; font-weight:700; }
   .theme__note { font-size:9.5px; color:var(--muted-foreground); }
   .theme__body { padding:11px 13px 13px; display:flex; flex-direction:column; gap:9px; }
   .surface { background:var(--card); border:1px solid var(--border); border-radius:9px; padding:9px 10px; }
   .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .label { font-size:9px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted-foreground); }
-  .note { font-size:8.5px; color:var(--muted-foreground); }
+  .note { font-size:9px; color:var(--muted-foreground); }
   .stack { display:flex; flex-direction:column; gap:6px; }
 
   .btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; height:29px; padding:0 10px; border-radius:7px; border:1px solid transparent; background:var(--primary); color:var(--primary-foreground); font:700 10.5px/1 Inter, system-ui, sans-serif; white-space:nowrap; }
@@ -39,12 +42,17 @@
   .input .ph { color:var(--muted-foreground); }
   .input--focus { outline:2px solid var(--ring); outline-offset:2px; border-color:var(--ring); }
   .input .glyph { color:var(--muted-foreground); font-size:11px; }
-  .controls { display:flex; align-items:center; gap:14px; margin-top:8px; font-size:10px; color:var(--muted-foreground); }
+  .controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px; font-size:10px; color:var(--muted-foreground); }
   .errtxt { margin-top:6px; font-size:9.5px; line-height:1.35; color:var(--destructive-soft-foreground); }
-  .check { display:flex; align-items:center; gap:6px; }
-  .checkbox { width:14px; height:14px; border-radius:4px; border:1px solid var(--primary); background:var(--primary); color:var(--primary-foreground); display:grid; place-items:center; font-size:9px; font-weight:800; }
-  .switch { position:relative; width:38px; height:21px; border-radius:999px; background:var(--primary); }
-  .switch::after { content:""; position:absolute; top:2px; right:2px; width:17px; height:17px; border-radius:50%; background:var(--bg); }
+  .check { display:inline-flex; align-items:center; gap:6px; }
+  /* Checkbox: галочка не рисуется, выбранное состояние — заливка primary; dot — 12 в зоне 24. */
+  .checkbox { width:16px; height:16px; flex:none; border-radius:4px; border:1px solid var(--primary); background:var(--primary); }
+  .checkbox--off { background:transparent; }
+  .cb-dot { display:inline-grid; place-items:center; width:24px; height:24px; flex:none; }
+  .cb-dot i { display:block; width:12px; height:12px; border-radius:4px; border:1px solid var(--primary); background:var(--primary); }
+  /* Switch: 44×24, бегунок 20; on — primary, off — input. */
+  .switch { position:relative; display:inline-block; width:44px; height:24px; flex:none; border-radius:999px; background:var(--primary); }
+  .switch::after { content:""; position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%; background:var(--bg); }
   .switch--off { background:var(--input); }
   .switch--off::after { right:auto; left:2px; }
 
@@ -56,7 +64,8 @@
   .swatch b { display:block; padding:3px 4px; font-weight:600; color:var(--muted-foreground); background:var(--card); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
   .badges { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
-  .badge { display:inline-flex; align-items:center; gap:4px; height:19px; padding:0 7px; border-radius:999px; border:1px solid var(--b-border, transparent); background:var(--b-bg); color:var(--b-fg); font-size:9px; font-weight:700; white-space:nowrap; }
+  /* Badge: 22 px = text-xs 12/600 + py-0.5 + border 1; гирька-заливка только мягкая. */
+  .badge { display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 10px; border-radius:999px; border:1px solid var(--b-border, transparent); background:var(--b-bg); color:var(--b-fg); font-size:12px; font-weight:600; line-height:1; white-space:nowrap; }
   .badge--primary { --b-bg:var(--primary-soft); --b-fg:var(--primary-soft-foreground); }
   .badge--secondary { --b-bg:var(--secondary); --b-fg:var(--secondary-foreground); }
   .badge--success { --b-bg:var(--success-soft); --b-fg:var(--success-soft-foreground); --b-border:color-mix(in srgb, var(--success) 25%, transparent); }
@@ -75,42 +84,137 @@
   .act { width:19px; height:19px; border-radius:5px; display:grid; place-items:center; color:var(--muted-foreground); font-size:10px; }
   .act--danger { color:var(--destructive); }
 
+  /* Alert: мягкая поверхность + рамка 25% + иконка, переданная вызывающим;
+     встроенного кружка и заголовка в компоненте нет. */
   .alerts { display:flex; flex-direction:column; gap:6px; }
-  .alert { display:flex; gap:7px; align-items:flex-start; padding:7px 8px; border-radius:7px; border:1px solid var(--a-border); background:var(--a-bg); color:var(--a-fg); font-size:10px; line-height:1.35; }
-  .alert .icon { width:15px; height:15px; flex:none; display:grid; place-items:center; border-radius:50%; background:var(--a-icon-bg); color:var(--a-icon); font-size:9px; font-weight:800; }
-  .alert b { display:block; font-size:10px; }
-  .alert span { display:block; opacity:.92; }
+  .alert { display:flex; gap:8px; align-items:flex-start; padding:8px 9px; border-radius:8px; border:1px solid var(--a-border); background:var(--a-bg); color:var(--a-fg); font-size:10px; line-height:1.4; }
+  .alert .ico { width:15px; height:15px; flex:none; margin-top:1px; color:var(--a-icon); }
 
   .contrast { display:grid; grid-template-columns:1fr 1fr; gap:3px 10px; font-size:9px; color:var(--muted-foreground); }
   .contrast b { color:var(--fg); font-variant-numeric:tabular-nums; }
   .ratio-ok { color:var(--success); font-weight:700; }
 
-  .scales { display:grid; grid-template-columns:1.05fr .95fr 1.15fr; gap:14px; margin-top:14px; }
+  /* ── Общие панели и блоки стандартов ─────────────────────────────────── */
+  .scales { display:grid; grid-template-columns:1.05fr 1.05fr 1.1fr; gap:14px; margin-top:14px; align-items:start; }
   .panel { background:#f6f6f9; border:1px solid #c7c8d6; border-radius:12px; padding:13px 15px; }
-  .panel h2 { margin:0 0 9px; font-family:Manrope, system-ui, sans-serif; font-size:12.5px; font-weight:800; }
+  .panel h2, .block h2 { margin:0; font-family:Manrope, system-ui, sans-serif; font-size:13px; font-weight:700; }
+  .panel h2 { margin-bottom:9px; }
   .type-row, .shape-row { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px solid #e2e2ea; }
   .type-row:last-child, .shape-row:last-child { border-bottom:0; }
-  .type-row code, .shape-row code { font-family:ui-monospace, SFMono-Regular, monospace; font-size:8.5px; color:#6f7286; white-space:nowrap; }
-  .t-h1 { font-family:Manrope, system-ui, sans-serif; font-size:30px; font-weight:800; letter-spacing:-.02em; }
-  .t-h2 { font-family:Manrope, system-ui, sans-serif; font-size:24px; font-weight:700; }
-  .t-body { font-size:15px; }
-  .t-small { font-size:12.5px; color:#4c4f60; }
-  .t-caption { font-size:11.5px; font-weight:700; color:#6f7286; }
+  .type-row code, .shape-row code { font-family:ui-monospace, SFMono-Regular, monospace; font-size:8.5px; color:#6f7286; }
+  .t-h1 { font-family:Manrope, system-ui, sans-serif; font-size:30px; font-weight:700; letter-spacing:-.02em; }
+  .t-h2 { font-family:Inter, system-ui, sans-serif; font-size:24px; font-weight:600; letter-spacing:-.02em; }
+  .t-body { font-size:16px; }
+  .t-small { font-size:14px; color:#4c4f60; }
+  .t-caption { font-size:12px; font-weight:600; color:#6f7286; }
+  .t-eyebrow { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#6f7286; }
+  .panel__note { margin:8px 0 0; font-size:9px; line-height:1.5; color:#6f7286; }
+  .panel__note code { font-family:ui-monospace, SFMono-Regular, monospace; font-size:8.5px; background:#eceded; padding:0 3px; border-radius:3px; }
   .shapes { display:flex; align-items:center; gap:9px; margin:2px 0 8px; }
   .shape { width:30px; height:30px; background:#d9dbef; border:1px solid #b9bcd2; }
-  .icon-sizes { display:flex; align-items:flex-end; gap:7px; margin:4px 0 6px; }
-  .isize { display:grid; place-items:center; border:1px solid #b9bcd2; border-radius:5px; background:#e2e4f4; color:#35418f; font-size:8px; font-weight:700; }
-  .heights { display:flex; align-items:flex-end; gap:7px; margin:2px 0 4px; }
+  .heights { display:flex; align-items:flex-end; gap:7px; margin:4px 0 2px; }
   .heights i { display:block; width:22px; background:#c9ccdf; border-radius:4px 4px 0 0; }
   .heights span { font-family:ui-monospace, monospace; font-size:8px; color:#6f7286; }
-  .rules { margin:0; padding-left:16px; font-size:10.5px; line-height:1.5; color:#33343d; }
+  .rules { margin:0; padding-left:16px; font-size:10px; line-height:1.5; color:#33343d; }
   .rules li { margin-bottom:4px; }
-  .rules code { font-family:ui-monospace, monospace; font-size:9.5px; background:#eceded; padding:0 3px; border-radius:3px; }
+  .rules code, .block__note code, .phone__note code, .banner-grid code, .anat code, .spec code { font-family:ui-monospace, SFMono-Regular, monospace; font-size:8.5px; background:#eceded; padding:0 3px; border-radius:3px; }
+
+  /* ── Новые блоки стандартов ───────────────────────────────────────────── */
+  .blocks { display:grid; gap:14px; margin-top:14px; }
+  .block { background:#f6f6f9; border:1px solid #c7c8d6; border-radius:12px; padding:13px 15px 15px; }
+  .block__head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:5px; }
+  .block h3 { margin:10px 0 4px; font-family:Manrope, system-ui, sans-serif; font-size:11px; font-weight:700; }
+  .block__note { margin:0 0 10px; font-size:10px; line-height:1.5; color:#4c4f60; }
+  .tag { display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:999px; background:#e6e7f3; color:#35418f; font-size:9px; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
+  .mini-title { font-size:9.5px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#6f7286; margin-bottom:6px; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:9px; color:#6f7286; }
+  .legend span { display:inline-flex; align-items:center; gap:4px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; }
+
+  /* Мобильные окна */
+  .mw { display:grid; grid-template-columns:1fr 1fr 1.15fr 1.35fr; gap:14px; align-items:start; }
+  .phone__cap { font-size:9.5px; font-weight:700; color:#33343d; margin-bottom:6px; }
+  .phone__frame { display:flex; flex-direction:column; gap:7px; padding:9px; border:1px solid #d5d6e4; border-radius:12px; background:#eef0f8; }
+  .mcell { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:8px; font-size:9.5px; text-align:center; padding:4px 6px; }
+  .mcell b { font-size:10px; font-weight:700; }
+  .mcell span { font-size:8.5px; color:#6f7286; }
+  .mcell i { font-size:8px; color:#6f7286; font-style:normal; }
+  .mcell--card { background:#fff; border:1px solid #c7c8d6; color:#1c1d22; }
+  .mcell--tile { flex-direction:row; gap:5px; background:#fff; border:2px dashed #b9bcd2; color:#4c4f60; }
+  .mcell--tile .ico { width:13px; height:13px; flex:none; }
+  .phone__note { font-size:9px; line-height:1.45; color:#6f7286; margin-top:6px; }
+  .mdr { display:grid; gap:7px; margin-bottom:7px; }
+  .mdr--2 { grid-template-columns:repeat(2,1fr); }
+  .mdr--3 { grid-template-columns:repeat(3,1fr); }
+
+  /* Степпер */
+  .step-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:8px; }
+  .step-panel { background:#fff; border:1px solid #d5d6e4; border-radius:10px; padding:9px 10px 14px; }
+  .stepdemo { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; padding:8px 0 4px; }
+  .step-hit { position:relative; width:40px; height:40px; border:1px dashed #b9bcd2; border-radius:8px; display:grid; place-items:center; }
+  .step-hit em { position:absolute; bottom:-13px; left:50%; transform:translateX(-50%); font-size:8px; font-style:normal; color:#6f7286; white-space:nowrap; }
+  .stepbtn { width:24px; height:24px; border-radius:6px; border:1px solid #9aa0c9; background:#fff; color:#1c1d22; display:grid; place-items:center; padding:0; }
+  .stepbtn .ico { width:16px; height:16px; }
+  .stepval { min-width:30px; text-align:center; font-size:13px; font-weight:700; line-height:1; }
+  .stepval i { font-size:9px; font-weight:500; color:#6f7286; font-style:normal; }
+  .step-col { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .pips { display:inline-flex; gap:4px; }
+  .pips i { display:block; width:10px; height:10px; border-radius:50%; border:1px solid #9aa0c9; }
+  .pips i.on { background:#35418f; border-color:#35418f; }
+  .step-note { margin-top:7px; font-size:9px; line-height:1.45; color:#6f7286; }
+
+  /* Баннеры и залипание */
+  .banner-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:16px; align-items:start; }
+  .banner-grid ul { margin:0 0 0 0; padding-left:15px; font-size:9.5px; line-height:1.5; color:#33343d; }
+  .banner-grid li { margin-bottom:5px; }
+  .access-demo { display:flex; align-items:center; gap:9px; border-radius:8px; border:1px solid color-mix(in srgb, var(--warning) 40%, transparent); background:var(--warning-soft); color:var(--warning-soft-foreground); padding:9px 10px; }
+  .access-demo__icon { display:grid; place-items:center; width:32px; height:32px; border-radius:6px; background:color-mix(in srgb, var(--warning) 15%, transparent); flex:none; }
+  .access-demo__icon .ico { width:17px; height:17px; }
+  .access-demo__body { min-width:0; flex:1; display:flex; flex-direction:column; }
+  .access-demo__body b { font-size:10px; }
+  .access-demo__body span { font-size:9px; opacity:.9; }
+  .access-demo__btn { font-size:8.5px; font-weight:700; border:1px solid currentColor; border-radius:5px; padding:4px 6px; white-space:nowrap; }
+  .fixed-demo { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--foreground); font-size:9.5px; box-shadow:0 8px 18px -12px rgba(20,20,40,.5); }
+  .fixed-demo .ico { width:14px; height:14px; color:var(--muted-foreground); }
+  .fixed-demo b { margin-left:auto; font-size:9px; color:var(--primary-soft-foreground); }
+
+  /* Анатомия */
+  .anatomy { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 14px; }
+  .anat { background:#fff; border:1px solid #d9dae6; border-radius:10px; padding:10px 11px; font-size:9.5px; line-height:1.45; color:#33343d; }
+  .anat__cap { font-size:10px; font-weight:700; color:#1c1d22; margin-bottom:6px; display:flex; justify-content:space-between; gap:8px; }
+  .anat__cap code { font-weight:500; color:#6f7286; background:transparent; padding:0; }
+  .anat__demo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:46px; padding:6px 7px; margin-bottom:7px; background:#f6f6f9; border-radius:7px; }
+  .anat p { margin:0; }
+  .demo-check { display:inline-flex; align-items:center; gap:5px; font-size:10px; }
+  .card-demo { width:100%; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 9px; box-shadow:0 1px 2px rgba(20,20,40,.06); }
+  .card-demo__head { display:flex; flex-direction:column; gap:2px; }
+  .card-demo__head b { font-size:11px; font-weight:600; line-height:1.1; }
+  .card-demo__head span { font-size:8.5px; color:var(--muted-foreground); }
+  .card-demo__body { margin-top:5px; font-size:8.5px; color:var(--muted-foreground); }
+  .dialog-demo { width:100%; background:var(--background); border:1px solid var(--border); border-radius:8px; padding:9px 10px; box-shadow:0 10px 22px -16px rgba(20,20,40,.6); }
+  .dialog-demo__head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .dialog-demo__head b { font-size:11px; font-weight:600; }
+  .dialog-demo__x { display:grid; place-items:center; width:16px; height:16px; border-radius:3px; color:var(--muted-foreground); }
+  .dialog-demo__x .ico { width:10px; height:10px; }
+  .dialog-demo p { margin:4px 0 0; font-size:8.5px; color:var(--muted-foreground); }
+  .select-demo { display:flex; align-items:center; justify-content:space-between; width:100%; height:32px; padding:0 8px; border:1px solid var(--input); border-radius:6px; background:var(--background); font-size:10px; }
+  .select-demo .ico { width:12px; height:12px; color:var(--muted-foreground); }
+  .infotip-btn { display:grid; place-items:center; width:28px; height:28px; border-radius:6px; border:1px solid #c7c8d6; background:#fff; color:#33343d; }
+  .infotip-btn .ico { width:14px; height:14px; }
+  .infotip-pop { background:var(--card); border:1px solid var(--border); border-radius:6px; padding:5px 7px; font-size:8.5px; color:var(--foreground); box-shadow:0 8px 18px -12px rgba(20,20,40,.5); max-width:150px; }
+
+  /* Таблица спецификаций */
+  .spec { width:100%; border-collapse:collapse; margin-top:4px; font-size:9.5px; color:#33343d; }
+  .spec th { text-align:left; font-size:8px; text-transform:uppercase; letter-spacing:.06em; color:#6f7286; padding:4px 6px 4px 0; border-bottom:1px solid #d9dae6; font-weight:700; }
+  .spec td { padding:4px 8px 4px 0; border-bottom:1px solid #e4e5ee; vertical-align:top; line-height:1.45; }
+  .spec td:last-child, .spec th:last-child { padding-right:0; }
+  .spec tr:last-child td { border-bottom:0; }
+  .spec td:first-child { width:34%; color:#4c4f60; }
 
   .light {
     --bg:hsl(240 18% 94%); --fg:hsl(228 12% 13%); --card:hsl(240 12% 96%); --card-raised:hsl(240 16% 98%); --muted-foreground:hsl(228 10% 42%);
     --border:hsl(235 12% 78%); --input:hsl(235 10% 55%); --ring:hsl(232 53% 50%);
-    --primary:hsl(232 53% 50%); --primary-foreground:#fff; --primary-soft:hsl(232 53% 91%); --primary-soft-foreground:hsl(232 45% 34%);
+    --primary:hsl(232 53% 50%); --primary-foreground:hsl(0 0% 100%); --primary-soft:hsl(232 53% 91%); --primary-soft-foreground:hsl(232 45% 34%);
     --secondary:hsl(240 12% 91%); --secondary-foreground:hsl(228 12% 13%);
     --success:hsl(152 45% 22%); --success-soft:hsl(150 30% 94%); --success-soft-foreground:hsl(152 45% 22%);
     --warning:hsl(32 65% 22%); --warning-soft:hsl(40 60% 93%); --warning-soft-foreground:hsl(32 65% 22%);
@@ -120,7 +224,7 @@
   .dark {
     --bg:hsl(228 10% 11%); --fg:hsl(40 8% 96%); --card:hsl(228 9% 15%); --card-raised:hsl(228 9% 17%); --muted-foreground:hsl(228 8% 64%);
     --border:hsl(228 8% 30%); --input:hsl(228 8% 46%); --ring:hsl(232 60% 66%);
-    --primary:hsl(232 55% 55%); --primary-foreground:#fff; --primary-soft:hsl(232 55% 22%); --primary-soft-foreground:hsl(232 70% 86%);
+    --primary:hsl(232 55% 55%); --primary-foreground:hsl(0 0% 100%); --primary-soft:hsl(232 55% 22%); --primary-soft-foreground:hsl(232 70% 86%);
     --secondary:hsl(228 8% 20%); --secondary-foreground:hsl(40 8% 96%);
     --success:hsl(152 35% 82%); --success-soft:hsl(152 25% 18%); --success-soft-foreground:hsl(152 35% 82%);
     --warning:hsl(40 65% 82%); --warning-soft:hsl(40 30% 18%); --warning-soft-foreground:hsl(40 65% 82%);
@@ -130,7 +234,7 @@
   .warm {
     --bg:hsl(38 38% 92%); --fg:hsl(28 18% 16%); --card:hsl(38 30% 95%); --card-raised:hsl(38 26% 96%); --muted-foreground:hsl(28 12% 38%);
     --border:hsl(35 15% 72%); --input:hsl(35 12% 52%); --ring:hsl(232 38% 42%);
-    --primary:hsl(232 38% 42%); --primary-foreground:#fff; --primary-soft:hsl(232 30% 90%); --primary-soft-foreground:hsl(232 35% 30%);
+    --primary:hsl(232 38% 42%); --primary-foreground:hsl(0 0% 100%); --primary-soft:hsl(232 30% 90%); --primary-soft-foreground:hsl(232 35% 30%);
     --secondary:hsl(38 22% 89%); --secondary-foreground:hsl(28 18% 16%);
     --success:hsl(145 30% 22%); --success-soft:hsl(80 25% 92%); --success-soft-foreground:hsl(145 30% 22%);
     --warning:hsl(32 65% 22%); --warning-soft:hsl(38 55% 92%); --warning-soft-foreground:hsl(32 65% 22%);
@@ -146,14 +250,23 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
 </svg>
 <div class="board">
   <div class="head">
     <div>
       <h1>UI-кит: токены, компоненты, состояния</h1>
-      <div class="sub sub--left">Светлая · тёмная · тёплая · WCAG: текст ≥ 4.5:1, иконки и границы полей ≥ 3:1<br>Одна доска для новых экранов: берите токен и анатомию компонента, а не локальный цвет</div>
+      <div class="sub sub--left">Светлая · тёмная · тёплая · WCAG: текст ≥ 4.5:1, иконки и границы полей ≥ 3:1<br>Доска — визуальные примитивы, размеры, состояния и стандарты; полный инвентарь компонентов — <a href="/docs/ui-kit">docs/ui-kit.md</a>, правила — <a href="/docs/ui-contract">docs/ui-contract.md</a>.</div>
     </div>
-    <div class="sub">Digital Character Sheets · core UI<br>v0.31.0 · docs/ui-contract.md</div>
+    <div class="sub">Digital Character Sheets · core UI<br><a href="/docs/ui-kit">docs/ui-kit.md</a> — полный инвентарь<br>версия приложения — в <code>package.json</code> (здесь не дублируется)</div>
   </div>
 
   <div class="grid">
@@ -172,25 +285,29 @@
           <div class="row" style="margin-top:6px;justify-content:flex-start;gap:5px">
             <button class="btn btn--outline btn--sm" type="button">Обзор</button>
             <button class="btn btn--ghost btn--sm" type="button">Настройки</button>
-            <span class="note">primary · secondary · danger</span>
+            <span class="note">primary · secondary · destructive</span>
           </div>
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px</span></div>
+          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px · 40px</span></div>
           <div class="input"><span class="ph">Имя персонажа</span></div>
           <div class="input input--focus"><span>Поле в фокусе</span></div>
           <div class="input"><svg class="ico" style="font-size:11px"><use href="#i-search"/></svg><span class="ph">Поиск по имени, логину или uid…</span></div>
           <div class="controls">
-            <span class="check"><span class="checkbox">✓</span>Запомнить</span>
+            <span class="check"><span class="checkbox"></span>Запомнить</span>
+            <span class="check"><span class="checkbox checkbox--off"></span>Не выбрано</span>
             <span class="switch" role="img" aria-label="Включено"></span>
-            <span class="note">тумблер</span>
+          </div>
+          <div class="controls" style="margin-top:5px">
+            <span class="check"><span class="cb-dot"><i></i></span>dot: 12 в зоне 24</span>
+            <span class="note">Checkbox — заливка, без ✓ · Switch 44×24</span>
           </div>
           <div class="errtxt">Пароль не подошёл — danger-текст, а не заливка</div>
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Поверхности</span><span class="note">фон → поле</span></div>
+          <div class="row"><span class="label">Поверхности</span><span class="note">фон → карточка → raised</span></div>
           <div class="swatches">
             <div class="swatch" style="--c:var(--bg)"><i></i><b>bg</b></div>
             <div class="swatch" style="--c:var(--card)"><i></i><b>card</b></div>
@@ -205,14 +322,14 @@
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Бейджи</span><span class="note">роль · статус</span></div>
+          <div class="row"><span class="label">Бейджи</span><span class="note">22px · 12/600 · soft + 25% hairline</span></div>
           <div class="badges">
             <span class="badge badge--primary">Администратор</span>
             <span class="badge badge--info">Тестировщик</span>
             <span class="badge badge--secondary">Пользователь</span>
-            <span class="badge badge--outline">Вы</span>
           </div>
           <div class="badges">
+            <span class="badge badge--outline">Вы</span>
             <span class="badge badge--success">Активен</span>
             <span class="badge badge--danger">Заблокирован</span>
             <span class="badge badge--warning">Ожидает</span>
@@ -238,14 +355,26 @@
           </div>
         </div>
 
-        <div class="alerts">
-          <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
-          <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
-          <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive);--a-icon-bg:color-mix(in srgb,var(--destructive) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
-          <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        <div class="surface">
+          <div class="row"><span class="label">Уведомления</span><span class="note">soft · иконка вызывающего</span></div>
+          <div class="alerts" style="margin-top:7px">
+            <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success)"><svg class="ico"><use href="#i-check"/></svg><div>Настройки сохранены.</div></div>
+            <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning)"><svg class="ico"><use href="#i-alert"/></svg><div>Почта не подтверждена.</div></div>
+            <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive)"><svg class="ico"><use href="#i-x"/></svg><div>Пароль не подошёл.</div></div>
+            <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info)"><svg class="ico"><use href="#i-info"/></svg><div>Понадобится текущий пароль.</div></div>
+          </div>
         </div>
 
-        <div class="contrast"><span>bg/fg <b class="ratio-ok">14.13</b></span><span>primary <b class="ratio-ok">6.84</b></span><span>primary-soft <b class="ratio-ok">7.84</b></span><span>input/card <b class="ratio-ok">3.40</b></span><span>danger <b class="ratio-ok">6.29</b></span><span>ring/bg <b class="ratio-ok">5.86</b></span></div>
+        <div class="contrast">
+          <span data-contrast="background/foreground" data-min="4.5">bg/fg <b class="ratio-ok">14.13</b></span>
+          <span data-contrast="primary/primary-foreground" data-min="4.5">primary/on-primary <b class="ratio-ok">6.84</b></span>
+          <span data-contrast="primary-soft/primary-soft-foreground" data-min="4.5">primary-soft/fg <b class="ratio-ok">7.84</b></span>
+          <span data-contrast="primary-soft-foreground/card" data-min="4.5">accent/card <b class="ratio-ok">9.38</b></span>
+          <span data-contrast="input/card" data-min="3">input/card <b class="ratio-ok">3.40</b></span>
+          <span data-contrast="destructive/destructive-foreground" data-min="4.5">danger/on-danger <b class="ratio-ok">6.29</b></span>
+          <span data-contrast="destructive-soft-foreground/card" data-min="4.5">danger-text/card <b class="ratio-ok">8.69</b></span>
+          <span data-contrast="ring/background" data-min="3">ring/bg <b class="ratio-ok">5.86</b></span>
+        </div>
       </div>
     </section>
 
@@ -264,19 +393,23 @@
           <div class="row" style="margin-top:6px;justify-content:flex-start;gap:5px">
             <button class="btn btn--outline btn--sm" type="button">Обзор</button>
             <button class="btn btn--ghost btn--sm" type="button">Настройки</button>
-            <span class="note">primary · secondary · danger</span>
+            <span class="note">primary · secondary · destructive</span>
           </div>
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px</span></div>
+          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px · 40px</span></div>
           <div class="input"><span class="ph">Имя персонажа</span></div>
           <div class="input input--focus"><span>Поле в фокусе</span></div>
           <div class="input"><svg class="ico" style="font-size:11px"><use href="#i-search"/></svg><span class="ph">Поиск по имени, логину или uid…</span></div>
           <div class="controls">
-            <span class="check"><span class="checkbox">✓</span>Запомнить</span>
+            <span class="check"><span class="checkbox"></span>Запомнить</span>
+            <span class="check"><span class="checkbox checkbox--off"></span>Не выбрано</span>
             <span class="switch" role="img" aria-label="Включено"></span>
-            <span class="note">тумблер</span>
+          </div>
+          <div class="controls" style="margin-top:5px">
+            <span class="check"><span class="cb-dot"><i></i></span>dot: 12 в зоне 24</span>
+            <span class="note">Checkbox — заливка, без ✓ · Switch 44×24</span>
           </div>
           <div class="errtxt">Пароль не подошёл — danger-текст, а не заливка</div>
         </div>
@@ -297,14 +430,14 @@
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Бейджи</span><span class="note">роль · статус</span></div>
+          <div class="row"><span class="label">Бейджи</span><span class="note">22px · 12/600 · soft + 25% hairline</span></div>
           <div class="badges">
             <span class="badge badge--primary">Администратор</span>
             <span class="badge badge--info">Тестировщик</span>
             <span class="badge badge--secondary">Пользователь</span>
-            <span class="badge badge--outline">Вы</span>
           </div>
           <div class="badges">
+            <span class="badge badge--outline">Вы</span>
             <span class="badge badge--success">Активен</span>
             <span class="badge badge--danger">Заблокирован</span>
             <span class="badge badge--warning">Ожидает</span>
@@ -330,14 +463,26 @@
           </div>
         </div>
 
-        <div class="alerts">
-          <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
-          <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
-          <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive);--a-icon-bg:color-mix(in srgb,var(--destructive) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
-          <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        <div class="surface">
+          <div class="row"><span class="label">Уведомления</span><span class="note">soft · иконка вызывающего</span></div>
+          <div class="alerts" style="margin-top:7px">
+            <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success)"><svg class="ico"><use href="#i-check"/></svg><div>Настройки сохранены.</div></div>
+            <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning)"><svg class="ico"><use href="#i-alert"/></svg><div>Почта не подтверждена.</div></div>
+            <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive)"><svg class="ico"><use href="#i-x"/></svg><div>Пароль не подошёл.</div></div>
+            <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info)"><svg class="ico"><use href="#i-info"/></svg><div>Понадобится текущий пароль.</div></div>
+          </div>
         </div>
 
-        <div class="contrast"><span>bg/fg <b class="ratio-ok">15.90</b></span><span>primary <b class="ratio-ok">5.55</b></span><span>primary-soft <b class="ratio-ok">9.25</b></span><span>input/card <b class="ratio-ok">3.12</b></span><span>danger <b class="ratio-ok">5.55</b></span><span>ring/bg <b class="ratio-ok">4.94</b></span></div>
+        <div class="contrast">
+          <span data-contrast="background/foreground" data-min="4.5">bg/fg <b class="ratio-ok">15.90</b></span>
+          <span data-contrast="primary/primary-foreground" data-min="4.5">primary/on-primary <b class="ratio-ok">5.55</b></span>
+          <span data-contrast="primary-soft/primary-soft-foreground" data-min="4.5">primary-soft/fg <b class="ratio-ok">9.25</b></span>
+          <span data-contrast="primary-soft-foreground/card" data-min="4.5">accent/card <b class="ratio-ok">9.54</b></span>
+          <span data-contrast="input/card" data-min="3">input/card <b class="ratio-ok">3.12</b></span>
+          <span data-contrast="destructive/destructive-foreground" data-min="4.5">danger/on-danger <b class="ratio-ok">5.55</b></span>
+          <span data-contrast="destructive-soft-foreground/card" data-min="4.5">danger-text/card <b class="ratio-ok">8.87</b></span>
+          <span data-contrast="ring/background" data-min="3">ring/bg <b class="ratio-ok">4.94</b></span>
+        </div>
       </div>
     </section>
 
@@ -356,19 +501,23 @@
           <div class="row" style="margin-top:6px;justify-content:flex-start;gap:5px">
             <button class="btn btn--outline btn--sm" type="button">Обзор</button>
             <button class="btn btn--ghost btn--sm" type="button">Настройки</button>
-            <span class="note">primary · secondary · danger</span>
+            <span class="note">primary · secondary · destructive</span>
           </div>
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px</span></div>
+          <div class="row"><span class="label">Поля</span><span class="note">фокус = ring 2px · 40px</span></div>
           <div class="input"><span class="ph">Имя персонажа</span></div>
           <div class="input input--focus"><span>Поле в фокусе</span></div>
           <div class="input"><svg class="ico" style="font-size:11px"><use href="#i-search"/></svg><span class="ph">Поиск по имени, логину или uid…</span></div>
           <div class="controls">
-            <span class="check"><span class="checkbox">✓</span>Запомнить</span>
+            <span class="check"><span class="checkbox"></span>Запомнить</span>
+            <span class="check"><span class="checkbox checkbox--off"></span>Не выбрано</span>
             <span class="switch" role="img" aria-label="Включено"></span>
-            <span class="note">тумблер</span>
+          </div>
+          <div class="controls" style="margin-top:5px">
+            <span class="check"><span class="cb-dot"><i></i></span>dot: 12 в зоне 24</span>
+            <span class="note">Checkbox — заливка, без ✓ · Switch 44×24</span>
           </div>
           <div class="errtxt">Пароль не подошёл — danger-текст, а не заливка</div>
         </div>
@@ -389,14 +538,14 @@
         </div>
 
         <div class="surface">
-          <div class="row"><span class="label">Бейджи</span><span class="note">роль · статус</span></div>
+          <div class="row"><span class="label">Бейджи</span><span class="note">22px · 12/600 · soft + 25% hairline</span></div>
           <div class="badges">
             <span class="badge badge--primary">Администратор</span>
             <span class="badge badge--info">Тестировщик</span>
             <span class="badge badge--secondary">Пользователь</span>
-            <span class="badge badge--outline">Вы</span>
           </div>
           <div class="badges">
+            <span class="badge badge--outline">Вы</span>
             <span class="badge badge--success">Активен</span>
             <span class="badge badge--danger">Заблокирован</span>
             <span class="badge badge--warning">Ожидает</span>
@@ -422,26 +571,271 @@
           </div>
         </div>
 
-        <div class="alerts">
-          <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success);--a-icon-bg:color-mix(in srgb,var(--success) 14%,transparent)"><span class="icon">✓</span><div><b>Успех</b><span>Настройки сохранены.</span></div></div>
-          <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning);--a-icon-bg:color-mix(in srgb,var(--warning) 14%,transparent)"><span class="icon">!</span><div><b>Внимание</b><span>Почта не подтверждена.</span></div></div>
-          <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive);--a-icon-bg:color-mix(in srgb,var(--destructive) 14%,transparent)"><span class="icon">×</span><div><b>Ошибка</b><span>Пароль не подошёл.</span></div></div>
-          <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info);--a-icon-bg:color-mix(in srgb,var(--info) 14%,transparent)"><span class="icon">i</span><div><b>Инфо</b><span>Понадобится текущий пароль.</span></div></div>
+        <div class="surface">
+          <div class="row"><span class="label">Уведомления</span><span class="note">soft · иконка вызывающего</span></div>
+          <div class="alerts" style="margin-top:7px">
+            <div class="alert" style="--a-bg:var(--success-soft);--a-fg:var(--success-soft-foreground);--a-border:color-mix(in srgb,var(--success) 25%,transparent);--a-icon:var(--success)"><svg class="ico"><use href="#i-check"/></svg><div>Настройки сохранены.</div></div>
+            <div class="alert" style="--a-bg:var(--warning-soft);--a-fg:var(--warning-soft-foreground);--a-border:color-mix(in srgb,var(--warning) 25%,transparent);--a-icon:var(--warning)"><svg class="ico"><use href="#i-alert"/></svg><div>Почта не подтверждена.</div></div>
+            <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive)"><svg class="ico"><use href="#i-x"/></svg><div>Пароль не подошёл.</div></div>
+            <div class="alert" style="--a-bg:var(--info-soft);--a-fg:var(--info-soft-foreground);--a-border:color-mix(in srgb,var(--info) 25%,transparent);--a-icon:var(--info)"><svg class="ico"><use href="#i-info"/></svg><div>Понадобится текущий пароль.</div></div>
+          </div>
         </div>
 
-        <div class="contrast"><span>bg/fg <b class="ratio-ok">12.34</b></span><span>primary <b class="ratio-ok">7.69</b></span><span>primary-soft <b class="ratio-ok">8.35</b></span><span>input/card <b class="ratio-ok">3.18</b></span><span>danger <b class="ratio-ok">6.65</b></span><span>ring/bg <b class="ratio-ok">6.58</b></span></div>
+        <div class="contrast">
+          <span data-contrast="background/foreground" data-min="4.5">bg/fg <b class="ratio-ok">12.34</b></span>
+          <span data-contrast="primary/primary-foreground" data-min="4.5">primary/on-primary <b class="ratio-ok">7.69</b></span>
+          <span data-contrast="primary-soft/primary-soft-foreground" data-min="4.5">primary-soft/fg <b class="ratio-ok">8.35</b></span>
+          <span data-contrast="primary-soft-foreground/card" data-min="4.5">accent/card <b class="ratio-ok">9.94</b></span>
+          <span data-contrast="input/card" data-min="3">input/card <b class="ratio-ok">3.18</b></span>
+          <span data-contrast="destructive/destructive-foreground" data-min="4.5">danger/on-danger <b class="ratio-ok">6.65</b></span>
+          <span data-contrast="destructive-soft-foreground/card" data-min="4.5">danger-text/card <b class="ratio-ok">8.69</b></span>
+          <span data-contrast="ring/background" data-min="3">ring/bg <b class="ratio-ok">6.58</b></span>
+        </div>
       </div>
+    </section>
+  </div>
+
+  <div class="blocks">
+    <!-- MOBILE WINDOWS -->
+    <section class="block" data-board-block="mobile-windows" id="mobile-windows">
+      <div class="block__head">
+        <h2>Мобильные окна: «Мои столы» и «Мои персонажи»</h2>
+        <span class="tag">телефон &lt; 768 · md+ 768</span>
+      </div>
+      <p class="block__note">Одна телефонная подача ниже 768: одна колонка, компактные плитки действий (иконка + подпись, без описания), карточка стола 234 и компактная карточка персонажа 218. С md+ — 2 колонки (с 1024 — 3) и общий ряд 234: карточка и плитка равны, высота секции не меняется при смене вкладок.</p>
+      <div class="mw">
+        <div>
+          <div class="phone__cap">Телефон · Мои столы</div>
+          <div class="phone__frame">
+            <div class="mcell mcell--card" style="height:145px"><b>Стол</b><span>PartyCard · 234</span><i>натуральная высота, p-4</i></div>
+            <div class="mcell mcell--tile" style="height:42px"><svg class="ico"><use href="#i-plus"/></svg><b>Создать стол</b></div>
+            <div class="mcell mcell--tile" style="height:42px"><svg class="ico"><use href="#i-plus"/></svg><b>Присоединиться по коду</b></div>
+          </div>
+          <div class="phone__note">одна колонка · без <code>234</code>-ряда · плитки <code>64–72</code>, только иконка + подпись · высота секции на телефоне не фиксируется</div>
+        </div>
+        <div>
+          <div class="phone__cap">Телефон · Мои персонажи</div>
+          <div class="phone__frame">
+            <div class="mcell mcell--card" style="height:135px"><b>Персонаж</b><span>compact-mobile-card · 218</span><i>p-2, одна строка заголовка</i></div>
+            <div class="mcell mcell--tile" style="height:42px"><svg class="ico"><use href="#i-plus"/></svg><b>Создать персонажа</b></div>
+            <div class="mcell mcell--tile" style="height:48px"><svg class="ico"><use href="#i-plus"/></svg><b>Импорт (JSON) · 80</b></div>
+          </div>
+          <div class="phone__note">одна колонка, <code>gap-4</code> · карточка компактная, плитки <code>64–72</code>; импорт — <code>h-20</code> (80)</div>
+        </div>
+        <div>
+          <div class="phone__cap">md+ · 768: 2 колонки · lg 1024: 3 колонки</div>
+          <div class="mdr mdr--2">
+            <div class="mcell mcell--card" style="height:82px"><b>Стол</b><span>234</span></div>
+            <div class="mcell mcell--tile" style="height:82px"><svg class="ico"><use href="#i-plus"/></svg><b>Создать</b></div>
+          </div>
+          <div class="mdr mdr--3">
+            <div class="mcell mcell--card" style="height:82px"><b>Стол</b><span>234</span></div>
+            <div class="mcell mcell--card" style="height:82px"><b>Стол</b><span>234</span></div>
+            <div class="mcell mcell--tile" style="height:82px"><svg class="ico"><use href="#i-plus"/></svg><b>Создать</b></div>
+          </div>
+          <div class="phone__note"><code>md:auto-rows-[minmax(234px,auto)] md:grid-cols-2 lg:grid-cols-3</code>; плитка <code>md:min-h-[200px]</code> растягивается до 234; равенство ячейки и плитки, высота секции стабильна.</div>
+        </div>
+        <ul class="rules" style="font-size:9.5px">
+          <li><b>Телефон (&lt;768):</b> обе секции — одна колонка. Плитки действий компактные <code>64–72</code>: иконка + подпись, описания нет. Карточка стола — <code>234</code> (натуральная), карточка персонажа — компактная <code>218</code> (<code>compact-mobile-card p-2</code>), импорт — <code>80</code>.</li>
+          <li><b>md+ (≥768):</b> <code>md:grid-cols-2 lg:grid-cols-3</code> и <code>md:auto-rows-[minmax(234px,auto)]</code>: карточка и плитка — одна ячейка <code>234</code>; переключение вкладок не меняет высоту секции.</li>
+          <li><b>Полоса 641–767:</b> телефонная раскладка (<code>max-md</code>, контейнер 767) ещё действует, но <code>sm</code> 640 уже включает <code>dense</code> 32 и <code>touch</code> 40; это не десктоп.</li>
+          <li><b>CreateCardTile:</b> <code>min-h-[64px]</code> на телефоне, <code>md:min-h-[200px]</code> на md+; он же используется в сценах и локациях — там плитка тоже компактна до 768, сетки не меняются.</li>
+          <li><b>Высота секции:</b> на телефоне не фиксируется (стол 234, плитки 64–72); на md+ — общий ряд 234, поэтому вкладки не «прыгают».</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- STEPPER -->
+    <section class="block" data-board-block="stepper" id="stepper">
+      <div class="block__head">
+        <h2>Счётчики «−/+»: Stepper и StepButton</h2>
+        <span class="tag">визуал 24 · иконка 16 · hit 24 / 40</span>
+      </div>
+      <p class="block__note">Единый стандарт числовых счётчиков листов и ядра. Видимый квадрат — 24 px на всех ширинах, иконка — 16 px; на телефоне наружу растёт только прозрачная зона нажатия до 40×40. Никаких 40×40 outline-квадратов и никакой «капсулы».</p>
+      <div class="step-grid">
+        <div class="step-panel">
+          <div class="phone__cap">Горизонтально: − значение +</div>
+          <div class="stepdemo">
+            <span class="stepbtn"><svg class="ico"><use href="#i-minus"/></svg></span>
+            <span class="stepval">12 <i>/ 12</i></span>
+            <span class="stepbtn"><svg class="ico"><use href="#i-plus"/></svg></span>
+          </div>
+          <div class="step-note">desktop: кнопка 24×24. Телефон (&lt;768): кнопка 40×40 (<code>icon-xs-touch</code>), квадрат внутри остаётся 24.</div>
+        </div>
+        <div class="step-panel">
+          <div class="phone__cap">Телефонная зона нажатия</div>
+          <div class="stepdemo">
+            <span class="step-hit"><span class="stepbtn"><svg class="ico"><use href="#i-minus"/></svg></span><em>hit 40</em></span>
+            <span class="stepval">6</span>
+            <span class="step-hit"><span class="stepbtn"><svg class="ico"><use href="#i-plus"/></svg></span><em>hit 40</em></span>
+          </div>
+          <div class="step-note">Прозрачная зона 40×40 вокруг того же квадрата 24×24: визуал не раздувается, тач-цель нормативная.</div>
+        </div>
+        <div class="step-panel">
+          <div class="phone__cap">Вертикально и StepButton</div>
+          <div class="stepdemo">
+            <span class="step-col">
+              <span class="stepbtn"><svg class="ico"><use href="#i-plus"/></svg></span>
+              <span class="stepval">6</span>
+              <span class="stepbtn"><svg class="ico"><use href="#i-minus"/></svg></span>
+            </span>
+            <span class="step-col" style="gap:6px">
+              <span class="phone__cap" style="margin:0">StepButton вокруг пипсов</span>
+              <span class="stepdemo" style="padding:0;gap:5px">
+                <span class="stepbtn"><svg class="ico"><use href="#i-minus"/></svg></span>
+                <span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i></span>
+                <span class="stepbtn"><svg class="ico"><use href="#i-plus"/></svg></span>
+              </span>
+            </span>
+          </div>
+          <div class="step-note">Влияние в компактной полосе: <code>+</code> сверху, значение, <code>−</code> снизу. StepButton — отдельная кнопка вокруг точек/пипсов (спасброски, ячейки заклинаний).</div>
+        </div>
+      </div>
+      <table class="spec">
+        <thead><tr><th>Что</th><th>Стандарт</th></tr></thead>
+        <tbody>
+          <tr><td>Видимый квадрат</td><td>24×24, radius 6, <code>bg-background</code>, border <code>--input</code>; hover/focus — <code>bg-accent</code>; иконка <code>Minus</code>/<code>Plus</code> 16 px (Button base <code>[&amp;_svg]:size-4</code>).</td></tr>
+          <tr><td>Зона нажатия</td><td>desktop 24×24; телефон (&lt;768) 40×40 через <code>icon-xs-touch</code>; сама кнопка — <code>ghost</code>, без рамки и без капсулы.</td></tr>
+          <tr><td><code>Stepper</code></td><td>value + onDecrease/onIncrease + decreaseLabel/increaseLabel + testId + orientation; <code>readOnly</code> оставляет только значение (DH1); горизонтально <code>− value +</code>, вертикально <code>+ value −</code>; testid — <code>${testId}-decrease</code>/<code>-increase</code>/<code>-value</code>, маркеры <code>data-stepper</code>/<code>data-stepper-value</code>; <code>role="group"</code> при <code>groupLabel</code>.</td></tr>
+          <tr><td><code>StepButton</code></td><td>отдельная кнопка: <code>direction</code> + обязательный <code>label</code> (aria-label); для шкал и пипсов между кнопками.</td></tr>
+          <tr><td>Компонент</td><td><code>src/components/ui/stepper.tsx</code>, реестр <code>stepper</code>, <code>docs/ui-kit.md</code>; общий для ядра и игр.</td></tr>
+          <tr><td>Где</td><td>все числовые счётчики DH1/DH2/D&amp;D 5e (раны, судьба, усталость, безумие, порча, влияние, ресурсы, слоты); новые счётчики ядра — через него же. <code>MicroButton</code> — для заметок, удаления и иконок, не для счётчиков. В DH1 <code>readOnly</code> показывает только значение, в DH2 кнопки остаются под общим read-only стражем.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- BANNERS & STICKY -->
+    <section class="block" data-board-block="banners-sticky" id="banners-sticky">
+      <div class="block__head">
+        <h2>Баннеры и залипание</h2>
+        <span class="tag">sticky — только шапка и TOC документа</span>
+      </div>
+      <div class="banner-grid">
+        <div>
+          <h3 style="margin-top:0">Залипает только навигация</h3>
+          <ul>
+            <li><b>Шапка приложения</b> — <code>sticky top-0 z-50</code> (<code>src/components/header.tsx</code>).</li>
+            <li><b>TOC юридического документа</b> — <code>sticky top-24</code> на десктопе (<code>src/components/legal/legal-document.tsx</code>); ниже 1024 — <code>&lt;details&gt;</code> в потоке.</li>
+            <li>Больше ничего не липнет: панели доступа, вкладки, баннеры и тосты — в потоке или <code>fixed</code>.</li>
+          </ul>
+          <h3>AccessPanel — в потоке везде</h3>
+          <ul>
+            <li>Один компонент на <code>/settings</code> и <code>/admin</code>, <b>без <code>sticky</code></b>: <code>rounded-lg border p-3 mb-6</code>, семейство <code>success-soft</code>/<code>warning-soft</code>, иконка, заголовок, бейдж/отсчёт и действие.</li>
+            <li>Уезжает при прокрутке и не перекрывает карточки; поведение настроек и админки одинаково.</li>
+          </ul>
+          <h3>Fixed-баннеры</h3>
+          <ul>
+            <li><code>update-banner</code> — <code>fixed bottom-4 z-40</code>; <code>unsaved-indicator</code> — <code>fixed bottom-20 z-40</code>; оба <code>bg-card</code> + border, ниже модалок Radix (<code>z-50</code>), контент не перекрывают.</li>
+            <li>Баннер, закреплённый сверху, обязан обходить шапку (<code>z-50</code>) и не прятаться под ней. <b>Наблюдение:</b> <code>unsaved-restore-banner</code> сейчас <code>fixed top-4 z-40</code> — проверить в браузере и поднять под шапку.</li>
+            <li>Статус баннера — мягкое семейство или <code>bg-card</code> + border; новых цветов не заводим.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="phone__cap">AccessPanel — баннер в потоке</div>
+          <div class="access-demo light">
+            <div class="access-demo__icon"><svg class="ico"><use href="#i-lock"/></svg></div>
+            <div class="access-demo__body"><b>Доступ заблокирован</b><span>нужно подтверждение</span></div>
+            <span class="access-demo__btn">Подтвердить личность</span>
+          </div>
+          <div class="phone__note">мягкое семейство · иконка · заголовок · действие; <b>без</b> <code>sticky top-0</code>.</div>
+          <div class="phone__cap" style="margin-top:12px">Fixed-баннер — над контентом, ниже модалок</div>
+          <div class="fixed-demo light"><svg class="ico"><use href="#i-refresh"/></svg><span>Доступна новая версия</span><b>Обновить</b></div>
+          <div class="phone__note"><code>fixed bottom-4 z-40</code> · <code>bg-card border rounded-lg</code>; тост не липнет и не перекрывает диалог.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANATOMY -->
+    <section class="block" data-board-block="anatomy" id="anatomy">
+      <div class="block__head">
+        <h2>Анатомия компонентов</h2>
+        <span class="tag">факт кода · инвентарь в docs/ui-kit.md</span>
+      </div>
+      <p class="block__note">Визуальные примитивы и их фактическая анатомия; макеты в карточках уменьшены, точные размеры — в подписях. Полный список компонентов, размеров и пар — в <a href="/docs/ui-kit">docs/ui-kit.md</a> (генерируется из <code>kit.registry.ts</code>); доска отвечает за внешний вид, размеры, состояния и раскладки.</p>
+      <div class="anatomy">
+        <div class="anat">
+          <div class="anat__cap">Checkbox <code>checkbox.tsx</code></div>
+          <div class="anat__demo light">
+            <span class="demo-check"><span class="checkbox"></span>Запомнить</span>
+            <span class="demo-check"><span class="checkbox checkbox--off"></span>Не выбрано</span>
+            <span class="demo-check"><span class="cb-dot"><i></i></span>dot</span>
+          </div>
+          <p><b>16×16</b>, radius 4, <code>border-primary</code>; выбран — заливка <code>primary</code>. Галочка <b>не рисуется</b>: состояние несёт заливка и <code>aria-checked</code> Radix. <code>dot</code> — видимый квадрат 12 внутри зоны 24 (характеристики DH).</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Switch <code>switch.tsx</code></div>
+          <div class="anat__demo light">
+            <span class="sw"></span>
+            <span class="sw sw--off"></span>
+            <span class="note">44×24 · бегунок 20</span>
+          </div>
+          <p><b>44×24</b>, бегунок 20 (<code>bg-background</code>); on — <code>bg-primary</code>, off — <code>bg-input</code>. Строку связывают с тумблером (<code>label htmlFor</code> или обёртка), чтобы целью была строка, а не только трек; сам трек не уменьшаем.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Badge <code>badge.tsx</code></div>
+          <div class="anat__demo light">
+            <span class="badge badge--primary">Администратор</span>
+            <span class="badge badge--warning">Ожидает</span>
+          </div>
+          <p><b>22 px</b> = <code>text-xs</code> 12 / 600 + <code>px-2.5</code> + <code>py-0.5</code> + border 1; <code>rounded-full</code>; только мягкая заливка + 25% hairline, сплошные <code>primary</code>/<code>destructive</code> — для кнопок.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Alert <code>alert.tsx</code></div>
+          <div class="anat__demo light">
+            <div class="alert" style="--a-bg:var(--destructive-soft);--a-fg:var(--destructive-soft-foreground);--a-border:color-mix(in srgb,var(--destructive) 25%,transparent);--a-icon:var(--destructive)"><svg class="ico"><use href="#i-alert"/></svg><div>Пароль не подошёл.</div></div>
+          </div>
+          <p><code>role="alert"</code>, <code>rounded-lg border p-4</code>, мягкий фон + рамка 25%. Иконку передаёт вызывающий (absolute left-4 top-4), встроенного кружка и заголовка <b>нет</b>; текст — <code>AlertDescription</code> (14), заголовок — разметка вызывающего.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Card <code>card.tsx</code></div>
+          <div class="anat__demo light">
+            <div class="card-demo">
+              <div class="card-demo__head"><b>Заголовок карточки</b><span>Описание карточки</span></div>
+              <div class="card-demo__body">CardContent · p-6</div>
+            </div>
+          </div>
+          <p><code>bg-card rounded-lg border shadow-sm</code>; <code>CardHeader/Content/Footer</code> — <code>p-6</code>; <code>CardTitle</code> Inter 24 / 600, <code>CardDescription</code> 14 muted. Списки на <code>/</code> и <code>/tables</code> — <code>data-card-surface="raised"</code> (<code>--card-raised</code>), архив — <code>muted</code>; статусом карточку не тонируем.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Dialog <code>dialog.tsx</code></div>
+          <div class="anat__demo light">
+            <div class="dialog-demo">
+              <div class="dialog-demo__head"><b>Заголовок диалога</b><span class="dialog-demo__x"><svg class="ico"><use href="#i-x"/></svg></span></div>
+              <p>Описание диалога · <code>bg-background</code></p>
+            </div>
+          </div>
+          <p>Поверхность <code>--background</code> (не <code>--card</code>), border, <code>p-6</code>, <code>gap-4</code>, <code>max-w-lg</code>; радиус <b>0 ниже 640</b> / <b>8 с 640</b> (<code>sm:rounded-lg</code>); overlay <code>bg-black/80</code>; крестик 40×40 ниже 768 (<code>md:h-4</code> — 16 на десктопе). Muted-диалогов нет.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">Select <code>select.tsx</code></div>
+          <div class="anat__demo light">
+            <div class="select-demo"><span>Тёмная</span><svg class="ico"><use href="#i-chevron-down"/></svg></div>
+          </div>
+          <p><code>h-10</code> 40, radius 6, <code>bg-background</code>, border <code>--input</code>, шеврон 16; список — <code>bg-popover</code> radius 6. В покое 14 px, на телефоне при фокусе — 16 px (iOS guard); <code>Input</code>/<code>Textarea</code> — 16 px до <code>md</code>.</p>
+        </div>
+        <div class="anat">
+          <div class="anat__cap">InfoTip <code>info-tip.tsx</code></div>
+          <div class="anat__demo light">
+            <span class="infotip-btn"><svg class="ico"><use href="#i-info"/></svg></span>
+            <span class="infotip-pop">Подсказка: текст появляется только при открытии.</span>
+          </div>
+          <p>Нативная иконочная <code>Button</code> (<code>ghost</code>, <code>icon-sm-touch</code>: 28 desktop / 40 phone), <code>aria-label</code> + <code>aria-haspopup="dialog"</code>; поповер <code>role="dialog"</code> с тем же именем, <code>data-info-tip-content</code>; текста нет в DOM до открытия; Esc/клик вне — закрыть и вернуть фокус; <code>testId</code> → <code>${testId}-content</code>.</p>
+        </div>
+      </div>
+      <p class="block__note" style="margin:10px 0 0">В ките также: AlertDialog, Sheet, Tabs, Popover, DropdownMenu, Tooltip, Toast, Table, Textarea, Toggle-паттерны через Button, Accordion, Avatar, Skeleton, NarrativeMarkdown и др. — см. <a href="/docs/ui-kit">docs/ui-kit.md</a>. Доска не обязана рисовать все 33+ примитива: её объём — визуальные примитивы и стандарты, инвентарь — в реестре.</p>
     </section>
   </div>
 
   <div class="scales">
     <div class="panel">
       <h2>Типографика</h2>
-      <div class="type-row"><span class="t-h1">Заголовок</span><code>Manrope 30 / 800</code></div>
-      <div class="type-row"><span class="t-h2">Заголовок карточки</span><code>Manrope 24 / 700</code></div>
+      <div class="type-row"><span class="t-h1">Заголовок</span><code>Manrope 700 · 24 → 30 (sm)</code></div>
+      <div class="type-row"><span class="t-h2">Заголовок карточки</span><code>Inter 600 · 24</code></div>
       <div class="type-row"><span class="t-body">Основной текст</span><code>Inter 16 / 400 · таблицы 14</code></div>
-      <div class="type-row"><span class="t-small">Подпись, метаданные</span><code>Inter 13 / 400</code></div>
-      <div class="type-row"><span class="t-caption">Колонтитул, бейдж</span><code>Inter 12 / 700</code></div>
+      <div class="type-row"><span class="t-small">Подпись, метаданные</span><code>Inter 14 / 400</code></div>
+      <div class="type-row"><span class="t-eyebrow">Надзаголовок</span><code>Inter 12 / 600 · uppercase</code></div>
+      <div class="type-row"><span class="t-caption">Колонтитул, бейдж</span><code>Inter 12 / 600 · бейдж 22</code></div>
+      <p class="panel__note">H1 — <code>PageHeader</code>: 24 до 640, 30 с 640, Manrope 700. <code>CardTitle</code> — Inter 24 / 600 (не Manrope; <code>font-headline</code> — только <code>DialogTitle</code> с темой игры). <code>--text-scale</code> (67–200%) умножает все кегли, <code>--ui-scale</code> (50–150%) сжимает оболочку: пороги и полосы считаются от эффективной ширины, полосы — <code>@container</code>.</p>
     </div>
     <div class="panel">
       <h2>Форма и плотность</h2>
@@ -452,23 +846,24 @@
         <span class="shape" style="border-radius:12px"></span>
         <span class="shape" style="border-radius:999px"></span>
       </div>
-      <div class="shape-row"><span>4 · 6 · 8 · 12 · full</span><code>радиусы</code></div>
-      <div class="shape-row"><span>Поле ввода</span><code>radius 6 · height 40</code></div>
-      <div class="shape-row"><span>Кнопка</span><code>radius 6 · 40 / 36 / 32</code></div>
-      <div class="shape-row"><span>Карточка / диалог</span><code>radius 8 / 12 · border 1</code></div>
-      <div class="shape-row"><span>Бейдж</span><code>radius full · height 20</code></div>
-      <div class="heights"><i style="height:16px"></i><i style="height:22px"></i><i style="height:28px"></i><i style="height:34px"></i><i style="height:42px"></i></div>
+      <div class="shape-row"><span>4 sm · 6 md · 8 lg · 12 xl · full</span><code>радиусы</code></div>
+      <div class="shape-row"><span>Поле ввода / Select</span><code>radius 6 · height 40</code></div>
+      <div class="shape-row"><span>Кнопка</span><code>radius 6 · 40 · 36 · 44 · 28</code></div>
+      <div class="shape-row"><span>Карточка / диалог</span><code>card 8 · dialog 0 (&lt;640) / 8 (sm+) · bg-background</code></div>
+      <div class="shape-row"><span>Preview / viewer</span><code>radius 12 · рамка/оверлей</code></div>
+      <div class="shape-row"><span>Бейдж / Switch / Checkbox</span><code>22 · 44×24 · 16 (dot 12/24)</code></div>
+      <div class="heights"><i style="height:16px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:28px"></i><i style="height:34px"></i></div>
       <div class="shape-row"><span>Высоты контролов</span><code>28 · 32 · 36 · 40 · 44</code></div>
-      <div class="icon-sizes">
-        <span class="isize" style="width:24px;height:24px">24</span>
-        <span class="isize" style="width:28px;height:28px">28</span>
-        <span class="isize" style="width:32px;height:32px">32</span>
-        <span class="isize" style="width:40px;height:40px">40</span>
-      </div>
-      <div class="shape-row"><span>Иконочные кнопки</span><code>xs 24 · sm 28 · md 32 · icon 40</code></div>
-      <div class="shape-row"><span>Шаг сетки</span><code>4 · 8 · 12 · 16 · 24 · 32</code></div>
-      <div class="shape-row"><span>Пары кнопок</span><code>40↔40 · 32↔32 · 44↔44 · 28↔28</code></div>
-      <div class="shape-row"><span>Плотность и тач</span><code>dense 44→32 · touch 44→40</code></div>
+      <table class="spec">
+        <thead><tr><th>Button</th><th>Размеры и переходы</th></tr></thead>
+        <tbody>
+          <tr><td>Текст</td><td><code>default</code> 40 · <code>sm</code> 36 · <code>lg</code> 44 · <code>xs</code> 28 · <code>dense</code> 44→32 (<code>sm</code> 640) · <code>touch</code> 44→40 (<code>sm</code> 640)</td></tr>
+          <tr><td>Иконка</td><td><code>icon</code> 40 · <code>icon-xs</code> 24 · <code>icon-sm</code> 28 · <code>icon-md</code> 32 · <code>icon-header</code> 32→36 (<code>md</code> 768) · <code>dense-icon</code> 44→32 · <code>touch-icon</code> 44→40 · <code>icon-xs-touch</code> 24→40 (<code>max-md</code>) · <code>icon-sm-touch</code> 28→40 (<code>max-md</code>)</td></tr>
+          <tr><td>Пары</td><td><code>default</code>+<code>icon</code> · <code>dense</code>+<code>dense-icon</code> · <code>touch</code>+<code>touch-icon</code> · <code>xs</code>+<code>icon-sm</code>; <code>sm</code>/<code>lg</code> — только текст</td></tr>
+          <tr><td>Шаг сетки</td><td>4 · 8 · 12 · 16 · 24 · 32</td></tr>
+        </tbody>
+      </table>
+      <p class="panel__note">Высота — из варианта: реальные классы <code>max-md:h-10</code> (icon-*-touch), <code>h-11 sm:h-8</code> (dense), <code>h-8 md:h-9</code> (icon-header); сырой <code>h-*</code> в <code>className</code> — дефект, его ловит <code>tests/unit/ui-kit.test.ts</code>. <code>sm</code> = 640, телефон и <code>md</code> = 768.</p>
     </div>
     <div class="panel">
       <h2>Правила</h2>
@@ -478,9 +873,14 @@
         <li>Роль: администратор — <code>primary-soft</code>, тестировщик — <code>info</code>, пользователь — <code>secondary</code>, «Вы» — <code>outline</code>.</li>
         <li>Фокус — <code>ring</code> 2px с отступом 2px; граница поля <code>input</code> держит 3:1 к фону и карточке.</li>
         <li>Смысл не только цветом: у статуса есть текст, у уведомления — иконка; цвет лишь усиливает.</li>
-        <li>Новый компонент сначала появляется здесь, потом в коде; изменили токен — обновите доску и <code>docs/ui-contract.md</code>.</li>
-        <li>Плотность таблиц: <code>p-4</code> в списках, <code>p-2</code> в диалогах листов; на телефоне цель нажатия ≥ 40px.</li>
-        <li>Иконочная кнопка берёт размер из варианта (<code>icon-xs/sm/md/icon</code>); базовый <code>h-6…h-9</code> — ошибка, отзывчивые <code>max-sm:h-11</code>/<code>sm:h-8</code>/<code>md:h-9</code> — только для тач-цели и плотных режимов.</li>
+        <li><b>Board-first:</b> новый визуальный примитив или стандарт сначала появляется на доске (анатомия, размеры, состояния, раскладка), потом в коде; инвентарь компонентов и размеров — <a href="/docs/ui-kit">docs/ui-kit.md</a>. Изменили токен, размер или правило — обновите доску (<code>npm run ui:palette</code>), <code>docs/ui-contract.md</code> и <code>docs/ui-kit.md</code> (<code>npm run ui:kit</code>).</li>
+        <li><b>Тач-правило (единое):</b> телефон — <code>&lt;768</code>. Обычные кнопки, поля и иконки — <b>≥32×32</b>; крестик диалога/шторки (<code>dialog-close</code>/<code>sheet-close</code>), destructive-иконки и hit счётчиков — <b>≥40×40</b>. <code>sm</code> = 640 переключает <code>dense</code> 32 и <code>touch</code> 40; <code>md</code> = 768 — граница телефона/десктопа. В полосе <b>641–767</b> раскладка ещё телефонная, но <code>dense</code> уже 32, <code>touch</code> уже 40, <code>icon-header</code> ещё 32, <code>icon-*-touch</code> ещё 40.</li>
+        <li><b>Счётчики:</b> только <code>Stepper</code>/<code>StepButton</code> — квадрат 24, иконка 16, hit 24 desktop / 40 phone; не капсула и не 40×40 outline.</li>
+        <li><b>Акцентный текст (Rule 10):</b> на <code>--card</code>/<code>--background</code> — <code>text-primary-soft-foreground</code>, не <code>text-primary</code> (в тёмной теме <code>primary</code> на карточке — 2.78:1); голый <code>text-primary</code> в ядре ловит гейт <code>tests/unit/ui-rule10.test.ts</code>. <code>bg-primary/10</code> — только декоративная заливка (иконки-медальоны, выбранные строки), текст и иконки на ней — <code>primary-soft-foreground</code>; статусные бейджи — <code>primary-soft</code>.</li>
+        <li><b>Таблицы:</b> <code>Table</code> — <code>p-4</code> в списках; плотные таблицы листов (в играх) переопределяют ячейки (<code>px-2</code>/<code>p-1</code>); отдельного «<code>p-2</code> в диалогах листов» размера в ките нет.</li>
+        <li><b>Залипание:</b> sticky — только шапка приложения и TOC юридического документа. <code>AccessPanel</code> на <code>/settings</code> и <code>/admin</code> — в потоке; fixed-баннеры на <code>z-40</code> (ниже модалок <code>z-50</code>) и не прячутся под шапкой.</li>
+        <li><b>Поверхность диалога — <code>--background</code></b>: радиус 0 ниже 640 / 8 с 640; карточка — 8, preview/viewer — 12; muted-диалогов нет.</li>
+        <li><b>Мобильные окна:</b> ниже 768 — одна колонка, плитки действий 64–72 (иконка + подпись), стол 234, персонаж 218; md+ — 2/3 колонки и ряд 234. Подробности — в блоке «Мобильные окна».</li>
       </ul>
     </div>
   </div>

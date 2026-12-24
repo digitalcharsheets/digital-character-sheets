@@ -117,8 +117,11 @@ skeleton either.
   primitive actually needs those numbers (an unused export fails `deadcode`).
   The kit composes `@/components/ui/*` and the game theme tokens — it
   never forks them and never imports another game. The second copy of a
-  pattern may stay inline, the third belongs in `kit/`. This is guidance, not
-  a gate: core `verify` does not scan game sources.
+  pattern may stay inline, the third belongs in `kit/`, except numeric
+  counters, which use the shared core `Stepper`/`StepButton`
+  (`@/components/ui/stepper`). This is guidance, not a gate for sheet layout:
+  the palette scan walks all of `src/` including games, while the
+  height-class, raw-control and kit-registry gates stop at the core.
 - **Tests are `<topic>.test.ts` under `tests/unit/`.** The folder already says
   which edition it is, so `dh1-fields`/`dh2-psy` become `fields`/`psy`. Visual
   specs are `<page>.visual.spec.ts` under `tests/visual/`.

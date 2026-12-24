@@ -37,6 +37,7 @@ description: "UI kit inventory generated from kit.registry.ts: components, size 
 | `sheet` | `sheet.tsx` | — |
 | `narrative-markdown` | `narrative-markdown.tsx` | — |
 | `skeleton` | `skeleton.tsx` | — |
+| `stepper` | `stepper.tsx` | — |
 | `summary-subtitle` | `summary-subtitle.tsx` | — |
 | `switch` | `switch.tsx` | — |
 | `table` | `table.tsx` | — |
@@ -107,10 +108,10 @@ compares counts exactly: adding a site or leaving a stale entry fails.
 
 ## Plugins
 
-The kit is available to plugins (`@/components/ui/*` is in the pluginimport allowlist) but not required: `npm run verify` does not scan gamesources, and a plugin may keep its own local `kit/`. See[plugin-sdk.md](plugin-sdk.md#local-kit).
+The kit is available to plugins (`@/components/ui/*` is in the plugin import allowlist) and includes shared `Stepper`/`StepButton` for numeric counters; a plugin may still keep its own local `kit/` for sheet-specific rows and controls. `npm run verify` scans game sources for the palette (raw palette classes, `hex`/`rgb()`/`hsl()` literals and strong `text-destructive`), while the height-class, raw-control and registry gates stop at the core. See [plugin-sdk.md](plugin-sdk.md#local-kit).
 
 ## Related
 
-- [ui-contract.md](ui-contract.md) — palette, surfaces and status families.
+- [ui-contract.md](ui-contract.md) — palette, component scale, mobile windows, steppers and sticky rules.
 - [testing.md](testing.md) — where the gate runs in the pre-deploy chain.
-- [plugin-sdk.md](plugin-sdk.md) — the kit is available to plugins, not required.
+- [plugin-sdk.md](plugin-sdk.md#local-kit) — the kit is available to plugins, not required.

@@ -121,14 +121,17 @@ const body = [
   '\n### Raw controls in the core\n\n',
   allowances('rawControls'),
   '\n## Plugins\n\n',
-  'The kit is available to plugins (`@/components/ui/*` is in the plugin',
-  'import allowlist) but not required: `npm run verify` does not scan game',
-  'sources, and a plugin may keep its own local `kit/`. See',
-  '[plugin-sdk.md](plugin-sdk.md#local-kit).\n',
+  'The kit is available to plugins (`@/components/ui/*` is in the plugin ',
+  'import allowlist) and includes shared `Stepper`/`StepButton` for numeric ',
+  'counters; a plugin may still keep its own local `kit/` for sheet-specific ',
+  'rows and controls. `npm run verify` scans game sources for the palette ',
+  '(raw palette classes, `hex`/`rgb()`/`hsl()` literals and strong ',
+  '`text-destructive`), while the height-class, raw-control and registry gates ',
+  'stop at the core. See [plugin-sdk.md](plugin-sdk.md#local-kit).\n',
   '\n## Related\n\n',
-  '- [ui-contract.md](ui-contract.md) — palette, surfaces and status families.\n',
+  '- [ui-contract.md](ui-contract.md) — palette, component scale, mobile windows, steppers and sticky rules.\n',
   '- [testing.md](testing.md) — where the gate runs in the pre-deploy chain.\n',
-  '- [plugin-sdk.md](plugin-sdk.md) — the kit is available to plugins, not required.\n',
+  '- [plugin-sdk.md](plugin-sdk.md#local-kit) — the kit is available to plugins, not required.\n',
 ].join('');
 
 if (process.argv.includes('--check')) {

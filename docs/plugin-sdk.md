@@ -27,8 +27,8 @@ next to the scaffold when you want to see a finished plugin instead of a
 template. Its [`PATTERNS.md`](../src/games/sandbox/PATTERNS.md) maps every
 copyable section pattern, and its own controls follow the component scale in
 [ui-contract.md](ui-contract.md) (40 px fields, `sm`/`icon`/`icon-md` buttons,
-`dense` rows; no raw heights), so a new game can copy the markup as well as the
-data flow.
+`dense` rows, shared `Stepper`/`StepButton` for numeric counters; no raw
+heights), so a new game can copy the markup as well as the data flow.
 
 **External authors.** A new game is contributed as a pull request to this
 repository: fork, branch, scaffold, PR. There is no runtime loading, upload or
@@ -688,17 +688,34 @@ imperative handle: the registry is the single list of dirty drafts.
 ### Local kit
 
 When several sections repeat the same row, field, collapsible header or
-counter, keep them in `kit/` next to the sheet. `kit/index.ts` is the only
-entry sections import from; when a primitive needs the sheet's density scale
-(for example `tiny 16 / micro 20 / compact 24 / base 28 / control 32`, exported
-as `SHEET_HEIGHTS` by the DH and D&D kits), it moves into a `kit/tokens.ts`
-file that the primitive actually imports. The kit
-composes the host components and `ui.theme` tokens; it must not fork them, add
-its own colour variables or import another game. The third copy of a pattern
-moves into the kit — this is guidance, not a gate, because `npm run verify`
-does not scan game sources (the core kit guard stops at the core). The
-`sandbox` plugin is the reference sample: its `kit/` is small on purpose and
-shows the shape a new game should copy. Layout bands in
+sheet-specific control, keep them in `kit/` next to the sheet. `kit/index.ts`
+is the only entry sections import from; when a primitive needs the sheet's
+density scale (for example `tiny 16 / micro 20 / compact 24 / base 28 /
+control 32`, exported as `SHEET_HEIGHTS` by the DH and D&D kits), it moves into
+a `kit/tokens.ts` file that the primitive actually imports. The kit composes
+the host components and `ui.theme` tokens; it must not fork them, add its own
+colour variables or import another game.
+
+**Counters are not a local kit primitive.** Numeric ± counters use the shared
+core `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`, kit id `stepper`:
+24 px visible square, 16 px icon, 24 px desktop / 40 px phone hit) through
+`@/components/ui/stepper`, not a per-game `PointsStepper` or `MicroButton`.
+`MicroButton` stays for notes and icon actions. `ui-contract.md` («Steppers
+(sheet counters)») is the standard; `tests/unit/kit-parity.test.ts` keeps the
+DH1/DH2 kits aligned.
+
+The third copy of another pattern moves into the kit — this is guidance, not a
+gate for sheet layout. The palette scan in `tests/unit/ui-kit.test.ts` does
+walk all of `src/`, including `src/games/**`: raw palette classes,
+`hex`/`rgb()`/`hsl()` literals and strong `text-destructive` are rejected there
+too, with explicit `ui-kit: allow — <reason>` markers as the only exception.
+The height-class, raw-control and kit-registry gates stop at the core, so a
+game's own layout sizes are not checked by them; the Rule 10 `text-primary`
+gate is core-only as well — game-sheet accent uses are not part of this batch
+and remain a documented follow-up (about 60 occurrences, mostly large values),
+even though they use the same core `--primary` token. The `sandbox` plugin is
+the reference sample: its `kit/` is
+small on purpose and shows the shape a new game should copy. Layout bands in
 `sheet.module.css` must be **container queries** (`@container`), not `@media`:
 the host shell is laid out in `100/scale vw`, and only the container sees how
 much room the sheet actually has at «Масштаб интерфейса» ≠ 100%. If a section is

@@ -437,16 +437,34 @@ The dashboard shows at most three cells in the **My tables** grid. The role
 tabs slice the list: **All** — the latest table plus a create tile and a join
 tile; **Running** — the latest two tables you run plus a create tile; **Playing**
 — the latest two tables you play in plus a join tile. Everything else lives
-behind **All tables** on `/tables`. Cards and action tiles share one cell size,
-including an empty tab: the title is clamped to one line and the grid row is
-at least 234 px, so switching tabs does not change the section height. The
-grid stays three columns on desktop and does not reflow by tab. The tab
-counts are "All / Running / Playing"; the cards show the edition, the member and
-character counts and the latest journal date. Those counts describe what the
-viewer can open: for a player they include only the members and sheets their
-settings expose, so the header and the roster never disagree. `lastSessionAt`
-comes from the journal, not from the table's `updatedAt`: renaming a table must
-not look like a played session.
+behind **All tables** on `/tables`.
+
+The grid has one phone rule and one `md+` rule (phone = `< 768 px`, not `sm`):
+
+- **Phone (`< 768`):** one column for both **My tables** and **My characters**.
+  Table action tiles are compact, like the character action tiles: icon plus
+  label, no description, 64–72 px high. The table card keeps its natural 234 px
+  height; the character card is the compact phone card (about 218 px). The
+  table section no longer holds a fixed 234 px row on the phone, so switching
+  tabs may change its height; tiles stay compact and equal in every tab.
+- **`md+` (768 and up):** two columns from 768 and three from 1024, with every
+  row at least 234 px: a table card and an action tile share one cell size,
+  including an empty tab, so switching tabs does not change the section height.
+  The title is clamped to one line, and the grid does not reflow by tab.
+
+`CreateCardTile` is compact below `md` (`min-h-[64px]`, 20 px icon, description
+hidden) and returns to `md:min-h-[200px]` with a 32 px icon and the description
+on `md+`. In the 641–767 band the phone layout still applies (one column,
+compact tiles); only density and dialog rounding switch at `sm` 640. The
+character grid on `md+` keeps its own `repeat(auto-fill, minmax(18rem, 1fr))`
+rule.
+
+The tab counts are "All / Running / Playing"; the cards show the edition, the
+member and character counts and the latest journal date. Those counts describe
+what the viewer can open: for a player they include only the members and sheets
+their settings expose, so the header and the roster never disagree.
+`lastSessionAt` comes from the journal, not from the table's `updatedAt`:
+renaming a table must not look like a played session.
 
 ## Invites and joining
 

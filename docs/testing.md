@@ -289,11 +289,33 @@ Plugin-specific checks (bulk-editor table columns, custom slots) belong in
   and preflight tests build a 0.48 or baseline workspace through
   `@tests/support/data-upgrade-fixtures` / `preflight-fixtures` and compare a
   tree snapshot before and after; `data/` is never touched.
-- `tests/unit/ui-kit.test.ts` is the palette gate: production `src/`
-  must not contain Tailwind palette classes, literal `hex`/`rgb()`/`hsl()`
-  colours or the strong `text-destructive`. Standalone files (error page,
-  mail templates, QR, brand) are allowlisted, and a line can opt out with
-  `ui-kit: allow — <reason>`.
+- `tests/unit/ui-kit.test.ts` (36 tests) is the palette gate: production `src/`
+  (including `src/games/**`) must not contain Tailwind palette classes, literal
+  `hex`/`rgb()`/`hsl()` colours or the strong `text-destructive`; standalone
+  files (error page, mail templates, QR, brand) are allowlisted and a line can
+  opt out with `ui-kit: allow — <reason>`. The core-only checks also reject raw
+  height classes on `Button` and raw controls outside the kit.
+- `tests/unit/ui-rule10.test.ts` (6 tests) rejects bare `text-primary` (not
+  `-soft`/`-foreground`) in core files and kit primitives; the allowances list
+  is empty. The gate is core-only: game-sheet accent uses are not part of this
+  batch and remain a documented follow-up (about 60 occurrences, mostly large
+  values), even though they use the same core `--primary` token.
+- `tests/unit/ui-contract.test.ts` (8 tests) guards the token JSON and prose of
+  `docs/ui-contract.md`: the 26 documented roles against `globals.css`, the
+  mobile/stepper/sticky/Rule 10 sections and the prose contrast tuples
+  (`primary-soft-foreground/card` and the «Saved» alpha composite, light /
+  dark / warm).
+- `tests/unit/ui-board.test.ts` (17 tests) guards the palette board: every
+  documented token on the board against the contract, the eight contrast
+  numbers printed on the board recomputed from `globals.css`, the required
+  standards blocks (mobile windows, steppers, banners/sticky, anatomy), the
+  board-first inventory link, no hardcoded app version and no stale
+  `max-sm:h-11`.
+- `tests/unit/stepper.test.ts` pins the shared counter (`Stepper`/`StepButton`):
+  group and button names, `${testId}-decrease`/`-increase`/`-value`, click and
+  disabled/readOnly behaviour, the vertical `+ value −` order, the 24 px visual
+  square and the 40 px phone hit class (`icon-xs-touch`); the rendered geometry
+  is pinned in the DH and D&D visual specs.
 - API route handlers are imported and called as ordinary functions with a
   `Request`; no HTTP server is started.
 - Covered areas: auth and profile updates, account deletion, recovery, file
@@ -518,7 +540,8 @@ The rest of the host suite map covers the scene engine, display, tables and tran
 | `tests/unit/scene/fit-view.test.ts`, `fit-view-examples.test.ts`, `diorama-fit-view.test.ts`, `use-fit-view.test.ts`, `scene-svg-fit.test.ts` | D81 auto-fit: 1-cell margin + 6 px safety pad, 4:3 from the content centre, 6×6-cell minimum, empty/invalid fallback, content bounds of shapes/labels/tokens (matrix, `width` stroke, hidden tokens), pixel examples (flat sparse 2.89× / Arena 0.95× / Occlusion 0.84× / Texture 0.86×; diorama variant A 3.33× / 1.41× / 0.94× / 1.07×), actual diorama projection and hidden-token exclusion, hybrid (`tokens expand, never shrink`, reset by scene id + static bounds, `rev` does not reset, empty → none), `SceneSvg`/`DioramaSvg` `fit`/`fitAspect` (default byte-identical, `data-fit`, labels inside the frame, skew label frame, `ScenePreview`/`SceneViewer` forwarding) |
 | `tests/unit/parties/scenes-on-air.test.ts`, `location-on-air.test.ts`, `tests/unit/scene/gm-run-scenes-on-air.test.ts` | D81 unified Live status: library counter row `Live: name · N / 200` / `Not live` without a duplicate pill, scene card activation (`aria-pressed`, `Show live`/`Live`, no «On screen» text), hidden activate button for players; overview/location viewer/GM-RUN single indicator, active tile ring + `aria-current`, active row/panel highlight, hidden «Show» on the active scene, GM-RUN lists: live scene by a green dot, open scene by highlight + `aria-current` (no text); GM-RUN's header has no `Live: name`/`Not live` scene badge — only the TV link-status pill (`gm-run-tv-status`) — and «Show live» lives in the Initiative panel |
 | `tests/unit/scene/gm-run-header-occlusion.test.ts` | GM-RUN header: occlusion toggle modes, TV-view selector, phone read-only, and the status rule: no duplicate `Live: name` / `Not live` chip and no header «Show live» — the only indicator is `gm-run-tv-status` (`data-state="checking"`) |
-| `tests/unit/info-tip.test.ts`, `theme-contrast.test.ts`, `connect-view.test.ts` | `InfoTip` (native button with `aria-label`/`aria-haspopup="dialog"`, popover `role="dialog"` with the same name, click/Esc with focus return/outside click, `data-info-tip-content` pause marker, no text in the DOM before opening); the contrast matrix incl. `primary-soft-foreground/card` (9.38/9.94/9.54 in light/dark/warm) and `primary-soft/primary-soft-foreground`; Connect links use `text-primary-soft-foreground` on the card (the old `text-primary` was 2.78:1 in dark) |
+| `tests/unit/info-tip.test.ts`, `theme-contrast.test.ts`, `connect-view.test.ts` | `InfoTip` (native button with `aria-label`/`aria-haspopup="dialog"`, popover `role="dialog"` with the same name, click/Esc with focus return/outside click, `data-info-tip-content` pause marker, no text in the DOM before opening); the contrast matrix in three themes incl. `primary-soft-foreground` on `background`/`card`/`card-raised`/`popover` (`primary-soft-foreground/card` = 9.38/9.54/9.94 in light/dark/warm), `primary-soft/primary-soft-foreground`, `destructive-soft-foreground/card` and the `bg-primary/5`, `/10`, `/15` alpha composites; Connect links use `text-primary-soft-foreground` on the card (the old `text-primary` was 2.78:1 in dark) |
+| `tests/unit/ui-contract.test.ts`, `ui-board.test.ts`, `ui-rule10.test.ts`, `stepper.test.ts` | Token/prose contract (26 roles; contrast tuples in light/dark/warm), board drift guard (board tokens, 8 contrast numbers, mobile/stepper/sticky/anatomy blocks, no hardcoded version, no `max-sm:h-11`), Rule 10 bare-`text-primary` gate (core + kit primitives, empty allowances list; game sheets are a documented follow-up) and `Stepper`/`StepButton` API (labels, testids, disabled/readOnly, vertical order, 24 px square / 40 px phone hit) |
 | `tests/unit/scene/diorama-projection.test.ts`, `diorama-objects.test.ts`, `diorama-svg.test.ts`, `skew-view.test.ts` | isometric projection/bounds/grid/labels; wall prisms+cubes, standee geometry, depth sort with id tie-break; explicit HP arc (start/top, length, full circle), visible track, turn ring, `DioramaSvg` floor/walls/tokens/rings/labels, hidden-token allowlist, top-layer labels, SVG snapshot; skew matrix/viewBox and skewed `SceneSvg` |
 | `tests/unit/scene/render-model-vitals.test.ts`, `scene-member-vitals.test.ts`, `scene-preview-vitals.test.ts`, `gm-run-token-panel-vitals.test.ts`, `gm-run-readonly-vitals.test.ts`, `scene-run-canvas.test.ts` | R-10 live sheet HP: `hpFromSummaryVitals` by `healthVitalId`, `sceneMemberVitalsFromRoster`/`runTokenHp`, `toRenderModelFromRecord` third argument (linked `showHp` token gets sheet HP, manual fallback, unlinked manual, hidden unchanged, no provider = old behaviour), GM preview jsdom with a real `SceneSvg`, GM-RUN token panel/read-only list/run canvas, TV/player allowlist adapter untouched |
 | `tests/unit/scene/diorama-wall-style.test.ts`, `diorama-walls.test.ts`, `diorama-wall-dash-render.test.ts`, `scene-walls-fixture.test.ts`, `tests/support/scene-wall-style.ts`, `scene-walls.ts`, `tests/visual/scene-walls.spec.ts`, `scene-walls-helpers.ts` | R-11 walls: `wallWidthCells` (polyline/open `arc`/`path` width, 0.24 for rect/ellipse/polygon/closed arc), `wallDashArray` (`dashSpacing` only with `dash:true`), diorama prism thickness and dashed visible edges (top + vertical, deduplicated, canonical, cutaway/ghost/aura, soft textures, CSG), default markup byte-identical without `dash`; curved-wall joins: ellipse/arc smooth vertices get miter wedges (`join:`), sharp corners and straight walls keep `cube:` (ellipse 1.2 → 40 joins, closed arc → 20 joins + 2 cubes, straight path from `L` → cubes only); `Wall styles` fixture 24×16 (solid 0.24/0.45/0.8, dashed 0.24/0.45/0.7, closed rect/path wall, two tokens) and the TV diorama/flat + editor scenario |
@@ -778,23 +801,31 @@ plugin keeps its own inside the plugin folder, next to the spec:
   `src/games/<id>/tests/visual/*.visual.spec.ts` and `tests/visual.json`
   (name segment, required languages/sections) — no host edits.
 
-The axe gate (`a11y.spec.ts`) runs in the host `desktop` and `mobile` projects
-and covers the key host screens, the D&D 5e sheet and both Dark Heresy sheets
-(`dh1`/`dh2`) in view and edit modes. `button-name` has a zero budget for every
-sheet, and any other `serious`/`critical` WCAG 2.0/2.1 A/AA finding fails the
-gate. On a phone the edit-mode pass covers the active section and the pinned
-characteristics bar; on desktop it opens every section.
+The axe gate (`a11y.spec.ts`, tagged `@fast`; the dark/warm block also carries
+`@desktop`) runs in the host `desktop` and `mobile` projects and covers the key
+host screens, the D&D 5e sheet and both Dark Heresy sheets (`dh1`/`dh2`) in
+view and edit modes. `button-name` has a zero budget for every sheet, and any
+other `serious`/`critical` WCAG 2.0/2.1 A/AA finding fails the gate. On a phone
+the edit-mode pass covers the active section and the pinned characteristics
+bar; on desktop it opens every section. The light page matrix is extended by
+dark and warm axe runs of `/`, `/terms`, `/privacy`, `/login`,
+`/reset-password` and both wizard done-steps (`/new?game=dnd`,
+`/tables/new?game=dnd`) — 12 themed page tests plus the two dark/warm
+dashboards — which pin the Rule 10 accent-text fixes (`@fast`, `@desktop`).
 
 The 641–767 phone band has its own spec (`mid-band.spec.ts`). Phone card layout
-now starts at the same `< 768 px` threshold as `isPhoneView`, and the
+starts at the same `< 768 px` threshold as `isPhoneView`, and the
 `.compact-mobile-card` rules use a container query over the app shell so the
 band follows the effective width under UI scale. The spec asserts the card
-actions row (`space-between`, 8 px gap, no overflow), captures the dashboard
-character cards at 641 and 767 (`dashboard-641-en.png`, `dashboard-767-en.png`),
-and guards 390 (unchanged phone layout) as well as 768/1024/1440 (the regular
-card without `compact-mobile-card`); no existing baseline changes for this
-band. Tailwind `sm:` utilities (640 px) keep their typography/grid step; the
-641–767 change is the phone card layout, not a global breakpoint move.
+actions row (`space-between`, 8 px gap, no overflow), the compact **My tables**
+action tiles (64–120 px, descriptions hidden, one column) at 641 and 767, and
+captures the dashboard at 641 and 767 (`dashboard-641-en.png`,
+`dashboard-767-en.png`). It guards 390 (phone layout), 768/1024 (two/three
+columns with 234 px cells, tiles and cards equal, descriptions visible) and
+1440. Tailwind `sm:` utilities (640 px) keep their typography and density step
+(`dense` 32, `touch` 40); the 641–767 band is the phone layout, not a global
+breakpoint move. The dashboard and mid-band baselines are in the separate
+`test(visual)` baseline commit for the compact tiles and the tables grid.
 
 - Data is isolated per **project and worker**: `workerIndex` is unique only
   within a project, so the same index in `desktop` and `mobile` would share one
@@ -816,12 +847,18 @@ The core shell is part of the screenshots, not just of the CSS:
 
 - `/settings` visual scenarios follow the four tabs (`?tab=account/security/
   interface/danger`) and the sudo access panel; current-password inputs exist
-  only in the re-auth and delete dialogs, not on the page itself.
-
+  only in the re-auth and delete dialogs, not on the page itself. The access
+  panel is an in-flow banner on `/settings` and `/admin`: scrolling moves it
+  out of the viewport, its computed position is not `sticky`, and the TOTP QR
+  shot is taken without masking it; its desktop and mobile baselines are in the
+  separate `test(visual)` baseline commit described below.
 - `--shell-max` is 1152px; the header, content and footer share the same left
   edge (144/32/16 at 1440/1024/390), while the narrow columns are centered
-  inside it. `layout-width.spec.ts` pins the shell and the dashboard grid:
-  three columns normally, four in compact view.
+  inside it. `layout-width.spec.ts` pins the shell and the character card grid:
+  three columns normally, four in compact view. The **My tables** grid has its
+  own rule (one column below `md`, then `md:grid-cols-2 lg:grid-cols-3` with
+  234 px cells); the phone and `md+` geometry is pinned by `pages.spec.ts` and
+  `mid-band.spec.ts`.
 - Every core page has exactly one `h1` in `PageHeader`; screenshots cover
   `/login`, `/demo`, `/privacy`, `/terms`, `/about`, `/new`, `/archive`,
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
@@ -842,6 +879,14 @@ The core shell is part of the screenshots, not just of the CSS:
   navigation.
 - Run `npx playwright install chromium` once if the browser is missing.
 - The engine smoke also needs `npx playwright install webkit firefox`.
+
+The baselines for the dashboard windows, the in-flow access panel, the shared
+stepper and the Rule 10 contrast work are committed separately as
+`test(visual): обновить эталоны …` in the same change-set: the mobile dashboard
+and mid-band frames, the desktop/mobile settings TOTP shots, the DH1 and DH2
+mobile sheet frames and the D&D spell/death-save frames on desktop, mobile and
+tablet (22 PNGs). `public/ui/theme-palette.png` is regenerated with the board
+(`npm run ui:palette`), not by Playwright.
 
 Coverage is intentionally tiered instead of a full
 theme × language × mode × viewport cross-product:
@@ -978,12 +1023,18 @@ bash scripts/visual.sh --base-url http://127.0.0.1:3000
   crash with `removeChild of null`). The mobile scenario `иконка вкладки`
   checks the core pages, that both sheets serve their own icon with 200 and
   that the icon switches back after a client-side navigation.
-- Touch targets: ordinary buttons are at least 32×32 px below 768 px; the
-  dialog and sheet close buttons (test ids `dialog-close` / `sheet-close`) and
-  destructive icon buttons are at least 40×40 px. The DH characteristic dots
-  keep their 12 px look but have a 24×24 hit box (the `dot` prop of `Checkbox`):
-  the compact grid does not fit a bigger square, so a click test checks the edge
-  of the enlarged box.
+- Touch targets: ordinary buttons, fields and icon buttons are at least 32×32 px
+  below 768 px; the dialog and sheet close buttons (test ids `dialog-close` /
+  `sheet-close`), destructive icon buttons and the shared stepper hit area are
+  at least 40×40 px. The DH characteristic dots keep their 12 px look but have a
+  24×24 hit box (the `dot` prop of `Checkbox`): the compact grid does not fit a
+  bigger square, so a click test checks the edge of the enlarged box. A
+  `Stepper` keeps its 24×24 visible square on every width; only the outer
+  `StepButton` grows to 40×40 below 768 px (`icon-xs-touch`), and the DH/D&D
+  specs pin both the visible square and the outer box (24 desktop / 40 phone).
+  `sm` = 640 switches `dense` 32 / `touch` 40, while phone layout and the
+  `icon-*-touch` / `icon-header` / close targets stay on `md` = 768; the
+  641–767 band is still the phone one.
 
 ### Admin screenshots
 
@@ -1188,7 +1239,7 @@ when no component code changed. When a docs edit changes the map or the
 
 | Spec | Covers |
 | --- | --- |
-| `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review |
+| `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review; phone dashboard windows (one column, compact 64–120 px table action tiles without descriptions, 234 px table card, compact character card, 641–767 included), `md+` 2/3 columns with equal 234 px cells, and the access panel in flow on `/settings` and `/admin` (scrolled out of the viewport, not `sticky`) |
 | `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard (steps replace one history entry, the header arrow is hidden on steps, the created screen's arrow leads to the origin or `/tables`), invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; Back from a table opened on the dashboard returns to the dashboard, the **Characters** tab and a Scenes layer are restored after returning from a sheet (header arrow and browser Back), and a cold table entry leads to `/tables`; the owner table-export dialog and the **Backup All** download (5.0 envelope with owner tables); axe on the table screen |
 | `sheet-tables.spec.ts` | "Tables (N)" in the sheet header: owner-only table list, multi-table warning and links back to the tables |
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
@@ -1209,9 +1260,9 @@ when no component code changed. When a docs edit changes the map or the
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
 | `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share, connect |
-| `a11y.spec.ts` | axe gate on the key host screens (including `/connect`), the D&D 5e and both Dark Heresy sheets in view and edit modes (desktop and mobile; zero unnamed icon buttons), plus the Russian locale and the dark/warm dashboard (accent contrast); fails on `serious`/`critical` |
-| `layout-width.spec.ts` | Content cap (1760px, centered) and card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 |
-| `mid-band.spec.ts` | The 641–767 phone band: dashboard cards use the phone layout (actions row `space-between`, 8 px gap, no overflow) at 641 and 767 with baselines `dashboard-641-en.png` and `dashboard-767-en.png`; 390 stays on the phone layout and 768/1024/1440 render the regular card without `compact-mobile-card` |
+| `a11y.spec.ts` | axe gate on the key host screens (including `/connect`), the D&D 5e and both Dark Heresy sheets in view and edit modes (desktop and mobile; zero unnamed icon buttons), plus the Russian locale, the dark/warm dashboard and 12 dark/warm runs of `/terms`, `/privacy`, `/login`, `/reset-password` and both wizard done-steps (`@fast`; the themed block is `@desktop`); fails on `serious`/`critical` |
+| `layout-width.spec.ts` | Content cap (1760px, centered) and the character card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 (the **My tables** grid is covered by `pages.spec.ts` and `mid-band.spec.ts`) |
+| `mid-band.spec.ts` | The 641–767 phone band: dashboard cards use the phone layout (actions row `space-between`, 8 px gap, no overflow) and **My tables** is one column with compact action tiles (64–120 px, descriptions hidden) at 641 and 767 with baselines `dashboard-641-en.png` and `dashboard-767-en.png`; 390 stays on the phone layout; from 768 the tables grid is two columns (three at 1024) with 234 px cells where cards and tiles are equal, and the regular card renders without `compact-mobile-card` |
 | `character-order.spec.ts` | Drag-and-drop card order with the keyboard, `PUT /api/characters/order`, persistence after reload; restores the original order afterwards |
 | `a11y-touch.spec.ts` | Touch target sizes of the compact shell, the `/connect` address link/home button and sheets below 768 px |
 | `admin-mail.spec.ts` | `/admin/mail`: settings, queue and delivery states |
@@ -1349,6 +1400,14 @@ need the real browser.
 8. production build and the presence of the `404`/`500` artifacts;
 9. HTTP smoke test against a temporary server, including `/docs` (200),
    `/docs/no-such-page` (404) and `/api/search` (JSON results).
+
+The palette board PNG (`public/ui/theme-palette.png`) is not part of `verify`:
+`npm run ui:palette` rewrites it, so run it and include the PNG whenever tokens,
+anatomy or standards on the board change. The unit step's
+`tests/unit/ui-contract.test.ts` and `tests/unit/ui-board.test.ts` check the
+tokens, the board HTML and the contrast numbers (not the pixels);
+`npm run ui:kit` and `scripts/ui/kit-doc.mjs --check` keep the kit inventory in
+sync with `kit.registry.ts`.
 
 ### Systems and file-size gate
 

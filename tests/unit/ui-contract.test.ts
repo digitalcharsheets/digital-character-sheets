@@ -1,159 +1,100 @@
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
-/**
- * Контракт палитры: `docs/ui-contract.md` — источник примеров для новых
- * UI-задач, `src/app/globals.css` — реализация. Тест не даёт им разойтись:
- * изменил токен в CSS — обнови таблицу/JSON в docs, иначе verify красный.
- */
-type Theme = 'light' | 'dark' | 'warm';
-type Tokens = Record<string, string>;
-
-const root = process.cwd();
-const css = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
-const doc = fs.readFileSync(path.join(root, 'docs/ui-contract.md'), 'utf8');
-const boardHtml = path.join(root, 'public/ui/theme-palette.html');
-const boardPng = path.join(root, 'public/ui/theme-palette.png');
-
-function cssTokens(selector: string): Tokens {
-  const block = new RegExp(
-    `${selector.replace('.', '\\.')}\\s*\\{([^}]*)\\}`,
-  ).exec(css);
-  if (!block) throw new Error(`нет блока ${selector}`);
-  return Object.fromEntries(
-    [...block[1].matchAll(/--([\w-]+):\s*([^;]+);/g)].map((match) => [
-      match[1],
-      match[2].trim(),
-    ]),
-  );
-}
-
-function documentedTokens(): Record<Theme, Tokens> {
-  const block =
-    /<!-- ui-tokens -->\s*```json\s*([\s\S]*?)\s*```\s*<!-- \/ui-tokens -->/.exec(
-      doc,
-    );
-  if (!block) throw new Error('в docs/ui-contract.md нет блока ui-tokens');
-  return JSON.parse(block[1]) as Record<Theme, Tokens>;
-}
-
-const selectors: Record<Theme, string> = {
-  light: ':root',
-  dark: '.dark',
-  warm: '.warm',
-};
+import {
+  compositeContrast,
+  contrast,
+  cssTokens,
+  DOC,
+  DOC_FLAT,
+  documentedTokens,
+  REQUIRED_TOKENS,
+  SELECTORS,
+  THEMES,
+  tuple,
+} from '@tests/support/ui-contract';
 
 /**
- * Переменные доски — локальные имена её макета. Сверяем только те, что
- * совпадают с контрактом по смыслу; `--bg`/`--fg` — это background/foreground.
+ * Контракт токенов и прозы `docs/ui-contract.md`.
+ *
+ * Тест сверяет ручной JSON ролей с `src/app/globals.css` и пересчитывает
+ * числа, которые проза контракта обещает читателю (порядок light / dark /
+ * warm, composite «Saved»). Сама доска, её блоки стандартов и шапка
+ * проверяются в `tests/unit/ui-board.test.ts`; общие чтения и формулы — в
+ * `tests/support/ui-contract.ts`.
  */
-const boardAliases: Record<string, string> = {
-  bg: 'background',
-  fg: 'foreground',
-  card: 'card',
-  'card-raised': 'card-raised',
-  'muted-foreground': 'muted-foreground',
-  border: 'border',
-  input: 'input',
-  ring: 'ring',
-  primary: 'primary',
-  'primary-soft': 'primary-soft',
-  'primary-soft-foreground': 'primary-soft-foreground',
-  success: 'success',
-  'success-soft': 'success-soft',
-  'success-soft-foreground': 'success-soft-foreground',
-  warning: 'warning',
-  'warning-soft': 'warning-soft',
-  'warning-soft-foreground': 'warning-soft-foreground',
-  info: 'info',
-  'info-soft': 'info-soft',
-  'info-soft-foreground': 'info-soft-foreground',
-  destructive: 'destructive',
-  'destructive-soft': 'destructive-soft',
-  'destructive-soft-foreground': 'destructive-soft-foreground',
-};
-
-function boardTokens(theme: Theme): Tokens {
-  const html = fs.readFileSync(boardHtml, 'utf8');
-  const block = new RegExp(`\\.${theme}\\s*\\{([^}]*)\\}`).exec(html);
-  if (!block) throw new Error(`на доске нет блока .${theme}`);
-  const values = Object.fromEntries(
-    [...block[1].matchAll(/--([\w-]+):\s*hsl\(([^)]+)\)/g)].map((match) => [
-      match[1],
-      match[2].trim(),
-    ]),
-  );
-  return Object.fromEntries(
-    Object.entries(boardAliases)
-      .filter(([alias]) => values[alias] !== undefined)
-      .map(([alias, token]) => [token, values[alias]]),
-  );
-}
-
-describe('контракт палитры ядра', () => {
-  for (const theme of ['light', 'dark', 'warm'] as const) {
+describe('контракт токенов', () => {
+  for (const theme of THEMES) {
     it(`${theme}: docs/ui-contract.md совпадает с globals.css`, () => {
-      const actual = cssTokens(selectors[theme]);
+      const actual = cssTokens(SELECTORS[theme]);
       for (const [name, value] of Object.entries(documentedTokens()[theme])) {
         expect(actual[name], `${theme}: --${name}`).toBe(value);
       }
     });
   }
 
-  it('палитра-доска лежит в репозитории и открывается как статика', () => {
-    expect(fs.existsSync(boardHtml)).toBe(true);
-    expect(fs.existsSync(boardPng)).toBe(true);
-    const board = fs.readFileSync(boardHtml, 'utf8');
-    expect(board).toContain('--primary');
-    /*
-      Доска — входная точка для новых экранов, поэтому на ней обязаны быть
-     families, из которых собираются статусы, и сами примеры ролей. Значения
-      токенов проверяет таблица выше; здесь сторожим, что раздел не потеряли
-      при перерисовке макета.
-    */
-    for (const token of [
-      '--primary-soft',
-      '--primary-soft-foreground',
-      '--card-raised',
-      '--success-soft',
-      '--warning-soft',
-      '--info-soft',
-      '--destructive-soft',
-    ]) {
-      expect(board, token).toContain(token);
+  it('в JSON задокументированы все 26 ролей, включая secondary и primary-foreground', () => {
+    for (const theme of THEMES) {
+      const documented = documentedTokens()[theme];
+      for (const name of REQUIRED_TOKENS) {
+        expect(documented[name], `${theme}: --${name}`).toBeTruthy();
+      }
+      expect(Object.keys(documented).length).toBe(REQUIRED_TOKENS.length);
     }
-    for (const sample of ['Администратор', 'Заблокирован', 'Активен']) {
-      expect(board, sample).toContain(sample);
+  });
+});
+
+describe('docs/ui-contract.md: новые стандарты и исправленные числа', () => {
+  it('есть разделы mobile windows, steppers, banners/sticky и Rule 10 gate', () => {
+    for (const heading of [
+      '## Mobile windows: dashboard tables and characters',
+      '## Steppers (sheet counters)',
+      '## Banners, sticky and fixed layers',
+      '### Rule 10 gate',
+    ]) {
+      expect(DOC, heading).toContain(heading);
     }
   });
 
-  for (const theme of ['light', 'dark', 'warm'] as const) {
-    it(`${theme}: значения на доске совпадают с docs/ui-contract.md`, () => {
-      const documented = documentedTokens()[theme];
-      const board = boardTokens(theme);
-      // Доска обязана покрывать все ключевые роли, иначе она снова станет
-      // «картинкой про другое».
-      for (const name of [
-        'background',
-        'card',
-        'card-raised',
-        'border',
-        'input',
-        'primary',
-        'primary-soft',
-        'primary-soft-foreground',
-        'success-soft',
-        'warning-soft',
-        'info-soft',
-        'destructive-soft',
-        'destructive-soft-foreground',
-      ]) {
-        expect(board[name], `${theme}: доска не показывает ${name}`).toBe(
-          documented[name],
-        );
-      }
+  it('правила и гейты описаны в прозе', () => {
+    for (const phrase of [
+      'Only navigation is sticky',
+      'Board-first means',
+      '24 px visible square, 16 px icon',
+      'one column',
+      '24 px desktop hit / 40 px',
+      'bare `text-primary`',
+      'ui-rule10.test.ts',
+      'a11y.spec.ts',
+      'dark and warm',
+      '`/terms`, `/privacy`',
+      'wizard done-step',
+      'tests/unit/ui-contract.test.ts',
+      'tests/unit/ui-board.test.ts',
+    ]) {
+      expect(DOC_FLAT, phrase).toContain(phrase);
+    }
+  });
+
+  it('контраст primary-soft-foreground/card в прозе — light / dark / warm', () => {
+    const expected = tuple((theme) => {
+      const vars = cssTokens(SELECTORS[theme]);
+      return contrast(vars['primary-soft-foreground'], vars.card);
     });
-  }
+    expect(DOC_FLAT).toContain(`${expected} in light / dark / warm`);
+    // Перепутанные dark/warm из старой версии текста не возвращаются.
+    expect(DOC_FLAT).not.toContain('9.38 / 9.94 / 9.54');
+  });
+
+  it('«Saved»: composite над --card и --background пересчитан, старые числа ушли', () => {
+    const overCard = tuple((theme) =>
+      compositeContrast(theme, 'primary-soft-foreground', 0.1, 'card'),
+    );
+    const overBackground = tuple((theme) =>
+      compositeContrast(theme, 'primary-soft-foreground', 0.1, 'background'),
+    );
+    expect(DOC_FLAT).toContain(overCard);
+    expect(DOC_FLAT).toContain(overBackground);
+    // Раньше здесь стояли числа над --background в порядке light/warm/dark.
+    expect(DOC_FLAT).not.toContain('7.68 / 8.11 / 9.83');
+  });
 });

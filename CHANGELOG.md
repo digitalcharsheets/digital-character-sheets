@@ -28,6 +28,112 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Added
+
+- **Shared counter: `Stepper` and `StepButton`.** `src/components/ui/stepper.tsx`
+  (kit id `stepper`, generated into `docs/ui-kit.md`) is the single standard for
+  numeric «−/+» controls: a 24×24 visible square (`bg-background` with the
+  `--input` border, hover/focus `bg-accent`) carrying a 16 px `Minus`/`Plus`
+  icon inside a `ghost` button whose hit area is 24×24 on desktop and 40×40
+  below `md` (`icon-xs-touch`). `Stepper` composes `− value +` or the vertical
+  `+ value −` used by Influence, with optional `readOnly` (value only) and
+  `data-testid` hooks `${testId}-decrease`/`-increase`/`-value`; `StepButton` is
+  the standalone button around dots/pips (death saves, spell slots). DH1, DH2
+  and D&D 5e counters move from 40×40 outline squares, `MicroButton` and
+  per-edition `PointsStepper` copies to the shared component; `MicroButton`
+  stays for notes, removal and icon actions. Existing aria-labels and test ids,
+  edit-mode inputs and the read-only guard are preserved, the game touch-target
+  checks keep the 40 px phone hit area and now pin the 24 px visible square and
+  24 px desktop hit. Per-edition notes live in the game changelogs.
+
+### Changed
+
+- **Phone dashboard: compact table action tiles and one column.** Below 768 px
+  **My tables** and **My characters** are one column: table action tiles are
+  compact (20 px icon + label, no description, 64–72 px), the table card keeps
+  its natural 234 px height, the character card uses the compact phone layout
+  (about 218 px) and the import tile stays 80 px. `CreateCardTile` and the
+  tables grid switch from `sm:` to `md:`
+  (`md:auto-rows-[minmax(234px,auto)] md:grid-cols-2 lg:grid-cols-3`), so
+  641–767 is still the phone layout and `md+` keeps equal 234 px cells and a
+  section height that does not change with the tab; scene and location
+  galleries inherit the compact tile below 768. `docs/ui-contract.md` («Mobile
+  windows») and `docs/parties.md` state the rule; `tests/visual/pages.spec.ts`
+  and `tests/visual/mid-band.spec.ts` pin the phone and `md+` geometry on both
+  language builds.
+- **Access panel no longer sticks on `/settings`.** `AccessPanel` lost its
+  `sticky` prop and the `z-20`/`sticky top-0` classes, so `/settings` behaves
+  like `/admin`: the panel is an in-flow banner and scrolling moves it away
+  instead of covering form fields and the TOTP QR. The app header and the legal
+  document TOC are the only remaining sticky layers; fixed banners stay at
+  `z-40` below dialogs. `tests/visual/pages.spec.ts` checks its computed
+  position and that it leaves the viewport after scrolling on both pages; the
+  TOTP QR shot no longer masks it.
+
+### Fixed
+
+- **Accent text readable in all themes (Rule 10).** Accent links, icons and
+  done-step chips that used bare `text-primary` on `--card`/`--background`/
+  `bg-primary/10` (2.78–3.12:1 in dark) now use `text-primary-soft-foreground`;
+  `button` `variant="link"` and `NarrativeMarkdown` links follow, and the scene
+  editor's «Saved» badge keeps its `bg-primary/10` decorative fill with the
+  soft foreground token. `tests/unit/ui-rule10.test.ts` rejects bare
+  `text-primary` in core production files and kit primitives (the allowances
+  list is empty); game-sheet accent uses are not part of this batch and remain
+  a documented follow-up (about 60 occurrences, mostly large values and
+  accents, not yet re-audited for contrast), even though they use the same
+  core `--primary` token.
+  `tests/unit/theme-contrast.test.ts` covers the soft foreground on
+  `background`/`card`/`card-raised`/`popover` plus the `bg-primary/5`, `/10`
+  and `/15` alpha composites; `tests/visual/a11y.spec.ts` adds dark and warm
+  axe runs for `/terms`, `/privacy`, `/login`, `/reset-password` and both
+  wizard done-steps (`@fast`, `@desktop`).
+
+### Documentation
+
+- **UI board and contract brought to fact and extended.** The palette board
+  (`public/ui/theme-palette.html` and regenerated `public/ui/theme-palette.png`)
+  loses the hardcoded `v0.31.0`, links to `docs/ui-kit.md` as the full
+  inventory, fixes typography (H1 Manrope 700, 24 → 30 at `sm`; CardTitle Inter
+  600, 24; 14 px metadata; 12/600 badges, 22 px), radii and heights (card 8,
+  dialog 0 below 640 / 8 from `sm` on `--background`, preview/viewer 12,
+  complete Button and icon sizes), and anatomy (Checkbox without a check glyph
+  plus `dot` 12/24, Alert with a caller-supplied icon and no built-in
+  circle/title, 44×24 Switch, Card/Dialog/Select/InfoTip), and adds the
+  mobile-windows, stepper and banners/sticky blocks. `docs/ui-contract.md` gains
+  the mobile dashboard, stepper and sticky rules, the unified touch rule
+  (ordinary ≥32; close, destructive and stepper hit ≥40; `sm` 640 vs phone
+  768, the 641–767 band), corrected contrast prose (dark/warm order, «Saved»
+  composite over `--card`, `bg-primary/10` as decoration, dialog on
+  `--background`) and the Rule 10 gate; `AGENTS.md §9`, `docs/parties.md`,
+  `docs/architecture.md`, `docs/plugin-sdk.md`, `docs/plugin-layout.md` and the
+  generated `docs/ui-kit.md` follow. `scripts/ui/kit-doc.mjs` no longer claims
+  `verify` skips game sources for the palette and joins its words correctly.
+  `tests/unit/ui-contract.test.ts` and `tests/unit/ui-board.test.ts` now check
+  all 26 tokens on the board, the eight board contrast numbers and the prose
+  tuples, the required standards blocks, no hardcoded version and no
+  `max-sm:h-11`; `npm run ui:palette` is documented as a manual step (not part
+  of `verify`).
+
+### Tests
+
+- **UI/board coverage.** `tests/unit/ui-contract.test.ts` + `ui-board.test.ts`
+  replace the 7-test file with 25 tests split 8 (tokens and prose) + 17 (board
+  tokens, contrast numbers and standards blocks) to stay under the 400-line
+  test-layout limit; the Rule 10 gate moves out of `tests/unit/ui-kit.test.ts`
+  into its own `tests/unit/ui-rule10.test.ts` (6 tests; ui-kit stays 36).
+  `tests/unit/theme-contrast.test.ts` grows from 71 to 92 (soft-foreground
+  surfaces and alpha composites) and `tests/unit/stepper.test.ts` is new (5
+  tests). `tests/visual/a11y.spec.ts` adds 12 dark/warm page runs plus the
+  existing dark/warm dashboards; `pages.spec.ts` and `mid-band.spec.ts` gain
+  the phone dashboard and in-flow access-panel checks; the DH/D&D visual specs
+  pin the stepper geometry. `docs/testing.md` documents the new gates,
+  geometry and themed a11y coverage. The affected baselines — 22 PNGs: mobile
+  dashboard and mid-band, settings TOTP (desktop + mobile), DH1 and DH2 mobile
+  sheets, D&D spells/death-saves on desktop, mobile and tablet — are refreshed
+  in a separate `test(visual): обновить эталоны …` commit in the same
+  change-set; `public/ui/theme-palette.png` is regenerated with the board.
+
 ## [0.59.0-rc.1] - 2026-12-24
 
 First pre-release candidate of the 0.59 line. It brings the history-first Back

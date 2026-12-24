@@ -387,9 +387,17 @@ history from another user or a deleted account is not inherited. After sign-in
 use `AppFrame width="full"`, keep the game theme and the same slots, and are
 not part of the core width scale (D3).
 
-The dashboard grid uses `repeat(auto-fill, minmax(18rem, 1fr))` (16rem in
-compact view), so the 1152 shell shows three columns normally and four in
-compact mode instead of a breakpoint ladder.
+The dashboard character grid uses `repeat(auto-fill, minmax(18rem, 1fr))`
+(16rem in compact view), so the 1152 shell shows three columns normally and
+four in compact mode instead of a breakpoint ladder. On a phone (`< 768`) it
+collapses to one column with compact cards. The **My tables** grid has its own
+rule: one column and compact action tiles below `md`, then
+`md:grid-cols-2 lg:grid-cols-3` with `md:auto-rows-[minmax(234px,auto)]`, so a
+table card and an action tile share a 234 px cell and tabs do not change the
+section height; see
+[ui-contract.md](ui-contract.md#mobile-windows-dashboard-tables-and-characters).
+Only the app header and the legal document TOC are sticky; the access panel on
+`/settings` and `/admin` is an ordinary in-flow banner.
 
 The core footer (`SiteFooter`: version, commit, branch, repository, license,
 `/about`) is rendered at the end of each page's scrollable `main`, not in the
