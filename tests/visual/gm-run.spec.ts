@@ -1230,7 +1230,7 @@ test.describe('экран ведения', () => {
 
   test(
     'слой сцены восстанавливается после листа',
-    { tag: '@fast' },
+    { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const run = getRunParty();
       test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
