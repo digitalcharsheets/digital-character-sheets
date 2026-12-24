@@ -28,6 +28,14 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.59.0-rc.1] - 2026-12-24
+
+First pre-release candidate of the 0.59 line. It brings the history-first Back
+navigation and the mobile WebKit / CI engines coverage that landed after
+0.58.0. No API, storage, schema, export or plugin manifest changes; existing
+data needs no conversion. The navigation stack is browser-session state only
+and resets on sign-in, logout, session expiry and account deletion.
+
 ### Changed
 
 - **History-first Back navigation.** The header arrow is now derived from the
