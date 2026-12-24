@@ -9,6 +9,20 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- **Counters use the shared core `Stepper`.** Death saves, exhaustion, hit
+  dice, resources and spell slots render the shared
+  `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`): a 24×24 visible
+  square with a 16 px icon, outer hit area 24×24 on desktop and 40×40 on a
+  phone, instead of 40×40 outline squares and `MicroButton` counters. Dots and
+  pips stay between the buttons; aria labels, disabled states and edit-mode
+  values are kept. The header inspiration pill remains a separate compact
+  header control. No sheet data, schema, API, export or plugin-contract
+  changes.
+
 ## [1.32.0] - 2026-12-24
 
 ### Changed

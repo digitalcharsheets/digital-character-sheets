@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Info, Minus, Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { StepButton, Stepper } from '@/components/ui/stepper';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
@@ -664,6 +665,19 @@ export function DndCombatSection({
     }));
   };
 
+  // Цвет шкалы истощения передаётся в `Stepper` готовым классом значения:
+  // кит не знает о severity-палитре игры, а ширина `w-6` держит столбец цифры.
+  const exhaustionValueClass = cn(
+    'w-6 text-center text-lg font-black',
+    exhaustion >= 5
+      ? 'dnd-severity-critical'
+      : exhaustion >= 3
+        ? 'dnd-severity-serious'
+        : exhaustion >= 1
+          ? 'dnd-severity-mild'
+          : 'dnd-severity-ok',
+  );
+
   return (
     <div
       id={`${idp}combat-section`}
@@ -980,19 +994,16 @@ export function DndCombatSection({
               </MicroTitle>
               <div className="flex items-center gap-2">
                 {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.successes')} −`}
+                  <StepButton
+                    direction="decrease"
+                    label={`${t('dnd.successes')} −`}
                     onClick={() =>
                       handleDeathSaveChange(
                         'successes',
                         combatStats.deathSaves.successes - 1,
                       )
                     }
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
+                  />
                 )}
                 <div className="flex gap-1">
                   {[0, 1, 2].map((i) => (
@@ -1008,19 +1019,16 @@ export function DndCombatSection({
                   ))}
                 </div>
                 {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.successes')} +`}
+                  <StepButton
+                    direction="increase"
+                    label={`${t('dnd.successes')} +`}
                     onClick={() =>
                       handleDeathSaveChange(
                         'successes',
                         combatStats.deathSaves.successes + 1,
                       )
                     }
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
+                  />
                 )}
               </div>
             </div>
@@ -1030,19 +1038,16 @@ export function DndCombatSection({
               </MicroTitle>
               <div className="flex items-center gap-2">
                 {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.failures')} −`}
+                  <StepButton
+                    direction="decrease"
+                    label={`${t('dnd.failures')} −`}
                     onClick={() =>
                       handleDeathSaveChange(
                         'failures',
                         combatStats.deathSaves.failures - 1,
                       )
                     }
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
+                  />
                 )}
                 <div className="flex gap-1">
                   {[0, 1, 2].map((i) => (
@@ -1058,19 +1063,16 @@ export function DndCombatSection({
                   ))}
                 </div>
                 {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.failures')} +`}
+                  <StepButton
+                    direction="increase"
+                    label={`${t('dnd.failures')} +`}
                     onClick={() =>
                       handleDeathSaveChange(
                         'failures',
                         combatStats.deathSaves.failures + 1,
                       )
                     }
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
+                  />
                 )}
               </div>
             </div>
@@ -1081,42 +1083,18 @@ export function DndCombatSection({
                 {t('dnd.exhaustion')}
               </MicroTitle>
               <div className="flex items-center gap-2">
-                {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
-                    onClick={() => handleExhaustionChange(-1)}
-                    disabled={exhaustion <= 0}
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
-                )}
-                <span
-                  className={cn(
-                    'w-6 text-center text-lg font-black',
-                    exhaustion >= 5
-                      ? 'dnd-severity-critical'
-                      : exhaustion >= 3
-                        ? 'dnd-severity-serious'
-                        : exhaustion >= 1
-                          ? 'dnd-severity-mild'
-                          : 'dnd-severity-ok',
-                  )}
-                >
-                  {exhaustion}
-                </span>
-                {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
-                    onClick={() => handleExhaustionChange(1)}
-                    disabled={exhaustion >= 6}
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                )}
+                <Stepper
+                  readOnly={readOnly}
+                  value={exhaustion}
+                  onDecrease={() => handleExhaustionChange(-1)}
+                  onIncrease={() => handleExhaustionChange(1)}
+                  decreaseLabel={`${t('dnd.exhaustion')}: ${t('common.decrease')}`}
+                  increaseLabel={`${t('dnd.exhaustion')}: ${t('common.increase')}`}
+                  decreaseDisabled={exhaustion <= 0}
+                  increaseDisabled={exhaustion >= 6}
+                  groupLabel={t('dnd.exhaustion')}
+                  valueClassName={exhaustionValueClass}
+                />
               </div>
             </div>
 
@@ -1221,31 +1199,18 @@ export function DndCombatSection({
                       </Select>
                     )}
 
-                  {!readOnly && (
-                    <Button
-                      size="icon-xs-touch"
-                      variant="outline"
-                      aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.decrease')}`}
-                      onClick={() => handleHitDiceUse(entry.className, 1)}
-                      disabled={remaining <= 0}
-                    >
-                      <Minus className="h-3 w-3" />
-                    </Button>
-                  )}
-                  <span className="w-12 text-center text-sm font-black">
-                    {remaining} / {entry.level}
-                  </span>
-                  {!readOnly && (
-                    <Button
-                      size="icon-xs-touch"
-                      variant="outline"
-                      aria-label={`${t('dnd.hitDice')} ${entry.className}: ${t('common.increase')}`}
-                      onClick={() => handleHitDiceUse(entry.className, -1)}
-                      disabled={used <= 0}
-                    >
-                      <Plus className="h-3 w-3" />
-                    </Button>
-                  )}
+                  <Stepper
+                    readOnly={readOnly}
+                    value={`${remaining} / ${entry.level}`}
+                    onDecrease={() => handleHitDiceUse(entry.className, 1)}
+                    onIncrease={() => handleHitDiceUse(entry.className, -1)}
+                    decreaseLabel={`${t('dnd.hitDice')} ${entry.className}: ${t('common.decrease')}`}
+                    increaseLabel={`${t('dnd.hitDice')} ${entry.className}: ${t('common.increase')}`}
+                    decreaseDisabled={remaining <= 0}
+                    increaseDisabled={used <= 0}
+                    groupLabel={`${t('dnd.hitDice')} ${entry.className}`}
+                    valueClassName="w-12 text-center text-sm font-black"
+                  />
                 </div>
               </div>
             );
@@ -1949,31 +1914,18 @@ export function DndCombatSection({
                 </div>
               )}
               <div className="flex items-center gap-2">
-                {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
-                    onClick={() => handleResourceCurrentChange(res.id, -1)}
-                    disabled={res.current <= 0}
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
-                )}
-                <span className="w-12 text-center text-sm font-black">
-                  {res.current} / {res.max}
-                </span>
-                {!readOnly && (
-                  <Button
-                    size="icon-xs-touch"
-                    variant="outline"
-                    aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
-                    onClick={() => handleResourceCurrentChange(res.id, 1)}
-                    disabled={res.current >= res.max}
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                )}
+                <Stepper
+                  readOnly={readOnly}
+                  value={`${res.current} / ${res.max}`}
+                  onDecrease={() => handleResourceCurrentChange(res.id, -1)}
+                  onIncrease={() => handleResourceCurrentChange(res.id, 1)}
+                  decreaseLabel={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
+                  increaseLabel={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
+                  decreaseDisabled={res.current <= 0}
+                  increaseDisabled={res.current >= res.max}
+                  groupLabel={res.description || t('common.resourceName')}
+                  valueClassName="w-12 text-center text-sm font-black"
+                />
                 {editMode && !readOnly && (
                   <Button
                     variant="ghost"

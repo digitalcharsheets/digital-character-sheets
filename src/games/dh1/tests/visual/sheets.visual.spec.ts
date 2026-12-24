@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import {
   expectNoBrokenWords,
@@ -15,6 +15,47 @@ import {
   sheetPath,
   waitForScrollSettled,
 } from '../../../../../tests/visual/helpers';
+
+/**
+ * Геометрия кнопки общего `Stepper`: внешняя зона нажатия (`hit` px) и
+ * видимый квадрат 24×24 (`[data-stepper-visual]`) внутри неё.
+ */
+async function expectStepperGeometry(
+  button: Locator,
+  hit: number,
+  label: string,
+) {
+  await expect(button, label).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box, `${label}: геометрия`).not.toBeNull();
+  expect(Math.round(box!.width), `${label}: ширина зоны нажатия`).toBe(hit);
+  expect(Math.round(box!.height), `${label}: высота зоны нажатия`).toBe(hit);
+
+  const visual = button.locator('[data-stepper-visual]');
+  await expect(visual, `${label}: видимый квадрат`).toHaveCount(1);
+  const visualBox = await visual.boundingBox();
+  expect(visualBox, `${label}: геометрия квадрата`).not.toBeNull();
+  expect(Math.round(visualBox!.width), `${label}: ширина квадрата`).toBe(24);
+  expect(Math.round(visualBox!.height), `${label}: высота квадрата`).toBe(24);
+  expect(
+    visualBox!.x,
+    `${label}: квадрат внутри зоны слева`,
+  ).toBeGreaterThanOrEqual(box!.x - 0.5);
+  expect(
+    visualBox!.x + visualBox!.width,
+    `${label}: квадрат внутри зоны справа`,
+  ).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+  expect(
+    visualBox!.y,
+    `${label}: квадрат внутри зоны сверху`,
+  ).toBeGreaterThanOrEqual(box!.y - 0.5);
+  expect(
+    visualBox!.y + visualBox!.height,
+    `${label}: квадрат внутри зоны снизу`,
+  ).toBeLessThanOrEqual(box!.y + box!.height + 0.5);
+
+  return { box: box!, visualBox: visualBox! };
+}
 
 /**
  * Лист Dark Heresy 1-й редакции в режиме чтения (без нажатия Edit).
@@ -363,10 +404,11 @@ test(
 
 /**
  * ─── LANDMARK: DH1 COUNTER TOUCH TARGETS ──────────────────────────────────
- * Кнопки «−/+» у Ранов, Судьбы, Усталости, Безумия и Порчи на телефоне были
- * 20×20 — ниже даже дефектного порога 32. Проверяем бокс 40×40, отсутствие
- * выхода за карточку (её контент обрезает overflow-hidden) и непересечение
- * соседних кнопок: увеличенная цель не должна ломать раскладку 412.
+ * Счётчики «−/+» у Ранов, Судьбы, Усталости, Безумия и Порчи — общий
+ * `Stepper`: видимый квадрат 24×24, но зона нажатия на телефоне 40×40.
+ * Проверяем обе величины, отсутствие выхода за карточку (её контент
+ * обрезает overflow-hidden) и непересечение соседних кнопок: зона нажатия
+ * не должна ломать раскладку 412.
  */
 test(
   'mobile: тач-цели счётчиков ≥40 px и не выходят за карточки',
@@ -395,11 +437,11 @@ test(
       height: number;
     }> = [];
     for (const button of buttons) {
-      await expect(button).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box, 'геометрия кнопки счётчика').not.toBeNull();
-      expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(40);
-      expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(40);
+      const { box } = await expectStepperGeometry(
+        button,
+        40,
+        'счётчик (mobile)',
+      );
 
       const metricBox = await button
         .locator(
@@ -408,14 +450,14 @@ test(
         .boundingBox();
       expect(metricBox, 'карточка метрики').not.toBeNull();
       expect(
-        box!.x,
+        box.x,
         'кнопка не выходит за карточку слева',
       ).toBeGreaterThanOrEqual(metricBox!.x - 0.5);
       expect(
-        box!.x + box!.width,
+        box.x + box.width,
         'кнопка не выходит за карточку справа',
       ).toBeLessThanOrEqual(metricBox!.x + metricBox!.width + 0.5);
-      boxes.push(box!);
+      boxes.push(box);
     }
 
     for (let i = 0; i < boxes.length; i += 1) {
@@ -471,6 +513,80 @@ test(
       expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(32);
       expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(32);
     }
+  },
+);
+
+/**
+ * ─── LANDMARK: DH1 COUNTER DESKTOP GEOMETRY ────────────────────────────────
+ * На десктопе у счётчиков нет прозрачной зоны: внешняя кнопка и видимый
+ * квадрат совпадают (24×24). Проверяем все счётчики — Раны/Судьба/Усталость
+ * в панели навыков и Безумие/Порча в панели снаряжения — на попадание в
+ * карточку и отсутствие пересечений.
+ */
+test(
+  'desktop: счётчики — квадрат 24 px, зона 24 px, не выходят за карточки',
+  { tag: '@desktop' },
+  async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, sheetPath(gameCharacterId('dh')));
+
+    const buttons = [
+      page.locator('[data-testid="wounds-points-decrease"]:visible'),
+      page.locator('[data-testid="wounds-points-increase"]:visible'),
+      page.locator('[data-testid="fate-points-decrease"]:visible'),
+      page.locator('[data-testid="fate-points-increase"]:visible'),
+      page.locator('[data-testid="fatigue-points-decrease"]:visible'),
+      page.locator('[data-testid="fatigue-points-increase"]:visible'),
+      page.locator('[data-testid="insanity-points-decrease"]:visible'),
+      page.locator('[data-testid="insanity-points-increase"]:visible'),
+      page.locator('[data-testid="corruption-points-decrease"]:visible'),
+      page.locator('[data-testid="corruption-points-increase"]:visible'),
+    ];
+
+    const boxes: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+    for (const button of buttons) {
+      const { box } = await expectStepperGeometry(
+        button,
+        24,
+        'счётчик (desktop)',
+      );
+
+      const metricBox = await button
+        .locator(
+          'xpath=ancestor::div[contains(@class,"flex h-full flex-col")][1]',
+        )
+        .boundingBox();
+      expect(metricBox, 'карточка метрики').not.toBeNull();
+      expect(
+        box.x,
+        'кнопка не выходит за карточку слева',
+      ).toBeGreaterThanOrEqual(metricBox!.x - 0.5);
+      expect(
+        box.x + box.width,
+        'кнопка не выходит за карточку справа',
+      ).toBeLessThanOrEqual(metricBox!.x + metricBox!.width + 0.5);
+      boxes.push(box);
+    }
+
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlap =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
+        expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
+      }
+    }
+
+    await expectNoHorizontalOverflow(page);
   },
 );
 

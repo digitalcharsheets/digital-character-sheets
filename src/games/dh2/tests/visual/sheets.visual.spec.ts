@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   expectInputValue,
   expectNoBrokenWords,
+  expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   expectThemeFont,
   expectViewMode,
@@ -18,6 +19,47 @@ import {
   startEditing,
   waitForScrollSettled,
 } from '../../../../../tests/visual/helpers';
+
+/**
+ * Геометрия кнопки общего `Stepper`: внешняя зона нажатия (`hit` px) и
+ * видимый квадрат 24×24 (`[data-stepper-visual]`) внутри неё.
+ */
+async function expectStepperGeometry(
+  button: Locator,
+  hit: number,
+  label: string,
+) {
+  await expect(button, label).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box, `${label}: геометрия`).not.toBeNull();
+  expect(Math.round(box!.width), `${label}: ширина зоны нажатия`).toBe(hit);
+  expect(Math.round(box!.height), `${label}: высота зоны нажатия`).toBe(hit);
+
+  const visual = button.locator('[data-stepper-visual]');
+  await expect(visual, `${label}: видимый квадрат`).toHaveCount(1);
+  const visualBox = await visual.boundingBox();
+  expect(visualBox, `${label}: геометрия квадрата`).not.toBeNull();
+  expect(Math.round(visualBox!.width), `${label}: ширина квадрата`).toBe(24);
+  expect(Math.round(visualBox!.height), `${label}: высота квадрата`).toBe(24);
+  expect(
+    visualBox!.x,
+    `${label}: квадрат внутри зоны слева`,
+  ).toBeGreaterThanOrEqual(box!.x - 0.5);
+  expect(
+    visualBox!.x + visualBox!.width,
+    `${label}: квадрат внутри зоны справа`,
+  ).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+  expect(
+    visualBox!.y,
+    `${label}: квадрат внутри зоны сверху`,
+  ).toBeGreaterThanOrEqual(box!.y - 0.5);
+  expect(
+    visualBox!.y + visualBox!.height,
+    `${label}: квадрат внутри зоны снизу`,
+  ).toBeLessThanOrEqual(box!.y + box!.height + 0.5);
+
+  return { box: box!, visualBox: visualBox! };
+}
 
 /**
  * Зазор между сокращённой подписью «Ум.» и следующей колонкой «+10» в шапке
@@ -811,10 +853,11 @@ test(
 
 /**
  * ─── LANDMARK: DH2 COUNTER TOUCH TARGETS ──────────────────────────────────
- * Кнопки «−/+» у Ранов, Судьбы, Усталости, Безумия, Порчи и Влияния на
- * телефоне были 20×20. Проверяем бокс 40×40, отсутствие выхода за карточку
- * (её контент обрезает overflow-hidden) и непересечение соседних кнопок:
- * увеличенная цель не должна ломать раскладку 412.
+ * Счётчики «−/+» у Ранов, Судьбы, Усталости, Безумия, Порчи и Влияния —
+ * общий `Stepper`: видимый квадрат 24×24, но зона нажатия на телефоне
+ * 40×40. Проверяем обе величины, отсутствие выхода за карточку (её контент
+ * обрезает overflow-hidden) и непересечение соседних кнопок: зона нажатия
+ * не должна ломать раскладку 412.
  */
 test(
   'mobile: тач-цели счётчиков ≥40 px и не выходят за карточки',
@@ -843,11 +886,11 @@ test(
       page.locator('[data-testid="corruption-points-increase"]:visible'),
     ];
     for (const button of metricButtons) {
-      await expect(button).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box, 'геометрия кнопки счётчика').not.toBeNull();
-      expect(box!.width, 'ширина тач-цели').toBeGreaterThanOrEqual(40);
-      expect(box!.height, 'высота тач-цели').toBeGreaterThanOrEqual(40);
+      const { box } = await expectStepperGeometry(
+        button,
+        40,
+        'счётчик (mobile)',
+      );
 
       const metricBox = await button
         .locator(
@@ -856,14 +899,14 @@ test(
         .boundingBox();
       expect(metricBox, 'карточка метрики').not.toBeNull();
       expect(
-        box!.x,
+        box.x,
         'кнопка не выходит за карточку слева',
       ).toBeGreaterThanOrEqual(metricBox!.x - 0.5);
       expect(
-        box!.x + box!.width,
+        box.x + box.width,
         'кнопка не выходит за карточку справа',
       ).toBeLessThanOrEqual(metricBox!.x + metricBox!.width + 0.5);
-      boxes.push(box!);
+      boxes.push(box);
     }
 
     // Влияние живёт в ячейке характеристик: «+» и «−» стоят друг под другом.
@@ -873,21 +916,20 @@ test(
     const influenceBox = await influenceCell.boundingBox();
     expect(influenceBox, 'ячейка Влияния').not.toBeNull();
     for (const testId of ['influence-decrease', 'influence-increase']) {
-      const button = influenceCell.getByTestId(testId);
-      await expect(button).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box, `${testId}: геометрия`).not.toBeNull();
-      expect(box!.width, `${testId}: ширина`).toBeGreaterThanOrEqual(40);
-      expect(box!.height, `${testId}: высота`).toBeGreaterThanOrEqual(40);
+      const { box } = await expectStepperGeometry(
+        influenceCell.getByTestId(testId),
+        40,
+        testId,
+      );
       expect(
-        box!.x,
+        box.x,
         `${testId}: не выходит за ячейку слева`,
       ).toBeGreaterThanOrEqual(influenceBox!.x - 0.5);
       expect(
-        box!.x + box!.width,
+        box.x + box.width,
         `${testId}: не выходит за ячейку справа`,
       ).toBeLessThanOrEqual(influenceBox!.x + influenceBox!.width + 0.5);
-      boxes.push(box!);
+      boxes.push(box);
     }
 
     for (let i = 0; i < boxes.length; i += 1) {
@@ -918,8 +960,8 @@ test(
 
     // Заметка в карточке характеристики: видимый квадрат 16 px, но зона
     // нажатия расширена псевдоэлементом до 32×32 — клик левее иконки
-    // открывает поповер. У Влияния зона не расширяется: стопка «+/−» 40 px
-    // начинается сразу под заголовком (осознанный плотный класс).
+    // открывает поповер. У Влияния зона не расширяется: зона нажатия
+    // стопки «+/−» 40 px начинается сразу под заголовком.
     const statNote = page.getByRole('button', {
       name: 'WS - Notes',
       exact: true,
@@ -944,5 +986,173 @@ test(
       expect(box!.width, 'заметка навыка: ширина').toBeGreaterThanOrEqual(32);
       expect(box!.height, 'заметка навыка: высота').toBeGreaterThanOrEqual(32);
     }
+  },
+);
+
+/**
+ * ─── LANDMARK: DH2 COUNTER DESKTOP GEOMETRY ────────────────────────────────
+ * На десктопе у счётчиков нет прозрачной зоны: внешняя кнопка и видимый
+ * квадрат совпадают (24×24). Проверяем Раны/Судьбу/Усталость в панели
+ * навыков, Безумие/Порчу в панели снаряжения, Влияние в характеристиках и
+ * пользовательские ресурсы: попадание в карточку и отсутствие пересечений.
+ */
+test(
+  'desktop: счётчики — квадрат 24 px, зона 24 px, не выходят за карточки',
+  { tag: '@desktop' },
+  async ({ page, context }) => {
+    await prepare(context);
+    await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+    const boxes: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+    const expectInside = (
+      box: { x: number; y: number; width: number; height: number },
+      container: { x: number; y: number; width: number; height: number },
+      label: string,
+    ) => {
+      expect(
+        box.x,
+        `${label}: не выходит за карточку слева`,
+      ).toBeGreaterThanOrEqual(container.x - 0.5);
+      expect(
+        box.x + box.width,
+        `${label}: не выходит за карточку справа`,
+      ).toBeLessThanOrEqual(container.x + container.width + 0.5);
+    };
+
+    for (const testId of [
+      'wounds-points',
+      'fate-points',
+      'fatigue-points',
+      'insanity-points',
+      'corruption-points',
+    ]) {
+      for (const direction of ['decrease', 'increase']) {
+        const button = page.locator(
+          `[data-testid="${testId}-${direction}"]:visible`,
+        );
+        const { box } = await expectStepperGeometry(
+          button,
+          24,
+          `${testId}-${direction}`,
+        );
+        const metricBox = await button
+          .locator(
+            'xpath=ancestor::div[contains(@class,"flex h-full flex-col")][1]',
+          )
+          .boundingBox();
+        expect(metricBox, `${testId}: карточка метрики`).not.toBeNull();
+        expectInside(box, metricBox!, `${testId}-${direction}`);
+        boxes.push(box);
+      }
+    }
+
+    // Влияние в характеристиках: те же 24×24 и попадание в ячейку.
+    const influenceCell = page
+      .locator('[data-testid="stat-influence"]:visible')
+      .first();
+    await expect(influenceCell).toBeVisible();
+    const influenceBox = await influenceCell.boundingBox();
+    expect(influenceBox, 'ячейка Влияния').not.toBeNull();
+    for (const testId of ['influence-decrease', 'influence-increase']) {
+      const { box } = await expectStepperGeometry(
+        influenceCell.getByTestId(testId),
+        24,
+        testId,
+      );
+      expectInside(box, influenceBox!, testId);
+      boxes.push(box);
+    }
+
+    // Пользовательские ресурсы: пара «−/+» на строку, значение с «/ max».
+    const resources = page.getByTestId('custom-resources');
+    await expect(resources).toBeVisible();
+    const resourceButtons = resources.locator('[data-stepper] button');
+    await expect(resourceButtons).toHaveCount(4);
+    for (const button of await resourceButtons.all()) {
+      const { box } = await expectStepperGeometry(
+        button,
+        24,
+        'пользовательский ресурс',
+      );
+      const row = await button
+        .locator('xpath=ancestor::*[@data-sortable-id][1]')
+        .boundingBox();
+      expect(row, 'строка ресурса').not.toBeNull();
+      expectInside(box, row!, 'пользовательский ресурс');
+      boxes.push(box);
+    }
+
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const overlap =
+          a.x < b.x + b.width &&
+          b.x < a.x + a.width &&
+          a.y < b.y + b.height &&
+          b.y < a.y + a.height;
+        expect(overlap, 'зоны нажатия счётчиков не перекрываются').toBe(false);
+      }
+    }
+
+    await expectNoHorizontalOverflow(page);
+  },
+);
+
+/**
+ * ─── LANDMARK: DH2 TABLET COUNTER GEOMETRY ─────────────────────────────────
+ * На планшете 1024 лист не телефонный: Влияние живёт в строчной карточке
+ * характеристик, но шаг у него тот же общий — 24×24 без прозрачной зоны.
+ * Заодно стережём, что выросшая пара «−/+» не разъезжает лист по горизонтали.
+ */
+test(
+  'tablet 1024x768: Влияние — квадрат 24 px, зона 24 px, без переполнения',
+  { tag: '@tablet' },
+  async ({ page, context }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await prepare(context);
+    await openApp(page, sheetPath(gameCharacterId('dh2')));
+
+    const cell = page.locator('[data-testid="stat-influence"]:visible').first();
+    await expect(cell).toBeVisible();
+    const cellBox = await cell.boundingBox();
+    expect(cellBox, 'ячейка Влияния').not.toBeNull();
+
+    const boxes: Array<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }> = [];
+    for (const testId of ['influence-decrease', 'influence-increase']) {
+      const { box } = await expectStepperGeometry(
+        cell.getByTestId(testId),
+        24,
+        testId,
+      );
+      expect(
+        box.x,
+        `${testId}: не выходит за ячейку слева`,
+      ).toBeGreaterThanOrEqual(cellBox!.x - 0.5);
+      expect(
+        box.x + box.width,
+        `${testId}: не выходит за ячейку справа`,
+      ).toBeLessThanOrEqual(cellBox!.x + cellBox!.width + 0.5);
+      boxes.push(box);
+    }
+    const [first, second] = boxes;
+    const overlap =
+      first.x < second.x + second.width &&
+      second.x < first.x + first.width &&
+      first.y < second.y + second.height &&
+      second.y < first.y + first.height;
+    expect(overlap, 'зоны нажатия Влияния не перекрываются').toBe(false);
+
+    await expectNoHorizontalOverflow(page);
   },
 );

@@ -2,14 +2,7 @@
 
 import * as React from 'react';
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Minus,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Stepper } from '@/components/ui/stepper';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
@@ -45,7 +39,7 @@ import {
 import { CreationReviewBanner } from './creation-review-banner';
 import { STAT_UPGRADE_STEP, statBonus, upgradeBonus } from './dh-stats';
 import { isFieldFilled } from './field-policy';
-import { MicroButton, TinyIcon } from './kit';
+import { TinyIcon } from './kit';
 import { formatMovementValue, movementFromCharacter } from './movement';
 import { clampResourcePoints, clampWoundPoints } from './points';
 import { ArmorDisplay } from './sections/armor-display';
@@ -60,64 +54,6 @@ import { SkillsTalentsSection } from './sections/skills-talents-section';
 import styles from './sheet.module.css';
 import type { DarkHeresyStatKey } from './stats';
 import type { DH2Character } from './types';
-
-/** Шаг «−/+» для Безумия и Порчи: значение меняется сразу, ниже нуля не уходит. */
-const PointsStepper = ({
-  value,
-  onChange,
-  decreaseLabel,
-  increaseLabel,
-  testId,
-  size,
-}: {
-  value: number;
-  onChange: (delta: number) => void;
-  decreaseLabel: string;
-  increaseLabel: string;
-  testId: string;
-  size: 'sm' | 'lg';
-}) => {
-  // На телефоне «−/+» — самостоятельная тач-цель 40 px, на десктопе остаётся
-  // плотный размер 20/24 px. Иконка на телефоне растёт до 16 px, чтобы не
-  // теряться в увеличенном боксе.
-  const buttonClass =
-    size === 'sm'
-      ? 'h-5 w-5 max-md:h-10 max-md:w-10'
-      : 'h-6 w-6 max-md:h-10 max-md:w-10';
-  const iconClass = size === 'sm' ? 'h-3 w-3 max-md:h-4 max-md:w-4' : 'h-4 w-4';
-  const valueClass =
-    size === 'sm'
-      ? 'min-w-[1.2rem] text-center text-sm font-bold'
-      : 'text-primary min-w-[1.5rem] text-center text-2xl font-bold';
-  return (
-    <div className="flex items-center justify-center gap-1">
-      <Button
-        type="button"
-        size="icon"
-        variant="outline"
-        className={buttonClass}
-        onClick={() => onChange(-1)}
-        disabled={value <= 0}
-        aria-label={decreaseLabel}
-        data-testid={`${testId}-decrease`}
-      >
-        <Minus className={iconClass} />
-      </Button>
-      <span className={valueClass}>{value}</span>
-      <Button
-        type="button"
-        size="icon"
-        variant="outline"
-        className={buttonClass}
-        onClick={() => onChange(1)}
-        aria-label={increaseLabel}
-        data-testid={`${testId}-increase`}
-      >
-        <Plus className={iconClass} />
-      </Button>
-    </div>
-  );
-};
 
 type PointKey = 'wounds' | 'fatePoints' | 'fatigue' | 'insanity' | 'corruption';
 
@@ -642,9 +578,9 @@ export const Dh2Sheet = React.forwardRef<
                     const bonus = upgradeBonus(upgrades);
                     const notes = statNotes[char.key] || '';
                     const statName = t(`dh2.${char.key}`);
-                    // У Влияния иконка заметок не расширяется: стопка «+/−»
-                    // 40 px начинается сразу под заголовком, и зона 32 px
-                    // перекрыла бы «+».
+                    // У Влияния иконка заметок не расширяется: зона нажатия
+                    // стопки «+/−» 40 px начинается сразу под заголовком, и
+                    // зона 32 px перекрыла бы «+».
                     return (
                       <div
                         key={char.key}
@@ -696,56 +632,43 @@ export const Dh2Sheet = React.forwardRef<
                           {char.key === 'influence' ? (
                             /*
                              * На телефоне ячейка узкая: −/+ по бокам не
-                             * помещаются рядом с полем, поэтому стоят
-                             * сверху и снизу, как спиннер числа.
+                             * помещаются рядом с полем, поэтому `Stepper`
+                             * повёрнут вертикально: «+», значение, «−».
                              */
-                            <div className="flex flex-col items-center justify-center gap-0.5">
-                              <MicroButton
-                                type="button"
-                                variant="outline"
-                                onClick={() => changeInfluence(1)}
-                                aria-label={t('dh2.increaseInfluence')}
-                                data-testid="influence-increase"
-                              >
-                                <Plus className="h-3 w-3" />
-                              </MicroButton>
-                              {editMode ? (
-                                <Input
-                                  type="number"
-                                  value={val === 0 ? '' : val}
-                                  onChange={(e) =>
-                                    setStatsDraft((prev) => ({
-                                      ...prev,
-                                      stats: {
-                                        ...prev.stats,
-                                        [char.key]:
-                                          parseInt(e.target.value, 10) || 0,
-                                      },
-                                    }))
-                                  }
-                                  aria-label={t('dh2.influence')}
-                                  data-testid="influence-input"
-                                  className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                />
-                              ) : (
-                                <div
-                                  data-testid="influence-value"
-                                  className="text-primary text-sm leading-tight font-bold"
-                                >
-                                  {val + bonus}
-                                </div>
-                              )}
-                              <MicroButton
-                                type="button"
-                                variant="outline"
-                                onClick={() => changeInfluence(-1)}
-                                disabled={val <= 0}
-                                aria-label={t('dh2.decreaseInfluence')}
-                                data-testid="influence-decrease"
-                              >
-                                <Minus className="h-3 w-3" />
-                              </MicroButton>
-                            </div>
+                            <Stepper
+                              orientation="vertical"
+                              value={
+                                editMode ? (
+                                  <Input
+                                    type="number"
+                                    value={val === 0 ? '' : val}
+                                    onChange={(e) =>
+                                      setStatsDraft((prev) => ({
+                                        ...prev,
+                                        stats: {
+                                          ...prev.stats,
+                                          [char.key]:
+                                            parseInt(e.target.value, 10) || 0,
+                                        },
+                                      }))
+                                    }
+                                    aria-label={t('dh2.influence')}
+                                    data-testid="influence-input"
+                                    className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                  />
+                                ) : (
+                                  <div className="text-primary text-sm leading-tight font-bold">
+                                    {val + bonus}
+                                  </div>
+                                )
+                              }
+                              onDecrease={() => changeInfluence(-1)}
+                              onIncrease={() => changeInfluence(1)}
+                              decreaseLabel={t('dh2.decreaseInfluence')}
+                              increaseLabel={t('dh2.increaseInfluence')}
+                              decreaseDisabled={val <= 0}
+                              testId="influence"
+                            />
                           ) : (
                             <>
                               {editMode ? (
@@ -835,26 +758,17 @@ export const Dh2Sheet = React.forwardRef<
                         />
                       </>
                     ) : (
-                      // 40-пиксельные кнопки + значение и «/ max» влезают в
-                      // карточку 412 px только с минимальным зазором.
+                      // Видимый квадрат 24 px и зона нажатия 40 px: значение и
+                      // «/ max» влезают в карточку 412 px с запасом.
                       <div className="flex items-center justify-center gap-0.5">
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
-                          onClick={() => handlePointChange('wounds', -1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </MicroButton>
-                        <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                          {points.wounds.current}
-                        </span>
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${t('dh2.wounds')}: ${t('common.increase')}`}
-                          onClick={() => handlePointChange('wounds', 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </MicroButton>
+                        <Stepper
+                          value={points.wounds.current}
+                          onDecrease={() => handlePointChange('wounds', -1)}
+                          onIncrease={() => handlePointChange('wounds', 1)}
+                          decreaseLabel={`${t('dh2.wounds')}: ${t('common.decrease')}`}
+                          increaseLabel={`${t('dh2.wounds')}: ${t('common.increase')}`}
+                          testId="wounds-points"
+                        />
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
@@ -901,23 +815,14 @@ export const Dh2Sheet = React.forwardRef<
                       </>
                     ) : (
                       <div className="flex items-center justify-center gap-0.5">
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
-                          onClick={() => handlePointChange('fatePoints', -1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </MicroButton>
-                        <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                          {points.fatePoints.current}
-                        </span>
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
-                          onClick={() => handlePointChange('fatePoints', 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </MicroButton>
+                        <Stepper
+                          value={points.fatePoints.current}
+                          onDecrease={() => handlePointChange('fatePoints', -1)}
+                          onIncrease={() => handlePointChange('fatePoints', 1)}
+                          decreaseLabel={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
+                          increaseLabel={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
+                          testId="fate-points"
+                        />
                         <span className="text-muted-foreground text-10px mx-0.5">
                           /
                         </span>
@@ -951,23 +856,15 @@ export const Dh2Sheet = React.forwardRef<
                     </>
                   ) : (
                     <div className="flex items-center justify-center gap-1">
-                      <MicroButton
-                        variant="outline"
-                        aria-label={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
-                        onClick={() => handleFatigueChange(-1)}
-                      >
-                        <Minus className="h-3 w-3" />
-                      </MicroButton>
-                      <span className="min-w-[1.2rem] text-center text-sm font-bold">
-                        {points.fatigue.current}
-                      </span>
-                      <MicroButton
-                        variant="outline"
-                        aria-label={`${t('dh2.fatigue')}: ${t('common.increase')}`}
-                        onClick={() => handleFatigueChange(1)}
-                      >
-                        <Plus className="h-3 w-3" />
-                      </MicroButton>
+                      <Stepper
+                        value={points.fatigue.current}
+                        onDecrease={() => handleFatigueChange(-1)}
+                        onIncrease={() => handleFatigueChange(1)}
+                        decreaseLabel={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
+                        increaseLabel={`${t('dh2.fatigue')}: ${t('common.increase')}`}
+                        testId="fatigue-points"
+                        className="gap-1"
+                      />
                       <span className="text-muted-foreground text-10px mx-0.5">
                         /
                       </span>
@@ -1053,15 +950,19 @@ export const Dh2Sheet = React.forwardRef<
                         className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
-                      <PointsStepper
+                      <Stepper
                         value={points.insanity.total}
-                        onChange={(delta) =>
-                          handlePointChange('insanityPoints', delta)
+                        onDecrease={() =>
+                          handlePointChange('insanityPoints', -1)
+                        }
+                        onIncrease={() =>
+                          handlePointChange('insanityPoints', 1)
                         }
                         decreaseLabel={t('dh2.decreaseInsanity')}
                         increaseLabel={t('dh2.increaseInsanity')}
+                        decreaseDisabled={points.insanity.total <= 0}
                         testId="insanity-points"
-                        size="sm"
+                        className="gap-1"
                       />
                     )}
                   </div>
@@ -1085,15 +986,19 @@ export const Dh2Sheet = React.forwardRef<
                         className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                       />
                     ) : (
-                      <PointsStepper
+                      <Stepper
                         value={points.corruption.total}
-                        onChange={(delta) =>
-                          handlePointChange('corruptionPoints', delta)
+                        onDecrease={() =>
+                          handlePointChange('corruptionPoints', -1)
+                        }
+                        onIncrease={() =>
+                          handlePointChange('corruptionPoints', 1)
                         }
                         decreaseLabel={t('dh2.decreaseCorruption')}
                         increaseLabel={t('dh2.increaseCorruption')}
+                        decreaseDisabled={points.corruption.total <= 0}
                         testId="corruption-points"
-                        size="sm"
+                        className="gap-1"
                       />
                     )}
                   </div>
@@ -1326,25 +1231,16 @@ export const Dh2Sheet = React.forwardRef<
                           </div>
                         ) : (
                           <div className="flex items-center justify-center gap-2">
-                            <Button
-                              size="icon-xs-touch"
-                              variant="outline"
-                              aria-label={`${t('dh2.wounds')}: ${t('common.decrease')}`}
-                              onClick={() => handlePointChange('wounds', -1)}
-                            >
-                              <Minus className="h-4 w-4" />
-                            </Button>
-                            <p className="text-primary w-12 text-center text-2xl font-bold">
-                              {points.wounds.current}
-                            </p>
-                            <Button
-                              size="icon-xs-touch"
-                              variant="outline"
-                              aria-label={`${t('dh2.wounds')}: ${t('common.increase')}`}
-                              onClick={() => handlePointChange('wounds', 1)}
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
+                            <Stepper
+                              value={points.wounds.current}
+                              onDecrease={() => handlePointChange('wounds', -1)}
+                              onIncrease={() => handlePointChange('wounds', 1)}
+                              decreaseLabel={`${t('dh2.wounds')}: ${t('common.decrease')}`}
+                              increaseLabel={`${t('dh2.wounds')}: ${t('common.increase')}`}
+                              testId="wounds-points"
+                              className="gap-2"
+                              valueClassName="text-primary w-12 text-2xl font-bold"
+                            />
                             <p className="text-muted-foreground ml-2 text-xl font-medium">
                               / {points.wounds.max}
                             </p>
@@ -1394,27 +1290,20 @@ export const Dh2Sheet = React.forwardRef<
                           </div>
                         ) : (
                           <div className="flex items-center justify-center gap-2">
-                            <Button
-                              size="icon-xs-touch"
-                              variant="outline"
-                              aria-label={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
-                              onClick={() =>
+                            <Stepper
+                              value={points.fatePoints.current}
+                              onDecrease={() =>
                                 handlePointChange('fatePoints', -1)
                               }
-                            >
-                              <Minus className="h-4 w-4" />
-                            </Button>
-                            <p className="text-primary w-12 text-center text-2xl font-bold">
-                              {points.fatePoints.current}
-                            </p>
-                            <Button
-                              size="icon-xs-touch"
-                              variant="outline"
-                              aria-label={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
-                              onClick={() => handlePointChange('fatePoints', 1)}
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
+                              onIncrease={() =>
+                                handlePointChange('fatePoints', 1)
+                              }
+                              decreaseLabel={`${t('dh2.fatePoints')}: ${t('common.decrease')}`}
+                              increaseLabel={`${t('dh2.fatePoints')}: ${t('common.increase')}`}
+                              testId="fate-points"
+                              className="gap-2"
+                              valueClassName="text-primary w-12 text-2xl font-bold"
+                            />
                             <p className="text-muted-foreground ml-2 text-xl font-medium">
                               / {points.fatePoints.max}
                             </p>
@@ -1465,25 +1354,16 @@ export const Dh2Sheet = React.forwardRef<
                                 </div>
                               ) : (
                                 <div className="flex items-center justify-center gap-2">
-                                  <Button
-                                    size="icon-xs-touch"
-                                    variant="outline"
-                                    aria-label={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
-                                    onClick={() => handleFatigueChange(-1)}
-                                  >
-                                    <Minus className="h-4 w-4" />
-                                  </Button>
-                                  <p className="text-primary w-12 text-center text-2xl font-bold">
-                                    {points.fatigue.current}
-                                  </p>
-                                  <Button
-                                    size="icon-xs-touch"
-                                    variant="outline"
-                                    aria-label={`${t('dh2.fatigue')}: ${t('common.increase')}`}
-                                    onClick={() => handleFatigueChange(1)}
-                                  >
-                                    <Plus className="h-4 w-4" />
-                                  </Button>
+                                  <Stepper
+                                    value={points.fatigue.current}
+                                    onDecrease={() => handleFatigueChange(-1)}
+                                    onIncrease={() => handleFatigueChange(1)}
+                                    decreaseLabel={`${t('dh2.fatigue')}: ${t('common.decrease')}`}
+                                    increaseLabel={`${t('dh2.fatigue')}: ${t('common.increase')}`}
+                                    testId="fatigue-points"
+                                    className="gap-2"
+                                    valueClassName="text-primary w-12 text-2xl font-bold"
+                                  />
                                   <p className="text-muted-foreground ml-2 text-xl font-medium">
                                     / {fatigueMax}
                                   </p>
@@ -1687,53 +1567,40 @@ export const Dh2Sheet = React.forwardRef<
                               )}
                             >
                               {char.key === 'influence' ? (
-                                <div className="flex items-center justify-center gap-0.5">
-                                  <MicroButton
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => changeInfluence(-1)}
-                                    disabled={val <= 0}
-                                    aria-label={t('dh2.decreaseInfluence')}
-                                    data-testid="influence-decrease"
-                                  >
-                                    <Minus className="h-3 w-3" />
-                                  </MicroButton>
-                                  {editMode ? (
-                                    <Input
-                                      type="number"
-                                      value={val === 0 ? '' : val}
-                                      onChange={(e) =>
-                                        setStatsDraft((prev) => ({
-                                          ...prev,
-                                          stats: {
-                                            ...prev.stats,
-                                            [char.key]:
-                                              parseInt(e.target.value, 10) || 0,
-                                          },
-                                        }))
-                                      }
-                                      aria-label={t('dh2.influence')}
-                                      data-testid="influence-input"
-                                      className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                    />
-                                  ) : (
-                                    <div
-                                      data-testid="influence-value"
-                                      className="text-primary text-sm leading-tight font-bold"
-                                    >
-                                      {val + bonus}
-                                    </div>
-                                  )}
-                                  <MicroButton
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => changeInfluence(1)}
-                                    aria-label={t('dh2.increaseInfluence')}
-                                    data-testid="influence-increase"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                  </MicroButton>
-                                </div>
+                                <Stepper
+                                  value={
+                                    editMode ? (
+                                      <Input
+                                        type="number"
+                                        value={val === 0 ? '' : val}
+                                        onChange={(e) =>
+                                          setStatsDraft((prev) => ({
+                                            ...prev,
+                                            stats: {
+                                              ...prev.stats,
+                                              [char.key]:
+                                                parseInt(e.target.value, 10) ||
+                                                0,
+                                            },
+                                          }))
+                                        }
+                                        aria-label={t('dh2.influence')}
+                                        data-testid="influence-input"
+                                        className="text-primary h-6 w-10 [appearance:textfield] px-1 text-center text-xs leading-tight font-bold max-md:h-10 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                      />
+                                    ) : (
+                                      <div className="text-primary text-sm leading-tight font-bold">
+                                        {val + bonus}
+                                      </div>
+                                    )
+                                  }
+                                  onDecrease={() => changeInfluence(-1)}
+                                  onIncrease={() => changeInfluence(1)}
+                                  decreaseLabel={t('dh2.decreaseInfluence')}
+                                  increaseLabel={t('dh2.increaseInfluence')}
+                                  decreaseDisabled={val <= 0}
+                                  testId="influence"
+                                />
                               ) : (
                                 <>
                                   {editMode ? (
@@ -1927,15 +1794,20 @@ export const Dh2Sheet = React.forwardRef<
                           className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
-                        <PointsStepper
+                        <Stepper
                           value={points.insanity.total}
-                          onChange={(delta) =>
-                            handlePointChange('insanityPoints', delta)
+                          onDecrease={() =>
+                            handlePointChange('insanityPoints', -1)
+                          }
+                          onIncrease={() =>
+                            handlePointChange('insanityPoints', 1)
                           }
                           decreaseLabel={t('dh2.decreaseInsanity')}
                           increaseLabel={t('dh2.increaseInsanity')}
+                          decreaseDisabled={points.insanity.total <= 0}
                           testId="insanity-points"
-                          size="lg"
+                          className="gap-1"
+                          valueClassName="text-primary min-w-[1.5rem] text-2xl font-bold"
                         />
                       )}
                     </div>
@@ -1960,15 +1832,20 @@ export const Dh2Sheet = React.forwardRef<
                           className="h-7 w-14 text-center text-sm font-bold max-md:h-10"
                         />
                       ) : (
-                        <PointsStepper
+                        <Stepper
                           value={points.corruption.total}
-                          onChange={(delta) =>
-                            handlePointChange('corruptionPoints', delta)
+                          onDecrease={() =>
+                            handlePointChange('corruptionPoints', -1)
+                          }
+                          onIncrease={() =>
+                            handlePointChange('corruptionPoints', 1)
                           }
                           decreaseLabel={t('dh2.decreaseCorruption')}
                           increaseLabel={t('dh2.increaseCorruption')}
+                          decreaseDisabled={points.corruption.total <= 0}
                           testId="corruption-points"
-                          size="lg"
+                          className="gap-1"
+                          valueClassName="text-primary min-w-[1.5rem] text-2xl font-bold"
                         />
                       )}
                     </div>

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Info, Minus, Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Stepper } from '@/components/ui/stepper';
 import { Textarea } from '@/components/ui/textarea';
 import {
   SortableItem,
@@ -318,31 +319,18 @@ export function CustomResourceCounter({
                       </div>
                     )}
                     <div className="flex items-center gap-2">
-                      {!readOnly && (
-                        <Button
-                          size="icon-xs-touch"
-                          variant="outline"
-                          aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
-                          onClick={() => handleChangeCurrent(res.id, -1)}
-                          disabled={res.current <= 0}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                      )}
-                      <span className="w-12 text-center text-sm font-black">
-                        {res.current} / {res.max}
-                      </span>
-                      {!readOnly && (
-                        <Button
-                          size="icon-xs-touch"
-                          variant="outline"
-                          aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
-                          onClick={() => handleChangeCurrent(res.id, 1)}
-                          disabled={res.current >= res.max}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                      )}
+                      <Stepper
+                        value={`${res.current} / ${res.max}`}
+                        onDecrease={() => handleChangeCurrent(res.id, -1)}
+                        onIncrease={() => handleChangeCurrent(res.id, 1)}
+                        decreaseLabel={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
+                        increaseLabel={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
+                        decreaseDisabled={res.current <= 0}
+                        increaseDisabled={res.current >= res.max}
+                        readOnly={readOnly}
+                        className="gap-2"
+                        valueClassName="w-12 text-sm font-black"
+                      />
                       {!readOnly && (
                         <Button
                           variant="ghost"
@@ -526,29 +514,18 @@ export function CustomResourceCounter({
                       </div>
                     )}
                     <div className="ml-auto flex items-center gap-1">
-                      {!readOnly && (
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
-                          onClick={() => handleChangeCurrent(res.id, -1)}
-                          disabled={res.current <= 0}
-                        >
-                          <Minus className="h-2.5 w-2.5" />
-                        </MicroButton>
-                      )}
-                      <span className="w-8 text-center text-xs font-black">
-                        {res.current}/{res.max}
-                      </span>
-                      {!readOnly && (
-                        <MicroButton
-                          variant="outline"
-                          aria-label={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
-                          onClick={() => handleChangeCurrent(res.id, 1)}
-                          disabled={res.current >= res.max}
-                        >
-                          <Plus className="h-2.5 w-2.5" />
-                        </MicroButton>
-                      )}
+                      <Stepper
+                        value={`${res.current}/${res.max}`}
+                        onDecrease={() => handleChangeCurrent(res.id, -1)}
+                        onIncrease={() => handleChangeCurrent(res.id, 1)}
+                        decreaseLabel={`${res.description || t('common.resourceName')}: ${t('common.decrease')}`}
+                        increaseLabel={`${res.description || t('common.resourceName')}: ${t('common.increase')}`}
+                        decreaseDisabled={res.current <= 0}
+                        increaseDisabled={res.current >= res.max}
+                        readOnly={readOnly}
+                        className="gap-1"
+                        valueClassName="w-8 text-xs font-black"
+                      />
                       {!readOnly && (
                         <MicroButton
                           variant="ghost"

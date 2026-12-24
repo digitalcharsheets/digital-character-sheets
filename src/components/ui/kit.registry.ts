@@ -115,6 +115,9 @@ export const KIT: readonly KitPrimitive[] = [
   { id: 'sheet', file: 'sheet.tsx' },
   { id: 'narrative-markdown', file: 'narrative-markdown.tsx' },
   { id: 'skeleton', file: 'skeleton.tsx' },
+  // Счётчик «− значение +»: видимый квадрат 24 px, зона нажатия 40 px на
+  // телефоне; анатомия — на доске и в docs/ui-contract.md.
+  { id: 'stepper', file: 'stepper.tsx' },
   { id: 'summary-subtitle', file: 'summary-subtitle.tsx' },
   { id: 'switch', file: 'switch.tsx' },
   { id: 'table', file: 'table.tsx' },

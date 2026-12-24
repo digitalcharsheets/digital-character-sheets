@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Info, Minus, Plus, Trash2 } from 'lucide-react';
+import { Info, Plus, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -15,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { StepButton, Stepper } from '@/components/ui/stepper';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
@@ -209,65 +210,57 @@ export function DndSpellsSection({
         className="flex h-full flex-col overflow-hidden border-2"
       >
         <CardHeader className="bg-muted/10 flex flex-col border-b px-4 pt-2 pb-2">
-          <div className="mb-1 flex w-full flex-row items-center justify-between">
+          {/* flex-wrap: на 1024 px в пятиколоночной сетке русские «Уровень N» +
+              «Ячейки» и 24 px кнопки не помещаются в карточку; перенос
+              оставляет шапку внутри рамки вместо обрезания. */}
+          <div className="mb-1 flex w-full flex-row flex-wrap items-center justify-between gap-y-1">
             <MicroTitle>{title}</MicroTitle>
             {level > 0 && (
               <div className="flex items-center gap-2">
                 <MicroTitle className="tracking-normal">
                   {t('dnd.slots')}
                 </MicroTitle>
-                <div className="flex items-center gap-1">
-                  {!readOnly && (
-                    <MicroButton
-                      variant="outline"
-                      aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
-                      onClick={() => {
-                        const newMax = Math.max(0, slots.max - 1);
-                        updateSlot(level, {
-                          ...spellSlots,
-                          [level]: {
-                            ...slots,
-                            max: newMax,
-                            current: Math.min(slots.current, newMax),
-                          },
-                        });
-                      }}
-                    >
-                      <Minus className="h-2 w-2" />
-                    </MicroButton>
-                  )}
-                  <span className="w-4 text-center text-xs font-black">
-                    {slots.max}
-                  </span>
-                  {!readOnly && (
-                    <MicroButton
-                      variant="outline"
-                      aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
-                      onClick={() => {
-                        updateSlot(level, {
-                          ...spellSlots,
-                          [level]: {
-                            ...slots,
-                            max: slots.max + 1,
-                            current: slots.current + 1,
-                          },
-                        });
-                      }}
-                    >
-                      <Plus className="h-2 w-2" />
-                    </MicroButton>
-                  )}
-                </div>
+                {/* min-w-0: база `Stepper` держит min-w 1.2rem, а столбец
+                    значения в шапке — 16 px; text-xs/font-black сохраняют
+                    прежнюю типографику. */}
+                <Stepper
+                  readOnly={readOnly}
+                  value={slots.max}
+                  onDecrease={() => {
+                    const newMax = Math.max(0, slots.max - 1);
+                    updateSlot(level, {
+                      ...spellSlots,
+                      [level]: {
+                        ...slots,
+                        max: newMax,
+                        current: Math.min(slots.current, newMax),
+                      },
+                    });
+                  }}
+                  onIncrease={() => {
+                    updateSlot(level, {
+                      ...spellSlots,
+                      [level]: {
+                        ...slots,
+                        max: slots.max + 1,
+                        current: slots.current + 1,
+                      },
+                    });
+                  }}
+                  decreaseLabel={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
+                  increaseLabel={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
+                  groupLabel={`${title}: ${t('dnd.slots')}`}
+                  valueClassName="min-w-0 w-4 text-center text-xs font-black"
+                />
               </div>
             )}
           </div>
           {level > 0 && slots.max > 0 && (
             <div className="mt-1 flex items-center justify-center gap-2">
               {!readOnly && (
-                <Button
-                  size="icon-xs-touch"
-                  variant="outline"
-                  aria-label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
+                <StepButton
+                  direction="decrease"
+                  label={`${title}: ${t('dnd.slots')} ${t('common.decrease')}`}
                   onClick={() => {
                     updateSlot(level, {
                       ...spellSlots,
@@ -278,9 +271,7 @@ export function DndSpellsSection({
                     });
                   }}
                   disabled={slots.current <= 0}
-                >
-                  <Minus className="h-3 w-3" />
-                </Button>
+                />
               )}
               {/* Пипсы — только визуальная шкала: текущее значение дублирует
                   скрытая подпись, а сами точки не должны читаться как 11
@@ -299,10 +290,9 @@ export function DndSpellsSection({
                 {`${title}: ${t('dnd.slots')} ${slots.current} / ${slots.max}`}
               </span>
               {!readOnly && (
-                <Button
-                  size="icon-xs-touch"
-                  variant="outline"
-                  aria-label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
+                <StepButton
+                  direction="increase"
+                  label={`${title}: ${t('dnd.slots')} ${t('common.increase')}`}
                   onClick={() => {
                     updateSlot(level, {
                       ...spellSlots,
@@ -313,9 +303,7 @@ export function DndSpellsSection({
                     });
                   }}
                   disabled={slots.current >= slots.max}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
+                />
               )}
             </div>
           )}

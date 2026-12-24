@@ -2,13 +2,14 @@ import { expect, type Locator } from '@playwright/test';
 
 /**
  * ─── LANDMARK: DND TOUCH TARGETS ───────────────────────────────────────────
- * Проверка тач-целей листа D&D на телефоне (UI-43). Норматив проекта:
- * 44 px для основных действий, 40 px — минимум для плотных, 32 px — дефект.
- * На листе плотные иконки и квадраты чекбоксов остаются 16–20 px, но зона
- * нажатия (сам бокс кнопки или обёртка-label чекбокса) обязана быть 40×40.
+ * Проверка тач-целей листа D&D на телефоне (UI-43) и стандарта счётчиков
+ * «−/+». Норматив проекта: 44 px для основных действий, 40 px — минимум для
+ * плотных, 32 px — дефект. На листе плотные иконки и квадраты чекбоксов
+ * остаются 16–20 px, но зона нажатия (сам бокс кнопки или обёртка-label
+ * чекбокса) обязана быть 40×40.
  *
- * Из проверки исключены выключенные контролы и служебные пипсы ячеек
- * заклинаний: они `disabled` и не являются целью нажатия. Шапка и рейл
+ * Из проверки тач-целей исключены выключенные контролы и служебные пипсы
+ * ячеек заклинаний: они `disabled` и не являются целью нажатия. Шапка и рейл
  * секций живут в хосте (`header.tsx`/`CompactSidebar`) и проверяются
  * отдельными сценариями.
  */
@@ -87,5 +88,152 @@ export async function expectTouchTargets(
   expect(
     small,
     `${label}: контролы с зоной нажатия меньше ${MIN_TOUCH}×${MIN_TOUCH} px`,
+  ).toEqual([]);
+}
+
+/**
+ * ─── LANDMARK: DND STEPPER STANDARD ────────────────────────────────────────
+ * Единый счётчик «−/+» на листе: наружная кнопка 24×24 на десктопе и 40×40
+ * на телефоне (`icon-xs-touch`), видимый квадрат `[data-stepper-visual]` —
+ * 24×24 на любой ширине, иконка внутри — 16×16. Иконку задаёт база `Button`
+ * (`[&_svg]:size-4`), поэтому тест фиксирует фактическую геометрию, а не
+ * классы разметки. Размеры считает только живой браузер, поэтому проверка
+ * живёт в visual-слое.
+ */
+
+const STEPPER_VISUAL = 24;
+const STEPPER_ICON = 16;
+
+export type StepperStandardHit = 24 | 40;
+
+export interface StepperViolation {
+  control: string;
+  part: 'hit' | 'visual' | 'icon';
+  expected: { width: number; height: number };
+  actual: { width: number; height: number } | null;
+}
+
+/**
+ * Кнопки степпера внутри области, разошедшиеся со стандартом. Скрытые
+ * секции пропускаются, выключенные кнопки проверяются: стандарт задаёт
+ * геометрию, а не доступность.
+ */
+export async function stepperStandardViolations(
+  scope: Locator,
+  expectedHit: StepperStandardHit,
+): Promise<{ count: number; violations: StepperViolation[] }> {
+  return scope.evaluate(
+    (root, expected) => {
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return { width: round(rect.width), height: round(rect.height) };
+      };
+      const differs = (
+        actual: { width: number; height: number },
+        side: number,
+      ) =>
+        Math.abs(actual.width - side) > 0.5 ||
+        Math.abs(actual.height - side) > 0.5;
+      const isRendered = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        const style = getComputedStyle(element);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      const describe = (element: Element) => {
+        const name =
+          element.getAttribute('aria-label') ||
+          element.getAttribute('title') ||
+          element.textContent?.replace(/\s+/g, ' ').trim().slice(0, 40) ||
+          '';
+        return `button «${name}»`;
+      };
+
+      const controls = [...root.querySelectorAll<HTMLElement>('button')].filter(
+        (button) => button.querySelector('[data-stepper-visual]'),
+      );
+      const rendered = controls.filter(isRendered);
+      const violations: StepperViolation[] = [];
+      for (const button of rendered) {
+        const control = describe(button);
+        const hit = box(button);
+        if (differs(hit, expected.hit)) {
+          violations.push({
+            control,
+            part: 'hit',
+            expected: { width: expected.hit, height: expected.hit },
+            actual: hit,
+          });
+        }
+        const visual = button.querySelector<HTMLElement>(
+          '[data-stepper-visual]',
+        );
+        if (!visual) {
+          violations.push({
+            control,
+            part: 'visual',
+            expected: { width: expected.visual, height: expected.visual },
+            actual: null,
+          });
+          continue;
+        }
+        const visualBox = box(visual);
+        if (differs(visualBox, expected.visual)) {
+          violations.push({
+            control,
+            part: 'visual',
+            expected: { width: expected.visual, height: expected.visual },
+            actual: visualBox,
+          });
+        }
+        const icon = visual.querySelector('svg');
+        if (!icon) {
+          violations.push({
+            control,
+            part: 'icon',
+            expected: { width: expected.icon, height: expected.icon },
+            actual: null,
+          });
+          continue;
+        }
+        const iconBox = box(icon);
+        if (differs(iconBox, expected.icon)) {
+          violations.push({
+            control,
+            part: 'icon',
+            expected: { width: expected.icon, height: expected.icon },
+            actual: iconBox,
+          });
+        }
+      }
+      return { count: rendered.length, violations };
+    },
+    { hit: expectedHit, visual: STEPPER_VISUAL, icon: STEPPER_ICON },
+  );
+}
+
+/**
+ * Падает, если в области нет кнопок степпера или хоть одна разошлась со
+ * стандартом: наружная зона `expectedHit`, видимый квадрат 24, иконка 16.
+ */
+export async function expectStepperStandard(
+  scope: Locator,
+  label: string,
+  expectedHit: StepperStandardHit,
+  options: { minControls?: number } = {},
+): Promise<void> {
+  const { minControls = 1 } = options;
+  const { count, violations } = await stepperStandardViolations(
+    scope,
+    expectedHit,
+  );
+  expect(
+    count,
+    `${label}: кнопок степпера с [data-stepper-visual]`,
+  ).toBeGreaterThanOrEqual(minControls);
+  expect(
+    violations,
+    `${label}: стандарт степпера — наружная зона ${expectedHit}×${expectedHit}, видимый квадрат ${STEPPER_VISUAL}×${STEPPER_VISUAL}, иконка ${STEPPER_ICON}×${STEPPER_ICON}`,
   ).toEqual([]);
 }

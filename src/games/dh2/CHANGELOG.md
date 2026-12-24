@@ -9,6 +9,20 @@ plugin. The format follows
 when the stored character format changes; the version is the minimum readable
 baseline, and old sheets are converted by the host's `data:upgrade`.
 
+## [Unreleased]
+
+### Changed
+
+- **Counters use the shared core `Stepper`.** Wounds, Fate Points, Fatigue,
+  Insanity, Corruption, Influence and custom resources render the shared
+  `Stepper`/`StepButton` (`src/components/ui/stepper.tsx`): a 24×24 visible
+  square with a 16 px icon, outer hit area 24×24 on desktop and 40×40 on a
+  phone, instead of 40×40 outline squares and the local `PointsStepper` copy.
+  Influence stays vertical in the compact phone strip and horizontal in the
+  characteristics card; aria labels and test ids are kept, edit-mode inputs
+  stay, and read-only keeps the disabled controls for the shared guard.
+  No sheet data, schema, API, export or plugin-contract changes.
+
 ## [1.42.0] - 2026-12-24
 
 ### Changed

@@ -949,7 +949,9 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
         '[data-testid="insanity-points-decrease"]:visible',
       );
       const value = () =>
-        increase.locator('xpath=..').locator('span').innerText();
+        page
+          .locator('[data-testid="insanity-points-value"]:visible')
+          .innerText();
       const box = increase.locator(
         'xpath=ancestor::div[contains(@class,"flex h-full flex-col")][1]',
       );
@@ -986,9 +988,7 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
       await expect
         .poll(() =>
           page
-            .locator('[data-testid="insanity-points-increase"]:visible')
-            .locator('xpath=..')
-            .locator('span')
+            .locator('[data-testid="insanity-points-value"]:visible')
             .innerText(),
         )
         .toBe('1');
@@ -998,9 +998,7 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
       await expect
         .poll(() =>
           page
-            .locator('[data-testid="insanity-points-decrease"]:visible')
-            .locator('xpath=..')
-            .locator('span')
+            .locator('[data-testid="insanity-points-value"]:visible')
             .innerText(),
         )
         .toBe('0');

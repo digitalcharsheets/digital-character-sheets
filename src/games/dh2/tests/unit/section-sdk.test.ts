@@ -135,6 +135,34 @@ describe('dh2: секции на общем SDK', () => {
     expect(info).toContain('editing={editMode}');
   });
 
+  it('счётчики собраны общим Stepper ядра, а не локальными кнопками', () => {
+    const sheet = read('sheet.tsx');
+    const resources = read('sections/custom-resource-counter.tsx');
+    const characteristics = read('sections/characteristics-section.tsx');
+    for (const [file, text] of [
+      ['sheet.tsx', sheet],
+      ['sections/custom-resource-counter.tsx', resources],
+      ['sections/characteristics-section.tsx', characteristics],
+    ] as const) {
+      expect(text, file).toContain("from '@/components/ui/stepper'");
+      expect(text, file).not.toContain('PointsStepper');
+    }
+    // Микрокнопка остаётся заметкам и корзине, но не счётчикам «−/+».
+    expect(sheet).not.toContain('<MicroButton');
+    for (const testId of [
+      'wounds-points',
+      'fate-points',
+      'fatigue-points',
+      'insanity-points',
+      'corruption-points',
+      'influence',
+    ]) {
+      expect(sheet, `счётчик ${testId}`).toContain(`testId="${testId}"`);
+    }
+    // Горизонтальное Влияние в секции характеристик — тот же общий шаг.
+    expect(characteristics).toContain('testId="influence"');
+  });
+
   it('пустые Add не уходят в файл: save фильтрует строки и снимает dirty', () => {
     const equipment = read('sections/equipment-inventory-section.tsx');
     expect(equipment).toContain("weapon.name.trim() !== ''");

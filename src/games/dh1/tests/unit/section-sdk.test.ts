@@ -120,7 +120,35 @@ describe('dh1: секции на общем SDK', () => {
     // Критические состояния: Add в просмотре включает правку и пишет в черновик.
     const sheet = read('sheet.tsx');
     expect(sheet).toContain('addCriticalCondition');
-    expect(sheet).toMatch(/!readOnly\s*&&\s*\(\s*<Button/);
+    expect(
+      sheet.match(
+        /!readOnly\s*&&\s*\(\s*<div[^>]*>\s*<Button[\s\S]*?onClick=\{addCriticalCondition\}/g,
+      ),
+      'Add критических состояний скрыт в readOnly',
+    ).toHaveLength(2);
+  });
+
+  it('счётчики собраны общим Stepper ядра, а не локальными кнопками', () => {
+    const sheet = read('sheet.tsx');
+    const resources = read('sections/custom-resource-counter.tsx');
+    for (const [file, text] of [
+      ['sheet.tsx', sheet],
+      ['sections/custom-resource-counter.tsx', resources],
+    ] as const) {
+      expect(text, file).toContain("from '@/components/ui/stepper'");
+      expect(text, file).not.toContain('PointsStepper');
+    }
+    // Микрокнопка остаётся заметкам и корзине, но не счётчикам «−/+».
+    expect(sheet).not.toContain('<MicroButton');
+    for (const testId of [
+      'wounds-points',
+      'fate-points',
+      'fatigue-points',
+      'insanity-points',
+      'corruption-points',
+    ]) {
+      expect(sheet, `счётчик ${testId}`).toContain(`testId="${testId}"`);
+    }
   });
 
   it('пустые Add сразу отдают черновик save, не дожидаясь паузы', () => {

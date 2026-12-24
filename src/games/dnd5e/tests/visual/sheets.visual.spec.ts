@@ -28,6 +28,7 @@ import {
   signInViaUI,
   waitForScrollSettled,
 } from '../../../../../tests/visual/helpers';
+import { expectStepperStandard } from './touch-targets';
 
 /**
  * Лист D&D 5e в режиме чтения (без нажатия Edit).
@@ -248,6 +249,14 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#death-saves-exhaustion-card:visible').first(),
         'sheet-dnd-death-saves-en.png',
       );
+      // Стандарт счётчика «−/+» на десктопе: наружная кнопка 24×24, видимый
+      // квадрат 24×24, иконка 16×16 (см. `touch-targets.ts`).
+      await expectStepperStandard(
+        page.locator('#death-saves-exhaustion-card:visible').first(),
+        'D&D: спасброски и истощение (desktop)',
+        24,
+        { minControls: 6 },
+      );
       // Кости хитов: кнопка долгого отдыха активна при живом персонаже,
       // подсказка про короткий отдых на месте.
       const hitDice = page.locator('#hit-dice-card:visible').first();
@@ -260,6 +269,16 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
           exact: false,
         }),
       ).toBeVisible();
+      await expectStepperStandard(hitDice, 'D&D: кости хитов (desktop)', 24, {
+        minControls: 2,
+      });
+      // Ресурсы боя: по паре кнопок на каждый ресурс (плюс кнопка заметок,
+      // которая степпером не считается).
+      const resources = page.locator('#combat-resources-card:visible').first();
+      await expect(resources).toBeVisible();
+      await expectStepperStandard(resources, 'D&D: ресурсы (desktop)', 24, {
+        minControls: 4,
+      });
       const attacksBox = page
         .locator('#attacks-and-spellcasting-box:visible')
         .first();
@@ -291,6 +310,14 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
       await screenshotElement(
         page.locator('#spells-section:visible').first(),
         'sheet-dnd-spells-en.png',
+      );
+      // Максимум ячеек — `Stepper` в шапке, текущие — пара `StepButton`
+      // вокруг пипсов; на десктопе у всех наружная кнопка 24×24.
+      await expectStepperStandard(
+        page.locator('#spells-section:visible').first(),
+        'D&D: заклинания (desktop)',
+        24,
+        { minControls: 18 },
       );
       // Признак «подготовлено» из схемы v3.
       await expect(
@@ -352,6 +379,14 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('#death-saves-exhaustion-card:visible').first(),
         'sheet-dnd-mobile-death-saves-en.png',
       );
+      // Телефон: видимый квадрат остаётся 24×24, а наружная зона нажатия
+      // растёт до 40×40 (`icon-xs-touch`) — у всех счётчиков боя.
+      await expectStepperStandard(
+        page.locator('#combat-section:visible').first(),
+        'D&D: бой (mobile)',
+        40,
+        { minControls: 12 },
+      );
 
       await openMobileSection(
         page,
@@ -368,6 +403,12 @@ test.describe('лист D&D — чтение', { tag: '@plugin:dnd5e' }, () => {
         page.locator('main').getByRole('heading', { name: 'Spell List' }),
       ).toBeVisible();
       await screenshotPage(page, 'sheet-dnd-mobile-spells-en.png');
+      await expectStepperStandard(
+        page.locator('#spells-section:visible').first(),
+        'D&D: заклинания (mobile)',
+        40,
+        { minControls: 18 },
+      );
 
       await openMobileSection(page, 'Companions', 'companions-section');
       await expect(page.getByText('Ember')).toBeVisible();

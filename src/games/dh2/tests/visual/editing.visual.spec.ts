@@ -271,9 +271,7 @@ test.describe('Безумие и Порча: плюс и минус', { tag: '@p
       await expect
         .poll(() =>
           page
-            .locator('[data-testid="corruption-points-increase"]:visible')
-            .locator('xpath=..')
-            .locator('span')
+            .locator('[data-testid="corruption-points-value"]:visible')
             .innerText(),
         )
         .toBe('1');

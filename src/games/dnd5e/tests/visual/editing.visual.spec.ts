@@ -19,7 +19,7 @@ import {
   signInViaUI,
   startEditing,
 } from '../../../../../tests/visual/helpers';
-import { expectTouchTargets } from './touch-targets';
+import { expectStepperStandard, expectTouchTargets } from './touch-targets';
 
 /**
  * Режим редактирования D&D 5e: проверяем не только то, что кнопка Edit
@@ -316,12 +316,25 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
         ['Spells', 'spells-section'],
         ['Companions', 'companions-section'],
       ] as const;
+      // В этих секциях есть счётчики «−/+»; минимум кнопок — защита от
+      // «пустой» проверки стандарта (он одинаков в просмотре и правке).
+      const stepperMin: Partial<Record<(typeof sections)[number][1], number>> =
+        {
+          'combat-section': 12,
+          'spells-section': 18,
+        };
 
       await expectViewMode(page);
       await expectTouchTargets(sheet, 'просмотр — «Информация»');
       for (const [label, sectionId] of sections) {
         await openMobileSection(page, label, sectionId);
         await expectTouchTargets(sheet, `просмотр — «${label}»`);
+        const minControls = stepperMin[sectionId];
+        if (minControls) {
+          await expectStepperStandard(sheet, `просмотр — «${label}»`, 40, {
+            minControls,
+          });
+        }
       }
 
       await startEditing(page);
@@ -330,6 +343,12 @@ test.describe('редактирование D&D', { tag: '@plugin:dnd5e' }, () =
       for (const [label, sectionId] of sections) {
         await openMobileSection(page, label, sectionId);
         await expectTouchTargets(sheet, `правка — «${label}»`);
+        const minControls = stepperMin[sectionId];
+        if (minControls) {
+          await expectStepperStandard(sheet, `правка — «${label}»`, 40, {
+            minControls,
+          });
+        }
       }
 
       // Ветка мультикласса рендерится только после включения тумблера:

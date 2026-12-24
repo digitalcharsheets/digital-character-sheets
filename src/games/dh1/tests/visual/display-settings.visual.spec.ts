@@ -155,6 +155,15 @@ test.describe('настройки показа листа dh1', { tag: '@plugin:
         page.getByRole('button', { name: 'Add Basic', exact: true }),
       ).toHaveCount(0);
       await expect(sheet.locator('input:visible')).toHaveCount(0);
+
+      // Гостю шаги счётчиков не показываем: в readOnly остаётся значение.
+      await expect(sheet.getByTestId('wounds-points-value')).toBeVisible();
+      await expect(
+        sheet.locator('[data-testid="wounds-points-decrease"]'),
+      ).toHaveCount(0);
+      await expect(
+        sheet.locator('[data-testid="insanity-points-decrease"]'),
+      ).toHaveCount(0);
     },
   );
 });

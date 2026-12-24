@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { Info, Minus, Plus } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -14,6 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Stepper } from '@/components/ui/stepper';
 import { Textarea } from '@/components/ui/textarea';
 import {
   useCharacterContext,
@@ -121,47 +122,34 @@ const CharacteristicStat = ({
       {isInfluence ? (
         /*
          * У Влияния в 2e нет ступеней повышения: оно меняется по сюжету и
-         * решению ГМ. Вместо галочек — шаг −/+ как у Безумия и Порчи; в
+         * решению ГМ. Вместо галочек — шаг «−/+» как у Безумия и Порчи; в
          * правке значение можно вписать числом.
          */
-        <div className="mb-1 flex flex-1 items-center justify-center gap-1">
-          <MicroButton
-            type="button"
-            variant="outline"
-            onClick={() => onStep(-1)}
-            disabled={value <= 0}
-            aria-label={t('dh2.decreaseInfluence')}
-            data-testid="influence-decrease"
-          >
-            <Minus className="h-3 w-3" />
-          </MicroButton>
-          {editing ? (
-            <Input
-              type="number"
-              value={value === 0 ? '' : value}
-              onChange={onValueChange}
-              aria-label={fullName}
-              data-testid="influence-input"
-              className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-            />
-          ) : (
-            <div
-              data-testid="influence-value"
-              className="text-primary w-10 text-center text-base font-bold"
-            >
-              {displayValue}
-            </div>
-          )}
-          <MicroButton
-            type="button"
-            variant="outline"
-            onClick={() => onStep(1)}
-            aria-label={t('dh2.increaseInfluence')}
-            data-testid="influence-increase"
-          >
-            <Plus className="h-3 w-3" />
-          </MicroButton>
-        </div>
+        <Stepper
+          value={
+            editing ? (
+              <Input
+                type="number"
+                value={value === 0 ? '' : value}
+                onChange={onValueChange}
+                aria-label={fullName}
+                data-testid="influence-input"
+                className="h-8 w-14 [appearance:textfield] text-center text-base font-bold [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              />
+            ) : (
+              <div className="text-primary w-10 text-center text-base font-bold">
+                {displayValue}
+              </div>
+            )
+          }
+          onDecrease={() => onStep(-1)}
+          onIncrease={() => onStep(1)}
+          decreaseLabel={t('dh2.decreaseInfluence')}
+          increaseLabel={t('dh2.increaseInfluence')}
+          decreaseDisabled={value <= 0}
+          testId="influence"
+          className="mb-1 flex flex-1 gap-1"
+        />
       ) : (
         <div className="mb-1 flex items-center justify-center gap-1">
           {editing ? (
