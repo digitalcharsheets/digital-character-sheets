@@ -279,36 +279,89 @@ std::vector<std::wstring> FindAppDirProcesses(const std::wstring& appDir) {
   const DWORD selfPid = GetCurrentProcessId();
   HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snapshot == INVALID_HANDLE_VALUE) return found;
+
+  struct ProcessEntry {
+    DWORD pid = 0;
+    DWORD parentPid = 0;
+    std::wstring name;
+  };
+  std::vector<ProcessEntry> processes;
   PROCESSENTRY32W entry{};
   entry.dwSize = sizeof(entry);
   if (Process32FirstW(snapshot, &entry)) {
     do {
-      if (entry.th32ProcessID == 0 || entry.th32ProcessID == selfPid) continue;
-      const std::wstring name = entry.szExeFile;
-      std::wstring lower = name;
-      std::transform(lower.begin(), lower.end(), lower.begin(),
-                     [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
-      // Сам трей и установщик/деинсталлятор законно живут в appDir; их
-      // наличие не означает старую консольную версию.
-      if (lower == L"dcs-tray.exe" || lower == L"setup.exe" ||
-          lower == L"uninstall.exe") {
-        continue;
-      }
-      HANDLE process = OpenProcess(
-          PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
-      if (process == nullptr) continue;
-      wchar_t image[32768];
-      DWORD imageSize = static_cast<DWORD>(sizeof(image) / sizeof(image[0]));
-      const BOOL ok = QueryFullProcessImageNameW(process, 0, image, &imageSize);
-      CloseHandle(process);
-      if (!ok) continue;
-      const std::wstring imagePath(image, imageSize);
-      if (!PathStartsWithDir(imagePath, appDir)) continue;
-      found.push_back(imagePath + L" (PID " +
-                      std::to_wstring(entry.th32ProcessID) + L")");
+      if (entry.th32ProcessID == 0) continue;
+      ProcessEntry item;
+      item.pid = entry.th32ProcessID;
+      item.parentPid = entry.th32ParentProcessID;
+      item.name = entry.szExeFile;
+      processes.push_back(std::move(item));
     } while (Process32NextW(snapshot, &entry));
   }
   CloseHandle(snapshot);
+
+  // Цепочка предков helper'а: CI/Windows-smoke запускают `dcs-tray.exe
+  // --shutdown` из `runtime\node.exe`, лежащего в appDir, и ждут его выхода.
+  // Такой предок — не старая консольная версия, а родитель helper'а; иначе
+  // штатная остановка ложно возвращала бы 2. Исключаем только предков (и сам
+  // процесс); отдельные/чужие runtime\node.exe из appDir остаются в отчёте.
+  std::vector<DWORD> ancestorPids;
+  DWORD current = selfPid;
+  for (int depth = 0; depth < 128; ++depth) {
+    DWORD parent = 0;
+    bool known = false;
+    for (const ProcessEntry& item : processes) {
+      if (item.pid == current) {
+        parent = item.parentPid;
+        known = true;
+        break;
+      }
+    }
+    if (!known || parent == 0 || parent == current) break;
+    bool already = false;
+    for (DWORD pid : ancestorPids) {
+      if (pid == parent) {
+        already = true;
+        break;
+      }
+    }
+    if (already) break;
+    ancestorPids.push_back(parent);
+    current = parent;
+  }
+
+  for (const ProcessEntry& proc : processes) {
+    if (proc.pid == selfPid) continue;
+    bool isAncestor = false;
+    for (DWORD pid : ancestorPids) {
+      if (pid == proc.pid) {
+        isAncestor = true;
+        break;
+      }
+    }
+    if (isAncestor) continue;
+    const std::wstring& name = proc.name;
+    std::wstring lower = name;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    // Сам трей и установщик/деинсталлятор законно живут в appDir; их
+    // наличие не означает старую консольную версию.
+    if (lower == L"dcs-tray.exe" || lower == L"setup.exe" ||
+        lower == L"uninstall.exe") {
+      continue;
+    }
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                                 proc.pid);
+    if (process == nullptr) continue;
+    wchar_t image[32768];
+    DWORD imageSize = static_cast<DWORD>(sizeof(image) / sizeof(image[0]));
+    const BOOL ok = QueryFullProcessImageNameW(process, 0, image, &imageSize);
+    CloseHandle(process);
+    if (!ok) continue;
+    const std::wstring imagePath(image, imageSize);
+    if (!PathStartsWithDir(imagePath, appDir)) continue;
+    found.push_back(imagePath + L" (PID " + std::to_wstring(proc.pid) + L")");
+  }
   return found;
 }
 
