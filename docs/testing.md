@@ -21,7 +21,7 @@ gate. None of them touch your real `./data` directory.
 | Integration | Vitest + loopback SMTP / local HTTP | `tests/integration/*.test.ts` (mail transport and LAN cookies) | yes | ~15 s |
 | HTTP smoke | `scripts/smoke.mjs` | against a built server | yes | ~10 s |
 | Visual regression | Playwright, 6 projects | `tests/visual/*.spec.ts` and `src/games/<id>/tests/visual/*.visual.spec.ts`; baselines under `tests/visual/__screenshots__/` and the plugin folders | no | ~15–21 min full, ~3.5–6 min `@fast` |
-| Engine smoke | Playwright WebKit + Firefox, 2 projects | `tests/visual/basic-pages.spec.ts` via `playwright.engines.config.ts` | no | ~4 min per engine |
+| Engine smoke | Playwright WebKit (desktop + iPhone) + Firefox, 3 projects | `tests/visual/basic-pages.spec.ts` via `playwright.engines.config.ts` | no (CI job `engines`) | ~3–4 min |
 | Performance (`@perf`) | Playwright | `tests/perf/*.spec.ts` | no | — |
 | Load / race | autocannon / HTTP runner | `scripts/load.mjs`, `scripts/race.mjs` | no | — |
 | Benchmarks | Vitest bench | `tests/bench/*.bench.ts` | no | — |
@@ -81,8 +81,9 @@ npm run test:visual:update  # rewrite baselines
 npm run test:visual:report  # open the HTML report
 npm run test:visual:ai      # disabled by default; manual VLM review (see "AI review of screenshots")
 npm run test:webkit         # functional engine smoke: WebKit (desktop)
+npm run test:webkit:mobile  # functional engine smoke: WebKit (iPhone 16)
 npm run test:firefox        # functional engine smoke: Firefox (desktop)
-npm run test:engines        # both engines
+npm run test:engines        # all engine projects
 npm run test:dev            # dev-proxy hydration + health/version smoke
 npm run test:lan            # LAN e2e: login, cookies and tables over http://<lan-ip>:<port> (fresh build)
 npm run check:build-id -- <url>  # HTML/dpl/buildId contract of a running server
@@ -1232,7 +1233,8 @@ the current cases.
 
 ### Other suites (outside the gate)
 
-These run by hand against a built server and are not part of `npm run verify`:
+These are outside `npm run verify`; most run by hand against a built server. The
+engine smoke runs in the separate CI job `engines`:
 
 - `npm run test:perf` — Playwright with `playwright.perf.config.ts`: LCP 4 s,
   CLS 0.1, first input 500 ms, per-route JS budgets (`/login` 2,3 MB,
@@ -1258,23 +1260,30 @@ These run by hand against a built server and are not part of `npm run verify`:
 
 ### WebKit and Firefox (engine smoke)
 
-`npm run test:webkit` / `test:firefox` run the functional
-`tests/visual/basic-pages.spec.ts` (desktop, 1440×900) in Playwright WebKit —
-the engine behind Safari — or Firefox/Gecko. `npm run test:engines` runs both
-projects. They take no screenshots and do not enlarge the Chromium PNG matrix:
-[playwright.engines.config.ts](../playwright.engines.config.ts) imports the base
-config and adds separate `desktop-webkit` and `desktop-firefox` projects. The
-runs need `npx playwright install webkit firefox`.
+`npm run test:webkit` / `test:webkit:mobile` / `test:firefox` run the functional
+`tests/visual/basic-pages.spec.ts` in Playwright WebKit (desktop 1440×900 or
+iPhone 16 profile) or Firefox/Gecko (desktop). `npm run test:engines` runs all
+three projects: currently 99 tests (32 WebKit desktop, 32 Firefox desktop, 35
+WebKit mobile). They take no screenshots and do not enlarge the Chromium PNG
+matrix: [playwright.engines.config.ts](../playwright.engines.config.ts) imports
+the base config and adds `desktop-webkit`, `desktop-firefox` and
+`mobile-webkit`. The runs need `npx playwright install webkit firefox`.
 
-WebKit does not send `Secure` cookies over plain HTTP, so `test:webkit` and
-`test:engines` start the temporary server with `DCS_COOKIE_INSECURE=1`
-(`--insecure-cookies`). `test:firefox` keeps the production cookie flags, as do
-the default Chromium runs; do not use that flag for a production-cookie check.
+WebKit does not send `Secure` cookies over plain HTTP, so `test:webkit`,
+`test:webkit:mobile` and `test:engines` start the temporary server with
+`DCS_COOKIE_INSECURE=1` (`--insecure-cookies`). `test:firefox` keeps the
+production cookie flags, as do the default Chromium runs; do not use that flag
+for a production-cookie check.
+
+The `engines` job in [ci.yml](../.github/workflows/ci.yml) runs
+`npm run test:engines` on pull requests and `workflow_dispatch`, in parallel
+with the Chromium `visual` job. It installs WebKit and Firefox only.
 
 This is an engine-level smoke, not Safari or Firefox: Playwright builds are not
-stock desktop browsers and provide no macOS/iOS Safari UI, Apple system fonts,
-extensions or device features. It tests layout, JavaScript, storage, focus and
-the authenticated flow, but pixel-level Safari/iOS or stock-Firefox checks still
+stock desktop browsers, and `mobile-webkit` is an emulated iPhone viewport/UA,
+not iOS Safari. No macOS/iOS Safari UI, Apple system fonts, extensions or device
+features are covered. It tests layout, JavaScript, storage, focus and the
+authenticated flow, but pixel-level Safari/iOS or stock-Firefox checks still
 need the real browser.
 
 ### Limits

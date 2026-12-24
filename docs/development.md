@@ -133,7 +133,7 @@ preflight. Deployment details, reverse proxy and environment variables:
 | `npm run test:visual:prune` | List obsolete PNG baselines (`--write` to delete). |
 | `npm run test:visual:update` | Rewrite visual baselines. |
 | `npm run test:visual:report` | Open the Playwright HTML report. |
-| `npm run test:webkit` / `test:firefox` / `test:engines` | Functional engine smoke: WebKit (Safari), Firefox (Gecko), or both (`playwright.engines.config.ts`, desktop). |
+| `npm run test:webkit` / `test:webkit:mobile` / `test:firefox` / `test:engines` | Functional engine smoke: WebKit (desktop or iPhone), Firefox (desktop), or all three (`playwright.engines.config.ts`). |
 | `npm run test:perf` | Playwright `@perf`: web vitals, chunk budgets, `/character` input, the Excel worker and vendor/cache headers (opt-in, not in `verify`; budgets in `perf/budgets.json`). |
 | `npm run test:perf:pr` | Fast PR subset of `@perf` (`/login`, `/character`, `/share`; ≤5–7 min) used by `perf.yml` `perf-pr`. |
 | `npm run test:load` / `test:race` | autocannon load scenarios and HTTP race checks (opt-in; `--assert` for exit 1; load thresholds in `perf/budgets.json`). |
@@ -193,9 +193,10 @@ flat to diorama. The local promo keeps the diorama and both title cards.
 ### Remote gates
 
 `npm run verify`, `npm run test:visual` and the engine smoke (`npm run test:webkit`,
-`test:firefox` or `test:engines`, which reuse `scripts/visual.sh`) can run on
-another machine without touching the repository. The scripts resolve a command
-prefix — the *adapter* — from two places, in this order:
+`test:webkit:mobile`, `test:firefox` or `test:engines`, which reuse
+`scripts/visual.sh`) can run on another machine without touching the repository.
+The scripts resolve a command prefix — the *adapter* — from two places, in this
+order:
 
 1. the `DCS_REMOTE_CMD` environment variable: one-off runs and CI;
 2. the `.dcs-remote` file in the repository root: a local, untracked file with
@@ -234,8 +235,8 @@ run, and `DCS_REMOTE_CMD` wins over the file. Without either both scripts behave
 exactly as before, so CI and local runs are unaffected.
 
 The adapter covers `predeploy.sh` and `visual.sh` (including the engine smoke
-`test:webkit` / `test:firefox` / `test:engines`). The offline
-`npm run data:upgrade`, unit tests and
+`test:webkit` / `test:webkit:mobile` / `test:firefox` / `test:engines`). The
+offline `npm run data:upgrade`, unit tests and
 `data/` edits are not routed through it: the data script reads and writes the
 data directory on the machine where it runs, so run it there (with the server
 on that directory stopped). On a shared `/work` runner, run `npm run verify` and

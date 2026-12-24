@@ -103,6 +103,7 @@
     "test:visual:host": "bash scripts/visual.sh --project=desktop --project=mobile --project=tablet",
     "test:visual:games": "bash scripts/visual.sh --project=desktop-games --project=mobile-games --project=tablet-games",
     "test:webkit": "bash scripts/visual.sh --insecure-cookies --config playwright.engines.config.ts --project=desktop-webkit",
+    "test:webkit:mobile": "bash scripts/visual.sh --insecure-cookies --config playwright.engines.config.ts --project=mobile-webkit",
     "test:firefox": "bash scripts/visual.sh --config playwright.engines.config.ts --project=desktop-firefox",
     "test:engines": "bash scripts/visual.sh --insecure-cookies --config playwright.engines.config.ts",
     "plugins:conformance": "vitest run tests/unit/plugin-conformance.test.ts",

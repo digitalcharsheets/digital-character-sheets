@@ -93,10 +93,10 @@ ${C_BOLD}Проброс в Playwright:${C_RESET}
   --grep-invert PATTERN  наоборот: исключить подходящие
   --project=NAME         проект: desktop, mobile, tablet, desktop-games,
                          mobile-games или tablet-games; флаг можно повторять.
-                         desktop-webkit и desktop-firefox живут в
-                         playwright.engines.config.ts и запускаются через
-                         \`npm run test:webkit\`, \`test:firefox\` или
-                         \`test:engines\`.
+                         desktop-webkit, desktop-firefox и mobile-webkit
+                         живут в playwright.engines.config.ts и запускаются
+                         через \`npm run test:webkit\`, \`test:webkit:mobile\`,
+                         \`test:firefox\` или \`test:engines\`.
                          Пишите именно \`--project=NAME\`: Playwright считает
                          \`--project\` variadic и съест следующий путь к спеке.
   --last-failed          только тесты, упавшие в прошлый раз
@@ -123,6 +123,7 @@ ${C_BOLD}Примеры:${C_RESET}
   npm run test:visual -- --update-snapshots
   npm run test:visual -- --grep "mobile"
   npm run test:webkit
+  npm run test:webkit:mobile
   npm run test:firefox
   npm run test:engines
   bash scripts/visual.sh --base-url http://127.0.0.1:3001

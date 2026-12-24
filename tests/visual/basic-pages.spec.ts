@@ -22,7 +22,7 @@ import {
 } from './helpers';
 import { readGuestShare } from './state';
 
-const isMobile = () => test.info().project.name === 'mobile';
+const isMobile = () => test.info().project.use.isMobile === true;
 
 /**
  * Метрики подзаголовка шапки для UI-52: обрезка по ширине/высоте и число
@@ -1206,8 +1206,11 @@ test.describe('адаптивность', () => {
         widths!.main,
       );
 
-      // Короткая страница: футер прижат к низу экрана, под ним нет пустоты,
-      // и он не растягивается на свободное место (высота — по контенту).
+      // Футер — строка по контенту, а не половина экрана. На короткой
+      // странице он совпадает с низом main; если вьюпорт короче контента
+      // (например, iPhone), проверяем то же у нижнего края прокрутки.
+      // Требование «/new не скроллится» зависело от высоты устройства, а не
+      // от поведения футера.
       const geometry = await page.evaluate(() => {
         const main = document.querySelector('main');
         const footer = document.querySelector(
@@ -1224,12 +1227,33 @@ test.describe('адаптивность', () => {
         };
       });
       expect(geometry, 'футер измерен').not.toBeNull();
-      expect(geometry!.scrollable, '/new не скроллится').toBe(false);
-      expect(geometry!.gapBelow, 'под футером нет пустоты').toBeLessThanOrEqual(
-        1,
-      );
-      // Футер — строка по контенту, а не половина экрана.
       expect(geometry!.footerHeight).toBeLessThan(geometry!.mainHeight / 2);
+
+      if (geometry!.scrollable) {
+        await page.evaluate(() => {
+          const main = document.querySelector('main');
+          if (main) main.scrollTop = main.scrollHeight;
+        });
+        await page.waitForTimeout(100);
+        const gapAtBottom = await page.evaluate(() => {
+          const main = document.querySelector('main');
+          const footer = document.querySelector(
+            '[data-testid="site-footer"]',
+          ) as HTMLElement | null;
+          if (!main || !footer) return null;
+          return Math.round(
+            main.getBoundingClientRect().bottom -
+              footer.getBoundingClientRect().bottom,
+          );
+        });
+        expect(gapAtBottom, 'футер у нижнего края').not.toBeNull();
+        expect(gapAtBottom, 'под футером нет пустоты').toBeLessThanOrEqual(1);
+      } else {
+        expect(
+          geometry!.gapBelow,
+          'под футером нет пустоты',
+        ).toBeLessThanOrEqual(1);
+      }
 
       await openApp(page, sheetPath(getState().dhId));
       await expectFooter('лист персонажа');
@@ -1797,8 +1821,14 @@ test.describe('адаптивность', () => {
         // scrollWidth body намеренно больше вьюпорта (обёртка раскладывается
         // в 1/scale раз крупнее и масштабируется трансформом). Проверяем то,
         // что важно: «лишним» размером нельзя уехать ни вбок, ни вниз.
-        await page.mouse.move(200, 300);
-        await page.mouse.wheel(400, 0);
+        // mobile WebKit не поддерживает mouse.wheel; пробуем сдвинуть корень
+        // программно, чтобы проверить тот же CSS-запрет.
+        if (test.info().project.use.browserName === 'webkit' && isMobile()) {
+          await page.evaluate(() => window.scrollTo({ left: 400, top: 0 }));
+        } else {
+          await page.mouse.move(200, 300);
+          await page.mouse.wheel(400, 0);
+        }
         await page.waitForTimeout(300);
         const shifted = await page.evaluate(() => ({
           root: document.documentElement.scrollLeft,

@@ -81,5 +81,40 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
 
+  # Engine smoke: WebKit (desktop + iPhone) and Firefox против собранного сервера.
+  engines:
+    name: engines
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install WebKit and Firefox
+        run: npx playwright install --with-deps webkit firefox
+
+      - name: Engine smoke (WebKit + Firefox)
+        run: npm run test:engines
+
+      - name: Upload engine artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-results
+          path: |
+            test-results/visual/
+            playwright-report/
+          if-no-files-found: ignore
+
   # Ночной `@perf` и PR-перф-гейт живут в `perf.yml` (один источник расписания,
   # PERF3/D9): `ci.yml` не запускает перф-проверки и не дублирует ночной прогон.
