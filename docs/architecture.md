@@ -150,14 +150,14 @@ owners.
 | `/character/<id>` | One character sheet (id is the file name, `[A-Za-z0-9_-]{1,64}`) |
 | `/share/<token>` | Public read-only sheet from a bearer share link; no session, `noindex`/`no-store` |
 | `/character/<id>/history` | Owner-only change history for one sheet |
-| `/new`, `/new/manual` | Creation wizard (catalog pick / manual sheet) |
+| `/new`, `/new/manual` | Creation wizard (game → edition → plugin form); `/new/manual` is an alias that renders `/new` |
 | `/tables` | Table list (active by default, `?archived=1` is the read-only archive view) |
 | `/tables/new` | Game → edition → details; the edition is fixed on creation |
 | `/tables/[id]` | Table screen, role-aware (overview, roster, docs, journal, scenes, members, settings) |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
 | `/join/<code>` | Invite confirmation; membership is created only by `POST`, `GET` is a read-only preview |
 | `/archive` | Archive page: Characters → Tables → Trash (`?tab=`) |
-| `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in) |
+| `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in); an unavailable link shows the kiosk screen with a Home link |
 | `/settings` | Profile, sessions («sign out everywhere»), account deletion |
 | `/login` | Sign in, registration and the two-step recovery |
 | `/connect` | LAN/private connection page: RFC1918/link-local addresses, QR on the LAN URL, text link and steps. Available only with `DCS_LAN=1` or the private preset; public HTTPS returns 404. No auth, `noindex`/`no-store`; core-only dictionary, stays reachable during maintenance (`MAINTENANCE_OPEN_PATHS`). Optional `DCS_CONNECT_URL` overrides the computed addresses and is the LAN link origin; `PublicInstanceConfig.links.origin` carries the server origin for invite/display/share links. |
@@ -165,8 +165,8 @@ owners.
 | `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
 | `/demo` | Demo landing, always the guest view |
 | `/stats-editor` | Bulk stats editor |
-| `/docs`, `/docs/<slug>` | Engineering documentation rendered from `docs/*.md` (public) |
-| `/error/<code>` | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404 |
+| `/docs`, `/docs/<slug>` | Engineering documentation rendered from `docs/*.md` (public), with a **Back to Dashboard** link to `/` in the Fumadocs shell |
+| `/error/<code>` | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404. Error screens are never a Back target |
 
 Sheet URLs are built by `characterPath()` in
 [`src/lib/routes.ts`](../src/lib/routes.ts); share URLs use `sharePath()`, table
@@ -289,27 +289,99 @@ core no longer passes a title to the header.
 
 ### Back navigation
 
-The header arrow is derived, not declared. `useSmartBack`
-(`src/hooks/use-smart-back.ts`) reads a per-tab trail (`sessionStorage`,
-`dcs.nav.trail.v1`, at most 20 places) and shows the arrow only when its target
-is neither `/` nor the current place: the brand link is the "home" control, so
-a back target of `/` would be a duplicate, and the dashboard never shows the
-arrow. Pages do not pass `backHref`; `src/lib/navigation-trail.ts` decides.
+The browser history is the single source of truth. `src/lib/navigation-trail.ts`
+keeps a stack of **places** with a cursor, synchronized with the browser's own
+entries: `src/lib/navigation-history-sync.ts` wraps
+`history.pushState`/`replaceState` (installed after Next's history patch by
+`NavigationTrailRecorder`) and listens to `popstate`. Every history entry gets
+`dcsIdx` in `history.state`, next to Next's fields and never replacing them;
+`pushState` appends a place, `replaceState` updates the current one without
+adding a step, and `popstate` moves the cursor. The per-tab stack is mirrored in
+`sessionStorage` (`dcs.nav.places.v2`, at most 200 places) only to survive F5;
+`readNavigationState` validates it, and when the stored stack or the current
+entry's `dcsIdx` is missing or invalid, the stack starts from the current page.
+Because the arrow and the browser's Back button walk the same entries, **Back
+means "where I came from"** — the previous place in browser history, not a
+fixed parent — and the arrow after a "back" never points forward.
 
-The trail records `pathname` + `search`, so `?tab=` is a place of its own while
-hashes are not. Returning exactly to the previous entry pops the trail instead
-of appending, so the arrow after a "back" does not point forward. Auth,
-verification, error and maintenance routes are never recorded and never show
-the arrow.
+A place is `pathname` + `search` (the hash is not part of it). Route policy is
+centralized in `navigation-trail.ts`:
 
-On a cold entry (direct URL, new tab, reload with an empty trail) the target
-falls back to `parentRoute` (`src/lib/routes.ts`): `/new/manual` → `/new`,
-`/character/<id>/history` → `/character/<id>`. The table is explicit because a
-generic "strip the last segment" would point `/share/<token>` at a missing
-`/share` page. Admin tabs are peers, not children: a cold entry into any of
-them shows no arrow, because the tabs themselves are the section navigation.
-An explicit `back` prop (`?from=` on `/settings`) overrides the trail for deep
-links.
+- **Non-places** keep their history entry (so browser Back/Forward stays
+  aligned) but are never a Back target: `/login`, `/reset-password`,
+  `/verify-email`, `/maintenance`, `/error/*` and `/display/*`; an arbitrary 404
+  or a page that renders `ErrorScreen`/`UnavailableState` is marked as a
+  non-place by `useInvalidateCurrentPlace()` (`src/hooks/use-smart-back.ts`).
+  The arrow steps over such entries to the previous valid place; browser Back
+  can still land on one, where the screen offers its own exits.
+- **Places** are everything else, including `/join/<code>` and `/docs/**`. Tabs
+  and scene layers are part of the URL, so they are part of the place and come
+  back with it: table and archive `?tab=`, `?archived=1`, and the Scenes
+  parameters (`chapter`, `location`, `locationView`, `sceneView`). Table and
+  archive tab switches rewrite the current entry (`replaceState`), so Back
+  returns to the previous page; settings and admin tabs are ordinary links and
+  add a history step, so the arrow walks their tab history. Scenes layers push
+  entries, so browser Back walks those layers, and closing an overlay does not
+  leave a step (see [parties.md](parties.md)).
+- **One-shot parameters** (`?panel=notes`, `?scene=`, `?setup_phrase`) are
+  cleaned with `replaceState` and are never Back targets. Wizard steps are
+  addressable in the URL, but step transitions replace the entry and the wizard
+  screens hide the header arrow; `/new` removes the wizard from history on
+  creation, while `/tables/new` keeps its details URL for the created-table
+  screen, which is a place and shows the arrow again.
+
+`resolveBackTarget` (`src/lib/navigation-trail.ts`) decides the arrow target:
+`back={false}` hides it; on `/` and on non-places there is no arrow; otherwise
+the previous valid place wins, and a warm `override`/`?from=` is ignored so the
+arrow cannot be pointed away from history. Only on a cold entry (or after a
+reset) does
+it fall back to an explicit `back` string or `parentRoute`
+(`src/lib/routes.ts`). `?from=` is such a cold fallback on `/settings` (the
+in-app Settings link is plain `/settings` and relies on history) and on
+`/character/<id>`, where a cold `/new` creation adds `?from=/` so the new sheet
+still has a Back to the dashboard. The fallback table is `/new/manual` → `/new`,
+`/new/*` → `/new`, `/tables/new` → `/tables`, `/tables/<id>` → `/tables`,
+`/tables/<id>/character/...` → `/tables/<id>`, `/character/<id>/history` →
+`/character/<id>` and `/tables/<id>/run` → `/tables/<id>`. Top-level pages have
+no parent; admin tabs are peers, because the tabs themselves are the section
+navigation. The table is explicit because stripping the last segment would point
+`/share/<token>` at a missing `/share` page.
+
+`useSmartBack` only reads the target; the header link calls
+`useBackNavigation().navigateBackTo(href)` on a plain left click
+(`src/lib/navigation-click.ts`). If the target is among previous entries it runs
+`history.go(index - cursor)` — skipping non-places and restoring the original
+tab or layer — otherwise it does `router.replace(href)`, so a cold fallback
+never leaves a forward arrow behind. Modifier and middle clicks stay ordinary
+links (new tab/window).
+
+There is one primary Back per screen. The header arrow is it wherever the header
+is shown; content buttons exist only for a different target or where the header
+has no arrow: wizard steps (`CreateStepHeader`), `/join`, GM-RUN, and
+error/unavailable states. `/new` and `/tables/new` hide the header arrow on
+wizard steps; step transitions and step Back use `replace`, so steps add no
+history entries, while the first step's Back and the Cancel actions are
+back-like to `/` (the table wizard: `/tables`). Browser Back therefore leaves
+the wizard to where it was opened. Both wizards canonicalize unknown/hidden/
+disabled `game`/`edition` values to the nearest visible step (replace again,
+never a new entry). The created-table screen (`/tables/new`) shows the arrow
+again and leads to the origin or `/tables`. After character creation `/new`
+replaces to the new sheet, so wizard entries drop out of history; on a cold
+entry that URL carries `?from=/` as the explicit fallback, while a warm creation
+leaves a clean URL and history decides.
+`?panel=notes` opens the Notes panel once and is not a Back target.
+`/character/<id>/history` keeps only the header arrow (no content "Back to
+sheet" duplicate).
+
+`/join/<code>` and `/docs` are places with an explicit link back to the app
+(`Back to tables`; Fumadocs **Back to Dashboard**); `/display/<token>` is a
+non-place, and its unavailable screen links Home.
+
+Login (including the two-factor step), registration, logout/sign-out-everywhere,
+session expiry (`401`) and account deletion call `resetNavigationTrail()`, so
+history from another user or a deleted account is not inherited. After sign-in
+`?next=` restores the previous `pathname + search` (`currentPathname()`); stale
+`/new` and `/demo` targets fall back to the dashboard.
 
 `--content-max` (1760px) is unchanged: character sheets and public share pages
 use `AppFrame width="full"`, keep the game theme and the same slots, and are

@@ -73,11 +73,17 @@ response also carries `totalSessions`, `totalRevisions` and storage info
 - “Show more” pagination and an empty state;
 - “Clear history” with a confirmation dialog.
 
-The page is owner-only. Labels come from the edition plugin
-(`GameHistoryConfig.labels` / `collections`); unknown fields fall back to a
-humanised path. Keyed collection elements take their label from the plugin's
-`itemLabelFields`, so a field such as the DH2 experience-log note is shown
-instead of the element id. Values are localised by the plugin too (`valueLabels`,
+The page is owner-only. Back is the header arrow: it returns to the sheet the
+history was opened from (a cold entry falls back to `/character/<id>`), and the
+screen has no second content "Back to sheet" button. A guest is redirected to
+`/login?next=/character/<id>/history` and lands back on the history after
+signing in; a signed-in user who does not own the sheet sees the
+character-not-found state. Error and unavailable states are not Back targets
+(see [architecture.md](architecture.md#back-navigation)). Labels come from the
+edition plugin (`GameHistoryConfig.labels` / `collections`); unknown fields fall
+back to a humanised path. Keyed collection elements take their label from the
+plugin's `itemLabelFields`, so a field such as the DH2 experience-log note is
+shown instead of the element id. Values are localised by the plugin too (`valueLabels`,
 `formatValue` and `tokens`): gender codes, home worlds, aptitudes, divination
 ids and starting choices are shown as text; booleans and quest/item statuses
 use tokens with plugin keys; arrays are joined and `null` becomes a dash.

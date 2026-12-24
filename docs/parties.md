@@ -31,10 +31,10 @@ invites, documents) is described in [api.md](api.md) and
 | --- | --- |
 | `/` | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks |
 | `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states |
-| `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step, browser history follows the steps, and **Back** returns to the previous step's canonical URL |
-| `/tables/[id]` | Table screen, role-aware |
-| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
-| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST` |
+| `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
+| `/tables/[id]` | Table screen, role-aware; the header arrow returns to where the table was opened from |
+| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from |
+| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`) |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
 | `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session |
 
@@ -75,11 +75,16 @@ parameters (D72), and the scene viewer is addressable as `sceneView=sc_…`
 (D79). Browser **Back** and **Forward** walk the Scenes layers in order
 (chapter → location overview → location viewer → scene viewer); the scroll
 position of the library and the overview comes back after Back, a new
-transition starts at the top, and F5 restores the layer from the URL. The
-scene editor is not part of this history: «Готово»/Esc close it and return to
-the gallery, and `?tab=scenes&scene=sc_…` still opens the editor once and
-clears the parameter; `tab`, foreign URL parameters and the hash are kept, and
-an in-app close of an overlay does not leave duplicate history records.
+transition starts at the top, and F5 restores the layer from the URL. The global
+back stack treats each layer as a place: returning to the table from a sheet or
+another screen restores the Scenes tab and the layer (`tab=scenes` plus the
+`chapter`/`location`/`locationView`/`sceneView` parameters), and the header
+arrow matches browser Back. The scene editor is not part of this history:
+«Готово»/Esc close it and return to the gallery, and
+`?tab=scenes&scene=sc_…` still opens the editor once and clears the parameter
+(`?scene=` is transient and never becomes a Back target); `tab`, foreign URL
+parameters and the hash are kept, and an in-app close of an overlay does not
+leave duplicate history records.
 In the overview, clicking a tile selects a scene and **Show** makes it live on
 the existing table display; the selected-scene panel sits above two sidebar
 tabs and stays visible on both, the **Scenes in this location** tab carries the
@@ -275,8 +280,13 @@ for the currently opened one (no text badge). The header carries no
 `Live: name` / `Not live` scene badge and there is no separate «Show live»
 button in the GM-RUN Initiative panel. It links
 to the editor for the current scene and back to the table; on a phone it is
-read-only. Scenes can contain **transitions**
-(`ScenePortal`: target scene in the same location, cell point, optional label).
+read-only. The run screen has no app header: its own **Back to table** button
+flushes pending saves and returns to the previous table place — normally the
+table with the same tab and Scenes layer it was opened from — and replaces to
+the table overview on a cold entry or when there is no previous table place.
+Error and unavailable run states carry their own Back/Retry controls. Scenes can
+contain **transitions** (`ScenePortal`: target scene in the same location, cell
+point, optional label).
 The GM authors them in the editor's Scene tab (Transitions section) and in the
 location overview (markers/arrows on the map and a transitions list: source
 scene, target scene in the same location, label, `x`/`y`, saved through the
@@ -493,7 +503,10 @@ a link preview or a click does not add a member. The page first asks
 `GET /api/parties/join?code=` for a read-only preview — table name, edition, the
 join-time default access and `alreadyMember` — and shows it above the button;
 the preview does not consume `uses`. Unknown, expired and exhausted codes share
-one `404`; an existing member gets an idempotent `200`.
+one `404`; an existing member gets an idempotent `200`. The page has no header
+arrow: **Back to tables** returns to the previous place when it is the table
+list (browser-history step) and otherwise replaces the current entry with
+`/tables`, so a cold invite does not leave a dead Back.
 
 ## The table screen
 
@@ -502,12 +515,19 @@ Opening a link or reloading the page restores the tab, an unknown or
 role-forbidden value falls back to **Overview** (a player never gets the GM
 notes tab, not even through a direct link). Switching tabs rewrites the address
 with `replaceState`: it does not add browser-history steps, so **Back** returns
-to the previous page, not to the previous tab.
+to the previous page, not to the previous tab. Because the tab is part of the
+place, returning to the table from a read-only sheet, an own sheet or another
+page restores the tab that was open when the link was followed; browser Back and
+the header arrow do the same.
 
-The header has one back arrow on table screens; it always leads to `/tables`,
-including after opening a table from the dashboard or the archive. Wizard steps
-use their own URL-based Back; the browser history follows the steps. The content
-area has no second "Back to tables" button.
+The header has one back arrow on table screens; it leads to where the table was
+opened from: dashboard → table → Back returns to the dashboard, archive → table
+→ Back returns to the archive with its tab, and a cold entry (bookmark, new tab,
+direct URL) falls back to `/tables`. There is no fixed `/tables` override, so
+the arrow and browser Back agree. The content area has no second "Back to
+tables" button; when the table fails to load, the unavailable state replaces the
+screen and carries its own exit controls (see
+[architecture.md](architecture.md#back-navigation)).
 
 The tab set depends on the role:
 
@@ -649,7 +669,9 @@ puts the table back into the active list; the archive itself has no timer.
 The archive lives on the **Tables** tab of `/archive`, the second tab between
 the character archive and the trash. The `?tab=archive|trash|tables` parameter selects
 the tab and is kept in the URL, so a reload and a shared link open the same tab;
-without it the character archive opens. The tab carries its own count, an empty
+without it the character archive opens. Switching tabs replaces the current
+history entry, and returning to `/archive` from a table or another screen
+restores the tab from the address. The tab carries its own count, an empty
 state and a retry on a load error. A card shows the caller's role, the edition,
 the archive date and the member/character counts. The owner gets **Restore** and
 a separate **Move to trash** action with its own confirmation: the second one
@@ -670,7 +692,11 @@ archived tables where the caller is only a player stay in place.
 
 `/tables?archived=1` is a read-only deep-link view of the same list for users who
 bookmark it: cards, an empty state and a **Back to active tables** action, but no
-restore or delete — management lives only in `/archive`. The `/tables` header
+restore or delete — management lives only in `/archive`. **Back to active
+tables** is a back-like control: it steps back to the active list when that is
+the previous place, and otherwise replaces the current entry with `/tables`;
+the archived view syncs with the URL on browser Back/Forward, so the list and
+the address do not diverge. The `/tables` header
 shows the **Archive (N)** button only while at least one archived table exists,
 and the dashboard never lists archived tables.
 

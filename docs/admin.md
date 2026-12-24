@@ -7,9 +7,18 @@ description: "/admin, roles, first administrator, profile checks, block/delete r
 
 The admin panel lives at **`/admin`**. It is a normal Next.js page, but every
 admin API call is guarded on the server: `GET /api/admin/users` returns `401`
-without a session and `403` for a non-admin, so opening the URL as a regular user
-redirects to `/`. The role is read from `users/<uid>/user.json` — the
-client-side copy in localStorage only controls whether the menu item is visible.
+without a session and `403` for a non-admin. The page has the same role guard on
+the client: anyone who is not an administrator (a regular user or a guest) is
+redirected to `/error/403`, and the panel is not rendered. A `401` from an admin
+API call (the session expired while the panel was open) sends the page to
+`/login?next=…`; a `403` goes to `/error/403`. The role is read from
+`users/<uid>/user.json` — the client-side copy in localStorage only controls
+whether the menu item is visible.
+
+`/error/403` is an error screen: it is not a Back target and has no header
+arrow. It offers a back-like **Back to Dashboard**, and its **Back** button
+appears only when there is an earlier place in the app history and steps to that
+previous place; a cold 403 therefore does not leave a dead Back button.
 
 ## Tabs
 

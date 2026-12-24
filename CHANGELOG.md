@@ -28,6 +28,123 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Changed
+
+- **History-first Back navigation.** The header arrow is now derived from the
+  browser history instead of a per-tab list of visited pages, so it agrees with
+  browser Back for ordinary places (non-place entries such as errors are stepped
+  over). `src/lib/navigation-trail.ts` keeps a stack of places with a cursor;
+  `src/lib/navigation-history-sync.ts` pairs every entry
+  with `dcsIdx` in `history.state` (Next's fields preserved), wraps
+  `pushState`/`replaceState` and handles `popstate`, and
+  `NavigationTrailRecorder` installs the sync after Next's history patch. The
+  stack is mirrored in `sessionStorage` (`dcs.nav.places.v2`) only to survive
+  F5. Back means "where I came from": dashboard → table → Back returns to the
+  dashboard, archive → table → Back to the archive, and a cold entry falls back
+  to `parentRoute` (`/tables` for a table, the sheet for its history, and so
+  on); the table screen's fixed `/tables` override is removed. `?from=` (on
+  `/settings` and `/character/<id>`) and the `back` prop are cold fallbacks
+  only, ignored in a warm scenario; `/`, non-place screens and `back={false}`
+  show no arrow. A plain click on the arrow steps through history
+  (`history.go`) when the target is in the stack and replaces the current entry
+  otherwise, so the arrow after a "back" never points forward; modifier and
+  middle clicks stay ordinary links.
+- **Tabs and scene layers return with the place.** Table and archive tabs,
+  `?archived=1` and the Scenes layer parameters (`chapter`, `location`,
+  `locationView`, `sceneView`) stay in the URL, so returning from a read-only or
+  own sheet restores the tab or layer that was open. Table and archive tab
+  switches replace the current entry; settings and admin tabs add a history
+  step, and Scenes layers keep their own history. **Back to active tables** on
+  `/tables?archived=1` is back-like and the archived view stays in sync with
+  the URL on browser Back/Forward. GM-RUN's **Back to table** returns to the
+  previous table place (same tab/layer) and replaces to the table overview on a
+  cold entry.
+- **Creation edits history in place.** Both wizards replace the current entry on
+  step transitions and in-step Back, so they occupy one history entry and
+  browser Back leaves the wizard to where it was opened; the header arrow is
+  hidden on wizard steps (the step header owns Back), and the first step's Back
+  and the Cancel actions are back-like to `/` (the table wizard: `/tables`).
+  After creating a character, `/new` replaces to the new sheet: a warm creation
+  leaves a clean URL whose Back is the pre-wizard origin, while a cold creation
+  adds `?from=/` as the explicit fallback so Back still reaches the dashboard.
+  `?panel=notes` opens the Notes panel once and is cleaned by replace; neither
+  the wizard nor the notes query becomes a Back target. The created-table
+  screen keeps the details URL and shows the header
+  arrow to the origin (or `/tables` on a cold entry). `/new` now canonicalizes
+  unknown/hidden/disabled `game`/`edition` values like `/tables/new`.
+- **One primary Back and clear exits.** `/join/<code>` has no header arrow; its
+  **Back to tables** is back-like (a history step when coming from `/tables`,
+  otherwise a replace). `/join` and `/docs` are places: the Fumadocs shell
+  gained a **Back to Dashboard** link to `/`, and an unavailable
+  `/display/<token>` links Home. The duplicate content **Back to sheet** on
+  character history is gone; wizard steps, `/join`, GM-RUN and error/unavailable
+  screens own their content Back.
+- **Plugin creation contract documented.** The host passes `onCancel()` next to
+  `onCreated(characterId, completion?)`; the form renders Cancel only when
+  `onCancel` is provided, the host owns the Back arrow and navigation, and
+  plugins own no routes or pages. `openNotes: true` opens the Notes panel once
+  and `?panel=notes` is transient. `docs/plugin-sdk.md`, `docs/game-modules.md`
+  and `docs/decisions.md` (D21) describe this; no SDK API, manifest or plugin
+  version changes.
+
+### Fixed
+
+- **Errors, 404 and refused admin are not Back targets.** `ErrorScreen` and
+  `UnavailableState` mark the current history entry as a non-place
+  (`useInvalidateCurrentPlace()`), hide the header arrow and keep their actions
+  in the card. The error screen's **Back** appears only when an earlier app
+  place exists and steps to it, so a cold `/error/403` or 404 has no dead Back,
+  a 404 → About trip does not point the arrow back at the 404, and `/admin` for
+  a non-admin now redirects to `/error/403` (documented in `docs/admin.md`).
+- **Loops and stale targets removed.** Returning to a target already in history
+  steps to that entry, and cold `parentRoute`/`?from=` returns replace the
+  current entry: the table ↔ `/tables`, `/tables?archived=1` ↔ `/tables` and
+  `/join` ↔ `/tables` loops are gone, as is the self-link after a cold history →
+  sheet return. Account deletion now resets the navigation stack
+  (`resetNavigationTrail()`), like sign-in, logout and session expiry.
+- **Character history Back and guest guard.** `/character/<id>/history` has one
+  Back (the header arrow; the content "Back to sheet" button is removed). A
+  guest is redirected to `/login?next=…` and returns to the history after
+  signing in. Read-only sheet error exits now say **Back to table**
+  (`tables.backToTable`) instead of **Back to tables**.
+
+### Tests
+
+- `tests/unit/navigation-trail.test.ts` is rewritten around the place stack and
+  warm Back resolution; `tests/unit/navigation-places.test.ts` covers place
+  normalization, service screens, cold `parentRoute`/`?from=`, storage
+  validation and `parentRoute`; the new
+  `tests/unit/navigation-history-sync.test.ts` exercises the real `history`
+  wrappers (`dcsIdx`, push/replace/pop, tabs, invalidated error entries, reset
+  and reload) and `tests/unit/parties/gm-run-routes.test.ts` updates the GM-RUN
+  route contract. Updated visual scenarios: `smart-back.spec.ts` (warm/cold
+  Back, history, settings, join, creation, errors), `tables.spec.ts` (table
+  origin, tab and scene-layer restore, wizard history, created screen),
+  `archive.spec.ts` (archive → table → archive, back-like archived view),
+  `gm-run.spec.ts` (Back to previous table place, cold overview),
+  `history.spec.ts` (single Back), `session-return.spec.ts` (guest history
+  guard) and `docs.spec.ts` (**Back to Dashboard** link).
+- Mobile WebKit (the `mobile-webkit` project on the iPhone 16 profile) and a
+  dedicated CI engines job cover WebKit and Firefox without expanding the
+  Chromium PNG matrix; local entry points are `npm run test:engines` and
+  `npm run test:webkit:mobile`.
+
+### Notes
+
+- No API, storage, schema, export, plugin manifest or plugin version changes.
+  New i18n key: `tables.backToTable` (en/ru), so the dictionaries hold **2 205**
+  keys per locale; `history.backToSheet` remains in the dictionaries but is no
+  longer rendered.
+- `docs/architecture.md` ("Back navigation" rewritten), `parties.md`,
+  `ui-contract.md`, `admin.md`, `character-history.md`, `plugin-sdk.md`,
+  `game-modules.md`, `decisions.md` and `testing.md` were updated.
+- Visual baselines re-shot for the intentional changes: `docs-en.png` and
+  `docs-architecture-en.png` (desktop and mobile; the new app link and
+  rewritten architecture article), `history-timeline-en.png`,
+  `history-empty-en.png`, `history-mobile-en.png` (the removed duplicate Back
+  button) and `tables-new-game-en.png`, `tables-new-edition-en.png`,
+  `tables-new-details-en.png` (the header arrow is hidden on wizard steps).
+
 ## [0.58.0] - 2026-12-24
 
 **Stable release.** Consolidates the `0.57.1-rc.1`–`rc.12` line and the

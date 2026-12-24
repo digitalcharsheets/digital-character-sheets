@@ -389,6 +389,13 @@ per-game save handlers out of the page.
   that still carry the suffix.
 - Export JSON fields and Excel sections are part of the module; the core only
   writes the technical envelope/block.
+- Navigation belongs to the host. A module renders no header or Back button and
+  owns no routes or pages; the host header arrow follows the history-first Back
+  model ([architecture.md](architecture.md#back-navigation)). UI slots such as
+  `HeaderActions` carry content (inspiration, house rules, boosts), not
+  navigation. The creation form receives `onCreated` and `onCancel`, asks for
+  the notes panel with `openNotes: true`, and never navigates itself
+  (`next/navigation` is forbidden); see [plugin-sdk.md](plugin-sdk.md).
 - Every module declares `defaultStatus` and `createDemo`; hiding a module in the
   catalog affects creation and menus, not opening existing sheets.
 - Keep `LANDMARK` comments at the module boundary, registry, catalog and the

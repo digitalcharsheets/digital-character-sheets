@@ -426,12 +426,20 @@ palette, so it is readable in all three themes and is not a status colour.
 
 The two creation wizards — a character (`/new`) and a table (`/tables/new`) —
 share one pattern: a `CreateStepHeader` with the step title, its explanation and
-the **Back** button on the right, then the content card. The table wizard's
-steps are addressable (`?game=…`, `&edition=…`), so **Back**, browser history
-and reload all land on the same step; the table list header keeps **Create
-table** and **Join by code** when active tables exist, while the dashboard
-**My tables** card header keeps only **All tables**; join remains available in
-the empty states. The primary submit
+the **Back** button on the right, then the content card. Steps are addressable
+in both wizards (`?game=…`, `&edition=…`, canonicalized to the visible
+catalog), so reload and deep links open the same step. Step transitions and
+in-step **Back** use `replace`, not `push`; the first step's Back and the Cancel
+actions are back-like to `/` (the table wizard: `/tables`). The wizard occupies
+one history entry, browser **Back** leaves the wizard to where it was opened,
+and the header arrow is hidden on wizard steps, so there is exactly one Back
+(the step header). The created-table screen keeps the details URL and shows
+the header arrow to the origin, or to `/tables` on a cold entry; the character
+wizard replaces to the new sheet (on a cold entry with `?from=/` as the explicit
+fallback), so the wizard and `?panel=notes` never become Back targets. The table
+list header keeps **Create table** and **Join by code** when active tables
+exist, while the dashboard **My tables** card header keeps only **All tables**;
+join remains available in the empty states. The primary submit
 (`Create character` / `Create table`) sits bottom-right in `CardFooter`, with an
 optional **Cancel** to its left as an `outline` button; the wizard never puts a
 second back button next to the submit. This keeps the two flows learnable: a

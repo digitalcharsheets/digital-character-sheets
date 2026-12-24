@@ -709,17 +709,23 @@ walks the rail buttons (`data-section-id`), checks that every id resolves to a
 non-empty element and that it lands in the frame, so a new edition is covered
 without test edits.
 
-`create-form.tsx` — receives one optional prop,
-`onCreated(characterId, completion?)`. It reads `useCharacterContext()`
-(addCharacter), calls `createDefaults()` and calls `onCreated` after the server
-created the sheet. Navigation belongs to the host, so `next/navigation` is not
-imported by plugins at all.
+`create-form.tsx` — receives two optional props: `onCreated(characterId,
+completion?)` and `onCancel()`. It reads `useCharacterContext()` (addCharacter),
+calls `createDefaults()` and calls `onCreated` after the server created the
+sheet. The form renders its own **Cancel** (outline, next to the primary submit)
+only when the host passes `onCancel`, as the host wizard does. Navigation
+belongs to the host: `onCancel` leaves the wizard without creating a sheet,
+`onCreated` replaces to the new sheet, and the header Back arrow is owned by the
+host — plugins never import `next/navigation`, draw their own header or register
+routes/pages.
 
 `completion` is an optional `CreateFormCompletion` (any game may use it):
 `openNotes: true` asks the host to open the new sheet's Notes panel once. The
-host removes that request from the URL after opening, so a refresh does not
-reopen the panel. Core does not inspect game data to decide this — the plugin
-knows whether it wrote something worth showing.
+host removes `?panel=notes` from the URL after opening, so a refresh does not
+reopen the panel; that transient parameter is not a Back target — after creation
+Back returns to the origin of the wizard (or `/` on a cold entry), not to the
+wizard or to the notes query. Core does not inspect game data to decide this —
+the plugin knows whether it wrote something worth showing.
 
 The only shared piece of this flow is `@/games/shared/creation-review` (allowed
 by the import boundaries): a tab-scoped store of sheets being reviewed after
