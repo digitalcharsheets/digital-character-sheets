@@ -147,6 +147,7 @@ describe('launcher: флаги и справка', () => {
       headless: false,
       connect: false,
       openConnect: false,
+      desktopAgent: false,
       help: false,
     });
     expect(

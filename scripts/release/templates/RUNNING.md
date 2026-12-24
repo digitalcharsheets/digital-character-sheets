@@ -384,6 +384,11 @@ journalctl -u dcs-prod -f
   `--data-dir` — явные переопределения. В неинтерактивном stdin без
   `--headless` лаунчер работает как `--headless`. Полный список:
   `node launcher.mjs --help`;
+- служебный режим `--desktop-agent` (NDJSON по stdin/stdout, без меню и
+  браузера) запускает Windows-трей: он читает `desktop.json` из профиля
+  пользователя, поднимает только собственный сервер (живой `.instance.lock`
+  в data-dir — ошибка, а не присоединение к чужому экземпляру) и отвечает
+  событиями состояния; вручную этот режим не нужен;
 - выбирает порт по приоритету: `--port` → `PORT` → сохранённый
   `<data-dir>/launcher.json` → первый свободный 3000…3010. В `launcher.json`
   только `port`, `version`, `updatedAt` и `backup: { launches, lastReminderAt?,

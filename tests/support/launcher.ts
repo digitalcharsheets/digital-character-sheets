@@ -157,6 +157,7 @@ export interface Launcher {
     headless: boolean;
     connect: boolean;
     openConnect: boolean;
+    desktopAgent: boolean;
     help: boolean;
   };
   buildHelpText(): string;
@@ -303,6 +304,8 @@ const STRIP_ENV = [
   'FAKE_PASSWORD',
   'FAKE_IGNORE_IPC',
   'FAKE_IGNORE_SIGNALS',
+  'FAKE_EXIT_AFTER_MS',
+  'FAKE_HEALTH_FAIL_AFTER_MS',
   'UPGRADE_MARKER',
   'UPGRADE_EXIT',
 ];
@@ -330,6 +333,10 @@ export function fakeStartSource(): string {
     "const path = require('node:path');",
     "const dataDir = process.env.DCS_DATA_DIR || path.join(process.cwd(), 'data');",
     'fs.mkdirSync(dataDir, { recursive: true });',
+    "const lockFile = path.join(dataDir, '.instance.lock');",
+    "fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }) + '\\n');",
+    'function releaseLock() { try { const raw = JSON.parse(fs.readFileSync(lockFile, "utf8")); if (raw && raw.pid === process.pid) fs.unlinkSync(lockFile); } catch {} }',
+    "process.on('exit', releaseLock);",
     "if (process.env.FAKE_MARKER) fs.appendFileSync(process.env.FAKE_MARKER, process.pid + '\\n');",
     'if (process.env.FAKE_ENV_OUT) fs.writeFileSync(process.env.FAKE_ENV_OUT, JSON.stringify({',
     '  NODE_ENV: process.env.NODE_ENV, HOSTNAME: process.env.HOSTNAME,',
@@ -345,9 +352,20 @@ export function fakeStartSource(): string {
     "  fs.writeFileSync(creds, ['Digital Character Sheets — initial administrator', '', 'Admin panel: /admin', 'Login:       admin', 'Password:    ' + process.env.FAKE_PASSWORD, 'Created:     2026-12-15T00:00:00.000Z', ''].join('\\n'), { mode: 0o600 });",
     '}',
     "const degraded = process.env.FAKE_HEALTH === 'degraded';",
+    'let firstHealthyAt = 0;',
+    'const failAfter = Number(process.env.FAKE_HEALTH_FAIL_AFTER_MS || 0);',
     "console.log(JSON.stringify({ event: 'fake.start', port: process.env.PORT }));",
     'const server = http.createServer((req, res) => {',
     "  if (req.url === '/api/health') {",
+    '    const now = Date.now();',
+    '    if (failAfter > 0) {',
+    '      if (firstHealthyAt === 0) firstHealthyAt = now;',
+    '      if (now - firstHealthyAt >= failAfter) {',
+    "        res.writeHead(500, { 'content-type': 'application/json' });",
+    "        res.end(JSON.stringify({ status: 'error', checks: { dataDir: 'ok' } }));",
+    '        return;',
+    '      }',
+    '    }',
     "    const body = degraded ? { status: 'degraded', checks: { dataDir: 'error' } } : { status: 'ok', version: '0.49.0', checks: { dataDir: 'ok' } };",
     "    res.writeHead(degraded ? 503 : 200, { 'content-type': 'application/json' });",
     '    res.end(JSON.stringify(body));',
@@ -360,6 +378,7 @@ export function fakeStartSource(): string {
     'function stop(signal) {',
     '  if (stopping) return;',
     '  stopping = true;',
+    '  releaseLock();',
     "  if (process.env.FAKE_STOP_OUT) fs.appendFileSync(process.env.FAKE_STOP_OUT, signal + '\\n');",
     "  console.log(JSON.stringify({ event: 'shutdown.start', signal }));",
     "  console.log(JSON.stringify({ event: 'fake.stop', signal }));",
@@ -370,6 +389,8 @@ export function fakeStartSource(): string {
     '  if (typeof server.closeAllConnections === "function") server.closeAllConnections();',
     '  setTimeout(() => process.exit(0), 1000).unref();',
     '}',
+    'const exitAfter = Number(process.env.FAKE_EXIT_AFTER_MS || 0);',
+    'if (exitAfter > 0) setTimeout(() => process.exit(Number(process.env.FAKE_EXIT_CODE || 3)), exitAfter);',
     "if (process.env.FAKE_IGNORE_IPC !== '1') {",
     "  process.on('message', (message) => {",
     "    if (message && message.type === 'shutdown') stop('ipc');",
@@ -391,6 +412,18 @@ export function makeFakeApp(prefix = 'dcs launcher app-'): {
 } {
   const appDir = tempDir(prefix);
   fs.copyFileSync(LAUNCHER, path.join(appDir, 'launcher.mjs'));
+  // Desktop-агент грузится динамически и импортирует соседние модули: в
+  // архивном (и фейковом) раскладе они лежат рядом с launcher.mjs.
+  for (const name of [
+    'desktop-protocol.mjs',
+    'desktop-settings.mjs',
+    'desktop-agent.mjs',
+  ]) {
+    const source = path.join(ROOT, 'scripts', name);
+    if (fs.existsSync(source)) {
+      fs.copyFileSync(source, path.join(appDir, name));
+    }
+  }
   fs.writeFileSync(path.join(appDir, 'start.js'), fakeStartSource());
   fs.writeFileSync(path.join(appDir, 'package.json'), '{"version":"9.9.9"}');
   fs.writeFileSync(path.join(appDir, 'dcs.config.private.example.json'), '{}');

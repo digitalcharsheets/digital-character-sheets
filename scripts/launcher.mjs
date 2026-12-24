@@ -111,9 +111,14 @@ export const BACKUP_REMINDER_MAX_AGE_DAYS = 14;
 
 /** Ошибка лаунчера с сообщением для оператора (без стектрейса). */
 export class LauncherError extends Error {
-  constructor(message) {
+  /**
+   * @param {string} message
+   * @param {string | null} [code] машинный код для агента/UI (например, port_busy)
+   */
+  constructor(message, code = null) {
     super(message);
     this.name = 'LauncherError';
+    this.code = code;
   }
 }
 
@@ -452,6 +457,7 @@ export async function selectPort({
     throw new LauncherError(
       `порт ${explicitPort} занят другим процессом; освободите его или укажите ` +
         'другой --port (проверить занятые порты: ss -ltnp / lsof / netstat)',
+      'port_busy',
     );
   }
   for (const port of candidates) {
@@ -460,7 +466,56 @@ export async function selectPort({
   throw new LauncherError(
     `не удалось найти свободный порт в диапазоне ${FIRST_SCAN_PORT}–${LAST_SCAN_PORT}; ` +
       'освободите порт или укажите --port PORT',
+    'port_unavailable',
   );
+}
+
+// ── .instance.lock: кто держит data-dir ─────────────────────────────────────
+
+/** Жив ли процесс с PID (EPERM означает «есть, но чужой»). */
+export function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) === 'EPERM';
+  }
+}
+
+/**
+ * Прочитать `<data-dir>/.instance.lock` (формат сервера: `{pid, startedAt}`).
+ * Нужен tray-режиму, чтобы не присоединяться к чужому серверу: живой PID —
+ * `data_dir_busy`, а не повод подменить data-dir. Файл может отсутствовать
+ * или быть битым; тогда holder=null.
+ */
+export function readInstanceLock(dataDir) {
+  const file = path.join(dataDir, '.instance.lock');
+  let raw;
+  try {
+    raw = readFileSync(file, 'utf8');
+  } catch {
+    return { file, exists: false, holder: null, alive: false };
+  }
+  let holder = null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Number.isInteger(parsed?.pid) && parsed.pid > 0) {
+      holder = {
+        pid: parsed.pid,
+        startedAt:
+          typeof parsed.startedAt === 'string' ? parsed.startedAt : 'unknown',
+      };
+    }
+  } catch {
+    /* битый лок: сервер сам снимет брошенный файл */
+  }
+  return {
+    file,
+    exists: true,
+    holder,
+    alive: holder ? isPidAlive(holder.pid) : false,
+  };
 }
 
 // ── LAN-адреса, URL и браузер ───────────────────────────────────────────────
@@ -999,7 +1054,7 @@ export function collectWarnings({
 
 /**
  * @param {string[]} [argv]
- * @returns {{ port: number | null, portable: boolean, dataDir: string | null, noOpen: boolean, headless: boolean, connect: boolean, openConnect: boolean, help: boolean }}
+ * @returns {{ port: number | null, portable: boolean, dataDir: string | null, noOpen: boolean, headless: boolean, connect: boolean, openConnect: boolean, desktopAgent: boolean, help: boolean }}
  */
 export function parseArgs(argv = []) {
   const args = {
@@ -1010,6 +1065,7 @@ export function parseArgs(argv = []) {
     headless: false,
     connect: false,
     openConnect: false,
+    desktopAgent: false,
     help: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -1032,6 +1088,10 @@ export function parseArgs(argv = []) {
     }
     if (raw === '--headless') {
       args.headless = true;
+      continue;
+    }
+    if (raw === '--desktop-agent') {
+      args.desktopAgent = true;
       continue;
     }
     if (raw === '--connect') {
@@ -1107,6 +1167,8 @@ export function buildHelpText() {
   --headless         foreground без меню и браузера; SIGINT/SIGTERM
                      запускают штатную остановку сервера (IPC), лаунчер ждёт
                      его выхода и освобождения порта
+  --desktop-agent    служебный режим скрытого агента для Windows-трея: NDJSON
+                     по stdin/stdout, без меню и браузера; вручную не нужен
   --connect          показать адреса и ссылку на /connect и выйти; сервер не
                      запускает и браузер не открывает; чтобы открыть /connect,
                      используйте --open-connect
@@ -2345,8 +2407,24 @@ function teeChildOutput(child, fd) {
  *   `started`  — запущен и ответил 200 (child/tracker/port; счётчик запусков
  *                уже увеличен, `backupReminder` — показывать ли напоминание);
  *   `error`    — не удалось выбрать порт/запустить/дождаться health.
+ *
+ * `strict` — режим desktop-агента: не присоединяться к чужому серверу по
+ * health; живой `.instance.lock` в data-dir — ошибка `data_dir_busy`.
+ * `keepDegraded` — при health 503 не гасить сервер, а вернуть `degraded` с
+ * живым child/tracker (трей показывает причину и может открыть страницу).
+ * `upgradeStdio` — `pipe` уводит вывод data-upgrade в stderr, чтобы stdout
+ * агента оставался чистым NDJSON.
  */
-async function launchServer(ctx, { mirror = false, controller = null } = {}) {
+export async function launchServer(
+  ctx,
+  {
+    mirror = false,
+    controller = null,
+    strict = false,
+    keepDegraded = false,
+    upgradeStdio = 'inherit',
+  } = {},
+) {
   if (controller?.signal) {
     return { outcome: 'aborted', signal: controller.signal };
   }
@@ -2360,23 +2438,51 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     configChoice: ctx.configChoice,
   });
 
-  const existing = await findRunningInstance(plan.probeCandidates, (port) =>
-    probeHealth(port),
-  );
-  if (existing) {
-    return {
-      outcome: existing.health.kind === 'degraded' ? 'degraded' : 'existing',
-      existing: true,
-      port: existing.port,
-      health: existing.health,
-      warnings: envWarnings,
-    };
+  if (strict) {
+    // Чужой живой сервер на этом data-dir — ошибка, а не повод подключиться
+    // к нему по health: трей должен владеть только своим деревом процессов.
+    const lock = readInstanceLock(ctx.dataDir);
+    if (lock.alive && lock.holder) {
+      return {
+        outcome: 'error',
+        code: 'data_dir_busy',
+        message:
+          `каталог данных уже занят живым процессом (PID ${lock.holder.pid}` +
+          `${lock.holder.startedAt !== 'unknown' ? `, с ${lock.holder.startedAt}` : ''}): ${ctx.dataDir}`,
+        exitCode: 1,
+      };
+    }
+  } else {
+    const existing = await findRunningInstance(plan.probeCandidates, (port) =>
+      probeHealth(port),
+    );
+    if (existing) {
+      return {
+        outcome: existing.health.kind === 'degraded' ? 'degraded' : 'existing',
+        existing: true,
+        port: existing.port,
+        health: existing.health,
+        warnings: envWarnings,
+      };
+    }
   }
 
   if (controller?.signal) {
     return { outcome: 'aborted', signal: controller.signal };
   }
-  ensureDataDir(ctx);
+  try {
+    ensureDataDir(ctx);
+  } catch (error) {
+    if (error instanceof LauncherError) {
+      return {
+        outcome: 'error',
+        code: error.code ?? 'data_dir_unwritable',
+        message: error.message,
+        exitCode: 1,
+      };
+    }
+    throw error;
+  }
 
   let port;
   try {
@@ -2387,7 +2493,12 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     });
   } catch (error) {
     if (error instanceof LauncherError) {
-      return { outcome: 'error', message: error.message, exitCode: 1 };
+      return {
+        outcome: 'error',
+        code: error.code ?? 'port_unavailable',
+        message: error.message,
+        exitCode: 1,
+      };
     }
     throw error;
   }
@@ -2404,7 +2515,12 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     });
   } catch (error) {
     if (error instanceof LauncherError) {
-      return { outcome: 'error', message: error.message, exitCode: 1 };
+      return {
+        outcome: 'error',
+        code: error.code ?? 'config_error',
+        message: error.message,
+        exitCode: 1,
+      };
     }
     throw error;
   }
@@ -2415,15 +2531,24 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   // второй раз; systemd/прямой запуск start.js делает это сам.
   const upgradeScript = findUpgradeScript(ctx.appDir, ctx.layout.kind);
   if (upgradeScript && !autoUpgradeDisabled(envInfo.env)) {
+    const pipedUpgrade = upgradeStdio === 'pipe';
     const upgrade = spawnSync(process.execPath, [upgradeScript, '--auto'], {
       cwd: ctx.appDir,
       env: envInfo.env,
-      stdio: 'inherit',
+      stdio: pipedUpgrade ? ['ignore', 'pipe', 'pipe'] : 'inherit',
       windowsHide: true,
+      maxBuffer: 8 * 1024 * 1024,
     });
+    if (pipedUpgrade) {
+      const upgradeOutput = `${upgrade.stdout ?? ''}${upgrade.stderr ?? ''}`;
+      // stdout агента — только NDJSON; вывод конвертера идёт в stderr
+      // (трей уводит его в desktop-agent.log) и не ломает протокол.
+      if (upgradeOutput.trim() !== '') process.stderr.write(upgradeOutput);
+    }
     if (upgrade.error) {
       return {
         outcome: 'error',
+        code: 'data_upgrade_failed',
         message: `не удалось запустить data-upgrade --auto (${errorCode(upgrade.error)}); сервер не запущен.`,
         exitCode: 1,
       };
@@ -2431,6 +2556,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     if (upgrade.signal) {
       return {
         outcome: 'error',
+        code: 'data_upgrade_failed',
         message: `data-upgrade --auto прерван сигналом ${upgrade.signal}; сервер не запущен.`,
         exitCode: 1,
       };
@@ -2438,6 +2564,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     if (upgrade.status !== 0) {
       return {
         outcome: 'error',
+        code: 'data_upgrade_failed',
         message:
           `data-upgrade --auto завершился с кодом ${upgrade.status}; сервер не запущен. ` +
           'Исправьте данные или выполните ops/data-upgrade.mjs --dry-run (см. RUNNING.md).',
@@ -2454,6 +2581,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   } catch (error) {
     return {
       outcome: 'error',
+      code: 'state_write_failed',
       message: error instanceof Error ? error.message : String(error),
       exitCode: 1,
     };
@@ -2469,6 +2597,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   } catch (error) {
     return {
       outcome: 'error',
+      code: 'log_unwritable',
       message: error instanceof Error ? error.message : String(error),
       exitCode: 1,
     };
@@ -2512,6 +2641,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
     }
     return {
       outcome: 'error',
+      code: 'start_failed',
       message: `не удалось запустить сервер (${entryPath}): ${errorCode(error)}`,
       exitCode: 1,
     };
@@ -2557,6 +2687,20 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   }
 
   if (degraded) {
+    if (keepDegraded) {
+      // Сервер жив, но data-dir/диск недоступны: агент оставляет процесс и
+      // показывает degraded с причиной, а не гасит его молча.
+      return {
+        outcome: 'degraded',
+        existing: false,
+        port,
+        child,
+        tracker,
+        health: degraded,
+        warnings: envInfo.warnings,
+        logFile: ctx.logFile,
+      };
+    }
     await stopChild(child, tracker, { logFile: ctx.logFile });
     controller?.detach();
     return {
@@ -2571,8 +2715,23 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   if (tracker.exited) {
     const info = tracker.exitInfo;
     controller?.detach();
+    const lock = readInstanceLock(ctx.dataDir);
+    const lockBusy = lock.alive && lock.holder && lock.holder.pid !== child.pid;
+    const logText = readLogTail(ctx.logFile, 30);
+    const lockInLog = /Data directory is already in use/i.test(logText);
+    if (lockBusy || lockInLog) {
+      return {
+        outcome: 'error',
+        code: 'data_dir_busy',
+        message: lock.alive
+          ? `каталог данных уже занят живым процессом (PID ${lock.holder.pid}): ${ctx.dataDir}`
+          : `каталог данных уже занят другим процессом: ${ctx.dataDir}`,
+        exitCode: 1,
+      };
+    }
     return {
       outcome: 'error',
+      code: 'start_failed',
       message:
         `сервер завершился до готовности (${formatExit(info)}); ` +
         `лог: ${ctx.logFile}`,
@@ -2584,6 +2743,7 @@ async function launchServer(ctx, { mirror = false, controller = null } = {}) {
   controller?.detach();
   return {
     outcome: 'error',
+    code: 'health_timeout',
     message:
       `сервер не ответил 200 от http://127.0.0.1:${port}/api/health за ` +
       `${Math.round(READY_TIMEOUT_MS / 1000)} с; лог: ${ctx.logFile}`,
@@ -3407,6 +3567,12 @@ export async function main(argv = process.argv.slice(2)) {
         'Установите Node.js 22.12+ (LTS 24) или используйте L1-комплект с runtime/.',
     );
     return 1;
+  }
+  if (args.desktopAgent) {
+    // Агент живёт в отдельном модуле (его копируют в корень архива рядом с
+    // launcher.mjs); динамический импорт не тянет его в обычные запуски.
+    const { runDesktopAgent } = await import('./desktop-agent.mjs');
+    return await runDesktopAgent();
   }
   let ctx;
   try {

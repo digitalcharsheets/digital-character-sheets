@@ -94,6 +94,20 @@ export const ARCHIVE_LAUNCHER_SOURCES = Object.freeze([
     source: 'scripts/launcher.mjs',
     target: 'launcher.mjs',
   }),
+  // Desktop-агент и его модули лежат рядом с launcher.mjs: launcher грузит
+  // агента динамически, а агент импортирует их по тем же относительным путям.
+  Object.freeze({
+    source: 'scripts/desktop-protocol.mjs',
+    target: 'desktop-protocol.mjs',
+  }),
+  Object.freeze({
+    source: 'scripts/desktop-settings.mjs',
+    target: 'desktop-settings.mjs',
+  }),
+  Object.freeze({
+    source: 'scripts/desktop-agent.mjs',
+    target: 'desktop-agent.mjs',
+  }),
   Object.freeze({
     source: 'scripts/launcher/start.cmd',
     target: 'start.cmd',
