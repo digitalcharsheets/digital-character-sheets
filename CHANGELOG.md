@@ -35,6 +35,12 @@ the scene fixes it announced were not actually applied; they are corrected in
   theme menu has a **System** item to return to it after choosing light, dark or
   warm. The explicit choice is still stored per device in localStorage, and the
   TV screen highlights the theme the system preference resolved to.
+- **Table descriptions replace a lone edition label.** The sheet's table popover
+  shows the table description (two-line clamp) when present and no longer
+  repeats the edition; the created-table confirmation shows the description,
+  falling back to `Game · Edition`; the invite preview shows the description
+  and `Game · Edition`. The owner-only sheet-to-tables API now includes
+  `description`; the HTTP API contract is **1.18.0**.
 
 ## [0.60.0] - 2026-12-25
 

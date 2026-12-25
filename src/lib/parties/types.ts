@@ -73,6 +73,7 @@ export interface PartySettings {
 export interface CharacterPartyLink {
   id: string;
   name: string;
+  description: string;
   systemId: string;
   role: PartyRole;
   archivedAt: string | null;

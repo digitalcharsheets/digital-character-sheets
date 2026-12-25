@@ -34,7 +34,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
 | `/tables/[id]` | Table screen, role-aware; the header arrow returns to where the table was opened from |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from |
-| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`) |
+| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`) |
 | `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
 | `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session |
 
@@ -518,13 +518,14 @@ does not increase the common code's `uses`.
 `/join/[code]` is a confirmation screen: `GET` renders it and never mutates.
 Membership is created by `POST /api/parties/join` with the code in the body, so
 a link preview or a click does not add a member. The page first asks
-`GET /api/parties/join?code=` for a read-only preview — table name, edition, the
-join-time default access and `alreadyMember` — and shows it above the button;
-the preview does not consume `uses`. Unknown, expired and exhausted codes share
-one `404`; an existing member gets an idempotent `200`. The page has no header
-arrow: **Back to tables** returns to the previous place when it is the table
-list (browser-history step) and otherwise replaces the current entry with
-`/tables`, so a cold invite does not leave a dead Back.
+`GET /api/parties/join?code=` for a read-only preview — table name, description,
+game and edition, the join-time default access and `alreadyMember` — and shows
+it above the button; the game is displayed next to the edition, never the
+edition alone. The preview does not consume `uses`. Unknown, expired and
+exhausted codes share one `404`; an existing member gets an idempotent `200`.
+The page has no header arrow: **Back to tables** returns to the previous place
+when it is the table list (browser-history step) and otherwise replaces the
+current entry with `/tables`, so a cold invite does not leave a dead Back.
 
 ## The table screen
 
@@ -751,12 +752,14 @@ table is restored; restoring brings the same link back (D39/D44).
 One sheet can be attached to up to ten tables of the same edition. The sheet
 data is shared: HP, inventory and notes change everywhere at once. The
 "Tables (N)" popover in the sheet header warns about this and links to the
-tables; attaching a sheet is done from the table, never from the sheet. The
-character-to-tables list is owner-only: a GM reading the sheet through a grant
-does not receive it. The server still keeps one PC grant per member marked
-**active** internally (the first attached sheet at first save, the previous one
-when it survives), but this marker is not shown in the roster, the access dialog
-or the popover.
+tables; attaching a sheet is done from the table, never from the sheet. A linked
+table shows its description (clamped to two lines) when the owner set one; the
+edition is not repeated there because every grant on the sheet belongs to the
+sheet's own edition. The character-to-tables list is owner-only: a GM reading
+the sheet through a grant does not receive it. The server still keeps one PC
+grant per member marked **active** internally (the first attached sheet at first
+save, the previous one when it survives), but this marker is not shown in the
+roster, the access dialog or the popover.
 
 ## partySummary
 

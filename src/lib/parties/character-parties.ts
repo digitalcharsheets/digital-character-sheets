@@ -11,8 +11,8 @@ import type { CharacterPartiesView, CharacterPartyLink } from './types';
  * стола этот список не получает, иначе он увидел бы, где ещё играет
  * персонаж.
  *
- * В ответе только публичные поля: название, редакция, роль, архивность,
- * активность. uid владельца и состав стола сюда не входят.
+ * В ответе только публичные поля: название, описание, редакция, роль,
+ * архивность, активность. uid владельца и состав стола сюда не входят.
  */
 export async function listPartiesForCharacter(
   ownerUid: string,
@@ -37,6 +37,7 @@ export async function listPartiesForCharacter(
     links.push({
       id: party.id,
       name: party.name,
+      description: party.description,
       systemId: party.systemId,
       role: member.role,
       archivedAt: party.archivedAt ?? null,

@@ -24,8 +24,8 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI 1.16.0: сцена schema v11 (v10-поля плюс `width` 0.1–2 у всех
- * фигур), portable 5.9 в transfer-описаниях. Здесь — форма схем
+ * OpenAPI: сцена schema v11 (v10-поля плюс `width` 0.1–2 у всех фигур),
+ * portable 5.9 в transfer-описаниях. Здесь — форма схем
  * (`SceneToken.groupId`, `SceneTexture` в SceneView/сводках/display/create/
  * patch, `SceneMatrix`, `matrix` во всех вариантах `ScenePrimitive`), версии
  * и PATCH; Ajv-сцена с матрицами и запреты — в
@@ -33,10 +33,10 @@ import {
  * `openapi-scene-tokens-shapes.test.ts`.
  */
 
-describe('OpenAPI 1.17.0: сцена v11, width и группы токенов', () => {
-  it('версия API 1.17.0, SceneView.v = 11 и PATCH v = 11', () => {
-    expect(API_VERSION).toBe('1.17.0');
-    expect(openApiDocument.info.version).toBe('1.17.0');
+describe('OpenAPI: сцена v11, width и группы токенов', () => {
+  it('версия API, SceneView.v = 11 и PATCH v = 11', () => {
+    expect(API_VERSION).toBe('1.18.0');
+    expect(openApiDocument.info.version).toBe('1.18.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
       enum: [11],

@@ -704,6 +704,7 @@ export const charactersSchemas = {
     required: [
       'id',
       'name',
+      'description',
       'systemId',
       'role',
       'archivedAt',
@@ -712,11 +713,9 @@ export const charactersSchemas = {
       'kind',
     ],
     properties: {
-      id: {
-        type: 'string',
-        description: 'Party id (`p_` and Crockford base32).',
-      },
+      id: { type: 'string', description: 'Party id (p_ + Crockford base32).' },
       name: { type: 'string' },
+      description: { type: 'string' },
       systemId: { type: 'string', enum: SYSTEM_IDS },
       role: { type: 'string', enum: ['gm', 'player'] },
       archivedAt: {

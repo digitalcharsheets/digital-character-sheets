@@ -193,6 +193,20 @@ export default function NewTablePage() {
   ];
 
   if (created) {
+    const createdGame = games.find((catalogGame) =>
+      catalogGame.editions.some((item) => item.id === created.party.systemId),
+    );
+    const createdEdition = createdGame?.editions.find(
+      (item) => item.id === created.party.systemId,
+    );
+    const createdDescription = created.party.description.trim();
+    const createdSubtitle =
+      createdDescription ||
+      [createdGame?.nameKey, createdEdition?.nameKey]
+        .filter((key): key is string => Boolean(key))
+        .map((key) => tUnsafe(key))
+        .join(' · ');
+
     return (
       <AppFrame width="wide" header={{}}>
         <PageHeader
@@ -203,14 +217,9 @@ export default function NewTablePage() {
           <Card data-testid="table-created">
             <CardHeader>
               <CardTitle>{created.party.name}</CardTitle>
-              <CardDescription>
-                {tUnsafe(
-                  games
-                    .flatMap((catalogGame) => catalogGame.editions)
-                    .find((item) => item.id === created.party.systemId)
-                    ?.nameKey ?? 'tables.newTitle',
-                )}
-              </CardDescription>
+              {createdSubtitle && (
+                <CardDescription>{createdSubtitle}</CardDescription>
+              )}
             </CardHeader>
             <CardContent className="space-y-5">
               <InvitePanel

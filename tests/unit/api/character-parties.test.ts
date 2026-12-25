@@ -53,9 +53,11 @@ async function makeParty(
   name: string,
   playerUid: string,
   playerName: string,
+  description = '',
 ): Promise<PartyRecordV1> {
   const party = await createParty({
     name,
+    description,
     systemId: SYSTEM,
     ownerUid: gmUid,
     ownerDisplayName: gmName,
@@ -98,6 +100,7 @@ describe('GET /api/characters/[id]/parties', () => {
       'Стол A',
       owner.uid,
       owner.displayName,
+      'Описание A',
     );
     const granted = await replaceMemberGrants({
       partyId: party.id,
@@ -119,6 +122,7 @@ describe('GET /api/characters/[id]/parties', () => {
       {
         id: party.id,
         name: 'Стол A',
+        description: 'Описание A',
         systemId: SYSTEM,
         role: 'player',
         archivedAt: null,

@@ -17,8 +17,6 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
-import { pluginEditionLabel } from '@/games/plugin-api';
-import { getPluginManifest } from '@/games/plugin-manifests';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { CharacterPartiesView } from '@/lib/parties/shared';
 import { tablePath } from '@/lib/routes';
@@ -43,7 +41,7 @@ export function CharacterTablesPopover({
 }: {
   characterId: string;
 }) {
-  const { t, tUnsafe, tPlural, language } = useTranslation();
+  const { t, tPlural } = useTranslation();
   const { isSmallScreen } = useViewportFlags();
   const [open, setOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -162,49 +160,47 @@ export function CharacterTablesPopover({
               </div>
             ) : (
               <ul className="space-y-2">
-                {parties.map((party) => {
-                  const manifest = getPluginManifest(party.systemId);
-                  const edition = manifest
-                    ? pluginEditionLabel(manifest, language, tUnsafe)
-                    : undefined;
-                  return (
-                    <li key={party.id}>
-                      <Link
-                        href={tablePath(party.id)}
-                        onClick={() => setOpen(false)}
-                        data-testid="character-table-link"
-                        className="hover:border-primary block rounded-md border p-2 transition-colors"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-medium">
-                            {party.name}
-                          </span>
-                          <Badge
-                            variant={
-                              party.role === 'gm' ? 'default' : 'secondary'
-                            }
-                          >
-                            {party.role === 'gm'
-                              ? t('parties.roleGm')
-                              : t('parties.rolePlayer')}
+                {parties.map((party) => (
+                  <li key={party.id}>
+                    <Link
+                      href={tablePath(party.id)}
+                      onClick={() => setOpen(false)}
+                      data-testid="character-table-link"
+                      className="hover:border-primary block rounded-md border p-2 transition-colors"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-medium">
+                          {party.name}
+                        </span>
+                        <Badge
+                          variant={
+                            party.role === 'gm' ? 'default' : 'secondary'
+                          }
+                        >
+                          {party.role === 'gm'
+                            ? t('parties.roleGm')
+                            : t('parties.rolePlayer')}
+                        </Badge>
+                      </div>
+                      {party.description.trim() && (
+                        <p
+                          className="text-muted-foreground mt-1 line-clamp-2 text-xs break-words"
+                          title={party.description.trim()}
+                          data-testid="character-table-description"
+                        >
+                          {party.description.trim()}
+                        </p>
+                      )}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {party.archivedAt && (
+                          <Badge variant="secondary">
+                            {t('parties.archived')}
                           </Badge>
-                        </div>
-                        {edition && (
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            {edition}
-                          </p>
                         )}
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {party.archivedAt && (
-                            <Badge variant="secondary">
-                              {t('parties.archived')}
-                            </Badge>
-                          )}
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
+                      </div>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             )}
 

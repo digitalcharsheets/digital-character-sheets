@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/context/language-context';
 import { useLocalAuth } from '@/context/local-auth-context';
+import { getGameDefinition } from '@/games/games';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
 import { useBackNavigation } from '@/hooks/use-smart-back';
@@ -105,6 +106,16 @@ export default function JoinTablePage() {
   const previewEdition = previewManifest
     ? pluginEditionLabel(previewManifest, language, tUnsafe)
     : undefined;
+  const previewGame = previewManifest
+    ? getGameDefinition(previewManifest.gameId)
+    : undefined;
+  const previewDescription = preview?.description?.trim();
+  const previewSubtitle = [
+    previewGame ? tUnsafe(previewGame.nameKey) : undefined,
+    previewEdition,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   if (isUserLoading || !user) {
     return <PageLoader variant="tables" />;
@@ -185,9 +196,17 @@ export default function JoinTablePage() {
               data-testid="join-preview"
             >
               <p className="font-medium">{preview.name}</p>
-              {previewEdition && (
-                <p className="text-muted-foreground text-xs">
-                  {previewEdition}
+              {previewDescription && (
+                <p className="text-muted-foreground text-xs break-words">
+                  {previewDescription}
+                </p>
+              )}
+              {previewSubtitle && (
+                <p
+                  className="text-muted-foreground text-xs"
+                  data-testid="join-preview-meta"
+                >
+                  {previewSubtitle}
                 </p>
               )}
               <p className="text-muted-foreground text-xs">

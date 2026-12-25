@@ -53,6 +53,14 @@ async function openTablesPopover(page: Page, gmId: string): Promise<Locator> {
       hasText: 'The Glass Canyon',
     }),
   ).toHaveAttribute('href', `/tables/${gmId}`);
+  // У посеянных столов описания пустые: одиночной редакции под названием
+  // быть не должно, строка описания в этом случае не рендерится.
+  await expect(page.getByTestId('character-table-description')).toHaveCount(0);
+  await expect(
+    page.getByTestId('character-table-link').filter({
+      hasText: 'The Glass Canyon',
+    }),
+  ).not.toContainText('5th Edition');
   await expect(page.getByTestId('sheet-join-by-code')).toBeVisible();
   return warning;
 }

@@ -208,6 +208,10 @@ test.describe('вход по коду', () => {
       await expect(page.getByTestId('join-preview')).toContainText(
         'The Glass Canyon',
       );
+      // Редакция не висит одна: в мета-строке есть игра и редакция.
+      await expect(page.getByTestId('join-preview-meta')).toHaveText(
+        /^.+ · .+$/,
+      );
       await expect(page.getByTestId('join-submit')).toBeEnabled();
       await expectNoRawI18nKeys(page, 'join (en)');
       // Код производный от id стола, а id у воркеров разные: в кадре маскируем
@@ -1291,6 +1295,9 @@ test.describe('создание стола и приглашение', { tag: '@
       await page.getByTestId('table-create-submit').click();
       const createdCard = page.getByTestId('table-created');
       await expect(createdCard).toBeVisible();
+      await expect(createdCard).toContainText(
+        'A table created for the screenshot suite.',
+      );
       // Созданный экран — обычное место: стрелка шапки снова появляется и
       // ведёт на исходную страницу (при холодном входе — к родителю `/tables`),
       // а не обратно в мастер.
