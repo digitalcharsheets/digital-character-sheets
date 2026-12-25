@@ -70,9 +70,23 @@ skip. The L0 archives, the macOS kit and the Linux kit never carry
 `dcs-<version>-win-x64-setup.exe` from the win-x64 kit: a per-user NSIS
 installer (`scripts/l2/installer.nsi`) that installs the same payload into
 `%LOCALAPPDATA%\DigitalCharsheets\app` (with a directory page), writes the
-HKCU uninstall entry and creates the Start Menu, desktop and optional autostart
-shortcuts plus the LAN helper `lan-access.cmd`; user data stays in
-`%LOCALAPPDATA%\DigitalCharsheets\data` and survives updates and uninstall.
+HKCU uninstall entry and creates the Start Menu and desktop shortcuts to
+`dcs-tray.exe`, the optional Startup shortcut (`dcs-tray.exe --background`) and
+the fallback `lan-access.cmd`; the LAN option runs `dcs-tray.exe --allow-lan`
+(one UAC prompt, cancelling does not fail setup). User data stays in
+`%LOCALAPPDATA%\DigitalCharsheets\data` (or the configured folder) and
+survives updates and uninstall; backups live next to it as `backups` (or the
+configured backup folder). Updating over a running tray stops it with
+`dcs-tray.exe --shutdown --report-running`, stages the new app next to the old
+one, swaps with rollback on failure, keeps portable `data/`, and restarts the
+tray only if it was running; old console installations are reported and block
+the update before any file is removed. The uninstaller stops the tray, keeps
+data and backups unless the interactive helper (`dcs-tray.exe --uninstall-data`
+with `desktop-uninstall.mjs`) is explicitly told to delete them, can create a
+final backup into a user-chosen folder, removes the LAN rule best-effort, and
+`/S` never deletes data or backups and shows no UI. The LAN helper
+`lan-access.cmd` stays as a console fallback; the old Start Menu LAN shortcut
+is not created and is removed on update.
 The build host needs `makensis` from NSIS 3 (`apt-get install -y nsis` on
 Ubuntu/Debian; `DCS_MAKENSIS` overrides the path); `7z`/`p7zip-full` is no
 longer needed. `setup.exe` is built before `SHA256SUMS`, so it is covered by

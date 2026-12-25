@@ -694,6 +694,30 @@ upgrade.
   host and out of shared folders; the archive's `ops/dcs-backup.mjs` and the
   repository's `scripts/dcs-backup.sh` copy the whole directory. See
   [lan.md](lan.md) for the LAN backup procedure and the warnings.
+- The Windows tray/desktop agent (`dcs-tray.exe`, `launcher.mjs
+  --desktop-agent`) stops the server before a backup, keeps the archive in the
+  backup folder, and updates only `launcher.json` (port, version, backup
+  timestamps — no credentials). Restore moves the current data directory to
+  `.before-restore-*` and keeps it; the first-run password is read from
+  `.initial-admin.txt` only on request and is held in UI memory, never written
+  to logs, `desktop.json` or protocol events.
+- Moving the data directory (`moveData`) is copy-then-switch: the old data and
+  backup directories are deleted only after the manifest matches and the
+  server answers health 200 on the new path; the transaction journal
+  `data-move.json` next to `desktop.json` holds paths, counts and SHA-256
+  hashes, not file contents or secrets. On failure the new copy stays for
+  diagnostics and the old paths remain active. `.before-restore-*` copies are
+  not deleted automatically by a move or by the uninstaller — remove them
+  manually if they are no longer needed.
+- Uninstalling keeps the data and backup directories by default. Deleting
+  them requires an explicit interactive choice in `dcs-tray.exe
+  --uninstall-data`; a final backup can be written to a user-chosen folder
+  (default `Documents\Digital Character Sheets Backups`, rotation off) before
+  the deletion, and a failed backup cancels the data deletion. `/S` never
+  deletes data or backups. The helper removes only the configured data/backup
+  targets (and portable `app/data`), refuses roots, system folders, the app
+  folder and its ancestors, and never follows symlinks. The LAN firewall rule
+  is removed best-effort with UAC.
 - Rotating `.session-secret` (or `DCS_SESSION_SECRET`) invalidates every
   outstanding cookie; see [deployment.md](deployment.md).
 

@@ -1185,6 +1185,31 @@ and shows phases (contract: `scripts/wintray/PROTOCOL.md`).
   backup archives are personal data; the journal stores paths, counts and
   hashes, never file contents or credentials.
 
+### Uninstall and final backup
+
+The Windows uninstaller keeps the data and backup directories by default. In
+the interactive uninstall it first stops the tray/server, then runs
+`dcs-tray.exe --uninstall-data`: the helper `desktop-uninstall.mjs` inspects the
+effective `data/` and `backups/` targets (plus a portable `app/data`) and the
+user explicitly chooses whether to delete data, whether to delete backups
+(separate answer, default keep) and — when deleting data — whether to write a
+final backup to a chosen folder first (default `Documents\Digital Character
+Sheets Backups`; rotation is off there, so old archives are never removed; a
+failed backup cancels the data deletion). Declining the backup asks a separate
+confirmation before deleting data without one. Deleting is allowed only for
+the configured/portable targets; roots, system folders, the app folder and its
+ancestors, Desktop/OneDrive sync folders and symlinks are refused; a partial
+failure leaves the rest and returns `delete_failed` details without touching
+the app files. After a successful decision the uninstaller removes the app,
+shortcuts, Startup link, `desktop.json`, `data-move.json` and HKCU entries,
+and removes the LAN firewall rule best-effort with UAC. `/S` never calls the
+interactive helper: it keeps data and backups and shows no UI; old console
+installations without `dcs-tray.exe`/`desktop-uninstall.mjs` also keep their
+data. `.before-restore-*` copies are not removed automatically — delete them
+manually if they are no longer needed. The chosen final-backup folder is
+personal data (the archive contains `.session-secret`/`.totp-key`), so treat
+it like any other backup.
+
 ## Data baseline and the offline upgrade
 
 Pre-baseline formats are not supported by the runtime. The old offline

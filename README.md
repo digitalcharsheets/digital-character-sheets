@@ -131,29 +131,35 @@ the app with a double-click.
 
 | Your computer | Download this file | Start |
 | --- | --- | --- |
-| Windows 10/11 x64 | `dcs-<version>-win-x64-setup.exe` (installer) or `dcs-<version>-win-x64.zip` (portable kit) | Double-click the installer — it installs for the current user, creates Start Menu (and desktop) shortcuts and an uninstaller in Settings → Apps; or unpack the zip and double-click `start.cmd` |
+| Windows 10/11 x64 | `dcs-<version>-win-x64-setup.exe` (installer) or `dcs-<version>-win-x64.zip` (portable kit) | Double-click the installer — it installs for the current user, creates Start Menu (and desktop) shortcuts to the tray, optional autostart and an uninstaller in Settings → Apps; or unpack the zip and double-click `start.cmd` |
 | macOS on Apple silicon (M-series) | `dcs-<version>-mac-arm64.zip` | Unpack, then right-click `start.command` → **Open** |
 | Linux x64 (glibc) | `dcs-<version>-linux-x64.tar.gz` | Unpack, then run `start.sh` |
 
 The zip/tarball downloads are the **L1 bundled kits**: each archive contains the
 pinned Node.js runtime under `runtime/` (with its license), the launcher, the
 `start.*` wrappers, the built server and the operator documentation
-(`RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, `ops/`). The Windows
-installer wraps the same win-x64 kit: it installs the app under
-`%LOCALAPPDATA%\DigitalCharsheetspp` (the folder can be changed), no
+(`RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, `ops/`). The Windows kit and
+installer also carry the native tray `dcs-tray.exe` and the desktop-agent
+modules (`desktop-agent.mjs`, `desktop-ops.mjs`, `desktop-protocol.mjs`,
+`desktop-settings.mjs`, `desktop-uninstall.mjs`). The Windows installer wraps
+the same win-x64 kit: it installs the app under
+`%LOCALAPPDATA%\DigitalCharsheets\app` (the folder can be changed), no
 administrator rights or UAC are needed, and user data stays in
-`%LOCALAPPDATA%\DigitalCharsheets\data` — updates and uninstalling keep it. The
-Start Menu folder always has the app shortcut and an **Allow LAN access** helper
-(optionally enabled during setup with one administrator confirmation); the
-desktop shortcut is on by default and starting with Windows (minimized) is off
-by default. Nothing is installed system-wide and no internet connection is
-needed after the download. On the first start the launcher picks a free port and
-a per-user data folder, opens the app at its LAN address and prints the
-first-administrator login; players on the same Wi-Fi open `http://<ip>:<port>`
-from their phones, or scan the QR on the `/connect` page (the launcher opens it
-with `--open-connect`, and `/admin` links to it in LAN mode). The data folder,
-`--portable` mode, installer details, backups, firewall and limits are described
-in [docs/lan.md](docs/lan.md); `RUNNING.md` inside the archive is the operator
+`%LOCALAPPDATA%\DigitalCharsheets\data` — updates and uninstalling keep it by
+default. The Start Menu folder and the desktop have the app shortcut (both
+start the tray); starting with Windows is off by default and can be enabled in
+the installer, the first-run dialog or the tray menu. LAN access is enabled from
+the tray menu or the installer's LAN option (one administrator confirmation;
+cancelling it does not fail the install). The tray icon starts the server in
+the background, opens the browser, shows the server state, backs up and restores
+data, changes the port and moves the data folder. On the first start it shows
+the first-administrator login once (with copy/open/autostart controls); players
+on the same Wi-Fi open `http://<ip>:<port>` from their phones, or scan the QR on
+the `/connect` page (the launcher opens it with `--open-connect`, and `/admin`
+links to it in LAN mode). Nothing is installed system-wide and no internet
+connection is needed after the download. The data folder, `--portable` mode,
+installer/uninstaller details, backups, firewall and limits are described in
+[docs/lan.md](docs/lan.md); `RUNNING.md` inside the archive is the operator
 guide for backup, updates and troubleshooting.
 
 **One confirmation from the operating system.** The setup and the kits are not

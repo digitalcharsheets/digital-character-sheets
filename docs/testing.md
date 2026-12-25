@@ -1979,6 +1979,51 @@ removed unless `--keep` is passed. The script needs Windows and only
 `node:*` plus `scripts/kit-smoke.mjs` from the checkout; `--help` documents
 `--app-dir` and `--keep`.
 
+### Desktop agent, data operations and uninstall tests
+
+The tray's data features are covered on Linux by unit/integration tests with
+temporary directories and an injected fake server, and on Windows by the
+Fake-kit PowerShell scenarios plus the real installed-app `installer-smoke`:
+
+```bash
+npx vitest run \
+  tests/unit/desktop-agent*.test.ts \
+  tests/unit/desktop-ops*.test.ts \
+  tests/unit/desktop-uninstall*.test.ts \
+  tests/unit/tray-smoke.test.ts \
+  tests/unit/wintray-*.test.ts
+```
+
+- `desktop-ops-*` (56 tests) drives `scripts/desktop-ops.mjs`: backup and
+  restore wrappers, path/volume/space/symlink preflight, copy/manifest/switch
+  faults, rollback, partial deletion (`cleanupPending`), journal recovery
+  (`rolled_back`, `completed`, `cleanup_pending`, corrupt journal,
+  `rollback_failed`) and `onPhase` events; failures are injected through the
+  module's options, no real data is touched.
+- `desktop-agent-data/move/recovery` (12 tests) runs the real hidden agent
+  with a fake app/server: `backup` stops/returns the server and updates
+  `launcher.json`, `restore` keeps `.before-restore-*`, `moveData` moves both
+  folders and restarts health on the new path (including stopped-state and
+  `target_not_empty`/`invalid_path` failures), and a corrupt or completed
+  `data-move.json` is handled at startup before any server start.
+- `desktop-uninstall-*` (30 tests) checks helper target validation, keep/delete
+  combinations, final backup before deletion (archive + sidecar + SHA-256 +
+  tar listing, failure deletes nothing), unsafe paths (root/home/app/Desktop/
+  OneDrive/UNC, file targets, intersections), JSON/exit codes and archive
+  layout.
+- `wintray-contract`, `wintray-ui-contract`, `wintray-uninstall-contract`,
+  `wintray-pe` and `wintray-selftest` pin the C++ PE/resources/protocol,
+  menu/dialog strings, `--report-running`, `--tray-log`, uninstall helper
+  invocation, `--remove-lan` pre-check and host-side parser/string checks
+  (the PE build test is skipped when MinGW-w64 is not installed; CI installs
+  it).
+- Windows scenarios: `scripts/wintray/tests/windows/win11-smoke.ps1`
+  (tray), `win11-firstrun.ps1`, `win11-settings.ps1`, `win11-uninstall.ps1`,
+  `win11-lan.ps1` and the real-installer scenario
+  `scripts/l2/installer-smoke.ps1` (section H covers the uninstall-data
+  helper through its test-hook environment and `/S`). The manual checklist is
+  in [lan.md](lan.md#windows-installer-l2-0570) and in the Win11 run report.
+
 ### Local run
 
 Build the kits from a checkout; the pinned Node.js runtime is downloaded from
