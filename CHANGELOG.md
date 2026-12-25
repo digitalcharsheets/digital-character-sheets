@@ -28,6 +28,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.60.1-rc.1] - 2026-12-25
+
 ### Changed
 
 - **Theme follows the system by default.** A visitor without a saved theme now
