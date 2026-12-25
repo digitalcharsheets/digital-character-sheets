@@ -614,7 +614,7 @@ Versions are independent:
 
 | Axis | Source | Changelog | Current value / when to bump |
 |---|---|---|---|
-| App | `package.json#version` | root `CHANGELOG.md` | Current: **0.58.0**; bumped by the release commit. MAJOR and MINOR only with the owner; PATCH is the default. |
+| App | `package.json#version` | root `CHANGELOG.md` | Current: **0.60.0**; bumped by the release commit. MAJOR and MINOR only with the owner; PATCH is the default. |
 | Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs` | root `CHANGELOG.md` | **2.0.0**. Additive SDK change → minor (2.1.0); deprecation warns for at least one minor; removal/rename → major (D56, [ADR 0012](adr/0012-plugin-sdk-2.md)). Plugin API is its own axis, separate from the app version. A public contract change updates `tests/unit/fixtures/plugin-sdk-surface.json` in the same commit. |
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |

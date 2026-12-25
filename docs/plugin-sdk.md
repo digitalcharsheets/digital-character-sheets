@@ -1022,7 +1022,7 @@ There are five separate axes; a bump on one does not move the others.
 
 | Axis | Where it lives | Current value | When it changes |
 | --- | --- | --- | --- |
-| App | `package.json#version` | `0.58.0` | Owner's release rules in [development.md](development.md#versions-and-changelog) |
+| App | `package.json#version` | `0.60.0` | Owner's release rules in [development.md](development.md#versions-and-changelog) |
 | Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs`; `plugin.json#pluginApi` declares a range | `2.0.0` / `^2.0.0` | Additive export → minor; deprecation warns ≥ 1 minor; removal/rename → major (D56) |
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | `3` | A breaking manifest schema change increments the integer |
 | Sheet format | `plugin.json#schemaVersion` + `schema-version.ts` | baseline `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox) | Only when the stored shape changes; `migrations: []` means the new version is the new baseline |
