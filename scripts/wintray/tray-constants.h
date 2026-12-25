@@ -49,6 +49,7 @@ enum MenuId : UINT {
   kMenuFirstRun = 1012,
   kMenuExit = 1013,
   kMenuAutostart = 1014,
+  kMenuOpenBackup = 1015,
 };
 
 }  // namespace tray

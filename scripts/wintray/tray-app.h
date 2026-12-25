@@ -39,6 +39,11 @@ class TrayApp {
     Status,
     Credentials,
     SetFirstRunSeen,
+    GetSettings,
+    SetPort,
+    Backup,
+    Restore,
+    MoveData,
   };
   static const wchar_t* KindName(PendingKind kind);
   enum class ReadyAction { None, StartServer, RestartServer, OpenOrStart };
@@ -116,7 +121,21 @@ class TrayApp {
   void ToggleAutostart();
   void OpenDataFolder();
   void OpenServerLog();
+  void OpenBackupFolder();
   void AllowLanFromMenu();
+
+  // Этапы 7–9: параметры, backup/restore, moveData.
+  void RequestSettings();
+  void StartBackup();
+  void StartRestore();
+  void OnSettingsApplyPort();
+  void OnSettingsMoveData();
+  void OnSettingsAutostartClicked();
+  void OnSettingsLan();
+  void CloseModalDialogs();
+  void HandleOperationEvent(const proto::OperationInfo& op);
+  void HandleRecoveryEvent(const proto::OperationInfo& op);
+  std::wstring OperationPhaseText(const proto::OperationInfo& op) const;
 
   // Модель/UI.
   ULONGLONG Now() const;
@@ -133,6 +152,11 @@ class TrayApp {
   bool CanStop() const;
   bool CanRestart() const;
   bool CanFirstRun() const;
+  bool CanRunDataOperation() const;
+  bool CanBackup() const;
+  bool CanRestore() const;
+  bool CanOpenSettings() const;
+  bool CanOpenBackup() const;
   std::wstring LogFilePath() const;
   std::wstring ErrorTextFromCode(const std::string& code,
                                  const std::string& agentMessage) const;
@@ -160,6 +184,25 @@ class TrayApp {
   bool ShowCredentialsDialog();
   bool CopyPasswordToClipboard(HWND dialog);
   void WipeCredentials();
+
+  // Окно параметров (модальное).
+  static INT_PTR CALLBACK SettingsDialogProc(HWND hwnd, UINT message,
+                                             WPARAM wParam, LPARAM lParam);
+  INT_PTR HandleSettingsDialog(HWND hwnd, UINT message, WPARAM wParam,
+                               LPARAM lParam);
+  void ShowSettingsDialog();
+  void FillSettingsControls();
+  void UpdateSettingsDialog();
+  void SetSettingsBusy(bool busy, const std::wstring& status);
+
+  // Диалог хода долгой операции backup/restore (модальный).
+  static INT_PTR CALLBACK ProgressDialogProc(HWND hwnd, UINT message,
+                                             WPARAM wParam, LPARAM lParam);
+  INT_PTR HandleProgressDialog(HWND hwnd, UINT message, WPARAM wParam,
+                               LPARAM lParam);
+  void ShowProgressDialog(const std::wstring& title,
+                          const std::wstring& initialText);
+  void UpdateProgressDialog();
 
   // Поля.
   HINSTANCE instance_ = nullptr;
@@ -206,6 +249,17 @@ class TrayApp {
   HWND dialogHwnd_ = nullptr;
   std::wstring credentialsUsername_;
   std::wstring credentialsPassword_;
+
+  // Этапы 7–9: снимок getSettings, окно параметров и прогресс backup/restore.
+  proto::SettingsInfo settingsInfo_;
+  bool settingsHaveSnapshot_ = false;
+  bool settingsBusy_ = false;
+  HWND settingsHwnd_ = nullptr;
+  HWND progressHwnd_ = nullptr;
+  bool progressDone_ = false;
+  bool progressFailed_ = false;
+  std::wstring progressTitle_;
+  std::wstring progressText_;
 
   // Запуск/готовность агента.
   ULONGLONG launchDeadline_ = 0;

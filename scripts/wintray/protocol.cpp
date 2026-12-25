@@ -130,6 +130,27 @@ bool ParseStateFields(const JsonValue& object, StateInfo& out,
   return ok;
 }
 
+bool ParseSettingsFields(const JsonValue& object, SettingsInfo& out) {
+  out = SettingsInfo();
+  if (!object.IsObject()) return false;
+  out.valid = true;
+  ReadStringField(object, "version", out.version, out.hasVersion);
+  ReadIntField(object, "port", out.port, out.hasPort);
+  ReadIntField(object, "portSetting", out.portSetting, out.hasPortSetting);
+  ReadStringField(object, "portMode", out.portMode, out.hasPortMode);
+  ReadStringField(object, "dataDir", out.dataDir, out.hasDataDir);
+  ReadStringField(object, "backupDir", out.backupDir, out.hasBackupDir);
+  ReadStringField(object, "effectiveDataDir", out.effectiveDataDir,
+                  out.hasEffectiveDataDir);
+  ReadStringField(object, "effectiveBackupDir", out.effectiveBackupDir,
+                  out.hasEffectiveBackupDir);
+  ReadBoolField(object, "firstRunSeen", out.firstRunSeen,
+                out.hasFirstRunSeen);
+  ReadBoolField(object, "hasCredentials", out.hasCredentials,
+                out.hasHasCredentials);
+  return true;
+}
+
 ErrorInfo ParseErrorObject(const JsonValue& object) {
   ErrorInfo info;
   const JsonValue* errorValue = object.Find("error");
@@ -164,6 +185,17 @@ int Message::IntField(const std::string& key, int fallback) const {
   }
   if (!std::isfinite(value->numberValue)) return fallback;
   return static_cast<int>(value->numberValue);
+}
+
+std::vector<std::string> Message::StringListField(
+    const std::string& key) const {
+  std::vector<std::string> result;
+  const JsonValue* value = raw.Find(key);
+  if (value == nullptr || !value->IsArray()) return result;
+  for (const JsonValue& item : value->arrayValue) {
+    if (item.IsString()) result.push_back(item.stringValue);
+  }
+  return result;
 }
 
 bool ParseMessageLine(const std::string& line, Message& out) {
@@ -256,6 +288,29 @@ bool ParseMessageLine(const std::string& line, Message& out) {
                       out.operation.hasMessage);
       ReadStringField(root, "code", out.operation.code, out.operation.hasCode);
       ReadStringField(root, "path", out.operation.path, out.operation.hasPath);
+      ReadBoolField(root, "recovery", out.operation.recovery,
+                    out.operation.hasRecovery);
+      ReadStringField(root, "result", out.operation.result,
+                      out.operation.hasResult);
+      ReadBoolField(root, "cleanupPending", out.operation.cleanupPending,
+                    out.operation.hasCleanupPending);
+      ReadBoolField(root, "restarted", out.operation.restarted,
+                    out.operation.hasRestarted);
+      ReadStringField(root, "state", out.operation.state,
+                      out.operation.hasState);
+      ReadStringField(root, "action", out.operation.action,
+                      out.operation.hasAction);
+      ReadStringField(root, "activeDataDir", out.operation.activeDataDir,
+                      out.operation.hasActiveDataDir);
+      ReadStringField(root, "activeBackupDir", out.operation.activeBackupDir,
+                      out.operation.hasActiveBackupDir);
+      if (const JsonValue* paths = root.Find("remainingOldPaths")) {
+        if (paths->IsArray()) {
+          for (const JsonValue& item : paths->arrayValue) {
+            if (item.IsString()) out.operation.remainingOldPaths.push_back(item.stringValue);
+          }
+        }
+      }
       if (!out.operation.hasOperation || !out.operation.hasPhase) {
         out.kind = MessageKind::Invalid;
         out.parseError = "событие operation без operation/phase";

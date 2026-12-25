@@ -70,11 +70,22 @@ const session = {
   portSetting: 0,
   firstRunSeen: !FIRST_RUN_UNSEEN,
   hasCredentials: HAS_CREDENTIALS,
+  dataDirExplicit: '',
+  backupDirExplicit: '',
+  effectiveDataDir: DATA_DIR,
+  effectiveBackupDir: BACKUP_DIR,
+  lastBackupPath: '',
+  lastBeforeRestore: '',
+  archiveSeq: 0,
   child: null,
   childPid: null,
   quitting: false,
   closed: false,
 };
+
+function effectivePort() {
+  return session.portSetting > 0 ? session.portSetting : PORT;
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -136,8 +147,8 @@ function sendEvent(event, fields) {
   send(payload);
 }
 
-function urlFields() {
-  const base = `http://127.0.0.1:${PORT}`;
+function urlFields(port) {
+  const base = `http://127.0.0.1:${port}`;
   return {
     url: base,
     connectUrl: `${base}/connect`,
@@ -146,19 +157,20 @@ function urlFields() {
 }
 
 function stateFields(state, extra = {}) {
-  const port = extra.port ?? (state === 'stopped' ? 0 : session.port || PORT);
+  const port =
+    extra.port ?? (state === 'stopped' ? 0 : session.port || effectivePort());
   const fields = {
     state,
     port,
     version: VERSION,
     portSetting: session.portSetting,
-    effectiveDataDir: DATA_DIR,
-    effectiveBackupDir: BACKUP_DIR,
+    effectiveDataDir: session.effectiveDataDir,
+    effectiveBackupDir: session.effectiveBackupDir,
     firstRunSeen: session.firstRunSeen,
     hasCredentials: session.hasCredentials,
   };
   if (state === 'running' || state === 'degraded') {
-    Object.assign(fields, urlFields());
+    Object.assign(fields, urlFields(port));
   }
   if (extra.reason) fields.reason = extra.reason;
   if (extra.message) fields.message = extra.message;
@@ -180,6 +192,8 @@ function sendState(state, extra = {}) {
     childPid: session.childPid,
     firstRunSeen: session.firstRunSeen,
     portSetting: session.portSetting,
+    effectiveDataDir: session.effectiveDataDir,
+    effectiveBackupDir: session.effectiveBackupDir,
   });
   return fields;
 }
@@ -201,6 +215,8 @@ function updateStateFile() {
     childPid: session.childPid,
     firstRunSeen: session.firstRunSeen,
     portSetting: session.portSetting,
+    effectiveDataDir: session.effectiveDataDir,
+    effectiveBackupDir: session.effectiveBackupDir,
   });
 }
 
@@ -261,7 +277,8 @@ async function startServer() {
     sendState('error', { code: startError, message, port: PORT });
     throw Object.assign(new Error(message), { code: startError });
   }
-  sendState('starting', { port: PORT });
+  const port = effectivePort();
+  sendState('starting', { port });
   await sleep(400);
   const child = spawn(
     process.execPath,
@@ -284,18 +301,18 @@ async function startServer() {
     });
   }
   appendServerLog(
-    `[fake] http server started on ${PORT} pid ${session.childPid ?? '?'}`,
+    `[fake] http server started on ${port} pid ${session.childPid ?? '?'}`,
   );
   await sleep(150);
   if (process.env.DCS_FAKE_DEGRADE === '1') {
     sendState('degraded', {
-      port: PORT,
+      port,
       reason: process.env.DCS_FAKE_DEGRADE_REASON || 'data_dir',
       message: 'Фейковый degraded для проверки трея',
     });
     return statePayload();
   }
-  sendState('running', { port: PORT });
+  sendState('running', { port });
   return statePayload();
 }
 
@@ -308,7 +325,7 @@ async function stopServer() {
     }
     return statePayload();
   }
-  sendState('stopping', { port: session.port || PORT });
+  sendState('stopping', { port: session.port || effectivePort() });
   await sleep(250);
   await stopChild();
   sendState('stopped');
@@ -332,7 +349,7 @@ function openCommand(rawTarget) {
       code: 'server_not_running',
     });
   }
-  const base = `http://127.0.0.1:${PORT}`;
+  const base = `http://127.0.0.1:${session.port || effectivePort()}`;
   const url = target === 'connect' ? `${base}/connect` : base;
   appendJsonl(path.join(STATE_DIR, 'open.log'), {
     ts: new Date().toISOString(),
@@ -364,20 +381,273 @@ function logTailCommand(rawLines) {
   };
 }
 
-function setPortCommand(rawPort) {
+async function setPortCommand(rawPort) {
   const port = rawPort;
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw Object.assign(new Error('port должен быть целым 0..65535'), {
       code: 'invalid_port',
     });
   }
+  const previous = session.portSetting;
+  if (port === previous) {
+    return {
+      ...settingsPayload(),
+      state: session.state,
+      restarted: false,
+    };
+  }
+  // Спец-значение для smoke: имитируем занятый порт без реального bind.
+  const busyPort = Number.parseInt(process.env.DCS_FAKE_BUSY_PORT || '-1', 10);
+  if (port > 0 && port === busyPort) {
+    throw Object.assign(new Error(`порт ${port} занят другим процессом`), {
+      code: 'port_busy',
+    });
+  }
+  const wasRunning = Boolean(session.child && session.child.exitCode === null);
   session.portSetting = port;
-  updateStateFile();
+  if (wasRunning) {
+    await stopServer();
+    try {
+      await startServer();
+    } catch (error) {
+      session.portSetting = previous;
+      try {
+        await startServer();
+      } catch {
+        /* откат не удался — как реальный агент, остаёмся в error */
+      }
+      throw error;
+    }
+  } else {
+    updateStateFile();
+    sendState(session.state);
+  }
   return {
-    portSetting: session.portSetting,
+    ...settingsPayload(),
+    state: session.state,
+    restarted: wasRunning,
+  };
+}
+
+function settingsPayload() {
+  return {
+    version: VERSION,
     port: session.port || 0,
+    portSetting: session.portSetting,
+    portMode: session.portSetting ? 'fixed' : 'auto',
+    dataDir: session.dataDirExplicit,
+    backupDir: session.backupDirExplicit,
+    effectiveDataDir: session.effectiveDataDir,
+    effectiveBackupDir: session.effectiveBackupDir,
+    firstRunSeen: session.firstRunSeen,
+    hasCredentials: session.hasCredentials,
+  };
+}
+
+function fakeArchivePath(dir, prefix) {
+  session.archiveSeq += 1;
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  return path.join(dir, `${prefix}-${stamp}-${session.archiveSeq}.tar.gz`);
+}
+
+async function backupCommand() {
+  if (process.env.DCS_FAKE_BACKUP_ERROR) {
+    sendEvent('operation', { operation: 'backup', phase: 'preflight' });
+    sendEvent('operation', {
+      operation: 'backup',
+      phase: 'failed',
+      code: 'backup_failed',
+      message: 'Фейковая ошибка backup',
+    });
+    throw Object.assign(new Error('Фейковая ошибка backup'), {
+      code: 'backup_failed',
+    });
+  }
+  const wasRunning = Boolean(session.child && session.child.exitCode === null);
+  sendEvent('operation', { operation: 'backup', phase: 'preflight' });
+  if (wasRunning) {
+    sendEvent('operation', {
+      operation: 'backup',
+      phase: 'stopping',
+      message: 'Останавливаю сервер',
+    });
+    await stopServer();
+    sendEvent('operation', { operation: 'backup', phase: 'stopped' });
+  }
+  sendEvent('operation', { operation: 'backup', phase: 'archiving' });
+  await sleep(120);
+  const archive = fakeArchivePath(
+    session.effectiveBackupDir,
+    'dcs-backup-fake',
+  );
+  writeFileSync(archive, `fake backup ${new Date().toISOString()}\n`, 'utf8');
+  session.lastBackupPath = archive;
+  if (wasRunning) {
+    sendEvent('operation', { operation: 'backup', phase: 'starting' });
+    await startServer();
+  }
+  sendEvent('operation', {
+    operation: 'backup',
+    phase: 'done',
+    path: archive,
+    restarted: wasRunning,
+    state: session.state,
+  });
+  return { path: archive, restarted: wasRunning, state: session.state };
+}
+
+async function restoreCommand(rawPath) {
+  if (typeof rawPath !== 'string' || rawPath.trim() === '') {
+    throw Object.assign(new Error('path обязателен'), {
+      code: 'bad_request',
+    });
+  }
+  const archivePath = rawPath.trim();
+  if (!existsSync(archivePath)) {
+    throw Object.assign(new Error('архив не найден'), {
+      code: 'restore_failed',
+    });
+  }
+  if (process.env.DCS_FAKE_RESTORE_ERROR) {
+    sendEvent('operation', { operation: 'restore', phase: 'preflight' });
+    sendEvent('operation', {
+      operation: 'restore',
+      phase: 'failed',
+      code: 'restore_failed',
+      message: 'Фейковая ошибка restore',
+    });
+    throw Object.assign(new Error('Фейковая ошибка restore'), {
+      code: 'restore_failed',
+    });
+  }
+  const wasRunning = Boolean(session.child && session.child.exitCode === null);
+  sendEvent('operation', {
+    operation: 'restore',
+    phase: 'preflight',
+    path: archivePath,
+  });
+  if (wasRunning) {
+    sendEvent('operation', {
+      operation: 'restore',
+      phase: 'stopping',
+      message: 'Останавливаю сервер',
+    });
+    await stopServer();
+    sendEvent('operation', { operation: 'restore', phase: 'stopped' });
+  }
+  sendEvent('operation', {
+    operation: 'restore',
+    phase: 'restoring',
+    path: archivePath,
+  });
+  await sleep(120);
+  const beforeRestore = path.join(
+    session.effectiveDataDir,
+    `.before-restore-fake-${Date.now()}`,
+  );
+  mkdirSync(beforeRestore, { recursive: true });
+  writeFileSync(
+    path.join(session.effectiveDataDir, 'restored-from.txt'),
+    `${archivePath}\n`,
+    'utf8',
+  );
+  session.lastBeforeRestore = beforeRestore;
+  if (wasRunning) {
+    sendEvent('operation', { operation: 'restore', phase: 'starting' });
+    await startServer();
+  }
+  sendEvent('operation', {
+    operation: 'restore',
+    phase: 'done',
+    path: archivePath,
+    beforeRestore,
+    restarted: wasRunning,
+    state: session.state,
+  });
+  return {
+    path: archivePath,
+    beforeRestore,
+    restarted: wasRunning,
     state: session.state,
   };
+}
+
+async function moveDataCommand(rawPath) {
+  if (typeof rawPath !== 'string' || rawPath.trim() === '') {
+    throw Object.assign(new Error('path обязателен'), { code: 'invalid_path' });
+  }
+  const target = rawPath.trim();
+  if (process.env.DCS_FAKE_MOVE_ERROR) {
+    sendEvent('operation', {
+      operation: 'moveData',
+      phase: 'preflight',
+    });
+    sendEvent('operation', {
+      operation: 'moveData',
+      phase: 'failed',
+      code: process.env.DCS_FAKE_MOVE_ERROR,
+      message: 'Фейковая ошибка moveData',
+    });
+    throw Object.assign(new Error('Фейковая ошибка moveData'), {
+      code: process.env.DCS_FAKE_MOVE_ERROR,
+    });
+  }
+  const wasRunning = Boolean(session.child && session.child.exitCode === null);
+  const oldData = session.effectiveDataDir;
+  const oldBackup = session.effectiveBackupDir;
+  sendEvent('operation', { operation: 'moveData', phase: 'preflight' });
+  if (wasRunning) {
+    sendEvent('operation', {
+      operation: 'moveData',
+      phase: 'stopping',
+      message: 'Останавливаю сервер',
+    });
+    await stopServer();
+  }
+  for (const phase of ['backing_up', 'copying', 'verifying', 'switching']) {
+    sendEvent('operation', { operation: 'moveData', phase });
+    await sleep(90);
+  }
+  const newBackup = path.join(target, 'backups');
+  mkdirSync(newBackup, { recursive: true });
+  writeFileSync(path.join(target, 'moved-from.txt'), `${oldData}\n`, 'utf8');
+  session.dataDirExplicit = target;
+  session.backupDirExplicit = newBackup;
+  session.effectiveDataDir = target;
+  session.effectiveBackupDir = newBackup;
+  if (wasRunning) {
+    sendEvent('operation', { operation: 'moveData', phase: 'starting' });
+    await startServer();
+    sendEvent('operation', { operation: 'moveData', phase: 'health' });
+  }
+  const cleanupPending = process.env.DCS_FAKE_CLEANUP_PENDING === '1';
+  const remainingOldPaths = cleanupPending ? [oldData, oldBackup] : [];
+  sendEvent('operation', { operation: 'moveData', phase: 'deleting' });
+  await sleep(80);
+  const result = {
+    dataDir: target,
+    backupDir: newBackup,
+    effectiveDataDir: target,
+    effectiveBackupDir: newBackup,
+    previousDataDir: oldData,
+    previousBackupDir: oldBackup,
+    restarted: wasRunning,
+    state: session.state,
+    cleanupPending,
+    ...(cleanupPending ? { remainingOldPaths } : {}),
+    preBackupPath: path.join(oldBackup, 'pre-move-fake.tar.gz'),
+  };
+  sendEvent('operation', {
+    operation: 'moveData',
+    phase: 'done',
+    cleanupPending,
+    ...(cleanupPending ? { remainingOldPaths } : {}),
+    restarted: wasRunning,
+    state: session.state,
+  });
+  updateStateFile();
+  return result;
 }
 
 async function handleCommand(command) {
@@ -403,20 +673,9 @@ async function handleCommand(command) {
     case 'restart':
       return restartServer();
     case 'getSettings':
-      return {
-        version: VERSION,
-        port: session.port || 0,
-        portSetting: session.portSetting,
-        portMode: session.portSetting ? 'fixed' : 'auto',
-        dataDir: '',
-        backupDir: '',
-        effectiveDataDir: DATA_DIR,
-        effectiveBackupDir: BACKUP_DIR,
-        firstRunSeen: session.firstRunSeen,
-        hasCredentials: session.hasCredentials,
-      };
+      return settingsPayload();
     case 'setPort':
-      return setPortCommand(command.port);
+      return await setPortCommand(command.port);
     case 'setFirstRunSeen':
       session.firstRunSeen = true;
       updateStateFile();
@@ -437,11 +696,11 @@ async function handleCommand(command) {
     case 'open':
       return openCommand(command.target);
     case 'backup':
+      return await backupCommand();
     case 'restore':
+      return await restoreCommand(command.path);
     case 'moveData':
-      throw Object.assign(new Error('команда появится на этапе 8/9'), {
-        code: 'not_implemented',
-      });
+      return await moveDataCommand(command.path);
     case 'quit': {
       session.quitting = true;
       const payload = await stopServer();
@@ -534,6 +793,35 @@ async function main() {
     version: VERSION,
     pid: process.pid,
   });
+  // Фейковое recovery-событие (этап 9): DCS_FAKE_RECOVERY=done|cleanup|rollback|failed.
+  const recovery = process.env.DCS_FAKE_RECOVERY;
+  if (recovery) {
+    const phase =
+      recovery === 'rollback'
+        ? 'rollback'
+        : recovery === 'failed'
+          ? 'failed'
+          : 'done';
+    sendEvent('operation', {
+      operation: 'moveData',
+      phase,
+      recovery: true,
+      ...(phase === 'failed'
+        ? { code: 'rollback_failed', message: 'Фейковый recovery failed' }
+        : {}),
+      ...(phase === 'done'
+        ? {
+            action: recovery === 'cleanup' ? 'cleanup_pending' : 'completed',
+            activeDataDir: session.effectiveDataDir,
+            activeBackupDir: session.effectiveBackupDir,
+            cleanupPending: recovery === 'cleanup',
+            ...(recovery === 'cleanup'
+              ? { remainingOldPaths: [DATA_DIR, BACKUP_DIR] }
+              : {}),
+          }
+        : {}),
+    });
+  }
   sendState('stopped');
 
   const rl = readline.createInterface({

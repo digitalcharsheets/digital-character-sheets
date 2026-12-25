@@ -303,6 +303,90 @@ void CheckProtocolEvents() {
             message.operation.IsTerminal() &&
             message.operation.code == "restore_failed",
         "proto: operation failed с code");
+  // moveData/recovery: фазы rollback/cleanupPending + remainingOldPaths.
+  Check(ParseMessageLine(
+            "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
+            "\"phase\":\"done\",\"recovery\":true,\"action\":\"cleanup_pending\","
+            "\"cleanupPending\":true,\"remainingOldPaths\":[\"C:/old/data\","
+            "\"C:/old/backups\"],\"activeDataDir\":\"C:/new/data\","
+            "\"restarted\":true,\"state\":\"running\"}",
+            message) &&
+            message.kind == MessageKind::Operation &&
+            message.operation.IsTerminal() &&
+            message.operation.hasRecovery && message.operation.recovery &&
+            message.operation.hasAction &&
+            message.operation.action == "cleanup_pending" &&
+            message.operation.hasCleanupPending &&
+            message.operation.cleanupPending &&
+            message.operation.remainingOldPaths.size() == 2 &&
+            message.operation.remainingOldPaths[0] == "C:/old/data" &&
+            message.operation.remainingOldPaths[1] == "C:/old/backups" &&
+            message.operation.hasActiveDataDir &&
+            message.operation.activeDataDir == "C:/new/data" &&
+            message.operation.hasRestarted && message.operation.restarted &&
+            message.operation.hasState && message.operation.state == "running",
+        "proto: operation moveData recovery cleanupPending");
+  Check(ParseMessageLine(
+            "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
+            "\"phase\":\"rollback\",\"result\":\"rolled_back\","
+            "\"recovery\":true,\"message\":\"ok\"}",
+            message) &&
+            message.kind == MessageKind::Operation &&
+            message.operation.phase == "rollback" &&
+            message.operation.hasResult &&
+            message.operation.result == "rolled_back" &&
+            !message.operation.IsTerminal(),
+        "proto: operation moveData rollback");
+  {
+    SettingsInfo settings;
+    Check(!ParseSettingsFields(dcs::JsonValue(), settings) && !settings.valid &&
+              ParseMessageLine(
+                  "{\"protocol\":1,\"id\":12,\"ok\":true,"
+                  "\"version\":\"0.60.0\",\"port\":3000,"
+                  "\"portSetting\":0,\"portMode\":\"auto\","
+                  "\"dataDir\":\"\",\"backupDir\":\"\","
+                  "\"effectiveDataDir\":\"C:\\\\data\","
+                  "\"effectiveBackupDir\":\"C:\\\\bk\","
+                  "\"firstRunSeen\":true,\"hasCredentials\":true}",
+                  message) &&
+              ParseSettingsFields(message.raw, settings) &&
+              settings.valid && settings.hasPort && settings.port == 3000 &&
+              settings.hasPortSetting && settings.portSetting == 0 &&
+              settings.hasPortMode && settings.portMode == "auto" &&
+              settings.hasDataDir && settings.dataDir.empty() &&
+              settings.hasEffectiveDataDir &&
+              settings.effectiveDataDir == "C:\\data" &&
+              settings.hasEffectiveBackupDir &&
+              settings.effectiveBackupDir == "C:\\bk" &&
+              settings.hasFirstRunSeen && settings.firstRunSeen &&
+              settings.hasHasCredentials && settings.hasCredentials,
+        "proto: getSettings поля");
+  }
+  Check(ParseMessageLine(
+            "{\"protocol\":1,\"id\":13,\"ok\":true,\"path\":\"C:/bk/a.tar.gz\","
+            "\"restarted\":false,\"state\":\"stopped\"}",
+            message) &&
+            message.kind == MessageKind::Response && message.ok &&
+            !message.BoolField("restarted", true) &&
+            message.StringField("state") == "stopped",
+        "proto: backup ответ");
+  Check(ParseMessageLine(
+            "{\"protocol\":1,\"id\":14,\"ok\":true,\"dataDir\":\"C:/new\","
+            "\"backupDir\":\"C:/new/backups\","
+            "\"effectiveDataDir\":\"C:/new\","
+            "\"effectiveBackupDir\":\"C:/new/backups\","
+            "\"previousDataDir\":\"C:/old\","
+            "\"cleanupPending\":true,"
+            "\"remainingOldPaths\":[\"C:/old\"],"
+            "\"restarted\":true,\"state\":\"running\"}",
+            message) &&
+            message.kind == MessageKind::Response && message.ok &&
+            message.BoolField("cleanupPending") &&
+            message.StringListField("remainingOldPaths").size() == 1 &&
+            message.StringListField("remainingOldPaths")[0] == "C:/old" &&
+            message.StringListField("missing").empty() &&
+            message.HasField("previousDataDir"),
+        "proto: moveData ответ с remainingOldPaths");
 }
 
 void CheckProtocolResponses() {

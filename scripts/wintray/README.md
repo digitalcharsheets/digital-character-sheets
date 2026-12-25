@@ -9,7 +9,7 @@
 истины по NDJSON. Этот файл описывает сборку, поставку, CLI, окно/мутекс, коды
 возврата, логи и ограничения **этапа 3**.
 
-## Что уже есть (этапы 3–4)
+## Что уже есть (этапы 3–9)
 
 - `dcs-tray.exe` (x64, GUI-subsystem, без окна в панели задач, без консоли):
   запуск агента без окна, Job Object с `KILL_ON_JOB_CLOSE`, pipe stdin/stdout,
@@ -40,6 +40,13 @@
   Startup-ярлык `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
   Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background`
   (checkable пункт меню и чекбокс в диалоге; источник истины — ярлык).
+- **Этапы 7–9:** окно «Параметры…» (`getSettings`/`setPort`, автозапуск,
+  эффективные папки данных/бэкапов, LAN, «Изменить папку данных…» → `moveData`
+  с выбором папки, подтверждением, прогрессом фаз и `cleanupPending`);
+  «Создать резервную копию» (`backup`, подтверждение, progress, путь архива);
+  «Восстановить из копии…» (выбор `.tar.gz`, предупреждение о замене данных и
+  `.before-restore-*`, progress, `path`/`beforeRestore`); «Открыть папку
+  бэкапов»; уведомления о recovery-событиях `moveData` на старте.
 - Сборка `build-wintray.mjs` (MinGW-w64, без npm-зависимостей) и проверка PE
   `verify-pe.mjs` (x64, GUI, импорты, ресурсы, версия/издатель, манифест DPI).
 
@@ -58,6 +65,7 @@
 | `strings.{h,cpp}` | Единая таблица строк EN/RU и текстов по кодам ошибок/причинам. |
 | `agent.{h,cpp}` | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог. |
 | `autostart.{h,cpp}` | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление. |
+| `picker.{h,cpp}` | Стандартные `IFileOpenDialog` (папка/архив `*.tar.gz`), проверка локального фиксированного каталога. |
 | `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход. |
 | `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
 | `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
@@ -260,12 +268,13 @@ dcs-tray.exe (GUI, per-user, без окна)
 | Запустить сервер / Start server | работает (`start`) |
 | Остановить сервер / Stop server | работает (`stop`) |
 | Перезапустить сервер / Restart server | работает (`restart`) |
-| Создать резервную копию / Create backup | показан, disabled — этап 8 |
-| Восстановить из копии… / Restore from backup… | показан, disabled — этап 8 |
+| Создать резервную копию / Create backup | активен при `agentReady`, состоянии `stopped`/`running`/`degraded`, без pending/operation: подтверждение → `backup` → progress-диалог с путём архива/ошибкой |
+| Восстановить из копии… / Restore from backup… | активен там же: выбор `.tar.gz` (стартуя из `effectiveBackupDir`) → предупреждение → `restore` → progress с `path`/`beforeRestore`/ошибкой |
 | Разрешить доступ из локальной сети / Allow access from local network | работает: `--allow-lan` с UAC, сообщение о результате/отмене |
 | Запускать при входе в Windows / Start when I sign in to Windows | checkable; создаёт/удаляет Startup-ярлык (`dcs-tray.exe --background`); ошибки — сообщением |
-| Параметры… / Settings… | показан, disabled — этап 7 |
+| Параметры… / Settings… | активен (кроме `starting`/`stopping`/operation/pending): `getSettings` → окно параметров (порт, автозапуск, папки, LAN, перенос данных, открыть папки) |
 | Открыть папку данных / Open data folder | работает, если `effectiveDataDir` существует |
+| Открыть папку бэкапов / Open backups folder | активен, если `effectiveBackupDir` существует |
 | Открыть журнал / Open log | работает, если `<effectiveDataDir>\logs\server.log` существует |
 | Данные первого входа / First-run credentials | показывается, пока `hasCredentials=true`; enabled, когда агент готов и нет незавершённых запросов; открывает диалог |
 | Выход / Exit | штатный выход |
@@ -329,6 +338,67 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
   фоновых ошибках старта/агента; первый вход — диалогом; на каждый старт
   уведомлений нет. Модальные сообщения — по действию пользователя (и при
   ошибке интерактивного запуска).
+
+### Параметры, резервные копии и перенос данных (этапы 7–9)
+
+**Окно параметров** (`Settings…` → `getSettings` → `IDD_SETTINGS`):
+- автозапуск (чекбокс сразу создаёт/удаляет Startup-ярлык, как в first-run);
+- порт: «Автоматически (3000–3010)» или «Фиксированный порт: N» (1–65535;
+  неверное значение — предупреждение, запрос не уходит). `Apply` шлёт `setPort`;
+  агент сам останавливает/запускает сервер и откатывает настройку при ошибке.
+  При `port_busy` показывается сообщение об ошибке, старый порт/сервер остаются
+  работать; окно перечитывает состояние (`getSettings`/state-события).
+- эффективные папки данных и бэкапов (из `getSettings`/state), текущий порт;
+- «Открыть папку данных», «Открыть папку бэкапов», «Разрешить доступ из
+  локальной сети» (та же операция, что в меню), «Изменить папку данных…»;
+- «Применить»/«Закрыть»; на время `setPort`/`moveData` элементы блокируются,
+  «Закрыть» недоступна до завершения команды.
+
+**Перенос данных** (`Изменить папку данных…` → `moveData`):
+1. Стандартный folder picker (`IFileOpenDialog`, `FOS_PICKFOLDERS`), старт из
+   родителя текущей папки данных (или `DCS_TRAY_TEST_MOVE_TARGET` при
+   `DCS_TRAY_TEST_HOOK=1` — только для Windows-smoke).
+2. Предварительная проверка: путь должен быть на локальном фиксированном
+   диске, не UNC/съёмный/корень, не Рабочий стол и не OneDrive; тот же путь,
+   что текущий, отклоняется. Агент проверяет строже (`invalid_path`,
+   `target_not_empty`, `not_enough_space`, ...).
+3. Подтверждение: сервер будет остановлен, данные и бэкапы перенесены; сначала
+   создаётся резервная копия, старые каталоги удаляются только после успешной
+   проверки.
+4. `moveData {path}`: operation-фазы (`preflight`, `backing_up`, `copying`,
+   `verifying`, `switching`, `starting`, `health`, `deleting`, `done`/`failed`/
+   `rollback`) показываются в строке статуса окна; по ответу обновляются
+   эффективные пути/состояние.
+5. Успех: сообщение с новым путём, новой папкой бэкапов и `preBackupPath`;
+   при `cleanupPending:true` — список `remainingOldPaths` и подсказка удалить
+   вручную/повторным recovery (это успех: сервер уже на новом пути). Ошибка:
+   сообщение «данные и сервер остались на прежнем пути» + локализованный код;
+   агент откатывает `desktop.json`/сервер.
+
+**Резервная копия** (`Создать резервную копию` → `backup`): подтверждение (при
+работающем сервере он ненадолго останавливается и возвращается) → progress-
+диалог (`IDD_PROGRESS`): фазы `preflight`/`stopping`/`stopped`/`archiving`/
+`starting`; по завершении показывается путь архива и статус сервера
+(`restarted`); ошибка — `backup_failed`/локализованный код. «Закрыть» активна
+только после ответа; путь дублируется в `tray.log`.
+
+**Восстановление** (`Восстановить из копии…` → `restore`): выбор `.tar.gz`
+(`IFileOpenDialog` с фильтром; старт из `effectiveBackupDir`; в smoke —
+`DCS_TRAY_TEST_RESTORE_PATH`), предупреждение о замене данных и сохранении
+старого каталога как `.before-restore-*` → `restore {path}` → progress-диалог
+(`preflight`/`stopping`/`stopped`/`restoring`/`starting`); успех показывает
+`path`, `beforeRestore` и статус сервера; ошибка — локализованный код (старые
+данные и сервер возвращаются, кроме случая, когда данные уже восстановлены, а
+сервер не стартовал — это видно по коду/логу).
+
+**Recovery при старте:** агент до запуска сервера завершает/откатывает
+прерванный перенос и эмитит `event:"operation"` с `operation:"moveData"`,
+`recovery:true` и фазой `rollback` (откат) / `done` (`cleanupPending` +
+`remainingOldPaths`) / `failed` (`rollback_failed`). Трей пишет событие в
+`tray.log` и показывает balloon: «прерванный перенос завершён/отменён», при
+`cleanupPending` — список остатков; при `failed` — ошибку (MessageBox в
+обычном запуске, balloon в `--background`). Состояние `error` от агента
+показывается штатным путём; сервер не стартует до вмешательства.
 
 ### `--shutdown`: как ищется и что считается старой версией
 
@@ -402,7 +472,10 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | `TaskbarCreated` | `RegisterWindowMessageW("TaskbarCreated")` — пересоздание иконки |
 | Трей-колбэк | `WM_APP+1`; сообщения агента: `WM_APP+2` (строки), `WM_APP+3` (EOF stdout) |
 | Иконка трея | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк) |
-| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1008` LAN, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1006` backup, `1007` restore, `1008` LAN, `1009` settings, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск, `1015` папка бэкапов), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+| Тестовые env-обходы picker'ов (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_RESTORE_PATH` заменяет выбор `.tar.gz` в `restore`, `DCS_TRAY_TEST_MOVE_TARGET` — выбор папки в `moveData` (подтверждение/прогресс/ответы остаются реальными). Без хука переменные игнорируются. |
+| Окно параметров (`IDD_SETTINGS`) | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3017`): автозапуск, порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close. |
+| Progress-диалог (`IDD_PROGRESS`) | `IDD_PROGRESS` (`203`), `IDC_PROGRESS_TEXT` (`3101`), `IDC_PROGRESS_CLOSE` (`3102`); «Закрыть» активна после терминального ответа. |
 | Первый вход | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`. |
 | Startup-ярлык | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background` |
 
@@ -494,7 +567,7 @@ Unit-тесты:
 согласуется с lead (стенд Win11 ведёт `win11-stand`). Этапы 3–4 проверяются
 на Linux (сборка PE, `verify-pe`, `file`/`objdump`, host-самопроверка,
 unit-тесты) и на Win11 фейковым kit (`win11-smoke.ps1`, `win11-firstrun.ps1`,
-`win11-lan.ps1`).
+`win11-settings.ps1`, `win11-lan.ps1`).
 
 ### Windows-smoke (фейковый kit)
 
@@ -504,12 +577,15 @@ unit-тесты) и на Win11 фейковым kit (`win11-smoke.ps1`, `win11-f
 `stop`/`restart`/`exit` через тестовый хук, `--background`, `--shutdown` → 0,
 `--shutdown --report-running` → 4, старый консольный `runtime\node.exe` → 2,
 отсутствие `node.exe` → 3, автозапуск через пункт меню, LAN/UAC (отмена → 2,
-allow → 0 + правило, remove → 0 без правила), а также `win11-firstrun.ps1`
+allow → 0 + правило, remove → 0 без правила), `win11-firstrun.ps1`
 (авто-диалог первого входа в `--background`, копирование пароля в буфер,
 чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню,
-`--shutdown --report-running` → 4). Подробности, команды и ожидаемые
-результаты — в [`tests/windows/README.md`](tests/windows/README.md).
-RDP-сессию открывает `win11-stand`/lead; оркестратор
+`--shutdown --report-running` → 4), а также `win11-settings.ps1` (окно
+параметров, порт 31111/занятый 31113, автозапуск, `moveData` с
+`cleanupPending`, `backup`, `restore`, recovery-событие). Подробности,
+команды и ожидаемые результаты — в
+[`tests/windows/README.md`](tests/windows/README.md). RDP-сессию открывает
+`win11-stand`/lead; оркестратор
 `bash scripts/wintray/tests/windows/run-win11-smoke.sh` лишь использует уже
 поднятую сессию (или `--with-session`).
 
@@ -519,10 +595,32 @@ balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный 
 
 ## Ограничения этапов 3–4 и что осталось
 
-- Меню «Создать резервную копию», «Восстановить из копии…», «Параметры…»
-  показаны disabled — этапы 7/8.
-- Нет окна параметров (`getSettings`/`setPort`), выбора архива restore,
-  переноса данных (`moveData`), `--uninstall-data` — этапы 7–10.
+- `--uninstall-data` и удаление данных/ярлыков при деинсталляции (этап 10) —
+  не реализованы; `--uninstall-data` не начинался.
+- Нативные `IFileOpenDialog` (выбор папки для `moveData` и файла `.tar.gz` для
+  `restore`) — стандартные диалоги ОС; автоматический Win11-сценарий обходит
+  их test-only env-переменными, а сам выбор проверяется вручную/на реальном
+  стенде. Сами подтверждения, progress-диалоги, команды и ошибки покрыты
+  `win11-settings.ps1`.
+- `moveData`: предварительная проверка в трее (локальный фиксированный диск,
+  не UNC/съёмный/корень/Desktop/OneDrive, не тот же путь) дополняет проверки
+  агента; окончательное решение — за агентом (`invalid_path`,
+  `target_not_empty`, `not_enough_space`, ...). При `cleanupPending` старые
+  каталоги не удаляются треем — только показываются; повторный recovery
+  выполняет агент при следующем старте.
+- `restore`: если данные уже восстановлены, а сервер не стартовал, агент
+  возвращает ошибку с пояснением в `message`; трей показывает локализованный
+  код (`start_failed` и т.п.), подробность — в `tray.log`/`desktop-agent.log`.
+- Recovery-уведомления: при `failed` в `--background` — balloon, в обычном
+  запуске — MessageBox; состояние `error` от агента показывается штатным
+  путём (возможны два уведомления подряд).
+- Порт: смена через `setPort` может занимать до остановки+запуска сервера
+  (таймаут трея 150 с); при занятом порте показывается сообщение, старый
+  сервер остаётся рабочим (проверено на фейковом агенте).
+- Операции `backup`/`restore`/`moveData` блокируют меню и элементы окна
+  параметров; отмена операции протоколом не предусмотрена. Во время
+  подтверждающего MessageBox (`--shutdown`/выход) возможна задержка закрытия
+  до нажатия кнопки — штатный путь завершения дождётся закрытия диалога.
 - Первый вход: пароль показывается в read-only полях и копируется в буфер по
   кнопке; после закрытия диалога трей его не хранит (буфер обмена — до
   перезаписи пользователем). Кнопка «Открыть в браузере» при остановленном

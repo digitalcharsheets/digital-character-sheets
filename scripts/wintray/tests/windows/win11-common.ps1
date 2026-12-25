@@ -280,6 +280,9 @@ public static class DcsTrayTest {
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hDlg, int id);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, string lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, StringBuilder lParam);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hWnd);
     public static IntPtr FindDialogForProcess(uint pid) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, l) => {
@@ -298,6 +301,28 @@ public static class DcsTrayTest {
         StringBuilder sb = new StringBuilder(512);
         GetWindowText(hWnd, sb, 512);
         return sb.ToString();
+    }
+    public static IntPtr FindTopDialog(uint pid, int mustHaveControl, int buttonId, int excludeControl, string titleContains) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) => {
+            uint p;
+            GetWindowThreadProcessId(h, out p);
+            if (p != pid || !IsWindowVisible(h)) return true;
+            StringBuilder cls = new StringBuilder(64);
+            GetClassName(h, cls, 64);
+            if (cls.ToString() != "#32770") return true;
+            if (mustHaveControl != 0 && GetDlgItem(h, mustHaveControl) == IntPtr.Zero) return true;
+            if (buttonId != 0 && GetDlgItem(h, buttonId) == IntPtr.Zero) return true;
+            if (excludeControl != 0 && GetDlgItem(h, excludeControl) != IntPtr.Zero) return true;
+            if (!string.IsNullOrEmpty(titleContains)) {
+                StringBuilder tb = new StringBuilder(512);
+                GetWindowText(h, tb, 512);
+                if (tb.ToString().IndexOf(titleContains, StringComparison.OrdinalIgnoreCase) < 0) return true;
+            }
+            found = h;
+            return false;
+        }, IntPtr.Zero);
+        return found;
     }
 }
 '@

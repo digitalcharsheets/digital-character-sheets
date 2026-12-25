@@ -41,7 +41,15 @@ Next/агент не нужны: в фейковом kit вместо агент
 - `win11-firstrun.ps1`: авто-диалог первого входа в `--background`, пароль в
   буфере обмена по кнопке, чекбокс автозапуска/ярлык, `open` из диалога,
   `setFirstRunSeen` после закрытия, повторный показ из меню (хук `1012`),
-  `--shutdown --report-running` → `4`.
+  `--shutdown --report-running` → `4`;
+- `win11-settings.ps1` (этапы 7–9): окно параметров (хук `1009` →
+  `getSettings`), автозапуск из окна, фиксированный порт `31111` через
+  `setPort`, занятый `31113` (`DCS_FAKE_BUSY_PORT`) → сообщение об ошибке и
+  старый порт жив, `moveData` (цель из `DCS_TRAY_TEST_MOVE_TARGET`,
+  подтверждение, фазы, `cleanupPending`/`remainingOldPaths`), `backup`
+  (подтверждение → progress → путь архива и файл), `restore`
+  (`DCS_TRAY_TEST_RESTORE_PATH`, предупреждение → progress → `beforeRestore`),
+  recovery-событие `moveData` (`DCS_FAKE_RECOVERY=cleanup`) на старте.
 
 Что **не** проверяется этим сценарием (ручная приёмка/реальный kit):
 
@@ -61,6 +69,7 @@ Next/агент не нужны: в фейковом kit вместо агент
 | `win11-common.ps1` | Общие функции сценариев (Pass/Check/Wait-Until/JSON-чтение/сброс состояния/P-вызовы); оркестратор push-ит его в `%TEMP%\dcs-win11-stand`, сценарии подключают dot-source. |
 | `win11-smoke.ps1` | Основной сценарий (CLI/запуск/stop/restart/exit/background/shutdown/`--report-running`/старый процесс/нет node/автозапуск из меню). |
 | `win11-firstrun.ps1` | Первый вход и автозапуск: диалог, буфер обмена, чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню, `--report-running` → 4. |
+| `win11-settings.ps1` | Этапы 7–9: окно параметров, порт/port_busy, автозапуск, `moveData`/`cleanupPending`, `backup`, `restore`, recovery-событие. |
 | `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
 | `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
 
@@ -103,10 +112,10 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --with-session
 # один раз перед ручными exec-запусками: положить общие функции рядом с zip
 $W push scripts/wintray/tests/windows/win11-common.ps1 '%TEMP%\dcs-win11-stand\win11-common.ps1'
 
-# только основной сценарий, без первого входа и LAN/UAC
-bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan --skip-firstrun
+# только основной сценарий, без первого входа/параметров и LAN/UAC
+bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan --skip-firstrun --skip-settings
 
-# без LAN/UAC, но с первым входом/автозапуском
+# без LAN/UAC, но с первым входом/автозапуском и этапами 7–9
 bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan
 
 # пересобрать kit и прогнать заново
@@ -123,13 +132,14 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --uac-delay 7
    (сценарии запускаются одним `payload.ps1` и подключают его dot-source);
 3. запускает `win11-smoke.ps1` (`win11-stand exec -t 240 --file ... -KitZip ...`);
 4. запускает `win11-firstrun.ps1` (если не `--skip-firstrun`);
-5. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
+5. запускает `win11-settings.ps1` (если не `--skip-settings`);
+6. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
    скриншот UAC, кликает «Да»/«Нет» по координатам харнесса
    (`WIN11_UAC_YES_X`/`WIN11_UAC_NO_X`/`WIN11_UAC_Y`, по умолчанию для
    1440×900: Да = `629,596`, Нет = `824,596`), затем `-Phase finish`;
    сценарии: cancel (`allow`, ожидается `2`), allow (`0`, правило есть),
    remove (`0`, правила нет);
-6. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
+7. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
 
 Лог и скриншоты UAC: `scripts/wintray/build/win11-smoke/evidence/`.
 
@@ -142,6 +152,9 @@ $W exec -t 240 --file scripts/wintray/tests/windows/win11-smoke.ps1 -KitZip '%TE
 
 # первый вход/автозапуск (UAC не нужен):
 $W exec -t 240 --file scripts/wintray/tests/windows/win11-firstrun.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
+
+# параметры/порт/backup/restore/moveData (UAC не нужен):
+$W exec -t 300 --file scripts/wintray/tests/windows/win11-settings.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
 
 # LAN cancel (UAC «Нет»):
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 2 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
@@ -205,6 +218,12 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 Фейковый агент в базовом сценарии отдаёт `hasCredentials=true`,
 `firstRunSeen=true` (авто-диалог не блокирует прогон); `win11-firstrun.ps1`
 выставляет `DCS_FAKE_HAS_CREDENTIALS=1`, `DCS_FAKE_FIRST_RUN_UNSEEN=1`.
+`win11-settings.ps1` использует только тестовые env при `DCS_TRAY_TEST_HOOK=1`:
+`DCS_TRAY_TEST_MOVE_TARGET` (вместо folder picker), `DCS_TRAY_TEST_RESTORE_PATH`
+(вместо file picker), `DCS_FAKE_BUSY_PORT=31113` (port_busy),
+`DCS_FAKE_CLEANUP_PENDING=1` (cleanupPending), `DCS_FAKE_RECOVERY=cleanup`
+(recovery-событие на старте); подтверждения и progress-диалоги проходятся
+реальными кликами по кнопкам `IDYES`/`IDOK`/`BM_CLICK`.
 Это позволяет детерминированно проверить stop/restart/exit без кликов по
 трею/меню. Хук описан в основном `scripts/wintray/README.md`.
 
@@ -221,6 +240,10 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 `RESULT: PASSED` и пути лога/скриншотов. Оркестратор требует и код `0`, и
 соответствующий маркер (`SMOKE RESULT`/`FIRST-RUN RESULT`/`LAN RESULT`/
 `PREPARE_OK`), чтобы parse error или ненулевой код не дали ложный PASS.
+`win11-settings.ps1` печатает `PASS …`/`FAIL …` и заканчивается
+`SETTINGS RESULT: PASSED (N checks)`; при падении — диагностика
+(`state.json`, `commands.log`, `tray.log`, `desktop-agent.log`, процессы kit).
+Оркестратор требует и код `0`, и маркер `SETTINGS RESULT: PASSED`.
 При падении `win11-smoke.ps1` печатает диагностику: `state.json`,
 `commands.log`, `open.log`, `tray.log`, `desktop-agent.log`, список процессов
 из kit.
@@ -250,3 +273,9 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
   запускается сценарием (проверяются target/args ярлыка).
 - `win11-smoke.ps1` не должен запускаться одновременно с другими тестами,
   использующими RDP-сессию; `run-win11-smoke.sh` предполагает одну сессию.
+- `win11-settings.ps1`: нативные `IFileOpenDialog` (выбор папки/архива)
+  заменены тестовыми env-переменными (см. выше); сам выбор папки/файла —
+  стандартный диалог ОС, проверяется вручную/на реальном kit. Текст
+  MessageBox/статиков читается через `WM_GETTEXT`/`WM_SETTEXT`; при другой
+  локали Windows проверки текста (`Перенос`, `бэкап`, `Восстановление`)
+  ориентируются на русскую UI-локаль стенда.

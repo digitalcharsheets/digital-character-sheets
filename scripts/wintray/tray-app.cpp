@@ -3,12 +3,15 @@
 #include <commctrl.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <utility>
 
 #include "autostart.h"
 #include "cli.h"
+#include "picker.h"
 #include "resource.h"
 #include "tray-constants.h"
 #include "version-info.h"
@@ -27,6 +30,13 @@ constexpr ULONGLONG kRestartTimeoutMs = 120000;
 constexpr ULONGLONG kStopTimeoutMs = 30000;
 constexpr ULONGLONG kQuitTimeoutMs = 20000;
 constexpr ULONGLONG kOpenTimeoutMs = 10000;
+// Этапы 7–9: настройки/бэкап/восстановление/перенос данных. Агент сам
+// возвращает ошибки; это страховочные верхние границы.
+constexpr ULONGLONG kSettingsTimeoutMs = 10000;
+constexpr ULONGLONG kSetPortTimeoutMs = 150000;
+constexpr ULONGLONG kBackupTimeoutMs = 600000;
+constexpr ULONGLONG kRestoreTimeoutMs = 600000;
+constexpr ULONGLONG kMoveDataTimeoutMs = 900000;
 constexpr ULONGLONG kQuitAgentExitMs = 40000;
 constexpr ULONGLONG kExitEofAgentWaitMs = 30000;
 constexpr ULONGLONG kExitOverallMs = 90000;
@@ -69,6 +79,78 @@ std::wstring PortVersionDetails(const proto::StateInfo& info,
   return details;
 }
 
+// Строки путей (remainingOldPaths) для сообщений moveData/recovery.
+std::wstring JoinPathLines(const std::vector<std::string>& paths) {
+  std::wstring text;
+  for (size_t i = 0; i < paths.size(); ++i) {
+    if (i != 0) text += L"\n";
+    text += L"  - " + Widen(paths[i]);
+  }
+  return text;
+}
+
+std::wstring NormalizePathForCompare(std::wstring path) {
+  while (path.size() > 3 &&
+         (path.back() == L'\\' || path.back() == L'/')) {
+    path.pop_back();
+  }
+  std::transform(path.begin(), path.end(), path.begin(), [](wchar_t c) {
+    return static_cast<wchar_t>(std::towlower(c));
+  });
+  return path;
+}
+
+std::wstring GetDlgText(HWND hwnd, int id) {
+  wchar_t buffer[1024] = {0};
+  GetDlgItemTextW(hwnd, id, buffer,
+                  static_cast<int>(sizeof(buffer) / sizeof(buffer[0])));
+  return std::wstring(buffer);
+}
+
+std::wstring ReadEnvValue(const wchar_t* name) {
+  wchar_t buffer[32768];
+  const DWORD length = GetEnvironmentVariableW(
+      name, buffer, static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0])));
+  if (length == 0 || length >= sizeof(buffer) / sizeof(buffer[0])) {
+    return std::wstring();
+  }
+  return std::wstring(buffer, length);
+}
+
+void CenterDialogOnScreen(HWND hwnd) {
+  RECT rect{};
+  if (!GetWindowRect(hwnd, &rect)) return;
+  const int width = rect.right - rect.left;
+  const int height = rect.bottom - rect.top;
+  const int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+  const int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+  SetWindowPos(hwnd, nullptr, (screenWidth - width) / 2,
+               (screenHeight - height) / 2, 0, 0,
+               SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+std::wstring EffectiveDataDirText(const proto::StateInfo& state,
+                                  const proto::SettingsInfo& settings) {
+  if (settings.hasEffectiveDataDir && !settings.effectiveDataDir.empty()) {
+    return Widen(settings.effectiveDataDir);
+  }
+  if (state.hasEffectiveDataDir && !state.effectiveDataDir.empty()) {
+    return Widen(state.effectiveDataDir);
+  }
+  return std::wstring(L"—");
+}
+
+std::wstring EffectiveBackupDirText(const proto::StateInfo& state,
+                                    const proto::SettingsInfo& settings) {
+  if (settings.hasEffectiveBackupDir && !settings.effectiveBackupDir.empty()) {
+    return Widen(settings.effectiveBackupDir);
+  }
+  if (state.hasEffectiveBackupDir && !state.effectiveBackupDir.empty()) {
+    return Widen(state.effectiveBackupDir);
+  }
+  return std::wstring(L"—");
+}
+
 }  // namespace
 
 const wchar_t* TrayApp::KindName(PendingKind kind) {
@@ -89,6 +171,16 @@ const wchar_t* TrayApp::KindName(PendingKind kind) {
       return L"credentials";
     case PendingKind::SetFirstRunSeen:
       return L"setFirstRunSeen";
+    case PendingKind::GetSettings:
+      return L"getSettings";
+    case PendingKind::SetPort:
+      return L"setPort";
+    case PendingKind::Backup:
+      return L"backup";
+    case PendingKind::Restore:
+      return L"restore";
+    case PendingKind::MoveData:
+      return L"moveData";
   }
   return L"?";
 }
@@ -706,6 +798,32 @@ bool TrayApp::CanFirstRun() const {
   return true;
 }
 
+bool TrayApp::CanRunDataOperation() const {
+  if (exiting_ || dialogOpen_ || !agentReady_ || operationActive_) return false;
+  if (!pending_.empty()) return false;
+  return state_ == proto::AgentState::Running ||
+         state_ == proto::AgentState::Degraded ||
+         state_ == proto::AgentState::Stopped;
+}
+
+bool TrayApp::CanBackup() const { return CanRunDataOperation(); }
+bool TrayApp::CanRestore() const { return CanRunDataOperation(); }
+
+bool TrayApp::CanOpenSettings() const {
+  if (exiting_ || dialogOpen_ || !agentReady_ || operationActive_) return false;
+  if (!pending_.empty()) return false;
+  return state_ == proto::AgentState::Running ||
+         state_ == proto::AgentState::Degraded ||
+         state_ == proto::AgentState::Stopped ||
+         state_ == proto::AgentState::Error;
+}
+
+bool TrayApp::CanOpenBackup() const {
+  if (exiting_ || !stateInfo_.hasEffectiveBackupDir) return false;
+  if (stateInfo_.effectiveBackupDir.empty()) return false;
+  return DirExists(Widen(stateInfo_.effectiveBackupDir));
+}
+
 HMENU TrayApp::BuildMenu() {
   HMENU menu = CreatePopupMenu();
   if (menu == nullptr) return nullptr;
@@ -728,10 +846,8 @@ HMENU TrayApp::BuildMenu() {
   add(tray::kMenuRestart, strings::Str::MenuRestart, CanRestart());
   separator();
 
-  // Бэкап/восстановление и параметры появятся на этапах 4/7/8; структура меню
-  // уже сейчас, пункты без данных disabled.
-  add(tray::kMenuBackup, strings::Str::MenuBackup, false);
-  add(tray::kMenuRestore, strings::Str::MenuRestore, false);
+  add(tray::kMenuBackup, strings::Str::MenuBackup, CanBackup());
+  add(tray::kMenuRestore, strings::Str::MenuRestore, CanRestore());
   separator();
 
   add(tray::kMenuAllowLan, strings::Str::MenuAllowLan, !exiting_);
@@ -741,7 +857,7 @@ HMENU TrayApp::BuildMenu() {
                   (IsAutostartEnabled() ? MF_CHECKED : 0),
               tray::kMenuAutostart,
               strings::Get(strings::Str::MenuAutostart, lang_));
-  add(tray::kMenuSettings, strings::Str::MenuSettings, false);
+  add(tray::kMenuSettings, strings::Str::MenuSettings, CanOpenSettings());
   separator();
 
   const std::wstring dataDir = Widen(stateInfo_.effectiveDataDir);
@@ -752,6 +868,7 @@ HMENU TrayApp::BuildMenu() {
   const bool logAvailable = !exiting_ && !logPath.empty() && FileExists(logPath);
   add(tray::kMenuOpenDataFolder, strings::Str::MenuOpenDataFolder,
       dataFolderAvailable);
+  add(tray::kMenuOpenBackup, strings::Str::MenuOpenBackup, CanOpenBackup());
   add(tray::kMenuOpenLog, strings::Str::MenuOpenLog, logAvailable);
 
   if (stateInfo_.hasHasCredentials && stateInfo_.hasCredentials) {
@@ -814,6 +931,18 @@ void TrayApp::OnMenuCommand(UINT id) {
     case tray::kMenuOpenLog:
       OpenServerLog();
       break;
+    case tray::kMenuOpenBackup:
+      OpenBackupFolder();
+      break;
+    case tray::kMenuBackup:
+      StartBackup();
+      break;
+    case tray::kMenuRestore:
+      StartRestore();
+      break;
+    case tray::kMenuSettings:
+      RequestSettings();
+      break;
     case tray::kMenuFirstRun:
       RequestCredentials(true);
       break;
@@ -856,6 +985,632 @@ void TrayApp::OpenServerLog() {
   if (reinterpret_cast<INT_PTR>(result) <= 32) {
     ShowErrorBox(strings::Get(strings::Str::OpenLogFailed, lang_));
   }
+}
+
+void TrayApp::OpenBackupFolder() {
+  if (!CanOpenBackup()) return;
+  const std::wstring dir = Widen(stateInfo_.effectiveBackupDir);
+  const HINSTANCE result =
+      ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr,
+                    SW_SHOWNORMAL);
+  if (reinterpret_cast<INT_PTR>(result) <= 32) {
+    LogTray(L"не удалось открыть папку бэкапов: " + dir);
+    ShowErrorBox(strings::Get(strings::Str::OpenBackupFailed, lang_));
+  }
+}
+
+void TrayApp::RequestSettings() {
+  if (!CanOpenSettings()) return;
+  LogTray(L"запрос настроек (getSettings)");
+  SendCommand("getSettings", PendingKind::GetSettings, kSettingsTimeoutMs,
+              false, true);
+}
+
+void TrayApp::SetSettingsBusy(bool busy, const std::wstring& status) {
+  settingsBusy_ = busy;
+  if (settingsHwnd_ == nullptr) return;
+  if (!status.empty()) {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, status.c_str());
+  }
+  UpdateSettingsDialog();
+}
+
+void TrayApp::FillSettingsControls() {
+  if (settingsHwnd_ == nullptr) return;
+  const int portSetting =
+      settingsInfo_.hasPortSetting ? settingsInfo_.portSetting
+                                   : stateInfo_.portSetting;
+  const bool autoMode = portSetting == 0;
+  CheckRadioButton(settingsHwnd_, IDC_SET_PORT_AUTO, IDC_SET_PORT_FIXED,
+                   autoMode ? IDC_SET_PORT_AUTO : IDC_SET_PORT_FIXED);
+  const int effectivePort =
+      settingsInfo_.hasPort && settingsInfo_.port > 0
+          ? settingsInfo_.port
+          : (stateInfo_.hasPort && stateInfo_.port > 0 ? stateInfo_.port : 0);
+  const std::wstring editText =
+      autoMode ? (effectivePort > 0 ? std::to_wstring(effectivePort)
+                                    : std::wstring(L"3000"))
+               : std::to_wstring(portSetting);
+  SetDlgItemTextW(settingsHwnd_, IDC_SET_PORT_EDIT, editText.c_str());
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_PORT_EDIT),
+               (!autoMode && !settingsBusy_) ? TRUE : FALSE);
+  UpdateSettingsDialog();
+}
+
+void TrayApp::UpdateSettingsDialog() {
+  if (settingsHwnd_ == nullptr) return;
+  const int effectivePort =
+      stateInfo_.hasPort && stateInfo_.port > 0
+          ? stateInfo_.port
+          : (settingsInfo_.hasPort ? settingsInfo_.port : 0);
+  std::wstring current = strings::Get(strings::Str::SettingsCurrentPort, lang_);
+  current += L" ";
+  current += effectivePort > 0 ? std::to_wstring(effectivePort) : L"—";
+  SetDlgItemTextW(settingsHwnd_, IDC_SET_CURRENT, current.c_str());
+
+  const std::wstring dataDir =
+      EffectiveDataDirText(stateInfo_, settingsInfo_);
+  const std::wstring backupDir =
+      EffectiveBackupDirText(stateInfo_, settingsInfo_);
+  SetDlgItemTextW(settingsHwnd_, IDC_SET_DATA_DIR, dataDir.c_str());
+  SetDlgItemTextW(settingsHwnd_, IDC_SET_BACKUP_DIR, backupDir.c_str());
+
+  const bool editable = agentReady_ && !exiting_ && !settingsBusy_;
+  const bool fixedMode =
+      IsDlgButtonChecked(settingsHwnd_, IDC_SET_PORT_FIXED) == BST_CHECKED;
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_AUTOSTART),
+               editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_PORT_AUTO),
+               editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_PORT_FIXED),
+               editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_PORT_EDIT),
+               (editable && fixedMode) ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_APPLY),
+               editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_LAN),
+               editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_MOVE),
+               (editable && dataDir != L"—" && !dataDir.empty()) ? TRUE
+                                                                : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_OPEN_DATA),
+               (dataDir != L"—" && DirExists(dataDir)) ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_OPEN_BACKUP),
+               (backupDir != L"—" && DirExists(backupDir)) ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_CLOSE),
+               settingsBusy_ ? FALSE : TRUE);
+}
+
+void TrayApp::OnSettingsAutostartClicked() {
+  if (settingsHwnd_ == nullptr || settingsBusy_) return;
+  const bool desired =
+      IsDlgButtonChecked(settingsHwnd_, IDC_SET_AUTOSTART) == BST_CHECKED;
+  std::wstring error;
+  if (!SetAutostartEnabled(desired, &error)) {
+    LogTray(L"автозапуск из параметров: ошибка: " + error);
+    const std::wstring text =
+        std::wstring(strings::Get(strings::Str::FirstRunAutostartFailed,
+                                  lang_)) +
+        L"\n" + error;
+    MessageBoxW(settingsHwnd_, text.c_str(),
+                strings::Get(strings::Str::AppName, lang_),
+                MB_OK | MB_ICONERROR);
+    CheckDlgButton(settingsHwnd_, IDC_SET_AUTOSTART,
+                   desired ? BST_UNCHECKED : BST_CHECKED);
+    SetDlgItemTextW(
+        settingsHwnd_, IDC_SET_STATUS,
+        strings::Get(strings::Str::FirstRunAutostartFailed, lang_));
+  } else {
+    LogTray(desired ? L"автозапуск включён (параметры)"
+                    : L"автозапуск выключен (параметры)");
+    SetDlgItemTextW(
+        settingsHwnd_, IDC_SET_STATUS,
+        strings::Get(desired ? strings::Str::FirstRunAutostartOn
+                             : strings::Str::FirstRunAutostartOff,
+                     lang_));
+  }
+  UpdateSettingsDialog();
+}
+
+void TrayApp::OnSettingsApplyPort() {
+  if (settingsHwnd_ == nullptr || settingsBusy_) return;
+  const bool autoMode =
+      IsDlgButtonChecked(settingsHwnd_, IDC_SET_PORT_AUTO) == BST_CHECKED;
+  int port = 0;
+  if (!autoMode) {
+    const std::wstring raw = TrimText(GetDlgText(settingsHwnd_, IDC_SET_PORT_EDIT), 32);
+    bool digits = !raw.empty() && raw.size() <= 5;
+    for (wchar_t c : raw) {
+      if (c < L'0' || c > L'9') {
+        digits = false;
+        break;
+      }
+    }
+    if (digits) {
+      for (wchar_t c : raw) port = port * 10 + static_cast<int>(c - L'0');
+    }
+    if (!digits || port < 1 || port > 65535) {
+      SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                      strings::Get(strings::Str::SettingsPortInvalid, lang_));
+      MessageBoxW(settingsHwnd_,
+                  strings::Get(strings::Str::SettingsPortInvalid, lang_),
+                  strings::Get(strings::Str::SettingsTitle, lang_),
+                  MB_OK | MB_ICONWARNING);
+      SetFocus(GetDlgItem(settingsHwnd_, IDC_SET_PORT_EDIT));
+      return;
+    }
+  }
+  const int currentSetting =
+      settingsInfo_.hasPortSetting ? settingsInfo_.portSetting
+                                   : stateInfo_.portSetting;
+  if (port == currentSetting) {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                    strings::Get(strings::Str::SettingsPortUnchanged, lang_));
+    return;
+  }
+  SetSettingsBusy(true,
+                  strings::Get(strings::Str::SettingsApplyingPort, lang_));
+  std::vector<std::pair<std::string, JsonValue>> fields;
+  fields.emplace_back("port", JsonValue::MakeInt(port));
+  SendCommand("setPort", PendingKind::SetPort, kSetPortTimeoutMs, false, true,
+              fields);
+}
+
+void TrayApp::OnSettingsMoveData() {
+  if (settingsHwnd_ == nullptr || settingsBusy_) return;
+  const std::wstring current =
+      EffectiveDataDirText(stateInfo_, settingsInfo_);
+  if (current.empty() || current == L"—") {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                    strings::Get(strings::Str::SettingsDataDirMissing, lang_));
+    ShowErrorBox(strings::Get(strings::Str::SettingsDataDirMissing, lang_));
+    return;
+  }
+  std::wstring target;
+  std::wstring error;
+  const std::wstring initial = DirName(current);
+  // Только для Windows-smoke (DCS_TRAY_TEST_HOOK=1): позволяет обойти
+  // нативный folder picker и проверить остальной сценарий moveData.
+  if (testHookEnabled_) target = ReadEnvValue(L"DCS_TRAY_TEST_MOVE_TARGET");
+  if (target.empty() &&
+      !PickFolder(settingsHwnd_, initial,
+                  strings::Get(strings::Str::MoveDataPickerTitle, lang_),
+                  &target, &error)) {
+    if (!error.empty()) {
+      LogTray(L"выбор папки данных: " + error);
+      ShowErrorBox(std::wstring(strings::Get(strings::Str::PickerError, lang_)) +
+                   L"\n" + error);
+    }
+    return;
+  }
+  if (target.empty()) return;
+  if (NormalizePathForCompare(target) == NormalizePathForCompare(current)) {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                    strings::Get(strings::Str::MoveDataSameFolder, lang_));
+    MessageBoxW(settingsHwnd_,
+                strings::Get(strings::Str::MoveDataSameFolder, lang_),
+                strings::Get(strings::Str::MoveDataProgressTitle, lang_),
+                MB_OK | MB_ICONINFORMATION);
+    return;
+  }
+  if (!IsLocalFixedFolder(target)) {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                    strings::Get(strings::Str::MoveDataInvalidFolder, lang_));
+    MessageBoxW(settingsHwnd_,
+                strings::Get(strings::Str::MoveDataInvalidFolder, lang_),
+                strings::Get(strings::Str::MoveDataProgressTitle, lang_),
+                MB_OK | MB_ICONWARNING);
+    return;
+  }
+  const std::wstring confirm =
+      std::wstring(strings::Get(strings::Str::MoveDataConfirmPrefix, lang_)) +
+      target +
+      strings::Get(strings::Str::MoveDataConfirmSuffix, lang_);
+  if (MessageBoxW(settingsHwnd_, confirm.c_str(),
+                  strings::Get(strings::Str::MoveDataConfirmTitle, lang_),
+                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) != IDYES) {
+    return;
+  }
+  SetSettingsBusy(true, strings::Get(strings::Str::PhasePreflight, lang_));
+  std::vector<std::pair<std::string, JsonValue>> fields;
+  fields.emplace_back("path", JsonValue::MakeString(Narrow(target)));
+  SendCommand("moveData", PendingKind::MoveData, kMoveDataTimeoutMs, false,
+              true, fields);
+}
+
+void TrayApp::OnSettingsLan() {
+  if (settingsHwnd_ == nullptr || settingsBusy_) return;
+  AllowLanFromMenu();
+  if (settingsHwnd_ != nullptr) {
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS,
+                    strings::Get(strings::Str::SettingsStatusReady, lang_));
+    UpdateSettingsDialog();
+  }
+}
+
+void TrayApp::ShowSettingsDialog() {
+  if (hwnd_ == nullptr || dialogOpen_) return;
+  settingsBusy_ = false;
+  dialogOpen_ = true;
+  DialogBoxParamW(instance_, MAKEINTRESOURCEW(IDD_SETTINGS), hwnd_,
+                  &TrayApp::SettingsDialogProc,
+                  reinterpret_cast<LPARAM>(this));
+  settingsHwnd_ = nullptr;
+  dialogOpen_ = false;
+  settingsBusy_ = false;
+  UpdateUi();
+}
+
+INT_PTR CALLBACK TrayApp::SettingsDialogProc(HWND hwnd, UINT message,
+                                             WPARAM wParam, LPARAM lParam) {
+  TrayApp* app = nullptr;
+  if (message == WM_INITDIALOG) {
+    app = reinterpret_cast<TrayApp*>(lParam);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
+    if (app != nullptr) app->settingsHwnd_ = hwnd;
+  } else {
+    app = reinterpret_cast<TrayApp*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+  }
+  if (app == nullptr) return FALSE;
+  return app->HandleSettingsDialog(hwnd, message, wParam, lParam);
+}
+
+INT_PTR TrayApp::HandleSettingsDialog(HWND hwnd, UINT message, WPARAM wParam,
+                                      LPARAM lParam) {
+  (void)lParam;
+  switch (message) {
+    case WM_INITDIALOG: {
+      SetWindowTextW(hwnd, strings::Get(strings::Str::SettingsTitle, lang_));
+      CenterDialogOnScreen(hwnd);
+      SetDlgItemTextW(hwnd, IDC_SET_AUTOSTART,
+                      strings::Get(strings::Str::MenuAutostart, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_PORT_GROUP,
+                      strings::Get(strings::Str::SettingsPortGroup, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_PORT_AUTO,
+                      strings::Get(strings::Str::SettingsPortAuto, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_PORT_FIXED,
+                      strings::Get(strings::Str::SettingsPortFixed, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_DATA_LABEL,
+                      strings::Get(strings::Str::SettingsDataLabel, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_BACKUP_LABEL,
+                      strings::Get(strings::Str::SettingsBackupLabel, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_MOVE,
+                      strings::Get(strings::Str::SettingsMoveData, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_OPEN_DATA,
+                      strings::Get(strings::Str::MenuOpenDataFolder, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_OPEN_BACKUP,
+                      strings::Get(strings::Str::MenuOpenBackup, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_LAN,
+                      strings::Get(strings::Str::MenuAllowLan, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_APPLY,
+                      strings::Get(strings::Str::SettingsApply, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_CLOSE,
+                      strings::Get(strings::Str::FirstRunClose, lang_));
+      SetDlgItemTextW(hwnd, IDC_SET_STATUS,
+                      strings::Get(strings::Str::SettingsStatusReady, lang_));
+      SendDlgItemMessageW(hwnd, IDC_SET_PORT_EDIT, EM_SETLIMITTEXT, 5, 0);
+      CheckDlgButton(hwnd, IDC_SET_AUTOSTART,
+                     IsAutostartEnabled() ? BST_CHECKED : BST_UNCHECKED);
+      FillSettingsControls();
+      const bool fixedMode =
+          IsDlgButtonChecked(hwnd, IDC_SET_PORT_FIXED) == BST_CHECKED;
+      SetFocus(GetDlgItem(hwnd, fixedMode ? IDC_SET_PORT_EDIT
+                                          : IDC_SET_CLOSE));
+      return FALSE;
+    }
+    case WM_COMMAND: {
+      const UINT id = LOWORD(wParam);
+      const UINT code = HIWORD(wParam);
+      switch (id) {
+        case IDC_SET_AUTOSTART:
+          if (code == BN_CLICKED) OnSettingsAutostartClicked();
+          return TRUE;
+        case IDC_SET_PORT_AUTO:
+        case IDC_SET_PORT_FIXED: {
+          if (code == BN_CLICKED) {
+            if (id == IDC_SET_PORT_FIXED) {
+              const std::wstring text = GetDlgText(hwnd, IDC_SET_PORT_EDIT);
+              if (TrimText(text, 16).empty()) {
+                const int effectivePort =
+                    stateInfo_.hasPort && stateInfo_.port > 0
+                        ? stateInfo_.port
+                        : 3000;
+                SetDlgItemTextW(hwnd, IDC_SET_PORT_EDIT,
+                                std::to_wstring(effectivePort).c_str());
+              }
+            }
+            UpdateSettingsDialog();
+          }
+          return TRUE;
+        }
+        case IDC_SET_APPLY:
+          if (code == BN_CLICKED) OnSettingsApplyPort();
+          return TRUE;
+        case IDC_SET_MOVE:
+          if (code == BN_CLICKED) OnSettingsMoveData();
+          return TRUE;
+        case IDC_SET_OPEN_DATA:
+          if (code == BN_CLICKED) OpenDataFolder();
+          return TRUE;
+        case IDC_SET_OPEN_BACKUP:
+          if (code == BN_CLICKED) OpenBackupFolder();
+          return TRUE;
+        case IDC_SET_LAN:
+          if (code == BN_CLICKED) OnSettingsLan();
+          return TRUE;
+        case IDC_SET_CLOSE:
+        case IDCANCEL:
+          if (settingsBusy_) return TRUE;
+          EndDialog(hwnd, IDOK);
+          return TRUE;
+        default:
+          break;
+      }
+      break;
+    }
+    case WM_CLOSE:
+      if (settingsBusy_) return TRUE;
+      EndDialog(hwnd, IDCANCEL);
+      return TRUE;
+    case WM_DESTROY:
+      if (settingsHwnd_ == hwnd) settingsHwnd_ = nullptr;
+      return TRUE;
+    default:
+      break;
+  }
+  return FALSE;
+}
+
+std::wstring TrayApp::OperationPhaseText(const proto::OperationInfo& op) const {
+  strings::Str key = strings::Str::PhasePreflight;
+  if (op.phase == "stopping") {
+    key = strings::Str::PhaseStopping;
+  } else if (op.phase == "stopped") {
+    key = strings::Str::PhaseStopped;
+  } else if (op.phase == "archiving") {
+    key = strings::Str::PhaseArchiving;
+  } else if (op.phase == "backing_up") {
+    key = strings::Str::PhaseBackingUp;
+  } else if (op.phase == "restoring") {
+    key = strings::Str::PhaseRestoring;
+  } else if (op.phase == "copying") {
+    key = strings::Str::PhaseCopying;
+  } else if (op.phase == "verifying") {
+    key = strings::Str::PhaseVerifying;
+  } else if (op.phase == "switching") {
+    key = strings::Str::PhaseSwitching;
+  } else if (op.phase == "starting") {
+    key = strings::Str::PhaseStarting;
+  } else if (op.phase == "health") {
+    key = strings::Str::PhaseHealth;
+  } else if (op.phase == "deleting") {
+    key = strings::Str::PhaseDeleting;
+  } else if (op.phase == "done") {
+    key = strings::Str::PhaseDone;
+  } else if (op.phase == "failed") {
+    key = strings::Str::PhaseFailed;
+  } else if (op.phase == "rollback") {
+    key = strings::Str::PhaseRollback;
+  }
+  return strings::Get(key, lang_);
+}
+
+void TrayApp::HandleRecoveryEvent(const proto::OperationInfo& op) {
+  if (exiting_) return;
+  const std::wstring title =
+      strings::Get(strings::Str::RecoveryTitle, lang_);
+  if (op.phase == "done") {
+    std::wstring text;
+    if (op.hasActiveDataDir && !op.activeDataDir.empty()) {
+      text = std::wstring(
+                 strings::Get(strings::Str::RecoveryDonePrefix, lang_)) +
+             Widen(op.activeDataDir);
+    } else {
+      text = strings::Get(strings::Str::RecoveryDone, lang_);
+    }
+    if (op.hasCleanupPending && op.cleanupPending &&
+        !op.remainingOldPaths.empty()) {
+      text += L"\n\n";
+      text += strings::Get(strings::Str::RecoveryCleanupPrefix, lang_);
+      text += JoinPathLines(op.remainingOldPaths);
+      text += L"\n";
+      text += strings::Get(strings::Str::RecoveryCleanupHint, lang_);
+    }
+    LogTray(L"recovery: " + text);
+    ShowBalloon(title, TrimText(text, 250), NIIF_INFO);
+  } else if (op.phase == "rollback") {
+    const std::wstring text =
+        strings::Get(strings::Str::RecoveryRollback, lang_);
+    LogTray(L"recovery: " + text);
+    ShowBalloon(title, TrimText(text, 250), NIIF_INFO);
+  } else if (op.phase == "failed") {
+    const std::wstring error = ErrorTextFromCode(op.code, op.message);
+    const std::wstring text =
+        std::wstring(strings::Get(strings::Str::RecoveryFailedPrefix, lang_)) +
+        error;
+    LogTray(L"recovery: " + text);
+    if (background_) {
+      ShowBalloon(title, TrimText(text, 250), NIIF_ERROR);
+    } else {
+      ShowErrorBox(text);
+    }
+  }
+}
+
+void TrayApp::HandleOperationEvent(const proto::OperationInfo& op) {
+  if (op.hasRecovery && op.recovery) {
+    HandleRecoveryEvent(op);
+    return;
+  }
+  if (op.operation == "moveData" && settingsHwnd_ != nullptr && settingsBusy_) {
+    std::wstring text = OperationPhaseText(op);
+    if (op.phase == "failed" && op.hasCode) {
+      text += L"\n" + ErrorTextFromCode(op.code, op.message);
+    }
+    SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+    return;
+  }
+  if ((op.operation == "backup" || op.operation == "restore") &&
+      progressHwnd_ != nullptr && !progressDone_) {
+    std::wstring text = OperationPhaseText(op);
+    if (op.phase == "failed" && op.hasCode) {
+      text += L"\n" + ErrorTextFromCode(op.code, op.message);
+    }
+    progressText_ = text;
+    UpdateProgressDialog();
+    return;
+  }
+  if (op.phase == "failed" && !exiting_) {
+    ShowErrorTransition(ErrorTextFromCode(op.code, op.message));
+  }
+}
+
+void TrayApp::ShowProgressDialog(const std::wstring& title,
+                                 const std::wstring& initialText) {
+  if (hwnd_ == nullptr || dialogOpen_) return;
+  progressTitle_ = title;
+  progressText_ = initialText;
+  progressDone_ = false;
+  progressFailed_ = false;
+  dialogOpen_ = true;
+  DialogBoxParamW(instance_, MAKEINTRESOURCEW(IDD_PROGRESS), hwnd_,
+                  &TrayApp::ProgressDialogProc,
+                  reinterpret_cast<LPARAM>(this));
+  progressHwnd_ = nullptr;
+  dialogOpen_ = false;
+  progressDone_ = false;
+  progressFailed_ = false;
+  UpdateUi();
+}
+
+void TrayApp::UpdateProgressDialog() {
+  if (progressHwnd_ == nullptr) return;
+  SetWindowTextW(progressHwnd_, progressTitle_.c_str());
+  SetDlgItemTextW(progressHwnd_, IDC_PROGRESS_TEXT, progressText_.c_str());
+  const HWND close = GetDlgItem(progressHwnd_, IDC_PROGRESS_CLOSE);
+  if (close != nullptr) {
+    EnableWindow(close, progressDone_ ? TRUE : FALSE);
+    if (progressDone_) SetFocus(close);
+  }
+}
+
+INT_PTR CALLBACK TrayApp::ProgressDialogProc(HWND hwnd, UINT message,
+                                             WPARAM wParam, LPARAM lParam) {
+  TrayApp* app = nullptr;
+  if (message == WM_INITDIALOG) {
+    app = reinterpret_cast<TrayApp*>(lParam);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
+    if (app != nullptr) app->progressHwnd_ = hwnd;
+  } else {
+    app = reinterpret_cast<TrayApp*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+  }
+  if (app == nullptr) return FALSE;
+  return app->HandleProgressDialog(hwnd, message, wParam, lParam);
+}
+
+INT_PTR TrayApp::HandleProgressDialog(HWND hwnd, UINT message, WPARAM wParam,
+                                      LPARAM lParam) {
+  (void)lParam;
+  switch (message) {
+    case WM_INITDIALOG: {
+      CenterDialogOnScreen(hwnd);
+      SetWindowTextW(hwnd, progressTitle_.c_str());
+      SetDlgItemTextW(hwnd, IDC_PROGRESS_TEXT, progressText_.c_str());
+      SetDlgItemTextW(hwnd, IDC_PROGRESS_CLOSE,
+                      strings::Get(strings::Str::FirstRunClose, lang_));
+      const HWND close = GetDlgItem(hwnd, IDC_PROGRESS_CLOSE);
+      if (close != nullptr) EnableWindow(close, progressDone_ ? TRUE : FALSE);
+      return TRUE;
+    }
+    case WM_COMMAND: {
+      const UINT id = LOWORD(wParam);
+      if (id == IDC_PROGRESS_CLOSE || id == IDCANCEL) {
+        if (progressDone_) EndDialog(hwnd, IDOK);
+        return TRUE;
+      }
+      break;
+    }
+    case WM_CLOSE:
+      if (progressDone_) EndDialog(hwnd, IDCANCEL);
+      return TRUE;
+    case WM_DESTROY:
+      if (progressHwnd_ == hwnd) progressHwnd_ = nullptr;
+      return TRUE;
+    default:
+      break;
+  }
+  return FALSE;
+}
+
+void TrayApp::StartBackup() {
+  if (!CanBackup()) return;
+  if (!stateInfo_.hasEffectiveBackupDir ||
+      stateInfo_.effectiveBackupDir.empty()) {
+    ShowErrorBox(strings::Get(strings::Str::BackupDirMissing, lang_));
+    return;
+  }
+  if (MessageBoxW(hwnd_, strings::Get(strings::Str::BackupConfirm, lang_),
+                  strings::Get(strings::Str::BackupConfirmTitle, lang_),
+                  MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1) != IDYES) {
+    return;
+  }
+  progressTitle_ = strings::Get(strings::Str::BackupProgressTitle, lang_);
+  progressText_ = strings::Get(strings::Str::BackupStarting, lang_);
+  progressDone_ = false;
+  progressFailed_ = false;
+  const long long id = SendCommand("backup", PendingKind::Backup,
+                                   kBackupTimeoutMs, false, true);
+  if (id == 0) return;
+  ShowProgressDialog(progressTitle_, progressText_);
+}
+
+void TrayApp::StartRestore() {
+  if (!CanRestore()) return;
+  const std::wstring initial =
+      stateInfo_.hasEffectiveBackupDir ? Widen(stateInfo_.effectiveBackupDir)
+                                       : std::wstring();
+  std::wstring path;
+  std::wstring error;
+  // Только для Windows-smoke (DCS_TRAY_TEST_HOOK=1): обход нативного выбора
+  // файла; сам диалог restore/подтверждение/прогресс проверяются целиком.
+  if (testHookEnabled_) path = ReadEnvValue(L"DCS_TRAY_TEST_RESTORE_PATH");
+  if (path.empty() &&
+      !PickBackupFile(hwnd_, initial,
+                      strings::Get(strings::Str::RestorePickerTitle, lang_),
+                      strings::Get(strings::Str::RestoreFilter, lang_), &path,
+                      &error)) {
+    if (!error.empty()) {
+      LogTray(L"выбор архива восстановления: " + error);
+      ShowErrorBox(std::wstring(strings::Get(strings::Str::PickerError, lang_)) +
+                   L"\n" + error);
+    }
+    return;
+  }
+  if (path.empty()) return;
+  const std::wstring confirm =
+      std::wstring(strings::Get(strings::Str::RestoreConfirmPrefix, lang_)) +
+      path + strings::Get(strings::Str::RestoreConfirmSuffix, lang_);
+  if (MessageBoxW(hwnd_, confirm.c_str(),
+                  strings::Get(strings::Str::RestoreConfirmTitle, lang_),
+                  MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON1) != IDYES) {
+    return;
+  }
+  progressTitle_ = strings::Get(strings::Str::RestoreProgressTitle, lang_);
+  progressText_ = strings::Get(strings::Str::RestoreStarting, lang_);
+  progressDone_ = false;
+  progressFailed_ = false;
+  std::vector<std::pair<std::string, JsonValue>> fields;
+  fields.emplace_back("path", JsonValue::MakeString(Narrow(path)));
+  const long long id = SendCommand("restore", PendingKind::Restore,
+                                   kRestoreTimeoutMs, false, true, fields);
+  if (id == 0) return;
+  ShowProgressDialog(progressTitle_, progressText_);
+}
+
+void TrayApp::CloseModalDialogs() {
+  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
+  if (settingsHwnd_ != nullptr) EndDialog(settingsHwnd_, IDCANCEL);
+  if (progressHwnd_ != nullptr) EndDialog(progressHwnd_, IDCANCEL);
 }
 
 void TrayApp::AllowLanFromMenu() {
@@ -1054,7 +1809,7 @@ void TrayApp::HandleAgentExited() {
   startupNotFinished_ = false;
   launchUserInitiated_ = false;
 
-  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
+  CloseModalDialogs();
   if (finalized_) return;
   if (exiting_) {
     FinalizeExit();
@@ -1782,6 +2537,79 @@ void TrayApp::OnCommandTimeout(const Pending& pending) {
     case PendingKind::SetFirstRunSeen:
       LogTray(L"setFirstRunSeen не ответил за отведённое время");
       break;
+    case PendingKind::GetSettings: {
+      if (exiting_) return;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      ShowCommandError(pending, text);
+      break;
+    }
+    case PendingKind::SetPort: {
+      if (exiting_) return;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      settingsBusy_ = false;
+      operationActive_ = false;
+      if (settingsHwnd_ != nullptr) {
+        SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+        UpdateSettingsDialog();
+      }
+      ShowCommandError(pending, text);
+      break;
+    }
+    case PendingKind::Backup: {
+      if (exiting_) return;
+      operationActive_ = false;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      if (progressHwnd_ != nullptr) {
+        progressDone_ = true;
+        progressFailed_ = true;
+        progressText_ =
+            std::wstring(strings::Get(strings::Str::BackupFailedPrefix, lang_)) +
+            text;
+        UpdateProgressDialog();
+      } else {
+        ShowCommandError(pending, text);
+      }
+      break;
+    }
+    case PendingKind::Restore: {
+      if (exiting_) return;
+      operationActive_ = false;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      if (progressHwnd_ != nullptr) {
+        progressDone_ = true;
+        progressFailed_ = true;
+        progressText_ = std::wstring(
+                            strings::Get(strings::Str::RestoreFailedPrefix,
+                                         lang_)) +
+                        text;
+        UpdateProgressDialog();
+      } else {
+        ShowCommandError(pending, text);
+      }
+      break;
+    }
+    case PendingKind::MoveData: {
+      if (exiting_) return;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      settingsBusy_ = false;
+      operationActive_ = false;
+      if (settingsHwnd_ != nullptr) {
+        SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+        UpdateSettingsDialog();
+      }
+      ShowCommandError(pending, text);
+      break;
+    }
     case PendingKind::Quit:
       // Ждём выхода агента до exitWaitDeadline; таймер закроет job.
       break;
@@ -1808,6 +2636,13 @@ void TrayApp::OnCommandSendFailed(PendingKind kind, const std::string& cmd,
       std::wstring(strings::Get(strings::Str::ErrorAgentPipe, lang_)) + L" (" +
       Widen(cmd) + L"). " +
       strings::Get(strings::Str::DetailsInTrayLog, lang_);
+  if (kind == PendingKind::SetPort || kind == PendingKind::MoveData) {
+    settingsBusy_ = false;
+    if (settingsHwnd_ != nullptr) {
+      SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+      UpdateSettingsDialog();
+    }
+  }
   Pending pending;
   pending.kind = kind;
   pending.autoStart = autoStart;
@@ -1895,6 +2730,256 @@ void TrayApp::OnResponse(const proto::Message& message) {
       } else {
         LogTray(L"setFirstRunSeen вернул ошибку " +
                 Widen(message.error.code));
+      }
+      break;
+    }
+    case PendingKind::GetSettings: {
+      if (!message.ok) {
+        if (!exiting_) {
+          ShowCommandError(
+              pending,
+              ErrorTextFromCode(message.error.code, message.error.message));
+        }
+        break;
+      }
+      proto::SettingsInfo parsed;
+      if (!proto::ParseSettingsFields(message.raw, parsed)) {
+        LogTray(L"getSettings: не удалось разобрать поля");
+        if (!exiting_) {
+          ShowErrorBox(strings::Get(strings::Str::ErrorUnknown, lang_));
+        }
+        break;
+      }
+      settingsInfo_ = parsed;
+      settingsHaveSnapshot_ = true;
+      LogTray(L"настройки получены: portSetting=" +
+              std::to_wstring(settingsInfo_.portSetting));
+      if (!exiting_ && !dialogOpen_) ShowSettingsDialog();
+      break;
+    }
+    case PendingKind::SetPort: {
+      settingsBusy_ = false;
+      if (message.ok) {
+        proto::SettingsInfo parsed;
+        if (proto::ParseSettingsFields(message.raw, parsed)) {
+          settingsInfo_ = parsed;
+          settingsHaveSnapshot_ = true;
+          if (parsed.hasEffectiveDataDir) {
+            stateInfo_.effectiveDataDir = parsed.effectiveDataDir;
+            stateInfo_.hasEffectiveDataDir = true;
+          }
+          if (parsed.hasEffectiveBackupDir) {
+            stateInfo_.effectiveBackupDir = parsed.effectiveBackupDir;
+            stateInfo_.hasEffectiveBackupDir = true;
+          }
+        }
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        LogTray(L"порт применён: portSetting=" +
+                std::to_wstring(settingsInfo_.portSetting) + L", port=" +
+                std::to_wstring(stateInfo_.hasPort ? stateInfo_.port : 0));
+        if (settingsHwnd_ != nullptr) {
+          FillSettingsControls();
+          SetDlgItemTextW(
+              settingsHwnd_, IDC_SET_STATUS,
+              strings::Get(strings::Str::SettingsPortApplied, lang_));
+          UpdateSettingsDialog();
+        }
+      } else {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        LogTray(L"setPort: ошибка " + Widen(message.error.code));
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        if (settingsHwnd_ != nullptr) {
+          FillSettingsControls();
+          SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+          UpdateSettingsDialog();
+          MessageBoxW(settingsHwnd_, text.c_str(),
+                      strings::Get(strings::Str::SettingsTitle, lang_),
+                      MB_OK | MB_ICONERROR);
+        } else if (!exiting_) {
+          ShowCommandError(pending, text);
+        }
+      }
+      if (settingsHwnd_ != nullptr) UpdateSettingsDialog();
+      break;
+    }
+    case PendingKind::Backup: {
+      operationActive_ = false;
+      progressDone_ = true;
+      progressFailed_ = !message.ok;
+      if (message.ok) {
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        const std::wstring path = Widen(message.StringField("path"));
+        const bool restarted = message.BoolField("restarted", false);
+        progressText_ =
+            std::wstring(strings::Get(strings::Str::BackupDonePrefix, lang_)) +
+            path +
+            strings::Get(restarted ? strings::Str::BackupRestarted
+                                   : strings::Str::BackupStopped,
+                         lang_);
+        LogTray(L"бэкап создан: " + path);
+        if (message.state.hasState) ApplyIncomingState(message.state);
+      } else {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        progressText_ =
+            std::wstring(strings::Get(strings::Str::BackupFailedPrefix, lang_)) +
+            text;
+        LogTray(L"бэкап: ошибка " + Widen(message.error.code));
+        if (message.state.hasState) ApplyIncomingState(message.state);
+      }
+      if (progressHwnd_ != nullptr) {
+        UpdateProgressDialog();
+      } else if (message.ok) {
+        ShowInfoBox(progressText_);
+      } else {
+        ShowErrorBox(progressText_);
+      }
+      break;
+    }
+    case PendingKind::Restore: {
+      operationActive_ = false;
+      progressDone_ = true;
+      progressFailed_ = !message.ok;
+      if (message.ok) {
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        const std::wstring path = Widen(message.StringField("path"));
+        const std::wstring beforeRestore =
+            Widen(message.StringField("beforeRestore"));
+        const bool restarted = message.BoolField("restarted", false);
+        progressText_ =
+            std::wstring(strings::Get(strings::Str::RestoreDonePrefix, lang_)) +
+            path;
+        if (!beforeRestore.empty()) {
+          progressText_ +=
+              strings::Get(strings::Str::RestoreBeforePrefix, lang_) +
+              beforeRestore;
+        }
+        progressText_ +=
+            strings::Get(restarted ? strings::Str::BackupRestarted
+                                   : strings::Str::BackupStopped,
+                         lang_);
+        LogTray(L"восстановление выполнено: " + path);
+        if (message.state.hasState) ApplyIncomingState(message.state);
+      } else {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        progressText_ = std::wstring(
+                            strings::Get(strings::Str::RestoreFailedPrefix,
+                                         lang_)) +
+                        text;
+        LogTray(L"восстановление: ошибка " + Widen(message.error.code));
+        if (message.state.hasState) ApplyIncomingState(message.state);
+      }
+      if (progressHwnd_ != nullptr) {
+        UpdateProgressDialog();
+      } else if (message.ok) {
+        ShowInfoBox(progressText_);
+      } else {
+        ShowErrorBox(progressText_);
+      }
+      break;
+    }
+    case PendingKind::MoveData: {
+      settingsBusy_ = false;
+      operationActive_ = false;
+      if (message.ok) {
+        proto::SettingsInfo parsed;
+        proto::ParseSettingsFields(message.raw, parsed);
+        auto mergeString = [&](bool has, const std::string& value,
+                               std::string& target, bool& targetHas) {
+          if (has) {
+            target = value;
+            targetHas = true;
+          }
+        };
+        mergeString(parsed.hasDataDir, parsed.dataDir, settingsInfo_.dataDir,
+                    settingsInfo_.hasDataDir);
+        mergeString(parsed.hasBackupDir, parsed.backupDir,
+                    settingsInfo_.backupDir, settingsInfo_.hasBackupDir);
+        mergeString(parsed.hasEffectiveDataDir, parsed.effectiveDataDir,
+                    settingsInfo_.effectiveDataDir,
+                    settingsInfo_.hasEffectiveDataDir);
+        mergeString(parsed.hasEffectiveBackupDir,
+                    parsed.effectiveBackupDir,
+                    settingsInfo_.effectiveBackupDir,
+                    settingsInfo_.hasEffectiveBackupDir);
+        settingsHaveSnapshot_ = true;
+        if (settingsInfo_.hasEffectiveDataDir) {
+          stateInfo_.effectiveDataDir = settingsInfo_.effectiveDataDir;
+          stateInfo_.hasEffectiveDataDir = true;
+        }
+        if (settingsInfo_.hasEffectiveBackupDir) {
+          stateInfo_.effectiveBackupDir = settingsInfo_.effectiveBackupDir;
+          stateInfo_.hasEffectiveBackupDir = true;
+        }
+        const std::wstring newData =
+            EffectiveDataDirText(stateInfo_, settingsInfo_);
+        const std::wstring newBackup =
+            EffectiveBackupDirText(stateInfo_, settingsInfo_);
+        std::wstring text =
+            std::wstring(strings::Get(strings::Str::MoveDataDonePrefix, lang_)) +
+            newData;
+        if (newBackup != L"—" && !newBackup.empty()) {
+          text += strings::Get(strings::Str::MoveDataDoneBackup, lang_) +
+                  newBackup;
+        }
+        const std::wstring preBackup =
+            Widen(message.StringField("preBackupPath"));
+        if (!preBackup.empty()) {
+          text += strings::Get(strings::Str::MoveDataPreBackup, lang_) +
+                  preBackup;
+        }
+        const bool cleanupPending = message.BoolField("cleanupPending", false);
+        if (cleanupPending) {
+          const std::vector<std::string> remaining =
+              message.StringListField("remainingOldPaths");
+          text += strings::Get(strings::Str::MoveDataCleanupPrefix, lang_);
+          if (!remaining.empty()) {
+            text += JoinPathLines(remaining);
+            text += L"\n";
+          }
+          text += strings::Get(strings::Str::MoveDataCleanupHint, lang_);
+        }
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        LogTray(L"moveData выполнен: " + newData +
+                (cleanupPending ? L" (cleanupPending)" : L""));
+        if (settingsHwnd_ != nullptr) {
+          FillSettingsControls();
+          SetDlgItemTextW(
+              settingsHwnd_, IDC_SET_STATUS,
+              strings::Get(strings::Str::MoveDataDoneShort, lang_));
+          UpdateSettingsDialog();
+          MessageBoxW(settingsHwnd_, text.c_str(),
+                      strings::Get(strings::Str::MoveDataProgressTitle, lang_),
+                      MB_OK | MB_ICONINFORMATION);
+        } else {
+          ShowInfoBox(text);
+        }
+      } else {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        LogTray(L"moveData: ошибка " + Widen(message.error.code));
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        if (settingsHwnd_ != nullptr) {
+          UpdateSettingsDialog();
+          SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+          const std::wstring messageText =
+              std::wstring(
+                  strings::Get(strings::Str::MoveDataFailed, lang_)) +
+              L"\n" + text;
+          MessageBoxW(settingsHwnd_, messageText.c_str(),
+                      strings::Get(strings::Str::MoveDataProgressTitle, lang_),
+                      MB_OK | MB_ICONERROR);
+        } else if (!exiting_) {
+          ShowCommandError(pending, text);
+        }
       }
       break;
     }
@@ -2023,17 +3108,23 @@ void TrayApp::DrainAgentLines() {
       }
       case proto::MessageKind::Operation: {
         operation_ = message.operation;
-        operationActive_ = !message.operation.IsTerminal();
+        const bool recoveryRollback =
+            message.operation.hasRecovery && message.operation.recovery &&
+            message.operation.phase == "rollback";
+        operationActive_ =
+            !message.operation.IsTerminal() && !recoveryRollback;
         LogTray(L"операция: " + Widen(message.operation.operation) + L" / " +
                 Widen(message.operation.phase) +
+                (message.operation.hasRecovery && message.operation.recovery
+                     ? L" (recovery)"
+                     : L"") +
                 (message.operation.hasPath
                      ? L", путь: " + Widen(message.operation.path)
                      : L""));
-        if (message.operation.phase == "failed" && !exiting_) {
-          const std::wstring text = ErrorTextFromCode(
-              message.operation.code, message.operation.message);
-          ShowErrorTransition(text);
-        }
+        // Сначала обновляем иконку/трей, чтобы balloon recovery не потерялся
+        // до первого UpdateUi.
+        UpdateUi();
+        HandleOperationEvent(message.operation);
         UpdateUi();
         break;
       }
@@ -2059,7 +3150,7 @@ void TrayApp::OnAgentEof() {
 }
 
 void TrayApp::RequestOpen() {
-  if (exiting_) return;
+  if (exiting_ || dialogOpen_) return;
   if (!agentAlive_) {
     launchIntent_ = ReadyAction::OpenOrStart;
     wantOpen_ = true;
@@ -2207,7 +3298,7 @@ void TrayApp::BeginExit(bool userInitiated) {
   if (exiting_) return;
   exiting_ = true;
   exitUserInitiated_ = userInitiated;
-  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
+  CloseModalDialogs();
   LogTray(userInitiated ? L"запрошен выход из меню трея"
                         : L"запрошен штатный выход (--shutdown/Windows)");
   wantOpen_ = false;
@@ -2270,7 +3361,7 @@ void TrayApp::OnStopResolved() {
 void TrayApp::FinalizeExit() {
   if (finalized_) return;
   finalized_ = true;
-  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
+  CloseModalDialogs();
   if (hwnd_ != nullptr) KillTimer(hwnd_, tray::kTimerTick);
   RemoveTrayIcon();
   agent_.Cleanup();

@@ -59,6 +59,7 @@ const SOURCES = [
   'win-util.cpp',
   'agent.cpp',
   'autostart.cpp',
+  'picker.cpp',
   'tray-app.cpp',
   'cli.cpp',
   'main.cpp',

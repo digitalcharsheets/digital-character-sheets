@@ -90,8 +90,52 @@ struct OperationInfo {
   bool hasCode = false;
   bool hasPath = false;
 
+  // Уточнения moveData/recovery (PROTOCOL.md, событие operation).
+  bool recovery = false;
+  bool hasRecovery = false;
+  std::string result;  // rolled_back | rollback_failed | cleanup_pending
+  bool hasResult = false;
+  bool cleanupPending = false;
+  bool hasCleanupPending = false;
+  bool restarted = false;
+  bool hasRestarted = false;
+  std::string state;
+  bool hasState = false;
+  std::string action;
+  bool hasAction = false;
+  std::string activeDataDir;
+  bool hasActiveDataDir = false;
+  std::string activeBackupDir;
+  bool hasActiveBackupDir = false;
+  std::vector<std::string> remainingOldPaths;
+
   // Терминальные фазы: после них операция считается завершённой.
   bool IsTerminal() const { return phase == "done" || phase == "failed"; }
+};
+
+// Ответ getSettings/setPort (поля настроек без state-события).
+struct SettingsInfo {
+  bool valid = false;
+  std::string version;
+  bool hasVersion = false;
+  int port = 0;
+  bool hasPort = false;
+  int portSetting = 0;
+  bool hasPortSetting = false;
+  std::string portMode;
+  bool hasPortMode = false;
+  std::string dataDir;
+  bool hasDataDir = false;
+  std::string backupDir;
+  bool hasBackupDir = false;
+  std::string effectiveDataDir;
+  bool hasEffectiveDataDir = false;
+  std::string effectiveBackupDir;
+  bool hasEffectiveBackupDir = false;
+  bool firstRunSeen = false;
+  bool hasFirstRunSeen = false;
+  bool hasCredentials = false;
+  bool hasHasCredentials = false;
 };
 
 struct ErrorInfo {
@@ -136,15 +180,23 @@ struct Message {
   }
 
   const JsonValue* Find(const std::string& key) const { return raw.Find(key); }
+  bool HasField(const std::string& key) const { return raw.Has(key); }
   std::string StringField(const std::string& key,
                           const std::string& fallback = "") const;
   bool BoolField(const std::string& key, bool fallback = false) const;
   int IntField(const std::string& key, int fallback = 0) const;
+  // Массив строк (remainingOldPaths в ответах/событиях moveData).
+  std::vector<std::string> StringListField(const std::string& key) const;
 };
 
 // Разобрать строку NDJSON от агента. Ошибки не бросают исключений: kind ==
 // Invalid и parseError. Пустая строка — Invalid (читатель NDJSON её пропускает).
 bool ParseMessageLine(const std::string& line, Message& out);
+
+// Разобрать поля getSettings/setPort (version/port/portSetting/portMode/
+// dataDir/backupDir/effectiveDataDir/effectiveBackupDir/firstRunSeen/
+// hasCredentials). Возвращает false, если объект не JSON-объект.
+bool ParseSettingsFields(const JsonValue& object, SettingsInfo& out);
 
 // Разобрать state-поля из объекта (событие state, ответ status/start/stop).
 // Возвращает false при неверном типе `state` или объекта; остальные поля при

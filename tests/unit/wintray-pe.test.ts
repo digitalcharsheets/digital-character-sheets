@@ -190,6 +190,7 @@ describe('wintray: сборка PE через MinGW', () => {
       'PE должен импортировать ole32.dll (автозапуск)',
     ).toBe(true);
     expect(script).toContain('autostart.cpp');
+    expect(script).toContain('picker.cpp');
     expect(script).toContain('-lole32');
     expect(script).toContain('-luuid');
     expect(

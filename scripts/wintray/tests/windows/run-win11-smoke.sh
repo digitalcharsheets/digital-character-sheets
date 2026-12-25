@@ -6,7 +6,9 @@
 #   2) win11-firstrun.ps1 — первый вход (авто-диалог в --background, копирование
 #      пароля, чекбокс автозапуска/Startup-ярлык, open, setFirstRunSeen, меню,
 #      --shutdown --report-running → 4);
-#   3) LAN-фазы (UAC отмена → 2; allow → 0 и правило есть; remove → 0 и правила
+#   3) win11-settings.ps1 — параметры/порт (фиксированный/занятый), автозапуск,
+#      backup, restore, moveData/cleanupPending/recovery;
+#   4) LAN-фазы (UAC отмена → 2; allow → 0 и правило есть; remove → 0 и правила
 #      нет): UAC кликается с хоста по координатам харнесса.
 #
 # Требует поднятую RDP-сессию (win11-stand.sh up) либо --with-session.
@@ -14,8 +16,8 @@
 # scripts/wintray/build/win11-smoke/evidence/ (gitignored).
 #
 #   bash scripts/wintray/tests/windows/run-win11-smoke.sh [--with-session]
-#       [--skip-firstrun] [--skip-lan] [--skip-smoke] [--skip-prepare]
-#       [--rebuild] [--no-cleanup] [--uac-delay SEC]
+#       [--skip-firstrun] [--skip-settings] [--skip-lan] [--skip-smoke]
+#       [--skip-prepare] [--rebuild] [--no-cleanup] [--uac-delay SEC]
 set -u
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -31,6 +33,7 @@ WITH_SESSION=0
 SKIP_LAN=0
 SKIP_SMOKE=0
 SKIP_FIRSTRUN=0
+SKIP_SETTINGS=0
 SKIP_PREPARE=0
 REBUILD=0
 NO_CLEANUP=0
@@ -42,12 +45,13 @@ while [ $# -gt 0 ]; do
         --skip-lan) SKIP_LAN=1; shift ;;
         --skip-smoke) SKIP_SMOKE=1; shift ;;
         --skip-firstrun) SKIP_FIRSTRUN=1; shift ;;
+        --skip-settings) SKIP_SETTINGS=1; shift ;;
         --skip-prepare) SKIP_PREPARE=1; shift ;;
         --rebuild) REBUILD=1; shift ;;
         --no-cleanup) NO_CLEANUP=1; shift ;;
         --uac-delay) UAC_DELAY=${2:-4}; shift 2 ;;
         -h|--help)
-            sed -n '2,18p' "$0"
+            sed -n '2,20p' "$0"
             exit 0
             ;;
         *) echo "ERROR: неизвестный аргумент: $1" >&2; exit 64 ;;
@@ -153,6 +157,21 @@ if [ "$SKIP_FIRSTRUN" = 0 ]; then
         echo "FIRSTRUN: PASSED"
     else
         echo "FIRSTRUN: FAILED (exit $RC)"
+        FAILURES=$((FAILURES + 1))
+    fi
+fi
+
+# --- параметры/порт/backup/restore/moveData (этапы 7–9) ----------------------
+if [ "$SKIP_SETTINGS" = 0 ]; then
+    echo ""
+    echo "== win11-settings.ps1 =="
+    SETTINGS_OUT=$("${HARNESS_CMD[@]}" exec -t 300 --file "$HERE/win11-settings.ps1" -KitZip "$WIN_ZIP" 2>&1)
+    RC=$?
+    printf '%s\n' "$SETTINGS_OUT"
+    if [ "$RC" -eq 0 ] && printf '%s' "$SETTINGS_OUT" | grep -q 'SETTINGS RESULT: PASSED'; then
+        echo "SETTINGS: PASSED"
+    else
+        echo "SETTINGS: FAILED (exit $RC)"
         FAILURES=$((FAILURES + 1))
     fi
 fi
