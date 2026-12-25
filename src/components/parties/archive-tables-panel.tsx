@@ -95,7 +95,6 @@ export function ArchiveTablesPanel({
                   party={party}
                   accent={accentedSystems.has(party.systemId)}
                   surface="muted"
-                  showOpenHint={false}
                   actions={
                     isOwner ? (
                       <ArchiveCardActions>

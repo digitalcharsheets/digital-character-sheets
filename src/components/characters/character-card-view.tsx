@@ -22,13 +22,15 @@ type CharacterCardSlot =
 
 /**
  * ─── LANDMARK: CHARACTER CARD VIEW ─────────────────────────────────────────
- * Визуальная часть карточки листа: бейдж редакции, название, подпись и
+ * Визуальная часть карточки листа: название, плашка редакции, подпись и
  * нижний ряд действий. Сюда не входят действия дашборда и слот `CardSummary`:
  * их передаёт оболочка. На главной это `CharacterCard`, в архиве и корзине —
  * та же вью, но с действиями восстановления и удаления.
  *
- * Поэтому макет карточки живёт в одном месте, а архивный лист не становится
- * отдельным упрощённым видом.
+ * Карточка повторяет общий порядок `EntityCard`: верхние бейджи (архив/корзина),
+ * название, редакция в `subtitle`, игровой статус в `description` и действия.
+ * На главной ссылка-оверлей делает карточку целиком переходом к листу, поэтому
+ * отдельной кнопки «Просмотр листа» нет; в архиве ссылки нет.
  */
 export function CharacterCardView({
   testId = 'character-card',
@@ -39,7 +41,7 @@ export function CharacterCardView({
   accent = false,
   surface = 'raised',
   dragHandle,
-  cornerAction,
+  overlay,
   actions,
   extraBadge,
   metaLine,
@@ -52,7 +54,8 @@ export function CharacterCardView({
   accent?: boolean;
   surface?: 'raised' | 'muted';
   dragHandle?: ReactNode;
-  cornerAction?: CharacterCardSlot;
+  /** Ссылка-оверлей на всю карточку; в архиве не передаётся. */
+  overlay?: ReactNode;
   actions: CharacterCardSlot;
   extraBadge?: ReactNode;
   metaLine?: ReactNode;
@@ -76,7 +79,6 @@ export function CharacterCardView({
     ? pluginEditionLabel(manifest, language, tUnsafe)
     : undefined;
   const resolvedActions = resolveSlot(actions);
-  const resolvedCornerAction = resolveSlot(cornerAction);
 
   const editionBadge = (
     <EditionBadge
@@ -85,30 +87,11 @@ export function CharacterCardView({
       fallback={systemId ?? ''}
       accent={accent}
       variant={badgeVariant}
-      className={
-        extraBadge
-          ? isPhoneView
-            ? 'system-badge w-fit text-xs'
-            : undefined
-          : isPhoneView
-            ? 'system-badge mt-2 w-fit text-xs'
-            : 'mb-2'
-      }
+      className={isPhoneView ? 'system-badge w-fit text-xs' : undefined}
     />
   );
-  const badges = extraBadge ? (
-    <>
-      {editionBadge}
-      {extraBadge}
-    </>
-  ) : (
-    editionBadge
-  );
-  const badgesClassName = extraBadge
-    ? isPhoneView
-      ? 'mt-2'
-      : 'mb-2'
-    : 'contents';
+  const badges = extraBadge;
+  const badgesClassName = extraBadge ? 'mb-3' : undefined;
 
   if (isPhoneView) {
     return (
@@ -117,16 +100,15 @@ export function CharacterCardView({
         surface={surface}
         accent={accent ? systemId : null}
         dragHandle={dragHandle}
-        className={cn(
-          'compact-mobile-card overflow-hidden p-2 shadow-sm transition-shadow duration-300',
-          'hover:shadow-primary/10 hover:shadow-lg',
-        )}
+        overlay={overlay}
+        className="compact-mobile-card min-h-[218px] overflow-hidden p-2"
         badgesClassName={badgesClassName}
         badges={badges}
         title={name}
         titleClassName="font-headline line-clamp-1 leading-none tracking-tight text-sm break-words sm:text-md"
+        subtitle={editionBadge}
         description={summaryText}
-        descriptionClassName="mt-0.5 line-clamp-1 text-xs break-words"
+        descriptionClassName="line-clamp-1 break-words"
         contentClassName="flex min-w-0 flex-1 flex-col justify-center pr-3 pl-10 sm:pr-4"
         footerClassName={cn(
           'actions-wrapper flex-wrap items-center justify-end gap-1 p-2 pt-2',
@@ -135,7 +117,7 @@ export function CharacterCardView({
         footer={resolvedActions}
       >
         {metaLine ? (
-          <div className="text-muted-foreground mt-1 line-clamp-1 text-xs">
+          <div className="text-muted-foreground mt-1 line-clamp-1 text-xs sm:text-sm">
             {metaLine}
           </div>
         ) : null}
@@ -149,26 +131,24 @@ export function CharacterCardView({
       surface={surface}
       accent={accent ? systemId : null}
       dragHandle={dragHandle}
-      className={cn(
-        'overflow-hidden shadow-sm transition-shadow duration-300',
-        'hover:shadow-primary/10 hover:shadow-lg',
-      )}
-      cornerAction={resolvedCornerAction}
+      overlay={overlay}
+      className="overflow-hidden"
       badgesClassName={badgesClassName}
       badges={badges}
       title={name}
-      titleClassName="font-headline mb-1 leading-none tracking-tight text-base break-words sm:text-lg"
+      titleClassName="font-headline leading-none tracking-tight text-base break-words sm:text-lg"
+      subtitle={editionBadge}
       description={summaryText}
-      descriptionClassName="text-xs break-words sm:text-sm"
-      contentClassName="block flex-grow py-4 pr-12 pl-10"
+      descriptionClassName="break-words"
+      contentClassName="block flex-grow py-4 pr-4 pl-10"
       footerClassName={cn(
-        'items-center justify-between gap-2 p-3 pt-0 sm:p-4',
+        'items-center justify-end gap-2 p-3 pt-0 sm:p-4',
         isDense && 'gap-1 p-2 pt-0',
       )}
       footer={resolvedActions}
     >
       {metaLine ? (
-        <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs">
+        <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs sm:text-sm">
           {metaLine}
         </div>
       ) : null}

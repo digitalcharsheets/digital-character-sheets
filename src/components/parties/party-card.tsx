@@ -43,7 +43,8 @@ export interface PartyCardData {
  * оборачивает содержимое: у стола есть свои действия (приглашение, меню), и
  * вложенная кнопка внутри ссылки ломала бы фокус и Enter. Содержимое остаётся
  * `pointer-events-none`, чтобы клик по нему попадал в ссылку, а действия
- * возвращают себе `pointer-events-auto`.
+ * возвращают себе `pointer-events-auto`. Отдельной подписи «Открыть стол»
+ * нет: вся карточка уже ведёт на стол.
  *
  * Поверхность — приподнятая (`data-card-surface="raised"`): `--card` на фоне
  * страницы читался как плоская полоса. Акцент редакции включается только
@@ -62,7 +63,6 @@ export function PartyCard({
   actions,
   accent = false,
   surface = 'raised',
-  showOpenHint = true,
   extraBadge,
   statusLine,
   showLink = true,
@@ -83,12 +83,6 @@ export function PartyCard({
    * Режим задаёт страница, цвет берётся из токенов (`--card-raised`/`--muted`).
    */
   surface?: 'raised' | 'muted';
-  /**
-   * Подсказка «Открыть стол →» внизу карточки. В архиве её убираем: там
-   * действие живёт в кнопках роли, а «открыть рабочий стол» вводит в
-   * заблуждение — карточка ведёт в режим только для чтения.
-   */
-  showOpenHint?: boolean;
   /** Дополнительный бейдж состояния (например, «В корзине»). */
   extraBadge?: ReactNode;
   /** Заменяет строку «архив/последняя сессия» (даты корзины). */
@@ -118,6 +112,18 @@ export function PartyCard({
   const sessionLabel = party.lastSessionAt
     ? formatPartySessionDate(party.lastSessionAt, language)
     : t('parties.noSessions');
+  const editionBadge =
+    gameLabel || editionLabel ? (
+      <EditionBadge
+        game={gameLabel}
+        edition={editionLabel}
+        fallback={party.systemId}
+        accent={accent}
+        variant="secondary"
+        className="w-fit text-xs"
+      />
+    ) : undefined;
+  const metaClassName = 'text-muted-foreground mt-1 text-xs sm:text-sm';
 
   return (
     <EntityCard
@@ -125,10 +131,7 @@ export function PartyCard({
       data-party-id={party.id}
       surface={surface}
       accent={accent ? party.systemId : null}
-      className={cn(
-        'hover:border-primary p-4 transition-colors',
-        'focus-within:ring-ring focus-within:ring-2',
-      )}
+      className="min-h-[234px] p-4"
       overlay={
         showLink ? (
           <Link
@@ -150,61 +153,43 @@ export function PartyCard({
           {extraBadge}
         </>
       }
+      badgesClassName="mb-3"
       title={party.name}
-      titleClassName={cn('mt-3', titleClassName)}
-      footerClassName={cn(
-        'items-end gap-2 pt-3',
-        showLink && 'pointer-events-none',
-        showOpenHint ? 'justify-between' : 'justify-end',
-      )}
-      footer={
+      titleClassName={titleClassName}
+      subtitle={editionBadge}
+      description={
         <>
-          {showOpenHint && (
-            /* На карточке `text-primary` в тёмной теме не дотягивает до 4.5:1
-               (синий на почти чёрном); мягкий primary-foreground читается во
-               всех трёх темах и остаётся акцентным. */
-            <span className="text-primary-soft-foreground text-sm font-semibold">
-              {t('dashboard.openTable')} →
-            </span>
-          )}
-          {actions && (
-            <div
-              className={cn('pointer-events-auto', !showOpenHint && 'w-full')}
-            >
-              {actions}
-            </div>
-          )}
+          {tPlural('parties.memberCount', party.memberCount)} ·{' '}
+          {tPlural('parties.characterCount', party.grantCount)}
         </>
       }
-    >
-      {(gameLabel || editionLabel) && (
-        <EditionBadge
-          game={gameLabel}
-          edition={editionLabel}
-          fallback={party.systemId}
-          accent={accent}
-          variant="secondary"
-          className="mt-3 w-fit text-xs"
-        />
+      footerClassName={cn(
+        'items-end justify-end gap-2 pt-3',
+        showLink && 'pointer-events-none',
       )}
-
-      <p className="text-muted-foreground mt-3 text-sm">
-        {tPlural('parties.memberCount', party.memberCount)} ·{' '}
-        {tPlural('parties.characterCount', party.grantCount)}
-      </p>
+      footer={
+        actions ? (
+          <div
+            className={cn(
+              'pointer-events-auto',
+              surface === 'muted' && 'w-full',
+            )}
+          >
+            {actions}
+          </div>
+        ) : undefined
+      }
+    >
       {statusLine ? (
-        <p className="text-muted-foreground mt-1 text-sm">{statusLine}</p>
+        <p className={metaClassName}>{statusLine}</p>
       ) : party.archivedAt ? (
-        <p
-          className="text-muted-foreground mt-1 text-sm"
-          data-testid="party-archived-at"
-        >
+        <p className={metaClassName} data-testid="party-archived-at">
           {t('common.partyArchivedAt', {
             date: formatPartyArchivedDate(party.archivedAt, language),
           })}
         </p>
       ) : (
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className={metaClassName}>
           {t('parties.lastSession')}: {sessionLabel}
         </p>
       )}

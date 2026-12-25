@@ -66,7 +66,6 @@ export function ArchivePartyTrashCard({
                   entry.systemId ? accentedSystems.has(entry.systemId) : false
                 }
                 surface="muted"
-                showOpenHint={false}
                 showLink={false}
                 extraBadge={
                   <Badge variant="secondary">{t('common.trashBadge')}</Badge>

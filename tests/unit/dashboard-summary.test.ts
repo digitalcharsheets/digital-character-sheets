@@ -298,6 +298,18 @@ describe('дашборд: summary-загрузка и ленивый экспо�
     expect(toast).not.toHaveBeenCalled();
   });
 
+  it('карточка целиком ведёт на лист, отдельной кнопки «Просмотр листа» нет', async () => {
+    render(createElement(CharacterProvider, null, createElement(CardHarness)));
+    await screen.findByTestId('export-json');
+
+    expect(
+      screen.getByRole('link', { name: 'common.viewSheet: Hero' }),
+    ).toHaveAttribute('href', '/character/char-1');
+    expect(
+      screen.queryByRole('button', { name: 'common.viewSheet' }),
+    ).toBeNull();
+  });
+
   it('ошибка догрузки полного листа — тост, а не экспорт обрезка', async () => {
     server.singleStatus = 500;
     server.singleBody = { error: 'boom' };

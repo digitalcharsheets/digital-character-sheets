@@ -14,14 +14,15 @@ interface EntityCardProps extends Omit<
   accent?: string | null;
   /** Ручка перетаскивания слева; разметку слоя карточка не повторяет. */
   dragHandle?: ReactNode;
-  /** Кнопка в правом верхнем углу (архив листа на дашборде). */
-  cornerAction?: ReactNode;
   /** Ссылка-оверлей на всю карточку (стол на дашборде и в списках). */
   overlay?: ReactNode;
   badges?: ReactNode;
   badgesClassName?: string;
   title: ReactNode;
   titleClassName?: string;
+  /** Плашка/строка сразу под названием: игра с редакцией, без собственных отступов. */
+  subtitle?: ReactNode;
+  subtitleClassName?: string;
   description?: ReactNode;
   descriptionClassName?: string;
   contentClassName?: string;
@@ -32,9 +33,14 @@ interface EntityCardProps extends Omit<
 /**
  * ─── LANDMARK: ENTITY CARD ──────────────────────────────────────────────────
  * Общий каркас карточек персонажа и стола: поверхность, акцент, drag-handle,
- * corner action, ссылка-оверлей и слоты содержимого. Без него каждый список
+ * ссылка-оверлей и слоты содержимого. Без него каждый список
  * держит собственную рамку, и архив неизбежно расходится с дашбордом. Роль,
  * редакция, счётчики и действия остаются в конкретной карточке.
+ *
+ * Заголовок идёт одной вертикалью: верхние бейджи, название, `subtitle`
+ * (плашка игры/редакции), основная мета-строка в `description` и действия.
+ * Hover-рамка, тень и фокус-кольцо общие для обеих карточек, чтобы карточка
+ * стола и листа читались как один элемент интерфейса.
  *
  * Слой содержимого и футер — соседи: у карточки персонажа футер вынесен за
  * пределы контента, у стола они визуально сходятся в одну колонку за счёт
@@ -46,12 +52,13 @@ export function EntityCard({
   surface = 'raised',
   accent = null,
   dragHandle,
-  cornerAction,
   overlay,
   badges,
   badgesClassName,
   title,
   titleClassName,
+  subtitle,
+  subtitleClassName,
   description,
   descriptionClassName,
   contentClassName,
@@ -67,7 +74,8 @@ export function EntityCard({
       data-card-surface={surface}
       data-card-accent={accent ?? undefined}
       className={cn(
-        'bg-card text-card-foreground group relative flex h-full min-w-0 flex-col rounded-lg border',
+        'bg-card text-card-foreground group relative flex h-full min-w-0 flex-col rounded-lg border shadow-sm transition duration-300',
+        'hover:border-primary hover:shadow-primary/10 focus-within:ring-ring focus-within:ring-2 hover:shadow-lg',
         accent && 'border-l-4 border-l-[hsl(var(--card-accent))]',
         className,
       )}
@@ -77,7 +85,6 @@ export function EntityCard({
           {dragHandle}
         </div>
       )}
-      {cornerAction}
       {overlay}
       <div
         className={cn(
@@ -98,10 +105,13 @@ export function EntityCard({
         >
           {title}
         </h3>
+        {subtitle && (
+          <div className={cn('mt-2', subtitleClassName)}>{subtitle}</div>
+        )}
         {description && (
           <div
             className={cn(
-              'text-muted-foreground text-sm',
+              'text-muted-foreground mt-2 text-xs sm:text-sm',
               descriptionClassName,
             )}
           >

@@ -314,7 +314,6 @@ export default function TablesPage() {
                   party={party}
                   accent={accentedSystems.has(party.systemId)}
                   surface={archivedView ? 'muted' : 'raised'}
-                  showOpenHint={!archivedView}
                   actions={
                     !archivedView && party.role === 'gm' ? (
                       <div className="flex items-center gap-1">

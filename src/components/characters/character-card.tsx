@@ -21,7 +21,6 @@ import type { CharacterSummary } from '@/lib/characters/shared';
 import { logConsole } from '@/lib/log';
 import { characterPath } from '@/lib/routes';
 import { type Character } from '@/lib/types';
-import { cn } from '@/lib/utils';
 
 /**
  * Полный лист по id для экспорта с карточки-сводки. `summaryMode`-карточка
@@ -159,16 +158,8 @@ export function CharacterCard({
     if (isPhoneView) {
       return (
         <>
-          <Button asChild size="touch" className="min-w-0 basis-full px-3">
-            <Link
-              href={characterPath(character.id)}
-              className="block w-full truncate text-center"
-            >
-              {t('common.viewSheet')}
-            </Link>
-          </Button>
-          {/* Как на десктопе (ручка/архив в углу): архив — вторичное
-              действие, поэтому ghost, а не такая же обводка, как у экспорта. */}
+          {/* Как на десктопе: архив — вторичное действие, поэтому ghost,
+              а не такая же обводка, как у экспорта. */}
           <Button
             variant="ghost"
             size="touch-icon"
@@ -214,13 +205,15 @@ export function CharacterCard({
     return (
       <>
         <Button
-          asChild
-          size={isDense ? 'dense' : 'default'}
-          className={cn('w-full text-xs sm:text-sm', isDense && 'px-2')}
+          variant="ghost"
+          size={isDense ? 'dense-icon' : 'icon'}
+          className="shrink-0"
+          onClick={() => archiveCharacter(character.id)}
+          title={t('common.archiveCharacter')}
+          aria-label={t('common.archiveCharacter')}
+          data-testid="archive-character"
         >
-          <Link href={characterPath(character.id)}>
-            {t('common.viewSheet')}
-          </Link>
+          <Archive className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </Button>
         <Button
           variant="outline"
@@ -253,6 +246,14 @@ export function CharacterCard({
     );
   };
 
+  const overlay = (
+    <Link
+      href={characterPath(character.id)}
+      aria-label={`${t('common.viewSheet')}: ${character.name}`}
+      className="absolute inset-0 rounded-lg focus-visible:outline-none"
+    />
+  );
+
   return (
     <CharacterCardView
       name={character.name}
@@ -261,19 +262,7 @@ export function CharacterCard({
       badgeVariant={summary?.badgeVariant}
       accent={accent}
       dragHandle={dragHandle}
-      cornerAction={({ isDense }) => (
-        <Button
-          variant="ghost"
-          size={isDense ? 'dense-icon' : 'icon'}
-          className="absolute top-2 right-2 z-10"
-          onClick={() => archiveCharacter(character.id)}
-          title={t('common.archiveCharacter')}
-          aria-label={t('common.archiveCharacter')}
-          data-testid="archive-character"
-        >
-          <Archive className="h-4 w-4" />
-        </Button>
-      )}
+      overlay={overlay}
       actions={renderActions}
     />
   );

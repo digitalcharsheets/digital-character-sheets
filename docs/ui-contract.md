@@ -148,12 +148,19 @@ either the default surface or it does not exist.
 
 `CharacterCard` and `PartyCard` are compositions of the shared `EntityCard`
 shell (`src/components/entity-card.tsx`): the frame, surface, accent,
-drag-handle, corner action, overlay link and the badge/title/description/footer
-slots live there, while each card keeps its own role, edition, counts and
-actions. The visual body of a character card is `CharacterCardView`; the
-dashboard wrapper and the archive/trash entries both use it, and tables reuse
-`PartyCard` itself. Archive and trash cards therefore keep the main-screen
-look with `surface="muted"`; the layout is not re-implemented per list.
+drag-handle, overlay link and the
+badge/title/subtitle/description/footer slots live there, while each card keeps
+its own role, edition, counts and actions. Both cards keep one header order:
+optional top badges (role, archive or trash), the title, the two-line
+game/edition `EditionBadge` in `subtitle`, the primary meta line in
+`description` (counts for a table, `CardSummary` for a sheet), an optional
+secondary meta line (last session or archive dates), then the action row. The
+edition is never above the title, and the whole card is the link overlay when a
+destination exists — there is no separate “Open table”/“View sheet” text CTA.
+The visual body of a character card is `CharacterCardView`; the dashboard
+wrapper and the archive/trash entries both use it, and tables reuse `PartyCard`
+itself. Archive and trash cards therefore keep the main-screen look with
+`surface="muted"`; the layout is not re-implemented per list.
 Owner actions in both tabs use `ArchiveCardActions`
 (`src/components/archive/archive-card-actions.tsx`): the same right-aligned
 restore button and destructive icon in the same sizes, for sheets and tables
@@ -618,11 +625,12 @@ breakpoint `< 768 px` (`isPhoneView` / `useViewportFlags` and the
 - **Phone (`< 768`):** **My tables** and **My characters** are both one
   column. Action tiles are compact: a 20 px icon plus the label, with the
   description hidden; the tile is at least 64 px high and renders at 64–72 px.
-  The table card (`PartyCard`) keeps its natural 234 px height (220–250 px in
-  the visual guard), the character card uses the compact phone layout
-  (`compact-mobile-card p-2`, about 218 px), and the import tile stays 80 px
-  (`h-20`). There is no 234 px auto-row on the phone, so switching tabs no
-  longer fixes the section height; tiles stay compact and equal in every tab.
+  The table card (`PartyCard`) keeps its 234 px height (min-height; 220–250 px
+  in the visual guard), the character card uses the compact phone layout
+  (`compact-mobile-card p-2`, min-height 218 px), and the import tile stays
+  80 px (`h-20`). There is no 234 px auto-row on the phone, so switching tabs
+  no longer fixes the section height; tiles stay compact and equal in every
+  tab.
 - **Tablet/desktop (`md` = 768 and up):** the tables grid is
   `grid gap-3 md:auto-rows-[minmax(234px,auto)] md:grid-cols-2 lg:grid-cols-3`
   — two columns from 768, three from 1024, and every cell 234 px high, so a

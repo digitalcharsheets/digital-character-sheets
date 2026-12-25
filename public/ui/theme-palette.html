@@ -629,7 +629,7 @@
         <div>
           <div class="phone__cap">Телефон · Мои столы</div>
           <div class="phone__frame">
-            <div class="mcell mcell--card" style="height:145px"><b>Стол</b><span>PartyCard · 234</span><i>натуральная высота, p-4</i></div>
+            <div class="mcell mcell--card" style="height:145px"><b>Стол</b><span>PartyCard · 234</span><i>min-height 234, p-4</i></div>
             <div class="mcell mcell--tile" style="height:42px"><svg class="ico"><use href="#i-plus"/></svg><b>Создать стол</b></div>
             <div class="mcell mcell--tile" style="height:42px"><svg class="ico"><use href="#i-plus"/></svg><b>Присоединиться по коду</b></div>
           </div>
@@ -658,7 +658,7 @@
           <div class="phone__note"><code>md:auto-rows-[minmax(234px,auto)] md:grid-cols-2 lg:grid-cols-3</code>; плитка <code>md:min-h-[200px]</code> растягивается до 234; равенство ячейки и плитки, высота секции стабильна.</div>
         </div>
         <ul class="rules" style="font-size:9.5px">
-          <li><b>Телефон (&lt;768):</b> обе секции — одна колонка. Плитки действий компактные <code>64–72</code>: иконка + подпись, описания нет. Карточка стола — <code>234</code> (натуральная), карточка персонажа — компактная <code>218</code> (<code>compact-mobile-card p-2</code>), импорт — <code>80</code>.</li>
+          <li><b>Телефон (&lt;768):</b> обе секции — одна колонка. Плитки действий компактные <code>64–72</code>: иконка + подпись, описания нет. Карточка стола — <code>min-height 234</code>, карточка персонажа — компактная <code>min-height 218</code> (<code>compact-mobile-card p-2</code>), импорт — <code>80</code>.</li>
           <li><b>md+ (≥768):</b> <code>md:grid-cols-2 lg:grid-cols-3</code> и <code>md:auto-rows-[minmax(234px,auto)]</code>: карточка и плитка — одна ячейка <code>234</code>; переключение вкладок не меняет высоту секции.</li>
           <li><b>Полоса 641–767:</b> телефонная раскладка (<code>max-md</code>, контейнер 767) ещё действует, но <code>sm</code> 640 уже включает <code>dense</code> 32 и <code>touch</code> 40; это не десктоп.</li>
           <li><b>CreateCardTile:</b> <code>min-h-[64px]</code> на телефоне, <code>md:min-h-[200px]</code> на md+; он же используется в сценах и локациях — там плитка тоже компактна до 768, сетки не меняются.</li>

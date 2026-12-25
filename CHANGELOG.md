@@ -41,6 +41,13 @@ the scene fixes it announced were not actually applied; they are corrected in
   falling back to `Game · Edition`; the invite preview shows the description
   and `Game · Edition`. The owner-only sheet-to-tables API now includes
   `description`; the HTTP API contract is **1.18.0**.
+- **One header pattern for table and character cards.** Both cards now use the
+  same order: optional top badges, title, the two-line game/edition badge,
+  primary meta, secondary meta, then the action row. The character card is now a
+  full-card link, so its separate “View Sheet” button is gone, and the table
+  card no longer prints the redundant “Open table →” hint. Hover border/shadow
+  and the focus ring are shared; the 234 px table card and 218 px phone card
+  keep their heights.
 
 ## [0.60.0] - 2026-12-25
 

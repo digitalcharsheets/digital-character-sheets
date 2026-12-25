@@ -389,6 +389,12 @@ test.describe('общие страницы', () => {
       // живут на `/tables` по кнопке «Все столы».
       await expect(page.getByTestId('party-card')).toHaveCount(1);
       await expect(page.getByText('The Glass Canyon')).toBeVisible();
+      // Карточка сама является ссылкой: отдельной подписи-CTA быть не должно.
+      const partyCard = page.getByTestId('party-card').first();
+      await expect(partyCard.getByText('Open table →')).toHaveCount(0);
+      await expect(
+        partyCard.getByRole('link', { name: /Open table: The Glass Canyon/ }),
+      ).toBeVisible();
       await expect(page.getByText('The Sunken Cathedral')).toHaveCount(0);
       // В шапке секции по-прежнему только «Все столы»; вход по коду —
       // отдельная плитка в сетке, а не кнопка заголовка.
