@@ -186,6 +186,7 @@ try {
     $AppDir = [System.IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($AppDir))
     if (-not (Test-Path -LiteralPath $AppDir)) { throw "Нет установленного app: $AppDir" }
     $script:AppDir = $AppDir
+    $script:KitDir = $AppDir
     foreach ($required in @('dcs-tray.exe', 'desktop-uninstall.mjs', 'runtime\node.exe', 'launcher.mjs')) {
         if (-not (Test-Path -LiteralPath (Join-Path $AppDir $required))) { throw "В установленном app нет $required ($AppDir); нужен setup с rc.2" }
     }
@@ -210,7 +211,7 @@ try {
     $desk | Add-Member -NotePropertyName language -NotePropertyValue $seededLang -Force
     Set-Content -LiteralPath $script:DesktopJson -Value ($desk | ConvertTo-Json -Depth 6) -Encoding UTF8
     $expectedIndex = if ($seededLang -eq 'en') { 1 } elseif ($seededLang -eq 'ru') { 2 } else { 0 }
-    $windowsRussian = ((Get-UICulture).Name -match '^ru') -or ((Get-WinSystemLocale).Name -match '^ru')
+    $windowsRussian = ((Get-UICulture).Name -match '^ru')
     $expectEnglish = ($seededLang -eq 'en') -or (($seededLang -eq 'auto') -and -not $windowsRussian)
     Write-Output ('seeded_language=' + $seededLang + ' expect_english=' + $expectEnglish + ' windows_ru=' + $windowsRussian)
 
@@ -320,6 +321,7 @@ try {
     Write-Output $_.ScriptStackTrace
 } finally {
     Remove-Item Env:\DCS_TRAY_TEST_HOOK -ErrorAction SilentlyContinue
+    if ($script:KitDir) { Stop-KitProcesses }
     Start-Sleep -Milliseconds 300
     if ($script:Failed -gt 0) { Show-LanguageDiagnostics }
     if ($script:Cleanup) {

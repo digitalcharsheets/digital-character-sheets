@@ -246,6 +246,12 @@ describe('wintray: rc.2 — выбор языка (desktop.json, setLanguage, --
       'utf8',
     );
     expect(runner).toContain('win11-language.ps1');
+    expect(
+      readFileSync(
+        path.join(WINTRAY, 'tests/windows/win11-language-real.ps1'),
+        'utf8',
+      ),
+    ).toContain('REAL LANGUAGE RESULT: PASSED');
     expect(runner).toContain('LANGUAGE RESULT: PASSED');
     expect(runner).toContain('--skip-language');
     const settings = readFileSync(

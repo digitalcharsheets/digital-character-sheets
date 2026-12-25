@@ -101,6 +101,7 @@ Next/агент не нужны: в фейковом kit вместо агент
 | `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
 | `win11-uninstall.ps1` | Этап 10 на реальном установленном app: helper `--inspect`, test-hook ветки `--uninstall-data` (inspect/keep/cancel/delete-data/delete-backups/финальный бэкап/нет данных), `--remove-lan` без правила; изолированный LOCALAPPDATA. |
 | `win11-language.ps1` | rc.2: выбор языка в окне параметров (COMBOBOX 3019), `setLanguage` без перезапуска сервера, persist после рестарта, откат при ошибке, CLI `--lang`/desktop.json/битый файл/64; fake-kit. |
+| `win11-language-real.ps1` | То же на **реальном установленном app** (настоящий агент): стартовый язык из seeded `desktop.json`, переключение EN/RU/auto, `setLanguage` без перезапуска сервера (health/порт/`tray.log`), persist после рестарта, CLI `--lang`; запускается после l2, опционально `-Cleanup`. |
 | `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
 
 ## Подготовка
@@ -195,6 +196,10 @@ $W exec -t 300 --file scripts/wintray/tests/windows/win11-settings.ps1 -KitZip '
 
 # выбор языка трея/CLI (rc.2, UAC не нужен):
 $W exec -t 300 --file scripts/wintray/tests/windows/win11-language.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
+
+# rc.2 на реальном установленном app (после installer-smoke l2; app установлен):
+$W push scripts/wintray/tests/windows/win11-language-real.ps1 '%TEMP%\dcs-win11-stand\win11-language-real.ps1'
+$W exec -t 300 --file scripts/wintray/tests/windows/win11-language-real.ps1
 
 # LAN cancel (UAC «Нет»):
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 2 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
@@ -343,6 +348,14 @@ helper'а и дерево изолированного WorkRoot.
   для меню/tooltip покрыт контрактными тестами. Ошибка `setLanguage` —
   fake-env; реальный `invalid_language`/`settings_corrupt` — unit-тесты
   data-ops/реальный app по согласованию с l2.
+- `win11-language-real.ps1` требует установленный app с rc.2 PE и новыми
+  `desktop-agent.mjs`/`desktop-settings.mjs` (иначе `setLanguage` вернёт
+  `unknown_command` — это старый kit, не баг C++). Меняет реальный
+  `desktop.json`/данные; запускается после `installer-smoke` l2; `-Cleanup`
+  делает `uninstall.exe /S` + удаление appdata. Стартовый язык проверяется по
+  seeded `desktop.json` (en/ru/auto), `auto` — на RU Windows; ошибка/откат
+  `setLanguage` — на fake-kit (`win11-language.ps1`), т.к. реальный агент
+  валиден.
 - `win11-uninstall.ps1` требует **установленный** app с `desktop-uninstall.mjs`
   (`runtime\node.exe`, `desktop-ops.mjs`, `desktop-settings.mjs`,
   `launcher.mjs`); на фейковом kit он не запускается. Скрипт изолирует
