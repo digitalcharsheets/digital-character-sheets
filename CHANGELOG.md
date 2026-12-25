@@ -28,6 +28,124 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.60.0-rc.1] - 2026-12-25
+
+First pre-release of the 0.60.0 line: the Windows app becomes a console-free
+tray product with a managed server lifecycle, a redesigned installer/updater,
+backup/restore, moving the data folder and a data-aware uninstaller. No API,
+data schema, export or plugin-contract changes; existing data needs no
+conversion. Game plugin versions are unchanged.
+
+### Added
+
+- **Windows tray `dcs-tray.exe`.** A native Win32 helper (C++17, statically
+  linked MinGW-w64 runtime, no extra DLLs) shipped only in the win-x64 kit and
+  installer. It starts the hidden desktop agent and the server without a
+  console, shows the server state in the icon/tooltip/menu (EN/RU, per-monitor
+  DPI), handles single-instance launches (the second launch opens the browser
+  of the running tray), opens the app and connect page, starts/stops/restarts
+  the server and exits gracefully; it also handles Windows session end and
+  `explorer.exe` restarts (TaskbarCreated). Menus and dialogs respect the
+  Windows UI language with an English fallback.
+- **Desktop agent and local protocol.** `launcher.mjs --desktop-agent` owns
+  `desktop.json` (port, data/backup folders, first-run flag), effective paths
+  and the server child (`Job Object` with `KILL_ON_JOB_CLOSE`), honours a live
+  `.instance.lock` (`data_dir_busy`), checks health and exposes NDJSON v1
+  commands for state, start/stop/restart, settings, port, first-run,
+  credentials, log tail, open, backup/restore/moveData and quit. The server
+  stops through an IPC `shutdown` (with a guarded fallback that is logged as
+  `shutdown.fallback`), so Windows never needs signals.
+- **First-run and autostart.** The first start shows the generated
+  administrator login once (copy password to the clipboard, open the browser,
+  enable autostart, close → `firstRunSeen`); the password is read from
+  `.initial-admin.txt` only on request and is never logged or written to
+  `desktop.json`/events. The menu can show the first-run data again while the
+  file exists. Autostart is off by default and is represented by the Startup
+  shortcut to `dcs-tray.exe --background`; it can be toggled in the installer,
+  the first-run dialog or the tray settings.
+- **LAN access from the tray.** `dcs-tray.exe --allow-lan` / `--remove-lan`
+  self-elevate through UAC and manage the Private-profile firewall rule for
+  the bundled `runtime\node.exe`; cancelling UAC is reported and never breaks
+  the app or the installer. The installer option calls the same helper; the
+  old Start Menu LAN shortcut is removed and `lan-access.cmd` remains a
+  console fallback.
+- **Tray settings and data operations.** The settings window edits autostart
+  and the port (auto 3000–3010 or a fixed 1–65535 value; a busy port is a
+  clear error and keeps the old server/port), shows the effective data and
+  backup folders, opens them, runs LAN and moves the data folder. Backup and
+  restore are available from the menu with confirmations, progress phases and
+  the archive/before-restore paths; restore warns about replacing the current
+  data, keeps the old directory as `.before-restore-*`, and both operations
+  stop and return the server as needed. Moving the data folder is a
+  transaction: path/volume/space/symlink preflight, mandatory pre-backup, copy
+  of data and backups, SHA-256 manifest verification, atomic `desktop.json`
+  switch, health 200 and version check on the new path, and only then deletion
+  of the old directories; a failure rolls the settings/server back and keeps
+  the new copy for diagnostics. `data-move.json` records the transaction and
+  is completed or rolled back on the next start; partial deletion of the old
+  copy is reported as `cleanupPending` with the remaining paths. A Windows
+  restart or crash during a move never leaves two active data folders.
+- **Installer, updater and uninstaller for the tray product.** Start
+  Menu/desktop/finish launch `dcs-tray.exe`; Startup runs `--background`;
+  `start.cmd` stays as an emergency fallback. Updating over a running app
+  stops it with `--shutdown --report-running`, stages the new version and
+  swaps the default folder with rollback (portable `app\data` preserved);
+  custom folders use the previous manifest and keep foreign files. An old
+  console installation is detected and blocks the update before any file is
+  removed. Desktop/autostart choices survive updates. `/S` never launches the
+  app or a browser. The uninstaller stops the tray, then offers explicit
+  choices for data, backups and a final backup to a chosen folder (default
+  `Documents\Digital Character Sheets Backups`, rotation off; a failed backup
+  cancels data deletion); by default data and backups are kept. `/S` always
+  keeps data and backups and shows no UI. `desktop-uninstall.mjs` validates
+  every path and deletes only the configured/portable targets; the LAN rule
+  is removed best-effort with UAC.
+- **Build, delivery and tests.** MinGW-w64 builds the tray on Linux and in CI;
+  the PE is checked for x64 GUI subsystem, imports, icons, version resources
+  and the PerMonitorV2 manifest. `--kits` builds and ships the helper only in
+  the win-x64 kit; the installer requires it together with the desktop
+  modules. A Windows `tray-smoke` checks the real kit (process tree, health,
+  version, second instance, `--shutdown`, no fallback/orphans); the
+  `installer-smoke.ps1` scenario checks `/S`, shortcuts/Startup, old-console
+  blocking, update over stopped/running tray, rollback, interrupted-swap
+  recovery, data preservation and silent uninstall; the Win11 stand covers
+  real first-run, GUI install, update rc→rc, and tray settings (59 checks).
+  THIRD-PARTY-NOTICES lists the static MinGW-w64 runtime.
+
+### Changed
+
+- **Windows installer entry points.** The Start Menu/desktop shortcuts and
+  the finish-page launch now start the tray, not a console `start.cmd`;
+  autostart uses `dcs-tray.exe --background`; LAN is enabled through the
+  helper instead of a LAN shortcut. Updates no longer require closing the
+  tray manually (except pre-tray console versions, which must be closed once).
+- **Data and backup folders.** The tray settings and the move transaction can
+  relocate `data/` and its sibling `backups/` to another local fixed disk;
+  the effective paths are shown in the settings window and stored in
+  `desktop.json`. `.before-restore-*` copies are kept and are not removed by
+  the uninstaller automatically.
+- **Documentation.** `RUNNING.md`, `docs/lan.md`, `docs/deployment.md`,
+  `docs/testing.md`, `docs/data-storage.md`, `docs/security.md`,
+  `docs/decisions.md` (D101), `scripts/l2/README.md` and
+  `scripts/wintray/README.md` describe the tray workflow, installer/updater,
+  data operations and uninstaller; the installer/uninstaller also works for
+  L1 kits started through `dcs-tray.exe`.
+
+### Fixed
+
+- Server shutdown on Windows uses the IPC `shutdown` message instead of a
+  signal, with a logged fallback and a bounded wait; `.instance.lock` and the
+  port are released before the launcher reports success.
+- The installer no longer fails to swap the staged app when the NSIS working
+  directory is inside the staging folder; `--shutdown` no longer reports the
+  calling smoke/CI Node process as an old console server (ancestor exclusion),
+  and the elevated LAN helper writes its log to the same explicit path instead
+  of the real user profile.
+- First-run and autostart edge cases: the dialog is shown once per session
+  only when credentials exist and `firstRunSeen` is false, and the Startup
+  shortcut is the single source of truth for autostart.
+
+
 ## [0.59.0-rc.2] - 2026-12-25
 
 Second pre-release candidate of the 0.59 line. It brings the owner's mobile UI
