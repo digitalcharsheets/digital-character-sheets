@@ -18,6 +18,7 @@ import {
   type PlayerSceneList,
 } from '@/lib/scene';
 
+import { GALLERY_GRID } from './gallery-card';
 import { LocationCard } from './location-card';
 import { PlayerLocationViewer } from './player-location-viewer';
 import { ScenesGallery } from './scenes-gallery';
@@ -150,10 +151,12 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
             </p>
           </div>
           {/* Тот же шаблон карточки, что у мастера (превью 16:10, название,
-              счётчики, «Открыть локацию»), но read-only: без меню действий и
+              счётчики, «Открыть»), но read-only: без меню действий и
               с композитной картой без токенов/портов. Клик по превью и
               кнопка одинаково открывают просмотр локации. */}
-          <div className="grid [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+          {/* Секция игрока рендерится только при наличии локаций, поэтому
+              пустой заглушки здесь нет; сетка карточек — общая. */}
+          <div className={GALLERY_GRID}>
             {locations.map((location) => (
               <LocationCard
                 key={location.id}

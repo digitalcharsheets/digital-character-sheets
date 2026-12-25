@@ -48,6 +48,15 @@ the scene fixes it announced were not actually applied; they are corrected in
   card no longer prints the redundant “Open table →” hint. Hover border/shadow
   and the focus ring are shared; the 234 px table card and 218 px phone card
   keep their heights.
+- **One gallery card for locations and standalone scenes.** `LocationCard` and
+  `SceneCard` now share `GalleryCard`: a 16:10 preview with the same hover
+  gradient, drag handle, title, two meta lines (counts; grid size, cell step and
+  background) and a full-width **Open** button. The GM keeps the edit pencil and
+  one overflow menu for order/move and delete; the scene also keeps its
+  activation circle. The GM library's two sections use the same 16rem grid and
+  the same dashed empty-state placeholder; the player uses the same card and
+  track width. Per-locale dictionaries now hold **2212** keys; no API, schema
+  or export change.
 
 ## [0.60.0] - 2026-12-25
 

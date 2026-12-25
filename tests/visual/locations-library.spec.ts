@@ -51,10 +51,13 @@ test.describe('библиотека сцен: правка', () => {
       });
       await openScratchScenesTab(page, scratch.partyId);
 
-      // Первая глава пустая: подсказка и плитки создания, без локаций.
+      // Первая глава пустая: одинаковые заглушки и плитки создания в обеих
+      // секциях, без карточек.
       await expect(page.getByTestId('chapter-title')).toHaveText('Prologue');
+      await expect(page.getByTestId('locations-empty')).toBeVisible();
       await expect(page.getByTestId('scenes-gallery-empty')).toBeVisible();
       await expect(page.getByTestId('location-create-tile')).toBeVisible();
+      await expect(page.getByTestId('scene-create-tile')).toBeVisible();
 
       await page
         .getByTestId('chapter-select')
@@ -164,13 +167,15 @@ test.describe('библиотека сцен: правка', () => {
         .filter({ hasText: 'Gate' });
       await expect(gate).toHaveCount(1);
       await expect(gate.getByTestId('location-meta')).toContainText(
-        'Scenes: 0 · 48×32 cells',
+        'Scenes: 0',
+      );
+      await expect(gate.getByTestId('location-meta')).toContainText(
+        '48×32 cells',
       );
       await expect(gate).toContainText('1 m · Dark stone');
 
-      // Переименование локации через её меню.
-      await gate.getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      // Переименование локации — отдельной кнопкой правки.
+      await gate.getByTestId('location-edit').click();
       const editDialog = page.getByTestId('location-dialog');
       await editDialog.getByLabel('Location name').fill('Gatehouse');
       await editDialog.getByTestId('location-dialog-submit').click();
@@ -284,8 +289,7 @@ test.describe('библиотека сцен: правка', () => {
 
       // Нестандартный холст: в диалоге блок «Custom» с полями 60/40, пресеты
       // не выбраны; переименование не меняет размеры.
-      await card('Custom hall').getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      await card('Custom hall').getByTestId('location-edit').click();
       const customDialog = page.getByTestId('location-dialog');
       await expect(page.getByTestId('location-canvas-custom')).toContainText(
         'Custom (60×40)',
@@ -311,8 +315,7 @@ test.describe('библиотека сцен: правка', () => {
       // Уменьшение холста под размещённую сцену Wing (60…72) блокируется:
       // предупреждение с именем сцены, сохранение недоступно; выбор 72×48
       // снимает блокировку.
-      await card('Wide hall').getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      await card('Wide hall').getByTestId('location-edit').click();
       const wideDialog = page.getByTestId('location-dialog');
       await page.getByTestId('location-canvas-48x32').click();
       const overflow = page.getByTestId('location-canvas-overflow');
@@ -467,8 +470,7 @@ test.describe('библиотека сцен: правка', () => {
       ).toMatchObject({ cols: 96, rows: 80 });
 
       // Редактирование Custom hall: 60×40 → 100×90 своим вводом.
-      await card('Custom hall').getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      await card('Custom hall').getByTestId('location-edit').click();
       const editDialog = page.getByTestId('location-dialog');
       await expect(page.getByTestId('location-canvas-width')).toHaveValue('60');
       await expect(page.getByTestId('location-canvas-height')).toHaveValue(
@@ -496,8 +498,7 @@ test.describe('библиотека сцен: правка', () => {
       ).toMatchObject({ cols: 100, rows: 90 });
 
       // Обратно на пресет 72×48: поля показывают его значения, custom снят.
-      await card('Custom hall').getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      await card('Custom hall').getByTestId('location-edit').click();
       const presetDialog = page.getByTestId('location-dialog');
       await expect(page.getByTestId('location-canvas-width')).toHaveValue(
         '100',
@@ -526,8 +527,7 @@ test.describe('библиотека сцен: правка', () => {
 
       // Легаси 200×100: сторона сохраняется и уменьшается, но не растёт;
       // вторая сторона ограничена 150.
-      await card('Legacy hall').getByTestId('location-menu').click();
-      await page.getByTestId('location-edit').click();
+      await card('Legacy hall').getByTestId('location-edit').click();
       const legacyDialog = page.getByTestId('location-dialog');
       await expect(page.getByTestId('location-canvas-width')).toHaveValue(
         '200',

@@ -96,7 +96,7 @@ afterEach(() => {
 /**
  * ─── LANDMARK: LOCATION CARD ──────────────────────────────────────────────
  * Клик по картинке локации открывает полноэкранный просмотр, а обзор остаётся
- * за отдельной кнопкой «Открыть локацию»: это два разных действия, и тест
+ * за отдельной кнопкой «Открыть»: это два разных действия, и тест
  * стережёт, чтобы они не слились обратно.
  */
 describe('LocationCard: просмотр и обзор', () => {
@@ -115,10 +115,10 @@ describe('LocationCard: просмотр и обзор', () => {
     expect(onEdit).not.toHaveBeenCalled();
   });
 
-  it('кнопка «Открыть локацию» остаётся переходом в обзор', () => {
+  it('кнопка «Открыть» остаётся переходом в обзор', () => {
     const { onPreview, onOpen } = renderCard();
     const open = screen.getByTestId('location-open-button');
-    expect(open.textContent).toContain('scenes.openLocation');
+    expect(open.textContent).toContain('scenes.open');
     fireEvent.click(open);
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onPreview).not.toHaveBeenCalled();
@@ -141,7 +141,7 @@ describe('LocationCard: просмотр и обзор', () => {
 
 /**
  * Игрок видит тот же шаблон карточки локации (превью, название, счётчики,
- * «Открыть локацию»), но без меню мастера: доступ и кнопки отличаются
+ * «Открыть»), но без меню мастера: доступ и кнопки отличаются
  * пропсами, а не второй вёрсткой.
  */
 describe('LocationCard: шаблон игрока', () => {
@@ -188,11 +188,11 @@ describe('LocationCard: шаблон игрока', () => {
     expect(screen.queryByTestId('location-map-mock')).toBeNull();
     // Та же мета и та же вторая строка сетки/фона, что у мастера.
     expect(screen.getByTestId('location-meta').textContent).toContain(
-      'scenes.locationMeta',
+      'scenes.locationSceneCount',
     );
     expect(card.textContent).toContain('scenes.unitFt');
     expect(card.textContent).toContain('scenes.backgroundStone');
-    // Клик по превью — только просмотр, кнопка — только «Открыть локацию».
+    // Клик по превью — только просмотр, кнопка — только «Открыть».
     fireEvent.click(screen.getByTestId('player-location-preview'));
     expect(onPreview).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
@@ -218,5 +218,35 @@ describe('LocationCard: шаблон игрока', () => {
     );
     expect(screen.queryByTestId('location-menu')).toBeNull();
     expect(screen.queryByTestId('location-edit')).toBeNull();
+  });
+});
+
+describe('LocationCard: действия мастера', () => {
+  it('правка — отдельной кнопкой, меню остаётся для порядка и удаления', () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      createElement(LocationCard, {
+        partyId: 'party_1',
+        location,
+        scenes: noScenes,
+        canManage: true,
+        onPreview: vi.fn(),
+        onOpen: vi.fn(),
+        onEdit,
+        onMoveUp: vi.fn(),
+        onMoveDown: vi.fn(),
+        onDelete,
+      }),
+    );
+
+    const edit = screen.getByTestId('location-edit');
+    expect(edit.getAttribute('aria-label')).toBe(
+      'scenes.editLocationNamed:Flooded crypt',
+    );
+    fireEvent.click(edit);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('location-edit')).toHaveLength(1);
+    expect(screen.getByTestId('location-menu')).toBeInTheDocument();
   });
 });

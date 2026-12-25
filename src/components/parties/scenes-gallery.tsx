@@ -19,19 +19,18 @@ import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Shapes } from 'lucide-react';
 
 import { CreateCardTile } from '@/components/create-card-tile';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { SCENE_LIMITS } from '@/lib/scene';
 
+import {
+  GALLERY_DRAG_HANDLE,
+  GALLERY_GRID,
+  GalleryEmpty,
+} from './gallery-card';
 import { buildReorderAnnouncements } from './reorder-announcements';
 import { SceneCard, type GallerySceneView } from './scene-card';
 import { useReorderSensors } from './use-reorder-sensors';
-
-// Колонок столько, сколько помещается при минимальной ширине карточки 16rem,
-// как у compact-карточек на дашборде: фиксированная лестница на 1440 давала
-// две огромные карточки вместо четырёх обычных, а плитка создания уезжала
-// под сгиб.
-const CARD_GRID =
-  'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]';
 
 /**
  * ─── LANDMARK: SCENES GALLERY ──────────────────────────────────────────────
@@ -124,17 +123,15 @@ export function ScenesGallery({
   if (scenes.length === 0) {
     return (
       <div data-testid="scenes-gallery">
-        <div className={CARD_GRID}>
-          <div
-            className="border-border flex min-h-[200px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center"
-            data-testid="scenes-gallery-empty"
-          >
-            <Shapes className="text-muted-foreground h-8 w-8" aria-hidden />
-            <p className="font-medium">{t('scenes.empty')}</p>
-            <p className="text-muted-foreground text-sm">
-              {t('scenes.emptyHint')}
-            </p>
-          </div>
+        <div className={GALLERY_GRID}>
+          <GalleryEmpty
+            icon={
+              <Shapes className="text-muted-foreground h-8 w-8" aria-hidden />
+            }
+            title={t('scenes.empty')}
+            hint={t('scenes.emptyHint')}
+            testId="scenes-gallery-empty"
+          />
           {canManage ? createTile : null}
         </div>
       </div>
@@ -144,7 +141,7 @@ export function ScenesGallery({
   const content = (
     <div data-testid="scenes-gallery">
       <SortableContext items={orderedIds} strategy={rectSortingStrategy}>
-        <div className={CARD_GRID}>
+        <div className={GALLERY_GRID}>
           {scenes.map((scene) => (
             <SortableScene
               key={scene.id}
@@ -268,9 +265,11 @@ function SortableScene({
         onDelete={canManage ? onDelete : undefined}
         dragHandle={
           canDrag ? (
-            <button
+            <Button
               ref={setActivatorNodeRef}
               type="button"
+              variant="ghost"
+              size="icon-md"
               {...attributes}
               {...listeners}
               aria-label={t('common.reorderNamed', { name: scene.name })}
@@ -278,10 +277,10 @@ function SortableScene({
               data-testid="scene-drag-handle"
               // `touch-none` обязателен: иначе на телефоне драг начинается
               // вместе со скроллом страницы.
-              className="text-muted-foreground/80 focus-visible:ring-ring flex h-8 w-8 cursor-grab touch-none items-center justify-center rounded-md bg-black/55 text-white shadow-sm transition-opacity hover:bg-black/70 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset active:cursor-grabbing max-sm:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+              className={GALLERY_DRAG_HANDLE}
             >
               <GripVertical aria-hidden className="h-4 w-4" />
-            </button>
+            </Button>
           ) : undefined
         }
       />

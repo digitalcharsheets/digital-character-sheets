@@ -67,7 +67,7 @@ location card’s image opens a full-screen read-only **location viewer** (D71):
 all its scenes are drawn as one composite map at their integer `x`/`y` cells on
 the canvas with zoom/pan, the active scene is outlined; clicking a scene tile
 opens that scene in the full-screen scene viewer on top, and «Open overview» or
-the card’s **Open location** button opens the **location overview**. The viewer
+the card’s **Open** button opens the **location overview**. The viewer
 shows the location's portals read-only, and at zoom >1 the map can be panned by
 dragging anywhere, including over scene tiles (a short click still opens the
 scene); the selected chapter, overview and viewer survive a reload through URL
@@ -375,11 +375,11 @@ vitals filtered by the server — in fact player scene and location payloads
 carry no tokens at all (D88). Players see the **same card templates as the
 GM** (D96): scene cards are the shared `SceneCard` and location cards use the
 shared `LocationCard` in a read-only, player-audience mode — the same 16:10
-composite-map preview, title, counters and «Open location» button, but the
-player's preview is the token-free composite from `/locations/visible/:id`
-(empty locations show the same empty state), clicking the preview or the
-button opens the player location viewer, and no GM menu/edit controls appear;
-scene cards omit GM actions and count shapes only. Locations have their own `visibleToPlayers`
+preview, title, two meta lines (counts; grid size · cell step · background) and
+**Open** button, but the player's location preview is the token-free composite
+from `/locations/visible/:id` (empty locations show the same empty state),
+clicking the preview or the button opens the player location viewer, and no GM
+edit/menu actions appear; scene cards omit GM actions and count shapes only. Locations have their own `visibleToPlayers`
 switch in the location dialog; an opened location is shown as a composite of
 all its scenes, and a scene of an opened location is available to players even
 when its own switch is off. The GM scene viewer and the GM location viewer

@@ -1,8 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -13,13 +13,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/context/language-context';
 import { SCENE_PALETTE, type SceneSummaryView } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
+import { GALLERY_ACTION_BUTTON, GalleryCard } from './gallery-card';
+import { cardGeometryLabel } from './layout-labels';
 import { ScenePreview } from './scene-preview';
 
 /**
@@ -40,15 +48,11 @@ export type GallerySceneView = Pick<
 
 /**
  * ─── LANDMARK: SCENE CARD ─────────────────────────────────────────────────
- * Карточка витрины сцен: превью, название и счётчики. У мастера поверх
- * превью живут два быстрых действия — карандаш (полноэкранный редактор) и
- * круг активации (сцена в эфире); перенос в главу/локацию и удаление с
- * подтверждением стоят в нижнем ряду рядом с «Открыть». Игрок видит ту же
- * карточку без действий. Статус эфира на карточке не пишется текстом: он
- * есть в строке счётчика библиотеки и в состоянии кнопки активации.
- *
- * Кнопки вынесены из кнопки-превью отдельными элементами: вложенные
- * интерактивные элементы ломают доступность и перехватывают клик.
+ * Карточка витрины сцен: превью, название, две мета-строки и «Открыть».
+ * Каркас — общий `GalleryCard`, как у карточки локации. У мастера поверх
+ * превью — правка, кружок эфира и меню (перенос/удаление); у игрока их нет.
+ * Статус эфира на карточке не пишется текстом: он есть в строке счётчика
+ * библиотеки и в состоянии кнопки активации.
  */
 export function SceneCard({
   partyId,
@@ -78,184 +82,183 @@ export function SceneCard({
   onDelete?: () => void;
 }) {
   const { t } = useTranslation();
-  const canManage =
-    !readOnly && Boolean(onEdit || onActivate || onMove || onDelete);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const showEdit = !readOnly && Boolean(onEdit);
+  const showActivate = !readOnly && Boolean(onActivate);
+  const showMenu = !readOnly && Boolean(onMove || onDelete);
 
-  return (
-    <article
-      className={cn(
-        'group border-border bg-card flex min-w-0 flex-col overflow-hidden rounded-xl border transition-shadow',
-        'hover:border-foreground/20 hover:shadow-md',
-        active && 'ring-primary/50 ring-2',
-      )}
-      data-testid="scene-gallery-card"
-      data-scene-id={scene.id}
-    >
-      <div className="relative">
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={t('scenes.openSceneNamed', { name: scene.name })}
-          className="focus-visible:ring-ring block w-full text-left focus-visible:ring-2 focus-visible:outline-none"
-          data-testid="scene-gallery-open"
-        >
-          {/* Превью 16:10 — как у карточки локации и плитки создания: в одной
-              сетке карточки одной высоты, без «прыжков» при разной сетке сцены. */}
-          <div
-            className="relative aspect-[16/10] w-full overflow-hidden"
-            style={{
-              backgroundColor:
-                scene.background === 'paper'
-                  ? SCENE_PALETTE.paperBase
-                  : SCENE_PALETTE.mapBase,
-            }}
-          >
-            <ScenePreview
-              partyId={partyId}
-              sceneId={scene.id}
-              rev={scene.rev ?? scene.updatedAt}
-              audience={audience}
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-          </div>
-        </button>
-
-        {dragHandle ? (
-          <div className="absolute top-2 left-2 z-10">{dragHandle}</div>
-        ) : null}
-
-        {canManage ? (
-          <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-            {onEdit ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-md"
-                className="rounded-full bg-black/55 text-white shadow-sm hover:bg-black/70 hover:text-white"
-                aria-label={t('scenes.editNamed', { name: scene.name })}
-                title={t('scenes.openEditor')}
-                onClick={onEdit}
-                data-testid="scene-gallery-edit"
-              >
-                <Pencil className="h-4 w-4" aria-hidden />
-              </Button>
-            ) : null}
-            {onActivate ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-md"
-                aria-pressed={active}
-                aria-label={
-                  active
-                    ? t('scenes.hideFromAirNamed', { name: scene.name })
-                    : t('scenes.showOnAirNamed', { name: scene.name })
-                }
-                title={active ? t('scenes.hideFromAir') : t('scenes.showOnAir')}
-                onClick={onActivate}
-                data-testid="scene-gallery-activate"
-                data-active={active ? 'true' : undefined}
-                className={cn(
-                  'rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none',
-                  active
-                    ? 'border-success/50 bg-success-soft text-success-soft-foreground hover:bg-success-soft/80'
-                    : 'bg-black/55 text-white hover:bg-black/70 hover:text-white',
-                )}
-              >
-                {active ? (
-                  <span className="relative flex h-2.5 w-2.5" aria-hidden>
-                    <span className="bg-success absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:hidden" />
-                    <span className="bg-success relative inline-flex h-2.5 w-2.5 rounded-full" />
-                  </span>
-                ) : (
-                  <span
-                    className="h-2.5 w-2.5 rounded-full border-2 border-current"
-                    aria-hidden
-                  />
-                )}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold">{scene.name}</h3>
-          <p className="text-muted-foreground text-11px mt-0.5">
-            {scene.tokenCount === undefined
-              ? t('scenes.cardMetaShapes', {
-                  primitives: scene.primitiveCount,
-                })
-              : t('scenes.cardMeta', {
-                  primitives: scene.primitiveCount,
-                  tokens: scene.tokenCount,
-                })}
-          </p>
-        </div>
-        <div className="mt-auto flex items-center gap-2">
+  const actions =
+    showEdit || showActivate || showMenu ? (
+      <>
+        {showEdit ? (
           <Button
             type="button"
-            size="sm"
-            variant="outline"
-            className="min-w-0 flex-1 text-xs"
-            onClick={onOpen}
-            data-testid="scene-gallery-open-button"
+            variant="ghost"
+            size="icon-md"
+            className={GALLERY_ACTION_BUTTON}
+            aria-label={t('scenes.editNamed', { name: scene.name })}
+            title={t('scenes.editNamed', { name: scene.name })}
+            onClick={onEdit}
+            data-testid="scene-gallery-edit"
           >
-            {t('scenes.openScene')}
+            <Pencil className="h-4 w-4" aria-hidden />
           </Button>
-          {!readOnly && onMove ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-md"
-              className="shrink-0"
-              aria-label={t('scenes.moveSceneNamed', { name: scene.name })}
-              title={t('scenes.moveScene')}
-              onClick={onMove}
-              data-testid="scene-gallery-move"
-            >
-              <ArrowRightLeft className="h-4 w-4" aria-hidden />
-            </Button>
-          ) : null}
-          {!readOnly && onDelete ? (
-            <SceneDeleteDialog name={scene.name} onConfirm={onDelete} />
-          ) : null}
-        </div>
-        <div className="text-muted-foreground text-11px flex items-center gap-2">
-          <span className="ml-auto shrink-0">
-            {scene.grid.cols}×{scene.grid.rows}
-          </span>
-        </div>
-      </div>
-    </article>
+        ) : null}
+        {showActivate ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-md"
+            aria-pressed={active}
+            aria-label={
+              active
+                ? t('scenes.hideFromAirNamed', { name: scene.name })
+                : t('scenes.showOnAirNamed', { name: scene.name })
+            }
+            title={active ? t('scenes.hideFromAir') : t('scenes.showOnAir')}
+            onClick={onActivate}
+            data-testid="scene-gallery-activate"
+            data-active={active ? 'true' : undefined}
+            className={cn(
+              GALLERY_ACTION_BUTTON,
+              active &&
+                'border-success/50 bg-success-soft text-success-soft-foreground hover:bg-success-soft/80',
+            )}
+          >
+            {active ? (
+              <span className="relative flex h-2.5 w-2.5" aria-hidden>
+                <span className="bg-success absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:hidden" />
+                <span className="bg-success relative inline-flex h-2.5 w-2.5 rounded-full" />
+              </span>
+            ) : (
+              <span
+                className="h-2.5 w-2.5 rounded-full border-2 border-current"
+                aria-hidden
+              />
+            )}
+          </Button>
+        ) : null}
+        {showMenu ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-md"
+                className={GALLERY_ACTION_BUTTON}
+                aria-label={t('scenes.sceneActions')}
+                title={t('scenes.sceneActions')}
+                data-testid="scene-gallery-menu"
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onMove ? (
+                <DropdownMenuItem
+                  onClick={onMove}
+                  data-testid="scene-gallery-move"
+                >
+                  <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                  {t('scenes.moveScene')}
+                </DropdownMenuItem>
+              ) : null}
+              {onDelete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => setDeleteOpen(true)}
+                    data-testid="scene-gallery-delete"
+                    className="text-destructive-soft-foreground"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                    {t('scenes.deleteScene')}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </>
+    ) : undefined;
+
+  const counts =
+    scene.tokenCount === undefined
+      ? t('scenes.cardMetaShapes', {
+          primitives: scene.primitiveCount,
+        })
+      : t('scenes.cardMeta', {
+          primitives: scene.primitiveCount,
+          tokens: scene.tokenCount,
+        });
+
+  return (
+    <>
+      <GalleryCard
+        data-testid="scene-gallery-card"
+        data-scene-id={scene.id}
+        preview={
+          <ScenePreview
+            partyId={partyId}
+            sceneId={scene.id}
+            rev={scene.rev ?? scene.updatedAt}
+            audience={audience}
+          />
+        }
+        previewBackground={
+          scene.background === 'paper'
+            ? SCENE_PALETTE.paperBase
+            : SCENE_PALETTE.mapBase
+        }
+        previewLabel={t('scenes.previewSceneNamed', { name: scene.name })}
+        previewTestId="scene-gallery-open"
+        onPreview={onOpen}
+        dragHandle={dragHandle}
+        actions={actions}
+        active={active}
+        title={scene.name}
+        counts={counts}
+        geometry={cardGeometryLabel(
+          {
+            cols: scene.grid.cols,
+            rows: scene.grid.rows,
+            grid: scene.grid,
+            background: scene.background,
+          },
+          t,
+        )}
+        openLabel={t('scenes.open')}
+        openAriaLabel={t('scenes.openSceneNamed', { name: scene.name })}
+        openTestId="scene-gallery-open-button"
+        onOpen={onOpen}
+      />
+      {!readOnly && onDelete ? (
+        <SceneDeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          name={scene.name}
+          onConfirm={onDelete}
+        />
+      ) : null}
+    </>
   );
 }
 
 /** Подтверждение удаления сцены: необратимо вместе с фигурами и токенами. */
 function SceneDeleteDialog({
+  open,
+  onOpenChange,
   name,
   onConfirm,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   name: string;
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-md"
-          className="text-destructive-soft-foreground shrink-0"
-          aria-label={t('scenes.deleteNamed', { name })}
-          title={t('common.delete')}
-          data-testid="scene-gallery-delete"
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>

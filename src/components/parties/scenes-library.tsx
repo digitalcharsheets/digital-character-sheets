@@ -8,6 +8,7 @@ import {
   rectSortingStrategy,
   SortableContext,
 } from '@dnd-kit/sortable';
+import { Map as MapIcon } from 'lucide-react';
 
 import { CreateCardTile } from '@/components/create-card-tile';
 import type { SceneListData } from '@/components/scene/scene-client';
@@ -21,6 +22,7 @@ import { SCENE_LIMITS } from '@/lib/scene';
 
 import { ChapterList } from './chapter-list';
 import { ConfirmDialog } from './confirm-dialog';
+import { GALLERY_GRID, GalleryEmpty } from './gallery-card';
 import type { LayoutNotice, LayoutTarget } from './layout-client';
 import { LayoutErrorAlert } from './layout-dialog-parts';
 import { LocationCard, SortableLocationCard } from './location-card';
@@ -118,7 +120,7 @@ export function ScenesLibrary({
   useEffect(() => {
     if (!focusLocationId) return;
     const card = document.querySelector<HTMLElement>(
-      `[data-testid="location-open-button"][data-location-id="${focusLocationId}"]`,
+      `[data-testid="location-card"][data-location-id="${focusLocationId}"] [data-testid="location-open-button"]`,
     );
     if (card) {
       card.focus();
@@ -372,7 +374,20 @@ export function ScenesLibrary({
                 <h4 className="text-sm font-semibold">
                   {t('scenes.locations')}
                 </h4>
-                <div className="grid [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+                <div className={GALLERY_GRID}>
+                  {chapterLocations.length === 0 ? (
+                    <GalleryEmpty
+                      icon={
+                        <MapIcon
+                          className="text-muted-foreground h-8 w-8"
+                          aria-hidden
+                        />
+                      }
+                      title={t('scenes.locationsEmpty')}
+                      hint={t('scenes.locationsEmptyHint')}
+                      testId="locations-empty"
+                    />
+                  ) : null}
                   {readOnly ? (
                     chapterLocations.map((location, index) => (
                       <LocationCard

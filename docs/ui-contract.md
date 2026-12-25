@@ -929,14 +929,18 @@ the rule are covered visually.
   tokens, HP, portals, initiative, Live or overview. Player handouts show the
   neutral “You have access” badge (no audience count/names); the GM sees
   “All” / “Selected (N)”. See D87/D88.
-- **One card template for GM and player (D96).** Player scene and location
-  cards reuse the GM card templates (`SceneCard` and `LocationCard` with
-  `audience="player"`): the same 16:10 preview, title, counters and «Open
-  location»/«Open» buttons. The player's location preview is the token-free
-  composite map from the allowlist detail (empty locations show the same empty
-  state); the player gets no GM menu/edit/delete controls, no tokens or
-  portals, and keeps `player-location-card`/`player-location-preview`/
-  `player-location-open` test ids plus `data-audience="player"`.
+- **One gallery card for scenes and locations.** Both `SceneCard` and
+  `LocationCard` use the shared `GalleryCard`: one 16:10 preview with the same
+  hover gradient and drag handle, a title, two meta lines (counts; grid size,
+  cell step and background), and a full-width «Open» button. The GM gets the
+  edit pencil, the scene activation circle and one overflow menu for order/
+  move and delete; the player gets none of those and keeps the same card.
+  In the GM library both sections use the same 16rem grid and the same dashed
+  `GalleryEmpty` placeholder when empty; the player's location grid uses the
+  same track width. The location card itself never gets a live ring: the
+  active scene is marked on its mini-map. Player cards keep
+  `player-location-card`/`player-location-preview`/`player-location-open`
+  test ids plus `data-audience="player"`.
 - **Table screen block on every tab (D92).** `DisplayLinkBox` sits once under
   the table tab strip and stays on every tab (and inside the location
   overview), with the same layout for the GM and a player. The GM always gets

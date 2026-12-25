@@ -217,7 +217,7 @@ test.describe('просмотр локации', () => {
         'Flooded crypt',
       );
 
-      // Кнопка «Открыть локацию» по-прежнему открывает обзор, не просмотр.
+      // Кнопка «Открыть» по-прежнему открывает обзор, не просмотр.
       await page.getByTestId('location-back').click();
       await expect(page.getByTestId('scenes-library')).toBeVisible();
       await expect(page.getByTestId('location-open-button')).toBeFocused();

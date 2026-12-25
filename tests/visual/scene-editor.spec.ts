@@ -91,6 +91,7 @@ test.describe('редактор сцен', () => {
       await expect(activate).toBeEnabled();
       await expect(activate).toHaveAttribute('aria-label', /off air$/);
       await expect(page.getByTestId('scene-gallery-activate')).toHaveCount(2);
+      await page.getByTestId('scene-gallery-menu').first().click();
       await page.getByTestId('scene-gallery-delete').first().click();
       await expect(page.getByRole('alertdialog')).toContainText(
         'Delete the scene',

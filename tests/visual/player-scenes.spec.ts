@@ -52,7 +52,7 @@ test.describe('сцены игрока', () => {
       await expect(locationCard).toContainText('Scenes: 3');
       await expect(locationCard).toContainText('48×32 cells');
       // Карточка локации — тот же шаблон, что у мастера: превью 16:10,
-      // название, счётчики, «Открыть локацию»; но превью композитное и без
+      // название, счётчики, «Открыть»; но превью композитное и без
       // токенов/порталов, а GM-меню и GM-карты нет.
       await expect(
         locationCard.getByTestId('player-location-map'),
@@ -182,7 +182,7 @@ test.describe('сцены игрока', () => {
       await expect(
         locationCard.getByTestId('player-location-open'),
       ).toBeVisible();
-      // Клик по превью открывает тот же просмотр, что и «Открыть локацию».
+      // Клик по превью открывает тот же просмотр, что и «Открыть».
       await locationCard.getByTestId('player-location-preview').click();
 
       const locationViewer = page.getByTestId('player-location-viewer');

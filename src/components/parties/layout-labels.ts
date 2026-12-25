@@ -30,3 +30,20 @@ export function backgroundLabel(
   if (background === 'none') return t('scenes.backgroundNone');
   return t('scenes.backgroundStone');
 }
+
+/** Вторая мета-строка карточки: размер холста, шаг клетки и фон. */
+export function cardGeometryLabel(
+  input: {
+    cols: number;
+    rows: number;
+    grid: Pick<SceneGrid, 'unit' | 'size'>;
+    background: SceneBackground;
+  },
+  t: LayoutTranslate,
+): string {
+  return [
+    t('scenes.cardGridSize', { cols: input.cols, rows: input.rows }),
+    gridCellLabel(input.grid, t),
+    backgroundLabel(input.background, t),
+  ].join(' · ');
+}
