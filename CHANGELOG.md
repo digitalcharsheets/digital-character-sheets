@@ -28,6 +28,14 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Changed
+
+- **Theme follows the system by default.** A visitor without a saved theme now
+  gets the system light/dark preference (`prefers-color-scheme`); the header
+  theme menu has a **System** item to return to it after choosing light, dark or
+  warm. The explicit choice is still stored per device in localStorage, and the
+  TV screen highlights the theme the system preference resolved to.
+
 ## [0.60.0] - 2026-12-25
 
 **Stable release.** Consolidates the `0.59.0-rc.1`–`rc.2` and

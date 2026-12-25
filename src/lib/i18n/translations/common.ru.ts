@@ -151,6 +151,7 @@ export const ruCommon = {
   'common.themeLight': 'Светлая',
   'common.themeDark': 'Темная',
   'common.themeLightWarm': 'Светлая (Теплая)',
+  'common.themeSystem': 'Системная',
   'common.switchToRussian': 'Переключить на русский',
   'common.switchToEnglish': 'Переключить на английский',
   'common.openUserMenu': 'Открыть меню пользователя',

@@ -674,10 +674,13 @@ logged and reported, while preflight failures always stop the process.
   for the same reason.
 - The UI language is a `dcs_language` cookie (`en`/`ru`, one year,
   `SameSite=Lax`, not `HttpOnly`) mirrored into `user.json#language`; the theme
-  stays in localStorage. The root layout reads the cookie and
-  `Accept-Language` on the server, so the first document already carries the
-  right `<html lang>` and strings — every page is rendered per request, which
-  costs no HTTP caching because HTML is `no-store` anyway. Switching the
+  stays in localStorage. With no stored theme the app follows the system
+  light/dark preference (`prefers-color-scheme`); the header menu's System item
+  returns to that after a manual light, dark or warm choice. The root layout
+  reads the cookie and `Accept-Language` on the server, so the first document
+  already carries the right `<html lang>` and strings — every page is rendered
+  per request, which costs no HTTP caching because HTML is `no-store` anyway.
+  Switching the
   language updates the attribute, the cookie and, for a signed-in user, the
   profile without a reload. Sheets support a compact view and independent
   text/UI scaling. Which sheet blocks are collapsed is a device preference as

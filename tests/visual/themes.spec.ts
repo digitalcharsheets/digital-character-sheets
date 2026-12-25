@@ -126,6 +126,35 @@ test.describe('темы', () => {
   );
 
   test(
+    'без сохранённого выбора тема идёт за системой, ручной выбор её перекрывает',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { theme: null });
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await openApp(page, '/');
+
+      const html = page.locator('html');
+      await expect(html).toHaveClass(/\bdark\b/);
+      const toggle = page.getByRole('button', { name: /toggle theme/i });
+      await expect(toggle.locator('.lucide-moon')).toHaveCSS('scale', '1');
+
+      await toggle.click();
+      await page
+        .getByRole('menu')
+        .getByRole('menuitem', { name: 'Light', exact: true })
+        .click();
+      await expect(html).toHaveClass(/\blight\b/);
+      await expect(html).not.toHaveClass(/\bdark\b/);
+
+      // Явный выбор хранится на устройстве и переживает навигацию, даже
+      // если система продолжает требовать тёмную.
+      await openApp(page, '/');
+      await expect(html).toHaveClass(/\blight\b/);
+      await expect(html).not.toHaveClass(/\bdark\b/);
+    },
+  );
+
+  test(
     'переключатель темы — все варианты (en)',
     { tag: '@fast' },
     async ({ page, context }) => {
@@ -142,6 +171,9 @@ test.describe('темы', () => {
       ).toBeVisible();
       await expect(
         menu.getByRole('menuitem', { name: 'Light (Warm)', exact: true }),
+      ).toBeVisible();
+      await expect(
+        menu.getByRole('menuitem', { name: 'System', exact: true }),
       ).toBeVisible();
 
       await screenshotPage(page, 'theme-switcher-en.png');

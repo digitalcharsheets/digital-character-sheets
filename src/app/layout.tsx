@@ -320,10 +320,13 @@ export default async function RootLayout({
             media={media}
           />
         ))}
+        {/* Без сохранённого выбора тема идёт за системой (prefers-color-scheme),
+            а «Системная» в меню возвращает к ней после ручного выбора. Тёплая
+            не входит в системную пару — её выбирают явно. */}
         <ThemeProvider
           attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem
           themes={['light', 'dark', 'warm']}
           disableTransitionOnChange
         >

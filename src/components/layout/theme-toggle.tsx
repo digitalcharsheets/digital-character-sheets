@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { Coffee, Moon, Sun } from 'lucide-react';
+import { Coffee, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 
 import { Button } from '@/components/ui/button';
@@ -41,6 +41,10 @@ export function ThemeToggle({ className }: { className?: string }) {
         <DropdownMenuItem onClick={() => setTheme('warm')}>
           <Coffee className="mr-2 h-4 w-4" />
           {t('common.themeLightWarm')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>
+          <Monitor className="mr-2 h-4 w-4" />
+          {t('common.themeSystem')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

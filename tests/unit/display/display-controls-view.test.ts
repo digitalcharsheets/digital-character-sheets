@@ -16,6 +16,15 @@ import { enTranslations } from '@/lib/i18n/translations.en';
 
 import { withChildren } from '@tests/support/sdk-dom';
 
+const themeState = vi.hoisted(() => ({
+  resolvedTheme: 'dark' as string | undefined,
+  setTheme: vi.fn(),
+}));
+
+vi.mock('next-themes', () => ({
+  useTheme: () => themeState,
+}));
+
 afterEach(() => cleanup());
 
 function wrap(props: {
@@ -175,6 +184,29 @@ describe('DisplayControls: выбор вида карты', () => {
     expect(flat).toBeEnabled();
     expect(flat.getAttribute('title')).toBe('Flat map');
     expect(flat.getAttribute('aria-label')).toBe('Flat map');
+  });
+
+  it('системная тема подсвечивает разрешившуюся светлую или тёмную', () => {
+    themeState.resolvedTheme = 'dark';
+    themeState.setTheme.mockClear();
+    render(wrap({}));
+
+    const group = screen.getByRole('group', { name: 'Screen theme' });
+    expect(
+      within(group)
+        .getByRole('button', { name: 'Dark' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      within(group)
+        .getByRole('button', { name: 'Light' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+
+    // Явный клик остаётся явным выбором: под системной темой он фиксирует
+    // светлую, а не возвращает «Системную» (её кнопки в группе нет).
+    fireEvent.click(within(group).getByRole('button', { name: 'Light' }));
+    expect(themeState.setTheme).toHaveBeenCalledWith('light');
   });
 
   it('ТВ-угол: одиночные кнопки и группы в одном стандарте обводки', () => {

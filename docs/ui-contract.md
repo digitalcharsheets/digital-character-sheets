@@ -39,7 +39,9 @@ green, and the visual baselines are updated deliberately.
 1. **Tokens only.** No raw `bg-green-*`, `text-emerald-*`, `border-amber-*`,
    `bg-red-*` for statuses. Success/warning/info/danger are semantic families.
 2. **Three themes are equal.** Every token exists in light, dark and warm; a
-   component must not look “off” in any of them.
+   component must not look “off” in any of them. The default follows the system
+   light/dark preference; System resolves to one of those two, while warm is
+   always an explicit choice.
 3. **Soft + strong.** Alerts/toasts/badges use `*-soft` background and
    `*-soft-foreground` text; icons and emphasis use the strong `success`,
    `warning`, `info`, `destructive`.

@@ -152,6 +152,7 @@ export const enCommon = {
   'common.themeLight': 'Light',
   'common.themeDark': 'Dark',
   'common.themeLightWarm': 'Light (Warm)',
+  'common.themeSystem': 'System',
   'common.switchToRussian': 'Switch to Russian',
   'common.switchToEnglish': 'Switch to English',
   'common.openUserMenu': 'Open user menu',

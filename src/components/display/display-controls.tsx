@@ -35,8 +35,10 @@ const THEMES = [
  *
  * Тема не «своя ТВ-тема», а та же light/dark/warm, что в приложении: экран
  * пишет выбор в тот же `next-themes` ключ, поэтому устройство запоминает его
- * для всех страниц. Язык меняет только это устройство (`setLanguage` пишет
- * cookie), в стол ничего не сохраняется. `mounted` гасит расхождение
+ * для всех страниц. Если общая настройка системная, активной показывается
+ * тема, в которую она разрешилась: отдельной кнопки «Системная» в этой
+ * компактной группе нет. Язык меняет только это устройство (`setLanguage`
+ * пишет cookie), в стол ничего не сохраняется. `mounted` гасит расхождение
  * гидратации: сервер не знает выбранную тему. Переключатели вида карты и
  * рентген-режима показываются только на ТВ-ширине и тоже живут в localStorage
  * устройства.
@@ -69,7 +71,7 @@ export function DisplayControls({
   onToggleOcclusion,
 }: DisplayControlsProps = {}) {
   const { language, setLanguage, t } = useTranslation();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -114,9 +116,9 @@ export function DisplayControls({
           <Button
             key={id}
             type="button"
-            variant={mounted && theme === id ? 'secondary' : 'ghost'}
+            variant={mounted && resolvedTheme === id ? 'secondary' : 'ghost'}
             size="icon-sm"
-            aria-pressed={mounted && theme === id}
+            aria-pressed={mounted && resolvedTheme === id}
             aria-label={t(label)}
             onClick={() => setTheme(id)}
           >

@@ -39,6 +39,8 @@ import {
  *     `storage`-событий и аварийной страницы;
  *   - тема кладётся в localStorage ДО загрузки приложения (init script),
  *     поэтому next-themes не мигает и не зависит от prefers-color-scheme;
+ *     `theme: null` намеренно оставляет хранилище пустым — так проверяется
+ *     системная тема по умолчанию;
  *   - анимации/переходы гасятся CSS-инъекцией и опцией `animations: disabled`;
  *   - каретка и фокус убираются, мышь уводится в угол;
  *   - шрифты дожидаемся через document.fonts.ready.
@@ -97,7 +99,8 @@ export const MOTION_CSS = `
 `;
 
 export interface PrepareOptions {
-  theme?: 'light' | 'dark' | 'warm';
+  /** null — не писать тему в localStorage: работает системная по умолчанию. */
+  theme?: 'light' | 'dark' | 'warm' | 'system' | null;
   language?: Language;
   /** false — гость (например, страница /login). */
   authenticated?: boolean;
@@ -271,7 +274,7 @@ export async function prepare(
   await context.addInitScript(
     ({ user, theme, language, viewKey, compact, gameTheme, gameThemeKey }) => {
       try {
-        localStorage.setItem('theme', theme);
+        if (theme !== null) localStorage.setItem('theme', theme);
         localStorage.setItem('language', language);
         if (compact) localStorage.setItem(viewKey, '1');
         // Пишем только `'1'`: `'0'` стирал бы выбор на каждом reload, и
