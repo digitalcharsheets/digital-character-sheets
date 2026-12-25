@@ -420,6 +420,7 @@ export function makeFakeApp(prefix = 'dcs launcher app-'): {
     'desktop-settings.mjs',
     'desktop-agent.mjs',
     'desktop-ops.mjs',
+    'desktop-uninstall.mjs',
   ]) {
     const source = path.join(ROOT, 'scripts', name);
     if (fs.existsSync(source)) {

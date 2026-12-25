@@ -112,6 +112,12 @@ export const ARCHIVE_LAUNCHER_SOURCES = Object.freeze([
     source: 'scripts/desktop-ops.mjs',
     target: 'desktop-ops.mjs',
   }),
+  // Помощник `dcs-tray.exe --uninstall-data`: запускается из appDir,
+  // импортирует соседние desktop-ops/desktop-settings/launcher.
+  Object.freeze({
+    source: 'scripts/desktop-uninstall.mjs',
+    target: 'desktop-uninstall.mjs',
+  }),
   Object.freeze({
     source: 'scripts/launcher/start.cmd',
     target: 'start.cmd',

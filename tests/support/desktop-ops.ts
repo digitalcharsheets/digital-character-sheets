@@ -378,6 +378,42 @@ export async function expectOpsError(
   return caught as OpsError;
 }
 
+function assertInvalidPath(caught: unknown, pattern?: RegExp): OpsError {
+  expect(caught).toBeInstanceOf(OpsError);
+  const error = caught as OpsError;
+  expect(error.code).toBe('invalid_path');
+  if (pattern) expect(error.message).toMatch(pattern);
+  return error;
+}
+
+/** Ожидать `invalid_path` из синхронной проверки; вернуть ошибку для деталей. */
+export function expectInvalidPath(
+  run: () => unknown,
+  pattern?: RegExp,
+): OpsError {
+  let caught: unknown = null;
+  try {
+    run();
+  } catch (error) {
+    caught = error;
+  }
+  return assertInvalidPath(caught, pattern);
+}
+
+/** То же для асинхронной операции (`runUninstall`, `moveData` и т.п.). */
+export async function expectInvalidPathAsync(
+  run: () => Promise<unknown>,
+  pattern?: RegExp,
+): Promise<OpsError> {
+  let caught: unknown = null;
+  try {
+    await run();
+  } catch (error) {
+    caught = error;
+  }
+  return assertInvalidPath(caught, pattern);
+}
+
 /** Общие инварианты отката до удаления: старые данные, настройки и сервер целы. */
 export function expectOldStateKept(
   f: OpsFixture,

@@ -4,7 +4,11 @@ import path from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { cleanupLauncherTemps, tempDir } from '@tests/support/desktop-ops';
+import {
+  cleanupLauncherTemps,
+  expectInvalidPath as expectInvalid,
+  tempDir,
+} from '@tests/support/desktop-ops';
 
 import {
   collectManifest,
@@ -23,20 +27,6 @@ import {
  */
 
 afterAll(cleanupLauncherTemps);
-
-function expectInvalid(run: () => unknown, pattern?: RegExp): OpsError {
-  let caught: unknown = null;
-  try {
-    run();
-  } catch (error) {
-    caught = error;
-  }
-  expect(caught).toBeInstanceOf(OpsError);
-  const error = caught as OpsError;
-  expect(error.code).toBe('invalid_path');
-  if (pattern) expect(error.message).toMatch(pattern);
-  return error;
-}
 
 function linuxRoot() {
   const root = tempDir();
