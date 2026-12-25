@@ -352,6 +352,51 @@ The script is development-only: production stays on Linux with
 ([`scripts/deploy/dcs-prod.service`](../scripts/deploy/dcs-prod.service)),
 see [deployment.md](deployment.md).
 
+### Native Windows tray and installer toolchain
+
+The native tray (`scripts/wintray/`, C++17/Win32, statically linked MinGW
+runtime) and the NSIS installer (`scripts/l2/installer.nsi`) are built on
+Linux for the Windows delivery; no Windows SDK is needed for the build itself.
+The host needs Node.js 24, `g++-mingw-w64-x86-64` (provides
+`x86_64-w64-mingw32-g++` and `windres`; GCC 12+), `nsis` 3.08+ (`makensis`) and
+`python3`/`zip`/`tar` for the kits. On Debian/Ubuntu:
+
+```bash
+sudo apt-get install -y g++-mingw-w64-x86-64 nsis
+```
+
+Build and check the helper alone:
+
+```bash
+node scripts/wintray/build-wintray.mjs      # scripts/wintray/build/dcs-tray.exe
+node scripts/wintray/verify-pe.mjs scripts/wintray/build/dcs-tray.exe
+npx vitest run tests/unit/wintray-*.test.ts tests/unit/tray-smoke.test.ts
+```
+
+`build-wintray.mjs` fails when the compiler is missing (never a silent skip),
+builds atomically, and verifies the PE (x64 GUI subsystem, imports, icons,
+VERSIONINFO, PerMonitorV2 manifest). The test suite also compiles and runs the
+host-side `tests/selftest.cpp` and the Windows scripts' contract strings;
+`tests/unit/wintray-pe.test.ts` is skipped when MinGW-w64 is absent (CI installs
+it in `ci.yml` and `portable.yml`).
+
+Full kits and the installer:
+
+```bash
+node scripts/release.mjs --kits --installer
+# dist/dcs-<version>-win-x64.zip + dcs-<version>-win-x64-setup.exe
+```
+
+On a Windows machine, the installed-app smoke is
+`scripts/l2/installer-smoke.ps1` (PowerShell 5.1+; no npm), and the native tray
+smoke is `scripts/tray-smoke.mjs` (run through the kit's `runtime\node.exe`).
+The manual Win11 stand harness and reports live in the workspace repository
+(`tools/win11-stand/`, `reports/wintray/`); the manual checklist is in
+[testing.md](testing.md#windows-installer-runtime-smoke-l2) and
+[lan.md](lan.md#windows-installer-l2-0570). The desktop agent and data
+operations are tested on any OS with `npx vitest run
+tests/unit/desktop-*.test.ts`.
+
 ### Dead code
 
 `npm run deadcode:check` walks the TypeScript program and fails on an exported
