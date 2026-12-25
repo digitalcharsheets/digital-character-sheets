@@ -1693,8 +1693,11 @@ workflow, `.github/workflows/portable.yml`.
   because `macos-15` runners can sit in the queue for 15+ minutes and be
   cancelled before the first step.
 - **`smoke-installer`** (`needs: build`, `runs-on: windows-latest`, 30 min):
-  installs the L2 Windows `setup.exe` from `portable-kits` silently and checks
-  shortcuts, the uninstaller, `kit-smoke`, an update and data preservation; see
+  downloads `portable-kits` and runs
+  `scripts/l2/installer-smoke.ps1 -LogDir smoke-logs`; the scenario installs the
+  L2 Windows `setup.exe` silently and checks shortcuts, the uninstaller,
+  `kit-smoke`, updates over a stopped and a running tray, rollback and data
+  preservation; see
   [Windows installer runtime smoke (L2)](#windows-installer-runtime-smoke-l2).
 - **Triggers:** `pull_request`, `push` to stable tags (`v*`, excluding
   `v*-*`), nightly `schedule` and `workflow_dispatch`;
@@ -1711,53 +1714,149 @@ workflow, `.github/workflows/portable.yml`.
 The L2 installer `dcs-<version>-win-x64-setup.exe` is assembled on Linux in
 `build`, but its install path is checked on Windows in the `smoke-installer` job
 (`windows-latest`, `needs: build`, 30 min). The job downloads `portable-kits`
-and:
+and runs the self-contained scenario `scripts/l2/installer-smoke.ps1 -LogDir
+smoke-logs` (a checkout script, also used for manual runs on the Win11 stand).
+The job itself only checks out the repository, downloads the artifact, invokes
+the script and uploads `smoke-logs/` as `l2-installer-smoke` on failure; a
+fallback `if: always()` step removes app, shortcuts and registry if the script
+was killed before its own cleanup. The script uses only built-in PowerShell
+(`WScript.Shell` for `.lnk` files, `Get-CimInstance` for processes, node from
+the installed app for `kit-smoke`) and never calls npm.
 
-1. removes any previous `%LOCALAPPDATA%\DigitalCharsheets`, shortcuts and HKCU
-   entries, then runs `setup.exe /S` through `Start-Process -PassThru` and
-   `WaitForExit(ms)` with a 10-minute deadline; on timeout it kills the process
-   tree (`taskkill /PID <pid> /T /F`) and fails; the setup SHA-256, exit code and
-   elapsed time go to `smoke-logs/installer-install.log`;
-2. verifies `%LOCALAPPDATA%\DigitalCharsheets\app`: `server.js`, `start.js`,
-   `launcher.mjs`, `runtime\node.exe`, `start.cmd`, `package.json` (version
-   matches the setup.exe name), `lan-access.cmd` and `uninstall.exe`; `data/`
-   must be absent (a silent install does not start the launcher);
-3. reads the shortcuts through `WScript.Shell`: the Start Menu folder
-   `Digital Character Sheets` has links to `start.cmd` and `lan-access.cmd`, the
-   desktop has a link to `start.cmd`, and there is no Startup link by default
-   (autostart is off); the HKCU
-   `Software\Microsoft\Windows\CurrentVersion\Uninstall\DigitalCharsheets`
-   entry has `DisplayName`, `DisplayVersion`, `Publisher`, `DisplayIcon`,
-   `InstallLocation`, `UninstallString`, `NoModify` and `NoRepair`;
-4. runs the checkout's `scripts/kit-smoke.mjs` through the installed
-   `app\runtime\node.exe` with `--app-dir <installed>` and `--node <installed>`;
-   `kit-smoke` starts the launcher with `--headless --no-open`, so no GUI or
-   browser is opened;
-5. creates `data\smoke-keep.txt`, runs `setup.exe /S` again (update over the
-   existing install) and checks the exit code, the marker in `data/`, and
-   `launcher.mjs`/`uninstall.exe` in `app/`;
-6. runs `uninstall.exe /S`. The NSIS uninstaller copies itself to `%TEMP%` and
-   runs from there, so the original process may exit before the work is done;
-   the job waits (up to 5 minutes) until `app/`, the shortcuts and the HKCU
-   uninstall key are gone, then checks they are absent and that
-   `data\smoke-keep.txt` still exists;
-7. uploads `smoke-logs/` as `l2-installer-smoke` on failure and removes
-   `%LOCALAPPDATA%\DigitalCharsheets`, test shortcuts and registry keys in an
-   `if: always()` step.
+The scenario runs these stages on each invocation:
 
-Why the job waits instead of trusting exit codes: NSIS silent installers return
-the installer's exit code, but the uninstaller re-launches itself from `%TEMP%`
-and the launcher starts a child server, so the job polls for the observable
-state (files, shortcuts, registry, data marker) with deadlines. Step timeouts
-are 10 minutes (install), 5 (checks), 20 (kit-smoke), 10 (update) and 10
-(uninstall) under the 30-minute job timeout.
+1. **Clean `/S` install.** Previous `%LOCALAPPDATA%\DigitalCharsheets`,
+   shortcuts and HKCU entries are removed; stale old-style links (`start.cmd`,
+   `Allow LAN access.lnk`, the Russian LAN link, a Startup link) are created on
+   purpose. `setup.exe /S` runs through `Start-Process` + `WaitForExit(ms)` with
+   a 10-minute deadline (`taskkill /PID ... /T /F` on timeout). The script
+   checks the installed files (`server.js`, `start.js`, `launcher.mjs`,
+   `desktop-agent.mjs`, `desktop-ops.mjs`, `desktop-protocol.mjs`,
+   `desktop-settings.mjs`, `runtime\node.exe`, `start.cmd`, `package.json`,
+   `lan-access.cmd`, `uninstall.exe`, `dcs-tray.exe`, the hidden manifest), the version against
+   the setup name, the HKCU uninstall entry (`DisplayName`, `DisplayVersion`,
+   `Publisher`, `DisplayIcon`, `InstallLocation`, `UninstallString`,
+   `QuietUninstallString`, `NoModify`, `NoRepair`), and that neither `data/`
+   nor `app\data` exists and no app process runs. Through `WScript.Shell` it
+   checks the Start Menu folder (exactly one link → `dcs-tray.exe`, no link to
+   `start.cmd`/`lan-access.cmd`, no LAN link), the desktop link →
+   `dcs-tray.exe`, and no Startup link. Then `scripts/kit-smoke.mjs` runs
+   through `app\runtime\node.exe` (`--headless --no-open`).
+2. **Old console version.** `data\smoke-keep.txt` and portable
+   `app\data\portable-keep.txt` are created; a `runtime\node.exe` process
+   from the app folder plays the old console version. `setup.exe /S` must exit
+   with code 2, must not kill the process and must leave app, data and
+   shortcuts untouched.
+3. **Stopped-app update.** `setup.exe /S` over the install must exit 0 and
+   keep `data\smoke-keep.txt`, portable `app\data\portable-keep.txt`, the
+   version, the desktop link, the absent Startup link and the uninstall entry.
+4. **Running-tray update.** `desktop.json` is seeded with a free fixed port
+   and `firstRunSeen: true`; a Startup shortcut → `dcs-tray.exe --background`
+   is created; `dcs-tray.exe --background` must start one tray, one agent and
+   one server, health 200 (`/api/health`) and the version (`/api/version`). A
+   direct `--shutdown --report-running --app-dir <app>` must return code 4 and
+   stop the tree. Then the tray is started again and `setup.exe /S` runs while
+   it is live: exit 0, health 200 and the version again, `desktop.json` keeps
+   the port and `firstRunSeen`, both data sentinels survive, the desktop and
+   Startup (`--background`) shortcuts are still there, the tree was restarted
+   and a new tray/agent/server set is running.
+5. **Uninstall while running.** `uninstall.exe /S` must stop the tray and
+   server, remove the app files, shortcuts, `desktop.json` and HKCU entries
+   while keeping both data sentinels (a portable `app\data` keeps the app
+   folder itself); the captured process ids must be gone.
+6. **Reinstall, rollback and recovery.** After a clean reinstall, the script
+   locks `app\server.js` exclusively and runs `setup.exe /S`: the rename to
+   `app.old` fails, the installer must exit 2 and leave the app, `data/`,
+   shortcuts and the uninstall entry intact with no `app.old`/`app.staging`
+   left. A locked `app.staging\locked.txt` blocks the next update before the
+   app is touched (exit 2). It then simulates an interrupted swap (`app` renamed
+   to `app.old` with portable data, a partial `app` with only `launcher.mjs`)
+   and runs `setup.exe /S`: the old app with its data must be restored and
+   updated, keeping `portable-keep.txt`, the version and the shortcuts.
+7. **Silent uninstall with no app running.** `uninstall.exe /S` removes the app
+   files, shortcuts, `desktop.json` and HKCU entries, keeps both data
+   sentinels, and leaves the process list empty.
 
-Limits: the smoke runs on a clean GitHub runner and does not exercise the
-unsigned SmartScreen prompt, the MUI pages, a custom install folder, the LAN
-`runas` option or the autostart shortcut; those remain manual Windows checks.
-`l2-installer`, `l2-installer-build` and `l2-release` unit tests pin the
-template/helper contract, the builder/manifest/signing hook, the
-`smoke-installer` job shape and these documentation contracts.
+Why the script waits instead of trusting exit codes: NSIS silent installers
+return the installer's exit code, but the uninstaller copies itself to `%TEMP%`
+and re-launches from there, and the tray starts child agent/server processes,
+so the script polls for the observable state (files, shortcuts, registry, data
+markers, process tree) with deadlines. Setup runs have a 10-minute deadline
+each, uninstall waits up to 5 minutes, health up to 90 seconds; the CI step
+timeout is 25 minutes under the 30-minute job timeout. Logs go to
+`smoke-logs/`: `installer-install.log`, `installer-old-console.log`,
+`installer-update.log`, `installer-update-running.log`,
+`installer-uninstall.log`, `installer-rollback.log`, `installer-recovery.log`,
+`installer-smoke.log`, `installed-files.txt` and `kit-smoke-installer.log`.
+`-KeepInstall` / `-KeepOnFailure` keep the app, shortcuts and registry for
+inspection; `-SkipKitSmoke` skips kit-smoke (for manual Win11 runs).
+
+`l2-installer`, `l2-installer-update`, `l2-installer-build`,
+`l2-installer-smoke` and `l2-release` unit tests pin the template contract
+(shortcuts, Startup, LAN via `--allow-lan`, `--shutdown --report-running`,
+staging/rollback, manifest logic, uninstaller), the builder/manifest/signing
+hook, the job and script shape and these documentation contracts.
+
+#### Manual Win11 checks for the installer
+
+CI covers the silent path on a clean runner. The following parts are checked
+manually on the Windows 11 stand (`10.221.11.90`, see the workspace
+`tools/win11-stand/README.md` and `reports/wintray/`); `run-win11-smoke` in the
+workspace is the tray-only harness and stays useful for the tray part.
+
+1. **Interactive install, MUI pages, finish page.** Push `setup.exe` to the
+   stand, run it, walk through the welcome → folder → components → install →
+   finish pages in EN and RU. Check the component descriptions, that **Run**
+   is checked by default and starts `dcs-tray.exe` (tray icon, browser opens,
+   no console window), and that the finish text matches the shortcuts. The
+   first-run dialog shows the login/password once and offers autostart.
+2. **Shortcuts and Startup.** Check the Start Menu folder contains only the
+   app shortcut → `dcs-tray.exe`; the desktop shortcut → `dcs-tray.exe`; there
+   is no LAN shortcut; enabling **Start at Windows sign-in** in the installer (or
+   the tray menu/first-run dialog) creates
+   `Startup\Digital Character Sheets.lnk` → `dcs-tray.exe --background`; a
+   sign-in (`logoff`/RDP reconnect) starts the tray without a browser window.
+3. **LAN through the installer (UAC cancel, then allow).** Run the installer
+   with **Allow LAN access** checked; when UAC appears click
+   **No**: installation continues, a message is shown, no firewall rule is
+   added. Repeat and click **Yes**: the rule `Digital Character Sheets (LAN)`
+   for `<app>\runtime\node.exe` on the Private profile appears
+   (`netsh advfirewall firewall show rule name=...`), and a phone/LAN peer can
+   reach the app. `dcs-tray.exe --allow-lan` from the tray menu (UAC cancel →
+   code 2 with a message) and the fallback `lan-access.cmd` must behave the
+   same. At the end remove the rule with `dcs-tray.exe --remove-lan` (UAC
+   allow), or clean it manually.
+4. **Update over a running tray with a real version bump.** Install an older
+   setup built with `--version` from the same kit (for example
+   `dcs-0.58.0-win-x64-setup.exe`), start the tray, enable autostart, create a
+   table/character so data exists, then run the new `setup.exe` interactively
+   (or `/S`): the tray/server stop without manual closing, the version becomes
+   the new one (`package.json`, `/api/version`), health is 200, data and
+   `desktop.json` survive, desktop and Startup shortcuts still point to
+   `dcs-tray.exe`, and the server is running again. For an `/S` update no
+   browser opens. Check the details log (`Show details`) contains the stop
+   step and no error message.
+5. **Old console version.** Start the app through `start.cmd` (or run
+   `app\runtime\node.exe launcher.mjs --headless`) so a console process from
+   the app folder runs, then run `setup.exe`: the installer must show the
+   message about the old console version and abort without changing files;
+   close the console and repeat — the update then succeeds.
+6. **Rollback.** With the app installed, open an exclusive handle on
+   `app\server.js` (or start a process from the app folder that keeps a file
+   open), run `setup.exe /S`: it must exit non-zero, the old version and its
+   data must remain complete and no `app.staging`/`app.old` must be left. The
+   automated script covers the same check; the manual pass adds the GUI message
+   and confirms the old version still starts.
+7. **Custom folder.** Install into a folder with a foreign file (for example
+   `D:\DCS-test` containing `notes.txt`) and `data\`: the foreign file and
+   `data\` survive both install and update; the manifest
+   `.dcs-installed-files.txt` is hidden; uninstall removes only the installed
+   files and keeps the foreign file and `data\`.
+8. **Uninstall.** Run the uninstaller from Settings → Apps or `uninstall.exe`
+   while the tray is running: the app, shortcuts, Startup link, HKCU entries
+   and firewall rule (if UAC was granted) are removed; `data/` and `backups/`
+   remain. Check `/S` keeps `data/` too. Clean the stand afterwards
+   (`appdata clean --yes`, remove the firewall rule, close the RDP session).
 
 ### What kit-smoke checks
 

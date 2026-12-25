@@ -8,22 +8,47 @@
 ; %LOCALAPPDATA%\DigitalCharsheets\data, which the launcher creates and this
 ; script never creates, edits or removes.
 ;
+; Entry points: the Start Menu, desktop and finish-page shortcuts start
+; dcs-tray.exe (the tray starts the server in the background and opens the
+; browser). start.cmd stays in the folder as an emergency console entry point;
+; lan-access.cmd stays as the fallback LAN helper. The old LAN Start Menu
+; shortcut is removed on install/update/uninstall. The optional Startup
+; shortcut runs dcs-tray.exe --background.
+;
 ; Update rules:
-;   * default app folder  — replace the old app completely (this is how an SFX
-;     install or an older setup is upgraded in place); data/ inside the folder
-;     (a --portable run) is kept;
-;   * custom app folder   — remove only the files listed in the install
-;     manifest of the previous setup and copy the new payload over them;
-;     foreign files and data/ are kept.
-; Uninstall rules: default folder — remove everything except data/; custom
-; folder — remove only the files listed in the install manifest (or the known
-; payload entries when the manifest is missing); foreign files and data/ are
-; kept either way.
+;   * before any file is touched, the new helper extracted to $PLUGINSDIR runs
+;     `--shutdown --report-running --app-dir $INSTDIR`: 0 — nothing was running,
+;     4 — the tray was stopped and is started again in the background after the
+;     update, 2 — old console processes from the folder were found (nothing is
+;     killed; the update is aborted before removing files), 1 — timeout/error
+;     (also aborted before removing files);
+;   * default app folder — the new payload and manifest are unpacked into
+;     app.staging next to the app, the old app is renamed to app.old, staging
+;     becomes app, portable data/ from app.old moves into the new app, the
+;     required files are checked and only then is app.old removed. Any failure
+;     restores app.old (and its data/) and aborts the installation; a locked
+;     file never leaves the app half replaced;
+;   * custom app folder — the new payload is unpacked into .dcs-staging inside
+;     the folder and checked, then only the files listed in the install
+;     manifest of the previous setup are removed and the staged files are
+;     moved into place; foreign files and data/ are kept. A failure restores
+;     the previous manifest so the next run can finish the cleanup and aborts;
+;   * the desktop/autostart checkbox state on an update follows the actual
+;     .lnk files, so an update never silently turns them off (or back on);
+;   * desktop.json, the per-user data folder and backups/ live outside the app
+;     folder and are never created, overwritten or removed by setup.
+; Uninstall rules: the installed helper stops the tray/server first; default
+; folder — remove everything except data/; custom folder — remove only the
+; files listed in the install manifest (or the known payload entries when the
+; manifest is missing); foreign files and data/ are kept either way. Files
+; still in use abort the removal before shortcuts/registry are deleted.
+; After a successful removal the shortcuts, Startup link, HKCU entries and
+; desktop.json are deleted; data/ and backups/ stay.
 ;
 ; Build: scripts/l2/build-windows-installer.mjs substitutes the double-brace
-; placeholders below (version, publisher, build paths, manifest and the
-; fallback cleanup list) and runs makensis; do not compile the template by
-; hand. The placeholders are listed in build-windows-installer.mjs.
+; placeholders below (version, publisher, build paths, tray helper, manifest
+; and the fallback cleanup list) and runs makensis; do not compile the template
+; by hand. The placeholders are listed in build-windows-installer.mjs.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -51,9 +76,11 @@ ManifestDPIAware true
 !define PAYLOAD_GLOB "{{PAYLOAD_GLOB}}"
 !define OUT_FILE "{{OUT_FILE}}"
 !define ICON_FILE "{{ICON_FILE}}"
+!define TRAY_HELPER "{{TRAY_HELPER}}"
 !define LAN_HELPER "{{LAN_HELPER}}"
 !define MANIFEST_FILE "{{MANIFEST_FILE}}"
 !define MANIFEST_NAME ".dcs-installed-files.txt"
+!define TRAY_EXE "dcs-tray.exe"
 !define ESTIMATED_SIZE_KB "{{ESTIMATED_SIZE_KB}}"
 !define RULE_NAME "Digital Character Sheets (LAN)"
 !define APP_KEY "Software\${APP_ID}"
@@ -75,6 +102,12 @@ InstallDir ""
 InstallDirRegKey HKCU "${APP_KEY}" "InstallDir"
 RequestExecutionLevel user
 
+; State shared between the sections and callbacks: where the old app is moved
+; aside, where the new payload is unpacked, and whether the tray was running.
+Var DCS_OLD
+Var DCS_STAGING
+Var DCS_WAS_RUNNING
+
 VIProductVersion "${VERSION4}"
 VIAddVersionKey /LANG=0 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=0 "CompanyName" "${PUBLISHER}"
@@ -90,52 +123,82 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "Copyright (c) 2026 OtherSelf and Rusla
 ; macros must already exist when the pages are declared.
 LangString StrWelcomeTitle 1033 "Install ${APP_NAME} ${VERSION}"
 LangString StrWelcomeTitle 1049 "Установка ${APP_NAME} ${VERSION}"
-LangString StrWelcomeText 1033 "This installer installs ${APP_NAME} for the current Windows user only: no administrator rights and no UAC prompt.$\r$\n$\r$\nApplication folder (can be changed on the next page):$\r$\n    ${APP_TARGET}$\r$\n$\r$\nUser data is kept separately in:$\r$\n    ${DATA_TARGET}$\r$\n$\r$\nThe installer, an update and the uninstaller never create, change or remove that data folder. Close the running application before updating.$\r$\n$\r$\nClick Next to continue."
-LangString StrWelcomeText 1049 "Установщик ставит ${APP_NAME} только для текущего пользователя Windows: права администратора и UAC не нужны.$\r$\n$\r$\nПапка приложения (её можно изменить на следующей странице):$\r$\n    ${APP_TARGET}$\r$\n$\r$\nДанные пользователя хранятся отдельно:$\r$\n    ${DATA_TARGET}$\r$\n$\r$\nУстановщик, обновление и деинсталлятор никогда не создают, не меняют и не удаляют эту папку данных. Перед обновлением закройте запущенное приложение.$\r$\n$\r$\nНажмите «Далее», чтобы продолжить."
-LangString StrDirTop 1033 "Choose the folder where ${APP_NAME} will be installed. The default folder is recommended: updates replace it cleanly, and user data stays outside in ${DATA_TARGET}."
-LangString StrDirTop 1049 "Выберите папку, в которую будет установлен ${APP_NAME}. Рекомендуется папка по умолчанию: обновление чисто заменяет её, а данные пользователя остаются отдельно, в ${DATA_TARGET}."
+LangString StrWelcomeText 1033 "This installer installs ${APP_NAME} for the current Windows user only: no administrator rights and no UAC prompt.$\r$\n$\r$\nApplication folder (can be changed on the next page):$\r$\n    ${APP_TARGET}$\r$\n$\r$\nUser data is kept separately in:$\r$\n    ${DATA_TARGET}$\r$\n$\r$\nThe application starts from the tray: the Start Menu and desktop shortcuts open dcs-tray.exe. You can close the running application before updating, or let setup do it.$\r$\n$\r$\nClick Next to continue."
+LangString StrWelcomeText 1049 "Установщик ставит ${APP_NAME} только для текущего пользователя Windows: права администратора и UAC не нужны.$\r$\n$\r$\nПапка приложения (её можно изменить на следующей странице):$\r$\n    ${APP_TARGET}$\r$\n$\r$\nДанные пользователя хранятся отдельно:$\r$\n    ${DATA_TARGET}$\r$\n$\r$\nПриложение запускается из трея: ярлыки в «Пуске» и на рабочем столе открывают dcs-tray.exe. Перед обновлением приложение можно не закрывать.$\r$\n$\r$\nНажмите «Далее», чтобы продолжить."
+LangString StrDirTop 1033 "Choose the folder where ${APP_NAME} will be installed. The default folder is recommended: updates replace it safely and keep data/ inside it; user data stays outside in ${DATA_TARGET}."
+LangString StrDirTop 1049 "Выберите папку, в которую будет установлен ${APP_NAME}. Рекомендуется папка по умолчанию: обновление безопасно заменяет её и сохраняет data/ внутри неё, а данные пользователя остаются отдельно, в ${DATA_TARGET}."
 LangString StrDirDestination 1033 "Install ${APP_NAME} to:"
 LangString StrDirDestination 1049 "Папка установки ${APP_NAME}:"
 LangString StrFinishTitle 1033 "${APP_NAME} is installed"
 LangString StrFinishTitle 1049 "${APP_NAME} установлен"
-LangString StrFinishText 1033 "The Start Menu folder «${APP_NAME}» contains the application shortcut and the «Allow LAN access» helper.$\r$\n$\r$\nIf you selected the LAN option, Windows asked for administrator confirmation once; the firewall rule allows the bundled runtime on private networks only.$\r$\n$\r$\nYour data stays in ${DATA_TARGET} and survives updates and uninstallation. You can remove the application later in Settings → Apps → Installed apps; the uninstaller keeps your data."
-LangString StrFinishText 1049 "В меню «Пуск» в папке «${APP_NAME}» лежат ярлык приложения и помощник «Разрешить доступ из локальной сети».$\r$\n$\r$\nЕсли вы выбрали доступ из локальной сети, Windows один раз запросил подтверждение администратора; правило брандмауэра разрешает встроенный runtime только в частных сетях.$\r$\n$\r$\nДанные остаются в ${DATA_TARGET} и переживают обновление и удаление приложения. Удалить приложение можно позже в «Параметры → Приложения → Установленные приложения»; деинсталлятор данные не трогает."
+LangString StrFinishText 1033 "The Start Menu folder «${APP_NAME}» now contains the application shortcut that opens the tray; the desktop shortcut does the same. The tray starts the server in the background and opens the browser.$\r$\n$\r$\nIf you selected LAN access, Windows asked for administrator confirmation once; the tray added the firewall rule for the bundled runtime on private networks only. You can also enable LAN access later from the tray menu or with lan-access.cmd in the application folder.$\r$\n$\r$\nYour data stays in ${DATA_TARGET} and survives updates and uninstallation. You can remove the application later in Settings → Apps → Installed apps; the uninstaller keeps your data."
+LangString StrFinishText 1049 "В меню «Пуск» в папке «${APP_NAME}» теперь лежит ярлык приложения, открывающий трей; ярлык на рабочем столе делает то же самое. Трей поднимает сервер в фоне и открывает браузер.$\r$\n$\r$\nЕсли вы выбрали доступ из локальной сети, Windows один раз запросил подтверждение администратора; трей добавил правило брандмауэра для встроенного runtime только в частных сетях. Включить доступ из локальной сети можно и позже: через меню трея или lan-access.cmd в папке приложения.$\r$\n$\r$\nДанные остаются в ${DATA_TARGET} и переживают обновление и удаление приложения. Удалить приложение можно позже в «Параметры → Приложения → Установленные приложения»; деинсталлятор данные не трогает."
 LangString StrRunApp 1033 "Run ${APP_NAME}"
 LangString StrRunApp 1049 "Запустить ${APP_NAME}"
-LangString StrUnconfirmTop 1033 "Remove ${APP_NAME} from this computer?$\r$\n$\r$\nThe application folder ($INSTDIR), the Start Menu and desktop shortcuts, the autostart entry and the application registry entries will be removed.$\r$\n$\r$\nYour data in ${DATA_TARGET} is kept. Delete that folder manually only if you also want to remove your data (make a backup first)."
-LangString StrUnconfirmTop 1049 "Удалить ${APP_NAME} с этого компьютера?$\r$\n$\r$\nБудут удалены папка приложения ($INSTDIR), ярлыки в меню «Пуск» и на рабочем столе, автозапуск и записи приложения в реестре.$\r$\n$\r$\nДанные в ${DATA_TARGET} сохраняются. Удаляйте эту папку вручную, только если хотите удалить и данные (сначала сделайте бэкап)."
+LangString StrUnconfirmTop 1033 "Remove ${APP_NAME} from this computer?$\r$\n$\r$\nThe running tray and server are stopped first. The application folder ($INSTDIR), the Start Menu and desktop shortcuts, the autostart entry and the application registry entries will be removed.$\r$\n$\r$\nYour data in ${DATA_TARGET} is kept. Delete that folder manually only if you also want to remove your data (make a backup first)."
+LangString StrUnconfirmTop 1049 "Удалить ${APP_NAME} с этого компьютера?$\r$\n$\r$\nСначала будут остановлены трей и сервер. Затем будут удалены папка приложения ($INSTDIR), ярлыки в меню «Пуск» и на рабочем столе, автозапуск и записи приложения в реестре.$\r$\n$\r$\nДанные в ${DATA_TARGET} сохраняются. Удаляйте эту папку вручную, только если хотите удалить и данные (сначала сделайте бэкап)."
 LangString StrUnconfirmLocation 1033 "Application folder:"
 LangString StrUnconfirmLocation 1049 "Папка приложения:"
 LangString StrUnfinishTitle 1033 "${APP_NAME} was removed"
 LangString StrUnfinishTitle 1049 "${APP_NAME} удалён"
-LangString StrUnfinishText 1033 "The application and shortcuts were removed.$\r$\n$\r$\nYour data was kept in ${DATA_TARGET}. Delete that folder manually only if you also want to remove your data."
-LangString StrUnfinishText 1049 "Приложение и ярлыки удалены.$\r$\n$\r$\nДанные сохранены в ${DATA_TARGET}. Удаляйте эту папку вручную, только если хотите удалить и данные."
+LangString StrUnfinishText 1033 "The application, shortcuts and autostart entry were removed.$\r$\n$\r$\nYour data was kept in ${DATA_TARGET}. Delete that folder manually only if you also want to remove your data."
+LangString StrUnfinishText 1049 "Приложение, ярлыки и автозапуск удалены.$\r$\n$\r$\nДанные сохранены в ${DATA_TARGET}. Удаляйте эту папку вручную, только если хотите удалить и данные."
 LangString SecApp 1033 "${APP_NAME} (required)"
 LangString SecApp 1049 "${APP_NAME} (обязательно)"
 LangString SecDesktop 1033 "Desktop shortcut"
 LangString SecDesktop 1049 "Ярлык на рабочем столе"
-LangString SecAutoStart 1033 "Start automatically when I sign in to Windows (minimized, headless)"
-LangString SecAutoStart 1049 "Запускать при входе в Windows (свёрнуто, без окна браузера)"
-LangString SecLan 1033 "Allow access from the local network (administrator confirmation required)"
-LangString SecLan 1049 "Разрешить доступ из локальной сети (потребуется подтверждение администратора)"
-LangString DescApp 1033 "Install the application into the selected folder and add the Start Menu shortcuts."
-LangString DescApp 1049 "Установить приложение в выбранную папку и добавить ярлыки в меню «Пуск»."
-LangString DescDesktop 1033 "Create the ${APP_NAME} shortcut on the desktop."
-LangString DescDesktop 1049 "Создать ярлык ${APP_NAME} на рабочем столе."
-LangString DescAutoStart 1033 "Start the launcher minimized with --headless when you sign in; it keeps running in the background. A later Start Menu launch opens the already running server in the browser."
-LangString DescAutoStart 1049 "Запускать лаунчер свёрнутым с --headless при входе в Windows; сервер работает в фоне. Повторный запуск из меню «Пуск» откроет уже работающий сервер в браузере."
-LangString DescLan 1033 "Add a private-profile Windows Firewall rule for the bundled runtime\node.exe, so phones and other devices on the same network can connect. Windows asks for administrator confirmation once; without this option you can use the Start Menu shortcut «Allow LAN access» later."
-LangString DescLan 1049 "Добавить правило брандмауэра Windows для частных сетей для встроенного runtime\node.exe, чтобы телефоны и другие устройства в той же сети могли подключаться. Windows один раз запросит подтверждение администратора; без этого пункта можно позже запустить ярлык «Разрешить доступ из локальной сети» в меню «Пуск»."
+LangString SecAutoStart 1033 "Start at Windows sign-in"
+LangString SecAutoStart 1049 "Автозапуск при входе"
+LangString SecLan 1033 "Allow LAN access"
+LangString SecLan 1049 "Доступ из локальной сети"
+LangString DescApp 1033 "Install the application into the selected folder, add the Start Menu shortcut to the tray and register the uninstaller."
+LangString DescApp 1049 "Установить приложение в выбранную папку, добавить в меню «Пуск» ярлык трея и зарегистрировать деинсталлятор."
+LangString DescDesktop 1033 "Create the ${APP_NAME} shortcut on the desktop. It opens the tray, which starts the server and the browser."
+LangString DescDesktop 1049 "Создать ярлык ${APP_NAME} на рабочем столе. Он открывает трей, который запускает сервер и браузер."
+LangString DescAutoStart 1033 "Put a Startup shortcut to dcs-tray.exe --background: when you sign in, the tray starts the server in the background without a browser window. A later Start Menu launch opens the running server in the browser. Off by default."
+LangString DescAutoStart 1049 "Положить ярлык в автозапуск на dcs-tray.exe --background: при входе в Windows трей поднимает сервер в фоне без окна браузера. Повторный запуск из меню «Пуск» откроет уже работающий сервер в браузере. По умолчанию выключено."
+LangString DescLan 1033 "Add a private-profile Windows Firewall rule for the bundled runtime\node.exe by running dcs-tray.exe --allow-lan once; Windows asks for administrator confirmation. Cancelling the prompt does not fail the installation: you can enable LAN access later from the tray menu or with lan-access.cmd in the application folder."
+LangString DescLan 1049 "Добавить правило брандмауэра Windows для частных сетей для встроенного runtime\node.exe, один раз запустив dcs-tray.exe --allow-lan; Windows запросит подтверждение администратора. Отмена запроса не отменяет установку: доступ из локальной сети можно включить позже через меню трея или lan-access.cmd в папке приложения."
 LangString StrLanShortcut 1033 "Allow LAN access"
 LangString StrLanShortcut 1049 "Разрешить доступ из локальной сети"
 LangString StrDescMainShortcut 1033 "Start ${APP_NAME}"
 LangString StrDescMainShortcut 1049 "Запустить ${APP_NAME}"
-LangString StrDescLanShortcut 1033 "Allow phones and other devices on the local network to open ${APP_NAME} (Windows asks for administrator confirmation)"
-LangString StrDescLanShortcut 1049 "Разрешить телефонам и другим устройствам в локальной сети открывать ${APP_NAME} (Windows запросит подтверждение администратора)"
 LangString StrDescAutoStartShortcut 1033 "Start ${APP_NAME} in the background when you sign in to Windows"
 LangString StrDescAutoStartShortcut 1049 "Запускать ${APP_NAME} в фоне при входе в Windows"
-LangString StrLanFailed 1033 "The firewall rule was not added: administrator confirmation was cancelled or the helper could not start. You can run the «Allow LAN access» shortcut from the Start Menu later, or let Windows ask when the app first listens on the network."
-LangString StrLanFailed 1049 "Правило брандмауэра не добавлено: подтверждение администратора отменено или помощник не запустился. Позже можно запустить ярлык «Разрешить доступ из локальной сети» в меню «Пуск» или разрешить доступ, когда Windows спросит при первом запуске сервера."
+LangString StrLanCancelled 1033 "LAN access was not enabled: the administrator confirmation was cancelled. You can allow LAN access later from the tray menu («Allow access from local network») or run lan-access.cmd from the application folder."
+LangString StrLanCancelled 1049 "Доступ из локальной сети не включён: подтверждение администратора отменено. Включить его можно позже через меню трея («Разрешить доступ из локальной сети») или запустив lan-access.cmd из папки приложения."
+LangString StrLanNodeMissing 1033 "LAN access was not enabled: runtime\node.exe was not found in the application folder. Reinstall the application or run lan-access.cmd from the application folder."
+LangString StrLanNodeMissing 1049 "Доступ из локальной сети не включён: в папке приложения не найден runtime\node.exe. Переустановите приложение или запустите lan-access.cmd из папки приложения."
+LangString StrLanFailed 1033 "The firewall rule was not added: the helper could not start or reported an error. You can allow LAN access later from the tray menu or run lan-access.cmd from the application folder."
+LangString StrLanFailed 1049 "Правило брандмауэра не добавлено: помощник не запустился или сообщил об ошибке. Включить доступ из локальной сети можно позже через меню трея или запустив lan-access.cmd из папки приложения."
+LangString StrShutdownOldConsole 1033 "The old console version of ${APP_NAME} is still running from this folder, so the update was cancelled before any files were changed. Close its console window (or stop the server started from start.cmd), then run setup again:"
+LangString StrShutdownOldConsole 1049 "Старая консольная версия ${APP_NAME} всё ещё запущена из этой папки, поэтому обновление отменено до изменения файлов. Закройте её консольное окно (или остановите сервер, запущенный через start.cmd) и снова запустите установщик:"
+LangString StrShutdownFailed 1033 "The running application did not stop in time, so the update was cancelled before any files were changed. Exit ${APP_NAME} from the tray icon and run setup again."
+LangString StrShutdownFailed 1049 "Запущенное приложение не остановилось вовремя, поэтому обновление отменено до изменения файлов. Выйдите из ${APP_NAME} через значок в трее и снова запустите установщик."
+LangString StrStagingBusy 1033 "A temporary copy of the application left by a previous installation or update could not be removed (a file may be locked). Close programs that use the application folder and run setup again. The application folder itself was not changed."
+LangString StrStagingBusy 1049 "Не удалось удалить временную копию приложения, оставшуюся от прошлой установки или обновления (возможно, файл занят). Закройте программы, использующие папку приложения, и снова запустите установщик. Сама папка приложения не изменялась."
+LangString StrStagingInvalid 1033 "The installer payload is incomplete: required files are missing from the new version. The application folder was not changed. Re-download setup.exe and try again.$\r$\n$\r$\nMissing:"
+LangString StrStagingInvalid 1049 "Комплект установщика неполный: в новой версии нет обязательных файлов. Папка приложения не изменялась. Скачайте setup.exe заново и повторите попытку.$\r$\n$\r$\nНе найдено:"
+LangString StrSwapFailed 1033 "The application folder is in use or cannot be renamed (a file may be locked by another program or antivirus). The installation was cancelled and the previous application was not changed. Close programs that use the folder and run setup again."
+LangString StrSwapFailed 1049 "Папка приложения занята или не может быть переименована (файл может быть заблокирован другой программой или антивирусом). Установка отменена, предыдущее приложение не изменялось. Закройте программы, использующие папку, и снова запустите установщик."
+LangString StrUpdateRolledBack 1033 "The installation failed and the previous version was restored. Close programs that may be using the application folder and run setup again; your data was not changed."
+LangString StrUpdateRolledBack 1049 "Установка не удалась, предыдущая версия восстановлена. Закройте программы, которые могут использовать папку приложения, и снова запустите установщик; данные не изменялись."
+LangString StrInstallFailed 1033 "The installation failed. Run setup again; if it fails again, restart Windows and make sure there is enough free disk space."
+LangString StrInstallFailed 1049 "Установка не удалась. Запустите установщик ещё раз; если ошибка повторится, перезагрузите Windows и проверьте свободное место на диске."
+LangString StrUpdateKeepOld 1033 "The installation failed and the previous version could not be put back automatically. It is preserved in the folder below; close programs that use the application folder, then run setup again or start the application from that folder:"
+LangString StrUpdateKeepOld 1049 "Установка не удалась, и предыдущую версию не удалось вернуть автоматически. Она сохранена в папке ниже; закройте программы, использующие папку приложения, и снова запустите установщик или запустите приложение из этой папки:"
+LangString StrCustomFailed 1033 "The installation into the custom folder failed. Your data/ and foreign files were not touched, but some previous application files may have been removed and cannot be restored automatically; run setup again to finish the installation or choose the default folder."
+LangString StrCustomFailed 1049 "Установка в выбранную папку не удалась. Данные data/ и чужие файлы не затронуты, но часть старых файлов приложения могла быть удалена и не восстанавливается автоматически; запустите установщик ещё раз, чтобы завершить установку, или выберите папку по умолчанию."
+LangString StrCustomManifestBusy 1033 "The installation manifest of the previous version in the custom folder could not be moved aside (a file may be locked), so the installation was cancelled before any files were changed. Close programs that use the folder and run setup again."
+LangString StrCustomManifestBusy 1049 "Манифест прошлой установки в выбранной папке не удалось отложить в сторону (возможно, файл занят), поэтому установка отменена до изменения файлов. Закройте программы, использующие папку, и снова запустите установщик."
+LangString StrInstallRootRejected 1033 "Choose a folder below a drive root: installing directly into a drive root is not supported."
+LangString StrInstallRootRejected 1049 "Выберите папку внутри диска: установка прямо в корень диска не поддерживается."
+LangString StrUninstOldConsole 1033 "The old console version of ${APP_NAME} is still running, so the uninstaller stopped before removing any files. Close its console window and run the uninstaller again:"
+LangString StrUninstOldConsole 1049 "Старая консольная версия ${APP_NAME} всё ещё запущена, поэтому деинсталлятор остановился до удаления файлов. Закройте её консольное окно и снова запустите деинсталлятор:"
+LangString StrUninstShutdownFailed 1033 "The running application did not stop in time, so the uninstaller stopped before removing any files. Exit ${APP_NAME} from the tray icon and run the uninstaller again."
+LangString StrUninstShutdownFailed 1049 "Запущенное приложение не остановилось вовремя, поэтому деинсталлятор остановился до удаления файлов. Выйдите из ${APP_NAME} через значок в трее и снова запустите деинсталлятор."
+LangString StrUninstFilesBusy 1033 "Some application files could not be removed because they are in use. Shortcuts, the autostart entry and registry entries were not removed; close ${APP_NAME} and the programs that use its folder, then run the uninstaller again. Your data was not touched.$\r$\n$\r$\nRemaining:"
+LangString StrUninstFilesBusy 1049 "Часть файлов приложения не удалось удалить, потому что они используются. Ярлыки, автозапуск и записи реестра не удалялись; закройте ${APP_NAME} и программы, использующие его папку, и снова запустите деинсталлятор. Данные не затронуты.$\r$\n$\r$\nОсталось:"
 
 ; ─── Pages ─────────────────────────────────────────────────────────────────
 !define MUI_ABORTWARNING
@@ -155,7 +218,7 @@ LangString StrLanFailed 1049 "Правило брандмауэра не доб�
 
 !define MUI_FINISHPAGE_TITLE "$(StrFinishTitle)"
 !define MUI_FINISHPAGE_TEXT "$(StrFinishText)"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\start.cmd"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${TRAY_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "$(StrRunApp)"
 !define MUI_FINISHPAGE_RUN_FUNCTION RunApp
 !insertmacro MUI_PAGE_FINISH
@@ -192,6 +255,74 @@ LangString StrLanFailed 1049 "Правило брандмауэра не доб�
       ${ExitDo}
     ${EndIf}
   ${Loop}
+!macroend
+
+; Report the first relative path from REL that is missing in DIR into OUTVAR
+; (empty when the file exists). The macro is expanded once per call site, so
+; the relative jumps stay local to the call.
+!macro DCS_REQUIRE_FILE DIR REL OUTVAR
+  ${IfNot} ${FileExists} "${DIR}\${REL}"
+    ${If} ${OUTVAR} == ""
+      StrCpy ${OUTVAR} "${REL}"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Check the files that make an installation usable; OUTVAR is empty on success
+; and holds the first missing relative path otherwise. Both the staging folder
+; and the installed folder must pass this before the old version is removed.
+!macro DCS_CHECK_REQUIRED DIR OUTVAR
+  StrCpy ${OUTVAR} ""
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "${TRAY_EXE}" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "launcher.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-agent.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-ops.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-protocol.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-settings.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "start.js" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "server.js" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "package.json" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "start.cmd" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "runtime\node.exe" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "lan-access.cmd" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "${MANIFEST_NAME}" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "uninstall.exe" ${OUTVAR}
+!macroend
+
+; Report one of our installed files that is still present in DIR into OUTVAR
+; (empty when none of them remain). Used by the uninstaller: an occupied
+; folder must abort before shortcuts and registry entries disappear.
+!macro DCS_FIND_LEFT DIR OUTVAR
+  StrCpy ${OUTVAR} ""
+  ${If} ${FileExists} "${DIR}\${TRAY_EXE}"
+    StrCpy ${OUTVAR} "${TRAY_EXE}"
+  ${ElseIf} ${FileExists} "${DIR}\launcher.mjs"
+    StrCpy ${OUTVAR} "launcher.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\desktop-agent.mjs"
+    StrCpy ${OUTVAR} "desktop-agent.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\desktop-ops.mjs"
+    StrCpy ${OUTVAR} "desktop-ops.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\desktop-protocol.mjs"
+    StrCpy ${OUTVAR} "desktop-protocol.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\desktop-settings.mjs"
+    StrCpy ${OUTVAR} "desktop-settings.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\server.js"
+    StrCpy ${OUTVAR} "server.js"
+  ${ElseIf} ${FileExists} "${DIR}\start.js"
+    StrCpy ${OUTVAR} "start.js"
+  ${ElseIf} ${FileExists} "${DIR}\package.json"
+    StrCpy ${OUTVAR} "package.json"
+  ${ElseIf} ${FileExists} "${DIR}\start.cmd"
+    StrCpy ${OUTVAR} "start.cmd"
+  ${ElseIf} ${FileExists} "${DIR}\runtime\node.exe"
+    StrCpy ${OUTVAR} "runtime\node.exe"
+  ${ElseIf} ${FileExists} "${DIR}\lan-access.cmd"
+    StrCpy ${OUTVAR} "lan-access.cmd"
+  ${ElseIf} ${FileExists} "${DIR}\${MANIFEST_NAME}"
+    StrCpy ${OUTVAR} "${MANIFEST_NAME}"
+  ${ElseIf} ${FileExists} "${DIR}\uninstall.exe"
+    StrCpy ${OUTVAR} "uninstall.exe"
+  ${EndIf}
 !macroend
 
 ; Remove the files and empty folders listed in the install manifest. Every
@@ -233,11 +364,65 @@ LangString StrLanFailed 1049 "Правило брандмауэра не доб�
   ${EndIf}
 !macroend
 
+; Move a staged payload described by MANIFEST from SRC_DIR into DST_DIR. The
+; manifest lists the files and folders written by this setup; foreign files in
+; DST_DIR are kept, except for a file at the same relative path as a payload
+; file (the old File /r overwrote those too). OUTVAR holds the relative path
+; that failed to move (empty on success).
+!macro DCS_MOVE_MANIFESTED MANIFEST SRC_DIR DST_DIR OUTVAR
+  StrCpy ${OUTVAR} ""
+  ClearErrors
+  FileOpen $R9 "${MANIFEST}" r
+  ${If} ${Errors}
+    StrCpy ${OUTVAR} "${MANIFEST}"
+  ${Else}
+    ${Do}
+      FileRead $R9 $R8
+      ${If} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      StrCpy $R7 $R8 2
+      ${If} $R7 == "D|"
+        StrCpy $R6 $R8 "" 2
+        CreateDirectory "${DST_DIR}\$R6"
+      ${EndIf}
+    ${Loop}
+    FileClose $R9
+    ClearErrors
+    FileOpen $R9 "${MANIFEST}" r
+    ${If} ${Errors}
+      StrCpy ${OUTVAR} "${MANIFEST}"
+    ${Else}
+      ${Do}
+        FileRead $R9 $R8
+        ${If} ${Errors}
+          ${ExitDo}
+        ${EndIf}
+        StrCpy $R7 $R8 2
+        ${If} $R7 == "F|"
+          StrCpy $R6 $R8 "" 2
+          IfFileExists "${DST_DIR}\$R6" 0 +2
+            Delete "${DST_DIR}\$R6"
+          ClearErrors
+          Rename "${SRC_DIR}\$R6" "${DST_DIR}\$R6"
+          ${If} ${Errors}
+            StrCpy ${OUTVAR} "$R6"
+            ${ExitDo}
+          ${EndIf}
+        ${EndIf}
+      ${Loop}
+      FileClose $R9
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 ; ─── Installer sections ────────────────────────────────────────────────────
 
-; Main payload: the only mandatory section. It installs the L1 kit payload
-; plus lan-access.cmd, the hidden install manifest and uninstall.exe, writes
-; the per-user registry entries and creates the Start Menu folder.
+; Main payload: the only mandatory section. It stops a running app, replaces
+; the payload (staging + rollback in the default folder, manifest-based in a
+; custom one), registers the uninstaller, the per-user registry entries and
+; the Start Menu shortcut to dcs-tray.exe; it also removes the old LAN link.
+; The desktop and autostart shortcuts are created in their own sections.
 Section "$(SecApp)" SecApp
   SetShellVarContext current
 
@@ -248,50 +433,266 @@ Section "$(SecApp)" SecApp
   ; trailing backslashes with pure string operations instead.
   !insertmacro DCS_NORMALIZE_DIR $INSTDIR
 
+  ; Staging/rollback folders live next to the app; a drive root has no safe
+  ; place for them and would turn the cleanup into a whole-volume operation.
+  StrLen $R0 $INSTDIR
+  ${If} $R0 <= 3
+    MessageBox MB_ICONSTOP|MB_OK "$(StrInstallRootRejected)" /SD IDOK
+    Abort
+  ${EndIf}
+
+  ; Extract the new helper before touching the installed app: an older install
+  ; may have no dcs-tray.exe at all, and the installed helper may be an older
+  ; version without --report-running. The helper only stops the app addressed
+  ; by --app-dir; it never kills unrelated node.exe/cmd.exe processes.
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\${TRAY_EXE} "${TRAY_HELPER}"
+  ; Keep the current folder outside the app/staging folders: Windows refuses to
+  ; rename or remove a directory that is the installer's current directory.
+  SetOutPath "$TEMP"
+
+  StrCpy $DCS_OLD "$INSTDIR.old"
+  StrCpy $DCS_STAGING "$INSTDIR.staging"
+  StrCpy $DCS_WAS_RUNNING 0
+
+  DetailPrint "Stopping the running application (if any)"
+  StrCpy $R0 1
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0
+  IfErrors dcs_shutdown_failed
+  ${If} $R0 == 4
+    StrCpy $DCS_WAS_RUNNING 1
+    DetailPrint "The running application was stopped; it will be started again in the background after the update"
+  ${ElseIf} $R0 == 2
+    MessageBox MB_ICONSTOP|MB_OK "$(StrShutdownOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
+    Abort
+  ${ElseIf} $R0 != 0
+    Goto dcs_shutdown_failed
+  ${EndIf}
+  Goto dcs_after_shutdown
+  dcs_shutdown_failed:
+    MessageBox MB_ICONSTOP|MB_OK "$(StrShutdownFailed)" /SD IDOK
+    Abort
+  dcs_after_shutdown:
+
   StrCpy $R1 "${APP_TARGET}"
   !insertmacro DCS_NORMALIZE_DIR $R1
   StrCmp $INSTDIR $R1 dcs_default_dir dcs_custom_dir
 
+  ; ── Default folder: staging + rename + rollback ──────────────────────────
   dcs_default_dir:
-    ; Default app folder: replace the old application (including an SFX
-    ; install or a different version). data/ inside the folder is kept.
-    DetailPrint "Replacing the previous application in $INSTDIR (data/ is kept)"
-    ; The manifest is hidden (HIDDEN attribute), so FindFirst can miss it and
-    ; RMDir would then fail on a leftover file.
-    Delete "$INSTDIR\${MANIFEST_NAME}"
-    FindFirst $0 $1 "$INSTDIR\*"
-    dcs_clean_loop:
-      StrCmp $1 "" dcs_clean_done
-      StrCmp $1 "." dcs_clean_next
-      StrCmp $1 ".." dcs_clean_next
-      StrCmp $1 "data" dcs_clean_next
-      Delete "$INSTDIR\$1"
-      RMDir /r "$INSTDIR\$1"
-      dcs_clean_next:
-      FindNext $0 $1
-      Goto dcs_clean_loop
-    dcs_clean_done:
-    FindClose $0
-    Goto dcs_copy
+    ; Recover from an interrupted update: app.old with no usable app means the
+    ; old app was moved aside but the swap did not finish. If both folders have
+    ; an app and only app.old has data/, the data was not moved yet — prefer the
+    ; old app instead of deleting the only copy of portable data. A stale
+    ; app.old without data/ is removed.
+    IfFileExists "$DCS_OLD\launcher.mjs" 0 dcs_default_no_recovery
+      IfFileExists "$INSTDIR\launcher.mjs" dcs_default_both_apps dcs_default_restore
+    dcs_default_both_apps:
+      IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_stale_old
+        IfFileExists "$INSTDIR\data\*.*" dcs_default_stale_old dcs_default_restore
+    dcs_default_stale_old:
+      RMDir /r "$DCS_OLD"
+      Goto dcs_default_no_recovery
+    dcs_default_restore:
+      DetailPrint "Restoring the previous application left by an interrupted update"
+      RMDir /r "$DCS_STAGING"
+      IfFileExists "$INSTDIR\*.*" 0 dcs_default_restore_rename
+        ClearErrors
+        Rename "$INSTDIR" "$DCS_STAGING"
+        IfErrors dcs_default_restore_delete_new
+        Goto dcs_default_restore_rename
+      dcs_default_restore_delete_new:
+        RMDir /r "$INSTDIR"
+      dcs_default_restore_rename:
+      ClearErrors
+      Rename "$DCS_OLD" "$INSTDIR"
+      IfErrors dcs_default_recovery_failed
+      RMDir /r "$DCS_STAGING"
+      Goto dcs_default_no_recovery
+    dcs_default_recovery_failed:
+      RMDir /r "$DCS_STAGING"
+      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
+      Abort
+    dcs_default_no_recovery:
+    ; Clean a stale staging folder or old app; if either cannot be removed, do
+    ; not touch the current app — the next rename would fail halfway anyway.
+    RMDir /r "$DCS_STAGING"
+    IfFileExists "$DCS_OLD\*.*" 0 dcs_default_stale_ok
+      RMDir /r "$DCS_OLD"
+    dcs_default_stale_ok:
+    IfFileExists "$DCS_STAGING\*.*" dcs_default_busy
+    IfFileExists "$DCS_OLD\*.*" dcs_default_busy
 
+    DetailPrint "Unpacking the new application into $DCS_STAGING"
+    CreateDirectory "$DCS_STAGING"
+    SetOutPath "$DCS_STAGING"
+    File /r "${PAYLOAD_GLOB}"
+    File "${LAN_HELPER}"
+    File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
+    SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
+    WriteUninstaller "$DCS_STAGING\uninstall.exe"
+    ; Leave staging before checking/renaming it: a process cannot rename or
+    ; remove its own current directory on Windows.
+    SetOutPath "$TEMP"
+    !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
+    ${If} $R5 != ""
+      RMDir /r "$DCS_STAGING"
+      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
+      Abort
+    ${EndIf}
+
+    ; Move the current app aside, then put the verified staging copy in place.
+    ; Both steps use Rename on the same volume, so the app folder is never
+    ; left as a mix of old and new files.
+    IfFileExists "$INSTDIR\*.*" 0 dcs_default_swap
+      ClearErrors
+      Rename "$INSTDIR" "$DCS_OLD"
+      IfErrors dcs_default_rename_old_failed
+    dcs_default_swap:
+    ClearErrors
+    Rename "$DCS_STAGING" "$INSTDIR"
+    IfErrors dcs_default_rename_new_failed
+
+    ; The installed folder must pass the same check as the staging copy.
+    !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
+    ${If} $R5 != ""
+      Goto dcs_default_rollback
+    ${EndIf}
+
+    ; Portable data/ inside the old app moves into the new app. The per-user
+    ; data folder outside the app is never touched by the installer.
+    IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_swapped
+      DetailPrint "Moving data/ from the previous application into the new one"
+      ClearErrors
+      Rename "$DCS_OLD\data" "$INSTDIR\data"
+      IfErrors dcs_default_rollback
+    dcs_default_swapped:
+    ; Best effort: a locked leftover in app.old must not fail a working install.
+    RMDir /r "$DCS_OLD"
+    Goto dcs_entries
+
+    dcs_default_rename_old_failed:
+      ; The app is still untouched at $INSTDIR.
+      RMDir /r "$DCS_STAGING"
+      Goto dcs_fail_untouched
+
+    dcs_default_rename_new_failed:
+      ; The app is in app.old (if any) and staging still holds the new copy.
+      RMDir /r "$DCS_STAGING"
+      Goto dcs_restore_old_only
+
+    dcs_default_rollback:
+      ; The new app is at $INSTDIR and data/ was not moved (or its move failed,
+      ; so it is still inside app.old). Move the new app out of the way first.
+      ClearErrors
+      Rename "$INSTDIR" "$DCS_STAGING"
+      IfErrors dcs_default_rollback_delete
+      Goto dcs_restore_old_only
+    dcs_default_rollback_delete:
+      RMDir /r "$INSTDIR"
+      IfFileExists "$INSTDIR\*.*" dcs_fail_keep_old
+      Goto dcs_restore_old_only
+
+    dcs_restore_old_only:
+      IfFileExists "$DCS_OLD\*.*" 0 dcs_fail_no_old
+        ClearErrors
+        Rename "$DCS_OLD" "$INSTDIR"
+        IfErrors dcs_fail_keep_old
+        RMDir /r "$DCS_STAGING"
+        Goto dcs_fail_rolled_back
+      RMDir /r "$DCS_STAGING"
+      Goto dcs_fail_no_old
+
+    dcs_default_busy:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
+      Abort
+    dcs_fail_untouched:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrSwapFailed)" /SD IDOK
+      Abort
+    dcs_fail_rolled_back:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateRolledBack)" /SD IDOK
+      Abort
+    dcs_fail_no_old:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrInstallFailed)" /SD IDOK
+      Abort
+    dcs_fail_keep_old:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
+      Abort
+
+  ; ── Custom folder: manifest-based replacement, foreign files and data/ kept ─
   dcs_custom_dir:
-    ; Custom folder: never wipe it. A previous installation is recognised by
-    ; its manifest, and only those files are replaced; foreign files and data/
-    ; are untouched. Without a manifest nothing is removed.
-    DetailPrint "Installing into the custom folder $INSTDIR (foreign files and data/ are kept)"
-    IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_copy
-      !insertmacro DCS_REMOVE_MANIFESTED "$INSTDIR\${MANIFEST_NAME}"
+    StrCpy $DCS_STAGING "$INSTDIR\.dcs-staging"
+    RMDir /r "$DCS_STAGING"
+    IfFileExists "$DCS_STAGING\*.*" dcs_custom_busy
+
+    DetailPrint "Unpacking the new application into $DCS_STAGING"
+    CreateDirectory "$DCS_STAGING"
+    SetOutPath "$DCS_STAGING"
+    File /r "${PAYLOAD_GLOB}"
+    File "${LAN_HELPER}"
+    File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
+    SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
+    WriteUninstaller "$DCS_STAGING\uninstall.exe"
+    ; Leave staging before moving/removing it (see the default-folder branch).
+    SetOutPath "$TEMP"
+    !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
+    ${If} $R5 != ""
+      RMDir /r "$DCS_STAGING"
+      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
+      Abort
+    ${EndIf}
+
+    ; Move the previous manifest aside so the files it lists can be removed and
+    ; the manifest itself can be restored for a retry if the swap fails.
+    IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_copy
+      ClearErrors
+      Rename "$INSTDIR\${MANIFEST_NAME}" "$DCS_STAGING\old-manifest.txt"
+      IfErrors dcs_custom_manifest_busy
+      !insertmacro DCS_REMOVE_MANIFESTED "$DCS_STAGING\old-manifest.txt"
+
+    dcs_custom_copy:
+    !insertmacro DCS_MOVE_MANIFESTED "$DCS_STAGING\${MANIFEST_NAME}" $DCS_STAGING $INSTDIR $R5
+    ${If} $R5 != ""
+      Goto dcs_custom_move_failed
+    ${EndIf}
+    ClearErrors
+    Rename "$DCS_STAGING\${MANIFEST_NAME}" "$INSTDIR\${MANIFEST_NAME}"
+    IfErrors dcs_custom_move_failed
+    SetFileAttributes "$INSTDIR\${MANIFEST_NAME}" HIDDEN
+    Delete "$INSTDIR\uninstall.exe"
+    ClearErrors
+    Rename "$DCS_STAGING\uninstall.exe" "$INSTDIR\uninstall.exe"
+    IfErrors dcs_custom_move_failed
+    !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
+    ${If} $R5 != ""
+      Goto dcs_custom_move_failed
+    ${EndIf}
+    RMDir /r "$DCS_STAGING"
+    DetailPrint "Installed into the custom folder $INSTDIR (foreign files and data/ are kept)"
+    Goto dcs_entries
+
+    dcs_custom_move_failed:
+      ; Restore the previous manifest (if any) so the next setup run can finish
+      ; the replacement; foreign files and data/ were never touched.
       Delete "$INSTDIR\${MANIFEST_NAME}"
+      IfFileExists "$DCS_STAGING\old-manifest.txt" 0 dcs_custom_no_restore
+        ClearErrors
+        Rename "$DCS_STAGING\old-manifest.txt" "$INSTDIR\${MANIFEST_NAME}"
+      dcs_custom_no_restore:
+      RMDir /r "$DCS_STAGING"
+      MessageBox MB_ICONSTOP|MB_OK "$(StrCustomFailed)$\r$\n$\r$\n$R5" /SD IDOK
+      Abort
+    dcs_custom_manifest_busy:
+      RMDir /r "$DCS_STAGING"
+      MessageBox MB_ICONSTOP|MB_OK "$(StrCustomManifestBusy)" /SD IDOK
+      Abort
+    dcs_custom_busy:
+      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
+      Abort
 
-  dcs_copy:
-  CreateDirectory "$INSTDIR"
-  SetOutPath "$INSTDIR"
-  File /r "${PAYLOAD_GLOB}"
-  File "${LAN_HELPER}"
-  File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
-  SetFileAttributes "$INSTDIR\${MANIFEST_NAME}" HIDDEN
-  WriteUninstaller "$INSTDIR\uninstall.exe"
-
+  ; ── Shared registry entries and Start Menu shortcut ───────────────────────
+  dcs_entries:
   ; Per-user application key (remembers a custom folder for updates) and the
   ; Apps & Features entry (HKCU, no administrator rights).
   WriteRegStr HKCU "${APP_KEY}" "InstallDir" "$INSTDIR"
@@ -307,11 +708,14 @@ Section "$(SecApp)" SecApp
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" ${ESTIMATED_SIZE_KB}
 
-  ; Start Menu: always a per-user folder with the app shortcut and the LAN
-  ; helper shortcut. The uninstaller icon is the application icon.
+  ; Start Menu: a per-user folder with the application shortcut to the tray.
+  ; The old LAN shortcut is removed from both language variants; LAN access now
+  ; lives in the tray menu (and lan-access.cmd stays in the folder as fallback).
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\start.cmd" "" "$INSTDIR\uninstall.exe" 0 "" "" "$(StrDescMainShortcut)"
-  CreateShortcut "$SMPROGRAMS\${APP_NAME}\$(StrLanShortcut).lnk" "$INSTDIR\lan-access.cmd" "" "$INSTDIR\uninstall.exe" 0 "" "" "$(StrDescLanShortcut)"
+  Delete "$SMPROGRAMS\${APP_NAME}\$(StrLanShortcut).lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}\Allow LAN access.lnk"
+  Delete "$SMPROGRAMS\${APP_NAME}\Разрешить доступ из локальной сети.lnk"
+  CreateShortcut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${TRAY_EXE}" "" "$INSTDIR\${TRAY_EXE}" 0 "" "" "$(StrDescMainShortcut)"
 
   ; If the user unchecked an optional shortcut that a previous install created,
   ; remove the old link so the checkbox reflects the real state.
@@ -325,32 +729,62 @@ Section "$(SecApp)" SecApp
   ${If} $R0 == 0
     Delete "$SMSTARTUP\${APP_NAME}.lnk"
   ${EndIf}
+  SetOutPath "$INSTDIR"
+
+  ; An update over a running app stopped it before replacing files; bring the
+  ; server back in the background once the new files are in place (both silent
+  ; and interactive). The finish-page Run checkbox can then open the browser as
+  ; a second instance, which the running tray forwards. A fresh install never
+  ; starts the app by itself, so /S still opens nothing.
+  ${If} $DCS_WAS_RUNNING == 1
+    DetailPrint "Starting the updated application in the background"
+    Exec '"$INSTDIR\${TRAY_EXE}" --background'
+  ${EndIf}
 SectionEnd
 
-; Desktop shortcut: selected by default.
+; Desktop shortcut: selected by default. Opens the tray, which starts the
+; server in the background and opens the browser.
 Section "$(SecDesktop)" SecDesktop
-  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\start.cmd" "" "$INSTDIR\uninstall.exe" 0 "" "" "$(StrDescMainShortcut)"
+  CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${TRAY_EXE}" "" "$INSTDIR\${TRAY_EXE}" 0 "" "" "$(StrDescMainShortcut)"
 SectionEnd
 
-; Autostart: unselected by default. The launcher is headless and the console
-; window starts minimized; a later Start Menu launch opens the existing server.
+; Autostart: unselected by default. The Startup shortcut runs the tray in the
+; background (no browser window); a later Start Menu launch opens the running
+; server in the browser.
 Section /o "$(SecAutoStart)" SecAutoStart
-  CreateShortcut "$SMSTARTUP\${APP_NAME}.lnk" "$INSTDIR\start.cmd" "--headless" "$INSTDIR\uninstall.exe" 0 SW_SHOWMINIMIZED "" "$(StrDescAutoStartShortcut)"
+  CreateShortcut "$SMSTARTUP\${APP_NAME}.lnk" "$INSTDIR\${TRAY_EXE}" "--background" "$INSTDIR\${TRAY_EXE}" 0 "" "" "$(StrDescAutoStartShortcut)"
 SectionEnd
 
-; LAN helper: unselected by default. runas shows UAC once; the helper itself
-; adds the private-profile rule for runtime\node.exe. Cancelling is not fatal.
+; LAN: unselected by default. The installed helper self-elevates through UAC
+; and adds the private-profile rule for runtime\node.exe. Cancelling UAC (2) or
+; a missing runtime (3) is reported but never aborts the installation.
 Section /o "$(SecLan)" SecLan
-  DetailPrint "Running lan-access.cmd elevated (one administrator confirmation)"
-  ExecShell "runas" "$INSTDIR\lan-access.cmd" "" SW_SHOWNORMAL
-  IfErrors 0 dcs_lan_done
-    MessageBox MB_ICONINFORMATION|MB_OK "$(StrLanFailed)" /SD IDOK
+  DetailPrint "Enabling LAN access (one administrator confirmation)"
+  StrCpy $R0 1
+  ClearErrors
+  ExecWait '"$INSTDIR\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR"' $R0
+  IfErrors dcs_lan_error
+  ${If} $R0 == 0
+    DetailPrint "Firewall rule added for $INSTDIR\runtime\node.exe"
+  ${ElseIf} $R0 == 2
+    MessageBox MB_ICONINFORMATION|MB_OK "$(StrLanCancelled)" /SD IDOK
+  ${ElseIf} $R0 == 3
+    MessageBox MB_ICONSTOP|MB_OK "$(StrLanNodeMissing)" /SD IDOK
+  ${Else}
+    MessageBox MB_ICONSTOP|MB_OK "$(StrLanFailed)" /SD IDOK
+  ${EndIf}
+  Goto dcs_lan_done
+  dcs_lan_error:
+    MessageBox MB_ICONSTOP|MB_OK "$(StrLanFailed)" /SD IDOK
   dcs_lan_done:
 SectionEnd
 
 ; ─── Installer callbacks ───────────────────────────────────────────────────
 
-; Main section is mandatory and read-only on the components page.
+; Main section is mandatory and read-only on the components page. On an update
+; the desktop/autostart sections start from the actual .lnk files so the update
+; keeps the user's choices; a clean install (including /S) keeps the defaults:
+; desktop on, autostart off.
 Function .onInit
   SetShellVarContext current
   ; $LOCALAPPDATA is only the current user's folder after the context switch;
@@ -362,11 +796,37 @@ Function .onInit
   ${EndIf}
   IntOp $0 ${SF_SELECTED} | ${SF_RO}
   SectionSetFlags ${SEC_APP} $0
+
+  StrCpy $R0 0
+  ReadRegStr $R1 HKCU "${APP_KEY}" "InstallDir"
+  ${If} $R1 != ""
+    StrCpy $R0 1
+  ${EndIf}
+  IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 +2
+    StrCpy $R0 1
+  ${If} $R0 == 1
+    IfFileExists "$DESKTOP\${APP_NAME}.lnk" 0 dcs_init_desktop_off
+      !insertmacro SelectSection ${SEC_DESKTOP}
+      Goto dcs_init_autostart
+    dcs_init_desktop_off:
+      !insertmacro UnselectSection ${SEC_DESKTOP}
+    dcs_init_autostart:
+    IfFileExists "$SMSTARTUP\${APP_NAME}.lnk" 0 dcs_init_autostart_off
+      !insertmacro SelectSection ${SEC_AUTOSTART}
+      Goto dcs_init_shortcuts_done
+    dcs_init_autostart_off:
+      !insertmacro UnselectSection ${SEC_AUTOSTART}
+    dcs_init_shortcuts_done:
+  ${EndIf}
 FunctionEnd
 
-; Finish page "Run": start.cmd is a batch file, so use the shell association.
+; Finish page "Run": start the tray in the normal mode (server + browser).
+; On an update over a running app the tray was already restarted in the
+; background by the main section, so this launch only asks it to open the
+; browser (second instance).
 Function RunApp
-  ExecShell "open" "$INSTDIR\start.cmd" "" SW_SHOWNORMAL
+  SetOutPath "$INSTDIR"
+  Exec '"$INSTDIR\${TRAY_EXE}"'
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -383,6 +843,27 @@ Section "Uninstall"
   ; The uninstaller runs with its working directory inside $INSTDIR; leave it
   ; first, otherwise RMDir cannot remove the now-empty app folder.
   SetOutPath "$TEMP"
+
+  ; Stop the tray and its server before removing files. The installed helper
+  ; addresses only processes from $INSTDIR; an old console version or a tray
+  ; that does not stop aborts before anything is removed. Installations without
+  ; dcs-tray.exe (pre-tray versions) keep the previous best-effort removal.
+  IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_stopped
+    StrCpy $R0 1
+    ClearErrors
+    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --app-dir "$INSTDIR"' $R0
+    IfErrors dcs_un_shutdown_failed
+    ${If} $R0 == 2
+      MessageBox MB_ICONSTOP|MB_OK "$(StrUninstOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
+      Abort
+    ${ElseIf} $R0 != 0
+      Goto dcs_un_shutdown_failed
+    ${EndIf}
+    Goto dcs_un_stopped
+  dcs_un_shutdown_failed:
+    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstShutdownFailed)" /SD IDOK
+    Abort
+  dcs_un_stopped:
 
   ; Remove the application first, so a failure caused by the running app
   ; leaves the Apps & Features entry and the shortcuts in place for a retry.
@@ -413,27 +894,40 @@ Section "Uninstall"
     dcs_un_done:
     FindClose $0
     RMDir "$INSTDIR"
-    Goto dcs_un_entries
+    ; A staging/old sibling from an interrupted update is not user data; only
+    ; the staging copy is safe to remove here (app.old may still hold data).
+    RMDir /r "$INSTDIR.staging"
+    Goto dcs_un_check
 
   dcs_un_custom:
     ; Custom folder: remove only our files (manifest), keep foreign files and
     ; data/. If the manifest is gone, delete the known payload entries only.
     DetailPrint "Removing ${APP_NAME} from the custom folder $INSTDIR (data/ and foreign files are kept)"
+    RMDir /r "$INSTDIR\.dcs-staging"
     IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_fallback
       !insertmacro DCS_REMOVE_MANIFESTED "$INSTDIR\${MANIFEST_NAME}"
       Delete "$INSTDIR\uninstall.exe"
       Delete "$INSTDIR\${MANIFEST_NAME}"
       RMDir "$INSTDIR"
-      Goto dcs_un_entries
+      Goto dcs_un_check
     dcs_custom_fallback:
 {{CUSTOM_UNINSTALL_FALLBACK}}
       Delete "$INSTDIR\uninstall.exe"
       Delete "$INSTDIR\${MANIFEST_NAME}"
       RMDir "$INSTDIR"
 
-  dcs_un_entries:
+  dcs_un_check:
+  ; If any of our files is still present (locked by a running program or
+  ; antivirus), stop before removing shortcuts and registry entries: the
+  ; uninstaller and the Apps & Features entry stay available for a retry.
+  !insertmacro DCS_FIND_LEFT $INSTDIR $R5
+  ${If} $R5 != ""
+    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstFilesBusy)$\r$\n$\r$\n$R5" /SD IDOK
+    Abort
+  ${EndIf}
+
   ; Shortcuts, autostart entry and Start Menu folder (the folder stays if it
-  ; contains anything else). Both language variants of the LAN shortcut are
+  ; contains anything else). Both language variants of the old LAN shortcut are
   ; removed because the Windows UI language may have changed since install.
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$SMSTARTUP\${APP_NAME}.lnk"
@@ -446,6 +940,11 @@ Section "Uninstall"
   ; Registry entries (HKCU only).
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "${APP_KEY}"
+
+  ; desktop.json holds tray settings (port, data paths, firstRunSeen). It lives
+  ; next to data/, not inside the app, and is removed now that the app files,
+  ; shortcuts and registry entries are gone; data/ and backups/ stay.
+  Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json"
 
   ; Remove the firewall rule if the LAN helper added one. Best effort and
   ; without UAC: an unelevated netsh fails and the rule stays; the user can

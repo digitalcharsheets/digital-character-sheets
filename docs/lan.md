@@ -208,13 +208,16 @@ sudo firewall-cmd --reload
 ```
 
 On Windows, allow the app or TCP port 3000 on **Private** networks only. The
-installed app ships a helper for this: run the Start Menu shortcut **Allow LAN
-access** (or `lan-access.cmd` in the app folder); it asks for administrator
-confirmation once and adds an inbound rule for the bundled
-`runtime\node.exe` on the Private profile only:
+installed app adds the rule through the tray: **Allow access from the local
+network** in the tray menu (or the installer's LAN option) runs
+`dcs-tray.exe --allow-lan`, which asks for administrator confirmation once and
+adds an inbound rule for the bundled `runtime\node.exe` on the Private profile
+only. `lan-access.cmd` in the app folder remains as a console fallback and runs
+the same `netsh` command. The old Start Menu LAN shortcut is removed by the
+installer; LAN access is no longer a separate Start Menu entry:
 
 ```powershell
-# What lan-access.cmd runs (elevated):
+# What dcs-tray.exe --allow-lan (and the fallback lan-access.cmd) runs elevated:
 netsh advfirewall firewall add rule name="Digital Character Sheets (LAN)" dir=in action=allow program="<app>\runtime\node.exe" profile=private enable=yes
 ```
 
@@ -226,8 +229,10 @@ New-NetFirewallRule -DisplayName "Digital Character Sheets (LAN)" -Direction Inb
 
 or allow it through Windows Security → Firewall & network protection → Allow an
 app through firewall, with only the Private network checked. The installer's
-**Allow access from the local network** checkbox runs the same helper right
-after installation (off by default). On macOS, open
+**Allow LAN access** checkbox runs
+`dcs-tray.exe --allow-lan` right after installation (off by default); cancelling
+the administrator prompt only shows a message and does not fail the install.
+On macOS, open
 System Settings → Network → Firewall → Options and allow incoming connections
 for the process that runs the server (`node` or the L1 launcher) when the
 system asks or in the list. Do not add the rule to a public profile and do not
@@ -723,15 +728,20 @@ or wait for the second-wave kit.
 
 Each archive unpacks into one folder, `dcs-<version>-<target>/`, with the same
 payload as the Node archive (`server.js`, `start.js`, `launcher.mjs`, the
-`start.*` wrappers, `ops/`, `README.md`, `RUNNING.md`, `docs/lan.md`,
-`docs/deployment.md`, the config templates, `keys/`, `licenses/`, `NOTICE`)
-plus:
+desktop agent modules `desktop-agent.mjs`, `desktop-ops.mjs`,
+`desktop-protocol.mjs` and `desktop-settings.mjs`, the `start.*` wrappers,
+`ops/`, `README.md`, `RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, the
+config templates, `keys/`, `licenses/`, `NOTICE`) plus:
 
 - `runtime/node` (macOS/Linux) or `runtime/node.exe` (Windows) — the pinned
   Node.js 24.x runtime. The wrappers and the launcher call it directly; the
   host's Node.js is not used and `npm` is not needed;
 - `runtime/LICENSE` — the Node.js license, and `runtime/README.txt` — the
   exact version, source URL and pinned SHA-256;
+- `dcs-tray.exe` (Windows only) — the native Win32 tray: it starts the hidden
+  agent and the server, opens the browser and manages the server from the tray
+  icon; see [Windows installer (L2)](#windows-installer-l2-0570). The macOS
+  and Linux kits never carry `dcs-tray.exe`;
 - a Node.js section in `NOTICE`, which points at `runtime/LICENSE`.
 
 The server payload is built once on Linux; the runtime is the official
@@ -746,10 +756,14 @@ signs that file when the release key is configured.
 Unpack the kit and start it with the wrapper — no commands and no Node.js
 install are required:
 
-- **Windows:** unpack the zip, then double-click `start.cmd`; or use the
-  installer `dcs-<version>-win-x64-setup.exe`, which unpacks the same payload
-  into `%LOCALAPPDATA%\DigitalCharsheets\app` and adds shortcuts and an
-  uninstaller (see [Windows installer (L2)](#windows-installer-l2-0570));
+- **Windows:** unpack the zip and start `dcs-tray.exe`: the tray icon starts
+  the hidden agent and server in the background and opens the browser; the
+  tray menu opens the app, stops/restarts the server and enables LAN access.
+  `start.cmd` stays in the folder as the emergency console entry point. Or use
+  the installer `dcs-<version>-win-x64-setup.exe`, which unpacks the same
+  payload into `%LOCALAPPDATA%\DigitalCharsheets\app` and adds the tray
+  shortcuts and an uninstaller (see
+  [Windows installer (L2)](#windows-installer-l2-0570));
 - **macOS:** unpack the zip, then right-click `start.command` → **Open** on the
   first launch (after the confirmation, a double-click works);
 - **Linux:** unpack the tarball, then run `start.sh` (`./start.sh`, or
@@ -763,7 +777,9 @@ L0 — and start `launcher.mjs`. The launcher starts the server in LAN mode on
 `localhost`) and prints the address, the first-administrator credentials and
 the menu. A console window stays open while the server runs; its menu starts
 and stops the server, runs backup/restore, shows logs and opens the data
-folder.
+folder. On Windows the normal entry point is `dcs-tray.exe` (or the Start Menu
+shortcut created by the installer); `start.cmd` keeps the console launcher
+available as a fallback.
 
 ### Data directory and `--portable`
 
@@ -854,64 +870,129 @@ installer (OS signing is deferred; the build hook is described in
    `%LOCALAPPDATA%\DigitalCharsheets\app`) and the options on the next page.
    The installer copies the same payload as the win-x64 kit, adds
    `lan-access.cmd` and `uninstall.exe`, writes the HKCU uninstall entry and
-   creates the shortcuts. `data/` is not part of the payload.
+   creates the tray shortcuts. `data/` is not part of the payload.
 4. On the finish page the application starts (the checkbox is on by default):
-   the launcher stores data in `%LOCALAPPDATA%\DigitalCharsheets\data` and
-   opens the browser at the LAN address. The first-administrator password is in
-   `<data-dir>\.initial-admin.txt`; delete it after changing the password.
+   `dcs-tray.exe` puts the icon into the tray, starts the server in the
+   background and opens the browser at the LAN address. The first-administrator
+   password is in `<data-dir>\.initial-admin.txt`; the tray shows it once in
+   the first-run dialog; delete the file after changing the password.
 
 **Shortcuts and options.**
 
 - The Start Menu always gets the folder **Digital Character Sheets** with the
-  application shortcut (`start.cmd`) and the **Allow LAN access** helper
-  shortcut (`lan-access.cmd`).
-- **Desktop shortcut** is checked by default.
-- **Start automatically when I sign in to Windows** is unchecked by default; it
-  puts a Startup shortcut that runs `start.cmd --headless` minimized. Starting
-  the app from the Start Menu later finds the running server and opens it in
-  the browser instead of starting a second one.
-- **Allow access from the local network** is unchecked by default. When
-  checked, the installer runs `lan-access.cmd` elevated (`ExecShell "runas"`):
-  Windows asks for administrator confirmation once, and the helper adds a
-  private-profile firewall rule for `runtime\node.exe` (not a fixed port).
-  Cancelling the prompt does not fail the installation; run the Start Menu
-  helper later instead. The helper also elevates itself when double-clicked.
+  application shortcut; the desktop shortcut is checked by default. Both open
+  `dcs-tray.exe` (not `start.cmd`): the tray starts the server in the
+  background and opens the browser. There is no LAN shortcut in the Start Menu
+  any more; the installer removes the old «Allow LAN access» /
+  «Разрешить доступ из локальной сети» link on install, update and uninstall.
+- `start.cmd` stays in the application folder as the emergency console entry
+  point; `lan-access.cmd` stays there as the fallback LAN helper.
+- **Start at Windows sign-in** is unchecked by default; it creates the
+  Startup shortcut `Digital Character Sheets.lnk` →
+  `dcs-tray.exe --background`. At sign-in the tray starts the server in the
+  background without a browser window; a later Start Menu launch opens the
+  running server in the browser. The tray menu and the first-run dialog toggle
+  the same Startup shortcut later.
+- **Allow LAN access** is unchecked by default. When checked, the installer
+  runs `dcs-tray.exe --allow-lan` once: Windows asks for
+  administrator confirmation, and the tray adds a private-profile firewall rule
+  for `runtime\node.exe` (not a fixed port). Cancelling UAC shows a message and
+  does not fail the installation; a missing `runtime\node.exe` is reported too.
+  Enable LAN access later from the tray menu (**Allow access from the local
+  network**) or with `lan-access.cmd`.
 - The application is installed under `%LOCALAPPDATA%\DigitalCharsheets\app`
   by default; another folder can be chosen on the directory page. The data
   folder is always `%LOCALAPPDATA%\DigitalCharsheets\data` and is never
-  touched by the installer, an update or the uninstaller.
+  touched by the installer, an update or the uninstaller. `desktop.json`, the
+  data folder and `backups/` live outside the application folder and survive
+  updates; the installer never creates, overwrites or removes them.
 
-**Update:** stop the running application, download and verify the new
-`setup.exe` and run it. The installer uses the same folder (it remembers a
-custom one); the default app folder is replaced completely, while a custom
-folder only loses the files listed in the previous install manifest. `data/` is
-kept. **Uninstall:** use Settings → Apps → Installed apps → Digital Character
-Sheets (or `uninstall.exe` in the app folder, or `uninstall.exe /S` for a silent
-uninstall). It removes the app folder, shortcuts, autostart entry and the HKCU
-registry entries and keeps `data/`; the interactive uninstaller does not ask
-about the data. The uninstaller tries to remove the firewall rule without
-elevation; if it cannot (no administrator rights), delete the rule **Digital
-Character Sheets (LAN)** in Windows Security → Firewall manually.
+**Update:** download and verify the new `setup.exe` and run it. Closing the
+application first is optional: the installer stops the running tray and server
+itself. The helper extracted from setup runs
+`dcs-tray.exe --shutdown --report-running --app-dir <app>` before touching any
+file; its exit code decides what happens (the helper installed by an older
+version is not used):
 
-**Silent install:** `setup.exe /S` uses the defaults (desktop shortcut on,
-autostart and LAN access off) and does not start the application; add
-`/D=<folder>` (last parameter, unquoted) to install elsewhere. `uninstall.exe
-/S` removes the app and keeps `data/`. The build-time hook `DCS_SIGN_CMD` is
+| Code | Meaning | What setup does |
+| --- | --- | --- |
+| `0` | the app was not running | replaces the files; does not start the app in `/S` |
+| `4` | the tray was running and stopped cleanly | replaces the files, then starts the tray in the background (`--background`; no browser in `/S`) |
+| `2` | old console processes from the app folder are still running | shows a message and aborts **before** removing or replacing any file; nothing is killed |
+| `1` | timeout or helper error | shows a message and aborts **before** any file is changed |
+
+The update uses the same folder (the installer remembers a custom one):
+
+- **Default folder** (`...\DigitalCharsheets\app`): the payload and manifest
+  are unpacked into `app.staging` next to the app and checked; the old app is
+  renamed to `app.old`, `app.staging` becomes `app`, portable `app\data`
+  moves into the new app, the required files are checked again and only then
+  `app.old` is removed. If any step fails (a locked file, antivirus, an
+  incomplete payload), the new copy is moved out of the way, `app.old` is
+  renamed back with its data and the installation is aborted with a non-zero
+  exit code. An interrupted update that left `app.old` with the data is
+  restored on the next run instead of deleting the only copy of portable data.
+- **Custom folder:** the new payload is unpacked into `.dcs-staging` inside
+  the folder and checked; then only the files listed in the manifest of the
+  previous installation are removed and the staged files are moved into place.
+  Foreign files and `data/` are kept. A failure restores the previous manifest
+  so the next run can finish the cleanup and aborts; some previous files may
+  already have been replaced in that rare case.
+- **Shortcut choices** are taken from the actual `.lnk` files when an update is
+  detected: a present desktop/Startup shortcut keeps its checkbox selected, an
+  absent one keeps it clear, so an update never silently turns desktop or
+  autostart off (or back on). A clean install keeps the defaults: desktop on,
+  autostart off. `desktop.json`, `data/` and `backups/` are not overwritten.
+- **Old console version:** the update refuses to silently kill an old
+  `runtime\node.exe` started from the app folder (`start.cmd`); close the
+  console and run setup again. This is the one-time transition from the console
+  entry point to the tray.
+
+**Uninstall:** use Settings → Apps → Installed apps → Digital Character Sheets
+(or `uninstall.exe` in the app folder, or `uninstall.exe /S` for a silent
+uninstall). The uninstaller first stops the tray and server through the
+installed `dcs-tray.exe --shutdown`; an old console process or a tray that does
+not stop aborts before any file is removed. It then removes the app folder (a
+portable `app\data` is kept), the shortcuts, the autostart entry and the HKCU
+registry entries. If files are still in use, the uninstaller aborts before
+removing shortcuts and registry entries so the uninstaller stays available for
+a retry. After a successful removal it also deletes `desktop.json` (tray
+settings); the interactive uninstaller does not ask about the data, and
+`%LOCALAPPDATA%\DigitalCharsheets\data` and `backups/` are kept. The
+uninstaller tries to remove the firewall rule without elevation; if it cannot
+(no administrator rights), delete the rule **Digital Character Sheets (LAN)**
+in Windows Security → Firewall manually.
+
+**Silent install:** `setup.exe /S` uses the defaults on a clean install
+(desktop shortcut on, autostart and LAN access off) and does not start the
+application; add `/D=<folder>` (last parameter, unquoted) to install
+elsewhere. An `/S` update follows the actual shortcuts (for example, a Startup
+shortcut created earlier stays enabled) and restarts a tray that was running in
+the background without opening a browser. `uninstall.exe /S` removes the app
+and shortcuts and keeps `data/`. The build-time hook `DCS_SIGN_CMD` is
 described in [deployment.md](deployment.md#release-archive); without a
 certificate the setup remains unsigned and SmartScreen asks once.
 
 The installer is exercised on a Windows runner before a stable release: the
-`portable.yml` job `smoke-installer` installs the `setup.exe` from the
-`portable-kits` artifact silently (`/S`), verifies the files, version, shortcuts
-and HKCU uninstall entry, runs `kit-smoke` against the installed app with its
-own runtime and `--headless --no-open`, reinstalls over the install to check
-that `data/` survives, then runs `uninstall.exe /S` and checks that the app,
-shortcuts and registry entry are gone while `data/` stays. That covers the path
-from `setup.exe` to a running app, an update and a silent uninstall; the
-SmartScreen prompt for the unsigned installer, the GUI pages, autostart, the
-LAN `runas` option and a custom folder remain manual Windows checks. The
-installer is Windows-only; macOS and Linux L2 are later, and the L1 kits remain
-the other platforms' path.
+`portable.yml` job `smoke-installer` runs
+`scripts/l2/installer-smoke.ps1` (from the repository), which installs the
+`setup.exe` from the `portable-kits` artifact silently (`/S`), verifies the
+files, version, shortcuts (Start Menu and desktop → `dcs-tray.exe`, no old LAN
+link, no Startup by default) and HKCU uninstall entry, runs `kit-smoke`
+against the installed app with its own runtime and `--headless --no-open`,
+checks that an old console process blocks an update without touching files or
+`data/`, runs an update over a running tray (`--report-running` → 4, health
+200, version, `desktop.json` and portable `data/` kept, desktop and Startup
+shortcuts kept), uninstalls while the tray is running (files, shortcuts and
+registry removed; `data/` kept), then reinstalls to exercise a locked-file
+abort, a locked `app.staging` abort, recovery from an interrupted swap
+(`app.old` with portable data) and a silent uninstall with no app running.
+That covers the path from `setup.exe` to a running app, both update paths,
+rollback and uninstall; the SmartScreen prompt for the unsigned installer, the
+MUI pages, the LAN UAC allow/cancel flow, enabling desktop/autostart in the GUI
+and a custom folder remain manual Windows checks (the procedure is in
+`docs/testing.md` from the repository). The installer is Windows-only; macOS
+and Linux L2 are later, and the L1 kits remain the other platforms' path.
 
 ### Size, permissions and OS prompts
 

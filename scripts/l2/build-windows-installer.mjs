@@ -9,8 +9,15 @@
  * выбора каталога) и не требует прав администратора (`RequestExecutionLevel
  * user`). Данные лаунчер держит отдельно, в
  * `%LOCALAPPDATA%\DigitalCharsheets\data`; установщик, обновление и
- * деинсталлятор их не трогают. Ярлыки, автозапуск, LAN-помощник и запись в
- * «Параметры → Приложения» описаны в `installer.nsi` и `scripts/l2/README.md`.
+ * деинсталлятор их не трогают.
+ *
+ * Ярлыки ведут в `dcs-tray.exe`; в сборку попадает отдельная копия helper из
+ * комплекта (`TRAY_HELPER`): установщик извлекает её в `$PLUGINSDIR` и до
+ * изменения файлов вызывает `--shutdown --report-running --app-dir $INSTDIR`,
+ * поэтому старый helper из установленной папки (или его отсутствие) не мешает.
+ * Порядок установки/обновления, staging/откат, LAN через `--allow-lan`,
+ * автозапуск и запись в «Параметры → Приложения» описаны в `installer.nsi` и
+ * `scripts/l2/README.md`.
  *
  * Сборка требует только `makensis` (Linux: `apt-get install -y nsis`; Windows:
  * установленный NSIS) и работает на Linux и Windows. Автоподпись отложена:
@@ -63,6 +70,10 @@ export const REQUIRED_KIT_FILES = [
   'package.json',
   'start.js',
   'launcher.mjs',
+  'desktop-agent.mjs',
+  'desktop-ops.mjs',
+  'desktop-protocol.mjs',
+  'desktop-settings.mjs',
   'start.cmd',
   'start.command',
   'start.sh',
@@ -211,6 +222,7 @@ function versionToFour(version) {
  * @param {string} options.payloadGlob
  * @param {string} options.outPath
  * @param {string} options.iconFile
+ * @param {string} options.trayHelper
  * @param {string} options.lanHelper
  * @param {string} options.manifestFile
  * @param {number} [options.estimatedSizeKb]
@@ -224,6 +236,7 @@ export function renderInstallerScript({
   payloadGlob,
   outPath,
   iconFile,
+  trayHelper,
   lanHelper,
   manifestFile,
   estimatedSizeKb = 0,
@@ -233,6 +246,7 @@ export function renderInstallerScript({
     payloadGlob,
     outPath,
     iconFile,
+    trayHelper,
     lanHelper,
     manifestFile,
   })) {
@@ -247,6 +261,7 @@ export function renderInstallerScript({
     PAYLOAD_GLOB: payloadGlob,
     OUT_FILE: outPath,
     ICON_FILE: iconFile,
+    TRAY_HELPER: trayHelper,
     LAN_HELPER: lanHelper,
     MANIFEST_FILE: manifestFile,
     ESTIMATED_SIZE_KB: String(
@@ -355,6 +370,7 @@ export function signInstaller({
  * @param {string} [options.publisher]
  * @param {string} [options.templatePath]
  * @param {string} [options.iconPath]
+ * @param {string} [options.trayHelperPath] по умолчанию `dcs-tray.exe` из комплекта
  * @param {string} [options.lanHelperPath]
  * @param {string} [options.makensis]
  * @param {string} [options.signCommand] важнее `env.DCS_SIGN_CMD`
@@ -370,6 +386,7 @@ export function buildWindowsInstaller({
   publisher = PUBLISHER,
   templatePath = DEFAULT_TEMPLATE,
   iconPath = DEFAULT_ICON,
+  trayHelperPath,
   lanHelperPath = DEFAULT_LAN_HELPER,
   makensis,
   signCommand,
@@ -382,8 +399,12 @@ export function buildWindowsInstaller({
   const resolvedOut = resolve(
     outPath ?? join(DEFAULT_ROOT, 'dist', `dcs-${version}-win-x64-setup.exe`),
   );
+  const resolvedTrayHelper = resolve(
+    trayHelperPath ?? join(kit.dir, 'dcs-tray.exe'),
+  );
   assertFile(templatePath, 'шаблон installer.nsi');
   assertFile(iconPath, 'иконка');
+  assertFile(resolvedTrayHelper, 'helper трея (dcs-tray.exe)');
   assertFile(lanHelperPath, 'LAN-помощник');
   const workRoot = mkdtempSync(join(tmpdir(), 'dcs-l2-installer-'));
   const scriptPath = join(workRoot, 'installer.nsi');
@@ -407,6 +428,7 @@ export function buildWindowsInstaller({
         payloadGlob: join(kit.dir, '*'),
         outPath: resolvedOut,
         iconFile: resolve(iconPath),
+        trayHelper: resolvedTrayHelper,
         lanHelper: lanHelperFile,
         manifestFile,
         estimatedSizeKb: Math.ceil(payload.bytes / 1024),
@@ -525,6 +547,7 @@ function usage() {
 
   --kit-dir DIR    комплект dist/dcs-<version>-win-x64 (по умолчанию из package.json)
   --out FILE       куда положить setup.exe (по умолчанию dist/dcs-<version>-win-x64-setup.exe)
+                   helper трея для $PLUGINSDIR берётся из комплекта (dcs-tray.exe)
   --version X.Y.Z  версия для имени, metadata и реестра (по умолчанию из package.json)
   --makensis FILE  путь к makensis (иначе DCS_MAKENSIS или PATH; нужен NSIS 3)
   --sign-cmd CMD   команда OS-подписи (иначе DCS_SIGN_CMD); путь к setup.exe

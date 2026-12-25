@@ -27,9 +27,10 @@ import {
 /**
  * ─── LANDMARK: L2 WINDOWS INSTALLER BUILD TESTS ────────────────────────────
  * Сборщик setup.exe: проверка комплекта (без data/), манифест установленных
- * файлов (F|/D|, глубже первыми) и аварийный список, подстановка шаблона,
- * поиск makensis, необязательная подпись DCS_SIGN_CMD и интеграционная сборка
- * PE-установщика с makensis (7z-листинг проверяет состав payload).
+ * файлов (F|/D|, глубже первыми) и аварийный список, подстановка шаблона вместе
+ * с helper трея (`TRAY_HELPER` для `$PLUGINSDIR`), поиск makensis,
+ * необязательная подпись DCS_SIGN_CMD и интеграционная сборка PE-установщика с
+ * makensis (7z-листинг проверяет состав payload и helper в `$PLUGINSDIR`).
  */
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -93,6 +94,12 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
       /нет обязательных файлов.*start\.js/,
     );
 
+    const noTray = makeKit(makeTempDir('dcs-l2-kit-tray-'));
+    rmSync(join(noTray, 'dcs-tray.exe'));
+    expect(() => validateKitDir(noTray)).toThrow(
+      /нет обязательных файлов.*dcs-tray\.exe/,
+    );
+
     const withData = makeKit(makeTempDir('dcs-l2-kit-data-'));
     mkdirSync(join(withData, 'data'));
     writeFileSync(join(withData, 'data', 'users.json'), '{}');
@@ -104,6 +111,7 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
     const kit = makeKit(root);
     const payload = buildPayloadManifest(kit);
     expect(payload.files).toContain('server.js');
+    expect(payload.files).toContain('desktop-ops.mjs');
     expect(payload.files).toContain('lan-access.cmd');
     expect(payload.files).toContain('runtime\\node.exe');
     expect(payload.files).toContain('docs\\lan.md');
@@ -131,6 +139,7 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
       payloadGlob: '/tmp/kit/*',
       outPath: '/tmp/setup.exe',
       iconFile: '/tmp/icon.ico',
+      trayHelper: '/tmp/dcs-tray.exe',
       lanHelper: '/tmp/lan-access.cmd',
       manifestFile: '/tmp/manifest.txt',
     };
@@ -144,6 +153,7 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
     expect(script).toContain('!define VERSION4 "0.57.0.0"');
     expect(script).toContain('!define PAYLOAD_GLOB "/tmp/kit/*"');
     expect(script).toContain('!define OUT_FILE "/tmp/setup.exe"');
+    expect(script).toContain('!define TRAY_HELPER "/tmp/dcs-tray.exe"');
     expect(script).toContain('!define LAN_HELPER "/tmp/lan-access.cmd"');
     expect(script).toContain('!define ESTIMATED_SIZE_KB "1234"');
     expect(script).toContain('Delete "$INSTDIR\\server.js"');
@@ -151,6 +161,9 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
     expect(() =>
       renderInstallerScript({ ...base, outPath: '', version: '0.57.0' }),
     ).toThrow(/не задан outPath/);
+    expect(() =>
+      renderInstallerScript({ ...base, trayHelper: '', version: '0.57.0' }),
+    ).toThrow(/не задан trayHelper/);
     expect(() => renderInstallerScript({ ...base, version: 'bad' })).toThrow(
       /не в формате X\.Y\.Z/,
     );
@@ -251,18 +264,25 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
         .split(/\r?\n/)
         .map((row) => row.trim().split(/\s+/).at(-1) ?? '')
         .filter(Boolean);
+      // NSIS складывает файлы секции в служебный каталог вида `$_13_/`;
+      // сравниваем имена без этого префикса, не завязываясь на его номер.
+      const payload = entries.map((entry) => entry.replace(/^\$_\d+_\//, ''));
       for (const required of [
         'start.cmd',
         'runtime/node.exe',
+        'dcs-tray.exe',
         'lan-access.cmd',
         'uninstall.exe',
         '.dcs-installed-files.txt',
         'server.js',
       ]) {
-        expect(entries, required).toContain(required);
+        expect(payload, required).toContain(required);
       }
+      // Helper для --shutdown/--allow-lan лежит отдельно в $PLUGINSDIR:
+      // установленный helper старой версии может не понимать --report-running.
+      expect(entries).toContain('$PLUGINSDIR/dcs-tray.exe');
       expect(
-        entries.some((entry) => entry === 'data' || entry.startsWith('data/')),
+        payload.some((entry) => entry === 'data' || entry.startsWith('data/')),
       ).toBe(false);
     } else {
       expect(existsSync(out)).toBe(true);

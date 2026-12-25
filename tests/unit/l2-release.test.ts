@@ -4,13 +4,14 @@ import { jobBlock, readRepoFile as read } from '@tests/support/ci-workflow';
 
 /**
  * ─── LANDMARK: L2 RELEASE INTEGRATION TESTS ────────────────────────────────
- * L2 Windows в контурах сборки: `portable.yml` ставит `nsis`, собирает
- * `setup.exe` тем же `release --kits --installer` до `SHA256SUMS`, кладёт его
- * в `portable-kits` и запускает `smoke-installer` на windows-latest (тихая
- * установка `/S`, файлы/ярлыки/реестр, kit-smoke, обновление, тихое удаление
- * `/S`, сохранность data/). `release.yml` включает `--installer` только для
- * stable 0.57.0+, прикладывает setup.exe к Release и передаёт необязательный
- * `DCS_SIGN_CMD`; `release.mjs` добавляет setup.exe в SHA256SUMS до подписи.
+ * L2 Windows в контурах сборки: `portable.yml` ставит `nsis` и MinGW-w64,
+ * собирает `setup.exe` тем же `release --kits --installer` до `SHA256SUMS`,
+ * кладёт его в `portable-kits` и запускает `smoke-installer` на windows-latest
+ * (сценарий `scripts/l2/installer-smoke.ps1`). `release.yml` включает
+ * `--installer` только для stable 0.57.0+, прикладывает setup.exe к Release и
+ * передаёт необязательный `DCS_SIGN_CMD`; `release.mjs` добавляет setup.exe в
+ * SHA256SUMS до подписи. Job и сценарий smoke проверяются в
+ * `l2-installer-smoke.test.ts`.
  */
 
 const portable = read('.github/workflows/portable.yml');
@@ -91,7 +92,7 @@ describe('release.mjs: setup.exe входит в SHA256SUMS до подписи'
   });
 });
 
-describe('portable.yml: job smoke-installer проверяет установщик на Windows', () => {
+describe('portable.yml: smoke-installer запускает Windows-сценарий', () => {
   const job = jobBlock(portable, 'smoke-installer');
 
   it('windows-latest, зависит от build и укладывается в 30 минут', () => {
@@ -100,94 +101,27 @@ describe('portable.yml: job smoke-installer проверяет установщ�
     expect(job).toMatch(/timeout-minutes: 30\b/);
   });
 
-  it('скачивает setup.exe и ставит его тихо через /S с ожиданием и дедлайном', () => {
+  it('скачивает portable-kits и вызывает scripts/l2/installer-smoke.ps1 с логами', () => {
     expect(job).toContain('actions/checkout@');
     expect(job).toContain('actions/download-artifact@');
     expect(job).toContain('name: portable-kits');
-    expect(job).toContain('dcs-*-win-x64-setup.exe');
-    expect(job).toContain("-Filter 'dcs-*-win-x64-setup.exe'");
-    expect(job).toContain("ArgumentList '/S'");
-    expect(job).toContain('Start-Process');
-    expect(job).toContain('WaitForExit');
-    expect(job).toMatch(/taskkill.*\/T.*\/F/);
-  });
-
-  it('проверяет установленный app, версию, отсутствие data/ и uninstall.exe', () => {
-    for (const file of [
-      'server.js',
-      'launcher.mjs',
-      'runtime\\node.exe',
-      'start.cmd',
-      'package.json',
-      'lan-access.cmd',
-      'uninstall.exe',
-      'dcs-tray.exe',
-    ]) {
-      expect(job, file).toContain(file);
-    }
-    expect(job).toContain('$env:LOCALAPPDATA');
-    expect(job).toContain('DigitalCharsheets');
-    expect(job).toContain('ConvertFrom-Json');
-    expect(job).toContain('throw "установщик создал ${data}');
-    expect(job).not.toContain('создал $data:');
-    expect(job).toContain('win-x64-setup$');
-  });
-
-  it('проверяет ярлыки «Пуск»/рабочий стол, автозапуск выкл и запись HKCU Uninstall', () => {
-    expect(job).toContain('WScript.Shell');
-    expect(job).toContain('CreateShortcut');
-    expect(job).toContain('Digital Character Sheets.lnk');
-    expect(job).toContain("GetFolderPath('Programs')");
-    expect(job).toContain("GetFolderPath('Desktop')");
-    expect(job).toContain("GetFolderPath('Startup')");
-    expect(job).toContain('lan-access.cmd');
-    expect(job).toContain('автозапуск создан по умолчанию');
-    for (const field of [
-      'DisplayName',
-      'DisplayVersion',
-      'Publisher',
-      'DisplayIcon',
-      'InstallLocation',
-      'UninstallString',
-      'NoModify',
-      'NoRepair',
-    ]) {
-      expect(job, field).toContain(field);
-    }
+    expect(job).toContain('path: portable-kits');
     expect(job).toContain(
-      'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DigitalCharsheets',
+      './scripts/l2/installer-smoke.ps1 -LogDir smoke-logs',
     );
-  });
-
-  it('гоняет kit-smoke из checkout через runtime установленного app', () => {
-    expect(job).toContain('scripts\\kit-smoke.mjs');
-    expect(job).toContain('--app-dir');
-    expect(job).toContain('--node');
-    expect(job).toContain('runtime\\node.exe');
-    expect(job).toContain('$LASTEXITCODE');
+    expect(job).toMatch(/timeout-minutes: 25\b/);
+    // Сценарий сам находит setup.exe в portable-kits и сам делает уборку.
     expect(job).not.toMatch(/\bnpm\b/);
   });
 
-  it('проверяет обновление поверх установки, тихое удаление /S и сохранность data/', () => {
-    expect(job).toContain('Verify update over the existing install keeps data');
-    expect(job).toContain('smoke-keep.txt');
-    expect(job).toContain(
-      'Uninstall silently and verify app and shortcuts removed, data kept',
-    );
-    expect(job).toContain('NSIS-деинсталлятор копирует себя');
-    expect(job).toContain('$sentinel');
-    expect(job).toContain('деинсталлятор удалил data/');
-    expect(job).toContain('после деинсталляции осталось');
-  });
-
-  it('грузит логи при failure и чистит app/ярлыки/реестр в любом случае', () => {
+  it('грузит логи при failure и чистит следы установки в любом случае', () => {
     expect(job).toMatch(/if: failure\(\)/);
-    expect(job).toContain('l2-installer-smoke');
+    expect(job).toContain('name: l2-installer-smoke');
     expect(job).toContain('smoke-logs/');
     expect(job).toMatch(/if: always\(\)/);
+    expect(job).toContain('Cleanup installed app, shortcuts and registry');
     expect(job).toContain('Remove-Item');
     expect(job).toContain('DigitalCharsheets');
-    expect(job).toContain('Cleanup installed app, shortcuts and registry');
   });
 
   it('не содержит устаревших SFX-хуков', () => {
@@ -199,7 +133,7 @@ describe('portable.yml: job smoke-installer проверяет установщ�
 });
 
 describe('docs: L2 installer и его проверки описаны', () => {
-  it('docs/testing.md описывает smoke-installer, /S, uninstall.exe и data', () => {
+  it('docs/testing.md описывает smoke-installer, /S, uninstall.exe, обновление и data', () => {
     for (const token of [
       'smoke-installer',
       'windows-latest',
@@ -211,12 +145,19 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'lan-access.cmd',
       '--installer',
       'DCS_SIGN_CMD',
+      'scripts/l2/installer-smoke.ps1',
+      '--report-running',
+      'app.staging',
+      'app.old',
+      'desktop.json',
+      'smoke-keep.txt',
+      'portable-keep.txt',
     ]) {
       expect(testing, token).toContain(token);
     }
   });
 
-  it('docs/lan.md описывает установщик, ярлыки, удаление и LAN-помощник', () => {
+  it('docs/lan.md описывает установщик, трей-ярлыки, обновление, удаление и LAN', () => {
     for (const token of [
       'dcs-<version>-win-x64-setup.exe',
       'Windows installer',
@@ -225,6 +166,15 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'lan-access.cmd',
       '%LOCALAPPDATA%\\DigitalCharsheets\\data',
       'smoke-installer',
+      'scripts/l2/installer-smoke.ps1',
+      'dcs-tray.exe',
+      '--background',
+      '--allow-lan',
+      '--report-running',
+      'app.staging',
+      'app.old',
+      'desktop.json',
+      'Startup',
     ]) {
       expect(lan, token).toContain(token);
     }
@@ -243,7 +193,7 @@ describe('docs: L2 installer и его проверки описаны', () => {
     }
   });
 
-  it('README и scripts/l2/README.md описывают Windows installer', () => {
+  it('README и scripts/l2/README.md описывают Windows installer и этапы 5–6', () => {
     for (const token of ['setup.exe', 'Windows']) {
       expect(readme, token).toContain(token);
     }
@@ -255,6 +205,13 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'uninstall.exe',
       'smoke-installer',
       'nsis',
+      'dcs-tray.exe',
+      '--background',
+      '--allow-lan',
+      '--report-running',
+      'app.staging',
+      'app.old',
+      'installer-smoke.ps1',
     ]) {
       expect(l2Readme, token).toContain(token);
     }

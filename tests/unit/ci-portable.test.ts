@@ -306,6 +306,13 @@ describe('docs/lan.md: L1-раздел для оператора', () => {
       'SHA256SUMS.sig',
       'SmartScreen',
       'Gatekeeper',
+      // WINTRAY: вход через трей, автозапуск, LAN через helper и обновление.
+      'dcs-tray.exe',
+      '--background',
+      '--allow-lan',
+      'app.staging',
+      'desktop.json',
+      'scripts/l2/installer-smoke.ps1',
     ]) {
       expect(lan, token).toContain(token);
     }
