@@ -179,20 +179,20 @@ try {
         $directData = @($direct.Json.dataDirs)
         $directBackups = @($direct.Json.backupDirs)
         Check ($direct.Json.hasData -eq $true -and $direct.Json.hasBackups -eq $true) 'helper --inspect: hasData/hasBackups=true' ''
-        Check (($directData | Where-Object { ([string]$_.path) -ieq $script:DataDir }).Count -ge 1) 'helper --inspect: dataDir указывает в изолированный профиль' (($directData | ForEach-Object { $_.path }) -join '; ')
-        Check (($directBackups | Where-Object { ([string]$_.path) -ieq $script:BackupDir }).Count -ge 1) 'helper --inspect: backupDir указывает в изолированный профиль' (($directBackups | ForEach-Object { $_.path }) -join '; ')
+        Check ((@($directData | ForEach-Object { [string]$_.path })) -contains $script:DataDir) 'helper --inspect: dataDir указывает в изолированный профиль' (($directData | ForEach-Object { $_.path }) -join '; ')
+        Check ((@($directBackups | ForEach-Object { [string]$_.path })) -contains $script:BackupDir) 'helper --inspect: backupDir указывает в изолированный профиль' (($directBackups | ForEach-Object { $_.path }) -join '; ')
     }
     Check ((Test-PathExists (Join-Path $script:DataDir 'profile.json')) -and (Test-PathExists (Join-Path $script:BackupDir 'dcs-backup-old.tar.gz'))) 'helper --inspect ничего не удалил' ''
 
     Section 'tray --uninstall-data: inspect / keep / cancel (test env)'
     $r = Invoke-TrayUninstall 'inspect'
     Check ($r.Code -eq 0) 'inspect: код 0' ("код " + $r.Code + ", stderr=" + $r.StdErr)
-    Check ($null -ne $r.Json -and $r.Json.ok -eq $true -and $r.Json.hasData -eq $true -and $r.Json.hasBackups -eq $true) 'inspect: JSON helper\'а с hasData/hasBackups=true' ("stdout=" + $r.StdOut)
+    Check ($null -ne $r.Json -and $r.Json.ok -eq $true -and $r.Json.hasData -eq $true -and $r.Json.hasBackups -eq $true) 'inspect: JSON helper: hasData/hasBackups=true' ("stdout=" + $r.StdOut)
     Check ($r.StdErr.Trim() -eq '') 'inspect: stderr пуст' ("stderr=" + $r.StdErr)
 
     $r = Invoke-TrayUninstall 'keep'
     Check ($r.Code -eq 0) 'keep: код 0 (не отмена)' ("код " + $r.Code + ", stderr=" + $r.StdErr)
-    Check ($null -ne $r.Json -and $r.Json.ok -eq $true) 'keep: в stdout JSON helper\'а' ("stdout=" + $r.StdOut)
+    Check ($null -ne $r.Json -and $r.Json.ok -eq $true) 'keep: stdout содержит JSON helper' ("stdout=" + $r.StdOut)
     Check ((Test-PathExists (Join-Path $script:DataDir 'profile.json')) -and (Test-PathExists (Join-Path $script:BackupDir 'dcs-backup-old.tar.gz'))) 'keep: данные и бэкапы целы' ''
 
     $r = Invoke-TrayUninstall 'cancel'
