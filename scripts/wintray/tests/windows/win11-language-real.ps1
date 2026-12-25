@@ -209,7 +209,10 @@ try {
     $desk | Add-Member -NotePropertyName firstRunSeen -NotePropertyValue $true -Force
     $desk | Add-Member -NotePropertyName version -NotePropertyValue 1 -Force
     $desk | Add-Member -NotePropertyName language -NotePropertyValue $seededLang -Force
-    Set-Content -LiteralPath $script:DesktopJson -Value ($desk | ConvertTo-Json -Depth 6) -Encoding UTF8
+    # Без BOM: Node JSON.parse в агенте не переваривает BOM (иначе desktop.json
+    # был бы откварантинен как settings_corrupt).
+    $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
+    [System.IO.File]::WriteAllText($script:DesktopJson, ($desk | ConvertTo-Json -Depth 6), $utf8NoBom)
     $expectedIndex = if ($seededLang -eq 'en') { 1 } elseif ($seededLang -eq 'ru') { 2 } else { 0 }
     $windowsRussian = ((Get-UICulture).Name -match '^ru')
     $expectEnglish = ($seededLang -eq 'en') -or (($seededLang -eq 'auto') -and -not $windowsRussian)
@@ -305,7 +308,7 @@ try {
 
     Section 'CLI --lang на реальном desktop.json'
     $writeDesk = @{ version = 1; language = 'en'; firstRunSeen = $true } | ConvertTo-Json -Depth 4 -Compress
-    Set-Content -LiteralPath $script:DesktopJson -Value $writeDesk -Encoding UTF8
+    [System.IO.File]::WriteAllText($script:DesktopJson, $writeDesk, $utf8NoBom)
     $r = Invoke-Cli @('--version') 20
     Check ($r.Code -eq 0 -and $r.StdOut -match 'tray') 'desktop.json=en: --version → «tray»' ("out=" + $r.StdOut.Trim())
     $r = Invoke-Cli @('--version', '--lang', 'ru') 20
