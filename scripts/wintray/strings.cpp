@@ -31,6 +31,8 @@ const Entry kEntries[] = {
     {Str::MenuOpenLog, L"Open log", L"Открыть журнал"},
     {Str::MenuFirstRun, L"First-run credentials", L"Данные первого входа"},
     {Str::MenuExit, L"Exit", L"Выход"},
+    {Str::MenuAutostart, L"Start when I sign in to Windows",
+     L"Запускать при входе в Windows"},
 
     {Str::StatusStopped, L"Server stopped", L"Сервер остановлен"},
     {Str::StatusStarting, L"Starting server…", L"Запуск сервера…"},
@@ -206,6 +208,36 @@ const Entry kEntries[] = {
     {Str::OpenLogFailed, L"Failed to open the server log.",
      L"Не удалось открыть журнал сервера."},
 
+    {Str::FirstRunTitle,
+     L"Digital Character Sheets — first-run credentials",
+     L"Digital Character Sheets — данные первого входа"},
+    {Str::FirstRunIntro,
+     L"Sign in to the application with these credentials. The password is "
+     L"shown here only; save it in a safe place. The tray does not store it.",
+     L"Войдите в приложение с этими данными. Пароль показывается только здесь; "
+     L"сохраните его в надёжном месте. Трей его не сохраняет."},
+    {Str::FirstRunLoginLabel, L"Login:", L"Логин:"},
+    {Str::FirstRunPasswordLabel, L"Password:", L"Пароль:"},
+    {Str::FirstRunCopy, L"Copy password", L"Копировать пароль"},
+    {Str::FirstRunCopyDone, L"Password copied to the clipboard.",
+     L"Пароль скопирован в буфер обмена."},
+    {Str::FirstRunCopyFailed,
+     L"Could not copy the password to the clipboard.",
+     L"Не удалось скопировать пароль в буфер обмена."},
+    {Str::FirstRunOpen, L"Open in browser", L"Открыть в браузере"},
+    {Str::FirstRunOpening, L"Opening the browser…", L"Открываю браузер…"},
+    {Str::FirstRunServerStopped,
+     L"The server is not running. Start it from the tray menu first.",
+     L"Сервер не запущен. Сначала запустите его из меню трея."},
+    {Str::FirstRunAutostartOn, L"Autostart enabled.", L"Автозапуск включён."},
+    {Str::FirstRunAutostartOff, L"Autostart disabled.",
+     L"Автозапуск выключен."},
+    {Str::FirstRunAutostartFailed, L"Failed to change autostart.",
+     L"Не удалось изменить автозапуск."},
+    {Str::FirstRunClose, L"Close", L"Закрыть"},
+    {Str::FirstRunDialogFailed, L"Failed to open the first-run dialog.",
+     L"Не удалось открыть окно данных первого входа."},
+
     {Str::CliErrorPrefix, L"Error: ", L"Ошибка: "},
     {Str::CliUnknownArgument, L"Unknown argument", L"Неизвестный аргумент"},
     {Str::CliTryHelp, L"Run dcs-tray.exe --help for the list of modes.",
@@ -219,6 +251,8 @@ const Entry kEntries[] = {
      L"штатно остановить их нельзя."},
     {Str::CliShutdownOldHint, L"Stop them manually and try again.",
      L"Остановите их вручную и повторите."},
+    {Str::CliShutdownExitCode, L"The tray exited with code",
+     L"Трей завершился с кодом"},
     {Str::CliUacCancelled, L"Elevation (UAC) was cancelled.",
      L"Повышение прав (UAC) отменено."},
     {Str::CliElevationFailed, L"Failed to start the elevated process.",
@@ -229,6 +263,8 @@ const Entry kEntries[] = {
      L"Не указано значение --app-dir."},
     {Str::CliAppDirInvalid, L"--app-dir must be an absolute path.",
      L"--app-dir должен быть абсолютным путём."},
+    {Str::CliTrayLogMissing, L"Missing value for --tray-log.",
+     L"Не указан путь для --tray-log."},
     {Str::CliConflictingArguments, L"Conflicting arguments.",
      L"Несовместимые аргументы."},
     {Str::CliVersionSuffix, L"tray", L"трей"},
@@ -240,13 +276,16 @@ const Entry kEntries[] = {
      L"  dcs-tray.exe [--background]\n"
      L"      Start the tray and the hidden desktop agent, start the server and\n"
      L"      open the browser after it is running. --background: no browser\n"
-     L"      (used by autostart).\n"
+     L"      (used by autostart). On the first run the credentials dialog is\n"
+     L"      shown; the tray can manage the Startup shortcut.\n"
      L"\n"
-     L"  dcs-tray.exe --shutdown [--app-dir PATH]\n"
+     L"  dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]\n"
      L"      Ask the running tray to stop the server and exit gracefully, then\n"
-     L"      wait for its exit. Exit codes: 0 - stopped or not running;\n"
-     L"      2 - old console processes from the app folder were found and\n"
-     L"      cannot be stopped gracefully; 1 - timeout or error.\n"
+     L"      wait for its exit. Exit codes: 0 - not running or stopped;\n"
+     L"      4 - the tray was running and stopped gracefully (only with\n"
+     L"      --report-running, used by the installer); 2 - old console\n"
+     L"      processes from the app folder were found and cannot be stopped\n"
+     L"      gracefully; 1 - timeout or error.\n"
      L"\n"
      L"  dcs-tray.exe --allow-lan [--app-dir PATH]\n"
      L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"
@@ -273,14 +312,16 @@ const Entry kEntries[] = {
      L"  dcs-tray.exe [--background]\n"
      L"      Запустить трей и скрытого агента, поднять сервер и открыть\n"
      L"      браузер после состояния running. --background — без браузера\n"
-     L"      (автозапуск).\n"
+     L"      (автозапуск). При первом запуске показывается диалог данных\n"
+     L"      первого входа; трей управляет ярлыком автозапуска.\n"
      L"\n"
-     L"  dcs-tray.exe --shutdown [--app-dir PATH]\n"
+     L"  dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]\n"
      L"      Попросить работающий трей штатно остановить сервер и выйти,\n"
-     L"      дождаться выхода. Коды возврата: 0 — остановлено или не\n"
-     L"      запущено; 2 — найдены процессы из папки приложения (старая\n"
-     L"      консольная версия), штатно остановить нельзя; 1 — таймаут или\n"
-     L"      ошибка.\n"
+     L"      дождаться выхода. Коды возврата: 0 — не запущено или\n"
+     L"      остановлено; 4 — трей был запущен и штатно остановлен (только\n"
+     L"      с --report-running, для установщика); 2 — найдены процессы из\n"
+     L"      папки приложения (старая консольная версия), штатно\n"
+     L"      остановить нельзя; 1 — таймаут или ошибка.\n"
      L"\n"
      L"  dcs-tray.exe --allow-lan [--app-dir PATH]\n"
      L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"

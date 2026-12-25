@@ -15,14 +15,21 @@
     * stop/restart/exit через тестовый хук (DCS_TRAY_TEST_HOOK=1): меню-действия
       идут тем же кодом, что и клики; после выхода нет процессов из kit;
     * --background: сервер поднимается без open; --shutdown → 0, stop+quit;
-    * повторный запуск при остановленном сервере поднимает сервер и открывает.
+    * повторный запуск при остановленном сервере поднимает сервер и открывает;
+    * `--shutdown --report-running`: 4 (трей был запущен), 2 (старый процесс),
+      0 (не запущено); autostart-пункт меню (хук 1014) создаёт/удаляет
+      Startup-ярлык `%APPDATA%\...\Startup\Digital Character Sheets.lnk`.
 
-  Изоляция: LOCALAPPDATA и DCS_FAKE_STATE_DIR уводятся в %TEMP%\...\wintray-smoke,
-  реальные данные/настройки приложения не трогаются; firewall не меняется
-  (LAN-сценарий — в win11-lan.ps1). Убиваются только процессы, чей image path
-  лежит в тестовой папке fake-kit.
+  Изоляция: LOCALAPPDATA, APPDATA (Startup-ярлык) и DCS_FAKE_STATE_DIR
+  уводятся в %TEMP%\...\wintray-smoke, реальные данные/настройки приложения и
+  Startup пользователя не трогаются; firewall не меняется (LAN-сценарий — в
+  win11-lan.ps1). Убиваются только процессы, чей image path лежит в тестовой
+  папке fake-kit.
 
-  Запуск через win11-stand:
+  Запуск: проще через `bash scripts/wintray/tests/windows/run-win11-smoke.sh`
+  (сам push-ит kit и win11-common.ps1). Вручную через win11-stand:
+    win11-stand.sh push scripts/wintray/tests/windows/win11-common.ps1 `
+      '%TEMP%\dcs-win11-stand\win11-common.ps1'
     win11-stand.sh exec -t 180 --file scripts/wintray/tests/windows/win11-smoke.ps1 `
       -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
 #>
@@ -144,6 +151,7 @@ $script:TestMessageName = 'DigitalCharsheets.Tray.TestCommand'
 $script:MenuStop = 1004
 $script:MenuRestart = 1005
 $script:MenuExit = 1013
+$script:MenuAutostart = 1014
 
 $script:ExitCode = 1
 try {
@@ -192,6 +200,7 @@ try {
     } catch { }
 
     $script:LocalAppData = Join-Path $WorkRoot 'localappdata'
+    $script:AppData = Join-Path $WorkRoot 'appdata'
     $script:StateDir = Join-Path $WorkRoot 'state'
     $script:StateJson = Join-Path $script:StateDir 'state.json'
     $script:AgentPidFile = Join-Path $script:StateDir 'agent.pid'
@@ -200,16 +209,22 @@ try {
     $script:OpenLog = Join-Path $script:StateDir 'open.log'
     $script:TrayLog = Join-Path $script:LocalAppData 'DigitalCharsheets\tray.log'
     $script:AgentLog = Join-Path $script:LocalAppData 'DigitalCharsheets\desktop-agent.log'
-    New-Item -ItemType Directory -Force -Path $script:LocalAppData, $script:StateDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $script:LocalAppData, $script:StateDir, $script:AppData | Out-Null
 
-    # Изолируем LOCALAPPDATA (логи трея/агента) и маркеры фейкового агента от
-    # реального профиля; DCS_TRAY_TEST_HOOK включает тестовое сообщение меню.
+    # Изолируем LOCALAPPDATA (логи трея/агента), APPDATA (Startup-ярлык) и
+    # маркеры фейкового агента от реального профиля; DCS_TRAY_TEST_HOOK
+    # включает тестовое сообщение меню. Базовый сценарий: hasCredentials=true,
+    # firstRunSeen=true — авто-диалог первого входа не показывается (он в
+    # win11-firstrun.ps1).
     $env:LOCALAPPDATA = $script:LocalAppData
+    $env:APPDATA = $script:AppData
     $env:DCS_FAKE_STATE_DIR = $script:StateDir
     $env:DCS_TRAY_TEST_HOOK = '1'
     $env:DCS_FAKE_PORT = '31100'
     Remove-Item Env:\DCS_FAKE_DEGRADE -ErrorAction SilentlyContinue
     Remove-Item Env:\DCS_FAKE_START_ERROR -ErrorAction SilentlyContinue
+    Remove-Item Env:\DCS_FAKE_HAS_CREDENTIALS -ErrorAction SilentlyContinue
+    Remove-Item Env:\DCS_FAKE_FIRST_RUN_UNSEEN -ErrorAction SilentlyContinue
 
     Write-Output ('Kit: ' + $KitDir + ' (version ' + $script:Version + ')')
     Write-Output ('WorkRoot: ' + $WorkRoot)
@@ -235,6 +250,10 @@ try {
 
         $r = Invoke-TrayCli @('--shutdown', '--app-dir', $KitDir) 30 'shutdown-not-running'
         Check ($r.ExitCode -eq 0) '--shutdown при незапущенном трее: код 0' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
+        $r = Invoke-TrayCli @('--shutdown', '--report-running', '--app-dir', $KitDir) 30 'shutdown-report-none'
+        Check ($r.ExitCode -eq 0) '--shutdown --report-running при незапущенном трее: код 0' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
+        $r = Invoke-TrayCli @('--report-running') 30 'report-without-shutdown'
+        Check ($r.ExitCode -eq 64) '--report-running без --shutdown: код 64' ("код " + $r.ExitCode)
     }
 
     # --- 2. --shutdown и «старая консольная версия» ------------------------
@@ -257,6 +276,8 @@ try {
     $r = Invoke-TrayCli @('--shutdown', '--app-dir', $KitDir) 40 'shutdown-old'
     Check ($r.ExitCode -eq 2) '--shutdown при старом runtime\node.exe: код 2' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
     Check ($r.StdErr -match 'старая консольная|old console') '--shutdown: в stderr причина про старую консольную версию' ("stderr=" + $r.StdErr)
+    $r = Invoke-TrayCli @('--shutdown', '--report-running', '--app-dir', $KitDir) 40 'shutdown-old-report'
+    Check ($r.ExitCode -eq 2) '--shutdown --report-running при старом runtime\node.exe: код 2' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
     $oldStill = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
     Check ($null -ne $oldStill) '--shutdown не убивает старый процесс (только сообщает)' ''
     if ($null -ne $oldStill) { Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue }
@@ -264,6 +285,8 @@ try {
     Start-Sleep -Milliseconds 300
     $r = Invoke-TrayCli @('--shutdown', '--app-dir', $KitDir) 30 'shutdown-clean'
     Check ($r.ExitCode -eq 0) '--shutdown без процессов и окна: код 0' ("код " + $r.ExitCode)
+    $r = Invoke-TrayCli @('--shutdown', '--report-running', '--app-dir', $KitDir) 30 'shutdown-clean-report'
+    Check ($r.ExitCode -eq 0) '--shutdown --report-running без процессов и окна: код 0' ("код " + $r.ExitCode)
 
     # --- 3. Нет runtime\node.exe: --allow-lan → 3, --background не падает ---
     Section 'Нет runtime\node.exe: --allow-lan → 3; --background-трей не падает'
@@ -379,6 +402,24 @@ try {
     Check ($trayAlive -and ($null -ne (Get-Process -Id $trayPid -ErrorAction SilentlyContinue))) 'restart: трей жив' ''
     Check ((@(Get-KitNames) | Where-Object { $_ -ieq 'node.exe' }).Count -eq 2) 'после restart: агент + новый сервер (2 node)' ''
 
+    Section 'Автозапуск из меню (хук 1014): Startup-ярлык'
+    $shortcutPath = Get-ShortcutPath
+    Check (-not (Test-Path -LiteralPath $shortcutPath)) 'Startup-ярлыка до переключения нет' ("path=" + $shortcutPath)
+    $posted = Post-TrayMenu $script:MenuAutostart
+    Check $posted 'PostMessage TestCommand(autostart) доставлен' ''
+    $on = Wait-Until -Condition { Test-Path -LiteralPath $shortcutPath } -TimeoutSec 8 -IntervalMs 150 -What 'Startup-ярлык'
+    Check $on 'пункт меню создал Startup-ярлык' ("path=" + $shortcutPath)
+    $info = Get-ShortcutInfo $shortcutPath
+    Check ($null -ne $info) 'Startup-ярлык читается (WScript.Shell)' ''
+    if ($null -ne $info) {
+        Check ($info.TargetPath -ieq (Join-Path $KitDir 'dcs-tray.exe')) 'ярлык указывает на dcs-tray.exe' ("target=" + $info.TargetPath)
+        Check ($info.Arguments -match '--background') 'ярлык запускает трей с --background' ("args=" + $info.Arguments)
+    }
+    $posted = Post-TrayMenu $script:MenuAutostart
+    Check $posted 'повторный PostMessage TestCommand(autostart) доставлен' ''
+    $off = Wait-Until -Condition { -not (Test-Path -LiteralPath $shortcutPath) } -TimeoutSec 8 -IntervalMs 150 -What 'ярлык удалён'
+    Check $off 'повторный пункт меню удалил Startup-ярлык' ''
+
     Section 'Выход (пункт меню): stop → quit, без сирот'
     $posted = Post-TrayMenu $script:MenuExit
     Check $posted 'PostMessage TestCommand(exit) доставлен' ''
@@ -407,8 +448,8 @@ try {
     Check ($bgCmd -contains 'start' -and ($bgCmd -notcontains 'open')) '--background: start без open' ("commands=" + ($bgCmd -join ','))
     Check ((Read-TextFile $script:TrayLog) -notmatch 'браузер открыт') 'tray.log: нет записи об открытии браузера' ''
     $bgChild = Get-ChildPid
-    $r = Invoke-TrayCli @('--shutdown', '--app-dir', $KitDir) 60 'shutdown-running'
-    Check ($r.ExitCode -eq 0) '--shutdown работающего трея: код 0' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
+    $r = Invoke-TrayCli @('--shutdown', '--report-running', '--app-dir', $KitDir) 60 'shutdown-running'
+    Check ($r.ExitCode -eq 4) '--shutdown --report-running работающего трея: код 4 (трей был запущен)' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
     $bgExited = Wait-ProcessExit $trayBg 25
     Check $bgExited 'трей завершился после --shutdown' ''
     $bgExit = Get-ProcExitCode $trayBg
@@ -420,10 +461,38 @@ try {
     if ($bgCmd.Count -ge 2) { $bgTail = @($bgCmd[$bgCmd.Count - 2], $bgCmd[$bgCmd.Count - 1]) }
     Check ($bgTail.Count -eq 2 -and $bgTail[0] -eq 'stop' -and $bgTail[1] -eq 'quit') '--shutdown: stop, затем quit' ("commands=" + ($bgCmd -join ','))
     $r = Invoke-TrayCli @('--shutdown', '--app-dir', $KitDir) 20 'shutdown-again'
-    Check ($r.ExitCode -eq 0) 'повторный --shutdown: код 0' ("код " + $r.ExitCode)
+    Check ($r.ExitCode -eq 0) 'повторный --shutdown: код 0 (не запущено)' ("код " + $r.ExitCode)
     $bgDead = $false
     if ($bgChild -gt 0) { $bgDead = $null -eq (Get-Process -Id $bgChild -ErrorAction SilentlyContinue) }
     Check $bgDead 'дочерний «сервер» после --shutdown завершён' ("childPid=" + $bgChild)
+
+    # --- 5b. --shutdown из runtime\node.exe (предок helper'а) ---------------
+    # CI/Windows-smoke запускают helper из runtime\node.exe внутри appDir и ждут
+    # его выхода. Такой node — предок helper'а, а не «старая консольная версия»:
+    # --shutdown должен вернуть 0 (с --report-running → 4), а не 2. Отдельный
+    # старый node (не предок) по-прежнему даёт 2 — см. раздел 2.
+    Section '--shutdown из runtime\node.exe (предок helper): 0/4, не 2'
+    $nodeExe = Join-Path $KitDir 'runtime\node.exe'
+    $shutdownJs = "const {spawnSync}=require('child_process');const r=spawnSync(process.argv[1],process.argv.slice(2),{stdio:'ignore'});process.exit(r.status===null?1:r.status);"
+    foreach ($case in @(
+            @{ Flag = $false; Expected = 0; Label = '--shutdown' },
+            @{ Flag = $true; Expected = 4; Label = '--shutdown --report-running' }
+        )) {
+        Reset-RunState
+        $trayAnc = Start-Tray @('--background')
+        $ancRunning = Wait-Until -Condition { Test-State 'running' } -TimeoutSec 20 -IntervalMs 200 -What 'ancestor running'
+        Check $ancRunning ('ancestor: трей и сервер running (' + $case.Label + ')') ("state=" + (Read-TextFile $script:StateJson))
+        $helperArgs = @('--shutdown')
+        if ($case.Flag) { $helperArgs += '--report-running' }
+        $helperArgs += @('--app-dir', $KitDir)
+        $nodeArgs = @('-e', $shutdownJs, (Join-Path $KitDir 'dcs-tray.exe')) + $helperArgs
+        $nodeRun = Invoke-Exe $nodeExe $nodeArgs 90
+        Check ($nodeRun.ExitCode -eq $case.Expected) ($case.Label + ' из runtime\node.exe (предок helper): код ' + $case.Expected + ', не 2') ("код " + $nodeRun.ExitCode + ", stderr=" + $nodeRun.StdErr)
+        $ancExited = Wait-ProcessExit $trayAnc 25
+        Check $ancExited ('трей завершился после ' + $case.Label + ' (ancestor)') ''
+        $ancClean = Wait-NoKitProcesses 8
+        Check $ancClean ('после ' + $case.Label + ' (ancestor) нет процессов из kit') ''
+    }
 
     # --- 6. Остановленный сервер + повторный запуск ------------------------
     Section 'Повторный запуск при stopped: поднимает сервер и открывает'

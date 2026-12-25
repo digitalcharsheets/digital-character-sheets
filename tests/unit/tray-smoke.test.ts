@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -7,6 +9,7 @@ import {
   buildTraySmokeEnv,
   classifyTrayProcesses,
   parseTraySmokeArgs,
+  seedTraySmokeSettings,
   TraySmokeError,
 } from '../../scripts/tray-smoke.mjs';
 
@@ -140,6 +143,22 @@ describe('tray-smoke: CLI', () => {
       'tray-smoke',
     ]) {
       expect(result.stdout, token).toContain(token);
+    }
+  });
+});
+
+describe('tray-smoke: профиль', () => {
+  it('seedTraySmokeSettings пишет firstRunSeen=true, чтобы диалог первого входа не блокировал smoke', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dcs-tray-smoke-test-'));
+    try {
+      const file = seedTraySmokeSettings(path.join(root, 'LocalAppData'));
+      expect(file).toBe(
+        path.join(root, 'LocalAppData', 'DigitalCharsheets', 'desktop.json'),
+      );
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(data).toEqual({ version: 1, firstRunSeen: true });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });

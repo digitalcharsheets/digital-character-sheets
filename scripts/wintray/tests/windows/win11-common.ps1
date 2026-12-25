@@ -1,4 +1,8 @@
-# Общие функции Windows-smoke сценариев (win11-smoke.ps1, win11-firstrun.ps1).
+﻿# Общие функции Windows-smoke сценариев (win11-smoke.ps1, win11-firstrun.ps1).
+#
+# ВАЖНО: файл хранится в UTF-8 с BOM. Его push-ят на Windows отдельно
+# (не через exec --file, который сам добавляет BOM), а Windows PowerShell 5.1
+# без BOM читает кириллицу как ANSI и ломает парсинг строк.
 #
 # Подключается dot-source (. "$PSScriptRoot\win11-common.ps1"): на Windows
 # сценарии запускаются через `win11-stand exec --file`, который копирует

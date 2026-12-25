@@ -114,6 +114,18 @@ export function buildTraySmokeEnv(baseEnv, workRoot) {
   return env;
 }
 
+/** Заготовить desktop.json временного профиля: `firstRunSeen=true`. */
+export function seedTraySmokeSettings(localAppData) {
+  const desktopDir = path.join(localAppData, 'DigitalCharsheets');
+  fs.mkdirSync(desktopDir, { recursive: true });
+  const file = path.join(desktopDir, 'desktop.json');
+  fs.writeFileSync(
+    file,
+    `${JSON.stringify({ version: 1, firstRunSeen: true }, null, 2)}\n`,
+  );
+  return file;
+}
+
 /** Снимок процессов, чей exe лежит внутри appDir (PowerShell/CIM). */
 function snapshotWindowsProcesses(appDir) {
   const escaped = appDir.replace(/'/g, "''");
@@ -428,6 +440,9 @@ async function main(argv) {
   try {
     console.log(`[tray-smoke] kit: ${appDir}`);
     console.log(`[tray-smoke] временный LOCALAPPDATA: ${env.LOCALAPPDATA}`);
+    // Smoke проверяет жизненный цикл трея, а не первый вход: в свежем
+    // профиле трей этапа 4 показал бы модальный диалог первого входа.
+    seedTraySmokeSettings(env.LOCALAPPDATA);
 
     trayChild = spawn(trayExe, ['--background'], {
       cwd: appDir,

@@ -100,6 +100,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   Mode mode = Mode::None;
   bool background = false;
+  bool reportRunning = false;
+  bool trayLogGiven = false;
+  std::wstring trayLogPath;
   bool conflict = false;
   bool appDirGiven = false;
   std::wstring appDir;
@@ -116,6 +119,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::wstring& arg = args[i];
     if (arg == L"--background") {
       background = true;
+    } else if (arg == L"--report-running") {
+      reportRunning = true;
     } else if (arg == L"--shutdown") {
       setMode(Mode::Shutdown);
     } else if (arg == L"--allow-lan") {
@@ -126,6 +131,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
       setMode(Mode::AllowLanElevated);
     } else if (arg == L"--remove-lan-elevated") {
       setMode(Mode::RemoveLanElevated);
+    } else if (arg == L"--tray-log") {
+      // Внутренний аргумент elevated-шага LAN: явный путь tray.log.
+      if (i + 1 >= args.size()) {
+        return dcs::cli::RunUsageError(
+            dcs::strings::Get(dcs::strings::Str::CliTrayLogMissing, lang));
+      }
+      if (trayLogGiven) conflict = true;
+      trayLogPath = args[++i];
+      trayLogGiven = true;
     } else if (arg == L"--app-dir") {
       if (i + 1 >= args.size()) {
         return dcs::cli::RunUsageError(
@@ -149,10 +163,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   const std::wstring conflictMessage =
       dcs::strings::Get(dcs::strings::Str::CliConflictingArguments, lang);
   if (conflict) return dcs::cli::RunUsageError(conflictMessage);
+  // --report-running имеет смысл только вместе с --shutdown (в т.ч. не
+  // сочетается с GUI-режимом, --help/--version и LAN).
+  if (reportRunning && mode != Mode::Shutdown) {
+    return dcs::cli::RunUsageError(conflictMessage);
+  }
 
   if (mode == Mode::Help || mode == Mode::Version) {
     if (background || appDirGiven) return dcs::cli::RunUsageError(conflictMessage);
     return mode == Mode::Help ? dcs::cli::RunHelp() : dcs::cli::RunVersion();
+  }
+
+  if (trayLogGiven && !trayLogPath.empty()) {
+    dcs::SetTrayLogPath(trayLogPath);
   }
 
   if (mode == Mode::None) {
@@ -176,7 +199,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   switch (mode) {
     case Mode::Shutdown:
-      return dcs::cli::RunShutdownCommand(targetDir);
+      return dcs::cli::RunShutdownCommand(targetDir, reportRunning);
     case Mode::AllowLan:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir,
                                      false);

@@ -30,7 +30,16 @@ class TrayApp {
 
  private:
   enum class IconKind { Neutral = 0, Running, Stopped, Degraded, Error, Count };
-  enum class PendingKind { Start, Stop, Restart, Open, Quit, Status };
+  enum class PendingKind {
+    Start,
+    Stop,
+    Restart,
+    Open,
+    Quit,
+    Status,
+    Credentials,
+    SetFirstRunSeen,
+  };
   static const wchar_t* KindName(PendingKind kind);
   enum class ReadyAction { None, StartServer, RestartServer, OpenOrStart };
   enum class OpenSource { None, Startup, User };
@@ -57,6 +66,7 @@ class TrayApp {
   void OnMenuCommand(UINT id);
   void OnTaskbarCreated();
   void OnExternalShutdownRequest();
+  void OnFirstRunMessage();
   LRESULT OnQueryEndSession();
   LRESULT OnEndSession(bool ending);
   void DrainAgentLines();
@@ -101,6 +111,9 @@ class TrayApp {
   void UserStart();
   void UserRestart();
   void UserStop();
+  void RequestCredentials(bool userInitiated);
+  void MaybeScheduleFirstRun();
+  void ToggleAutostart();
   void OpenDataFolder();
   void OpenServerLog();
   void AllowLanFromMenu();
@@ -119,6 +132,7 @@ class TrayApp {
   bool CanStart() const;
   bool CanStop() const;
   bool CanRestart() const;
+  bool CanFirstRun() const;
   std::wstring LogFilePath() const;
   std::wstring ErrorTextFromCode(const std::string& code,
                                  const std::string& agentMessage) const;
@@ -137,6 +151,15 @@ class TrayApp {
   void ShowErrorTransition(const std::wstring& text);
   HMENU BuildMenu();
   void ShowMenu();
+
+  // Диалог «Данные первого входа» (модальный, стандартные контролы).
+  static INT_PTR CALLBACK CredentialsDialogProc(HWND hwnd, UINT message,
+                                                WPARAM wParam, LPARAM lParam);
+  INT_PTR HandleCredentialsDialog(HWND hwnd, UINT message, WPARAM wParam,
+                                  LPARAM lParam);
+  bool ShowCredentialsDialog();
+  bool CopyPasswordToClipboard(HWND dialog);
+  void WipeCredentials();
 
   // Поля.
   HINSTANCE instance_ = nullptr;
@@ -176,6 +199,13 @@ class TrayApp {
   bool errorAlreadyShown_ = false;
   bool launchUserInitiated_ = false;
   bool startupNotFinished_ = false;
+
+  // Первый вход (этап 4): пароль живёт только в памяти UI до закрытия диалога.
+  bool firstRunAutoAttempted_ = false;
+  bool dialogOpen_ = false;
+  HWND dialogHwnd_ = nullptr;
+  std::wstring credentialsUsername_;
+  std::wstring credentialsPassword_;
 
   // Запуск/готовность агента.
   ULONGLONG launchDeadline_ = 0;

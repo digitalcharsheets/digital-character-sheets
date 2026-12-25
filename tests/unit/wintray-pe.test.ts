@@ -164,6 +164,7 @@ describe('wintray: сборка PE через MinGW', () => {
       );
       return;
     }
+    const script = readFileSync(BUILD_SCRIPT, 'utf8');
     const run = spawnSync(process.execPath, [BUILD_SCRIPT], {
       encoding: 'utf8',
       timeout: 180_000,
@@ -183,6 +184,14 @@ describe('wintray: сборка PE через MinGW', () => {
     expect(report.info.subsystemVersion).toBe('6.1');
     expect(report.info.imports).toContain('KERNEL32.dll');
     expect(report.info.imports).toContain('USER32.dll');
+    // Этап 4: IShellLinkW/IPersistFile для Startup-ярлыка.
+    expect(
+      report.info.imports?.some((name: string) => /^ole32\.dll$/i.test(name)),
+      'PE должен импортировать ole32.dll (автозапуск)',
+    ).toBe(true);
+    expect(script).toContain('autostart.cpp');
+    expect(script).toContain('-lole32');
+    expect(script).toContain('-luuid');
     expect(
       report.info.imports?.some((name: string) =>
         /^(libstdc\+\+|libgcc|libwinpthread)/i.test(name),

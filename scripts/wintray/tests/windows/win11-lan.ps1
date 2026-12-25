@@ -102,6 +102,14 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $KitDir 'runtime\node.exe'))) {
             throw "В kit нет runtime\node.exe ($KitDir): соберите/распакуйте фейковый kit"
         }
+        # Изоляция профиля: helper/трей пишут tray.log в LOCALAPPDATA (а
+        # автозапуск — в APPDATA); реальный профиль пользователя не трогаем.
+        $script:LocalAppData = Join-Path $WorkRoot 'localappdata'
+        $script:AppData = Join-Path $WorkRoot 'appdata'
+        New-Item -ItemType Directory -Force -Path $script:LocalAppData, $script:AppData | Out-Null
+        $env:LOCALAPPDATA = $script:LocalAppData
+        $env:APPDATA = $script:AppData
+
         # Убираем возможные остатки прошлого прогона (только процессы из kit).
         Stop-KitProcesses
         Start-Sleep -Milliseconds 250

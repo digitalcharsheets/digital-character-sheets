@@ -169,16 +169,27 @@ std::wstring LocalAppDataDir() {
   return JoinPath(base, L"DigitalCharsheets");
 }
 
-std::wstring TrayLogPath() { return JoinPath(LocalAppDataDir(), L"tray.log"); }
+std::wstring& TrayLogOverride() {
+  static std::wstring path;
+  return path;
+}
+
+std::wstring TrayLogPath() {
+  if (!TrayLogOverride().empty()) return TrayLogOverride();
+  return JoinPath(LocalAppDataDir(), L"tray.log");
+}
+
+void SetTrayLogPath(const std::wstring& path) { TrayLogOverride() = path; }
 
 std::wstring AgentLogPath() {
   return JoinPath(LocalAppDataDir(), L"desktop-agent.log");
 }
 
 void LogTray(const std::wstring& message) {
-  const std::wstring dir = LocalAppDataDir();
-  if (!EnsureDir(dir)) return;
   const std::wstring path = TrayLogPath();
+  // Каталог берём от фактического пути журнала: при --tray-log из
+  // изолированного окружения не создаём реальный %LOCALAPPDATA%\DigitalCharsheets.
+  if (!EnsureDir(DirName(path))) return;
   RotateIfLarge(path, 1024ull * 1024ull);
   const std::string line =
       "[" + Narrow(TimestampNow()) + "] " + Narrow(message) + "\r\n";
@@ -206,6 +217,14 @@ std::wstring WinErrorText(DWORD code) {
     text = L"Windows error " + std::to_wstring(code);
   }
   return text;
+}
+
+std::wstring HResultText(HRESULT hr) {
+  const std::wstring text = WinErrorText(static_cast<DWORD>(hr));
+  if (text.rfind(L"Windows error ", 0) != 0) return text;
+  wchar_t hex[24] = {0};
+  _snwprintf(hex, 23, L"0x%08lX", static_cast<unsigned long>(hr));
+  return std::wstring(L"HRESULT ") + hex;
 }
 
 std::wstring TimestampNow() {

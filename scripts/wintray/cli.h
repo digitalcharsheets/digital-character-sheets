@@ -24,12 +24,14 @@ constexpr int kLanNodeMissing = 3;
 constexpr int kLanNotElevated = 4;
 
 // Коды возврата --shutdown:
-//   0 — трей остановлен или не запущен;
-//   1 — таймаут/ошибка;
-//   2 — найдены процессы из папки приложения (старая консольная версия).
+//   0 — трей не был запущен (или остановлен; без --report-running);
+//   1 — таймаут/ошибка (в т.ч. трей завершился с ненулевым кодом);
+//   2 — найдены процессы из папки приложения (старая консольная версия);
+//   4 — трей был запущен и штатно остановлен (только с --report-running).
 constexpr int kShutdownOk = 0;
 constexpr int kShutdownError = 1;
 constexpr int kShutdownOldProcesses = 2;
+constexpr int kShutdownWasRunning = 4;
 
 // Изменить правило брандмауэра «Digital Character Sheets (LAN)» для
 // <appDir>\runtime\node.exe (profile=private). Без прав администратора
@@ -41,7 +43,8 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal);
 // Обёртки для wWinMain: печатают диагностику в stderr и возвращают код.
 int RunLanCommand(LanMode mode, const std::wstring& appDir,
                   bool elevatedInternal);
-int RunShutdownCommand(const std::wstring& appDir);
+int RunShutdownCommand(const std::wstring& appDir,
+                       bool reportRunning = false);
 int RunHelp();
 int RunVersion();
 // Сообщение об ошибке аргументов в stderr (локализованный префикс/подсказка);

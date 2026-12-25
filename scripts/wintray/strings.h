@@ -29,6 +29,7 @@ enum class Str {
   MenuOpenLog,
   MenuFirstRun,
   MenuExit,
+  MenuAutostart,
 
   // Состояния и подписи.
   StatusStopped,
@@ -117,6 +118,23 @@ enum class Str {
   OpenDataFolderFailed,
   OpenLogFailed,
 
+  // Первый вход и автозапуск (этап 4).
+  FirstRunTitle,
+  FirstRunIntro,
+  FirstRunLoginLabel,
+  FirstRunPasswordLabel,
+  FirstRunCopy,
+  FirstRunCopyDone,
+  FirstRunCopyFailed,
+  FirstRunOpen,
+  FirstRunOpening,
+  FirstRunServerStopped,
+  FirstRunAutostartOn,
+  FirstRunAutostartOff,
+  FirstRunAutostartFailed,
+  FirstRunClose,
+  FirstRunDialogFailed,
+
   // CLI.
   CliHelp,
   CliErrorPrefix,
@@ -125,11 +143,13 @@ enum class Str {
   CliShutdownTimeout,
   CliShutdownOldProcesses,
   CliShutdownOldHint,
+  CliShutdownExitCode,
   CliUacCancelled,
   CliElevationFailed,
   CliShutdownAccessDenied,
   CliAppDirMissing,
   CliAppDirInvalid,
+  CliTrayLogMissing,
   CliConflictingArguments,
   CliVersionSuffix,
 

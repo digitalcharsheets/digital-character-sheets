@@ -3,9 +3,11 @@
 #include <commctrl.h>
 #include <shellapi.h>
 
+#include <cstring>
 #include <cwchar>
 #include <utility>
 
+#include "autostart.h"
 #include "cli.h"
 #include "resource.h"
 #include "tray-constants.h"
@@ -83,6 +85,10 @@ const wchar_t* TrayApp::KindName(PendingKind kind) {
       return L"quit";
     case PendingKind::Status:
       return L"status";
+    case PendingKind::Credentials:
+      return L"credentials";
+    case PendingKind::SetFirstRunSeen:
+      return L"setFirstRunSeen";
   }
   return L"?";
 }
@@ -273,6 +279,9 @@ LRESULT TrayApp::HandleMessage(HWND hwnd, UINT message, WPARAM wParam,
     case tray::kMsgAgentEof:
       OnAgentEof();
       return 0;
+    case tray::kMsgFirstRun:
+      OnFirstRunMessage();
+      return 0;
     case WM_TIMER:
       if (wParam == tray::kTimerTick) OnTick();
       return 0;
@@ -301,6 +310,261 @@ LRESULT TrayApp::HandleMessage(HWND hwnd, UINT message, WPARAM wParam,
 void TrayApp::OnExternalShutdownRequest() {
   LogTray(L"получен запрос --shutdown");
   BeginExit(false);
+}
+
+void TrayApp::OnFirstRunMessage() {
+  if (exiting_ || dialogOpen_ || !agentReady_) return;
+  if (state_ != proto::AgentState::Running &&
+      state_ != proto::AgentState::Degraded) {
+    return;
+  }
+  if (!stateInfo_.hasHasCredentials || !stateInfo_.hasCredentials ||
+      stateInfo_.firstRunSeen) {
+    return;
+  }
+  RequestCredentials(false);
+}
+
+void TrayApp::RequestCredentials(bool userInitiated) {
+  if (exiting_ || dialogOpen_ || !agentReady_) return;
+  if (!stateInfo_.hasHasCredentials || !stateInfo_.hasCredentials) return;
+  if (HasPending(PendingKind::Credentials) ||
+      HasPending(PendingKind::SetFirstRunSeen)) {
+    return;
+  }
+  LogTray(userInitiated ? L"запрос данных первого входа (меню)"
+                        : L"запрос данных первого входа (авто)");
+  SendCommand("credentials", PendingKind::Credentials, 10000, !userInitiated,
+              userInitiated);
+}
+
+void TrayApp::MaybeScheduleFirstRun() {
+  if (exiting_ || firstRunAutoAttempted_ || dialogOpen_ || !agentReady_) return;
+  if (!hwnd_) return;
+  if (state_ != proto::AgentState::Running &&
+      state_ != proto::AgentState::Degraded) {
+    return;
+  }
+  if (!stateInfo_.hasHasCredentials || !stateInfo_.hasCredentials ||
+      stateInfo_.firstRunSeen) {
+    return;
+  }
+  if (HasPending(PendingKind::Credentials) ||
+      HasPending(PendingKind::SetFirstRunSeen)) {
+    return;
+  }
+  // Ставим флаг сразу: повторные события running/degraded не должны слать
+  // несколько запросов credentials. Сам диалог открывается из отдельного
+  // сообщения, чтобы не вкладывать модальный цикл в обработку state.
+  firstRunAutoAttempted_ = true;
+  PostMessageW(hwnd_, tray::kMsgFirstRun, 0, 0);
+}
+
+void TrayApp::ToggleAutostart() {
+  if (exiting_ || dialogOpen_) return;
+  const bool current = IsAutostartEnabled();
+  std::wstring error;
+  if (!SetAutostartEnabled(!current, &error)) {
+    LogTray(L"автозапуск: ошибка: " + error);
+    ShowErrorBox(
+        std::wstring(strings::Get(strings::Str::FirstRunAutostartFailed, lang_)) +
+        L"\n" + error);
+    return;
+  }
+  LogTray(current ? L"автозапуск выключен" : L"автозапуск включён");
+}
+
+bool TrayApp::ShowCredentialsDialog() {
+  if (hwnd_ == nullptr || dialogOpen_) return false;
+  dialogOpen_ = true;
+  const INT_PTR result =
+      DialogBoxParamW(instance_, MAKEINTRESOURCEW(IDD_FIRST_RUN), hwnd_,
+                      &TrayApp::CredentialsDialogProc,
+                      reinterpret_cast<LPARAM>(this));
+  dialogHwnd_ = nullptr;
+  dialogOpen_ = false;
+  if (result == -1) {
+    LogTray(L"DialogBoxParamW(первый вход) не удался: " +
+            WinErrorText(GetLastError()));
+    return false;
+  }
+  return true;
+}
+
+INT_PTR CALLBACK TrayApp::CredentialsDialogProc(HWND hwnd, UINT message,
+                                                WPARAM wParam, LPARAM lParam) {
+  TrayApp* app = nullptr;
+  if (message == WM_INITDIALOG) {
+    app = reinterpret_cast<TrayApp*>(lParam);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
+    if (app != nullptr) app->dialogHwnd_ = hwnd;
+  } else {
+    app = reinterpret_cast<TrayApp*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+  }
+  if (app == nullptr) return FALSE;
+  return app->HandleCredentialsDialog(hwnd, message, wParam, lParam);
+}
+
+INT_PTR TrayApp::HandleCredentialsDialog(HWND hwnd, UINT message, WPARAM wParam,
+                                         LPARAM lParam) {
+  (void)lParam;
+  switch (message) {
+    case WM_INITDIALOG: {
+      SetWindowTextW(hwnd, strings::Get(strings::Str::FirstRunTitle, lang_));
+      // Центрируем на основном экране: владелец скрыт и стоит в (0,0).
+      RECT rect{};
+      if (GetWindowRect(hwnd, &rect)) {
+        const int width = rect.right - rect.left;
+        const int height = rect.bottom - rect.top;
+        const int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        const int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+        SetWindowPos(hwnd, nullptr, (screenWidth - width) / 2,
+                     (screenHeight - height) / 2, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+      }
+      SetDlgItemTextW(hwnd, IDC_FR_INTRO,
+                      strings::Get(strings::Str::FirstRunIntro, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_LOGIN_LABEL,
+                      strings::Get(strings::Str::FirstRunLoginLabel, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_PASSWORD_LABEL,
+                      strings::Get(strings::Str::FirstRunPasswordLabel, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_LOGIN, credentialsUsername_.c_str());
+      SetDlgItemTextW(hwnd, IDC_FR_PASSWORD, credentialsPassword_.c_str());
+      SetDlgItemTextW(hwnd, IDC_FR_COPY,
+                      strings::Get(strings::Str::FirstRunCopy, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_OPEN,
+                      strings::Get(strings::Str::FirstRunOpen, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_AUTOSTART,
+                      strings::Get(strings::Str::MenuAutostart, lang_));
+      SetDlgItemTextW(hwnd, IDC_FR_CLOSE,
+                      strings::Get(strings::Str::FirstRunClose, lang_));
+      CheckDlgButton(hwnd, IDC_FR_AUTOSTART,
+                     IsAutostartEnabled() ? BST_CHECKED : BST_UNCHECKED);
+      SetDlgItemTextW(hwnd, IDC_FR_STATUS, L"");
+      SetFocus(GetDlgItem(hwnd, IDC_FR_COPY));
+      return FALSE;
+    }
+    case WM_COMMAND: {
+      const UINT id = LOWORD(wParam);
+      switch (id) {
+        case IDC_FR_COPY: {
+          const bool ok = CopyPasswordToClipboard(hwnd);
+          SetDlgItemTextW(
+              hwnd, IDC_FR_STATUS,
+              strings::Get(ok ? strings::Str::FirstRunCopyDone
+                              : strings::Str::FirstRunCopyFailed,
+                           lang_));
+          return TRUE;
+        }
+        case IDC_FR_OPEN: {
+          if (exiting_ || !agentReady_ ||
+              (state_ != proto::AgentState::Running &&
+               state_ != proto::AgentState::Degraded)) {
+            SetDlgItemTextW(
+                hwnd, IDC_FR_STATUS,
+                strings::Get(strings::Str::FirstRunServerStopped, lang_));
+          } else {
+            SendOpenTarget("app", false, true);
+            SetDlgItemTextW(hwnd, IDC_FR_STATUS,
+                            strings::Get(strings::Str::FirstRunOpening, lang_));
+          }
+          return TRUE;
+        }
+        case IDC_FR_AUTOSTART: {
+          const bool desired =
+              IsDlgButtonChecked(hwnd, IDC_FR_AUTOSTART) == BST_CHECKED;
+          std::wstring error;
+          if (!SetAutostartEnabled(desired, &error)) {
+            LogTray(L"автозапуск из диалога: ошибка: " + error);
+            const std::wstring text =
+                std::wstring(strings::Get(strings::Str::FirstRunAutostartFailed,
+                                          lang_)) +
+                L"\n" + error;
+            MessageBoxW(hwnd, text.c_str(),
+                        strings::Get(strings::Str::AppName, lang_),
+                        MB_OK | MB_ICONERROR);
+            CheckDlgButton(hwnd, IDC_FR_AUTOSTART,
+                           desired ? BST_UNCHECKED : BST_CHECKED);
+            SetDlgItemTextW(
+                hwnd, IDC_FR_STATUS,
+                strings::Get(strings::Str::FirstRunAutostartFailed, lang_));
+          } else {
+            LogTray(desired ? L"автозапуск включён (диалог)"
+                            : L"автозапуск выключен (диалог)");
+            SetDlgItemTextW(
+                hwnd, IDC_FR_STATUS,
+                strings::Get(desired ? strings::Str::FirstRunAutostartOn
+                                     : strings::Str::FirstRunAutostartOff,
+                             lang_));
+          }
+          return TRUE;
+        }
+        case IDC_FR_CLOSE:
+        case IDCANCEL:
+          EndDialog(hwnd, IDOK);
+          return TRUE;
+        default:
+          break;
+      }
+      break;
+    }
+    case WM_CLOSE:
+      EndDialog(hwnd, IDCANCEL);
+      return TRUE;
+    case WM_DESTROY:
+      if (dialogHwnd_ == hwnd) dialogHwnd_ = nullptr;
+      return TRUE;
+    default:
+      break;
+  }
+  return FALSE;
+}
+
+bool TrayApp::CopyPasswordToClipboard(HWND dialog) {
+  if (credentialsPassword_.empty()) return false;
+  // Буфер обмена может быть кратковременно занят другим процессом —
+  // пробуем несколько раз, прежде чем сообщить об ошибке.
+  bool opened = false;
+  for (int attempt = 0; attempt < 5 && !opened; ++attempt) {
+    opened = OpenClipboard(dialog) != FALSE;
+    if (!opened) Sleep(30);
+  }
+  if (!opened) return false;
+  bool ok = false;
+  if (EmptyClipboard()) {
+    const size_t bytes =
+        (credentialsPassword_.size() + 1) * sizeof(wchar_t);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (memory != nullptr) {
+      void* target = GlobalLock(memory);
+      if (target != nullptr) {
+        std::memcpy(target, credentialsPassword_.c_str(), bytes);
+        GlobalUnlock(memory);
+        if (SetClipboardData(CF_UNICODETEXT, memory) != nullptr) {
+          ok = true;
+        } else {
+          GlobalFree(memory);
+        }
+      } else {
+        GlobalFree(memory);
+      }
+    }
+  }
+  CloseClipboard();
+  return ok;
+}
+
+void TrayApp::WipeCredentials() {
+  auto wipe = [](std::wstring& value) {
+    if (!value.empty()) {
+      volatile wchar_t* data = &value[0];
+      for (size_t i = 0; i < value.size(); ++i) data[i] = L'\0';
+    }
+    value.clear();
+    value.shrink_to_fit();
+  };
+  wipe(credentialsPassword_);
+  wipe(credentialsUsername_);
 }
 
 LRESULT TrayApp::OnQueryEndSession() {
@@ -432,6 +696,16 @@ bool TrayApp::CanRestart() const {
           state_ == proto::AgentState::Error);
 }
 
+bool TrayApp::CanFirstRun() const {
+  if (exiting_ || dialogOpen_ || !agentReady_) return false;
+  if (!stateInfo_.hasHasCredentials || !stateInfo_.hasCredentials) return false;
+  if (HasPending(PendingKind::Credentials) ||
+      HasPending(PendingKind::SetFirstRunSeen)) {
+    return false;
+  }
+  return true;
+}
+
 HMENU TrayApp::BuildMenu() {
   HMENU menu = CreatePopupMenu();
   if (menu == nullptr) return nullptr;
@@ -461,6 +735,12 @@ HMENU TrayApp::BuildMenu() {
   separator();
 
   add(tray::kMenuAllowLan, strings::Str::MenuAllowLan, !exiting_);
+  // Автозапуск: checkable-пункт; состояние — наличие Startup-ярлыка.
+  AppendMenuW(menu,
+              MF_STRING | (exiting_ ? MF_GRAYED : 0) |
+                  (IsAutostartEnabled() ? MF_CHECKED : 0),
+              tray::kMenuAutostart,
+              strings::Get(strings::Str::MenuAutostart, lang_));
   add(tray::kMenuSettings, strings::Str::MenuSettings, false);
   separator();
 
@@ -476,7 +756,7 @@ HMENU TrayApp::BuildMenu() {
 
   if (stateInfo_.hasHasCredentials && stateInfo_.hasCredentials) {
     separator();
-    add(tray::kMenuFirstRun, strings::Str::MenuFirstRun, false);
+    add(tray::kMenuFirstRun, strings::Str::MenuFirstRun, CanFirstRun());
   }
   separator();
   add(tray::kMenuExit, strings::Str::MenuExit, !exiting_);
@@ -494,7 +774,7 @@ HMENU TrayApp::BuildMenu() {
 }
 
 void TrayApp::ShowMenu() {
-  if (exiting_ || hwnd_ == nullptr) return;
+  if (exiting_ || dialogOpen_ || hwnd_ == nullptr) return;
   HMENU menu = BuildMenu();
   if (menu == nullptr) return;
   SetForegroundWindow(hwnd_);
@@ -508,7 +788,7 @@ void TrayApp::ShowMenu() {
 }
 
 void TrayApp::OnMenuCommand(UINT id) {
-  if (exiting_) return;
+  if (exiting_ || dialogOpen_) return;
   switch (id) {
     case tray::kMenuOpenApp:
       RequestOpen();
@@ -533,6 +813,12 @@ void TrayApp::OnMenuCommand(UINT id) {
       break;
     case tray::kMenuOpenLog:
       OpenServerLog();
+      break;
+    case tray::kMenuFirstRun:
+      RequestCredentials(true);
+      break;
+    case tray::kMenuAutostart:
+      ToggleAutostart();
       break;
     case tray::kMenuExit:
       BeginExit(true);
@@ -768,6 +1054,7 @@ void TrayApp::HandleAgentExited() {
   startupNotFinished_ = false;
   launchUserInitiated_ = false;
 
+  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
   if (finalized_) return;
   if (exiting_) {
     FinalizeExit();
@@ -1024,6 +1311,7 @@ void TrayApp::ApplyIncomingState(const proto::StateInfo& incoming) {
       !HasAutoStartPending()) {
     startupNotFinished_ = false;
   }
+  if (!exiting_) MaybeScheduleFirstRun();
   UpdateUi();
 }
 
@@ -1483,6 +1771,17 @@ void TrayApp::OnCommandTimeout(const Pending& pending) {
       ShowCommandError(pending, text);
       break;
     }
+    case PendingKind::Credentials: {
+      if (exiting_) return;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      ShowCommandError(pending, text);
+      break;
+    }
+    case PendingKind::SetFirstRunSeen:
+      LogTray(L"setFirstRunSeen не ответил за отведённое время");
+      break;
     case PendingKind::Quit:
       // Ждём выхода агента до exitWaitDeadline; таймер закроет job.
       break;
@@ -1560,6 +1859,42 @@ void TrayApp::OnResponse(const proto::Message& message) {
         ApplyIncomingState(message.state);
       } else if (!agentReady_) {
         HandleLaunchTimeout();
+      }
+      break;
+    }
+    case PendingKind::Credentials: {
+      if (message.ok) {
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        // Пароль не логируется и живёт только в памяти до закрытия диалога.
+        credentialsUsername_ = Widen(message.StringField("username"));
+        credentialsPassword_ = Widen(message.StringField("password"));
+        LogTray(L"данные первого входа получены (пароль не логируется)");
+        const bool shown = ShowCredentialsDialog();
+        WipeCredentials();
+        if (!shown) {
+          if (!exiting_) {
+            ShowErrorBox(strings::Get(strings::Str::FirstRunDialogFailed, lang_));
+          }
+        } else if (!exiting_ && agentAlive_ && agentReady_) {
+          SendCommand("setFirstRunSeen", PendingKind::SetFirstRunSeen, 10000,
+                      false, false);
+        }
+      } else if (!exiting_) {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        ShowCommandError(pending, text);
+      }
+      break;
+    }
+    case PendingKind::SetFirstRunSeen: {
+      if (message.ok) {
+        stateInfo_.firstRunSeen = true;
+        stateInfo_.hasFirstRunSeen = true;
+        LogTray(L"отметка первого входа сохранена");
+      } else {
+        LogTray(L"setFirstRunSeen вернул ошибку " +
+                Widen(message.error.code));
       }
       break;
     }
@@ -1872,6 +2207,7 @@ void TrayApp::BeginExit(bool userInitiated) {
   if (exiting_) return;
   exiting_ = true;
   exitUserInitiated_ = userInitiated;
+  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
   LogTray(userInitiated ? L"запрошен выход из меню трея"
                         : L"запрошен штатный выход (--shutdown/Windows)");
   wantOpen_ = false;
@@ -1934,6 +2270,7 @@ void TrayApp::OnStopResolved() {
 void TrayApp::FinalizeExit() {
   if (finalized_) return;
   finalized_ = true;
+  if (dialogHwnd_ != nullptr) EndDialog(dialogHwnd_, IDCANCEL);
   if (hwnd_ != nullptr) KillTimer(hwnd_, tray::kTimerTick);
   RemoveTrayIcon();
   agent_.Cleanup();

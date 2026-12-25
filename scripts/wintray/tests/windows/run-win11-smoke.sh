@@ -3,7 +3,10 @@
 # DigitalCharsheets-workspace/tools/win11-stand/). Запускает:
 #   1) win11-smoke.ps1 — CLI/запуск/второй экземпляр/stop/restart/exit/
 #      --background/--shutdown/старый консольный процесс/отсутствие node.exe;
-#   2) LAN-фазы (UAC отмена → 2; allow → 0 и правило есть; remove → 0 и правила
+#   2) win11-firstrun.ps1 — первый вход (авто-диалог в --background, копирование
+#      пароля, чекбокс автозапуска/Startup-ярлык, open, setFirstRunSeen, меню,
+#      --shutdown --report-running → 4);
+#   3) LAN-фазы (UAC отмена → 2; allow → 0 и правило есть; remove → 0 и правила
 #      нет): UAC кликается с хоста по координатам харнесса.
 #
 # Требует поднятую RDP-сессию (win11-stand.sh up) либо --with-session.
@@ -11,8 +14,8 @@
 # scripts/wintray/build/win11-smoke/evidence/ (gitignored).
 #
 #   bash scripts/wintray/tests/windows/run-win11-smoke.sh [--with-session]
-#       [--skip-lan] [--skip-smoke] [--skip-prepare] [--rebuild]
-#       [--no-cleanup] [--uac-delay SEC]
+#       [--skip-firstrun] [--skip-lan] [--skip-smoke] [--skip-prepare]
+#       [--rebuild] [--no-cleanup] [--uac-delay SEC]
 set -u
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -27,6 +30,7 @@ WIN_ZIP='%TEMP%\dcs-win11-stand\fake-kit.zip'
 WITH_SESSION=0
 SKIP_LAN=0
 SKIP_SMOKE=0
+SKIP_FIRSTRUN=0
 SKIP_PREPARE=0
 REBUILD=0
 NO_CLEANUP=0
@@ -37,6 +41,7 @@ while [ $# -gt 0 ]; do
         --with-session) WITH_SESSION=1; shift ;;
         --skip-lan) SKIP_LAN=1; shift ;;
         --skip-smoke) SKIP_SMOKE=1; shift ;;
+        --skip-firstrun) SKIP_FIRSTRUN=1; shift ;;
         --skip-prepare) SKIP_PREPARE=1; shift ;;
         --rebuild) REBUILD=1; shift ;;
         --no-cleanup) NO_CLEANUP=1; shift ;;
@@ -109,16 +114,18 @@ if ! "${HARNESS_CMD[@]}" push "$ZIP" "$WIN_ZIP"; then
     exit 1
 fi
 
-# Общие функции сценариев (win11-smoke.ps1/win11-lan.ps1/win11-firstrun.ps1):
-# `exec --file` копирует только один payload.ps1, поэтому win11-common.ps1
-# кладём на Windows отдельно.
-echo "== Push win11-common.ps1 на Windows =="
-if ! "${HARNESS_CMD[@]}" push "$HERE/win11-common.ps1" '%TEMP%\dcs-win11-stand\win11-common.ps1'; then
-    echo "RESULT: FAILED (push win11-common.ps1)" >&2
-    exit 1
-fi
-
 FAILURES=0
+
+# Общие функции сценариев (Pass/Check/Wait-Until/.../P-вызовы) — на Windows
+# сценарии запускаются одним payload.ps1, поэтому win11-common.ps1 кладём в
+# %TEMP%\dcs-win11-stand отдельно.
+echo "== Push win11-common.ps1 на Windows =="
+if "${HARNESS_CMD[@]}" push "$HERE/win11-common.ps1" '%TEMP%\dcs-win11-stand\win11-common.ps1'; then
+    echo "COMMON: pushed"
+else
+    echo "COMMON: FAILED"
+    FAILURES=$((FAILURES + 1))
+fi
 
 # --- основной сценарий -------------------------------------------------------
 if [ "$SKIP_SMOKE" = 0 ]; then
@@ -131,6 +138,21 @@ if [ "$SKIP_SMOKE" = 0 ]; then
         echo "SMOKE: PASSED"
     else
         echo "SMOKE: FAILED (exit $RC)"
+        FAILURES=$((FAILURES + 1))
+    fi
+fi
+
+# --- первый вход и автозапуск ------------------------------------------------
+if [ "$SKIP_FIRSTRUN" = 0 ]; then
+    echo ""
+    echo "== win11-firstrun.ps1 =="
+    FIRST_OUT=$("${HARNESS_CMD[@]}" exec -t 240 --file "$HERE/win11-firstrun.ps1" -KitZip "$WIN_ZIP" 2>&1)
+    RC=$?
+    printf '%s\n' "$FIRST_OUT"
+    if [ "$RC" -eq 0 ] && printf '%s' "$FIRST_OUT" | grep -q 'FIRST-RUN RESULT: PASSED'; then
+        echo "FIRSTRUN: PASSED"
+    else
+        echo "FIRSTRUN: FAILED (exit $RC)"
         FAILURES=$((FAILURES + 1))
     fi
 fi

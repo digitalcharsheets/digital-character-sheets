@@ -237,6 +237,11 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal) {
   if (!appDir.empty()) {
     parameters += L" --app-dir " + QuoteArg(appDir);
   }
+  // UAC-процесс не наследует переопределённый LOCALAPPDATA (Windows-smoke
+  // изолирует профиль через env); передаём явный путь журнала, чтобы
+  // elevated-ветка писала туда же, куда и outer. В проде это обычный
+  // %LOCALAPPDATA%\DigitalCharsheets\tray.log.
+  parameters += L" --tray-log " + QuoteArg(TrayLogPath());
   SHELLEXECUTEINFOW info{};
   info.cbSize = sizeof(info);
   info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
@@ -307,9 +312,10 @@ int RunLanCommand(LanMode mode, const std::wstring& appDir,
   return code == kLanNotElevated ? kLanError : code;
 }
 
-int RunShutdownCommand(const std::wstring& appDir) {
+int RunShutdownCommand(const std::wstring& appDir, bool reportRunning) {
   const strings::Lang lang = UiLang();
-  LogTray(L"--shutdown: appDir=" + appDir);
+  LogTray(L"--shutdown: appDir=" + appDir +
+          (reportRunning ? L" (--report-running)" : L""));
   const UINT shutdownMessage =
       RegisterWindowMessageW(tray::kShutdownMessageName);
 
@@ -337,6 +343,10 @@ int RunShutdownCommand(const std::wstring& appDir) {
               L", жду выхода");
       const DWORD wait = WaitForSingleObject(
           process, static_cast<DWORD>(kShutdownWaitMs));
+      DWORD trayExitCode = 0;
+      if (wait == WAIT_OBJECT_0) {
+        GetExitCodeProcess(process, &trayExitCode);
+      }
       CloseHandle(process);
       if (wait != WAIT_OBJECT_0) {
         LogTray(L"--shutdown: таймаут ожидания выхода трея");
@@ -349,8 +359,16 @@ int RunShutdownCommand(const std::wstring& appDir) {
         ReportOldProcesses(remaining, lang);
         return kShutdownOldProcesses;
       }
+      if (trayExitCode != 0) {
+        LogTray(L"--shutdown: трей завершился с кодом " +
+                std::to_wstring(trayExitCode));
+        Err(ErrorLine(std::wstring(strings::Get(
+                          strings::Str::CliShutdownExitCode, lang)) +
+                      L" " + std::to_wstring(trayExitCode) + L"."));
+        return kShutdownError;
+      }
       LogTray(L"--shutdown: трей остановлен, процессов из appDir нет");
-      return kShutdownOk;
+      return reportRunning ? kShutdownWasRunning : kShutdownOk;
     }
     // Процесс завершился между поиском окна и OpenProcess — идём по ветке
     // «окна нет» и проверяем остатки дерева.

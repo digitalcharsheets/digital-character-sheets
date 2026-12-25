@@ -27,6 +27,9 @@ inline constexpr wchar_t kTaskbarCreatedMessageName[] = L"TaskbarCreated";
 constexpr UINT kMsgTray = WM_APP + 1;
 constexpr UINT kMsgAgentLines = WM_APP + 2;
 constexpr UINT kMsgAgentEof = WM_APP + 3;
+// Пост-запрос показа первого входа: не открываем модальный диалог внутри
+// обработки события state (избегаем реентерабельности ApplyIncomingState).
+constexpr UINT kMsgFirstRun = WM_APP + 4;
 constexpr UINT kTimerTick = 1;
 constexpr UINT kTrayIconId = 1;
 
@@ -45,6 +48,7 @@ enum MenuId : UINT {
   kMenuOpenLog = 1011,
   kMenuFirstRun = 1012,
   kMenuExit = 1013,
+  kMenuAutostart = 1014,
 };
 
 }  // namespace tray

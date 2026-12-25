@@ -1,7 +1,7 @@
 // Ресурсы dcs-tray.exe: иконки, манифест (per-monitor DPI, asInvoker) и
 // VERSIONINFO. DCS_* приходят из build/tray-version.h, который генерирует
 // build-wintray.mjs из package.json; значения здесь не хардкодятся.
-#include <winver.h>
+#include <windows.h>
 
 #include "resource.h"
 #include "tray-version.h"
@@ -15,6 +15,26 @@ IDI_TRAY_ERROR ICON "assets/tray-error.ico"
 
 // CREATEPROCESS_MANIFEST_RESOURCE_ID (1), RT_MANIFEST (24).
 1 24 "tray.manifest"
+
+// Диалог «Данные первого входа»: тексты/подписи подставляются в
+// WM_INITDIALOG из strings.cpp (EN/RU), поэтому в шаблоне пустые строки.
+// Контролы — стандартные (системная тема, DPI-масштаб через DIALOGEX).
+IDD_FIRST_RUN DIALOGEX 0, 0, 300, 150
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Digital Character Sheets"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "", IDC_FR_INTRO, 10, 10, 280, 28
+    RTEXT "", IDC_FR_LOGIN_LABEL, 10, 44, 60, 10
+    EDITTEXT IDC_FR_LOGIN, 75, 42, 215, 13, ES_AUTOHSCROLL | ES_READONLY
+    RTEXT "", IDC_FR_PASSWORD_LABEL, 10, 62, 60, 10
+    EDITTEXT IDC_FR_PASSWORD, 75, 60, 215, 13, ES_AUTOHSCROLL | ES_READONLY
+    PUSHBUTTON "", IDC_FR_COPY, 75, 80, 95, 15
+    PUSHBUTTON "", IDC_FR_OPEN, 175, 80, 115, 15
+    AUTOCHECKBOX "", IDC_FR_AUTOSTART, 75, 102, 215, 10
+    LTEXT "", IDC_FR_STATUS, 10, 118, 280, 12
+    DEFPUSHBUTTON "", IDC_FR_CLOSE, 220, 132, 70, 14
+END
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION DCS_VERSION_MAJOR,DCS_VERSION_MINOR,DCS_VERSION_PATCH,0

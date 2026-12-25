@@ -27,7 +27,21 @@ Next/агент не нужны: в фейковом kit вместо агент
 - `--background`: `start` без `open`; `--shutdown` → `0`, `stop` + `quit`,
   процессов из kit нет; повторный `--shutdown` → `0`;
 - повторный запуск при остановленном сервере: поднимает сервер и открывает
-  браузер (`open`), трей остаётся один.
+  браузер (`open`), трей остаётся один;
+- `--shutdown --report-running`: `0` (не запущено), `2` (старый консольный
+  процесс), `4` (трей был запущен и штатно остановлен); `--report-running`
+  без `--shutdown` → `64`;
+- `--shutdown` из `runtime\node.exe` внутри kit (node — предок helper'а):
+  `0`, а с `--report-running` → `4` (предок не считается старым процессом);
+  отдельный старый `runtime\node.exe` (не предок) по-прежнему → `2`;
+- автозапуск через пункт меню (хук `1014`): создаёт Startup-ярлык
+  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
+  Digital Character Sheets.lnk` → `dcs-tray.exe --background`, повторный
+  вызов удаляет;
+- `win11-firstrun.ps1`: авто-диалог первого входа в `--background`, пароль в
+  буфере обмена по кнопке, чекбокс автозапуска/ярлык, `open` из диалога,
+  `setFirstRunSeen` после закрытия, повторный показ из меню (хук `1012`),
+  `--shutdown --report-running` → `4`.
 
 Что **не** проверяется этим сценарием (ручная приёмка/реальный kit):
 
@@ -44,10 +58,11 @@ Next/агент не нужны: в фейковом kit вместо агент
 | --- | --- |
 | `fake-agent.mjs` | Фейковый NDJSON-агент; в kit копируется как `launcher.mjs`. |
 | `prepare-fake-kit.mjs` | Собирает `scripts/wintray/build/win11-smoke/fake-kit/` и `fake-kit.zip` (dcs-tray.exe, fake launcher, `runtime/node.exe` из кэша, package.json). |
-| `win11-common.ps1` | Общие функции сценариев (`Pass`/`Check`/`Wait-Until`/чтение JSON/сброс состояния/P-вызовы); оркестратор push-ит его в `%TEMP%\dcs-win11-stand`, сценарии подключают dot-source. |
-| `win11-smoke.ps1` | Основной сценарий (CLI/запуск/stop/restart/exit/background/shutdown/старый процесс/нет node). |
+| `win11-common.ps1` | Общие функции сценариев (Pass/Check/Wait-Until/JSON-чтение/сброс состояния/P-вызовы); оркестратор push-ит его в `%TEMP%\dcs-win11-stand`, сценарии подключают dot-source. |
+| `win11-smoke.ps1` | Основной сценарий (CLI/запуск/stop/restart/exit/background/shutdown/`--report-running`/старый процесс/нет node/автозапуск из меню). |
+| `win11-firstrun.ps1` | Первый вход и автозапуск: диалог, буфер обмена, чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню, `--report-running` → 4. |
 | `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
-| `run-win11-smoke.sh` | Оркестратор: push zip, `exec --file`, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
+| `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
 
 ## Подготовка
 
@@ -88,7 +103,10 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --with-session
 # один раз перед ручными exec-запусками: положить общие функции рядом с zip
 $W push scripts/wintray/tests/windows/win11-common.ps1 '%TEMP%\dcs-win11-stand\win11-common.ps1'
 
-# только основной сценарий, без LAN/UAC
+# только основной сценарий, без первого входа и LAN/UAC
+bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan --skip-firstrun
+
+# без LAN/UAC, но с первым входом/автозапуском
 bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan
 
 # пересобрать kit и прогнать заново
@@ -104,13 +122,14 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --uac-delay 7
 2. push-ит `win11-common.ps1` в `%TEMP%\dcs-win11-stand\win11-common.ps1`
    (сценарии запускаются одним `payload.ps1` и подключают его dot-source);
 3. запускает `win11-smoke.ps1` (`win11-stand exec -t 240 --file ... -KitZip ...`);
-4. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
+4. запускает `win11-firstrun.ps1` (если не `--skip-firstrun`);
+5. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
    скриншот UAC, кликает «Да»/«Нет» по координатам харнесса
    (`WIN11_UAC_YES_X`/`WIN11_UAC_NO_X`/`WIN11_UAC_Y`, по умолчанию для
    1440×900: Да = `629,596`, Нет = `824,596`), затем `-Phase finish`;
    сценарии: cancel (`allow`, ожидается `2`), allow (`0`, правило есть),
    remove (`0`, правила нет);
-5. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
+6. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
 
 Лог и скриншоты UAC: `scripts/wintray/build/win11-smoke/evidence/`.
 
@@ -120,6 +139,9 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --uac-delay 7
 W=../DigitalCharsheets-workspace/tools/win11-stand/win11-stand.sh
 $W push scripts/wintray/build/win11-smoke/fake-kit.zip '%TEMP%\dcs-win11-stand\fake-kit.zip'
 $W exec -t 240 --file scripts/wintray/tests/windows/win11-smoke.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
+
+# первый вход/автозапуск (UAC не нужен):
+$W exec -t 240 --file scripts/wintray/tests/windows/win11-firstrun.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
 
 # LAN cancel (UAC «Нет»):
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 2 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
@@ -148,9 +170,15 @@ $W cleanup
 ## Изоляция и безопасность
 
 - `win11-smoke.ps1` уводит `LOCALAPPDATA` в `%TEMP%\dcs-win11-stand\wintray-smoke\localappdata`
-  (там `tray.log`/`desktop-agent.log`), а `DCS_FAKE_STATE_DIR` — в
-  `...\wintray-smoke\state`. Реальный `%LOCALAPPDATA%\DigitalCharsheets` не
-  читается и не меняется.
+  (там `tray.log`/`desktop-agent.log`), `APPDATA` — в `...\wintray-smoke\appdata`
+  (там Startup-ярлык), а `DCS_FAKE_STATE_DIR` — в `...\wintray-smoke\state`.
+  `win11-lan.ps1` изолирует `LOCALAPPDATA`/`APPDATA` в
+  `...\wintray-lan\localappdata`/`appdata`, `win11-firstrun.ps1` — в
+  `...\wintray-firstrun`. Важно: UAC-elevated helper не наследует
+  переопределённый `LOCALAPPDATA`, поэтому outer в LAN-режиме передаёт ему
+  внутренний `--tray-log "<изолированный tray.log>"`; elevated-ветка пишет в
+  тот же изолированный журнал. Реальные `%LOCALAPPDATA%\DigitalCharsheets` и
+  Startup пользователя не читаются и не меняются.
 - Убиваются только процессы, чей image path лежит в тестовой папке
   `fake-kit`; чужие `node.exe`/`cmd.exe` не трогаются.
 - `win11-smoke.ps1` не меняет firewall. LAN-сценарий создаёт/удаляет только
@@ -166,9 +194,17 @@ $W cleanup
 `DCS_TRAY_TEST_HOOK=1` включает приём зарегистрированного сообщения
 `DigitalCharsheets.Tray.TestCommand`: `wParam` — ID пункта меню
 (`1004` stop, `1005` restart, `1013` exit, `1001` open app, `1002` open
-connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал), и трей
-выполняет тот же `OnMenuCommand`, что и при клике. Без переменной окружения
-сообщение игнорируется; в обычной поставке переменная не выставляется.
+connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
+`1012` данные первого входа, `1014` автозапуск), и трей выполняет тот же
+`OnMenuCommand`, что и при клике. Без переменной окружения сообщение
+игнорируется; в обычной поставке переменная не выставляется.
+
+Диалог первого входа (`IDD_FIRST_RUN`) ищется по классу `#32770` и PID трея;
+контролы: `IDC_FR_COPY=2006`, `IDC_FR_OPEN=2007`, `IDC_FR_AUTOSTART=2008`,
+`IDC_FR_CLOSE=2009`; `win11-firstrun.ps1` шлёт `WM_COMMAND` с этими ID.
+Фейковый агент в базовом сценарии отдаёт `hasCredentials=true`,
+`firstRunSeen=true` (авто-диалог не блокирует прогон); `win11-firstrun.ps1`
+выставляет `DCS_FAKE_HAS_CREDENTIALS=1`, `DCS_FAKE_FIRST_RUN_UNSEEN=1`.
 Это позволяет детерминированно проверить stop/restart/exit без кликов по
 трею/меню. Хук описан в основном `scripts/wintray/README.md`.
 
@@ -180,9 +216,12 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал),
 ## Ожидаемый вывод
 
 Основной сценарий печатает `PASS …`/`FAIL …` и заканчивается
-`SMOKE RESULT: PASSED (N checks)`; LAN-фазы — `PASS …` и
-`LAN RESULT: PASSED (N checks)`; оркестратор — `RESULT: PASSED` и пути лога/
-скриншотов. При падении `win11-smoke.ps1` печатает диагностику: `state.json`,
+`SMOKE RESULT: PASSED (N checks)`; первый вход — `FIRST-RUN RESULT: PASSED
+(N checks)`; LAN-фазы — `LAN RESULT: PASSED (N checks)`; оркестратор —
+`RESULT: PASSED` и пути лога/скриншотов. Оркестратор требует и код `0`, и
+соответствующий маркер (`SMOKE RESULT`/`FIRST-RUN RESULT`/`LAN RESULT`/
+`PREPARE_OK`), чтобы parse error или ненулевой код не дали ложный PASS.
+При падении `win11-smoke.ps1` печатает диагностику: `state.json`,
 `commands.log`, `open.log`, `tray.log`, `desktop-agent.log`, список процессов
 из kit.
 
@@ -202,3 +241,12 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал),
   уже распакованный kit на Windows (`-KitDir`) или увеличьте таймаут харнесса.
 - Фейковый «сервер» — это `runtime\node.exe -e setInterval(...)`, а не
   HTTP-сервер; health/порт не проверяются (это делает реальный kit/этап 2).
+- Первый вход: `win11-firstrun.ps1` проверяет пароль по буферу обмена (текст
+  read-only полей в чужом процессе надёжно не читается), а также отсутствие
+  пароля в файлах состояния/логах. Реальный вид диалога/DPI/EN-RU — вручную
+  (скриншот через `win11-stand shot`).
+- Автозапуск: ярлык создаётся в изолированном `%APPDATA%`; на реальном
+  профиле проверяется вручную/после установки. `--background` из ярлыка не
+  запускается сценарием (проверяются target/args ярлыка).
+- `win11-smoke.ps1` не должен запускаться одновременно с другими тестами,
+  использующими RDP-сессию; `run-win11-smoke.sh` предполагает одну сессию.

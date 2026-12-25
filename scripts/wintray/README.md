@@ -9,7 +9,7 @@
 истины по NDJSON. Этот файл описывает сборку, поставку, CLI, окно/мутекс, коды
 возврата, логи и ограничения **этапа 3**.
 
-## Что уже есть (этап 3)
+## Что уже есть (этапы 3–4)
 
 - `dcs-tray.exe` (x64, GUI-subsystem, без окна в панели задач, без консоли):
   запуск агента без окна, Job Object с `KILL_ON_JOB_CLOSE`, pipe stdin/stdout,
@@ -31,7 +31,15 @@
   `Digital Character Sheets (LAN)` для `<appDir>\runtime\node.exe`,
   `profile=private`; self-elevation через `ShellExecuteExW` `runas`,
   внутренние флаги `--allow-lan-elevated`/`--remove-lan-elevated`.
-- CLI: `--help`, `--version`, `--app-dir PATH` (для `--shutdown` и LAN).
+- CLI: `--help`, `--version`, `--app-dir PATH` (для `--shutdown` и LAN),
+  `--shutdown --report-running` (код `4`, если трей был запущен и штатно
+  остановлен; для установщика).
+- **Этап 4:** диалог «Данные первого входа» (`credentials` → логин/пароль,
+  «Копировать пароль», «Открыть в браузере», чекбокс автозапуска, «Закрыть» →
+  `setFirstRunSeen`), пункт меню «Данные первого входа»; автозапуск через
+  Startup-ярлык `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
+  Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background`
+  (checkable пункт меню и чекбокс в диалоге; источник истины — ярлык).
 - Сборка `build-wintray.mjs` (MinGW-w64, без npm-зависимостей) и проверка PE
   `verify-pe.mjs` (x64, GUI, импорты, ресурсы, версия/издатель, манифест DPI).
 
@@ -49,12 +57,13 @@
 | `protocol.{h,cpp}` | Разбор NDJSON-сообщений агента и сборка команд (protocol v1). |
 | `strings.{h,cpp}` | Единая таблица строк EN/RU и текстов по кодам ошибок/причинам. |
 | `agent.{h,cpp}` | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог. |
-| `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, выход. |
+| `autostart.{h,cpp}` | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление. |
+| `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход. |
 | `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
 | `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
 | `win-util.{h,cpp}` | Пути, UTF-8↔UTF-16, `tray.log`, адресный поиск процессов. |
 | `tests/selftest.cpp` | Host-самопроверка `json`/`protocol`/`strings` (+ режимы сверки с Node). |
-| `tests/windows/` | Фейковый kit, PS-сценарии Win11-smoke и оркестратор через `win11-stand` (см. `tests/windows/README.md`). |
+| `tests/windows/` | Фейковый kit, PS-сценарии Win11-smoke (основной, первый вход/автозапуск, LAN/UAC) и оркестратор через `win11-stand` (см. `tests/windows/README.md`). |
 | `build/` | Артефакты сборки (`dcs-tray.exe`, `tray-version.h`, объекты). В git не входит: каталог `build/` в корневом `.gitignore`. |
 
 ## Сборка
@@ -81,7 +90,8 @@ node scripts/wintray/build-wintray.mjs
    -DUNICODE -finput-charset=UTF-8`, Win32-потоки, без `std::thread`/`std::mutex`);
 5. линкует `-static -static-libgcc -static-libstdc++ -Wl,--subsystem,windows
    -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1`, библиотеки
-   только системные (`comctl32`, `shell32`, `user32`, `gdi32`, `advapi32`);
+   только системные (`comctl32`, `shell32`, `user32`, `gdi32`, `advapi32`,
+   `ole32`, `uuid` — последний нужен только линковщику для CLSID/IID);
 6. запускает `verify-pe.mjs` и печатает размер, SHA-256, импорты, ресурсы.
 
 Выход: `scripts/wintray/build/dcs-tray.exe`. Каталог `build/` игнорируется git:
@@ -253,10 +263,11 @@ dcs-tray.exe (GUI, per-user, без окна)
 | Создать резервную копию / Create backup | показан, disabled — этап 8 |
 | Восстановить из копии… / Restore from backup… | показан, disabled — этап 8 |
 | Разрешить доступ из локальной сети / Allow access from local network | работает: `--allow-lan` с UAC, сообщение о результате/отмене |
+| Запускать при входе в Windows / Start when I sign in to Windows | checkable; создаёт/удаляет Startup-ярлык (`dcs-tray.exe --background`); ошибки — сообщением |
 | Параметры… / Settings… | показан, disabled — этап 7 |
 | Открыть папку данных / Open data folder | работает, если `effectiveDataDir` существует |
 | Открыть журнал / Open log | работает, если `<effectiveDataDir>\logs\server.log` существует |
-| Данные первого входа / First-run credentials | показывается, только если `hasCredentials=true`; disabled — этап 4 |
+| Данные первого входа / First-run credentials | показывается, пока `hasCredentials=true`; enabled, когда агент готов и нет незавершённых запросов; открывает диалог |
 | Выход / Exit | штатный выход |
 
 Уведомления (balloon) показываются только при переходе в `degraded`/`error`
@@ -273,10 +284,10 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | Режим | Поведение | Коды возврата |
 | --- | --- | --- |
 | `dcs-tray.exe [--background]` | Обычный трей / трей без браузера | `0` — штатный выход; `1` — не удалось создать mutex/окно |
-| `dcs-tray.exe --shutdown [--app-dir PATH]` | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева | `0` — остановлено или не запущено; `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка |
+| `dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]` | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева | `0` — не запущено (или остановлено без `--report-running`); `4` — трей был запущен и штатно остановлен (только с `--report-running`, для установщика); `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка (в т.ч. трей завершился с ненулевым кодом) |
 | `dcs-tray.exe --allow-lan [--app-dir PATH]` | Добавить/обновить правило брандмауэра; не elevated — self-elevation UAC | `0` — готово; `2` — UAC отменён; `3` — не найден `runtime\node.exe`; `1` — ошибка |
 | `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило (отсутствие правила — успех) | `0` — готово; `2` — UAC отменён; `1` — ошибка |
-| `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
+| `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы. Outer передаёт `--app-dir` и `--tray-log <path>` (явный журнал для elevated-ветки) | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
 | `dcs-tray.exe --help`, `-h`, `/?` | Текст помощи (EN/RU по языку Windows) | `0` |
 | `dcs-tray.exe --version` | `Digital Character Sheets tray <версия> (protocol 1)` | `0` |
 | неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help` | `64` |
@@ -284,6 +295,40 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 `--app-dir PATH` должен быть абсолютным (`C:\...` или UNC); применяется к
 `--shutdown` и LAN-режимам (включая elevated-шаг: внешний процесс передаёт
 его повышенному). `--background` не сочетается с CLI-режимами.
+`--report-running` имеет смысл только с `--shutdown` (иначе `64`): установщик
+по коду `4` понимает, что нужно вернуть сервер после обновления, а по `0` —
+что приложение не было запущено.
+
+### Первый вход и автозапуск (этап 4)
+
+- **Диалог первого входа.** Показывается один раз за запуск трея, когда
+  состояние `running`/`degraded`, `hasCredentials=true` и `firstRunSeen=false`
+  (в обычном запуске и в `--background` — по плану; в фоне браузер при этом
+  автоматически не открывается). Трей шлёт `credentials`, получает
+  `username`/`password` (пароль не логируется), открывает модальный Win32-
+  диалог: логин/пароль (read-only), «Копировать пароль» (буфер обмена,
+  `CF_UNICODETEXT`), «Открыть в браузере» (`open target=app`), чекбокс
+  «Запускать при входе в Windows», «Закрыть». После закрытия отправляется
+  `setFirstRunSeen` (идемпотентно); пароль стирается из памяти UI
+  (`WipeCredentials`), в `tray.log`/`desktop-agent.log`/`desktop.json`/
+  реестр/командную строку не попадает. Буфер обмена после копирования
+  сохраняет пароль до перезаписи — это действие пользователя.
+- **Пункт меню «Данные первого входа»** доступен, пока `hasCredentials=true`
+  (в т.ч. при остановленном сервере); открывает тот же диалог через
+  `credentials`; повторное закрытие снова шлёт `setFirstRunSeen`.
+- **Автозапуск.** Источник истины — наличие ярлыка
+  `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
+  Digital Character Sheets.lnk`; ярлык указывает на текущий
+  `<appDir>\dcs-tray.exe` с аргументом `--background`, рабочая папка — appDir.
+  Создаётся/удаляется через COM `IShellLinkW`+`IPersistFile` (без реестра и
+  планировщика); чекбокс в диалоге и checkable-пункт меню читают/меняют одно
+  и то же состояние; при ошибке — сообщение, без падения. По умолчанию
+  автозапуск выключен; `--background` браузер не открывает. При удалении
+  приложения Startup-ярлык удаляет деинсталлятор/пользователь.
+- **Уведомления.** Balloon — только при переходе в `error`/`degraded` и при
+  фоновых ошибках старта/агента; первый вход — диалогом; на каждый старт
+  уведомлений нет. Модальные сообщения — по действию пользователя (и при
+  ошибке интерактивного запуска).
 
 ### `--shutdown`: как ищется и что считается старой версией
 
@@ -298,9 +343,16 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
    path** лежит внутри `appDir` (по умолчанию папка `dcs-tray.exe`, либо
    `--app-dir`): `runtime\node.exe` и т.п. Исключаются сам текущий процесс,
    `dcs-tray.exe`, `setup.exe`, `uninstall.exe` (они законно работают из
-   папки приложения при обновлении/удалении).
+   папки приложения при обновлении/удалении), а также **цепочка предков
+   helper'а** (`th32ParentProcessID` до первого не-appDir/корневого процесса).
+   Это нужно, когда `--shutdown` запускается из `runtime\node.exe` внутри
+   appDir (Windows-smoke/CI, `tray-smoke.mjs`): такой node — родитель helper'а,
+   который ждёт его выхода, а не «старая консольная версия». Отдельный/чужой
+   `runtime\node.exe` из appDir (не предок helper'а) по-прежнему даёт код `2`.
 4. Найдены такие процессы → код `2` (в stderr — список image path и PID;
    ничего не убивается). Нет ни окна, ни процессов → `0`. Таймаут/ошибка → `1`.
+   Если окно было найдено и трей штатно завершился с кодом `0`, возвращается
+   `4` при `--report-running` (иначе `0`); ненулевой код выхода трея → `1`.
 
 Ограничение: определяются процессы по пути исполняемого файла. `cmd.exe`,
 запущенный из `start.cmd`, сам лежит в `System32` и по image path не
@@ -315,8 +367,14 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 настройках), поэтому правило привязано к `runtime\node.exe`, а не к порту.
 
 - `--allow-lan`: если процесс не elevated — `ShellExecuteExW` с `lpVerb="runas"`
-  запускает себя же с `--allow-lan-elevated --app-dir "<appDir>"`, внешний
-  процесс ждёт завершения (до 90 с) и возвращает код. Отмена UAC
+  запускает себя же с `--allow-lan-elevated --app-dir "<appDir>" --tray-log
+  "<tray.log>"`, внешний процесс ждёт завершения (до 90 с) и возвращает код.
+  `--tray-log` — внутренний аргумент elevated-шага: UAC-процесс не наследует
+  переопределённый `LOCALAPPDATA` (Windows-smoke изолирует профиль через env),
+  поэтому outer передаёт явный путь журнала, и обе ветки пишут в один файл. В
+  проде это обычный `%LOCALAPPDATA%\DigitalCharsheets\tray.log`; в тестах —
+  изолированный `%TEMP%\...\wintray-lan\...`, реальный профиль не создаётся.
+  Отмена UAC
   (`ERROR_CANCELLED`) → код `2`, без падения. Elevated-шаг: `netsh advfirewall
   firewall delete rule name="Digital Character Sheets (LAN)"` (best-effort,
   чтобы обновить путь после переустановки), затем `add rule ... dir=in
@@ -344,7 +402,9 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | `TaskbarCreated` | `RegisterWindowMessageW("TaskbarCreated")` — пересоздание иконки |
 | Трей-колбэк | `WM_APP+1`; сообщения агента: `WM_APP+2` (строки), `WM_APP+3` (EOF stdout) |
 | Иконка трея | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк) |
-| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню, выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1008` LAN, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+| Первый вход | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`. |
+| Startup-ярлык | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background` |
 
 `--shutdown` не требует mutex и не создаёт окно; второй экземпляр ищет окно
 `FindWindowW(класс, nullptr)` в своей сессии. Другие пользователи/сессии
@@ -427,12 +487,14 @@ Unit-тесты:
   условный skip с причиной).
 - `tests/unit/wintray-contract.test.ts` — каждый код ошибки/состояние/причина
   `degraded` из `PROTOCOL.md` покрыт C++-таблицами; README фиксирует внешний
-  контракт (окно/мутекс/CLI/коды/логи/ограничения).
+  контракт (окно/мутекс/CLI/коды/логи/ограничения); статические проверки
+  этапа 4 (autostart/диалог первого входа/`--report-running`).
 
 Полный `npm run verify` — на стороне lead/CI; локальный Windows-прогон UI
-согласуется с lead (стенд Win11 ведёт `win11-stand`). Этап 3 проверен на
-Linux: сборка PE, `verify-pe`, `file`/`objdump`, host-самопроверка,
-unit-тесты.
+согласуется с lead (стенд Win11 ведёт `win11-stand`). Этапы 3–4 проверяются
+на Linux (сборка PE, `verify-pe`, `file`/`objdump`, host-самопроверка,
+unit-тесты) и на Win11 фейковым kit (`win11-smoke.ps1`, `win11-firstrun.ps1`,
+`win11-lan.ps1`).
 
 ### Windows-smoke (фейковый kit)
 
@@ -440,24 +502,37 @@ unit-тесты.
 заглушка NDJSON-агента + `runtime/node.exe` из кэша win-x64) и PS-сценарии
 для `win11-stand`: CLI, обычный запуск с `open app`, второй экземпляр,
 `stop`/`restart`/`exit` через тестовый хук, `--background`, `--shutdown` → 0,
-старый консольный `runtime\node.exe` → 2, отсутствие `node.exe` → 3,
-LAN/UAC (отмена → 2, allow → 0 + правило, remove → 0 без правила).
-Подробности, команды и ожидаемые результаты — в
-[`tests/windows/README.md`](tests/windows/README.md). RDP-сессию открывает
-`win11-stand`/lead; оркестратор `run-win11-smoke.sh` лишь использует уже
+`--shutdown --report-running` → 4, старый консольный `runtime\node.exe` → 2,
+отсутствие `node.exe` → 3, автозапуск через пункт меню, LAN/UAC (отмена → 2,
+allow → 0 + правило, remove → 0 без правила), а также `win11-firstrun.ps1`
+(авто-диалог первого входа в `--background`, копирование пароля в буфер,
+чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню,
+`--shutdown --report-running` → 4). Подробности, команды и ожидаемые
+результаты — в [`tests/windows/README.md`](tests/windows/README.md).
+RDP-сессию открывает `win11-stand`/lead; оркестратор
+`bash scripts/wintray/tests/windows/run-win11-smoke.sh` лишь использует уже
 поднятую сессию (или `--with-session`).
 
 **Ручной запуск на реальном kit и визуальная приёмка** (иконка/tooltip/
 balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный шаг приёмки; до
 него визуальное поведение UI считается непроверенным на живой Windows.
 
-## Ограничения этапа 3 и что осталось
+## Ограничения этапов 3–4 и что осталось
 
-- Меню «Создать резервную копию», «Восстановить из копии…», «Параметры…»,
-  «Данные первого входа» показаны disabled — этапы 4/7/8.
-- Нет диалога первого входа (`credentials`/`setFirstRunSeen`), автозапуска
-  (Startup-ярлык), окна параметров (`getSettings`/`setPort`), выбора архива
-  restore, переноса данных (`moveData`), `--uninstall-data` — этапы 4–10.
+- Меню «Создать резервную копию», «Восстановить из копии…», «Параметры…»
+  показаны disabled — этапы 7/8.
+- Нет окна параметров (`getSettings`/`setPort`), выбора архива restore,
+  переноса данных (`moveData`), `--uninstall-data` — этапы 7–10.
+- Первый вход: пароль показывается в read-only полях и копируется в буфер по
+  кнопке; после закрытия диалога трей его не хранит (буфер обмена — до
+  перезаписи пользователем). Кнопка «Открыть в браузере» при остановленном
+  сервере не шлёт `open`, а пишет подсказку в строку статуса диалога.
+- Автозапуск: ярлык создаётся в `%APPDATA%\...\Startup`; если `%APPDATA%`
+  недоступен — ошибка сообщением. Удаление ярлыка при удалении приложения —
+  задача деинсталлятора (этап 10).
+- `--shutdown --report-running` возвращает `4` только если окно трея было
+  найдено и процесс штатно завершился с кодом `0`; при старых процессах в
+  appDir приоритет у кода `2`, при ненулевом коде трея/таймауте — `1`.
 - LAN: меню не проверяет, существует ли правило, и не предлагает «удалить
   доступ»; `--remove-lan` доступен из CLI/установщика. Правило привязано к
   `runtime\node.exe` (не к порту).
@@ -477,6 +552,10 @@ balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный 
   пользователя/сессии, как и `Open`/`Shutdown`. Если хук не нужен в
   поставке — его можно исключить из релизной сборки отдельным флагом
   (обсудить с lead).
+- Первый вход/автозапуск на реальном Windows проверяются сценарием
+  `tests/windows/win11-firstrun.ps1` (фейковый kit) и ручной приёмкой на
+  реальном kit; до прогона визуальный вид диалога/DPI/EN-RU на живой Windows
+  не подтверждён.
 - PE не подписан (подпись `setup.exe` и вложенных exe — отдельное решение
   владельца); SmartScreen для `dcs-tray.exe` возможен до подписи.
 - `--help`/`--version` без родительской консоли ничего не показывают (код 0);

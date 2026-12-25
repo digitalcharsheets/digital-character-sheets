@@ -43,6 +43,12 @@ const BACKUP_DIR = path.join(STATE_DIR, 'backups');
 const LOG_DIR = path.join(DATA_DIR, 'logs');
 const SERVER_LOG = path.join(LOG_DIR, 'server.log');
 const PORT = Number.parseInt(process.env.DCS_FAKE_PORT || '31100', 10);
+// Этап 4: первый вход/автозапуск. Базовый сценарий запускает агента с
+// hasCredentials=true и firstRunSeen=true (меню «Данные первого входа»
+// доступно, но авто-диалог не блокирует прогон); first-run сценарий
+// выставляет DCS_FAKE_FIRST_RUN_UNSEEN=1.
+const HAS_CREDENTIALS = process.env.DCS_FAKE_HAS_CREDENTIALS !== '0';
+const FIRST_RUN_UNSEEN = process.env.DCS_FAKE_FIRST_RUN_UNSEEN === '1';
 
 function readVersion() {
   try {
@@ -62,7 +68,8 @@ const session = {
   state: 'stopped',
   port: 0,
   portSetting: 0,
-  firstRunSeen: false,
+  firstRunSeen: !FIRST_RUN_UNSEEN,
+  hasCredentials: HAS_CREDENTIALS,
   child: null,
   childPid: null,
   quitting: false,
@@ -148,7 +155,7 @@ function stateFields(state, extra = {}) {
     effectiveDataDir: DATA_DIR,
     effectiveBackupDir: BACKUP_DIR,
     firstRunSeen: session.firstRunSeen,
-    hasCredentials: true,
+    hasCredentials: session.hasCredentials,
   };
   if (state === 'running' || state === 'degraded') {
     Object.assign(fields, urlFields());
@@ -406,7 +413,7 @@ async function handleCommand(command) {
         effectiveDataDir: DATA_DIR,
         effectiveBackupDir: BACKUP_DIR,
         firstRunSeen: session.firstRunSeen,
-        hasCredentials: true,
+        hasCredentials: session.hasCredentials,
       };
     case 'setPort':
       return setPortCommand(command.port);
@@ -415,6 +422,11 @@ async function handleCommand(command) {
       updateStateFile();
       return { firstRunSeen: true };
     case 'credentials':
+      if (!session.hasCredentials) {
+        throw Object.assign(new Error('файл данных первого входа не найден'), {
+          code: 'no_credentials',
+        });
+      }
       return {
         username: 'admin',
         password: 'fake-password-for-tray-smoke',

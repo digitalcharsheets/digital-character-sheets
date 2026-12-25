@@ -29,12 +29,21 @@ std::wstring LocalAppDataDir();
 std::wstring TrayLogPath();
 std::wstring AgentLogPath();
 
+// Явный путь tray.log для внутреннего elevated-шага LAN: UAC-процесс не
+// наследует переопределённый LOCALAPPDATA тестового окружения, поэтому outer
+// передаёт повышенному helper'у `--tray-log <path>`, и оба пишут в один журнал
+// (в проде это обычный %LOCALAPPDATA%\DigitalCharsheets\tray.log).
+void SetTrayLogPath(const std::wstring& path);
+
 // Дописать строку в tray.log (с меткой времени, UTF-8, best-effort).
 // Секреты сюда не передаются; ротация при размере больше 1 МиБ.
 void LogTray(const std::wstring& message);
 
 // Текст системной ошибки Windows по коду (для лога и сообщений).
 std::wstring WinErrorText(DWORD code);
+
+// Текст HRESULT для сообщений пользователю (COM/ShellLink и т.п.).
+std::wstring HResultText(HRESULT hr);
 
 // Локальное время "YYYY-MM-DD HH:MM:SS".
 std::wstring TimestampNow();
