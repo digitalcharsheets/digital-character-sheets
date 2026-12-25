@@ -108,8 +108,8 @@ GitHub Release — eight assets in total from 0.57.0; a pre-release tag
 pre-release with the source archives only, without building or signing. Without
 `--kits` the output is the Node pair only, as before. Unpacking, starting and
 updating a kit is described in [lan.md](lan.md#bundled-l1-kit); the Windows
-installer (shortcuts, autostart, LAN helper, uninstall, silent `/S`) is in
-[lan.md](lan.md#windows-installer-l2-0570); the CI matrix that runs each kit on
+installer (shortcuts, autostart, LAN helper, language choice, uninstall, silent
+`/S`) is in [lan.md](lan.md#windows-installer-l2-0570); the CI matrix that runs each kit on
 its own OS and the Windows installer smoke are in
 [testing.md](testing.md#portable-kits-ci-and-kit-smoke).
 

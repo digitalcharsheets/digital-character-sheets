@@ -1177,6 +1177,19 @@ and shows phases (contract: `scripts/wintray/PROTOCOL.md`).
   `cleanupPending:true` and `remainingOldPaths`; the server keeps running on
   the new paths and the leftovers can be removed manually or by the next
   recovery. Pre-backup archives stay in the new backup directory.
+- **Interface language.** `desktop.json` has an optional `language` field:
+  `auto` (the default; follows the Windows UI language), `en` or `ru`. The
+  tray Settings window changes it and applies the new language immediately to
+  the menu, tooltip, dialogs and settings window without restarting the server
+  or the tray; the agent persists it with `setLanguage` and `getSettings`
+  returns it. A missing field in an older `desktop.json` means `auto`; an
+  unknown value is treated as corrupt config by the agent (it renames the file
+  and starts with defaults), while the tray's own direct read falls back to
+  `auto` when the file is unavailable. The installer seeds `en`/`ru` only on a
+  clean install when no `desktop.json` exists; updates and existing
+  configurations keep the user's choice. The internal first-run/credential
+  files and the server data are not affected by this UI language; the web UI
+  keeps its own per-user `language` preference (see the user document above).
 - **Limits.** Moving is supported only to a local fixed disk on Windows
   (UNC, network, removable, CD-ROM and unknown drive types are rejected);
   same-volume targets are allowed when the checks pass, but a second local
@@ -1205,7 +1218,11 @@ shortcuts, Startup link, `desktop.json`, `data-move.json` and HKCU entries,
 and removes the LAN firewall rule best-effort with UAC. `/S` never calls the
 interactive helper: it keeps data and backups and shows no UI; old console
 installations without `dcs-tray.exe`/`desktop-uninstall.mjs` also keep their
-data. `.before-restore-*` copies are not removed automatically — delete them
+data. The installer's language choice is remembered for the uninstaller, and
+the uninstaller passes that language to the data-deletion and LAN helpers
+(`--lang`), so the data dialogs match the uninstaller pages; a manual
+`--uninstall-data` run follows its `--lang` argument, then the tray's
+`desktop.json` language, then Windows. `.before-restore-*` copies are not removed automatically — delete them
 manually if they are no longer needed. The chosen final-backup folder is
 personal data (the archive contains `.session-secret`/`.totp-key`), so treat
 it like any other backup.

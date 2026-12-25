@@ -150,7 +150,11 @@ default. The Start Menu folder and the desktop have the app shortcut (both
 start the tray); starting with Windows is off by default and can be enabled in
 the installer, the first-run dialog or the tray menu. LAN access is enabled from
 the tray menu or the installer's LAN option (one administrator confirmation;
-cancelling it does not fail the install). The tray icon starts the server in
+cancelling it does not fail the install). The interactive installer starts
+with a language dialog (English/Русский) and remembers the choice for the
+uninstaller; a clean install also sets the tray language, which can be changed
+at any time in the tray Settings (System default / English / Русский) and takes
+effect immediately. `/S` installs and uninstalls show no language dialog. The tray icon starts the server in
 the background, opens the browser, shows the server state, backs up and restores
 data, changes the port and moves the data folder. On the first start it shows
 the first-administrator login once (with copy/open/autostart controls); players
