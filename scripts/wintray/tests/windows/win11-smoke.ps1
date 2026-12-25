@@ -240,7 +240,7 @@ try {
         $r = Invoke-TrayCli @('--help') 30 'help'
         $help = $r.StdOut
         Check ($r.ExitCode -eq 0) '--help: код 0' ("код " + $r.ExitCode)
-        Check ($help -match '--shutdown' -and $help -match '--allow-lan' -and $help -match '--app-dir' -and $help -match 'DigitalCharsheets\.Tray\.Window') '--help: режимы, --app-dir и класс окна' ''
+        Check ($help -match '--shutdown' -and $help -match '--allow-lan' -and $help -match '--app-dir' -and $help -match 'DigitalCharsheets\.Tray\.Window' -and $help -match '--uninstall-data') '--help: режимы, --app-dir, --uninstall-data и класс окна' ''
 
         $r = Invoke-TrayCli @('--no-such-option') 30 'unknown'
         Check ($r.ExitCode -eq 64) '--no-such-option: код 64' ("код " + $r.ExitCode)
@@ -254,6 +254,16 @@ try {
         Check ($r.ExitCode -eq 0) '--shutdown --report-running при незапущенном трее: код 0' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
         $r = Invoke-TrayCli @('--report-running') 30 'report-without-shutdown'
         Check ($r.ExitCode -eq 64) '--report-running без --shutdown: код 64' ("код " + $r.ExitCode)
+        # --remove-lan при отсутствии правила не elevation и не UAC: должен
+        # быстро вернуть 0 (если правило есть от прошлых тестов — это не
+        # базовая линия, и проверка ниже упадёт по таймауту ожидания UAC).
+        $ruleBefore = Test-LanRule
+        if (-not $ruleBefore) {
+            $r = Invoke-TrayCli @('--remove-lan', '--app-dir', $KitDir) 20 'remove-lan-absent'
+            Check ($r.ExitCode -eq 0) '--remove-lan без правила: код 0 без UAC' ("код " + $r.ExitCode + ", stderr=" + $r.StdErr)
+        } else {
+            Write-Output 'SKIP  --remove-lan без правила: правило уже присутствует (не базовая линия)'
+        }
     }
 
     # --- 2. --shutdown и «старая консольная версия» ------------------------

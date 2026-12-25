@@ -37,13 +37,25 @@
 ;     .lnk files, so an update never silently turns them off (or back on);
 ;   * desktop.json, the per-user data folder and backups/ live outside the app
 ;     folder and are never created, overwritten or removed by setup.
-; Uninstall rules: the installed helper stops the tray/server first; default
-; folder — remove everything except data/; custom folder — remove only the
-; files listed in the install manifest (or the known payload entries when the
-; manifest is missing); foreign files and data/ are kept either way. Files
-; still in use abort the removal before shortcuts/registry are deleted.
-; After a successful removal the shortcuts, Startup link, HKCU entries and
-; desktop.json are deleted; data/ and backups/ stay.
+; Uninstall rules: the installed helper stops the tray/server first
+; (`--shutdown --report-running`: 2 — old console processes, 1 — timeout/error;
+; both abort before any file is removed). In the interactive uninstaller the
+; installed helper then runs `--uninstall-data --app-dir $INSTDIR` before any
+; app file is removed: it shows the native data/backups/final-backup dialogs
+; (default: keep data and backups) and returns 0 to continue, 2 when the user
+; cancelled (abort, nothing removed) or 1 on error (abort, data/app not
+; removed). `/S` never calls the interactive helper: data/ and backups/ are
+; always kept and no UI is shown. Default folder — remove everything except
+; data/; custom folder — remove only the files listed in the install manifest
+; (or the known payload entries when the manifest is missing); foreign files
+; and data/ are kept either way. Files still in use abort the removal before
+; shortcuts/registry are deleted. After a successful removal the shortcuts,
+; Startup link, HKCU entries, desktop.json and data-move.json are deleted;
+; data/, backups/ and logs stay. The firewall rule is removed best-effort via
+; `$PLUGINSDIR\dcs-tray.exe --remove-lan` in the interactive uninstaller
+; (no UAC when the rule is absent, cancel/error only shows a message) and via
+; an unelevated netsh fallback in /S (no UAC there); the uninstall continues
+; either way.
 ;
 ; Build: scripts/l2/build-windows-installer.mjs substitutes the double-brace
 ; placeholders below (version, publisher, build paths, tray helper, manifest
@@ -131,18 +143,18 @@ LangString StrDirDestination 1033 "Install ${APP_NAME} to:"
 LangString StrDirDestination 1049 "Папка установки ${APP_NAME}:"
 LangString StrFinishTitle 1033 "${APP_NAME} is installed"
 LangString StrFinishTitle 1049 "${APP_NAME} установлен"
-LangString StrFinishText 1033 "The Start Menu folder «${APP_NAME}» now contains the application shortcut that opens the tray; the desktop shortcut does the same. The tray starts the server in the background and opens the browser.$\r$\n$\r$\nIf you selected LAN access, Windows asked for administrator confirmation once; the tray added the firewall rule for the bundled runtime on private networks only. You can also enable LAN access later from the tray menu or with lan-access.cmd in the application folder.$\r$\n$\r$\nYour data stays in ${DATA_TARGET} and survives updates and uninstallation. You can remove the application later in Settings → Apps → Installed apps; the uninstaller keeps your data."
-LangString StrFinishText 1049 "В меню «Пуск» в папке «${APP_NAME}» теперь лежит ярлык приложения, открывающий трей; ярлык на рабочем столе делает то же самое. Трей поднимает сервер в фоне и открывает браузер.$\r$\n$\r$\nЕсли вы выбрали доступ из локальной сети, Windows один раз запросил подтверждение администратора; трей добавил правило брандмауэра для встроенного runtime только в частных сетях. Включить доступ из локальной сети можно и позже: через меню трея или lan-access.cmd в папке приложения.$\r$\n$\r$\nДанные остаются в ${DATA_TARGET} и переживают обновление и удаление приложения. Удалить приложение можно позже в «Параметры → Приложения → Установленные приложения»; деинсталлятор данные не трогает."
+LangString StrFinishText 1033 "The Start Menu folder «${APP_NAME}» now contains the application shortcut that opens the tray; the desktop shortcut does the same. The tray starts the server in the background and opens the browser.$\r$\n$\r$\nIf you selected LAN access, Windows asked for administrator confirmation once; the tray added the firewall rule for the bundled runtime on private networks only. You can also enable LAN access later from the tray menu or with lan-access.cmd in the application folder.$\r$\n$\r$\nYour data stays in ${DATA_TARGET} and survives updates; an interactive uninstall can delete it only after an explicit choice (by default it is kept). You can remove the application later in Settings → Apps → Installed apps."
+LangString StrFinishText 1049 "В меню «Пуск» в папке «${APP_NAME}» теперь лежит ярлык приложения, открывающий трей; ярлык на рабочем столе делает то же самое. Трей поднимает сервер в фоне и открывает браузер.$\r$\n$\r$\nЕсли вы выбрали доступ из локальной сети, Windows один раз запросил подтверждение администратора; трей добавил правило брандмауэра для встроенного runtime только в частных сетях. Включить доступ из локальной сети можно и позже: через меню трея или lan-access.cmd в папке приложения.$\r$\n$\r$\nДанные остаются в ${DATA_TARGET} и переживают обновление; интерактивное удаление может удалить их только после явного выбора (по умолчанию они сохраняются). Удалить приложение можно позже в «Параметры → Приложения → Установленные приложения»."
 LangString StrRunApp 1033 "Run ${APP_NAME}"
 LangString StrRunApp 1049 "Запустить ${APP_NAME}"
-LangString StrUnconfirmTop 1033 "Remove ${APP_NAME} from this computer?$\r$\n$\r$\nThe running tray and server are stopped first. The application folder ($INSTDIR), the Start Menu and desktop shortcuts, the autostart entry and the application registry entries will be removed.$\r$\n$\r$\nYour data in ${DATA_TARGET} is kept. Delete that folder manually only if you also want to remove your data (make a backup first)."
-LangString StrUnconfirmTop 1049 "Удалить ${APP_NAME} с этого компьютера?$\r$\n$\r$\nСначала будут остановлены трей и сервер. Затем будут удалены папка приложения ($INSTDIR), ярлыки в меню «Пуск» и на рабочем столе, автозапуск и записи приложения в реестре.$\r$\n$\r$\nДанные в ${DATA_TARGET} сохраняются. Удаляйте эту папку вручную, только если хотите удалить и данные (сначала сделайте бэкап)."
+LangString StrUnconfirmTop 1033 "Remove ${APP_NAME} from this computer?$\r$\n$\r$\nThe running tray and server are stopped first. The application folder ($INSTDIR), the Start Menu and desktop shortcuts, the autostart entry and the application registry entries will be removed.$\r$\n$\r$\nYou will be asked whether to delete your data and backups; by default both are kept (${DATA_TARGET}). A final backup can be created before deletion. In silent mode (/S) data and backups are always kept."
+LangString StrUnconfirmTop 1049 "Удалить ${APP_NAME} с этого компьютера?$\r$\n$\r$\nСначала будут остановлены трей и сервер. Затем будут удалены папка приложения ($INSTDIR), ярлыки в меню «Пуск» и на рабочем столе, автозапуск и записи приложения в реестре.$\r$\n$\r$\nВам будет предложено выбрать, удалять ли данные и бэкапы; по умолчанию и то и другое сохраняется (${DATA_TARGET}). Перед удалением можно создать финальный бэкап. В тихом режиме (/S) данные и бэкапы всегда сохраняются."
 LangString StrUnconfirmLocation 1033 "Application folder:"
 LangString StrUnconfirmLocation 1049 "Папка приложения:"
 LangString StrUnfinishTitle 1033 "${APP_NAME} was removed"
 LangString StrUnfinishTitle 1049 "${APP_NAME} удалён"
-LangString StrUnfinishText 1033 "The application, shortcuts and autostart entry were removed.$\r$\n$\r$\nYour data was kept in ${DATA_TARGET}. Delete that folder manually only if you also want to remove your data."
-LangString StrUnfinishText 1049 "Приложение, ярлыки и автозапуск удалены.$\r$\n$\r$\nДанные сохранены в ${DATA_TARGET}. Удаляйте эту папку вручную, только если хотите удалить и данные."
+LangString StrUnfinishText 1033 "The application, shortcuts and autostart entry were removed.$\r$\n$\r$\nYour data and backups were kept or removed according to your choice; by default they stay in ${DATA_TARGET}. If you kept them and still want to remove them, run the uninstaller again or delete that folder manually."
+LangString StrUnfinishText 1049 "Приложение, ярлыки и автозапуск удалены.$\r$\n$\r$\nДанные и бэкапы сохранены или удалены согласно вашему выбору; по умолчанию они остаются в ${DATA_TARGET}. Если вы их сохранили и всё же хотите удалить, запустите деинсталлятор ещё раз или удалите эту папку вручную."
 LangString SecApp 1033 "${APP_NAME} (required)"
 LangString SecApp 1049 "${APP_NAME} (обязательно)"
 LangString SecDesktop 1033 "Desktop shortcut"
@@ -197,8 +209,16 @@ LangString StrUninstOldConsole 1033 "The old console version of ${APP_NAME} is s
 LangString StrUninstOldConsole 1049 "Старая консольная версия ${APP_NAME} всё ещё запущена, поэтому деинсталлятор остановился до удаления файлов. Закройте её консольное окно и снова запустите деинсталлятор:"
 LangString StrUninstShutdownFailed 1033 "The running application did not stop in time, so the uninstaller stopped before removing any files. Exit ${APP_NAME} from the tray icon and run the uninstaller again."
 LangString StrUninstShutdownFailed 1049 "Запущенное приложение не остановилось вовремя, поэтому деинсталлятор остановился до удаления файлов. Выйдите из ${APP_NAME} через значок в трее и снова запустите деинсталлятор."
-LangString StrUninstFilesBusy 1033 "Some application files could not be removed because they are in use. Shortcuts, the autostart entry and registry entries were not removed; close ${APP_NAME} and the programs that use its folder, then run the uninstaller again. Your data was not touched.$\r$\n$\r$\nRemaining:"
-LangString StrUninstFilesBusy 1049 "Часть файлов приложения не удалось удалить, потому что они используются. Ярлыки, автозапуск и записи реестра не удалялись; закройте ${APP_NAME} и программы, использующие его папку, и снова запустите деинсталлятор. Данные не затронуты.$\r$\n$\r$\nОсталось:"
+LangString StrUninstFilesBusy 1033 "Some application files could not be removed because they are in use. Shortcuts, the autostart entry and registry entries were not removed; close ${APP_NAME} and the programs that use its folder, then run the uninstaller again. Any data/backups decision you made has already been applied.$\r$\n$\r$\nRemaining:"
+LangString StrUninstFilesBusy 1049 "Часть файлов приложения не удалось удалить, потому что они используются. Ярлыки, автозапуск и записи реестра не удалялись; закройте ${APP_NAME} и программы, использующие его папку, и снова запустите деинсталлятор. Решение по данным и бэкапам, если вы его приняли, уже применено.$\r$\n$\r$\nОсталось:"
+LangString StrUninstDataCancelled 1033 "Uninstall cancelled: no application files, data or backups were removed. Run the uninstaller again when you are ready."
+LangString StrUninstDataCancelled 1049 "Удаление отменено: файлы приложения, данные и бэкапы не изменялись. Запустите деинсталлятор снова, когда будете готовы."
+LangString StrUninstDataFailed 1033 "The data removal step failed, so the uninstall was cancelled before removing application files. Check the data and backups folders and run the uninstaller again; if the problem persists, remove the application manually."
+LangString StrUninstDataFailed 1049 "Шаг удаления данных завершился ошибкой, поэтому удаление приложения отменено до удаления его файлов. Проверьте папки данных и бэкапов и запустите деинсталлятор снова; если ошибка повторится, удалите приложение вручную."
+LangString StrUninstLanCancelled 1033 "The firewall rule was not removed: administrator confirmation was cancelled. Delete the rule «Digital Character Sheets (LAN)» in Windows Security → Firewall if it still exists."
+LangString StrUninstLanCancelled 1049 "Правило брандмауэра не удалено: подтверждение администратора отменено. Удалите правило «Digital Character Sheets (LAN)» в «Безопасность Windows → Брандмауэр», если оно ещё есть."
+LangString StrUninstLanFailed 1033 "The firewall rule could not be removed automatically. Delete the rule «Digital Character Sheets (LAN)» in Windows Security → Firewall if it still exists."
+LangString StrUninstLanFailed 1049 "Правило брандмауэра не удалось удалить автоматически. Удалите правило «Digital Character Sheets (LAN)» в «Безопасность Windows → Брандмауэр», если оно ещё есть."
 
 ; ─── Pages ─────────────────────────────────────────────────────────────────
 !define MUI_ABORTWARNING
@@ -279,6 +299,7 @@ LangString StrUninstFilesBusy 1049 "Часть файлов приложения
   !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-ops.mjs" ${OUTVAR}
   !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-protocol.mjs" ${OUTVAR}
   !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-settings.mjs" ${OUTVAR}
+  !insertmacro DCS_REQUIRE_FILE ${DIR} "desktop-uninstall.mjs" ${OUTVAR}
   !insertmacro DCS_REQUIRE_FILE ${DIR} "start.js" ${OUTVAR}
   !insertmacro DCS_REQUIRE_FILE ${DIR} "server.js" ${OUTVAR}
   !insertmacro DCS_REQUIRE_FILE ${DIR} "package.json" ${OUTVAR}
@@ -306,6 +327,8 @@ LangString StrUninstFilesBusy 1049 "Часть файлов приложения
     StrCpy ${OUTVAR} "desktop-protocol.mjs"
   ${ElseIf} ${FileExists} "${DIR}\desktop-settings.mjs"
     StrCpy ${OUTVAR} "desktop-settings.mjs"
+  ${ElseIf} ${FileExists} "${DIR}\desktop-uninstall.mjs"
+    StrCpy ${OUTVAR} "desktop-uninstall.mjs"
   ${ElseIf} ${FileExists} "${DIR}\server.js"
     StrCpy ${OUTVAR} "server.js"
   ${ElseIf} ${FileExists} "${DIR}\start.js"
@@ -843,20 +866,29 @@ Section "Uninstall"
   ; The uninstaller runs with its working directory inside $INSTDIR; leave it
   ; first, otherwise RMDir cannot remove the now-empty app folder.
   SetOutPath "$TEMP"
+  ; Extract the new helper before the app folder is touched: after the files
+  ; are removed it is used for the best-effort firewall-rule removal below.
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\${TRAY_EXE} "${TRAY_HELPER}"
 
   ; Stop the tray and its server before removing files. The installed helper
-  ; addresses only processes from $INSTDIR; an old console version or a tray
-  ; that does not stop aborts before anything is removed. Installations without
+  ; addresses only processes from $INSTDIR; --report-running reports 4 when the
+  ; tray was stopped. An old console version (2) or a tray that does not stop
+  ; (1/timeout) aborts before anything is removed. Installations without
   ; dcs-tray.exe (pre-tray versions) keep the previous best-effort removal.
   IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_stopped
     StrCpy $R0 1
     ClearErrors
-    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --app-dir "$INSTDIR"' $R0
+    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0
     IfErrors dcs_un_shutdown_failed
     ${If} $R0 == 2
       MessageBox MB_ICONSTOP|MB_OK "$(StrUninstOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
       Abort
-    ${ElseIf} $R0 != 0
+    ${ElseIf} $R0 == 0
+      DetailPrint "The application was not running"
+    ${ElseIf} $R0 == 4
+      DetailPrint "The running application was stopped"
+    ${Else}
       Goto dcs_un_shutdown_failed
     ${EndIf}
     Goto dcs_un_stopped
@@ -864,6 +896,34 @@ Section "Uninstall"
     MessageBox MB_ICONSTOP|MB_OK "$(StrUninstShutdownFailed)" /SD IDOK
     Abort
   dcs_un_stopped:
+
+  ; Interactive uninstall asks about user data and backups before any app file
+  ; is removed (--uninstall-data: 0 — continue, 2 — user cancelled, 1 — error;
+  ; 2/1 abort with nothing removed). /S never calls the interactive helper, so
+  ; data/ and backups/ are always kept in a silent uninstall. Older installs
+  ; without desktop-uninstall.mjs keep the previous behaviour (data stays).
+  IfSilent dcs_un_skip_data
+  IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_skip_data
+  IfFileExists "$INSTDIR\desktop-uninstall.mjs" 0 dcs_un_skip_data
+  IfFileExists "$INSTDIR\runtime\node.exe" 0 dcs_un_skip_data
+    DetailPrint "Asking about user data and backups (--uninstall-data)"
+    StrCpy $R0 1
+    ClearErrors
+    ExecWait '"$INSTDIR\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR"' $R0
+    IfErrors dcs_un_data_failed
+    ${If} $R0 == 0
+      DetailPrint "The data/backups decision was applied"
+    ${ElseIf} $R0 == 2
+      MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstDataCancelled)" /SD IDOK
+      Abort
+    ${Else}
+      Goto dcs_un_data_failed
+    ${EndIf}
+    Goto dcs_un_skip_data
+  dcs_un_data_failed:
+    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstDataFailed)" /SD IDOK
+    Abort
+  dcs_un_skip_data:
 
   ; Remove the application first, so a failure caused by the running app
   ; leaves the Apps & Features entry and the shortcuts in place for a retry.
@@ -941,17 +1001,43 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "${APP_KEY}"
 
-  ; desktop.json holds tray settings (port, data paths, firstRunSeen). It lives
-  ; next to data/, not inside the app, and is removed now that the app files,
-  ; shortcuts and registry entries are gone; data/ and backups/ stay.
+  ; desktop.json (tray settings) and data-move.json (transaction journal) live
+  ; next to data/; they are removed now that app files, shortcuts and registry
+  ; entries are gone. data/, backups/ and logs stay as decided/created.
   Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json"
+  Delete "$LOCALAPPDATA\DigitalCharsheets\data-move.json"
+  RMDir "$LOCALAPPDATA\DigitalCharsheets"
 
+  ; Firewall rule: best effort. The interactive uninstaller uses the helper
+  ; from $PLUGINSDIR (the installed copy is gone): no rule -> exit 0 without
+  ; UAC, a present rule asks once, cancel (2) or an error only shows a message
+  ; and the uninstall continues. /S never triggers UAC: only the old unelevated
+  ; netsh fallback runs; without administrator rights the rule stays in place.
+  IfSilent dcs_un_fw_legacy
+  IfFileExists "$PLUGINSDIR\${TRAY_EXE}" 0 dcs_un_fw_legacy
+    StrCpy $R0 1
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR"' $R0
+    IfErrors dcs_un_fw_helper_failed
+    ${If} $R0 == 0
+      DetailPrint "Firewall rule removed or was not present"
+      Goto dcs_un_fw_done
+    ${ElseIf} $R0 == 2
+      MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanCancelled)" /SD IDOK
+      Goto dcs_un_fw_done
+    ${Else}
+      Goto dcs_un_fw_helper_failed
+    ${EndIf}
+  dcs_un_fw_helper_failed:
+    MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanFailed)" /SD IDOK
+    Goto dcs_un_fw_done
+  dcs_un_fw_legacy:
   ; Remove the firewall rule if the LAN helper added one. Best effort and
   ; without UAC: an unelevated netsh fails and the rule stays; the user can
   ; delete it in Windows Security → Firewall if needed.
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${RULE_NAME}"'
   Pop $0
-  StrCmp $0 "0" dcs_fw_done
+  StrCmp $0 "0" dcs_un_fw_done
     DetailPrint "Firewall rule not removed (netsh exit code $0): administrator rights are required; remove it manually in Windows Security if it exists."
-  dcs_fw_done:
+  dcs_un_fw_done:
 SectionEnd

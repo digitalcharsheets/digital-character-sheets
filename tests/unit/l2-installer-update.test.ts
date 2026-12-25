@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  between,
   installerFunction,
   installerLines,
   installerSection,
@@ -24,20 +25,6 @@ import {
 const main = installerSection(template, 'Section "$(SecApp)" SecApp');
 const init = installerFunction(template, '.onInit');
 const runApp = installerFunction(template, 'RunApp');
-
-/** Текст между маркерами (первое вхождение start после startFrom). */
-function between(
-  text: string,
-  start: string,
-  end: string,
-  startFrom = 0,
-): string {
-  const from = text.indexOf(start, startFrom);
-  expect(from, `нет маркера ${start}`).toBeGreaterThanOrEqual(0);
-  const to = text.indexOf(end, from + start.length);
-  expect(to, `нет маркера ${end} после ${start}`).toBeGreaterThan(from);
-  return text.slice(from, to);
-}
 
 const defaultBranch = between(main, 'dcs_default_dir:', 'dcs_custom_dir:');
 const customBranch = between(main, 'dcs_custom_dir:', 'dcs_entries:');
@@ -166,7 +153,7 @@ describe('L2 installer: staging, data/ и откат в папке по умол
     );
   });
 
-  it('обязательные файлы: трей, launcher, desktop-модули, start.js, runtime, server, package, manifest, uninstall', () => {
+  it('обязательные файлы: трей, launcher, desktop-модули (включая uninstall), start.js, runtime, server, package, manifest, uninstall', () => {
     const required = between(
       template,
       '!macro DCS_CHECK_REQUIRED',
@@ -180,6 +167,7 @@ describe('L2 installer: staging, data/ и откат в папке по умол
       '"desktop-ops.mjs"',
       '"desktop-protocol.mjs"',
       '"desktop-settings.mjs"',
+      '"desktop-uninstall.mjs"',
       '"start.js"',
       '"server.js"',
       '"package.json"',
@@ -355,8 +343,9 @@ describe('L2 installer: выборы при обновлении, /S и сооб
     expect(installerOnly).not.toMatch(
       /(?:Delete|RMDir|Rename|WriteRegStr)[^\n]*desktop\.json/,
     );
+    // data-move.json удаляется деинсталлятором; каталоги data/ не трогаются.
     expect(template).not.toMatch(
-      /(?:Delete|RMDir|Rename)[^\n]*DigitalCharsheets\\data/,
+      /(?:Delete|RMDir|Rename)[^\n]*DigitalCharsheets\\data(?=[\\"])/,
     );
   });
 

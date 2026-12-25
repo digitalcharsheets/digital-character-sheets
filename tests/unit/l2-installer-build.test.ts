@@ -109,9 +109,11 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
   it('buildPayloadManifest: файлы F|, папки D| глубже первыми, без data', () => {
     const root = makeTempDir('dcs-l2-manifest-');
     const kit = makeKit(root);
+    expect(REQUIRED_KIT_FILES).toContain('desktop-uninstall.mjs');
     const payload = buildPayloadManifest(kit);
     expect(payload.files).toContain('server.js');
     expect(payload.files).toContain('desktop-ops.mjs');
+    expect(payload.files).toContain('desktop-uninstall.mjs');
     expect(payload.files).toContain('lan-access.cmd');
     expect(payload.files).toContain('runtime\\node.exe');
     expect(payload.files).toContain('docs\\lan.md');

@@ -9,7 +9,7 @@
 истины по NDJSON. Этот файл описывает сборку, поставку, CLI, окно/мутекс, коды
 возврата, логи и ограничения **этапа 3**.
 
-## Что уже есть (этапы 3–9)
+## Что уже есть (этапы 3–10)
 
 - `dcs-tray.exe` (x64, GUI-subsystem, без окна в панели задач, без консоли):
   запуск агента без окна, Job Object с `KILL_ON_JOB_CLOSE`, pipe stdin/stdout,
@@ -31,7 +31,16 @@
   `Digital Character Sheets (LAN)` для `<appDir>\runtime\node.exe`,
   `profile=private`; self-elevation через `ShellExecuteExW` `runas`,
   внутренние флаги `--allow-lan-elevated`/`--remove-lan-elevated`.
-- CLI: `--help`, `--version`, `--app-dir PATH` (для `--shutdown` и LAN),
+  `--remove-lan` при отсутствии правила возвращает `0` без UAC.
+- **Этап 10:** `--uninstall-data` — интерактивное удаление данных для
+  деинсталлятора: `--inspect` через `desktop-uninstall.mjs`, затем
+  последовательные MessageBox-решения (данные? по умолчанию сохранить;
+  финальный бэкап? по умолчанию да → folder picker; отказ/отмена picker'а →
+  отдельное подтверждение «без бэкапа?» по умолчанию нет; бэкапы? по
+  умолчанию сохранить), вызов helper'а и итоговый MessageBox. Коды: `0` —
+  продолжать удаление (в т.ч. ничего не выбрано), `2` — отмена, `1` — ошибка.
+- CLI: `--help`, `--version`, `--app-dir PATH` (для `--shutdown`, LAN и
+  `--uninstall-data`),
   `--shutdown --report-running` (код `4`, если трей был запущен и штатно
   остановлен; для установщика).
 - **Этап 4:** диалог «Данные первого входа» (`credentials` → логин/пароль,
@@ -66,6 +75,7 @@
 | `agent.{h,cpp}` | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог. |
 | `autostart.{h,cpp}` | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление. |
 | `picker.{h,cpp}` | Стандартные `IFileOpenDialog` (папка/архив `*.tar.gz`), проверка локального фиксированного каталога. |
+| `uninstall.{h,cpp}` | `--uninstall-data`: inspect/execute через `desktop-uninstall.mjs`, MessageBox-решения, folder picker, итог; test-hook env. |
 | `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход. |
 | `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
 | `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
@@ -295,15 +305,17 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | `dcs-tray.exe [--background]` | Обычный трей / трей без браузера | `0` — штатный выход; `1` — не удалось создать mutex/окно |
 | `dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]` | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева | `0` — не запущено (или остановлено без `--report-running`); `4` — трей был запущен и штатно остановлен (только с `--report-running`, для установщика); `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка (в т.ч. трей завершился с ненулевым кодом) |
 | `dcs-tray.exe --allow-lan [--app-dir PATH]` | Добавить/обновить правило брандмауэра; не elevated — self-elevation UAC | `0` — готово; `2` — UAC отменён; `3` — не найден `runtime\node.exe`; `1` — ошибка |
-| `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило (отсутствие правила — успех) | `0` — готово; `2` — UAC отменён; `1` — ошибка |
+| `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило; до elevation проверяет `netsh show`: если правила нет — сразу успех без UAC | `0` — готово (в т.ч. правила не было); `2` — UAC отменён; `1` — ошибка |
+| `dcs-tray.exe --uninstall-data [--app-dir PATH]` | Интерактивное удаление данных через `desktop-uninstall.mjs` (см. «Удаление данных»); сам трей не запускает/не останавливает и не удаляет app/ярлыки | `0` — продолжать удаление (решения приняты/ничего не выбрано); `2` — отменено пользователем (Cancel); `1` — ошибка (helper/JSON/picker/удаление; при `invalid_path`/`backup_failed` ничего не удалено, при `delete_failed` — частичное удаление и details) |
 | `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы. Outer передаёт `--app-dir` и `--tray-log <path>` (явный журнал для elevated-ветки) | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
 | `dcs-tray.exe --help`, `-h`, `/?` | Текст помощи (EN/RU по языку Windows) | `0` |
 | `dcs-tray.exe --version` | `Digital Character Sheets tray <версия> (protocol 1)` | `0` |
 | неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help` | `64` |
 
 `--app-dir PATH` должен быть абсолютным (`C:\...` или UNC); применяется к
-`--shutdown` и LAN-режимам (включая elevated-шаг: внешний процесс передаёт
-его повышенному). `--background` не сочетается с CLI-режимами.
+`--shutdown`, LAN-режимам (включая elevated-шаг: внешний процесс передаёт
+его повышенному) и `--uninstall-data`. `--background` не сочетается с
+CLI-режимами.
 `--report-running` имеет смысл только с `--shutdown` (иначе `64`): установщик
 по коду `4` понимает, что нужно вернуть сервер после обновления, а по `0` —
 что приложение не было запущено.
@@ -400,6 +412,57 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 обычном запуске, balloon в `--background`). Состояние `error` от агента
 показывается штатным путём; сервер не стартует до вмешательства.
 
+### Удаление данных (`--uninstall-data`, этап 10)
+
+Вызывает деинсталлятор интерактивно **до** удаления файлов (сам трей при
+этом уже остановлен через `--shutdown --report-running`); вручную тоже можно,
+но тогда трей нужно закрыть заранее — иначе helper вернёт `delete_failed` на
+занятых файлах. `--uninstall-data` не запускает и не останавливает трей, не
+трогает Startup/ярлыки/app/`desktop.json`/`data-move.json` — это зона
+установщика; данные/бэкапы удаляет только `desktop-uninstall.mjs`.
+
+Порядок:
+1. `runtime\node.exe <appDir>\desktop-uninstall.mjs --inspect --app-dir
+   <appDir>` → `{ok, appDir, dataDirs:[{path,exists,bytes}], backupDirs,
+   hasData, hasBackups}`. Если `hasData=false && hasBackups=false` — выход `0`
+   **без диалогов**.
+2. «Удалить данные приложения?» — `Yes/No/Cancel`, по умолчанию **No**
+   (сохранить); показываются пути и размеры; `Cancel` → код `2`.
+3. Если данные удаляются: «Создать финальную резервную копию?» — `Yes/No`,
+   по умолчанию **Yes**. `Yes` → стандартный folder picker, старт в
+   `Documents\Digital Character Sheets Backups` (папка создаётся при
+   необходимости; helper создаёт её сам, если нет); отмена picker'а или `No`
+   → отдельное подтверждение «Удалить данные без финальной резервной копии?»
+   (`Yes/No`, по умолчанию **No**; `No` — данные сохраняем).
+4. «Удалить резервные копии?» — отдельный `Yes/No/Cancel`, по умолчанию
+   **No**; задаётся, только если `hasBackups`; можно удалить бэкапы, сохранив
+   данные. `Cancel` → код `2`.
+5. Execute: `--app-dir DIR [--delete-data] [--delete-backups]
+   [--final-backup-dir DIR]` → `{ok, finalBackup, finalBackups, deletedData,
+   deletedBackups, keptData, keptBackups, warnings}`; итоговый MessageBox с
+   путями финальных копий, удалённым/сохранённым и предупреждениями. Ошибки
+   helper'а: `invalid_path`/`backup_failed` — сообщение, ничего не удалено;
+   `delete_failed` — `details.remaining*/errors` и код `1`.
+6. Если пользователь всё сохранил (или declined удаление данных и бэкапов) —
+   код `0` без итогового диалога (для деинсталлятора это «продолжать»).
+
+Коды: `0` — продолжать удаление (в т.ч. ничего не выбрано), `2` — пользователь
+отменил (`Cancel` в вопросах данных/бэкапов; uninstaller делает Abort, ничего
+не удалено), `1` — ошибка (helper/JSON/picker/удаление), `64` — неверные
+аргументы. При ошибках до execute helper не вызывается; при `delete_failed`
+часть целей уже удалена — это видно в `details`.
+
+Test-only автоматизация (только при `DCS_TRAY_TEST_HOOK=1`; без неё — только
+UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запятую: `keep`,
+`delete-data`, `delete-backups`, `backup` (с `delete-data`: финальный бэкап),
+`no-backup` (с `delete-data`: без бэкапа), `cancel` (сразу код `2`), `inspect`
+(только inspect, JSON в stdout, код `0`). `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR`
+— абсолютный путь финального бэкапа (если не задан — папка по умолчанию).
+`DCS_TRAY_TEST_UNINSTALL_AUTO=1` — автоматический режим без токенов (keep).
+В test-режиме диалоги/picker пропускаются, а в stdout печатается JSON helper'а
+(`inspect` или execute; при ошибке — `{ok:false,error}`; `cancel` — пусто).
+В интерактивном режиме stdout не используется (диалоги + MessageBox).
+
 ### `--shutdown`: как ищется и что считается старой версией
 
 1. `FindWindowW("DigitalCharsheets.Tray.Window", nullptr)` с повторами до 3 с
@@ -452,9 +515,11 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
   `show rule`: правило должно существовать. `netsh` запускается скрыто
   (`CREATE_NO_WINDOW`), exit code пишется в `tray.log`; итог определяется по
   `show`, а не только по коду `add`.
-- `--remove-lan`: `show rule` → если правила нет, успех (`0`); иначе `delete
-  rule name="Digital Character Sheets (LAN)"` → `show rule` подтверждает
-  отсутствие. Elevated-шаг не требует `runtime\node.exe`.
+- `--remove-lan`: до elevation `show rule`; если правила нет — сразу успех
+  (`0`) без UAC. Если есть — `delete rule name="Digital Character Sheets
+  (LAN)"` → `show rule` подтверждает отсутствие. Elevated-шаг не требует
+  `runtime\node.exe`. Это позволяет установщику вызывать `--remove-lan` из
+  `$PLUGINSDIR` best-effort после удаления app: без правила UAC не появится.
 - Если `--allow-lan` вызван из уже elevated процесса (установщик, консоль
   администратора) — UAC не запрашивается, правило применяется напрямую.
 - Меню трея вызывает ту же операцию и показывает сообщение: успех, отмена UAC,
@@ -474,6 +539,7 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | Иконка трея | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк) |
 | Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1006` backup, `1007` restore, `1008` LAN, `1009` settings, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск, `1015` папка бэкапов), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
 | Тестовые env-обходы picker'ов (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_RESTORE_PATH` заменяет выбор `.tar.gz` в `restore`, `DCS_TRAY_TEST_MOVE_TARGET` — выбор папки в `moveData` (подтверждение/прогресс/ответы остаются реальными). Без хука переменные игнорируются. |
+| Тестовые env `--uninstall-data` (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_UNINSTALL_CHOICES` (токены `keep`, `delete-data`, `delete-backups`, `backup`, `no-backup`, `cancel`, `inspect`; см. «Удаление данных»), `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` (абсолютный путь финального бэкапа), `DCS_TRAY_TEST_UNINSTALL_AUTO=1` (авто-режим keep без токенов). Без хука/без CHOICES/AUTO — только интерактивный UI. |
 | Окно параметров (`IDD_SETTINGS`) | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3017`): автозапуск, порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close. |
 | Progress-диалог (`IDD_PROGRESS`) | `IDD_PROGRESS` (`203`), `IDC_PROGRESS_TEXT` (`3101`), `IDC_PROGRESS_CLOSE` (`3102`); «Закрыть» активна после терминального ответа. |
 | Первый вход | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`. |
@@ -576,13 +642,18 @@ unit-тесты) и на Win11 фейковым kit (`win11-smoke.ps1`, `win11-f
 для `win11-stand`: CLI, обычный запуск с `open app`, второй экземпляр,
 `stop`/`restart`/`exit` через тестовый хук, `--background`, `--shutdown` → 0,
 `--shutdown --report-running` → 4, старый консольный `runtime\node.exe` → 2,
-отсутствие `node.exe` → 3, автозапуск через пункт меню, LAN/UAC (отмена → 2,
+отсутствие `node.exe` → 3, `--remove-lan` при отсутствии правила → 0 без UAC,
+автозапуск через пункт меню, LAN/UAC (отмена → 2,
 allow → 0 + правило, remove → 0 без правила), `win11-firstrun.ps1`
 (авто-диалог первого входа в `--background`, копирование пароля в буфер,
 чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню,
-`--shutdown --report-running` → 4), а также `win11-settings.ps1` (окно
+`--shutdown --report-running` → 4), `win11-settings.ps1` (окно
 параметров, порт 31111/занятый 31113, автозапуск, `moveData` с
-`cleanupPending`, `backup`, `restore`, recovery-событие). Подробности,
+`cleanupPending`, `backup`, `restore`, recovery-событие), а также
+`win11-uninstall.ps1` на **реальном установленном kit** (helper `--inspect`/
+execute и test-hook ветки `--uninstall-data`: inspect/keep/cancel/delete-data/
+delete-backups/финальный бэкап/нет данных; `--remove-lan` без правила — 0 без
+UAC; изолированный LOCALAPPDATA, установленный app не меняется). Подробности,
 команды и ожидаемые результаты — в
 [`tests/windows/README.md`](tests/windows/README.md). RDP-сессию открывает
 `win11-stand`/lead; оркестратор
@@ -595,8 +666,22 @@ balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный 
 
 ## Ограничения этапов 3–4 и что осталось
 
-- `--uninstall-data` и удаление данных/ярлыков при деинсталляции (этап 10) —
-  не реализованы; `--uninstall-data` не начинался.
+- **Удаление данных (`--uninstall-data`)**: интерактивный GUI-прогон
+  (MessageBox + folder picker + итог) автоматизирован только через test-hook
+  env; ручной сценарий (keep по умолчанию; удаление с финальным бэкапом;
+  удаление бэкапов; отмена) и скриншоты — приёмка этапа. Test-hook ветки и
+  helper проверяются `win11-uninstall.ps1` на реальном установленном app с
+  изолированным LOCALAPPDATA; нативные MessageBox/folder picker кликами не
+  автоматизированы. `--uninstall-data` не останавливает трей: при ручном
+  запуске закройте трей заранее, иначе helper вернёт `delete_failed` на
+  занятых файлах; деинсталлятор сначала делает `--shutdown --report-running`.
+  `--uninstall-data` не удаляет app/ярлыки/Startup/`desktop.json`/`data-move.json`
+  и не запускает трей — это зона uninstaller'а; `/S` helper не вызывает и
+  данные/бэкапы сохраняет.
+- `--remove-lan` при наличии правила по-прежнему требует UAC (отмена → 2);
+  при отсутствии правила UAC не запрашивается (проверяется `win11-smoke.ps1`
+  на базовой линии без правила). `show rule` при ошибке netsh трактуется как
+  неизвестность → обычный путь с elevation.
 - Нативные `IFileOpenDialog` (выбор папки для `moveData` и файла `.tar.gz` для
   `restore`) — стандартные диалоги ОС; автоматический Win11-сценарий обходит
   их test-only env-переменными, а сам выбор проверяется вручную/на реальном

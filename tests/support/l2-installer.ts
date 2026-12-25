@@ -33,3 +33,17 @@ export function installerFunction(text: string, name: string): string {
 export function installerLines(text: string, needle: string): string[] {
   return text.split('\n').filter((line) => line.includes(needle));
 }
+
+/** Текст между маркерами (первое вхождение start после startFrom). */
+export function between(
+  text: string,
+  start: string,
+  end: string,
+  startFrom = 0,
+): string {
+  const from = text.indexOf(start, startFrom);
+  if (from < 0) throw new Error(`нет маркера ${start}`);
+  const to = text.indexOf(end, from + start.length);
+  if (to <= from) throw new Error(`нет маркера ${end} после ${start}`);
+  return text.slice(from, to);
+}

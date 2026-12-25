@@ -232,17 +232,18 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
     );
   });
 
-  it('сначала останавливает трей; при старой консоли/таймауте — сообщение и Abort до удаления', () => {
-    // Остановка идёт до удаления файлов и без --report-running: код 0 значит
-    // «остановлено или не запущено», 2 — старая консольная версия, 1 — сбой.
+  it('сначала останавливает трей через --report-running; 2 и ошибка — сообщение и Abort до удаления', () => {
+    // Остановка идёт до удаления файлов: --report-running различает 0 (не
+    // запущено) и 4 (трей остановлен); 2 — старая консольная версия, 1 — сбой.
     const stopAt = uninstall.indexOf(
-      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --app-dir "$INSTDIR"' $R0`,
+      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0`,
     );
     expect(stopAt).toBeGreaterThan(0);
     expect(stopAt).toBeLessThan(
       uninstall.indexOf('FindFirst $0 $1 "$INSTDIR\\*"'),
     );
-    expect(uninstall).not.toContain('--report-running');
+    expect(uninstall).toContain('${ElseIf} $R0 == 0');
+    expect(uninstall).toContain('${ElseIf} $R0 == 4');
     expect(uninstall).toContain('${If} $R0 == 2');
     expect(uninstall).toContain('$(StrUninstOldConsole)');
     expect(uninstall).toContain('$(StrUninstShutdownFailed)');
@@ -254,7 +255,7 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
     );
   });
 
-  it('удаляет app, ярлыки и реестр, data/ не трогает и не спрашивает про данные', () => {
+  it('удаляет app, ярлыки, реестр, desktop.json и data-move.json; data/ не трогает', () => {
     expect(uninstall).toContain('SetShellVarContext current');
     expect(uninstall).toContain('SetOutPath "$TEMP"');
     expect(uninstall).toContain('DeleteRegKey HKCU "${UNINST_KEY}"');
@@ -283,16 +284,25 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
     expect(uninstall).toContain('dcs_un_custom:');
     expect(uninstall).toContain('!insertmacro DCS_REMOVE_MANIFESTED');
     expect(uninstall).toContain('{{CUSTOM_UNINSTALL_FALLBACK}}');
-    // Интерактивное удаление не спрашивает, удалять ли данные.
+    // Вопросы про данные/бэкапы задаёт нативный helper (--uninstall-data),
+    // а не MB_YESNO в NSIS; в /S helper не вызывается.
     expect(template).not.toContain('MB_YESNO');
     expect(template).not.toContain('MB_YESNOCANCEL');
-    // Деинсталлятор не запускает helper через runas (без UAC): правило
-    // удаляется best-effort через netsh и ошибка игнорируется.
+    expect(uninstall).toContain(
+      'Delete "$LOCALAPPDATA\\DigitalCharsheets\\data-move.json"',
+    );
+    expect(uninstall).toContain('RMDir "$LOCALAPPDATA\\DigitalCharsheets"');
+    // Best-effort LAN: интерактивно — helper из $PLUGINSDIR, в /S — старый
+    // unelevated netsh (UAC в тихом режиме не показывается).
     expect(uninstall).not.toContain('runas');
     expect(uninstall).toContain(
       'nsExec::ExecToLog \'netsh advfirewall firewall delete rule name="${RULE_NAME}"\'',
     );
-    expect(uninstall).toContain('StrCmp $0 "0" dcs_fw_done');
+    expect(uninstall).toContain('StrCmp $0 "0" dcs_un_fw_done');
+    expect(uninstall).toContain('IfSilent dcs_un_fw_legacy');
+    expect(uninstall).toContain(
+      `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR"' $R0`,
+    );
   });
 
   it('занятые файлы: проверка остатков до удаления ярлыков и реестра', () => {

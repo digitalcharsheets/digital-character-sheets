@@ -74,6 +74,7 @@ export const REQUIRED_KIT_FILES = [
   'desktop-ops.mjs',
   'desktop-protocol.mjs',
   'desktop-settings.mjs',
+  'desktop-uninstall.mjs',
   'start.cmd',
   'start.command',
   'start.sh',

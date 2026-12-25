@@ -158,6 +158,12 @@ const Entry kEntries[] = {
      L"Не удалось отправить команду агенту"},
     {Str::ErrorUnknown, L"Unknown agent error",
      L"Неизвестная ошибка агента"},
+    {Str::ErrorUninstallHelperMissing,
+     L"Data removal helper not found (desktop-uninstall.mjs or runtime\\node.exe).",
+     L"Не найден помощник удаления данных (desktop-uninstall.mjs или runtime\\node.exe)."},
+    {Str::ErrorUninstallHelperFailed,
+     L"The data removal helper failed.",
+     L"Помощник удаления данных завершился с ошибкой."},
 
     {Str::NotifyErrorTitle, L"Server error", L"Ошибка сервера"},
     {Str::NotifyDegradedTitle, L"Server degraded",
@@ -404,6 +410,96 @@ const Entry kEntries[] = {
     {Str::PickerError, L"Could not open the selection dialog.",
      L"Не удалось открыть окно выбора."},
 
+    // Удаление данных (--uninstall-data, этап 10).
+    {Str::UninstallTitle,
+     L"Digital Character Sheets — remove data",
+     L"Digital Character Sheets — удаление данных"},
+    {Str::UninstallDataQuestionPrefix,
+     L"Delete the application data?\n\nThese folders will be removed:\n",
+     L"Удалить данные приложения?\n\nБудут удалены:\n"},
+    {Str::UninstallDataQuestionSuffix,
+     L"\n\nThis cannot be undone.\n\nDelete the data?",
+     L"\n\nЭто действие необратимо.\n\nУдалить данные?"},
+    {Str::UninstallBackupsQuestionPrefix,
+     L"Delete backup folders?\n\nThese folders will be removed:\n",
+     L"Удалить резервные копии?\n\nБудут удалены:\n"},
+    {Str::UninstallBackupsQuestionSuffix,
+     L"\n\nThis cannot be undone.\n\nDelete the backups?",
+     L"\n\nЭто действие необратимо.\n\nУдалить резервные копии?"},
+    {Str::UninstallFinalBackupQuestion,
+     L"Create a final backup of the data before deletion?\n\n"
+     L"The archive will be saved to the selected folder (default: "
+     L"Documents\\\\Digital Character Sheets Backups).",
+     L"Создать финальную резервную копию данных перед удалением?\n\n"
+     L"Архив будет сохранён в выбранную папку (по умолчанию: "
+     L"Документы\\\\Digital Character Sheets Backups)."},
+    {Str::UninstallFinalBackupTitle, L"Final backup", L"Финальная резервная копия"},
+    {Str::UninstallPickBackupTitle,
+     L"Choose the final backup folder",
+     L"Выберите папку для финальной резервной копии"},
+    {Str::UninstallNoBackupTitle,
+     L"Delete without a backup",
+     L"Удаление без резервной копии"},
+    {Str::UninstallNoBackupQuestion,
+     L"Delete the data without a final backup?\n\n"
+     L"Deleted data cannot be restored.",
+     L"Удалить данные без финальной резервной копии?\n\n"
+     L"Восстановить данные после удаления будет невозможно."},
+    {Str::UninstallDoneTitle,
+     L"Data removal complete",
+     L"Удаление данных завершено"},
+    {Str::UninstallDonePrefix, L"Done.\n\n", L"Готово.\n\n"},
+    {Str::UninstallFinalBackupLabel,
+     L"Final backup:\n",
+     L"Финальная резервная копия:\n"},
+    {Str::UninstallFinalBackupsLabel,
+     L"Final backups:\n",
+     L"Финальные резервные копии:\n"},
+    {Str::UninstallDeletedDataLabel, L"Deleted data:\n", L"Удалены данные:\n"},
+    {Str::UninstallDeletedBackupsLabel,
+     L"Deleted backups:\n",
+     L"Удалены резервные копии:\n"},
+    {Str::UninstallKeptDataLabel, L"Kept data:\n", L"Сохранены данные:\n"},
+    {Str::UninstallKeptBackupsLabel,
+     L"Kept backups:\n",
+     L"Сохранены резервные копии:\n"},
+    {Str::UninstallWarningsLabel, L"Warnings:\n", L"Предупреждения:\n"},
+    {Str::UninstallErrorTitle, L"Data removal error", L"Ошибка удаления данных"},
+    {Str::UninstallErrorPrefix,
+     L"Data removal failed.\n\n",
+     L"Не удалось выполнить удаление.\n\n"},
+    {Str::UninstallErrorNoChanges,
+     L"Data and backups were not changed.",
+     L"Данные и резервные копии не изменены."},
+    {Str::UninstallDeletePartial,
+     L"Removal was only partially completed.",
+     L"Удаление выполнено частично."},
+    {Str::UninstallRemainingLabel, L"Remaining:\n", L"Осталось:\n"},
+    {Str::UninstallErrorsLabel, L"Errors:\n", L"Ошибки:\n"},
+    {Str::UninstallDeletedLabel, L"Deleted:\n", L"Удалено:\n"},
+    {Str::UninstallBytesB, L" B", L" Б"},
+    {Str::UninstallBytesKb, L" KB", L" КБ"},
+    {Str::UninstallBytesMb, L" MB", L" МБ"},
+    {Str::UninstallBytesGb, L" GB", L" ГБ"},
+    {Str::UninstallNodeMissing,
+     L"runtime\\\\node.exe was not found in the application folder.",
+     L"Не найден runtime\\\\node.exe в папке приложения."},
+    {Str::UninstallHelperMissing,
+     L"desktop-uninstall.mjs was not found in the application folder.",
+     L"Не найден desktop-uninstall.mjs в папке приложения."},
+    {Str::UninstallHelperStartFailed,
+     L"Failed to start the data removal helper.",
+     L"Не удалось запустить помощник удаления данных."},
+    {Str::UninstallHelperTimeout,
+     L"The data removal helper did not finish in time.",
+     L"Помощник удаления данных не завершился вовремя."},
+    {Str::UninstallHelperBadOutput,
+     L"The data removal helper returned an invalid response.",
+     L"Помощник удаления данных вернул некорректный ответ."},
+    {Str::UninstallBackupDirInvalid,
+     L"The final backup folder must be an absolute path.",
+     L"Папка финальной резервной копии должна быть абсолютным путём."},
+
     {Str::CliErrorPrefix, L"Error: ", L"Ошибка: "},
     {Str::CliUnknownArgument, L"Unknown argument", L"Неизвестный аргумент"},
     {Str::CliTryHelp, L"Run dcs-tray.exe --help for the list of modes.",
@@ -457,8 +553,19 @@ const Entry kEntries[] = {
      L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"
      L"      Add or remove the firewall rule \"Digital Character Sheets (LAN)\"\n"
      L"      for <app-dir>\\runtime\\node.exe (private profile). Requests\n"
-     L"      elevation (UAC) when needed. Exit codes: 0 - done;\n"
+     L"      elevation (UAC) when needed; --remove-lan does nothing (exit 0)\n"
+     L"      when the rule is already absent. Exit codes: 0 - done;\n"
      L"      2 - UAC cancelled; 3 - runtime\\node.exe not found; 1 - error.\n"
+     L"\n"
+     L"  dcs-tray.exe --uninstall-data [--app-dir PATH]\n"
+     L"      Interactive data removal for the uninstaller: inspects the data\n"
+     L"      and backup folders with desktop-uninstall.mjs, asks whether to\n"
+     L"      delete the data (default: keep) and whether to create a final\n"
+     L"      backup, asks separately about backups, then runs the helper.\n"
+     L"      Does not stop the tray or delete the app/shortcuts. Exit codes:\n"
+     L"      0 - proceed with uninstall (also when nothing was selected);\n"
+     L"      2 - cancelled by the user; 1 - error (nothing deleted on helper\n"
+     L"      validation/backup errors).\n"
      L"\n"
      L"  dcs-tray.exe --help\n"
      L"  dcs-tray.exe --version\n"
@@ -494,8 +601,19 @@ const Entry kEntries[] = {
      L"      Добавить или удалить правило брандмауэра «Digital Character\n"
      L"      Sheets (LAN)» для <app-dir>\\runtime\\node.exe (профиль\n"
      L"      «частная сеть»). При необходимости запрашивает повышение прав\n"
-     L"      (UAC). Коды возврата: 0 — готово; 2 — UAC отменён;\n"
-     L"      3 — не найден runtime\\node.exe; 1 — ошибка.\n"
+     L"      (UAC); --remove-lan при отсутствии правила ничего не делает\n"
+     L"      (код 0) и UAC не показывает. Коды возврата: 0 — готово;\n"
+     L"      2 — UAC отменён; 3 — не найден runtime\\node.exe; 1 — ошибка.\n"
+     L"\n"
+     L"  dcs-tray.exe --uninstall-data [--app-dir PATH]\n"
+     L"      Интерактивное удаление данных для деинсталлятора: опрашивает\n"
+     L"      папки данных и бэкапов через desktop-uninstall.mjs, спрашивает,\n"
+     L"      удалять ли данные (по умолчанию — сохранить) и нужен ли\n"
+     L"      финальный бэкап, отдельно спрашивает про бэкапы, затем вызывает\n"
+     L"      помощника. Трей не останавливает и app/ярлыки не удаляет.\n"
+     L"      Коды возврата: 0 — продолжать удаление (в т.ч. если ничего не\n"
+     L"      выбрано); 2 — отменено пользователем; 1 — ошибка (при ошибках\n"
+     L"      проверки/бэкапа ничего не удалено).\n"
      L"\n"
      L"  dcs-tray.exe --help\n"
      L"  dcs-tray.exe --version\n"
@@ -556,6 +674,8 @@ const ErrorEntry kErrorCodes[] = {
     {"port_not_released", Str::ErrorPortNotReleased},
     {"not_implemented", Str::ErrorNotImplemented},
     {"internal_error", Str::ErrorInternalError},
+    {"uninstall_helper_missing", Str::ErrorUninstallHelperMissing},
+    {"uninstall_helper_failed", Str::ErrorUninstallHelperFailed},
 
     // Локальные коды трея: агент их не присылает, но UI показывает их так же.
     {"agent_missing", Str::ErrorAgentMissing},

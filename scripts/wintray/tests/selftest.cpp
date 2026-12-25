@@ -582,7 +582,8 @@ void CheckStrings() {
   }
   for (const char* local : {"agent_missing", "agent_launch_failed",
                             "agent_exited", "agent_timeout", "agent_protocol",
-                            "agent_pipe"}) {
+                            "agent_pipe", "uninstall_helper_missing",
+                            "uninstall_helper_failed"}) {
     Check(ErrorCodeText(local, Lang::En) != nullptr &&
               ErrorCodeText(local, Lang::Ru) != nullptr,
           std::string("strings: нет текста для локального кода ") + local);
@@ -607,6 +608,41 @@ void CheckStrings() {
             std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--shutdown") !=
                 std::wstring::npos,
         "strings: --help содержит --shutdown в обеих локалях");
+  Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--uninstall-data") !=
+            std::wstring::npos &&
+            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--uninstall-data") !=
+                std::wstring::npos,
+        "strings: --help содержит --uninstall-data в обеих локалях");
+  Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"UAC не показывает") !=
+            std::wstring::npos &&
+            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"does nothing") !=
+                std::wstring::npos,
+        "strings: --help описывает --remove-lan без UAC при отсутствии правила");
+
+  // Этап 10: тексты диалогов --uninstall-data и ключевые решения.
+  for (Str id :
+       {Str::UninstallTitle, Str::UninstallDataQuestionPrefix,
+        Str::UninstallDataQuestionSuffix, Str::UninstallBackupsQuestionPrefix,
+        Str::UninstallBackupsQuestionSuffix, Str::UninstallFinalBackupQuestion,
+        Str::UninstallNoBackupQuestion, Str::UninstallDoneTitle,
+        Str::UninstallErrorTitle, Str::UninstallErrorNoChanges,
+        Str::UninstallDeletePartial, Str::UninstallNodeMissing,
+        Str::UninstallHelperMissing, Str::UninstallHelperBadOutput,
+        Str::UninstallBytesMb}) {
+    Check(Get(id, Lang::En) != nullptr && Get(id, Lang::Ru) != nullptr,
+          "strings: uninstall-строка отсутствует, id " +
+              std::to_string(static_cast<int>(id)));
+  }
+  Check(std::wstring(Get(Str::UninstallTitle, Lang::Ru)).find(L"удаление") !=
+            std::wstring::npos,
+        "strings: RU-заголовок удаления данных");
+  Check(std::wstring(Get(Str::UninstallFinalBackupQuestion, Lang::Ru))
+                .find(L"Digital Character Sheets Backups") !=
+            std::wstring::npos,
+        "strings: вопрос о финальном бэкапе упоминает папку по умолчанию");
+  Check(std::wstring(Get(Str::UninstallNoBackupQuestion, Lang::Ru))
+                .find(L"без финальной") != std::wstring::npos,
+        "strings: отдельное подтверждение удаления без бэкапа");
 }
 
 void EmitCommands() {

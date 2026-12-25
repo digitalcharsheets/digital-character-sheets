@@ -8,8 +8,10 @@ Next/агент не нужны: в фейковом kit вместо агент
 
 Что проверяется:
 
-- CLI: `--version`, `--help`, неизвестный аргумент (`64`), относительный
-  `--app-dir` (`64`), `--shutdown` при незапущенном трее (`0`);
+- CLI: `--version`, `--help` (включая `--uninstall-data`), неизвестный
+  аргумент (`64`), относительный `--app-dir` (`64`), `--shutdown` при
+  незапущенном трее (`0`); `--remove-lan` при отсутствии правила — `0` без
+  UAC (быстро; проверяется на базовой линии, когда правила ещё нет);
 - `--shutdown` при чужом «старом консольном» `runtime\node.exe` в папке kit
   → `2` (процесс не убивается, в stderr — причина);
 - отсутствие `runtime\node.exe`: `--allow-lan` → `3` (без UAC), а
@@ -42,6 +44,13 @@ Next/агент не нужны: в фейковом kit вместо агент
   буфере обмена по кнопке, чекбокс автозапуска/ярлык, `open` из диалога,
   `setFirstRunSeen` после закрытия, повторный показ из меню (хук `1012`),
   `--shutdown --report-running` → `4`;
+- `win11-uninstall.ps1` (этап 10, **реальный установленный kit**, не
+  фейковый): helper `--inspect` напрямую и `--uninstall-data` с test-hook
+  env: `inspect`, `keep`, `cancel` (код 2), `delete-data,no-backup` (бэкапы и
+  соседний `.before-restore-*` целы), `delete-backups`, `delete-data,backup,
+  delete-backups` с финальным архивом в выбранной папке, нет данных/бэкапов
+  (код 0 без диалогов), `--remove-lan` без правила (0 без UAC). LOCALAPPDATA
+  подменяется на изолированный WorkRoot, установленный app не меняется;
 - `win11-settings.ps1` (этапы 7–9): окно параметров (хук `1009` →
   `getSettings`), автозапуск из окна, фиксированный порт `31111` через
   `setPort`, занятый `31113` (`DCS_FAKE_BUSY_PORT`) → сообщение об ошибке и
@@ -58,7 +67,14 @@ Next/агент не нужны: в фейковом kit вместо агент
 - визуальный вид иконки/tooltip/balloon и клики по реальному меню — хук
   заменяет клики, чтобы сценарий был детерминированным; иконки/меню
   проверяются вручную (скриншоты в `reports/wintray/`);
-- `WM_QUERYENDSESSION`/`WM_ENDSESSION` (реальный logoff стенда).
+- `WM_QUERYENDSESSION`/`WM_ENDSESSION` (реальный logoff стенда);
+- интерактивные MessageBox/folder picker `--uninstall-data` (реальные клики
+  «Да/Нет/Отмена», выбор папки) — ручной GUI-прогон на установленном app
+  (keep по умолчанию; удаление данных + финальный бэкап; удаление бэкапов;
+  отмена), см. ниже; автоматизированы test-hook ветки и helper;
+- реальный деинсталлятор (`uninstall.exe`: вызов `--uninstall-data` до
+  удаления app, `/S` сохраняет данные, `--remove-lan` из `$PLUGINSDIR`) —
+  зона l2-installer (`installer-smoke.ps1`).
 
 ## Файлы
 
@@ -71,6 +87,7 @@ Next/агент не нужны: в фейковом kit вместо агент
 | `win11-firstrun.ps1` | Первый вход и автозапуск: диалог, буфер обмена, чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню, `--report-running` → 4. |
 | `win11-settings.ps1` | Этапы 7–9: окно параметров, порт/port_busy, автозапуск, `moveData`/`cleanupPending`, `backup`, `restore`, recovery-событие. |
 | `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
+| `win11-uninstall.ps1` | Этап 10 на реальном установленном app: helper `--inspect`, test-hook ветки `--uninstall-data` (inspect/keep/cancel/delete-data/delete-backups/финальный бэкап/нет данных), `--remove-lan` без правила; изолированный LOCALAPPDATA. |
 | `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
 
 ## Подготовка
@@ -120,6 +137,12 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan
 
 # пересобрать kit и прогнать заново
 bash scripts/wintray/tests/windows/run-win11-smoke.sh --rebuild
+
+# этап 10 на уже установленном app (после installer-smoke l2; стенд поднят):
+# helper + test-hook ветки --uninstall-data, изолированный LOCALAPPDATA
+$W push scripts/wintray/tests/windows/win11-common.ps1 '%TEMP%\dcs-win11-stand\win11-common.ps1'
+$W push scripts/wintray/tests/windows/win11-uninstall.ps1 '%TEMP%\dcs-win11-stand\win11-uninstall.ps1'
+$W exec -t 300 --file scripts/wintray/tests/windows/win11-uninstall.ps1
 
 # если UAC-диалог на стенде появляется дольше 4 с
 bash scripts/wintray/tests/windows/run-win11-smoke.sh --uac-delay 7
@@ -223,7 +246,16 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 (вместо file picker), `DCS_FAKE_BUSY_PORT=31113` (port_busy),
 `DCS_FAKE_CLEANUP_PENDING=1` (cleanupPending), `DCS_FAKE_RECOVERY=cleanup`
 (recovery-событие на старте); подтверждения и progress-диалоги проходятся
-реальными кликами по кнопкам `IDYES`/`IDOK`/`BM_CLICK`.
+реальными кликами по кнопкам `IDYES`/`IDOK`/`BM_CLICK` (у MB_OK кнопка «ОК»
+имеет control id 2, а не 1 — проверено на Win11).
+
+`win11-uninstall.ps1` использует test-only env `--uninstall-data` (только при
+`DCS_TRAY_TEST_HOOK=1`): `DCS_TRAY_TEST_UNINSTALL_CHOICES` (`inspect`, `keep`,
+`cancel`, `delete-data`, `delete-backups`, `backup`, `no-backup`) и
+`DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR`; без `CHOICES`/`AUTO` трей показывает
+интерактивные диалоги. Скрипт не трогает реальный `%LOCALAPPDATA%` и
+установленный app: для дочерних процессов LOCALAPPDATA/APPDATA указывают на
+`%TEMP%\dcs-win11-stand\wintray-uninstall\...`; helper берёт цели оттуда.
 Это позволяет детерминированно проверить stop/restart/exit без кликов по
 трею/меню. Хук описан в основном `scripts/wintray/README.md`.
 
@@ -244,6 +276,9 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 `SETTINGS RESULT: PASSED (N checks)`; при падении — диагностика
 (`state.json`, `commands.log`, `tray.log`, `desktop-agent.log`, процессы kit).
 Оркестратор требует и код `0`, и маркер `SETTINGS RESULT: PASSED`.
+`win11-uninstall.ps1` печатает `PASS …`/`FAIL …` и заканчивается
+`UNINSTALL RESULT: PASSED (N checks)`; при падении — `tray.log`, stderr
+helper'а и дерево изолированного WorkRoot.
 При падении `win11-smoke.ps1` печатает диагностику: `state.json`,
 `commands.log`, `open.log`, `tray.log`, `desktop-agent.log`, список процессов
 из kit.
@@ -255,8 +290,9 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
   `click`, `key`).
 - `win11-lan.ps1` кликает UAC по координатам харнесса; при другом разрешении/
   масштабе/локали измените `WIN11_UAC_*` или `--uac-delay`.
-- `--remove-lan` всегда запрашивает UAC (проверка правила идёт в elevated-
-  процессе); отмена UAC на remove не входит в автоматический сценарий.
+- `--remove-lan` при наличии правила запрашивает UAC (отмена UAC на remove не
+  входит в автоматический сценарий); при отсутствии правила UAC не нужен —
+  это проверяет `win11-smoke.ps1` на базовой линии и `win11-uninstall.ps1`.
 - `--shutdown` ищет окно только в текущей сессии/рабочем столе; сценарий
   запускает всё в одной RDP-сессии.
 - Скорость: push ~35 МБ zip по drive redirection может занять десятки секунд;
@@ -273,9 +309,59 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
   запускается сценарием (проверяются target/args ярлыка).
 - `win11-smoke.ps1` не должен запускаться одновременно с другими тестами,
   использующими RDP-сессию; `run-win11-smoke.sh` предполагает одну сессию.
+- `win11-uninstall.ps1` требует **установленный** app с `desktop-uninstall.mjs`
+  (`runtime\node.exe`, `desktop-ops.mjs`, `desktop-settings.mjs`,
+  `launcher.mjs`); на фейковом kit он не запускается. Скрипт изолирует
+  LOCALAPPDATA/APPDATA на `%TEMP%\dcs-win11-stand\wintray-uninstall` и не
+  трогает установленный app/реальный профиль; portable `app\data` в app
+  должен отсутствовать (иначе helper включит его в цели — скрипт откажется
+  запускаться). Нативные MessageBox/folder picker интерактивного
+  `--uninstall-data` автоматизируются только test-hook env; ручной GUI-прогон
+  — ниже.
 - `win11-settings.ps1`: нативные `IFileOpenDialog` (выбор папки/архива)
   заменены тестовыми env-переменными (см. выше); сам выбор папки/файла —
   стандартный диалог ОС, проверяется вручную/на реальном kit. Текст
   MessageBox/статиков читается через `WM_GETTEXT`/`WM_SETTEXT`; при другой
   локали Windows проверки текста (`Перенос`, `бэкап`, `Восстановление`)
   ориентируются на русскую UI-локаль стенда.
+
+## Ручной GUI-прогон `--uninstall-data` (этап 10)
+
+Автоматический `win11-uninstall.ps1` проверяет helper и test-hook ветки; сами
+диалоги (MessageBox + folder picker) проверяются вручную на установленном app
+(после `installer-smoke` l2 или установки setup):
+
+1. Убедиться, что трей остановлен (`dcs-tray.exe --shutdown --report-running`),
+   а в данных/бэкапах есть тестовые файлы (можно создать вручную в
+   `%LOCALAPPDATA%\DigitalCharsheets\data` и `...\backups`; секреты не
+   нужны). Запустить `%LOCALAPPDATA%\DigitalCharsheets\app\dcs-tray.exe
+   --uninstall-data --app-dir "%LOCALAPPDATA%\DigitalCharsheets\app"`.
+2. **Keep по умолчанию**: «Удалить данные?» → «Нет»; «Удалить резервные
+   копии?» → «Нет»; итогового MessageBox нет, код `0`, файлы на месте.
+   Скриншот первого вопроса — в `reports/wintray/`.
+3. **Удаление данных + финальный бэкап**: «Да» → «Создать финальную
+   резервную копию?» → «Да» → folder picker (старт в
+   `Documents\Digital Character Sheets Backups`; можно согласиться с папкой
+   по умолчанию или выбрать свою) → «Удалить резервные копии?» → «Нет»;
+   итоговый MessageBox: путь(и) финального архива, удалённые данные,
+   сохранённые бэкапы; проверить, что архив `.tar.gz` существует, а data
+   удалена. Скриншоты: вопрос о бэкапе, picker, итог.
+4. **Удаление бэкапов при сохранении данных**: «Удалить данные?» → «Нет» →
+   «Удалить резервные копии?» → «Да»; итог: удалённые бэкапы, сохранённые
+   данные.
+5. **Отмена**: в вопросе о данных или бэкапах нажать «Отмена» (или закрыть
+   окно вопроса) → код `2`, ничего не удалено; `uninstall.exe` показывает
+   «удаление отменено» и Abort.
+6. **Без данных/бэкапов**: удалить оба каталога, запустить
+   `--uninstall-data` — диалогов нет, код `0`.
+7. **Отказ от финального бэкапа**: «Удалить данные?» → «Да» → «Создать
+   финальную резервную копию?» → «Нет» → «Удалить данные без финальной
+   резервной копии?» → «Да» (удаляет без архива) или «Нет» (данные
+   сохраняются; default — «Нет»).
+8. **Отмена picker'а**: «Создать финальную резервную копию?» → «Да» → в
+   picker'е «Отмена» → вопрос «Удалить данные без финальной резервной
+   копии?» default «Нет».
+
+Для проверки кодов/вывода без кликов используйте test-hook env и
+`win11-uninstall.ps1`; `/S`-удаление и вызов `--uninstall-data` из
+`uninstall.exe` проверяются в `installer-smoke.ps1` l2.

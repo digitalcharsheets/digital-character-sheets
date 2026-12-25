@@ -20,13 +20,22 @@ windows-latest или ручной прогон через win11-stand). Скр�
      200 и версия совпадают, `desktop.json` (порт/`firstRunSeen`), `app\data`,
      ярлык рабочего стола и Startup-ярлык `--background` сохранены;
   E. удаление при работающем трее: `uninstall.exe /S` останавливает трей и
-     сервер, удаляет файлы приложения, ярлыки и запись реестра; `data/`
-     (per-user и portable `app\data`) остаётся;
+     сервер, удаляет файлы приложения, ярлыки, реестр, `desktop.json` и
+     `data-move.json`; `data/`, portable `app\data` и `backups/` остаются;
   F. переустановка, искусственные сбои: занятый файл приложения (rename не
      удался) и занятый `app.staging` — установка завершается ошибкой, старый
      app/`data/` целы, временных папок не остаётся; восстановление после
-     обрыва (app.old с portable data) и тихое удаление без запущенного трея;
-  G. уборка: процессы из app останавливаются, app/ярлыки/реестр удаляются
+     обрыва (app.old с portable data);
+  H. удаление данных через `dcs-tray.exe --uninstall-data` (test-hook env):
+     keep (по умолчанию), cancel (код 2, ничего не удалено), delete-data,
+     delete-backups, delete-data+delete-backups, финальный бэкап в папку
+     (архив + .sha256, данные/бэкапы удалены), отсутствие данных → 0 без UI;
+     `--remove-lan` без правила не поднимает UAC; `/S` не вызывает helper;
+  G. тихая деинсталляция без запущенного приложения: `/S` сохраняет
+     `data/`, portable `app\data` и `backups/` даже при выставленных
+     test-hook env (helper не вызывается), удаляет app/ярлыки/реестр/
+     `desktop.json`/`data-move.json`;
+  уборка: процессы из app останавливаются, app/ярлыки/реестр удаляются
      (если не задан `-KeepInstall`/`-KeepOnFailure`).
 
 Запуск (Windows, из checkout):
@@ -118,7 +127,9 @@ if ($CheckoutRoot) {
 $installRoot = Join-Path $env:LOCALAPPDATA 'DigitalCharsheets'
 $app = Join-Path $installRoot 'app'
 $data = Join-Path $installRoot 'data'
+$backups = Join-Path $installRoot 'backups'
 $desktopJson = Join-Path $installRoot 'desktop.json'
+$dataMoveJson = Join-Path $installRoot 'data-move.json'
 $appStaging = $app + '.staging'
 $appOld = $app + '.old'
 $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Digital Character Sheets'
@@ -294,7 +305,7 @@ function Assert-InstalledApp([string]$What) {
     $required = @(
         'server.js', 'start.js', 'launcher.mjs', 'desktop-agent.mjs',
         'desktop-ops.mjs', 'desktop-protocol.mjs', 'desktop-settings.mjs',
-        'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd',
+        'desktop-uninstall.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd',
         'uninstall.exe', 'dcs-tray.exe', '.dcs-installed-files.txt'
     )
     $missing = @()
@@ -393,9 +404,99 @@ function Assert-PortableKept([string]$What) {
     Assert-Equal (Get-Content -Raw -Encoding UTF8 -LiteralPath $sentinel).Trim() 'portable' ($What + ': содержимое portable app\data\portable-keep.txt не изменилось')
 }
 
+function Write-BackupsSentinel {
+    [void][System.IO.Directory]::CreateDirectory($backups)
+    Write-TextFile (Join-Path $backups 'smoke-backup-keep.txt') 'backup-keep'
+}
+
+function Assert-BackupsKept([string]$What) {
+    $sentinel = Join-Path $backups 'smoke-backup-keep.txt'
+    Assert-True (Test-Path -LiteralPath $sentinel -PathType Leaf) ($What + ': backups\smoke-backup-keep.txt сохранён')
+    Assert-Equal (Get-Content -Raw -Encoding UTF8 -LiteralPath $sentinel).Trim() 'backup-keep' ($What + ': содержимое backups\smoke-backup-keep.txt не изменилось')
+}
+
+function Assert-BackupsGone([string]$What) {
+    Assert-True (-not (Test-Path -LiteralPath $backups)) ($What + ': backups удалены')
+}
+
+function Write-DataMoveJournal {
+    # A fake journal is written only when the app is stopped right before
+    # uninstall; it checks that the uninstaller removes data-move.json.
+    Write-TextFile $dataMoveJson '{"version":1,"state":"test","note":"smoke"}'
+}
+
+function Assert-DataMoveRemoved([string]$What) {
+    Assert-True (-not (Test-Path -LiteralPath $dataMoveJson)) ($What + ': data-move.json удалён')
+}
+
+function Test-LanRulePresent {
+    $out = & netsh advfirewall firewall show rule name="Digital Character Sheets (LAN)" 2>$null | Out-String
+    # `netsh show` returns 1 when no rule matches; do not leak that into the
+    # script/job exit code (RESULT: OK must end with exit 0).
+    $global:LASTEXITCODE = 0
+    return ($out -match 'Digital Character Sheets')
+}
+
+# Run `dcs-tray.exe --uninstall-data` directly with the C++ test hook env:
+# DCS_TRAY_TEST_HOOK=1 + DCS_TRAY_TEST_UNINSTALL_CHOICES (+ optional backup dir).
+# The helper still applies the same decisions and calls desktop-uninstall.mjs.
+function Invoke-UninstallData {
+    param([string]$Choices = 'keep', [string]$BackupDir = '', [string]$What = 'case')
+    $outFile = Join-Path $LogDir ('uninstall-data-' + $What + '.json')
+    $errFile = Join-Path $LogDir ('uninstall-data-' + $What + '.err')
+    Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
+    $prevHook = $env:DCS_TRAY_TEST_HOOK
+    $prevChoices = $env:DCS_TRAY_TEST_UNINSTALL_CHOICES
+    $prevDir = $env:DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR
+    $env:DCS_TRAY_TEST_HOOK = '1'
+    $env:DCS_TRAY_TEST_UNINSTALL_CHOICES = $Choices
+    if ($BackupDir) { $env:DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR = $BackupDir } else { Remove-Item Env:DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR -ErrorAction SilentlyContinue }
+    $stdout = ''
+    $stderr = ''
+    try {
+        # .NET Process instead of Start-Process -Redirect...: Windows PowerShell
+        # 5.1 does not expose ExitCode reliably for redirected Start-Process.
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $trayExe
+        $psi.Arguments = '--uninstall-data --app-dir "' + $app + '"'
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.CreateNoWindow = $true
+        $psi.WorkingDirectory = $app
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $psi
+        [void]$proc.Start()
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        $finished = $proc.WaitForExit(120000)
+        if (-not $finished) {
+            try { $proc.Kill() } catch { }
+            $null = $proc.WaitForExit(10000)
+            throw ('--uninstall-data [' + $What + '] не завершился за 120 с')
+        }
+        $proc.WaitForExit()
+        $code = $proc.ExitCode
+        $stdout = [string]$outTask.Result
+        $stderr = [string]$errTask.Result
+        $stdout = $stdout.Trim()
+        $stderr = $stderr.Trim()
+    } finally {
+        if ($null -ne $prevHook) { $env:DCS_TRAY_TEST_HOOK = $prevHook } else { Remove-Item Env:DCS_TRAY_TEST_HOOK -ErrorAction SilentlyContinue }
+        if ($null -ne $prevChoices) { $env:DCS_TRAY_TEST_UNINSTALL_CHOICES = $prevChoices } else { Remove-Item Env:DCS_TRAY_TEST_UNINSTALL_CHOICES -ErrorAction SilentlyContinue }
+        if ($null -ne $prevDir) { $env:DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR = $prevDir } else { Remove-Item Env:DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR -ErrorAction SilentlyContinue }
+    }
+    if ($stdout) { Write-TextFile $outFile $stdout }
+    if ($stderr) { Write-TextFile $errFile $stderr }
+    $json = $null
+    if ($stdout) { try { $json = $stdout | ConvertFrom-Json } catch { } }
+    Write-SmokeLog ('      --uninstall-data [' + $Choices + '] -> exit ' + $code + $(if ($stderr) { ' (stderr: ' + $stderr.Substring(0, [Math]::Min(200, $stderr.Length)) + ')' } else { '' }))
+    return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Stderr = $stderr; Json = $json }
+}
+
 function Assert-NoAppFiles([string]$What) {
     $left = @()
-    foreach ($relative in @('server.js', 'start.js', 'launcher.mjs', 'desktop-agent.mjs', 'desktop-ops.mjs', 'desktop-protocol.mjs', 'desktop-settings.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd', 'uninstall.exe', 'dcs-tray.exe', '.dcs-installed-files.txt')) {
+    foreach ($relative in @('server.js', 'start.js', 'launcher.mjs', 'desktop-agent.mjs', 'desktop-ops.mjs', 'desktop-protocol.mjs', 'desktop-settings.mjs', 'desktop-uninstall.mjs', 'runtime\node.exe', 'start.cmd', 'package.json', 'lan-access.cmd', 'uninstall.exe', 'dcs-tray.exe', '.dcs-installed-files.txt')) {
         if (Test-Path -LiteralPath (Join-Path $app $relative)) { $left += $relative }
     }
     Assert-True ($left.Count -eq 0) ($What + ': файлы приложения удалены') ($left -join ', ')
@@ -472,7 +573,8 @@ function Start-SilentUninstall {
         # app\data (portable) may keep the app folder itself; the application
         # files, shortcuts and registry entry must be gone.
         $payloadGone = (-not (Test-Path -LiteralPath (Join-Path $app 'dcs-tray.exe'))) -and (-not (Test-Path -LiteralPath (Join-Path $app 'uninstall.exe'))) -and (-not (Test-Path -LiteralPath (Join-Path $app '.dcs-installed-files.txt')))
-        $done = $payloadGone -and (-not (Test-Path -LiteralPath $startMenu)) -and (-not (Test-Path -LiteralPath $desktopLnk)) -and (-not (Test-Path -LiteralPath $startupLnk)) -and (-not (Test-Path -LiteralPath $uninstallKey))
+        $metaGone = (-not (Test-Path -LiteralPath $desktopJson)) -and (-not (Test-Path -LiteralPath $dataMoveJson))
+        $done = $payloadGone -and $metaGone -and (-not (Test-Path -LiteralPath $startMenu)) -and (-not (Test-Path -LiteralPath $desktopLnk)) -and (-not (Test-Path -LiteralPath $startupLnk)) -and (-not (Test-Path -LiteralPath $uninstallKey))
         if ($done) { break }
         Start-Sleep -Milliseconds 500
     } while ((Get-Date) -lt $deadline)
@@ -509,7 +611,14 @@ function Save-InstalledListing {
 function New-OldStyleShortcuts {
     New-Shortcut (Join-Path $startMenu 'Digital Character Sheets.lnk') (Join-Path $app 'start.cmd')
     New-Shortcut (Join-Path $startMenu 'Allow LAN access.lnk') (Join-Path $app 'lan-access.cmd')
-    New-Shortcut (Join-Path $startMenu 'Разрешить доступ из локальной сети.lnk') (Join-Path $app 'lan-access.cmd')
+    # WScript.Shell cannot save a Cyrillic .lnk name on a Windows UI with a
+    # non-Russian ANSI code page (CI windows-latest is EN). The English LAN link
+    # is always created and checked; on a Russian Windows both are created.
+    try {
+        New-Shortcut (Join-Path $startMenu 'Разрешить доступ из локальной сети.lnk') (Join-Path $app 'lan-access.cmd')
+    } catch {
+        Write-SmokeLog ('      note: старый RU LAN-ярлык не создан в этой локали (WScript.Shell: ' + $_.Exception.Message + ')')
+    }
     New-Shortcut $desktopLnk (Join-Path $app 'start.cmd')
     New-Shortcut $startupLnk (Join-Path $app 'start.cmd') '--headless'
 }
@@ -618,6 +727,9 @@ try {
     Section 'E. Удаление при работающем трее'
     $runningPids = @((Get-AppProcesses) | ForEach-Object { $_.ProcessId })
     Assert-True ($runningPids.Count -ge 2) 'перед удалением трей и сервер запущены' ($runningPids -join ',')
+    Write-BackupsSentinel
+    Write-DataMoveJournal
+    Assert-BackupsKept 'перед удалением при работающем трее'
     $done = Start-SilentUninstall -LogFile (Join-Path $LogDir 'installer-uninstall.log') -What 'uninstall while running'
     Assert-True $done 'деинсталлятор /S (при работающем трее) удалил app, ярлыки и запись реестра'
     Assert-NoAppFiles 'после удаления при работающем трее'
@@ -627,8 +739,10 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) 'после удаления нет записи HKCU Uninstall'
     Assert-True (-not (Test-Path -LiteralPath $appKey)) 'после удаления нет HKCU Software\DigitalCharsheets'
     Assert-True (-not (Test-Path -LiteralPath $desktopJson)) 'после удаления desktop.json удалён'
+    Assert-DataMoveRemoved 'после удаления при работающем трее'
     Assert-DataKept 'после удаления при работающем трее'
     Assert-PortableKept 'после удаления при работающем трее'
+    Assert-BackupsKept 'после удаления при работающем трее'
     Assert-True (-not (Test-Path -LiteralPath $appStaging)) 'после удаления нет app.staging'
     $pidsGone = Wait-Until {
         return (@($runningPids | Where-Object { $null -ne (Get-Process -Id $_ -ErrorAction SilentlyContinue) }).Count -eq 0)
@@ -696,9 +810,146 @@ try {
     Assert-UninstallEntry 'после восстановления'
     Assert-NoRunningApp 'после восстановления'
 
-    # G. Тихая деинсталляция без запущенного приложения.
+    # ── H. Удаление данных через --uninstall-data (test-hook env) ───────────
+    Section 'H. --uninstall-data: keep/delete/cancel/финальный бэкап, --remove-lan без правила'
+    # H0. Прямой --inspect helper'а: цели и флаги. data/ и portable data есть,
+    #     backups/ ещё нет.
+    $inspectOut = & $nodeExe (Join-Path $app 'desktop-uninstall.mjs') --inspect --app-dir $app 2>$null
+    $inspectCode = $LASTEXITCODE
+    $inspectJson = $null
+    try { $inspectJson = ($inspectOut | Out-String).Trim() | ConvertFrom-Json } catch { }
+    Assert-Equal $inspectCode 0 'desktop-uninstall.mjs --inspect: exit 0'
+    Assert-True ($null -ne $inspectJson -and $inspectJson.ok -eq $true -and $inspectJson.hasData -eq $true -and $inspectJson.hasBackups -eq $false) '--inspect: hasData=true, hasBackups=false' ([string]$inspectOut)
+    $inspectPaths = @($inspectJson.dataDirs | ForEach-Object { [string]$_.path })
+    Assert-True ($inspectPaths -contains $data -and $inspectPaths -contains (Join-Path $app 'data')) '--inspect: видит per-user data и portable app\data' ($inspectPaths -join '; ')
+
+    # H1. cancel: код 2, ничего не удалено, stdout пуст.
+    $r = Invoke-UninstallData -Choices 'cancel' -What 'cancel'
+    Assert-Equal $r.ExitCode 2 '--uninstall-data cancel -> exit 2'
+    Assert-True ([string]::IsNullOrWhiteSpace($r.Stdout)) '--uninstall-data cancel: stdout пуст'
+    Assert-DataKept 'после cancel'
+    Assert-PortableKept 'после cancel'
+    Assert-True (-not (Test-Path -LiteralPath $backups)) 'после cancel backups не создан/не удалён'
+    Assert-InstalledApp 'после cancel (файлы app целы)'
+
+    # H2. keep (по умолчанию): данные и portable data целы, бэкапов нет.
+    $r = Invoke-UninstallData -Choices 'keep' -What 'keep'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data keep -> exit 0'
+    Assert-True ($null -ne $r.Json -and $r.Json.ok -eq $true -and $r.Json.hasData -eq $true) 'keep: JSON ok и hasData=true'
+    Assert-DataKept 'после keep'
+    Assert-PortableKept 'после keep'
+
+    # H3. delete-backups без delete-data: бэкапы удалены, данные целы.
+    Write-BackupsSentinel
+    $r = Invoke-UninstallData -Choices 'delete-backups' -What 'delete-backups'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data delete-backups -> exit 0'
+    Assert-BackupsGone 'после delete-backups'
+    Assert-DataKept 'после delete-backups'
+    Assert-PortableKept 'после delete-backups (portable data не удалён)'
+    Assert-True ($r.Json.ok -eq $true -and @($r.Json.deletedBackups).Count -ge 1) 'delete-backups: JSON сообщает об удалении backups'
+
+    # H4. delete-data без delete-backups: данные и portable data удалены,
+    #     бэкапы сохранены.
+    Write-BackupsSentinel
+    $r = Invoke-UninstallData -Choices 'delete-data' -What 'delete-data'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data delete-data -> exit 0'
+    Assert-True (-not (Test-Path -LiteralPath $data)) 'после delete-data per-user data удалён'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'data'))) 'после delete-data portable app\data удалён'
+    Assert-BackupsKept 'после delete-data (бэкапы сохранены)'
+    Assert-True ($r.Json.ok -eq $true -and @($r.Json.deletedData).Count -ge 2) 'delete-data: JSON сообщает об удалении обоих data-каталогов'
+    Assert-InstalledApp 'после delete-data (файлы app целы)'
+
+    # H5. delete-data + no-backup + delete-backups: всё удалено, финального
+    #     бэкапа нет.
+    Write-DataSentinel
+    Write-PortableSentinel
+    Write-BackupsSentinel
+    $r = Invoke-UninstallData -Choices 'delete-data,no-backup,delete-backups' -What 'no-backup'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data delete-data,no-backup,delete-backups -> exit 0'
+    Assert-True (-not (Test-Path -LiteralPath $data)) 'после no-backup data удалён'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'data'))) 'после no-backup portable data удалён'
+    Assert-BackupsGone 'после no-backup backups удалены'
+    Assert-True ($r.Json.ok -eq $true -and $null -eq $r.Json.finalBackup) 'no-backup: финальный бэкап не создавался'
+
+    # H6. Финальный бэкап: delete-data + backup + delete-backups → архивы и
+    #     .sha256 в выбранной папке, data/portable/backups удалены.
+    Write-DataSentinel
+    Write-PortableSentinel
+    Write-BackupsSentinel
+    $finalBackupDir = Join-Path $LogDir 'final-backup'
+    if (Test-Path -LiteralPath $finalBackupDir) { Remove-Item -LiteralPath $finalBackupDir -Recurse -Force }
+    [void][System.IO.Directory]::CreateDirectory($finalBackupDir)
+    $r = Invoke-UninstallData -Choices 'delete-data,backup,delete-backups' -BackupDir $finalBackupDir -What 'final-backup'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data delete-data,backup,delete-backups -> exit 0'
+    Assert-True (-not (Test-Path -LiteralPath $data)) 'после финального бэкапа data удалён'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'data'))) 'после финального бэкапа portable data удалён'
+    Assert-BackupsGone 'после финального бэкапа backups удалены'
+    $archives = @(Get-ChildItem -LiteralPath $finalBackupDir -Filter 'dcs-backup-*.tar.gz' -File -ErrorAction SilentlyContinue)
+    $sidecars = @(Get-ChildItem -LiteralPath $finalBackupDir -Filter 'dcs-backup-*.tar.gz.sha256' -File -ErrorAction SilentlyContinue)
+    Assert-True ($archives.Count -ge 1) 'финальный бэкап: архив dcs-backup-*.tar.gz создан в выбранной папке' (($archives | ForEach-Object { $_.Name }) -join ', ')
+    Assert-Equal $sidecars.Count $archives.Count 'финальный бэкап: у каждого архива есть sidecar .sha256'
+    $archive = $archives[0]
+    $sidecar = $sidecars | Where-Object { $_.Name -eq ($archive.Name + '.sha256') } | Select-Object -First 1
+    Assert-True ($null -ne $sidecar) 'финальный бэкап: sidecar найден для первого архива'
+    $sidecarHash = ((Get-Content -Raw -Encoding UTF8 -LiteralPath $sidecar.FullName).Trim() -split '\s+')[0]
+    $actualHash = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-Equal $actualHash $sidecarHash 'финальный бэкап: SHA-256 архива совпадает с sidecar'
+    $tarCmd = Get-Command tar -ErrorAction SilentlyContinue
+    if ($null -ne $tarCmd) {
+        $tarList = & tar -tzf $archive.FullName 2>$null | Out-String
+        Assert-True ($tarList -match 'smoke-keep\.txt' -or $tarList -match 'portable-keep\.txt') 'финальный бэкап: архив читается и содержит данные' ($tarList.Substring(0, [Math]::Min(200, $tarList.Length)))
+    } else {
+        Write-SmokeLog '      tar не найден: содержимое архива не проверялось (размер и SHA-256 проверены)'
+    }
+    Assert-True ($r.Json.ok -eq $true -and $null -ne $r.Json.finalBackup -and @($r.Json.finalBackups).Count -ge 1) 'финальный бэкап: JSON содержит finalBackup(s)'
+    Assert-InstalledApp 'после финального бэкапа (файлы app целы)'
+
+    # H7. Нет данных и бэкапов: helper выходит 0 без диалогов/удаления.
+    $r = Invoke-UninstallData -Choices 'keep' -What 'no-data'
+    Assert-Equal $r.ExitCode 0 '--uninstall-data без данных/бэкапов -> exit 0'
+    Assert-True ($null -ne $r.Json -and $r.Json.hasData -eq $false -and $r.Json.hasBackups -eq $false) 'без данных/бэкапов: JSON hasData=false, hasBackups=false'
+
+    # H8. --remove-lan без правила: helper из копии (как $PLUGINSDIR) не
+    #     поднимает UAC и выходит 0. Если правило уже есть (ручной Win11) —
+    #     проверка пропускается, UAC-ветка проверяется вручную.
+    if (Test-LanRulePresent) {
+        Write-SmokeLog '      --remove-lan: правило LAN уже существует — проверка «без правила, без UAC» пропущена'
+    } else {
+        $helperDir = Join-Path $LogDir 'helper-copy'
+        [void][System.IO.Directory]::CreateDirectory($helperDir)
+        $helperCopy = Join-Path $helperDir 'dcs-tray.exe'
+        Copy-Item -LiteralPath $trayExe -Destination $helperCopy -Force
+        $started = Get-Date
+        $p = Start-Process -FilePath $helperCopy -ArgumentList ('--remove-lan --app-dir "' + $app + '"') -PassThru -WindowStyle Hidden
+        $finished = $p.WaitForExit(30000)
+        if (-not $finished) { & taskkill /PID $p.Id /T /F | Out-Null; $null = $p.WaitForExit(5000) }
+        $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
+        Append-Log (Join-Path $LogDir 'installer-remove-lan.log') ('what=remove-lan no rule')
+        Append-Log (Join-Path $LogDir 'installer-remove-lan.log') ('exit_code=' + $(if ($finished) { $p.ExitCode } else { 'timeout' }))
+        Append-Log (Join-Path $LogDir 'installer-remove-lan.log') ('elapsed_seconds=' + $elapsed)
+        Assert-True $finished '--remove-lan без правила завершился без UAC/зависания (до 30 с)'
+        Assert-Equal $p.ExitCode 0 '--remove-lan без правила -> exit 0'
+        Assert-True (-not (Test-LanRulePresent)) '--remove-lan без правила не создал правило'
+    }
+
+    # G. Тихая деинсталляция без запущенного приложения. Перед запуском
+    #    выставляем test-hook env с delete-data,delete-backups: если бы /S
+    #    ошибочно вызвал --uninstall-data, данные/бэкапы были бы удалены.
     Section 'G. Тихая деинсталляция (приложение не запущено)'
-    $done = Start-SilentUninstall -LogFile (Join-Path $LogDir 'installer-uninstall.log') -What 'uninstall while stopped'
+    Write-DataSentinel
+    Write-PortableSentinel
+    Write-BackupsSentinel
+    Write-DataMoveJournal
+    $prevHookG = $env:DCS_TRAY_TEST_HOOK
+    $prevChoicesG = $env:DCS_TRAY_TEST_UNINSTALL_CHOICES
+    $env:DCS_TRAY_TEST_HOOK = '1'
+    $env:DCS_TRAY_TEST_UNINSTALL_CHOICES = 'delete-data,delete-backups'
+    try {
+        $done = Start-SilentUninstall -LogFile (Join-Path $LogDir 'installer-uninstall.log') -What 'uninstall while stopped'
+    } finally {
+        if ($null -ne $prevHookG) { $env:DCS_TRAY_TEST_HOOK = $prevHookG } else { Remove-Item Env:DCS_TRAY_TEST_HOOK -ErrorAction SilentlyContinue }
+        if ($null -ne $prevChoicesG) { $env:DCS_TRAY_TEST_UNINSTALL_CHOICES = $prevChoicesG } else { Remove-Item Env:DCS_TRAY_TEST_UNINSTALL_CHOICES -ErrorAction SilentlyContinue }
+    }
     Assert-True $done 'деинсталлятор /S (приложение не запущено) удалил app, ярлыки и запись реестра'
     Assert-NoAppFiles 'после тихой деинсталляции'
     Assert-True (-not (Test-Path -LiteralPath $startMenu)) 'после тихой деинсталляции нет папки «Пуск»'
@@ -706,14 +957,18 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $startupLnk)) 'после тихой деинсталляции нет Startup-ярлыка'
     Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) 'после тихой деинсталляции нет записи HKCU Uninstall'
     Assert-True (-not (Test-Path -LiteralPath $desktopJson)) 'после тихой деинсталляции desktop.json удалён'
-    Assert-DataKept 'после тихой деинсталляции'
-    Assert-PortableKept 'после тихой деинсталляции'
+    Assert-DataMoveRemoved 'после тихой деинсталляции'
+    Assert-DataKept 'после тихой деинсталляции (/S не вызывает --uninstall-data)'
+    Assert-PortableKept 'после тихой деинсталляции (/S не вызывает --uninstall-data)'
+    Assert-BackupsKept 'после тихой деинсталляции (/S не вызывает --uninstall-data)'
     Assert-NoRunningApp 'после тихой деинсталляции'
 
     Section 'Итог'
+    $global:LASTEXITCODE = 0
     Write-SmokeLog 'RESULT: OK'
 } catch {
     $script:Failed = $true
+    $global:LASTEXITCODE = 1
     Write-SmokeLog ('ERROR: ' + $_.Exception.Message)
     throw
 } finally {

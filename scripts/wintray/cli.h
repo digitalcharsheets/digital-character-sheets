@@ -1,4 +1,5 @@
 // CLI-режимы dcs-tray.exe: --shutdown, --allow-lan/--remove-lan (с UAC),
+// --uninstall-data (интерактивное удаление данных, см. uninstall.h),
 // --help/--version. Здесь же — общая для меню трея операция LAN-правила.
 #pragma once
 
@@ -34,9 +35,10 @@ constexpr int kShutdownOldProcesses = 2;
 constexpr int kShutdownWasRunning = 4;
 
 // Изменить правило брандмауэра «Digital Character Sheets (LAN)» для
-// <appDir>\runtime\node.exe (profile=private). Без прав администратора
-// запускает себя через ShellExecuteExW runas с внутренним флагом
-// --allow-lan-elevated/--remove-lan-elevated и ждёт код возврата.
+// <appDir>\runtime\node.exe (profile=private). Для Remove сначала
+// проверяет netsh show: если правила нет, возвращает 0 без UAC. Иначе без
+// прав администратора запускает себя через ShellExecuteExW runas с внутренним
+// флагом --allow-lan-elevated/--remove-lan-elevated и ждёт код возврата.
 // Ничего не печатает; вызывающий (CLI или меню) показывает сообщение.
 int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal);
 
@@ -47,6 +49,9 @@ int RunShutdownCommand(const std::wstring& appDir,
                        bool reportRunning = false);
 int RunHelp();
 int RunVersion();
+// Прямой UTF-8 вывод в stdout/stderr (для JSON helper'а в test-режиме
+// --uninstall-data); подключается к родительской консоли, если её нет.
+void WriteRawStd(DWORD which, const std::string& utf8);
 // Сообщение об ошибке аргументов в stderr (локализованный префикс/подсказка);
 // возвращает 64 (EX_USAGE).
 int RunUsageError(const std::wstring& detail);

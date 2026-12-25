@@ -1760,10 +1760,13 @@ The scenario runs these stages on each invocation:
    the port and `firstRunSeen`, both data sentinels survive, the desktop and
    Startup (`--background`) shortcuts are still there, the tree was restarted
    and a new tray/agent/server set is running.
-5. **Uninstall while running.** `uninstall.exe /S` must stop the tray and
-   server, remove the app files, shortcuts, `desktop.json` and HKCU entries
-   while keeping both data sentinels (a portable `app\data` keeps the app
-   folder itself); the captured process ids must be gone.
+5. **Uninstall while running.** A `backups\smoke-backup-keep.txt` sentinel and
+   a fake `data-move.json` are created, then `uninstall.exe /S` runs while the
+   tray is live. It must stop the tray and server, remove the app files,
+   shortcuts, `desktop.json`, `data-move.json` and HKCU entries while keeping
+   the per-user data sentinel, portable `app\data` and `backups\` (a portable
+   `app\data` keeps the app folder itself); the captured process ids must be
+   gone. `/S` never calls the interactive `--uninstall-data` helper.
 6. **Reinstall, rollback and recovery.** After a clean reinstall, the script
    locks `app\server.js` exclusively and runs `setup.exe /S`: the rename to
    `app.old` fails, the installer must exit 2 and leave the app, `data/`,
@@ -1773,9 +1776,40 @@ The scenario runs these stages on each invocation:
    to `app.old` with portable data, a partial `app` with only `launcher.mjs`)
    and runs `setup.exe /S`: the old app with its data must be restored and
    updated, keeping `portable-keep.txt`, the version and the shortcuts.
-7. **Silent uninstall with no app running.** `uninstall.exe /S` removes the app
-   files, shortcuts, `desktop.json` and HKCU entries, keeps both data
-   sentinels, and leaves the process list empty.
+7. **Data removal helper and LAN rule.** `desktop-uninstall.mjs --inspect` must
+   report per-user data and portable `app\data` (`hasData=true`,
+   `hasBackups=false`). The script then calls the installed
+   `dcs-tray.exe --uninstall-data --app-dir <app>` directly with the C++ test
+   hook environment (`DCS_TRAY_TEST_HOOK=1`, `DCS_TRAY_TEST_UNINSTALL_CHOICES`,
+   optional `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR`; see the WINTRAY prompt for the
+   full contract) and checks, in order:
+   - `cancel` → exit 2, empty stdout, app/data/portable data untouched;
+   - `keep` → exit 0, inspect JSON `ok=true`, data and portable data kept;
+   - `delete-backups` (without `delete-data`) → exit 0, `backups\` removed,
+     data and portable data kept;
+   - `delete-data` (without backup/`delete-backups`) → exit 0, per-user data
+     and portable `app\data` removed, `backups\` kept;
+   - `delete-data,no-backup,delete-backups` → exit 0, data, portable data and
+     backups removed, `finalBackup` is null;
+   - `delete-data,backup,delete-backups` with `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR`
+     → exit 0, `dcs-backup-*.tar.gz` archive(s) and matching `.sha256` sidecars
+     in the chosen folder (SHA-256 re-computed by the script, archive listed
+     with `tar -tzf`), data, portable data and backups removed;
+   - with no data/backups left → exit 0 and inspect JSON with
+     `hasData=false`/`hasBackups=false` (no dialogs in the helper's normal mode
+     for this case).
+   The app files stay in place during these helper calls. In addition, a copy
+   of `dcs-tray.exe` in a temporary folder (like `$PLUGINSDIR`) runs
+   `--remove-lan --app-dir <app>` when no LAN rule exists: it must return 0
+   without UAC and leave no rule; if a rule is already present (manual Win11
+   run), this check is skipped and the UAC path is verified manually.
+8. **Silent uninstall with no app running.** Before `uninstall.exe /S`, the
+   script recreates data/portable/backups sentinels and `data-move.json` and
+   sets `DCS_TRAY_TEST_HOOK=1` with
+   `DCS_TRAY_TEST_UNINSTALL_CHOICES=delete-data,delete-backups`. `/S` must not
+   call the interactive helper even then: data, portable data and backups stay
+   intact, while the app files, shortcuts, `desktop.json`, `data-move.json` and
+   HKCU entries are removed and the process list is empty.
 
 Why the script waits instead of trusting exit codes: NSIS silent installers
 return the installer's exit code, but the uninstaller copies itself to `%TEMP%`
@@ -1787,15 +1821,23 @@ timeout is 25 minutes under the 30-minute job timeout. Logs go to
 `smoke-logs/`: `installer-install.log`, `installer-old-console.log`,
 `installer-update.log`, `installer-update-running.log`,
 `installer-uninstall.log`, `installer-rollback.log`, `installer-recovery.log`,
-`installer-smoke.log`, `installed-files.txt` and `kit-smoke-installer.log`.
+`installer-remove-lan.log`, `uninstall-data-*.json` / `uninstall-data-*.err`,
+`final-backup/` (final backup archives and sidecars), `installer-smoke.log`,
+`installed-files.txt` and `kit-smoke-installer.log`.
 `-KeepInstall` / `-KeepOnFailure` keep the app, shortcuts and registry for
 inspection; `-SkipKitSmoke` skips kit-smoke (for manual Win11 runs).
 
-`l2-installer`, `l2-installer-update`, `l2-installer-build`,
-`l2-installer-smoke` and `l2-release` unit tests pin the template contract
-(shortcuts, Startup, LAN via `--allow-lan`, `--shutdown --report-running`,
-staging/rollback, manifest logic, uninstaller), the builder/manifest/signing
-hook, the job and script shape and these documentation contracts.
+CI cannot click the native uninstaller dialogs, so the interactive
+`--uninstall-data` branches are exercised through the helper's test-hook
+environment directly (step 7) and the full interactive uninstaller flow is a
+manual Win11 check (below). `l2-installer`, `l2-installer-update`,
+`l2-installer-uninstall`, `l2-installer-build`, `l2-installer-smoke` and
+`l2-release` unit tests pin the template contract (shortcuts, Startup, LAN via
+`--allow-lan`, `--shutdown --report-running`, staging/rollback, manifest logic,
+uninstaller: shutdown 0/4/2/1, `--uninstall-data` 0/2/1, `/S` never calls the
+helper, LAN via `$PLUGINSDIR --remove-lan`, `desktop.json`/`data-move.json`),
+the builder/manifest/signing hook, the job and script shape and these
+documentation contracts.
 
 #### Manual Win11 checks for the installer
 
@@ -1852,11 +1894,41 @@ workspace is the tray-only harness and stays useful for the tray part.
    `data\` survive both install and update; the manifest
    `.dcs-installed-files.txt` is hidden; uninstall removes only the installed
    files and keeps the foreign file and `data\`.
-8. **Uninstall.** Run the uninstaller from Settings → Apps or `uninstall.exe`
-   while the tray is running: the app, shortcuts, Startup link, HKCU entries
-   and firewall rule (if UAC was granted) are removed; `data/` and `backups/`
-   remain. Check `/S` keeps `data/` too. Clean the stand afterwards
-   (`appdata clean --yes`, remove the firewall rule, close the RDP session).
+8. **Interactive uninstall, data and final backup.** With the tray running,
+   data (a table/character or just `data\keep.txt`), `backups\keep.txt`, a
+   LAN rule and a Startup link present, run `uninstall.exe` from Settings → Apps
+   (or the app folder). Verify:
+   - the tray/server stop without manual closing; the first dialog asks about
+     data with **No** (keep) focused; cancel it with **Cancel** → uninstall
+     aborts, nothing (app, data, backups, shortcuts) is removed;
+   - default **keep**: answer **No** to data and **No** to backups → app,
+     shortcuts, Startup, HKCU, `desktop.json`/`data-move.json` are removed;
+     `data\keep.txt` and `backups\keep.txt` stay; the LAN rule is removed
+     best-effort (UAC prompt; cancelling it only shows a message and the
+     uninstall finishes);
+   - **delete data with final backup**: answer **Yes** to data, **Yes** to the
+     final backup (leave the default `Documents\Digital Character Sheets
+     Backups` or pick a folder), **Yes**/**No** to backups → archive
+     `dcs-backup-*.tar.gz` + `.sha256` appears in the chosen folder, data (and
+     portable `app\data` if present) is removed; declining the backup asks a
+     separate confirmation (default **No**) before deleting without one;
+   - **keep backups**: answer **Yes** to data, choose `no-backup` or a final
+     backup, answer **No** to deleting backups → `backups\` stays; repeat with
+     **Yes** to backups → `backups\` is removed; `data/` kept when **No** to
+     data;
+   - `data-move.json` (a journal from a previous data move) and `desktop.json`
+     are gone afterwards; `%LOCALAPPDATA%\DigitalCharsheets` disappears only
+     when empty; logs remain.
+9. **Silent uninstall (`/S`) and LAN rule.** Run `uninstall.exe /S` with data,
+   portable data, `backups\` and `data-move.json` present and with
+   `DCS_TRAY_TEST_HOOK=1` + `DCS_TRAY_TEST_UNINSTALL_CHOICES=delete-data,delete-backups`
+   in the environment: no UI, no UAC, data/portable/backups are **kept**
+   (proving `/S` does not call `--uninstall-data`), app/shortcuts/Startup/
+   `desktop.json`/`data-move.json`/HKCU are removed. If the LAN rule still
+   exists in `/S`, it may remain (the unelevated `netsh` fallback cannot remove
+   it); delete it manually or with `dcs-tray.exe --remove-lan` (UAC). Clean the
+   stand afterwards (`appdata clean --yes`, `cleanup`, remove any firewall
+   rule, close the RDP session).
 
 ### What kit-smoke checks
 

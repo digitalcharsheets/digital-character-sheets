@@ -217,6 +217,14 @@ function Invoke-Exe([string]$FilePath, [string[]]$Arguments = @(), [int]$Timeout
     return @{ ExitCode = $code; StdOut = $stdout; StdErr = $stderr }
 }
 
+function Test-LanRule {
+    # true, если правило брандмауэра «Digital Character Sheets (LAN)» есть.
+    # netsh show возвращает 0 при наличии правила и 1 при отсутствии; прочие
+    # ошибки считаем «правила нет» только для диагностики, не для проверок.
+    $out = & netsh advfirewall firewall show rule name="Digital Character Sheets (LAN)" 2>$null | Out-String
+    return ($out -match 'Digital Character Sheets')
+}
+
 function Get-ShortcutPath {
     return (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk')
 }

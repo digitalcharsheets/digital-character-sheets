@@ -729,9 +729,10 @@ or wait for the second-wave kit.
 Each archive unpacks into one folder, `dcs-<version>-<target>/`, with the same
 payload as the Node archive (`server.js`, `start.js`, `launcher.mjs`, the
 desktop agent modules `desktop-agent.mjs`, `desktop-ops.mjs`,
-`desktop-protocol.mjs` and `desktop-settings.mjs`, the `start.*` wrappers,
-`ops/`, `README.md`, `RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, the
-config templates, `keys/`, `licenses/`, `NOTICE`) plus:
+`desktop-protocol.mjs`, `desktop-settings.mjs` and the uninstall helper
+`desktop-uninstall.mjs`, the `start.*` wrappers, `ops/`, `README.md`,
+`RUNNING.md`, `docs/lan.md`, `docs/deployment.md`, the config templates,
+`keys/`, `licenses/`, `NOTICE`) plus:
 
 - `runtime/node` (macOS/Linux) or `runtime/node.exe` (Windows) — the pinned
   Node.js 24.x runtime. The wrappers and the launcher call it directly; the
@@ -902,10 +903,11 @@ installer (OS signing is deferred; the build hook is described in
   network**) or with `lan-access.cmd`.
 - The application is installed under `%LOCALAPPDATA%\DigitalCharsheets\app`
   by default; another folder can be chosen on the directory page. The data
-  folder is always `%LOCALAPPDATA%\DigitalCharsheets\data` and is never
-  touched by the installer, an update or the uninstaller. `desktop.json`, the
-  data folder and `backups/` live outside the application folder and survive
-  updates; the installer never creates, overwrites or removes them.
+  folder is always `%LOCALAPPDATA%\DigitalCharsheets\data`; the installer and
+  updates never touch it, and the uninstaller keeps it unless you explicitly
+  choose to delete it (see **Uninstall**). `desktop.json`, the data folder and
+  `backups/` live outside the application folder and survive updates; the
+  installer never creates, overwrites or removes them.
 
 **Update:** download and verify the new `setup.exe` and run it. Closing the
 application first is optional: the installer stops the running tray and server
@@ -950,28 +952,48 @@ The update uses the same folder (the installer remembers a custom one):
 
 **Uninstall:** use Settings → Apps → Installed apps → Digital Character Sheets
 (or `uninstall.exe` in the app folder, or `uninstall.exe /S` for a silent
-uninstall). The uninstaller first stops the tray and server through the
-installed `dcs-tray.exe --shutdown`; an old console process or a tray that does
-not stop aborts before any file is removed. It then removes the app folder (a
-portable `app\data` is kept), the shortcuts, the autostart entry and the HKCU
-registry entries. If files are still in use, the uninstaller aborts before
-removing shortcuts and registry entries so the uninstaller stays available for
-a retry. After a successful removal it also deletes `desktop.json` (tray
-settings); the interactive uninstaller does not ask about the data, and
-`%LOCALAPPDATA%\DigitalCharsheets\data` and `backups/` are kept. The
-uninstaller tries to remove the firewall rule without elevation; if it cannot
-(no administrator rights), delete the rule **Digital Character Sheets (LAN)**
-in Windows Security → Firewall manually.
+uninstall). The interactive uninstaller first stops the tray and server through
+the installed `dcs-tray.exe --shutdown --report-running`: an old console process
+or a tray that does not stop aborts before any file is removed. It then runs the
+installed `dcs-tray.exe --uninstall-data`: the native dialogs ask whether to
+delete your data (default **No** — keep), then, if you chose to delete data,
+whether to make a **final backup** (default **Yes**; the folder picker starts at
+Documents and defaults to `Documents\Digital Character Sheets Backups`; if you
+decline or cancel the picker, a separate confirmation asks whether to delete
+without a backup, default **No**), and separately whether to delete the backups
+(default **No** — keep). Cancelling any question aborts the uninstall with
+nothing removed. The helper creates the final backup archive(s) with
+`.sha256` sidecars in the chosen folder and deletes only the confirmed
+`data/`/portable `app\data` and `backups/` targets through
+`desktop-uninstall.mjs` (which refuses system, root, home, Desktop/OneDrive,
+`appDir` and overlapping targets). Only after this step are the app files,
+shortcuts, autostart entry and HKCU registry entries removed; then
+`desktop.json` and `data-move.json` are deleted. If app files are still in use,
+the uninstaller aborts before removing shortcuts and registry entries so it
+stays available for a retry; a data/backups choice already made stays applied.
+Kept `data/`, `backups/` and logs remain in `%LOCALAPPDATA%\DigitalCharsheets`;
+the folder is removed only when it is empty. The firewall rule is removed
+best-effort by the helper from the uninstaller's temporary folder
+(`dcs-tray.exe --remove-lan`): no rule means no UAC prompt; a present rule asks
+for administrator confirmation once, and cancelling UAC or an error only shows a
+message — the uninstall continues. If the rule is still there, delete
+**Digital Character Sheets (LAN)** in Windows Security → Firewall manually.
 
-**Silent install:** `setup.exe /S` uses the defaults on a clean install
-(desktop shortcut on, autostart and LAN access off) and does not start the
-application; add `/D=<folder>` (last parameter, unquoted) to install
+**Silent install and silent uninstall:** `setup.exe /S` uses the defaults on a
+clean install (desktop shortcut on, autostart and LAN access off) and does not
+start the application; add `/D=<folder>` (last parameter, unquoted) to install
 elsewhere. An `/S` update follows the actual shortcuts (for example, a Startup
 shortcut created earlier stays enabled) and restarts a tray that was running in
-the background without opening a browser. `uninstall.exe /S` removes the app
-and shortcuts and keeps `data/`. The build-time hook `DCS_SIGN_CMD` is
-described in [deployment.md](deployment.md#release-archive); without a
-certificate the setup remains unsigned and SmartScreen asks once.
+the background without opening a browser. `uninstall.exe /S` never shows UI and
+never calls the interactive data helper: **data and backups are always kept**,
+and no UAC prompt is shown; it removes the app, shortcuts, Startup entry,
+`desktop.json`, `data-move.json` and HKCU entries. The uninstaller runs only the
+old unelevated `netsh` fallback for the firewall rule, so without administrator
+rights the rule stays (remove it manually). `desktop-uninstall.mjs` is required
+in the installed folder and is checked together with the tray at install and
+update time. The build-time hook `DCS_SIGN_CMD` is described in
+[deployment.md](deployment.md#release-archive); without a certificate the setup
+remains unsigned and SmartScreen asks once.
 
 The installer is exercised on a Windows runner before a stable release: the
 `portable.yml` job `smoke-installer` runs
@@ -983,11 +1005,17 @@ against the installed app with its own runtime and `--headless --no-open`,
 checks that an old console process blocks an update without touching files or
 `data/`, runs an update over a running tray (`--report-running` → 4, health
 200, version, `desktop.json` and portable `data/` kept, desktop and Startup
-shortcuts kept), uninstalls while the tray is running (files, shortcuts and
-registry removed; `data/` kept), then reinstalls to exercise a locked-file
-abort, a locked `app.staging` abort, recovery from an interrupted swap
-(`app.old` with portable data) and a silent uninstall with no app running.
-That covers the path from `setup.exe` to a running app, both update paths,
+shortcuts kept), uninstalls while the tray is running (`/S`: files, shortcuts,
+registry, `desktop.json` and `data-move.json` removed; `data/`, portable data
+and `backups/` kept), then reinstalls to exercise a locked-file abort, a locked
+`app.staging` abort, recovery from an interrupted swap (`app.old` with portable
+data), and the interactive `--uninstall-data` helper branches with its
+test-hook environment: keep (default), cancel, delete data, delete backups,
+delete both, a final backup archive with `.sha256` in the chosen folder, and no
+data left; it also checks that `--remove-lan` without a rule returns 0 without
+UAC, and that a silent uninstall keeps data and backups even when the helper's
+test hook asks to delete them. That covers the path from `setup.exe` to a
+running app, both update paths,
 rollback and uninstall; the SmartScreen prompt for the unsigned installer, the
 MUI pages, the LAN UAC allow/cancel flow, enabling desktop/autostart in the GUI
 and a custom folder remain manual Windows checks (the procedure is in

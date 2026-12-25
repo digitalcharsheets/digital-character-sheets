@@ -152,6 +152,11 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'desktop.json',
       'smoke-keep.txt',
       'portable-keep.txt',
+      '--uninstall-data',
+      'desktop-uninstall.mjs',
+      'data-move.json',
+      'smoke-backup-keep.txt',
+      'final backup',
     ]) {
       expect(testing, token).toContain(token);
     }
@@ -175,6 +180,11 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'app.old',
       'desktop.json',
       'Startup',
+      '--uninstall-data',
+      'desktop-uninstall.mjs',
+      'data-move.json',
+      '--remove-lan',
+      'final backup',
     ]) {
       expect(lan, token).toContain(token);
     }
@@ -212,6 +222,10 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'app.staging',
       'app.old',
       'installer-smoke.ps1',
+      'desktop-uninstall.mjs',
+      '--uninstall-data',
+      'data-move.json',
+      'финальный бэкап',
     ]) {
       expect(l2Readme, token).toContain(token);
     }

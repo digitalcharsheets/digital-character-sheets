@@ -77,6 +77,7 @@ describe('installer-smoke.ps1: запуск, установка /S и прове
       "'desktop-ops.mjs'",
       "'desktop-protocol.mjs'",
       "'desktop-settings.mjs'",
+      "'desktop-uninstall.mjs'",
       "'runtime\\node.exe'",
       "'start.cmd'",
       "'package.json'",
@@ -95,6 +96,11 @@ describe('installer-smoke.ps1: запуск, установка /S и прове
       'NoRepair',
       'data\\smoke-keep.txt',
       'portable-keep.txt',
+      'smoke-backup-keep.txt',
+      'Assert-BackupsKept',
+      'data-move.json',
+      'Assert-DataMoveRemoved',
+      'Write-DataMoveJournal',
     ]) {
       expect(script, token).toContain(token);
     }
@@ -132,6 +138,9 @@ describe('installer-smoke.ps1: ярлыки, автозапуск и стары�
     expect(script).toContain('New-OldStyleShortcuts');
     expect(script).toContain("'Allow LAN access.lnk'");
     expect(script).toContain("'Разрешить доступ из локальной сети.lnk'");
+    // На EN-раннере WScript.Shell не сохраняет кириллическое имя .lnk:
+    // RU-ярлык создаётся в try/catch, английский — всегда.
+    expect(script).toContain('старый RU LAN-ярлык не создан в этой локали');
     expect(script).toContain("'--headless'");
     expect(script).toContain('lan-access\\.cmd$');
     expect(script).toContain('start\\.cmd$');
@@ -177,7 +186,6 @@ describe('installer-smoke.ps1: старое консольное приложе�
     // Запуск трея идёт в фоне (--background), без браузера и без test-hook.
     expect(script).toContain("ArgumentList '--background'");
     expect(script).toContain("'--background' $app");
-    expect(script).not.toContain('DCS_TRAY_TEST_HOOK');
     expect(script).not.toContain('Start-Process $trayExe');
   });
 
@@ -243,6 +251,78 @@ describe('installer-smoke.ps1: удаление, сохранность data/ и
     expect(script).toContain('RESULT: OK');
     expect(script).toContain('Remove-Item -Path $uninstallKey');
     expect(script).toContain('HKCU:\\Software\\DigitalCharsheets');
+  });
+});
+
+describe('installer-smoke.ps1: этап 10 — удаление данных, финальный бэкап, LAN и /S', () => {
+  it('--uninstall-data: inspect, keep, cancel, delete-data, delete-backups, финальный бэкап', () => {
+    for (const token of [
+      'desktop-uninstall.mjs',
+      '--inspect --app-dir $app',
+      'hasData',
+      'hasBackups',
+      'Invoke-UninstallData',
+      'ProcessStartInfo',
+      'ReadToEndAsync',
+      'DCS_TRAY_TEST_HOOK',
+      'DCS_TRAY_TEST_UNINSTALL_CHOICES',
+      'DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR',
+      `'--uninstall-data --app-dir "' + \$app + '"'`,
+      "'cancel'",
+      "'keep'",
+      "'delete-backups'",
+      "'delete-data'",
+      "'delete-data,no-backup,delete-backups'",
+      "'delete-data,backup,delete-backups'",
+      'final-backup',
+      'finalBackup',
+      'dcs-backup-*.tar.gz',
+      '.sha256',
+      'Get-FileHash',
+      'tar -tzf',
+      'no-data',
+    ]) {
+      expect(script, token).toContain(token);
+    }
+    // Проверка, что helper реально удаляет/сохраняет цели и бэкапы.
+    expect(script).toContain('Assert-BackupsGone');
+    expect(script).toContain('Assert-BackupsKept');
+    expect(script).toContain(
+      "Assert-InstalledApp 'после cancel (файлы app целы)'",
+    );
+    expect(script).toContain(
+      "Assert-InstalledApp 'после delete-data (файлы app целы)'",
+    );
+  });
+
+  it('--remove-lan без правила: helper из копии (как $PLUGINSDIR), без UAC; UAC-ветка — вручную', () => {
+    for (const token of [
+      'Test-LanRulePresent',
+      `'--remove-lan --app-dir "' + \$app + '"'`,
+      'helper-copy',
+      '--remove-lan без правила завершился без UAC',
+      "Assert-Equal $p.ExitCode 0 '--remove-lan без правила -> exit 0'",
+      'installer-remove-lan.log',
+      '--remove-lan: правило LAN уже существует',
+    ]) {
+      expect(script, token).toContain(token);
+    }
+  });
+
+  it('/S: helper не вызывается даже при test-hook env; data/portable/backups целы, desktop.json и data-move.json удалены', () => {
+    expect(script).toContain(
+      "$env:DCS_TRAY_TEST_UNINSTALL_CHOICES = 'delete-data,delete-backups'",
+    );
+    expect(script).toContain(
+      'после тихой деинсталляции (/S не вызывает --uninstall-data)',
+    );
+    expect(script).toContain('Assert-DataMoveRemoved');
+    expect(script).toContain(
+      '$metaGone = (-not (Test-Path -LiteralPath $desktopJson)) -and (-not (Test-Path -LiteralPath $dataMoveJson))',
+    );
+    // Интерактивный uninstaller в CI не кликается: helper-ветки проверяются
+    // напрямую с test-hook env, ручной сценарий — в docs/testing.md.
+    expect(script).toContain('Удаление при работающем трее');
   });
 });
 

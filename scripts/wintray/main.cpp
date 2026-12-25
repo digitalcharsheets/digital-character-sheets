@@ -1,7 +1,8 @@
 // Точка входа dcs-tray.exe (GUI-subsystem, без консоли).
 // Режимы: обычный трей, --background, --shutdown, --allow-lan/--remove-lan
-// (с self-elevation), внутренние --allow-lan-elevated/--remove-lan-elevated,
-// --help, --version. Разбор аргументов и коды возврата описаны в README.md.
+// (с self-elevation), --uninstall-data (интерактивное удаление данных),
+// внутренние --allow-lan-elevated/--remove-lan-elevated, --help, --version.
+// Разбор аргументов и коды возврата описаны в README.md.
 #include <windows.h>
 
 #include <commctrl.h>
@@ -14,6 +15,7 @@
 #include "strings.h"
 #include "tray-app.h"
 #include "tray-constants.h"
+#include "uninstall.h"
 #include "win-util.h"
 
 namespace {
@@ -27,6 +29,7 @@ enum class Mode {
   RemoveLan,
   AllowLanElevated,
   RemoveLanElevated,
+  UninstallData,
 };
 
 int RunGui(HINSTANCE instance, bool background) {
@@ -127,6 +130,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
       setMode(Mode::AllowLan);
     } else if (arg == L"--remove-lan") {
       setMode(Mode::RemoveLan);
+    } else if (arg == L"--uninstall-data") {
+      setMode(Mode::UninstallData);
     } else if (arg == L"--allow-lan-elevated") {
       setMode(Mode::AllowLanElevated);
     } else if (arg == L"--remove-lan-elevated") {
@@ -212,6 +217,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     case Mode::RemoveLanElevated:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir,
                                      true);
+    case Mode::UninstallData:
+      return dcs::uninstall::RunUninstallData(targetDir);
     case Mode::Help:
     case Mode::Version:
     case Mode::None:

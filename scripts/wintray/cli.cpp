@@ -11,6 +11,22 @@
 
 namespace dcs {
 namespace cli {
+
+void WriteRawStd(DWORD which, const std::string& utf8) {
+  HANDLE handle = GetStdHandle(which);
+  if (handle == nullptr || handle == INVALID_HANDLE_VALUE) {
+    // GUI-subsystem не имеет консоли сам по себе; если нас запустили из
+    // cmd/PowerShell, подключаемся к родительской консоли для --help/ошибок.
+    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+      handle = GetStdHandle(which);
+    }
+  }
+  if (handle == nullptr || handle == INVALID_HANDLE_VALUE) return;
+  DWORD written = 0;
+  WriteFile(handle, utf8.data(), static_cast<DWORD>(utf8.size()), &written,
+            nullptr);
+}
+
 namespace {
 
 // --shutdown ждёт не дольше, чем самый долгий штатный путь выхода трея
@@ -23,19 +39,7 @@ constexpr ULONGLONG kNetshTimeoutMs = 60000;
 strings::Lang UiLang() { return strings::DetectLang(GetUserDefaultUILanguage()); }
 
 void WriteStd(DWORD which, const std::wstring& text) {
-  HANDLE handle = GetStdHandle(which);
-  if (handle == nullptr || handle == INVALID_HANDLE_VALUE) {
-    // GUI-subsystem не имеет консоли сам по себе; если нас запустили из
-    // cmd/PowerShell, подключаемся к родительской консоли для --help/ошибок.
-    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
-      handle = GetStdHandle(which);
-    }
-  }
-  if (handle == nullptr || handle == INVALID_HANDLE_VALUE) return;
-  const std::string utf8 = Narrow(text);
-  DWORD written = 0;
-  WriteFile(handle, utf8.data(), static_cast<DWORD>(utf8.size()), &written,
-            nullptr);
+  WriteRawStd(which, Narrow(text));
 }
 
 void Out(const std::wstring& text) { WriteStd(STD_OUTPUT_HANDLE, text); }
@@ -219,6 +223,17 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal) {
       return kLanNotElevated;
     }
     return ApplyFirewallRule(mode, appDir);
+  }
+  // Remove при отсутствии правила не требует прав администратора: проверяем
+  // netsh show до UAC. Unknown (netsh не ответил/ошибка) — идём обычным путём
+  // через elevation, чтобы не пропустить существующее правило.
+  if (mode == LanMode::Remove) {
+    DWORD showCode = 1;
+    const RuleState existing = QueryRule(&showCode);
+    if (existing == RuleState::Absent) {
+      LogTray(L"LAN: правило отсутствует, UAC не нужен");
+      return kLanOk;
+    }
   }
   const std::wstring nodePath = JoinPath(appDir, L"runtime\\node.exe");
   if (mode == LanMode::Allow && !FileExists(nodePath)) {

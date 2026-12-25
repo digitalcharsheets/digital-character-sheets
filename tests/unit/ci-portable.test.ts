@@ -313,6 +313,10 @@ describe('docs/lan.md: L1-раздел для оператора', () => {
       'app.staging',
       'desktop.json',
       'scripts/l2/installer-smoke.ps1',
+      '--uninstall-data',
+      'desktop-uninstall.mjs',
+      'data-move.json',
+      '--remove-lan',
     ]) {
       expect(lan, token).toContain(token);
     }

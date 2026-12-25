@@ -123,8 +123,8 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
   манифест и `uninstall.exe` распаковываются в `app.staging` рядом с app и
   проверяются (`dcs-tray.exe`, `launcher.mjs`, `desktop-agent.mjs`,
   `desktop-ops.mjs`, `desktop-protocol.mjs`, `desktop-settings.mjs`,
-  `start.js`, `runtime\node.exe`, `server.js`, `package.json`, `start.cmd`,
-  `lan-access.cmd`, манифест, `uninstall.exe`). Затем старый app переименовывается в `app.old`,
+  `desktop-uninstall.mjs`, `start.js`, `runtime\node.exe`, `server.js`,
+  `package.json`, `start.cmd`, `lan-access.cmd`, манифест, `uninstall.exe`). Затем старый app переименовывается в `app.old`,
   `app.staging` — в `app`; portable `app\data` переносится из `app.old` в новый
   app; обязательные файлы проверяются ещё раз; только после этого `app.old`
   удаляется (best-effort). Если не удался rename/проверка/перенос data,
@@ -166,6 +166,10 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
   кастомную папку по манифестной логике.
 - Все `MessageBox` имеют `/SD IDOK`: в `/S` они не блокируют установку, а
   ошибки приводят к `Abort` и коду выхода 2.
+- `uninstall.exe /S` не показывает UI и не вызывает интерактивный
+  `--uninstall-data`: `data/`, portable `app\data` и `backups/` сохраняются;
+  удаляются app/ярлыки/Startup/`desktop.json`/`data-move.json`/HKCU; правило LAN
+  не трогается helper'ом (UAC нет).
 
 ## Деинсталлятор
 
@@ -174,30 +178,79 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
 `InstallLocation`, `UninstallString` (`"$INSTDIR\uninstall.exe"`),
 `QuietUninstallString` (`"$INSTDIR\uninstall.exe" /S`), `NoModify=1`,
 `NoRepair=1`, `EstimatedSize`. `uninstall.exe` лежит в каталоге установки.
+В `REQUIRED_KIT_FILES` и проверке установленной папки с этапа 10 входит
+`desktop-uninstall.mjs` (Node-помощник удаления данных/финального бэкапа; в kit
+его кладёт `archive-docs`/`release`).
 
-- Сначала установленный `dcs-tray.exe --shutdown --app-dir "$INSTDIR"`
-  останавливает трей и сервер. Старая консольная версия (код 2) или
-  неостановленный трей (код 1) — сообщение и Abort до удаления файлов.
-- Удаляет каталог приложения (дефолтный — всё, кроме `data/`; кастомный — файлы
-  из манифеста, а без манифеста — известные имена payload; чужие файлы и
-  `data/` остаются), ярлыки «Пуск»/рабочий стол/автозапуск, старые LAN-ярлыки
-  (обе локали), папку «Пуск» (если пуста), `HKCU\...\Uninstall\DigitalCharsheets`
-  и `HKCU\Software\DigitalCharsheets`.
-- Если файлы приложения заняты (удалить не удалось), деинсталлятор
-  останавливается **до** удаления ярлыков и записей реестра: запись в
-  «Приложениях» и `uninstall.exe` остаются для повтора. В `/S` это код 2.
-- **`data/` не трогается** и в интерактивном, и в тихом режиме; portable
-  `app\data` внутри дефолтной папки тоже сохраняется (папка app тогда остаётся
-  с одним `data/`). `desktop.json` удаляется после успешного удаления app;
-  `data/`, `backups/` и журналы остаются.
-- **Правило брандмауэра** удаляется best-effort через
-  `nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Digital
-  Character Sheets (LAN)"'` — без UAC. Если деинсталлятор запущен без прав,
-  `netsh` не сработает; правило (если оно есть) остаётся, и его можно удалить в
-  «Безопасность Windows → Брандмауэр». Ошибка не валит удаление.
-- Деинсталлятор запускается непривилегированно; NSIS копирует его в `%TEMP%`
-  и запускает оттуда, поэтому исходный процесс может выйти раньше работы —
-  smoke и CI ждут исчезновения файлов/ярлыков/реестра.
+Порядок интерактивного удаления:
+
+1. **Остановка.** Установленный `dcs-tray.exe --shutdown --report-running
+   --app-dir "$INSTDIR"` останавливает трей и сервер. Старая консольная версия
+   (код 2) или неостановленный трей/таймаут (код 1) — сообщение и Abort **до**
+   удаления файлов. Код 0 (не запущено) и 4 (трей остановлен) — продолжаем.
+2. **Решение по данным** (до удаления файлов app; только интерактивно).
+   Установленный `dcs-tray.exe --uninstall-data --app-dir "$INSTDIR"` показывает
+   нативные диалоги: удалять ли данные (по умолчанию **Нет** — сохранить);
+   если да — сделать ли финальный бэкап (по умолчанию **Да**; выбор папки
+   стартует в «Документах», по умолчанию
+   `Documents\Digital Character Sheets Backups`; отказ/отмена выбора — отдельное
+   подтверждение «удалить без бэкапа?», по умолчанию **Нет**); отдельно —
+   удалять ли бэкапы (по умолчанию **Нет**). Отмена в вопросах — код 2.
+   Коды: `0` — решения применены (в т.ч. keep), продолжаем; `2` — пользователь
+   отменил → сообщение и Abort (ничего не удалено); `1`/другое — ошибка →
+   сообщение и Abort (файлы app не тронуты). Сам helper удаляет только
+   подтверждённые `data/`, portable `app\data` и `backups/` через
+   `desktop-uninstall.mjs` (безопасные пути, финальный бэкап `dcs-backup-*.tar.gz`
+   + `.sha256` до удаления). Если данных/бэкапов нет — helper выходит 0 без
+   диалогов. Старые установки без `desktop-uninstall.mjs` пропускают этот шаг
+   (данные остаются).
+3. **Удаление app и записей.** Удаляется каталог приложения (дефолтный — всё,
+   кроме `data/`; кастомный — файлы из манифеста, а без манифеста — известные
+   имена payload; чужие файлы и `data/` остаются), ярлыки «Пуск»/рабочий
+   стол/автозапуск, старые LAN-ярлыки (обе локали), папка «Пуск» (если пуста),
+   `HKCU\...\Uninstall\DigitalCharsheets`, `HKCU\Software\DigitalCharsheets`,
+   `desktop.json` и `data-move.json`; пустой `%LOCALAPPDATA%\DigitalCharsheets`
+   удаляется (`RMDir` без `/r`). `data/`, `backups/` и журналы остаются, если
+   не удалены helper'ом по выбору.
+4. **Правило брандмауэра** — best-effort, после удаления app. В интерактивном
+   режиме helper из `$PLUGINSDIR` (`dcs-tray.exe --remove-lan --app-dir
+   "$INSTDIR"`): если правила нет — 0 без UAC; если есть — UAC-подтверждение;
+   отмена UAC (2) или ошибка — сообщение, удаление продолжается. В `/S` helper
+   не вызывается (UAC не показываем): выполняется только старый unelevated
+   `netsh advfirewall firewall delete rule ...`; без прав правило может
+   остаться — удалить вручную или `dcs-tray.exe --remove-lan`.
+5. **Занятые файлы.** Если файлы приложения удалить не удалось, деинсталлятор
+   останавливается **до** удаления ярлыков и реестра: запись в «Приложениях» и
+   `uninstall.exe` остаются для повтора; уже принятое решение по данным
+   применено. В `/S` это код 2.
+
+Режим `/S`:
+
+- `--uninstall-data` **не вызывается вообще** (даже если в окружении есть
+  test-hook `DCS_TRAY_TEST_HOOK=1` и `DCS_TRAY_TEST_UNINSTALL_CHOICES`):
+  `data/`, portable `app\data` и `backups/` всегда сохраняются, UI и UAC нет.
+- Удаляются app, ярлыки, Startup, `desktop.json`, `data-move.json`, HKCU.
+- Правило LAN не трогается helper'ом (только unelevated netsh best-effort).
+
+Деинсталлятор запускается непривилегированно; NSIS копирует его в `%TEMP%` и
+запускает оттуда, поэтому исходный процесс может выйти раньше работы — smoke и
+CI ждут исчезновения файлов/ярлыков/реестра/`desktop.json`/`data-move.json`.
+
+### Тестовый хук `--uninstall-data` (только для smoke)
+
+C++-helper при `DCS_TRAY_TEST_HOOK=1` пропускает диалоги/пикер и применяет те же
+решения по env:
+
+- `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запятую: `keep` (ничего не
+  удалять), `delete-data`, `delete-backups`, `backup` (с `delete-data` —
+  финальный бэкап), `no-backup` (с `delete-data` — без бэкапа), `cancel`
+  (сразу exit 2), `inspect` (JSON `--inspect`, exit 0); без токенов — keep.
+- `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` — абсолютный путь финального бэкапа
+  (только с `backup`).
+- В test-режиме stdout — одна JSON-строка helper'а (`inspect`/`execute`), коды
+  `0`/`2`/`1` те же; без env — только нативный UI. Этот хук использует
+  `installer-smoke.ps1` (ветки keep/cancel/delete/backup/no-data) и ручные
+  проверки; в продукте env не задаётся.
 
 ## Подпись и предупреждения ОС
 
@@ -251,14 +304,30 @@ integrity — `SHA256SUMS` и SSH-подпись `SHA256SUMS.sig`, а не OS-п
    `/api/version`, `desktop.json` (порт и `firstRunSeen`), оба sentinel'а,
    desktop и Startup (`--background`) сохранены, дерево перезапущено.
 5. **Удаление при работающем трее**: `uninstall.exe /S` останавливает
-   трей/сервер, удаляет файлы приложения, ярлыки и реестр; `data/` и portable
-   `app\data` остаются; процессы завершены.
+   трей/сервер, удаляет файлы приложения, ярлыки, реестр, `desktop.json` и
+   `data-move.json`; `data/`, portable `app\data` и `backups\` остаются;
+   процессы завершены.
 6. **Переустановка, сбои и восстановление**: занятый `app\server.js`
    (rename не удался) → код 2, app/data/ярлыки целы, временных папок нет;
    занятый `app.staging` → код 2 до касания app; имитация обрыва (`app.old` с
-   portable data + неполный `app`) → старый app восстановлен и обновлён;
-   тихая деинсталляция без запущенного трея.
-7. **Уборка** в `finally`: остановка процессов из app, удаление
+   portable data + неполный `app`) → старый app восстановлен и обновлён.
+7. **Удаление данных (`--uninstall-data`, test-hook env)**: `desktop-uninstall.mjs
+   --inspect` (per-user + portable data), затем напрямую
+   `dcs-tray.exe --uninstall-data` с `DCS_TRAY_TEST_HOOK=1` и
+   `DCS_TRAY_TEST_UNINSTALL_CHOICES`: `cancel` (2, ничего не удалено), `keep`
+   (0, всё цело), `delete-backups` (бэкапы удалены, data цел), `delete-data`
+   (data+portable удалены, бэкапы целы), `delete-data,no-backup,delete-backups`
+   (всё удалено, без финального бэкапа), `delete-data,backup,delete-backups` с
+   `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` (архив(ы) `dcs-backup-*.tar.gz` +
+   `.sha256` в папке, SHA-256 сверен, `tar -tzf`, data/portable/backups удалены),
+   нет данных/бэкапов → 0 и `hasData=false`/`hasBackups=false`; копия helper'а
+   (как `$PLUGINSDIR`) с `--remove-lan` без правила → 0 без UAC.
+8. **Тихая деинсталляция без запущенного трея**: перед `/S` создаются
+   sentinel'ы data/portable/backups и `data-move.json`, выставляются
+   `DCS_TRAY_TEST_HOOK=1` и `DCS_TRAY_TEST_UNINSTALL_CHOICES=delete-data,delete-backups`
+   — `/S` не должен вызывать helper: data/portable/backups целы,
+   `desktop.json`/`data-move.json`/app/ярлыки/реестр удалены.
+9. **Уборка** в `finally`: остановка процессов из app, удаление
    `%LOCALAPPDATA%\DigitalCharsheets`, ярлыков и HKCU-записей. Флаги
    `-KeepInstall`/`-KeepOnFailure` оставляют следы для разбора,
    `-SkipKitSmoke` пропускает kit-smoke (ручной прогон).
@@ -293,8 +362,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\dcs-win11-stand\inst
   `app.staging`/`app.old`, перенос portable `data/`, проверка обязательных
   файлов, откат и восстановление после обрыва, кастомная папка (манифест,
   чужие файлы), сохранение выборов по ярлыкам, `/S` и `/SD IDOK`.
+- `tests/unit/l2-installer-uninstall.test.ts` — этап 10: `--shutdown
+  --report-running` (0/4/2/1), интерактивный `--uninstall-data` (0/2/1,
+  только не в `/S`, до удаления файлов), LAN через `$PLUGINSDIR --remove-lan`
+  (best-effort, UAC cancel/ошибка не Abort), `/S` без helper'а и UAC,
+  удаление `desktop.json`/`data-move.json`, сохранность `data/`/`backups/`/
+  журналов, строки EN/RU.
 - `tests/unit/l2-installer-build.test.ts` — сборщик: `validateKitDir` (включая
-  `dcs-tray.exe`), манифест `F|`/`D|` и аварийный список, подстановка
+  `dcs-tray.exe` и `desktop-uninstall.mjs`), манифест `F|`/`D|` и аварийный список, подстановка
   `TRAY_HELPER`, `findMakensis`, `signInstaller`, интеграционная сборка
   PE-setup с `makensis` (7z-листинг: payload + `$PLUGINSDIR/dcs-tray.exe`).
 - `tests/unit/l2-installer-smoke.test.ts` — job `smoke-installer` и сценарий
@@ -327,11 +402,24 @@ Windows — job `smoke-installer`, `installer-smoke.ps1` или ручной с�
   дефолты `/S`, `--allow-lan`/`--background` напрямую (через установленный
   helper) и сохранение уже созданных ярлыков; интерактивные сценарии — ручные
   на Win11.
-- **`--uninstall-data`** (финальный бэкап, явное удаление данных/бэкапов) в
-  этапах 5–6 ещё не реализован: деинсталлятор сохраняет `data/`, `backups/` и
-  журналы, а удаляет app, ярлыки, Startup, `desktop.json` и HKCU-записи.
-- **Правило брандмауэра при удалении** без прав администратора не удаляется
-  (UAC на удалении не показываем); его можно удалить вручную или
-  `dcs-tray.exe --remove-lan`.
+- **Интерактивный деинсталлятор в CI не кликается:** `smoke-installer`
+  проверяет `/S`-удаление и ветки `--uninstall-data` через test-hook env
+  напрямую; нативный поток диалогов (keep/delete/финальный бэкап/отмена/
+  выбор папки) и UAC для `--remove-lan` проверяются вручную на Win11
+  (сценарий — `docs/testing.md`). `desktop-uninstall.mjs` и C++-helper
+  покрыты своими unit-тестами.
+- **Правило брандмауэра при удалении:** в интерактивном режиме helper из
+  `$PLUGINSDIR` снимает правило best-effort (нет правила — без UAC; есть —
+  UAC; отмена/ошибка — сообщение, удаление продолжается). В `/S` helper не
+  вызывается, работает только unelevated `netsh`; без прав правило может
+  остаться — удалить вручную или `dcs-tray.exe --remove-lan`.
+- **Журналы** (`tray.log`, `desktop-agent.log`) и `backups/`/`data/` при keep
+  остаются в `%LOCALAPPDATA%\DigitalCharsheets`; каталог удаляется только
+  если пуст. `desktop.json` и `data-move.json` удаляются всегда при успешном
+  удалении.
+- **Кастомная папка:** при удалении в кастомной папке `data/` внутри неё
+  (portable) и чужие файлы не трогаются; `desktop-uninstall.mjs` удаляет
+  только подтверждённые цели (per-user data/backups и portable `appDir\data`),
+  если они не пересекаются с запрещёнными путями.
 - L2 есть только для Windows x64 (0.57.0+); macOS/Linux остаются на
   L1-комплектах. SFX/7zSD удалены: установщик один — NSIS `setup.exe`.
