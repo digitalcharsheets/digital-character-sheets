@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "cli.h"
+#include "language.h"
 #include "strings.h"
 #include "tray-app.h"
 #include "tray-constants.h"
@@ -98,8 +99,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (int i = 1; i < argc; ++i) args.emplace_back(argv[i]);
     LocalFree(argv);
   }
-  const dcs::strings::Lang lang =
-      dcs::strings::DetectLang(GetUserDefaultUILanguage());
 
   Mode mode = Mode::None;
   bool background = false;
@@ -109,6 +108,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   bool conflict = false;
   bool appDirGiven = false;
   std::wstring appDir;
+  bool hasLang = false;
+  dcs::language::Choice langChoice = dcs::language::Choice::Auto;
+
+  // Язык сообщений об ошибках разбора: --lang, если уже разобран, иначе
+  // desktop.json/Windows. Для ошибок самого --lang — язык до переопределения.
+  auto currentLang = [&]() {
+    return dcs::language::ResolveLanguage(hasLang, langChoice);
+  };
 
   auto setMode = [&](Mode next) {
     if (mode != Mode::None) {
@@ -140,15 +147,41 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
       // Внутренний аргумент elevated-шага LAN: явный путь tray.log.
       if (i + 1 >= args.size()) {
         return dcs::cli::RunUsageError(
-            dcs::strings::Get(dcs::strings::Str::CliTrayLogMissing, lang));
+            dcs::strings::Get(dcs::strings::Str::CliTrayLogMissing,
+                              currentLang()),
+            currentLang());
       }
       if (trayLogGiven) conflict = true;
       trayLogPath = args[++i];
       trayLogGiven = true;
+    } else if (arg == L"--lang") {
+      if (i + 1 >= args.size()) {
+        return dcs::cli::RunUsageError(
+            dcs::strings::Get(dcs::strings::Str::CliLangMissing,
+                              currentLang()),
+            currentLang());
+      }
+      const std::wstring value = args[++i];
+      dcs::language::Choice parsed = dcs::language::Choice::Auto;
+      if (!dcs::language::ParseChoice(value, &parsed)) {
+        return dcs::cli::RunUsageError(
+            std::wstring(dcs::strings::Get(dcs::strings::Str::CliLangInvalid,
+                                           currentLang())) +
+                L" (" + value + L")",
+            currentLang());
+      }
+      if (hasLang) {
+        conflict = true;
+      } else {
+        hasLang = true;
+        langChoice = parsed;
+      }
     } else if (arg == L"--app-dir") {
       if (i + 1 >= args.size()) {
         return dcs::cli::RunUsageError(
-            dcs::strings::Get(dcs::strings::Str::CliAppDirMissing, lang));
+            dcs::strings::Get(dcs::strings::Str::CliAppDirMissing,
+                              currentLang()),
+            currentLang());
       }
       if (appDirGiven) conflict = true;
       appDir = TrimTrailingSeparators(args[++i]);
@@ -160,23 +193,31 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     } else {
       return dcs::cli::RunUsageError(
           std::wstring(dcs::strings::Get(dcs::strings::Str::CliUnknownArgument,
-                                         lang)) +
-          L": " + arg);
+                                         currentLang())) +
+              L": " + arg,
+          currentLang());
     }
   }
 
+  // Разрешённый язык вызова: --lang > desktop.json > Windows. Никогда auto.
+  const dcs::strings::Lang lang =
+      dcs::language::ResolveLanguage(hasLang, langChoice);
   const std::wstring conflictMessage =
       dcs::strings::Get(dcs::strings::Str::CliConflictingArguments, lang);
-  if (conflict) return dcs::cli::RunUsageError(conflictMessage);
+  if (conflict) return dcs::cli::RunUsageError(conflictMessage, lang);
   // --report-running имеет смысл только вместе с --shutdown (в т.ч. не
   // сочетается с GUI-режимом, --help/--version и LAN).
   if (reportRunning && mode != Mode::Shutdown) {
-    return dcs::cli::RunUsageError(conflictMessage);
+    return dcs::cli::RunUsageError(conflictMessage, lang);
   }
 
   if (mode == Mode::Help || mode == Mode::Version) {
-    if (background || appDirGiven) return dcs::cli::RunUsageError(conflictMessage);
-    return mode == Mode::Help ? dcs::cli::RunHelp() : dcs::cli::RunVersion();
+    if (background || appDirGiven) {
+      return dcs::cli::RunUsageError(conflictMessage, lang);
+    }
+    // --lang допустим для help/version: печатаем на выбранном языке.
+    return mode == Mode::Help ? dcs::cli::RunHelp(lang)
+                              : dcs::cli::RunVersion(lang);
   }
 
   if (trayLogGiven && !trayLogPath.empty()) {
@@ -184,18 +225,24 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   }
 
   if (mode == Mode::None) {
-    if (appDirGiven) return dcs::cli::RunUsageError(conflictMessage);
+    if (appDirGiven) return dcs::cli::RunUsageError(conflictMessage, lang);
+    // Язык GUI-трея задаётся desktop.json (и меняется в окне параметров);
+    // --lang для уже запущенного GUI/--background не поддерживается.
+    if (hasLang) {
+      return dcs::cli::RunUsageError(
+          dcs::strings::Get(dcs::strings::Str::CliLangGuiConflict, lang), lang);
+    }
     return RunGui(instance, background);
   }
 
   // CLI-режимы: --background с ними не сочетается.
-  if (background) return dcs::cli::RunUsageError(conflictMessage);
+  if (background) return dcs::cli::RunUsageError(conflictMessage, lang);
 
   std::wstring targetDir;
   if (appDirGiven) {
     if (!dcs::IsAbsolutePath(appDir)) {
       return dcs::cli::RunUsageError(
-          dcs::strings::Get(dcs::strings::Str::CliAppDirInvalid, lang));
+          dcs::strings::Get(dcs::strings::Str::CliAppDirInvalid, lang), lang);
     }
     targetDir = appDir;
   } else {
@@ -204,21 +251,21 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
   switch (mode) {
     case Mode::Shutdown:
-      return dcs::cli::RunShutdownCommand(targetDir, reportRunning);
+      return dcs::cli::RunShutdownCommand(targetDir, reportRunning, lang);
     case Mode::AllowLan:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir,
-                                     false);
+                                     false, lang);
     case Mode::RemoveLan:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir,
-                                     false);
+                                     false, lang);
     case Mode::AllowLanElevated:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir,
-                                     true);
+                                     true, lang);
     case Mode::RemoveLanElevated:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir,
-                                     true);
+                                     true, lang);
     case Mode::UninstallData:
-      return dcs::uninstall::RunUninstallData(targetDir);
+      return dcs::uninstall::RunUninstallData(targetDir, lang);
     case Mode::Help:
     case Mode::Version:
     case Mode::None:

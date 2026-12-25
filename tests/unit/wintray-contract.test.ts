@@ -111,6 +111,11 @@ describe('wintray: README фиксирует внешний контракт', (
       'Удаление данных',
       'DCS_TRAY_TEST_UNINSTALL_CHOICES',
       'win11-uninstall.ps1',
+      '--lang',
+      'desktop.json.language',
+      'setLanguage',
+      'Язык интерфейса',
+      'win11-language.ps1',
       'этапы 3–10',
     ]) {
       expect(readme, `README: нет «${needle}»`).toContain(needle);

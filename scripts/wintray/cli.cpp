@@ -36,8 +36,6 @@ constexpr ULONGLONG kShutdownWindowRetryMs = 3000;
 constexpr ULONGLONG kLanWaitMs = 90000;
 constexpr ULONGLONG kNetshTimeoutMs = 60000;
 
-strings::Lang UiLang() { return strings::DetectLang(GetUserDefaultUILanguage()); }
-
 void WriteStd(DWORD which, const std::wstring& text) {
   WriteRawStd(which, Narrow(text));
 }
@@ -45,8 +43,8 @@ void WriteStd(DWORD which, const std::wstring& text) {
 void Out(const std::wstring& text) { WriteStd(STD_OUTPUT_HANDLE, text); }
 void Err(const std::wstring& text) { WriteStd(STD_ERROR_HANDLE, text); }
 
-std::wstring ErrorLine(const std::wstring& message) {
-  return std::wstring(strings::Get(strings::Str::CliErrorPrefix, UiLang())) +
+std::wstring ErrorLine(const std::wstring& message, strings::Lang lang) {
+  return std::wstring(strings::Get(strings::Str::CliErrorPrefix, lang)) +
          message + L"\n";
 }
 
@@ -206,7 +204,8 @@ std::vector<std::wstring> WaitAndFindAppDirProcesses(
 
 void ReportOldProcesses(const std::vector<std::wstring>& processes,
                         strings::Lang lang) {
-  Err(ErrorLine(strings::Get(strings::Str::CliShutdownOldProcesses, lang)));
+  Err(ErrorLine(strings::Get(strings::Str::CliShutdownOldProcesses, lang),
+                lang));
   for (const std::wstring& process : processes) {
     Err(L"  " + process + L"\n");
   }
@@ -216,7 +215,8 @@ void ReportOldProcesses(const std::vector<std::wstring>& processes,
 
 }  // namespace
 
-int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal) {
+int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal,
+           strings::Lang lang) {
   if (elevatedInternal) {
     if (!IsProcessElevated()) {
       LogTray(L"LAN(elevated): процесс запущен без прав администратора");
@@ -257,6 +257,8 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal) {
   // elevated-ветка писала туда же, куда и outer. В проде это обычный
   // %LOCALAPPDATA%\DigitalCharsheets\tray.log.
   parameters += L" --tray-log " + QuoteArg(TrayLogPath());
+  // Язык сообщений повышенного шага: только конкретный en|ru, не auto.
+  parameters += lang == strings::Lang::Ru ? L" --lang ru" : L" --lang en";
   SHELLEXECUTEINFOW info{};
   info.cbSize = sizeof(info);
   info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
@@ -304,9 +306,8 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal) {
 }
 
 int RunLanCommand(LanMode mode, const std::wstring& appDir,
-                  bool elevatedInternal) {
-  const strings::Lang lang = UiLang();
-  const int code = RunLan(mode, appDir, elevatedInternal);
+                  bool elevatedInternal, strings::Lang lang) {
+  const int code = RunLan(mode, appDir, elevatedInternal, lang);
   if (code == kLanOk) return kLanOk;
   std::wstring message;
   switch (code) {
@@ -323,12 +324,12 @@ int RunLanCommand(LanMode mode, const std::wstring& appDir,
       message = strings::Get(strings::Str::LanFailed, lang);
       break;
   }
-  Err(ErrorLine(message));
+  Err(ErrorLine(message, lang));
   return code == kLanNotElevated ? kLanError : code;
 }
 
-int RunShutdownCommand(const std::wstring& appDir, bool reportRunning) {
-  const strings::Lang lang = UiLang();
+int RunShutdownCommand(const std::wstring& appDir, bool reportRunning,
+                       strings::Lang lang) {
   LogTray(L"--shutdown: appDir=" + appDir +
           (reportRunning ? L" (--report-running)" : L""));
   const UINT shutdownMessage =
@@ -365,7 +366,8 @@ int RunShutdownCommand(const std::wstring& appDir, bool reportRunning) {
       CloseHandle(process);
       if (wait != WAIT_OBJECT_0) {
         LogTray(L"--shutdown: таймаут ожидания выхода трея");
-        Err(ErrorLine(strings::Get(strings::Str::CliShutdownTimeout, lang)));
+        Err(ErrorLine(strings::Get(strings::Str::CliShutdownTimeout, lang),
+                      lang));
         return kShutdownError;
       }
       const std::vector<std::wstring> remaining =
@@ -379,7 +381,8 @@ int RunShutdownCommand(const std::wstring& appDir, bool reportRunning) {
                 std::to_wstring(trayExitCode));
         Err(ErrorLine(std::wstring(strings::Get(
                           strings::Str::CliShutdownExitCode, lang)) +
-                      L" " + std::to_wstring(trayExitCode) + L"."));
+                          L" " + std::to_wstring(trayExitCode) + L".",
+                      lang));
         return kShutdownError;
       }
       LogTray(L"--shutdown: трей остановлен, процессов из appDir нет");
@@ -400,21 +403,21 @@ int RunShutdownCommand(const std::wstring& appDir, bool reportRunning) {
   return kShutdownOk;
 }
 
-int RunHelp() {
-  Out(std::wstring(strings::Get(strings::Str::CliHelp, UiLang())));
+int RunHelp(strings::Lang lang) {
+  Out(std::wstring(strings::Get(strings::Str::CliHelp, lang)));
   return 0;
 }
 
-int RunVersion() {
-  Out(std::wstring(strings::Get(strings::Str::AppName, UiLang())) + L" " +
-      strings::Get(strings::Str::CliVersionSuffix, UiLang()) + L" " +
+int RunVersion(strings::Lang lang) {
+  Out(std::wstring(strings::Get(strings::Str::AppName, lang)) + L" " +
+      strings::Get(strings::Str::CliVersionSuffix, lang) + L" " +
       DCS_VERSION_WSTRING + L" (protocol 1)\n");
   return 0;
 }
 
-int RunUsageError(const std::wstring& detail) {
-  Err(ErrorLine(detail));
-  Err(std::wstring(strings::Get(strings::Str::CliTryHelp, UiLang())) + L"\n");
+int RunUsageError(const std::wstring& detail, strings::Lang lang) {
+  Err(ErrorLine(detail, lang));
+  Err(std::wstring(strings::Get(strings::Str::CliTryHelp, lang)) + L"\n");
   return 64;
 }
 

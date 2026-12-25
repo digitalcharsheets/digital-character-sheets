@@ -319,7 +319,9 @@ describe('wintray: этап 4 (первый вход, автозапуск, --re
     expect(cliCpp).toContain('CliShutdownExitCode');
     expect(main).toContain('--report-running');
     expect(main).toContain('reportRunning && mode != Mode::Shutdown');
-    expect(main).toContain('RunShutdownCommand(targetDir, reportRunning)');
+    expect(main).toContain(
+      'RunShutdownCommand(targetDir, reportRunning, lang)',
+    );
   });
 
   it('пакет тестов Windows: first-run сценарий и его запуск оркестратором', () => {

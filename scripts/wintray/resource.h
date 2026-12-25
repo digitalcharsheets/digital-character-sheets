@@ -40,6 +40,8 @@
 #define IDC_SET_STATUS 3015
 #define IDC_SET_APPLY 3016
 #define IDC_SET_CLOSE 3017
+#define IDC_SET_LANGUAGE_LABEL 3018
+#define IDC_SET_LANGUAGE 3019
 
 // Диалог хода долгой операции (backup/restore).
 #define IDD_PROGRESS 203

@@ -158,6 +158,9 @@ const Entry kEntries[] = {
      L"Не удалось отправить команду агенту"},
     {Str::ErrorUnknown, L"Unknown agent error",
      L"Неизвестная ошибка агента"},
+    {Str::ErrorInvalidLanguage,
+     L"Unsupported interface language.",
+     L"Недопустимый язык интерфейса."},
     {Str::ErrorUninstallHelperMissing,
      L"Data removal helper not found (desktop-uninstall.mjs or runtime\\node.exe).",
      L"Не найден помощник удаления данных (desktop-uninstall.mjs или runtime\\node.exe)."},
@@ -267,6 +270,21 @@ const Entry kEntries[] = {
     {Str::SettingsPortApplied, L"Port settings applied.",
      L"Настройки порта применены."},
     {Str::SettingsApplyingPort, L"Applying port…", L"Применяю порт…"},
+    {Str::SettingsLanguageLabel, L"Interface language:", L"Язык интерфейса:"},
+    {Str::SettingsLanguageAuto,
+     L"System (Windows language)",
+     L"Системный (по языку Windows)"},
+    {Str::SettingsLanguageEnglish, L"English", L"English"},
+    {Str::SettingsLanguageRussian, L"Russian", L"Русский"},
+    {Str::SettingsLanguageApplying,
+     L"Applying the interface language…",
+     L"Применяю язык интерфейса…"},
+    {Str::SettingsLanguageChanged,
+     L"Interface language changed.",
+     L"Язык интерфейса изменён."},
+    {Str::SettingsLanguageFailed,
+     L"Could not change the interface language.",
+     L"Не удалось изменить язык интерфейса."},
     {Str::SettingsLoading, L"Loading settings…", L"Загрузка настроек…"},
     {Str::SettingsBusy, L"Operation in progress…", L"Выполняется операция…"},
     {Str::SettingsDataDirMissing, L"Data folder is not defined.",
@@ -529,6 +547,14 @@ const Entry kEntries[] = {
      L"Не указан путь для --tray-log."},
     {Str::CliConflictingArguments, L"Conflicting arguments.",
      L"Несовместимые аргументы."},
+    {Str::CliLangMissing, L"Missing value for --lang.",
+     L"Не указано значение для --lang."},
+    {Str::CliLangInvalid,
+     L"--lang expects auto, en or ru.",
+     L"--lang принимает только auto, en или ru."},
+    {Str::CliLangGuiConflict,
+     L"--lang is only available for CLI modes, not for the GUI tray or --background.",
+     L"--lang доступен только для CLI-режимов, а не для GUI-трея и --background."},
     {Str::CliVersionSuffix, L"tray", L"трей"},
 
     {Str::CliHelp,
@@ -567,11 +593,20 @@ const Entry kEntries[] = {
      L"      2 - cancelled by the user; 1 - error (nothing deleted on helper\n"
      L"      validation/backup errors).\n"
      L"\n"
-     L"  dcs-tray.exe --help\n"
-     L"  dcs-tray.exe --version\n"
+     L"  dcs-tray.exe --lang auto|en|ru (any CLI mode above)\n"
+     L"      Override the message/dialog language for this CLI invocation\n"
+     L"      (auto = Windows UI language). Without --lang the tray reads\n"
+     L"      desktop.json.language (missing/invalid = auto). Not allowed for\n"
+     L"      the GUI tray or --background (exit 64). The GUI tray reads\n"
+     L"      desktop.json at start; --allow-lan/--remove-lan pass the\n"
+     L"      resolved en|ru to the elevated helper.\n"
      L"\n"
-     L"--app-dir PATH overrides the application folder for --shutdown and the\n"
-     L"LAN modes (default: the folder of dcs-tray.exe). The tray itself runs\n"
+     L"  dcs-tray.exe --help [--lang auto|en|ru]\n"
+     L"  dcs-tray.exe --version [--lang auto|en|ru]\n"
+     L"\n"
+     L"--app-dir PATH overrides the application folder for --shutdown, the\n"
+     L"LAN modes and --uninstall-data (default: the folder of dcs-tray.exe).\n"
+     L"The tray itself runs\n"
      L"from the kit folder with launcher.mjs and runtime\\node.exe next to it.\n"
      L"The tray window class is DigitalCharsheets.Tray.Window; the single\n"
      L"instance mutex is Local\\DigitalCharsheets.Tray.\n"
@@ -615,11 +650,20 @@ const Entry kEntries[] = {
      L"      выбрано); 2 — отменено пользователем; 1 — ошибка (при ошибках\n"
      L"      проверки/бэкапа ничего не удалено).\n"
      L"\n"
-     L"  dcs-tray.exe --help\n"
-     L"  dcs-tray.exe --version\n"
+     L"  dcs-tray.exe --lang auto|en|ru (для любого CLI-режима выше)\n"
+     L"      Переопределить язык сообщений/диалогов для этого вызова\n"
+     L"      (auto — язык Windows). Без --lang трей читает\n"
+     L"      desktop.json.language (нет/битый — auto). Недоступно для\n"
+     L"      GUI-трея и --background (код 64). GUI-трей читает\n"
+     L"      desktop.json при старте; --allow-lan/--remove-lan передают\n"
+     L"      повышенному helper'у разрешённый en|ru.\n"
      L"\n"
-     L"--app-dir PATH задаёт папку приложения для --shutdown и LAN-режимов\n"
-     L"(по умолчанию — папка dcs-tray.exe). Сам трей запускается из папки\n"
+     L"  dcs-tray.exe --help [--lang auto|en|ru]\n"
+     L"  dcs-tray.exe --version [--lang auto|en|ru]\n"
+     L"\n"
+     L"--app-dir PATH задаёт папку приложения для --shutdown, LAN-режимов и\n"
+     L"--uninstall-data (по умолчанию — папка dcs-tray.exe). Сам трей\n"
+     L"запускается из папки\n"
      L"комплекта, где рядом лежат launcher.mjs и runtime\\node.exe.\n"
      L"Класс окна трея — DigitalCharsheets.Tray.Window; mutex одного\n"
      L"экземпляра — Local\\DigitalCharsheets.Tray.\n"
@@ -674,6 +718,7 @@ const ErrorEntry kErrorCodes[] = {
     {"port_not_released", Str::ErrorPortNotReleased},
     {"not_implemented", Str::ErrorNotImplemented},
     {"internal_error", Str::ErrorInternalError},
+    {"invalid_language", Str::ErrorInvalidLanguage},
     {"uninstall_helper_missing", Str::ErrorUninstallHelperMissing},
     {"uninstall_helper_failed", Str::ErrorUninstallHelperFailed},
 

@@ -32,6 +32,16 @@
   `profile=private`; self-elevation через `ShellExecuteExW` `runas`,
   внутренние флаги `--allow-lan-elevated`/`--remove-lan-elevated`.
   `--remove-lan` при отсутствии правила возвращает `0` без UAC.
+- **Язык интерфейса (0.60.0-rc.2):** `desktop.json.language` =
+  `"auto"|"en"|"ru"` (default `auto`); трей читает файл при старте и в
+  CLI-режимах (битый/отсутствующий/неизвестный → `auto` → язык Windows).
+  В окне параметров — селектор «Системный (по языку Windows) / English /
+  Русский»: выбор применяется сразу командой `setLanguage`, без перезапуска
+  сервера; при успехе немедленно перерисовываются окно, меню и tooltip, при
+  ошибке выбор откатывается и показывается локализованная ошибка. CLI:
+  `--lang auto|en|ru` для CLI-режимов (`--help`/`--version`/`--shutdown`/
+  LAN/`--uninstall-data`); для GUI/`--background` — конфликт (64). Внешний
+  LAN-шаг передаёт повышенному helper'у разрешённый `--lang en|ru`.
 - **Этап 10:** `--uninstall-data` — интерактивное удаление данных для
   деинсталлятора: `--inspect` через `desktop-uninstall.mjs`, затем
   последовательные MessageBox-решения (данные? по умолчанию сохранить;
@@ -76,6 +86,7 @@
 | `autostart.{h,cpp}` | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление. |
 | `picker.{h,cpp}` | Стандартные `IFileOpenDialog` (папка/архив `*.tar.gz`), проверка локального фиксированного каталога. |
 | `uninstall.{h,cpp}` | `--uninstall-data`: inspect/execute через `desktop-uninstall.mjs`, MessageBox-решения, folder picker, итог; test-hook env. |
+| `language.{h,cpp}` | `desktop.json.language` (`auto`/`en`/`ru`), разрешение `--lang > desktop.json > Windows`, парсер значения (header-only для selftest). |
 | `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход. |
 | `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
 | `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
@@ -308,8 +319,9 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 | `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило; до elevation проверяет `netsh show`: если правила нет — сразу успех без UAC | `0` — готово (в т.ч. правила не было); `2` — UAC отменён; `1` — ошибка |
 | `dcs-tray.exe --uninstall-data [--app-dir PATH]` | Интерактивное удаление данных через `desktop-uninstall.mjs` (см. «Удаление данных»); сам трей не запускает/не останавливает и не удаляет app/ярлыки | `0` — продолжать удаление (решения приняты/ничего не выбрано); `2` — отменено пользователем (Cancel); `1` — ошибка (helper/JSON/picker/удаление; при `invalid_path`/`backup_failed` ничего не удалено, при `delete_failed` — частичное удаление и details) |
 | `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы. Outer передаёт `--app-dir` и `--tray-log <path>` (явный журнал для elevated-ветки) | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
-| `dcs-tray.exe --help`, `-h`, `/?` | Текст помощи (EN/RU по языку Windows) | `0` |
-| `dcs-tray.exe --version` | `Digital Character Sheets tray <версия> (protocol 1)` | `0` |
+| `dcs-tray.exe --lang auto|en|ru <CLI-режим>` | Язык сообщений/диалогов этого вызова: `auto` — язык Windows; без `--lang` — `desktop.json.language` (битый/нет → auto). Для GUI/`--background` запрещён; повтор/неизвестное значение/без значения → `64`. `--allow-lan`/`--remove-lan` передают повышенному helper'у конкретный `--lang en|ru`; elevated принимает `--lang` | `0` — режим выполнен; иначе коды режима; `64` — неверный/запрещённый `--lang` |
+| `dcs-tray.exe --help`, `-h`, `/?` [--lang …] | Текст помощи (EN/RU: `--lang` или `desktop.json`/Windows) | `0` |
+| `dcs-tray.exe --version` [--lang …] | `Digital Character Sheets tray <версия> (protocol 1)` / `… трей …` | `0` |
 | неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help` | `64` |
 
 `--app-dir PATH` должен быть абсолютным (`C:\...` или UNC); применяется к
@@ -411,6 +423,52 @@ CLI-режимами.
 `cleanupPending` — список остатков; при `failed` — ошибку (MessageBox в
 обычном запуске, balloon в `--background`). Состояние `error` от агента
 показывается штатным путём; сервер не стартует до вмешательства.
+
+### Язык интерфейса (0.60.0-rc.2)
+
+Источник языка — `%LOCALAPPDATA%\DigitalCharsheets\desktop.json` поле
+`language`: `"auto"` (default), `"en"`, `"ru"`. Трей читает файл **напрямую**
+при старте GUI и в CLI-режимах: отсутствие файла, битый JSON, не-строка или
+неизвестное значение → `auto`; `auto` → `DetectLang(GetUserDefaultUILanguage())`
+(русский, если язык Windows русский, иначе английский). Остальные поля файла
+трей игнорирует; агент (data-ops) валидирует `language` строже
+(`settings_corrupt`/`invalid_language`).
+
+- **Окно параметров**: `IDC_SET_LANGUAGE_LABEL`/`IDC_SET_LANGUAGE` —
+  `COMBOBOX` (`CBS_DROPDOWNLIST`): «Системный (по языку Windows)», `English`,
+  `Русский`. При `CBN_SELCHANGE` трей сразу шлёт `setLanguage`
+  `{cmd:"setLanguage",language:"auto|en|ru"}` (без «Применить»). На время
+  запроса контролы блокируются, окно не закрывается, сервер не
+  перезапускается. Успех: `settingsInfo_`/`lang_` обновляются из ответа
+  (`language` + settings payload), затем перерисовываются заголовок, все
+  подписи/кнопки/пункты селектора, статус («Язык интерфейса изменён.»),
+  меню и tooltip (`UpdateUi`). Ошибка (`invalid_language`, таймаут, обрыв):
+  селектор откатывается на прежнее значение, подписи остаются на прежнем
+  языке, статус + MessageBox показывают локализованную ошибку. `getSettings`
+  теперь содержит `language`; его ответ тоже обновляет `lang_` до показа окна
+  (на случай, если файл изменился/агент нормализовал значение).
+- **CLI `--lang auto|en|ru`**: допустим для `--shutdown`, `--allow-lan`,
+  `--remove-lan`, elevated-режимов, `--uninstall-data`, `--help`, `--version`
+  (порядок аргументов любой). Для GUI и `--background` — ошибка 64
+  (`--lang is only available for CLI modes...`); повтор/неизвестное
+  значение/без значения — 64. Без `--lang` язык берётся из `desktop.json`
+  (`auto` → Windows). `--allow-lan`/`--remove-lan` передают повышенному
+  helper'у разрешённый `--lang en|ru`; elevated-режим `--lang` принимает (без
+  него — `desktop.json`/Windows). `--uninstall-data` использует `--lang` >
+  `desktop.json` > Windows для **всех** MessageBox/picker/итога; test-hook
+  JSON не меняется. `--help`/`--version` печатаются на выбранном языке.
+- **Меню/тултип/first-run**: используют `lang_`, поэтому после смены языка
+  меню и подсказка иконки сразу на новом языке; первый вход после смены языка
+  тоже откроется на нём.
+- **Установщик (l2)**: при чистой установке и отсутствии `desktop.json`
+  создаёт минимальный `{"version":1,"language":"en"|"ru"}` (по языку
+  установщика); при обновлении/существующем файле не трогает; передаёт
+  `--lang en|ru` в `--shutdown`, LAN и `--uninstall-data`.
+- **Проверка**: `tests/windows/win11-language.ps1` (fake-kit: auto/en/ru,
+  немедленная перерисовка, отсутствие перезапуска сервера, persist после
+  рестарта, откат при `DCS_FAKE_SET_LANGUAGE_ERROR=1`, CLI `--lang`/
+  `desktop.json`/битый файл/64); реальный app — `installer-smoke` l2 и ручная
+  приёмка (диалог языка установщика, seeded `desktop.json`, окно параметров).
 
 ### Удаление данных (`--uninstall-data`, этап 10)
 
@@ -540,7 +598,8 @@ UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запяту�
 | Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1006` backup, `1007` restore, `1008` LAN, `1009` settings, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск, `1015` папка бэкапов), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
 | Тестовые env-обходы picker'ов (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_RESTORE_PATH` заменяет выбор `.tar.gz` в `restore`, `DCS_TRAY_TEST_MOVE_TARGET` — выбор папки в `moveData` (подтверждение/прогресс/ответы остаются реальными). Без хука переменные игнорируются. |
 | Тестовые env `--uninstall-data` (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_UNINSTALL_CHOICES` (токены `keep`, `delete-data`, `delete-backups`, `backup`, `no-backup`, `cancel`, `inspect`; см. «Удаление данных»), `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` (абсолютный путь финального бэкапа), `DCS_TRAY_TEST_UNINSTALL_AUTO=1` (авто-режим keep без токенов). Без хука/без CHOICES/AUTO — только интерактивный UI. |
-| Окно параметров (`IDD_SETTINGS`) | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3017`): автозапуск, порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close. |
+| Окно параметров (`IDD_SETTINGS`) | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3019`): автозапуск, язык (`3018`/`3019`: System/English/Русский), порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close. |
+| Язык (rc.2) | `desktop.json.language`; `setLanguage`; `invalid_language`; `--lang auto|en|ru`; `win11-language.ps1`. Fake-agent: `DCS_FAKE_SET_LANGUAGE_ERROR=1` — `setLanguage` возвращает `invalid_language` (проверка отката). |
 | Progress-диалог (`IDD_PROGRESS`) | `IDD_PROGRESS` (`203`), `IDC_PROGRESS_TEXT` (`3101`), `IDC_PROGRESS_CLOSE` (`3102`); «Закрыть» активна после терминального ответа. |
 | Первый вход | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`. |
 | Startup-ярлык | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background` |
@@ -633,7 +692,7 @@ Unit-тесты:
 согласуется с lead (стенд Win11 ведёт `win11-stand`). Этапы 3–4 проверяются
 на Linux (сборка PE, `verify-pe`, `file`/`objdump`, host-самопроверка,
 unit-тесты) и на Win11 фейковым kit (`win11-smoke.ps1`, `win11-firstrun.ps1`,
-`win11-settings.ps1`, `win11-lan.ps1`).
+`win11-settings.ps1`, `win11-language.ps1`, `win11-lan.ps1`).
 
 ### Windows-smoke (фейковый kit)
 
@@ -650,7 +709,9 @@ allow → 0 + правило, remove → 0 без правила), `win11-firstr
 `--shutdown --report-running` → 4), `win11-settings.ps1` (окно
 параметров, порт 31111/занятый 31113, автозапуск, `moveData` с
 `cleanupPending`, `backup`, `restore`, recovery-событие), а также
-`win11-uninstall.ps1` на **реальном установленном kit** (helper `--inspect`/
+`win11-language.ps1` (auto/en/ru, немедленный `setLanguage` без перезапуска
+сервера, persist после рестарта, откат при ошибке, CLI `--lang`/desktop.json/
+битый файл/64), `win11-uninstall.ps1` на **реальном установленном kit** (helper `--inspect`/
 execute и test-hook ветки `--uninstall-data`: inspect/keep/cancel/delete-data/
 delete-backups/финальный бэкап/нет данных; `--remove-lan` без правила — 0 без
 UAC; изолированный LOCALAPPDATA, установленный app не меняется). Подробности,
@@ -666,6 +727,15 @@ balloon, клики по меню, `WM_QUERYENDSESSION`) — отдельный 
 
 ## Ограничения этапов 3–4 и что осталось
 
+- **Язык (rc.2)**: `auto` разрешается в язык Windows на момент старта/CLI;
+  смена языка Windows при запущенном трее не подхватывается до рестарта или
+  нового выбора `auto`/`setLanguage`. tooltip/меню проверяются через общий
+  `lang_` и контрактные тесты; в `win11-language.ps1` проверяются окно
+  параметров, статус, `desktop.json`, `commands.log` и отсутствие рестарта
+  сервера (сам tooltip трая через Shell_NotifyIcon не читается). Ошибка
+  `setLanguage` воспроизводится fake-env; реальный `invalid_language` от
+  агента и `settings_corrupt` — unit-тестами data-ops. EN-локаль Windows на
+  стенде не переключалась (auto проверен на RU Windows).
 - **Удаление данных (`--uninstall-data`)**: интерактивный GUI-прогон
   (MessageBox + folder picker + итог) автоматизирован только через test-hook
   env; ручной сценарий (keep по умолчанию; удаление с финальным бэкапом;

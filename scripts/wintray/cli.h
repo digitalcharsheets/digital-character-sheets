@@ -7,6 +7,8 @@
 
 #include <string>
 
+#include "strings.h"
+
 namespace dcs {
 namespace cli {
 
@@ -40,21 +42,25 @@ constexpr int kShutdownWasRunning = 4;
 // прав администратора запускает себя через ShellExecuteExW runas с внутренним
 // флагом --allow-lan-elevated/--remove-lan-elevated и ждёт код возврата.
 // Ничего не печатает; вызывающий (CLI или меню) показывает сообщение.
-int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal);
+// lang — разрешённый язык вызова; внешний LAN-шаг передаёт повышенному
+// helper'у конкретный en|ru.
+int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal,
+           strings::Lang lang);
 
 // Обёртки для wWinMain: печатают диагностику в stderr и возвращают код.
+// lang — --lang > desktop.json > Windows (см. language.h).
 int RunLanCommand(LanMode mode, const std::wstring& appDir,
-                  bool elevatedInternal);
-int RunShutdownCommand(const std::wstring& appDir,
-                       bool reportRunning = false);
-int RunHelp();
-int RunVersion();
+                  bool elevatedInternal, strings::Lang lang);
+int RunShutdownCommand(const std::wstring& appDir, bool reportRunning,
+                       strings::Lang lang);
+int RunHelp(strings::Lang lang);
+int RunVersion(strings::Lang lang);
 // Прямой UTF-8 вывод в stdout/stderr (для JSON helper'а в test-режиме
 // --uninstall-data); подключается к родительской консоли, если её нет.
 void WriteRawStd(DWORD which, const std::string& utf8);
 // Сообщение об ошибке аргументов в stderr (локализованный префикс/подсказка);
 // возвращает 64 (EX_USAGE).
-int RunUsageError(const std::wstring& detail);
+int RunUsageError(const std::wstring& detail, strings::Lang lang);
 
 }  // namespace cli
 }  // namespace dcs

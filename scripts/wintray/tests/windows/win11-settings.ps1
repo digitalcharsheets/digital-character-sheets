@@ -63,6 +63,8 @@ $script:IdSetMove = 3011
 $script:IdSetClose = 3017
 $script:IdSetApply = 3016
 $script:IdSetStatus = 3015
+$script:IdSetLanguage = 3019
+$script:IdSetLanguageLabel = 3018
 $script:IdProgressText = 3101
 $script:IdProgressClose = 3102
 $script:IdYes = 6
@@ -253,6 +255,8 @@ try {
                ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetPortEdit) -ne [IntPtr]::Zero) -and
                ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetApply) -ne [IntPtr]::Zero) -and
                ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetMove) -ne [IntPtr]::Zero)) 'в окне есть порт/применить/перенос' ''
+        Check (([DcsTrayTest]::GetDlgItem($settings, $script:IdSetLanguage) -ne [IntPtr]::Zero) -and
+               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetLanguageLabel) -ne [IntPtr]::Zero)) 'в окне есть селектор языка (rc.2)' ''
         $currentText = Get-DialogText $settings $script:IdSetCurrent
         Check ($currentText -match '31103') 'текущий порт 31103 показан в окне' ("current=" + $currentText)
         $dataText = Get-DialogText $settings $script:IdSetDataDir

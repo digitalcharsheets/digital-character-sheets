@@ -63,6 +63,45 @@ function readVersion() {
 
 const VERSION = readVersion();
 const startedAt = new Date().toISOString();
+const LANGUAGES = ['auto', 'en', 'ru'];
+
+// desktop.json — тот же файл, что читает трей при старте/в CLI. В
+// изолированном Windows-smoke LOCALAPPDATA указывает в WorkRoot, поэтому
+// реальный профиль не затрагивается.
+function desktopJsonPath() {
+  const local = process.env.LOCALAPPDATA || '';
+  if (!local) return '';
+  return path.join(local, 'DigitalCharsheets', 'desktop.json');
+}
+
+function readDesktopLanguage() {
+  const file = desktopJsonPath();
+  if (!file || !existsSync(file)) return 'auto';
+  try {
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    return LANGUAGES.includes(data?.language) ? data.language : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function persistDesktopLanguage(language) {
+  const file = desktopJsonPath();
+  if (!file) return;
+  let data = { version: 1 };
+  try {
+    const existing = JSON.parse(readFileSync(file, 'utf8'));
+    if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+      data = existing;
+    }
+  } catch {
+    /* битый/отсутствующий файл перезапишем минимальным */
+  }
+  data.version = Number.isInteger(data.version) ? data.version : 1;
+  data.language = language;
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeJson(file, data);
+}
 
 const session = {
   state: 'stopped',
@@ -74,6 +113,7 @@ const session = {
   backupDirExplicit: '',
   effectiveDataDir: DATA_DIR,
   effectiveBackupDir: BACKUP_DIR,
+  language: readDesktopLanguage(),
   lastBackupPath: '',
   lastBeforeRestore: '',
   archiveSeq: 0,
@@ -439,9 +479,30 @@ function settingsPayload() {
     backupDir: session.backupDirExplicit,
     effectiveDataDir: session.effectiveDataDir,
     effectiveBackupDir: session.effectiveBackupDir,
+    language: session.language,
     firstRunSeen: session.firstRunSeen,
     hasCredentials: session.hasCredentials,
   };
+}
+
+function setLanguageCommand(rawLanguage) {
+  if (typeof rawLanguage !== 'string' || !LANGUAGES.includes(rawLanguage)) {
+    throw Object.assign(new Error('язык должен быть auto|en|ru'), {
+      code: 'invalid_language',
+    });
+  }
+  // Спец-значение для smoke: имитируем ошибку сохранения/валидации, чтобы
+  // проверить откат селектора и локализованное сообщение в окне параметров.
+  if (process.env.DCS_FAKE_SET_LANGUAGE_ERROR === '1') {
+    throw Object.assign(new Error('фейковая ошибка setLanguage'), {
+      code: 'invalid_language',
+    });
+  }
+  session.language = rawLanguage;
+  persistDesktopLanguage(rawLanguage);
+  // Сервер не перезапускается и state-событие не эмитится: язык влияет
+  // только на UI трея; ответ — тот же settings payload + state.
+  return { ...settingsPayload(), state: session.state };
 }
 
 function fakeArchivePath(dir, prefix) {
@@ -676,6 +737,8 @@ async function handleCommand(command) {
       return settingsPayload();
     case 'setPort':
       return await setPortCommand(command.port);
+    case 'setLanguage':
+      return setLanguageCommand(command.language);
     case 'setFirstRunSeen':
       session.firstRunSeen = true;
       updateStateFile();

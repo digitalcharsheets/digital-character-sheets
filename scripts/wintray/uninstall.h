@@ -4,6 +4,8 @@
 
 #include <string>
 
+#include "strings.h"
+
 namespace dcs {
 namespace uninstall {
 
@@ -20,7 +22,7 @@ constexpr int kUninstallCancelled = 2;
 // интерактивном режиме показывает последовательные MessageBox/folder picker
 // и итог; при DCS_TRAY_TEST_HOOK=1 + DCS_TRAY_TEST_UNINSTALL_CHOICES/AUTO
 // диалоги пропускаются, в stdout печатается JSON helper'а (см. README).
-int RunUninstallData(const std::wstring& appDir);
+int RunUninstallData(const std::wstring& appDir, strings::Lang lang);
 
 }  // namespace uninstall
 }  // namespace dcs

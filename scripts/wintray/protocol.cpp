@@ -144,6 +144,7 @@ bool ParseSettingsFields(const JsonValue& object, SettingsInfo& out) {
                   out.hasEffectiveDataDir);
   ReadStringField(object, "effectiveBackupDir", out.effectiveBackupDir,
                   out.hasEffectiveBackupDir);
+  ReadStringField(object, "language", out.language, out.hasLanguage);
   ReadBoolField(object, "firstRunSeen", out.firstRunSeen,
                 out.hasFirstRunSeen);
   ReadBoolField(object, "hasCredentials", out.hasCredentials,

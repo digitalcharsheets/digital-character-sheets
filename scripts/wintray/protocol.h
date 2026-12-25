@@ -132,6 +132,8 @@ struct SettingsInfo {
   bool hasEffectiveDataDir = false;
   std::string effectiveBackupDir;
   bool hasEffectiveBackupDir = false;
+  std::string language;
+  bool hasLanguage = false;
   bool firstRunSeen = false;
   bool hasFirstRunSeen = false;
   bool hasCredentials = false;

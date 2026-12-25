@@ -22,7 +22,7 @@ describe('wintray: этап 10 (--uninstall-data, --remove-lan без UAC)', () 
     const uninstallHeader = read('uninstall.h');
     expect(main).toContain('--uninstall-data');
     expect(main).toContain('Mode::UninstallData');
-    expect(main).toContain('RunUninstallData(targetDir)');
+    expect(main).toContain('RunUninstallData(targetDir, lang)');
     expect(main).toContain('#include "uninstall.h"');
     expect(cliHeader).toContain('WriteRawStd');
     expect(cli).toContain('WriteRawStd');

@@ -729,8 +729,7 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
 
 }  // namespace
 
-int RunUninstallData(const std::wstring& appDir) {
-  const Lang lang = strings::DetectLang(GetUserDefaultUILanguage());
+int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
   const std::wstring title = GetStr(Str::UninstallTitle, lang);
   const std::wstring errorTitle = GetStr(Str::UninstallErrorTitle, lang);
 

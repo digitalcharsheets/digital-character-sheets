@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../json.h"
+#include "../language.h"
 #include "../protocol.h"
 #include "../strings.h"
 
@@ -347,6 +348,7 @@ void CheckProtocolEvents() {
                   "\"dataDir\":\"\",\"backupDir\":\"\","
                   "\"effectiveDataDir\":\"C:\\\\data\","
                   "\"effectiveBackupDir\":\"C:\\\\bk\","
+                  "\"language\":\"ru\","
                   "\"firstRunSeen\":true,\"hasCredentials\":true}",
                   message) &&
               ParseSettingsFields(message.raw, settings) &&
@@ -358,9 +360,19 @@ void CheckProtocolEvents() {
               settings.effectiveDataDir == "C:\\data" &&
               settings.hasEffectiveBackupDir &&
               settings.effectiveBackupDir == "C:\\bk" &&
+              settings.hasLanguage && settings.language == "ru" &&
               settings.hasFirstRunSeen && settings.firstRunSeen &&
               settings.hasHasCredentials && settings.hasCredentials,
         "proto: getSettings поля");
+    // Старый агент без language: поле отсутствует, валидность сохраняется.
+    SettingsInfo legacy;
+    Check(ParseMessageLine(
+              "{\"protocol\":1,\"id\":14,\"ok\":true,\"port\":3000,"
+              "\"portSetting\":0}",
+              message) &&
+              ParseSettingsFields(message.raw, legacy) && legacy.valid &&
+              !legacy.hasLanguage && legacy.language.empty(),
+          "proto: getSettings без language (старый агент)");
   }
   Check(ParseMessageLine(
             "{\"protocol\":1,\"id\":13,\"ok\":true,\"path\":\"C:/bk/a.tar.gz\","
@@ -618,6 +630,51 @@ void CheckStrings() {
             std::wstring(Get(Str::CliHelp, Lang::En)).find(L"does nothing") !=
                 std::wstring::npos,
         "strings: --help описывает --remove-lan без UAC при отсутствии правила");
+
+  // rc.2: выбор языка (settings selector, --lang, ошибка invalid_language).
+  {
+    using dcs::language::Choice;
+    Choice parsed = Choice::Auto;
+    Check(dcs::language::ParseChoice(L"auto", &parsed) &&
+              parsed == Choice::Auto &&
+              dcs::language::ParseChoice(L"EN", &parsed) &&
+              parsed == Choice::En &&
+              dcs::language::ParseChoice(L" ru ", &parsed) &&
+              parsed == Choice::Ru,
+          "language: auto/en/ru (регистр и пробелы)");
+    Check(!dcs::language::ParseChoice(L"de", &parsed) &&
+              !dcs::language::ParseChoice(L"", &parsed) &&
+              !dcs::language::ParseChoice(L"english", &parsed),
+          "language: неизвестные значения отклоняются");
+    Check(std::wstring(dcs::language::ChoiceValue(Choice::Auto)) == L"auto" &&
+              std::wstring(dcs::language::ChoiceValue(Choice::En)) == L"en" &&
+              std::wstring(dcs::language::ChoiceValue(Choice::Ru)) == L"ru" &&
+              std::wstring(dcs::language::ChoiceArg(Choice::Ru)) == L"ru" &&
+              std::wstring(dcs::language::ChoiceArg(Choice::Auto)) == L"en",
+          "language: значения для JSON и elevated --lang (auto→en)");
+  }
+  Check(ErrorCodeText("invalid_language", Lang::En) != nullptr &&
+            ErrorCodeText("invalid_language", Lang::Ru) != nullptr,
+        "strings: нет текста для кода invalid_language");
+  Check(std::wstring(Get(Str::SettingsLanguageLabel, Lang::Ru)).find(L"Язык") !=
+            std::wstring::npos &&
+            std::wstring(Get(Str::SettingsLanguageAuto, Lang::Ru))
+                    .find(L"Windows") != std::wstring::npos &&
+            std::wstring(Get(Str::SettingsLanguageAuto, Lang::En))
+                    .find(L"Windows") != std::wstring::npos,
+        "strings: подписи селектора языка EN/RU");
+  Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--lang auto|en|ru") !=
+            std::wstring::npos &&
+            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--lang auto|en|ru") !=
+                std::wstring::npos,
+        "strings: --help содержит --lang auto|en|ru в обеих локалях");
+  Check(Get(Str::CliLangMissing, Lang::Ru) != nullptr &&
+            Get(Str::CliLangInvalid, Lang::Ru) != nullptr &&
+            Get(Str::CliLangGuiConflict, Lang::Ru) != nullptr &&
+            Get(Str::SettingsLanguageApplying, Lang::Ru) != nullptr &&
+            Get(Str::SettingsLanguageChanged, Lang::Ru) != nullptr &&
+            Get(Str::SettingsLanguageFailed, Lang::Ru) != nullptr,
+        "strings: тексты --lang/применения языка заданы");
 
   // Этап 10: тексты диалогов --uninstall-data и ключевые решения.
   for (Str id :

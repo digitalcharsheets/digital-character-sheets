@@ -44,6 +44,18 @@ Next/агент не нужны: в фейковом kit вместо агент
   буфере обмена по кнопке, чекбокс автозапуска/ярлык, `open` из диалога,
   `setFirstRunSeen` после закрытия, повторный показ из меню (хук `1012`),
   `--shutdown --report-running` → `4`;
+- `win11-language.ps1` (rc.2): старт без `desktop.json` → auto (RU Windows),
+  селектор языка в окне параметров (System/English/Русский), выбор English →
+  `setLanguage` → немедленная перерисовка окна/статуса, `desktop.json=en`,
+  сервер не перезапускается (childPid/порт те же, нет start/stop/restart);
+  Русский → ru; Системный → auto; persist English после рестарта трея;
+  ошибка `setLanguage` (`DCS_FAKE_SET_LANGUAGE_ERROR=1`) → откат селектора,
+  окно на прежнем языке, локализованный MessageBox/статус, `desktop.json` не
+  изменён; CLI `--version`/`--help` с `--lang en/ru/auto`, без `--lang` из
+  `desktop.json` (en/ru), битый/неизвестный `desktop.json` → auto, `--lang de`/
+  без значения/повтор → 64, `--lang` для GUI/`--background` → 64 (+ сообщение),
+  `--shutdown --report-running --lang en` → 4. `--uninstall-data --lang` в
+  реальном app — installer-smoke l2 + ручная приёмка;
 - `win11-uninstall.ps1` (этап 10, **реальный установленный kit**, не
   фейковый): helper `--inspect` напрямую и `--uninstall-data` с test-hook
   env: `inspect`, `keep`, `cancel` (код 2), `delete-data,no-backup` (бэкапы и
@@ -88,6 +100,7 @@ Next/агент не нужны: в фейковом kit вместо агент
 | `win11-settings.ps1` | Этапы 7–9: окно параметров, порт/port_busy, автозапуск, `moveData`/`cleanupPending`, `backup`, `restore`, recovery-событие. |
 | `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
 | `win11-uninstall.ps1` | Этап 10 на реальном установленном app: helper `--inspect`, test-hook ветки `--uninstall-data` (inspect/keep/cancel/delete-data/delete-backups/финальный бэкап/нет данных), `--remove-lan` без правила; изолированный LOCALAPPDATA. |
+| `win11-language.ps1` | rc.2: выбор языка в окне параметров (COMBOBOX 3019), `setLanguage` без перезапуска сервера, persist после рестарта, откат при ошибке, CLI `--lang`/desktop.json/битый файл/64; fake-kit. |
 | `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
 
 ## Подготовка
@@ -129,10 +142,10 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --with-session
 # один раз перед ручными exec-запусками: положить общие функции рядом с zip
 $W push scripts/wintray/tests/windows/win11-common.ps1 '%TEMP%\dcs-win11-stand\win11-common.ps1'
 
-# только основной сценарий, без первого входа/параметров и LAN/UAC
-bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan --skip-firstrun --skip-settings
+# только основной сценарий, без первого входа/параметров/языка и LAN/UAC
+bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan --skip-firstrun --skip-settings --skip-language
 
-# без LAN/UAC, но с первым входом/автозапуском и этапами 7–9
+# без LAN/UAC, но с первым входом/автозапуском, этапами 7–9 и языком
 bash scripts/wintray/tests/windows/run-win11-smoke.sh --skip-lan
 
 # пересобрать kit и прогнать заново
@@ -156,13 +169,14 @@ bash scripts/wintray/tests/windows/run-win11-smoke.sh --uac-delay 7
 3. запускает `win11-smoke.ps1` (`win11-stand exec -t 240 --file ... -KitZip ...`);
 4. запускает `win11-firstrun.ps1` (если не `--skip-firstrun`);
 5. запускает `win11-settings.ps1` (если не `--skip-settings`);
-6. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
+6. запускает `win11-language.ps1` (если не `--skip-language`);
+7. для LAN: `win11-lan.ps1 -Phase prepare`, ждёт `UAC_DELAY` секунд, снимает
    скриншот UAC, кликает «Да»/«Нет» по координатам харнесса
    (`WIN11_UAC_YES_X`/`WIN11_UAC_NO_X`/`WIN11_UAC_Y`, по умолчанию для
    1440×900: Да = `629,596`, Нет = `824,596`), затем `-Phase finish`;
    сценарии: cancel (`allow`, ожидается `2`), allow (`0`, правило есть),
    remove (`0`, правила нет);
-7. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
+8. удаляет `%TEMP%\dcs-win11-stand` (если не `--no-cleanup`).
 
 Лог и скриншоты UAC: `scripts/wintray/build/win11-smoke/evidence/`.
 
@@ -178,6 +192,9 @@ $W exec -t 240 --file scripts/wintray/tests/windows/win11-firstrun.ps1 -KitZip '
 
 # параметры/порт/backup/restore/moveData (UAC не нужен):
 $W exec -t 300 --file scripts/wintray/tests/windows/win11-settings.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
+
+# выбор языка трея/CLI (rc.2, UAC не нужен):
+$W exec -t 300 --file scripts/wintray/tests/windows/win11-language.ps1 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
 
 # LAN cancel (UAC «Нет»):
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 2 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
@@ -241,6 +258,12 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 Фейковый агент в базовом сценарии отдаёт `hasCredentials=true`,
 `firstRunSeen=true` (авто-диалог не блокирует прогон); `win11-firstrun.ps1`
 выставляет `DCS_FAKE_HAS_CREDENTIALS=1`, `DCS_FAKE_FIRST_RUN_UNSEEN=1`.
+`win11-language.ps1` использует fake-agent (`DCS_FAKE_PORT=31103`,
+`DCS_FAKE_HAS_CREDENTIALS=1`) и `DCS_FAKE_SET_LANGUAGE_ERROR=1` для проверки
+отката выбора при ошибке `setLanguage`; `desktop.json` пишется/читается в
+изолированном `LOCALAPPDATA`. Реальный инсталлятор/деинсталлятор (`seeding`
+`desktop.json`, диалог языка NSIS, `--lang` в `--uninstall-data`) проверяются
+в `installer-smoke.ps1` l2 и ручной приёмке.
 `win11-settings.ps1` использует только тестовые env при `DCS_TRAY_TEST_HOOK=1`:
 `DCS_TRAY_TEST_MOVE_TARGET` (вместо folder picker), `DCS_TRAY_TEST_RESTORE_PATH`
 (вместо file picker), `DCS_FAKE_BUSY_PORT=31113` (port_busy),
@@ -276,6 +299,10 @@ connect, `1003` start, `1008` allow LAN, `1010`/`1011` папка/журнал,
 `SETTINGS RESULT: PASSED (N checks)`; при падении — диагностика
 (`state.json`, `commands.log`, `tray.log`, `desktop-agent.log`, процессы kit).
 Оркестратор требует и код `0`, и маркер `SETTINGS RESULT: PASSED`.
+`win11-language.ps1` печатает `PASS …`/`FAIL …` и заканчивается
+`LANGUAGE RESULT: PASSED (N checks)`; при падении — `state.json`,
+`desktop.json`, `commands.log`, `tray.log`. Оркестратор требует код `0` и
+маркер `LANGUAGE RESULT: PASSED`.
 `win11-uninstall.ps1` печатает `PASS …`/`FAIL …` и заканчивается
 `UNINSTALL RESULT: PASSED (N checks)`; при падении — `tray.log`, stderr
 helper'а и дерево изолированного WorkRoot.
@@ -309,6 +336,13 @@ helper'а и дерево изолированного WorkRoot.
   запускается сценарием (проверяются target/args ярлыка).
 - `win11-smoke.ps1` не должен запускаться одновременно с другими тестами,
   использующими RDP-сессию; `run-win11-smoke.sh` предполагает одну сессию.
+- `win11-language.ps1`: `auto` проверяется на RU Windows (язык стенда);
+  переключение языка Windows/EN-локаль не выполняются. Tooltip/меню трая
+  через `Shell_NotifyIcon` не читаются — проверяются окно параметров, статус,
+  `desktop.json`, `commands.log` и отсутствие рестарта сервера; общий `lang_`
+  для меню/tooltip покрыт контрактными тестами. Ошибка `setLanguage` —
+  fake-env; реальный `invalid_language`/`settings_corrupt` — unit-тесты
+  data-ops/реальный app по согласованию с l2.
 - `win11-uninstall.ps1` требует **установленный** app с `desktop-uninstall.mjs`
   (`runtime\node.exe`, `desktop-ops.mjs`, `desktop-settings.mjs`,
   `launcher.mjs`); на фейковом kit он не запускается. Скрипт изолирует

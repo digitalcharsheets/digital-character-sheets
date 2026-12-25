@@ -34,6 +34,7 @@ constexpr ULONGLONG kOpenTimeoutMs = 10000;
 // возвращает ошибки; это страховочные верхние границы.
 constexpr ULONGLONG kSettingsTimeoutMs = 10000;
 constexpr ULONGLONG kSetPortTimeoutMs = 150000;
+constexpr ULONGLONG kSetLanguageTimeoutMs = 15000;
 constexpr ULONGLONG kBackupTimeoutMs = 600000;
 constexpr ULONGLONG kRestoreTimeoutMs = 600000;
 constexpr ULONGLONG kMoveDataTimeoutMs = 900000;
@@ -175,6 +176,8 @@ const wchar_t* TrayApp::KindName(PendingKind kind) {
       return L"getSettings";
     case PendingKind::SetPort:
       return L"setPort";
+    case PendingKind::SetLanguage:
+      return L"setLanguage";
     case PendingKind::Backup:
       return L"backup";
     case PendingKind::Restore:
@@ -267,7 +270,13 @@ bool TrayApp::CreateHiddenWindow() {
 }
 
 bool TrayApp::Create() {
-  lang_ = strings::DetectLang(GetUserDefaultUILanguage());
+  // Язык читаем из desktop.json до старта агента: окно/меню/первый вход
+  // должны сразу говорить на выбранном языке. Битый/отсутствующий файл или
+  // неизвестное значение → auto (язык Windows).
+  const language::Choice desktopChoice = language::ReadDesktopChoice();
+  languageSetting_ = Narrow(language::ChoiceValue(desktopChoice));
+  lang_ = language::ToLang(desktopChoice);
+  languageRequested_ = languageSetting_;
   if (!LoadIcons()) {
     MessageBoxW(nullptr,
                 L"Digital Character Sheets: не удалось загрузить иконки трея.",
@@ -303,7 +312,9 @@ bool TrayApp::Create() {
   SetTimer(hwnd_, tray::kTimerTick, kTickIntervalMs, nullptr);
   LogTray(std::wstring(L"трей запущен: версия ") + DCS_VERSION_WSTRING +
           (background_ ? L", режим --background" : L", обычный запуск") +
-          L", appDir=" + paths_.appDir);
+          L", язык=" + Widen(languageSetting_) + L" (" +
+          (lang_ == strings::Lang::Ru ? L"ru" : L"en") + L"), appDir=" +
+          paths_.appDir);
 
   // Обычный запуск: поднять агента и сервер, после running открыть браузер.
   // --background: поднять сервер без браузера (автозапуск).
@@ -1034,6 +1045,10 @@ void TrayApp::FillSettingsControls() {
   SetDlgItemTextW(settingsHwnd_, IDC_SET_PORT_EDIT, editText.c_str());
   EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_PORT_EDIT),
                (!autoMode && !settingsBusy_) ? TRUE : FALSE);
+  // Селектор языка всегда отражает текущее сохранённое значение: так же
+  // откатывается выбор при ошибке setLanguage.
+  SendDlgItemMessageW(settingsHwnd_, IDC_SET_LANGUAGE, CB_SETCURSEL,
+                      static_cast<WPARAM>(CurrentLanguageChoice()), 0);
   UpdateSettingsDialog();
 }
 
@@ -1068,6 +1083,8 @@ void TrayApp::UpdateSettingsDialog() {
                (editable && fixedMode) ? TRUE : FALSE);
   EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_APPLY),
                editable ? TRUE : FALSE);
+  EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_LANGUAGE),
+               editable ? TRUE : FALSE);
   EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_LAN),
                editable ? TRUE : FALSE);
   EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_MOVE),
@@ -1079,6 +1096,89 @@ void TrayApp::UpdateSettingsDialog() {
                (backupDir != L"—" && DirExists(backupDir)) ? TRUE : FALSE);
   EnableWindow(GetDlgItem(settingsHwnd_, IDC_SET_CLOSE),
                settingsBusy_ ? FALSE : TRUE);
+}
+
+language::Choice TrayApp::CurrentLanguageChoice() const {
+  language::Choice choice = language::Choice::Auto;
+  if (settingsInfo_.hasLanguage) {
+    if (language::ParseChoice(Widen(settingsInfo_.language), &choice)) {
+      return choice;
+    }
+  }
+  if (!language::ParseChoice(Widen(languageSetting_), &choice)) {
+    choice = language::Choice::Auto;
+  }
+  return choice;
+}
+
+void TrayApp::ApplySettingsDialogLanguage() {
+  if (settingsHwnd_ == nullptr) return;
+  const HWND hwnd = settingsHwnd_;
+  SetWindowTextW(hwnd, strings::Get(strings::Str::SettingsTitle, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_AUTOSTART,
+                  strings::Get(strings::Str::MenuAutostart, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_LANGUAGE_LABEL,
+                  strings::Get(strings::Str::SettingsLanguageLabel, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_PORT_GROUP,
+                  strings::Get(strings::Str::SettingsPortGroup, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_PORT_AUTO,
+                  strings::Get(strings::Str::SettingsPortAuto, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_PORT_FIXED,
+                  strings::Get(strings::Str::SettingsPortFixed, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_DATA_LABEL,
+                  strings::Get(strings::Str::SettingsDataLabel, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_BACKUP_LABEL,
+                  strings::Get(strings::Str::SettingsBackupLabel, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_MOVE,
+                  strings::Get(strings::Str::SettingsMoveData, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_OPEN_DATA,
+                  strings::Get(strings::Str::MenuOpenDataFolder, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_OPEN_BACKUP,
+                  strings::Get(strings::Str::MenuOpenBackup, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_LAN,
+                  strings::Get(strings::Str::MenuAllowLan, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_APPLY,
+                  strings::Get(strings::Str::SettingsApply, lang_));
+  SetDlgItemTextW(hwnd, IDC_SET_CLOSE,
+                  strings::Get(strings::Str::FirstRunClose, lang_));
+  // Пункты комбобокса зависят от языка («Системный…»/«System…»); English и
+  // Русский — самоназвания. Выбор сохраняем по значению, а не по индексу.
+  const HWND combo = GetDlgItem(hwnd, IDC_SET_LANGUAGE);
+  if (combo != nullptr) {
+    SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+    SendMessageW(combo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(
+                     strings::Get(strings::Str::SettingsLanguageAuto, lang_)));
+    SendMessageW(combo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(
+                     strings::Get(strings::Str::SettingsLanguageEnglish, lang_)));
+    SendMessageW(combo, CB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(
+                     strings::Get(strings::Str::SettingsLanguageRussian, lang_)));
+    SendMessageW(combo, CB_SETCURSEL,
+                 static_cast<WPARAM>(CurrentLanguageChoice()), 0);
+  }
+}
+
+void TrayApp::OnSettingsLanguageChanged() {
+  if (settingsHwnd_ == nullptr || settingsBusy_ || !agentReady_) return;
+  const LRESULT selected =
+      SendDlgItemMessageW(settingsHwnd_, IDC_SET_LANGUAGE, CB_GETCURSEL, 0, 0);
+  language::Choice requested = language::Choice::Auto;
+  if (selected == 1) {
+    requested = language::Choice::En;
+  } else if (selected == 2) {
+    requested = language::Choice::Ru;
+  }
+  if (requested == CurrentLanguageChoice()) return;
+  languageRequested_ = Narrow(language::ChoiceValue(requested));
+  LogTray(L"язык: запрос setLanguage " + Widen(languageRequested_));
+  SetSettingsBusy(true,
+                  strings::Get(strings::Str::SettingsLanguageApplying, lang_));
+  std::vector<std::pair<std::string, JsonValue>> fields;
+  fields.emplace_back("language", JsonValue::MakeString(languageRequested_));
+  SendCommand("setLanguage", PendingKind::SetLanguage, kSetLanguageTimeoutMs,
+              false, true, fields);
 }
 
 void TrayApp::OnSettingsAutostartClicked() {
@@ -1260,32 +1360,8 @@ INT_PTR TrayApp::HandleSettingsDialog(HWND hwnd, UINT message, WPARAM wParam,
   (void)lParam;
   switch (message) {
     case WM_INITDIALOG: {
-      SetWindowTextW(hwnd, strings::Get(strings::Str::SettingsTitle, lang_));
       CenterDialogOnScreen(hwnd);
-      SetDlgItemTextW(hwnd, IDC_SET_AUTOSTART,
-                      strings::Get(strings::Str::MenuAutostart, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_PORT_GROUP,
-                      strings::Get(strings::Str::SettingsPortGroup, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_PORT_AUTO,
-                      strings::Get(strings::Str::SettingsPortAuto, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_PORT_FIXED,
-                      strings::Get(strings::Str::SettingsPortFixed, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_DATA_LABEL,
-                      strings::Get(strings::Str::SettingsDataLabel, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_BACKUP_LABEL,
-                      strings::Get(strings::Str::SettingsBackupLabel, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_MOVE,
-                      strings::Get(strings::Str::SettingsMoveData, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_OPEN_DATA,
-                      strings::Get(strings::Str::MenuOpenDataFolder, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_OPEN_BACKUP,
-                      strings::Get(strings::Str::MenuOpenBackup, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_LAN,
-                      strings::Get(strings::Str::MenuAllowLan, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_APPLY,
-                      strings::Get(strings::Str::SettingsApply, lang_));
-      SetDlgItemTextW(hwnd, IDC_SET_CLOSE,
-                      strings::Get(strings::Str::FirstRunClose, lang_));
+      ApplySettingsDialogLanguage();
       SetDlgItemTextW(hwnd, IDC_SET_STATUS,
                       strings::Get(strings::Str::SettingsStatusReady, lang_));
       SendDlgItemMessageW(hwnd, IDC_SET_PORT_EDIT, EM_SETLIMITTEXT, 5, 0);
@@ -1302,6 +1378,9 @@ INT_PTR TrayApp::HandleSettingsDialog(HWND hwnd, UINT message, WPARAM wParam,
       const UINT id = LOWORD(wParam);
       const UINT code = HIWORD(wParam);
       switch (id) {
+        case IDC_SET_LANGUAGE:
+          if (code == CBN_SELCHANGE) OnSettingsLanguageChanged();
+          return TRUE;
         case IDC_SET_AUTOSTART:
           if (code == BN_CLICKED) OnSettingsAutostartClicked();
           return TRUE;
@@ -1616,7 +1695,8 @@ void TrayApp::CloseModalDialogs() {
 void TrayApp::AllowLanFromMenu() {
   if (exiting_) return;
   LogTray(L"LAN: запрос из меню трея");
-  const int code = cli::RunLan(cli::LanMode::Allow, paths_.appDir, false);
+  const int code =
+      cli::RunLan(cli::LanMode::Allow, paths_.appDir, false, lang_);
   LogTray(L"LAN: результат " + std::to_wstring(code));
   switch (code) {
     case cli::kLanOk:
@@ -2559,6 +2639,25 @@ void TrayApp::OnCommandTimeout(const Pending& pending) {
       ShowCommandError(pending, text);
       break;
     }
+    case PendingKind::SetLanguage: {
+      if (exiting_) return;
+      const std::wstring text =
+          std::wstring(strings::Get(strings::Str::ErrorAgentTimeout, lang_)) +
+          L". " + strings::Get(strings::Str::DetailsInTrayLog, lang_);
+      settingsBusy_ = false;
+      if (settingsHwnd_ != nullptr) {
+        // Откат селектора: язык не изменился.
+        SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+        FillSettingsControls();
+        UpdateSettingsDialog();
+        MessageBoxW(settingsHwnd_, text.c_str(),
+                    strings::Get(strings::Str::SettingsTitle, lang_),
+                    MB_OK | MB_ICONERROR);
+      } else {
+        ShowCommandError(pending, text);
+      }
+      break;
+    }
     case PendingKind::Backup: {
       if (exiting_) return;
       operationActive_ = false;
@@ -2636,7 +2735,8 @@ void TrayApp::OnCommandSendFailed(PendingKind kind, const std::string& cmd,
       std::wstring(strings::Get(strings::Str::ErrorAgentPipe, lang_)) + L" (" +
       Widen(cmd) + L"). " +
       strings::Get(strings::Str::DetailsInTrayLog, lang_);
-  if (kind == PendingKind::SetPort || kind == PendingKind::MoveData) {
+  if (kind == PendingKind::SetPort || kind == PendingKind::SetLanguage ||
+      kind == PendingKind::MoveData) {
     settingsBusy_ = false;
     if (settingsHwnd_ != nullptr) {
       SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
@@ -2752,8 +2852,17 @@ void TrayApp::OnResponse(const proto::Message& message) {
       }
       settingsInfo_ = parsed;
       settingsHaveSnapshot_ = true;
+      if (parsed.hasLanguage) {
+        language::Choice choice = language::Choice::Auto;
+        if (language::ParseChoice(Widen(parsed.language), &choice)) {
+          languageSetting_ = Narrow(language::ChoiceValue(choice));
+          lang_ = language::ToLang(choice);
+        }
+      }
       LogTray(L"настройки получены: portSetting=" +
-              std::to_wstring(settingsInfo_.portSetting));
+              std::to_wstring(settingsInfo_.portSetting) + L", language=" +
+              Widen(settingsInfo_.hasLanguage ? settingsInfo_.language
+                                              : std::string("(нет)")));
       if (!exiting_ && !dialogOpen_) ShowSettingsDialog();
       break;
     }
@@ -2803,6 +2912,72 @@ void TrayApp::OnResponse(const proto::Message& message) {
         }
       }
       if (settingsHwnd_ != nullptr) UpdateSettingsDialog();
+      break;
+    }
+    case PendingKind::SetLanguage: {
+      settingsBusy_ = false;
+      if (message.ok) {
+        std::string appliedValue =
+            message.StringField("language", languageRequested_);
+        proto::SettingsInfo parsed;
+        if (proto::ParseSettingsFields(message.raw, parsed)) {
+          settingsInfo_ = parsed;
+          settingsHaveSnapshot_ = true;
+          if (parsed.hasEffectiveDataDir) {
+            stateInfo_.effectiveDataDir = parsed.effectiveDataDir;
+            stateInfo_.hasEffectiveDataDir = true;
+          }
+          if (parsed.hasEffectiveBackupDir) {
+            stateInfo_.effectiveBackupDir = parsed.effectiveBackupDir;
+            stateInfo_.hasEffectiveBackupDir = true;
+          }
+          if (parsed.hasLanguage) appliedValue = parsed.language;
+        }
+        language::Choice applied = language::Choice::Auto;
+        if (!language::ParseChoice(Widen(appliedValue), &applied)) {
+          applied = language::Choice::Auto;
+        }
+        languageSetting_ = Narrow(language::ChoiceValue(applied));
+        settingsInfo_.language = languageSetting_;
+        settingsInfo_.hasLanguage = true;
+        lang_ = language::ToLang(applied);
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        cmdErrorActive_ = false;
+        errorAlreadyShown_ = false;
+        LogTray(L"язык применён: " + Widen(languageSetting_) + L" (" +
+                (lang_ == strings::Lang::Ru ? L"ru" : L"en") + L")");
+        if (settingsHwnd_ != nullptr) {
+          ApplySettingsDialogLanguage();
+          FillSettingsControls();
+          SetDlgItemTextW(
+              settingsHwnd_, IDC_SET_STATUS,
+              strings::Get(strings::Str::SettingsLanguageChanged, lang_));
+          UpdateSettingsDialog();
+        }
+        UpdateUi();
+      } else {
+        const std::wstring text =
+            ErrorTextFromCode(message.error.code, message.error.message);
+        LogTray(L"setLanguage: ошибка " + Widen(message.error.code) + L": " +
+                text);
+        if (message.state.hasState) ApplyIncomingState(message.state);
+        if (settingsHwnd_ != nullptr) {
+          // Откат выбора: язык не изменён, подписи остаются прежними.
+          FillSettingsControls();
+          SetDlgItemTextW(settingsHwnd_, IDC_SET_STATUS, text.c_str());
+          UpdateSettingsDialog();
+          const std::wstring title =
+              strings::Get(strings::Str::SettingsTitle, lang_);
+          const std::wstring failed =
+              std::wstring(strings::Get(strings::Str::SettingsLanguageFailed,
+                                        lang_)) +
+              L"\n" + text;
+          MessageBoxW(settingsHwnd_, failed.c_str(), title.c_str(),
+                      MB_OK | MB_ICONERROR);
+        } else if (!exiting_) {
+          ShowCommandError(pending, text);
+        }
+      }
       break;
     }
     case PendingKind::Backup: {

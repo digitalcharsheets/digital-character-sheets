@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "agent.h"
+#include "language.h"
 #include "protocol.h"
 #include "strings.h"
 
@@ -41,6 +42,7 @@ class TrayApp {
     SetFirstRunSeen,
     GetSettings,
     SetPort,
+    SetLanguage,
     Backup,
     Restore,
     MoveData,
@@ -129,6 +131,7 @@ class TrayApp {
   void StartBackup();
   void StartRestore();
   void OnSettingsApplyPort();
+  void OnSettingsLanguageChanged();
   void OnSettingsMoveData();
   void OnSettingsAutostartClicked();
   void OnSettingsLan();
@@ -194,6 +197,8 @@ class TrayApp {
   void FillSettingsControls();
   void UpdateSettingsDialog();
   void SetSettingsBusy(bool busy, const std::wstring& status);
+  void ApplySettingsDialogLanguage();
+  language::Choice CurrentLanguageChoice() const;
 
   // Диалог хода долгой операции backup/restore (модальный).
   static INT_PTR CALLBACK ProgressDialogProc(HWND hwnd, UINT message,
@@ -253,6 +258,10 @@ class TrayApp {
   // Этапы 7–9: снимок getSettings, окно параметров и прогресс backup/restore.
   proto::SettingsInfo settingsInfo_;
   bool settingsHaveSnapshot_ = false;
+  // Значение language для селектора ("auto"|"en"|"ru"): из desktop.json при
+  // старте/getSettings и из ответа setLanguage; lang_ — разрешённый язык UI.
+  std::string languageSetting_ = "auto";
+  std::string languageRequested_;
   bool settingsBusy_ = false;
   HWND settingsHwnd_ = nullptr;
   HWND progressHwnd_ = nullptr;

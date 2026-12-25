@@ -60,6 +60,7 @@ const SOURCES = [
   'agent.cpp',
   'autostart.cpp',
   'picker.cpp',
+  'language.cpp',
   'uninstall.cpp',
   'tray-app.cpp',
   'cli.cpp',
