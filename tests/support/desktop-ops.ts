@@ -40,6 +40,7 @@ export interface OpsSettings {
   dataDir: string;
   backupDir: string;
   port: number;
+  language: string;
   firstRunSeen: boolean;
   effectiveDataDir: string;
   effectiveBackupDir: string;
@@ -177,6 +178,7 @@ export function makeOpsFixture({
     dataDir,
     backupDir,
     port: 3222,
+    language: 'auto',
     firstRunSeen: true,
     effectiveDataDir: dataDir,
     effectiveBackupDir: backupDir,

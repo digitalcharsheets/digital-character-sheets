@@ -71,6 +71,7 @@ describe('desktop-settings: умолчания и пути', () => {
       dataDir: '',
       backupDir: '',
       port: 0,
+      language: 'auto',
       firstRunSeen: false,
     });
     expect(state.effective.dataDir).toBe(

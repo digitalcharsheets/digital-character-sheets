@@ -27,6 +27,9 @@ export const DESKTOP_SETTINGS_VERSION = 1;
 export const DESKTOP_SETTINGS_FILE = 'desktop.json';
 export const DATA_MOVE_JOURNAL_FILE = 'data-move.json';
 
+/** Язык интерфейса трея/установщика: `auto` — как в Windows. */
+export const DESKTOP_LANGUAGES = Object.freeze(['auto', 'en', 'ru']);
+
 /** Ошибка настроек/путей с машинным кодом для протокола и UI. */
 export class SettingsError extends Error {
   /**
@@ -92,13 +95,37 @@ export function resolveDesktopPaths(options = {}) {
   };
 }
 
-/** Значения по умолчанию: пустые явные настройки, авто-порт, первый вход не отмечен. */
+/**
+ * Проверить язык из команды `setLanguage`. В отличие от `desktop.json`, где
+ * отсутствие/`null`/`''` означают `auto`, команда обязана прислать одно из
+ * значений `DESKTOP_LANGUAGES`; иначе — `SettingsError('invalid_language')`.
+ * @param {unknown} raw
+ * @returns {'auto' | 'en' | 'ru'}
+ */
+export function validateLanguageSetting(raw) {
+  if (typeof raw === 'string' && DESKTOP_LANGUAGES.includes(raw)) {
+    return /** @type {'auto' | 'en' | 'ru'} */ (raw);
+  }
+  const shown =
+    typeof raw === 'string'
+      ? raw
+      : raw === undefined
+        ? 'ничего'
+        : JSON.stringify(raw);
+  throw new SettingsError(
+    'invalid_language',
+    `язык должен быть одним из: ${DESKTOP_LANGUAGES.join(', ')}; получено: ${shown}`,
+  );
+}
+
+/** Значения по умолчанию: пустые явные настройки, авто-порт, язык auto, первый вход не отмечен. */
 export function defaultDesktopSettings() {
   return {
     version: DESKTOP_SETTINGS_VERSION,
     dataDir: '',
     backupDir: '',
     port: 0,
+    language: 'auto',
     firstRunSeen: false,
     effectiveDataDir: '',
     effectiveBackupDir: '',
@@ -172,6 +199,24 @@ export function normalizeDesktopSettings(
     );
   }
 
+  // Установщик на чистой установке пишет минимальный файл
+  // `{"version":1,"language":"ru"}`; старый desktop.json без поля — `auto`.
+  const languageRaw = source.language;
+  let language;
+  if (languageRaw === undefined || languageRaw === null || languageRaw === '') {
+    language = 'auto';
+  } else if (
+    typeof languageRaw === 'string' &&
+    DESKTOP_LANGUAGES.includes(languageRaw)
+  ) {
+    language = languageRaw;
+  } else {
+    throw new SettingsError(
+      'settings_corrupt',
+      `desktop.json: language должен быть одним из: ${DESKTOP_LANGUAGES.join(', ')}; получено: ${String(languageRaw)}`,
+    );
+  }
+
   const firstRunRaw = source.firstRunSeen;
   if (firstRunRaw !== undefined && typeof firstRunRaw !== 'boolean') {
     throw new SettingsError(
@@ -188,6 +233,7 @@ export function normalizeDesktopSettings(
     dataDir: readPath('dataDir'),
     backupDir: readPath('backupDir'),
     port,
+    language,
     firstRunSeen: firstRunRaw === true,
     effectiveDataDir: effective('effectiveDataDir'),
     effectiveBackupDir: effective('effectiveBackupDir'),

@@ -59,6 +59,7 @@ describe('desktop agent: запуск, состояние и команды', ()
         port: 0,
         portSetting: 0,
         portMode: 'auto',
+        language: 'auto',
         dataDir: '',
         backupDir: '',
         firstRunSeen: false,

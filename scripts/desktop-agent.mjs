@@ -48,6 +48,7 @@ import {
   readDesktopSettings,
   resolveDesktopPaths,
   SettingsError,
+  validateLanguageSetting,
   validatePortSetting,
   withEffectivePaths,
   writeDesktopSettings,
@@ -404,6 +405,7 @@ function settingsPayload(session) {
     port: session.server?.port ?? 0,
     portSetting,
     portMode: portSetting === 0 ? 'auto' : 'fixed',
+    language: session.settings?.language ?? 'auto',
     dataDir: session.settings?.dataDir ?? '',
     backupDir: session.settings?.backupDir ?? '',
     effectiveDataDir: session.effective?.dataDir ?? '',
@@ -804,6 +806,33 @@ function setFirstRunSeenCommand(session) {
   persistSettings(session, { firstRunSeen: true });
   emitCurrentState(session);
   return { firstRunSeen: true };
+}
+
+/**
+ * Команда `setLanguage`: сохранить язык интерфейса трея/установщика в
+ * `desktop.json` (`auto` — как в Windows, `en`/`ru` — принудительно). Сервер
+ * не перезапускается и state-событие не эмитится: поля состояния не меняются,
+ * трей обновляет язык по ответу/getSettings. `persistSettings` пишет файл
+ * атомарно и пересчитывает effective-пути, не трогая запущенный сервер.
+ */
+function setLanguageCommand(session, rawLanguage) {
+  if (session.startupError) {
+    throw new AgentCommandError(
+      session.startupError.code,
+      session.startupError.message,
+    );
+  }
+  let language;
+  try {
+    language = validateLanguageSetting(rawLanguage);
+  } catch (error) {
+    const info = errorInfo(error);
+    throw new AgentCommandError('invalid_language', info.message);
+  }
+  if ((session.settings?.language ?? 'auto') !== language) {
+    persistSettings(session, { language });
+  }
+  return { ...settingsPayload(session), state: session.state };
 }
 
 function credentialsCommand(session) {
@@ -1260,6 +1289,8 @@ async function dispatch(session, command) {
       return await setPortCommand(session, command.port);
     case 'setFirstRunSeen':
       return setFirstRunSeenCommand(session);
+    case 'setLanguage':
+      return setLanguageCommand(session, command.language);
     case 'credentials':
       return credentialsCommand(session);
     case 'logTail':

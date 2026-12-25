@@ -93,6 +93,7 @@ describe('desktop agent: moveData', () => {
       const settings = await setup.agent.send('getSettings');
       expect(settings.effectiveDataDir).toBe(target.dataDir);
       expect(settings.effectiveBackupDir).toBe(target.backupDir);
+      expect(settings.language).toBe('auto');
       expect(fileText(setup.marker).trim().split('\n').length).toBe(
         startsBefore + 1,
       );

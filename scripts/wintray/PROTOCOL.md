@@ -113,8 +113,9 @@ stdin агента, читает NDJSON из его stdout. Сетевых сл�
 | `start` | — | `state` (`running` или `degraded`), `port`, `version`, `url`, `connectUrl`, `loopbackUrl`; если уже запущен — то же без повторного старта |
 | `stop` | — | `state:"stopped"`, `port:0`; если уже остановлен — `ok:true` |
 | `restart` | — | как `start` |
-| `getSettings` | — | `version`, `port` (текущий эффективный или 0), `portSetting`, `portMode` (`"auto"`/`"fixed"`), `dataDir` (явная настройка или `""`), `backupDir` (явная настройка или `""`), `effectiveDataDir`, `effectiveBackupDir`, `firstRunSeen`, `hasCredentials` |
+| `getSettings` | — | `version`, `port` (текущий эффективный или 0), `portSetting`, `portMode` (`"auto"`/`"fixed"`), `language` (`"auto"`/`"en"`/`"ru"`), `dataDir` (явная настройка или `""`), `backupDir` (явная настройка или `""`), `effectiveDataDir`, `effectiveBackupDir`, `firstRunSeen`, `hasCredentials` |
 | `setPort` | `port`: целое 0..65535 (0 — авто) | `portSetting`, `port` (эффективный после применения), `state`; при запущенном сервере — остановка/запуск на новом порту |
+| `setLanguage` | `language`: `"auto"` \| `"en"` \| `"ru"` | поля `getSettings` + `state`; `desktop.json` обновлён (сервер не перезапускается); при том же значении — тот же ответ без записи; ошибка `invalid_language` |
 | `setFirstRunSeen` | — | `firstRunSeen:true`; идемпотентно |
 | `credentials` | — | `username`, `password`, `created` (ISO или null); ошибка `no_credentials` |
 | `logTail` | `lines`?: целое 1..500 (по умолчанию 60) | `path`, `lines` (фактически), `text` (пустой, если лога нет), `exists` |
@@ -135,6 +136,21 @@ stdin агента, читает NDJSON из его stdout. Сетевых сл�
 настройка откатывается к прежней, сервер возвращается на старый порт, если
 он работал.
 
+`setLanguage`: язык интерфейса трея/установщика (`"auto"` — как в Windows,
+`"en"`/`"ru"` — принудительно) сохраняется в `desktop.json` (`language`,
+версия файла остаётся 1) и сразу отражается в ответе и последующих
+`getSettings`. Сервер не перезапускается, `state` не меняется, отдельное
+`event:"state"` не эмитится — трей берёт язык из ответа/`getSettings` (и
+читает `language` из `desktop.json` при старте). При том же значении команда
+идемпотентна: `ok:true`, файл не переписывается. Неизвестное значение, пустая
+строка, `null` или не строка → `invalid_language` (в отличие от
+`desktop.json`, где отсутствие/`null`/`""` означают `"auto"`, а иное
+значение — `settings_corrupt`; установщик на чистой установке может записать
+минимальный `{"version":1,"language":"ru"}`).
+
+Пример: `{"protocol":1,"id":7,"cmd":"setLanguage","language":"ru"}` →
+`{"protocol":1,"id":7,"ok":true,"version":"0.60.0","port":3000,"portSetting":0,"portMode":"auto","language":"ru","dataDir":"","backupDir":"","effectiveDataDir":"C:\\...\\data","effectiveBackupDir":"C:\\...\\backups","firstRunSeen":true,"hasCredentials":true,"state":"running"}`.
+
 `credentials` — единственный источник пароля первого входа. Пароль не
 появляется в событиях, `status`/`getSettings`, логах, `desktop.json`,
 `launcher.json` и командной строке.
@@ -148,6 +164,7 @@ stdin агента, читает NDJSON из его stdout. Сетевых сл�
 | `protocol_unsupported` | `protocol` не равен 1 |
 | `unknown_command` | неизвестная команда |
 | `invalid_port` | порт вне 1..65535 (для `setPort` допустим 0) |
+| `invalid_language` | `setLanguage`: язык не из `auto`/`en`/`ru` (пустое значение, `null`, число и т.п.) |
 | `port_busy` | фиксированный порт занят другим процессом |
 | `port_unavailable` | в авто-режиме не найден свободный порт 3000..3010 |
 | `data_dir_busy` | `.instance.lock` держит живой чужой процесс |
