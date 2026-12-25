@@ -89,6 +89,12 @@ function makeStage(): string {
   ]) {
     writeStageFile(stage, relative, readRepo(relative));
   }
+  // Модули desktop-агента рядом с launcher.mjs (docs/lan.md их перечисляет).
+  for (const name of 'desktop-agent.mjs desktop-ops.mjs desktop-protocol.mjs desktop-settings.mjs'.split(
+    ' ',
+  )) {
+    writeStageFile(stage, name, readRepo(`scripts/${name}`));
+  }
   writeStageFile(stage, 'docs/lan.md', readRepo('docs/lan.md'));
   writeStageFile(stage, 'docs/deployment.md', readRepo('docs/deployment.md'));
 

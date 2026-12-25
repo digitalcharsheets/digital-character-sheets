@@ -347,6 +347,7 @@ export function fakeStartSource(): string {
     '  DCS_AUTO_UPGRADE: process.env.DCS_AUTO_UPGRADE,',
     '  cwd: process.cwd(),',
     '}, null, 2));',
+    "const serverVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')).version || '0.49.0'; } catch { return '0.49.0'; } })();",
     "const creds = path.join(dataDir, '.initial-admin.txt');",
     'if (!fs.existsSync(creds) && process.env.FAKE_PASSWORD) {',
     "  fs.writeFileSync(creds, ['Digital Character Sheets — initial administrator', '', 'Admin panel: /admin', 'Login:       admin', 'Password:    ' + process.env.FAKE_PASSWORD, 'Created:     2026-12-15T00:00:00.000Z', ''].join('\\n'), { mode: 0o600 });",
@@ -366,7 +367,7 @@ export function fakeStartSource(): string {
     '        return;',
     '      }',
     '    }',
-    "    const body = degraded ? { status: 'degraded', checks: { dataDir: 'error' } } : { status: 'ok', version: '0.49.0', checks: { dataDir: 'ok' } };",
+    "    const body = degraded ? { status: 'degraded', checks: { dataDir: 'error' } } : { status: 'ok', version: serverVersion, checks: { dataDir: 'ok' } };",
     "    res.writeHead(degraded ? 503 : 200, { 'content-type': 'application/json' });",
     '    res.end(JSON.stringify(body));',
     '    return;',
@@ -418,6 +419,7 @@ export function makeFakeApp(prefix = 'dcs launcher app-'): {
     'desktop-protocol.mjs',
     'desktop-settings.mjs',
     'desktop-agent.mjs',
+    'desktop-ops.mjs',
   ]) {
     const source = path.join(ROOT, 'scripts', name);
     if (fs.existsSync(source)) {

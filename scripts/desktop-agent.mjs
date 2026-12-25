@@ -14,12 +14,26 @@
  * ни в события, ни в лог.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
+import {
+  createBackup,
+  moveData,
+  OpsError,
+  recoverInterruptedMove,
+  restoreData,
+} from './desktop-ops.mjs';
 import {
   createLineSplitter,
   formatError,
@@ -41,7 +55,9 @@ import {
 import {
   browserCommand,
   buildAccessUrls,
+  buildBackupResetState,
   buildBrowserUrl,
+  buildLauncherState,
   collectLanAddresses,
   INITIAL_ADMIN_FILE,
   isPortFree,
@@ -55,6 +71,7 @@ import {
   redactSecrets,
   resolveAppLayout,
   resolveConfigChoice,
+  serializeLauncherState,
   SERVER_LOG_FILE,
   stopChild,
 } from './launcher.mjs';
@@ -94,6 +111,13 @@ function errorInfo(error) {
   if (error instanceof LauncherError) {
     return { code: error.code ?? 'internal_error', message: error.message };
   }
+  if (error instanceof OpsError) {
+    return {
+      code: error.code,
+      message: error.message,
+      details: error.details ?? null,
+    };
+  }
   return {
     code: 'internal_error',
     message: error instanceof Error ? error.message : String(error),
@@ -121,6 +145,113 @@ function sendLine(session, line) {
     session.stdout.write(line);
   } catch {
     session.closed = true;
+  }
+}
+
+/** Эмитировать фазу долгой операции (`event:"operation"` из PROTOCOL.md). */
+function emitOperation(session, operation, phase, extra = {}) {
+  const fields = { operation, phase };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value !== undefined) fields[key] = value;
+  }
+  sendLine(session, formatEvent('operation', fields));
+  if (session.operation?.operation === operation) {
+    session.operation = { operation, phase };
+  }
+}
+
+function beginOperation(session, operation, phase, extra = {}) {
+  session.operation = { operation, phase };
+  emitOperation(session, operation, phase, extra);
+}
+
+/** Общая проверка готовности агента для операций с данными. */
+function assertAgentReady(session) {
+  if (session.startupError) {
+    throw new AgentCommandError(
+      session.startupError.code,
+      session.startupError.message,
+    );
+  }
+}
+
+/**
+ * Перечитать `desktop.json`/effective-пути с диска. Нужно после `moveData`
+ * (модуль сам переключает настройки) и при откате/восстановлении на старте.
+ */
+function reloadSessionPaths(session) {
+  try {
+    const loaded = readDesktopSettings({
+      file: session.settingsFile,
+      platform: session.platform,
+      env: session.env,
+      homedir: session.homedir,
+    });
+    session.settings = loaded.settings;
+    if (loaded.movedTo) {
+      logAgent(`повреждённый desktop.json переименован: ${loaded.movedTo}`);
+    }
+    refreshEffective(session, { persist: false });
+  } catch (error) {
+    const info = errorInfo(error);
+    throw new AgentCommandError(
+      info.code === 'internal_error' ? 'config_error' : info.code,
+      info.message,
+    );
+  }
+}
+
+/**
+ * После успешного бэкапа/восстановления обновить `launcher.json`
+ * (lastBackupAt, счётчик и напоминание сбрасываются) — как меню лаунчера.
+ * Ошибка записи не отменяет уже созданный архив/восстановление.
+ */
+function recordBackupState(
+  session,
+  { portHint = null, now = new Date() } = {},
+) {
+  const dataDir = session.effective?.dataDir;
+  if (!dataDir) {
+    return {
+      updated: false,
+      warning: 'каталог данных не определён',
+    };
+  }
+  const statePath = path.join(dataDir, LAUNCHER_STATE_FILE);
+  const current = readLauncherStateFile(statePath);
+  const hint =
+    Number.isInteger(portHint) && portHint > 0
+      ? portHint
+      : (session.server?.port ?? null);
+  const port = current?.port ?? hint ?? null;
+  if (port === null) {
+    const warning = 'не найден порт для launcher.json';
+    logAgent(`операция с данными выполнена, но ${warning}`);
+    return { updated: false, warning };
+  }
+  const tmp = `${statePath}.${process.pid}.tmp`;
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    const next = buildLauncherState({
+      port,
+      version: session.version,
+      now,
+      backup: buildBackupResetState({ now }),
+    });
+    writeFileSync(tmp, serializeLauncherState(next));
+    renameSync(tmp, statePath);
+    return { updated: true, warning: null };
+  } catch (error) {
+    try {
+      rmSync(tmp, { force: true });
+    } catch {
+      /* best effort */
+    }
+    const warning = error instanceof Error ? error.message : String(error);
+    logAgent(
+      `операция с данными выполнена, но launcher.json не обновлён: ${warning}`,
+    );
+    return { updated: false, warning };
   }
 }
 
@@ -799,6 +930,320 @@ async function quitCommand(session) {
   return { state: payload.state };
 }
 
+/**
+ * Команда `backup`: согласованный архив data-dir. При работающем сервере
+ * останавливает его, создаёт/проверяет архив (desktop-ops.createBackup) и
+ * возвращает сервер; при остановленном — не запускает. Ошибка бэкапа
+ * возвращает сервер в прежнее состояние.
+ */
+async function backupCommand(session) {
+  assertAgentReady(session);
+  const dataDir = session.effective?.dataDir ?? '';
+  const backupDir = session.effective?.backupDir ?? '';
+  if (!dataDir || !backupDir) {
+    throw new AgentCommandError(
+      'config_error',
+      'каталоги данных и бэкапов не определены',
+    );
+  }
+  const wasRunning = Boolean(session.server && !session.server.tracker.exited);
+  const portHint =
+    session.server?.port ?? session.lastPort ?? session.settings?.port ?? 0;
+  beginOperation(session, 'backup', 'preflight', {
+    dataDir,
+    backupDir,
+    wasRunning,
+  });
+  let stoppedForBackup = false;
+  let restartTried = false;
+  let backupPath = null;
+  try {
+    if (wasRunning) {
+      emitOperation(session, 'backup', 'stopping', {
+        message: 'Останавливаю сервер',
+      });
+      await stopServer(session);
+      stoppedForBackup = true;
+      emitOperation(session, 'backup', 'stopped', {
+        message: 'Сервер остановлен',
+      });
+    }
+    emitOperation(session, 'backup', 'archiving', {
+      message: 'Создаю архив данных',
+    });
+    const archive = await createBackup({
+      appDir: session.appDir,
+      dataDir,
+      backupDir,
+      platform: session.platform,
+      env: session.env,
+      nodePath: process.execPath,
+    });
+    backupPath = archive.path;
+    if (wasRunning) {
+      emitOperation(session, 'backup', 'starting', {
+        message: 'Возвращаю сервер',
+      });
+      restartTried = true;
+      await startServer(session);
+    }
+    const stateUpdate = recordBackupState(session, { portHint });
+    if (!stateUpdate.updated) {
+      logAgent(
+        `бэкап готов, но launcher.json не обновлён: ${stateUpdate.warning}`,
+      );
+    }
+    const restarted = wasRunning && Boolean(session.server);
+    emitOperation(session, 'backup', 'done', {
+      path: archive.path,
+      restarted,
+      state: session.state,
+    });
+    return { path: archive.path, restarted, state: session.state };
+  } catch (error) {
+    const info = errorInfo(error);
+    let message = info.message;
+    const code = info.code;
+    if (backupPath) {
+      message = `Бэкап создан (${backupPath}), но операция завершилась ошибкой: ${message}`;
+    }
+    if (wasRunning && stoppedForBackup && !session.server && !restartTried) {
+      emitOperation(session, 'backup', 'starting', {
+        message: 'Возвращаю сервер после ошибки',
+      });
+      try {
+        await startServer(session);
+      } catch (restartError) {
+        const restartInfo = errorInfo(restartError);
+        message = `${message}; сервер не удалось вернуть: ${restartInfo.message}`;
+      }
+    }
+    emitOperation(session, 'backup', 'failed', {
+      code,
+      message,
+      ...(backupPath ? { path: backupPath } : {}),
+    });
+    throw new AgentCommandError(code, message);
+  } finally {
+    session.operation = null;
+  }
+}
+
+/**
+ * Команда `restore`: остановить сервер (если работал), восстановить data-dir
+ * из архива через `restoreBackup` (старый каталог остаётся в
+ * `.before-restore-*`), вернуть сервер. При ошибке restore старые данные и
+ * сервер возвращаются; при ошибке старта после restore данные уже
+ * восстановлены, сервер остаётся в error.
+ */
+async function restoreCommand(session, rawPath) {
+  assertAgentReady(session);
+  if (typeof rawPath !== 'string' || rawPath.trim() === '') {
+    throw new AgentCommandError(
+      'bad_request',
+      'path обязателен: путь к архиву .tar.gz',
+    );
+  }
+  const archivePath = rawPath.trim();
+  const dataDir = session.effective?.dataDir ?? '';
+  if (!dataDir) {
+    throw new AgentCommandError('config_error', 'каталог данных не определён');
+  }
+  const wasRunning = Boolean(session.server && !session.server.tracker.exited);
+  const portHint =
+    session.server?.port ?? session.lastPort ?? session.settings?.port ?? 0;
+  beginOperation(session, 'restore', 'preflight', {
+    path: archivePath,
+    wasRunning,
+  });
+  let stoppedForRestore = false;
+  let restartTried = false;
+  let restored = null;
+  try {
+    if (wasRunning) {
+      emitOperation(session, 'restore', 'stopping', {
+        message: 'Останавливаю сервер',
+      });
+      await stopServer(session);
+      stoppedForRestore = true;
+      emitOperation(session, 'restore', 'stopped', {
+        message: 'Сервер остановлен',
+      });
+    }
+    emitOperation(session, 'restore', 'restoring', {
+      path: archivePath,
+      message: 'Восстанавливаю данные из архива',
+    });
+    restored = await restoreData({ archivePath, dataDir });
+    if (wasRunning) {
+      emitOperation(session, 'restore', 'starting', {
+        message: 'Возвращаю сервер',
+      });
+      restartTried = true;
+      await startServer(session);
+    }
+    const stateUpdate = recordBackupState(session, { portHint });
+    if (!stateUpdate.updated) {
+      logAgent(
+        `восстановление готово, но launcher.json не обновлён: ${stateUpdate.warning}`,
+      );
+    }
+    const restarted = wasRunning && Boolean(session.server);
+    const result = {
+      path: restored.archivePath,
+      beforeRestore: restored.beforeRestore ?? null,
+      restarted,
+      state: session.state,
+    };
+    emitOperation(session, 'restore', 'done', result);
+    return result;
+  } catch (error) {
+    const info = errorInfo(error);
+    let message = info.message;
+    const code = info.code;
+    if (restored) {
+      message = `Данные восстановлены (${restored.archivePath}), но сервер не запустился: ${message}`;
+    }
+    if (
+      !restored &&
+      stoppedForRestore &&
+      wasRunning &&
+      !session.server &&
+      !restartTried
+    ) {
+      emitOperation(session, 'restore', 'starting', {
+        message: 'Возвращаю сервер после ошибки восстановления',
+      });
+      try {
+        await startServer(session);
+      } catch (restartError) {
+        const restartInfo = errorInfo(restartError);
+        message = `${message}; сервер не удалось вернуть: ${restartInfo.message}`;
+      }
+    }
+    emitOperation(session, 'restore', 'failed', {
+      code,
+      message,
+      path: archivePath,
+    });
+    throw new AgentCommandError(code, message);
+  } finally {
+    session.operation = null;
+    if (session.server) emitCurrentState(session);
+  }
+}
+
+/**
+ * Команда `moveData`: транзакционный перенос data-dir + backup-dir на новый
+ * локальный каталог (desktop-ops.moveData). Серверными callback-ами служат
+ * stopServer/startServer агента; startServer перечитывает desktop.json, т.к.
+ * модуль сам переключает/откатывает настройки. Фазы журнала транслируются в
+ * `event:"operation"`; `rolled_back`/`rollback_failed`/`cleanup_pending`
+ * нормализуются к фазам протокола.
+ */
+async function moveDataCommand(session, rawPath) {
+  assertAgentReady(session);
+  if (typeof rawPath !== 'string' || rawPath.trim() === '') {
+    throw new AgentCommandError(
+      'invalid_path',
+      'не передан новый каталог данных (path)',
+    );
+  }
+  const targetDataDir = rawPath.trim();
+  const wasRunning = Boolean(session.server && !session.server.tracker.exited);
+  const phaseAliases = {
+    backup: 'backing_up',
+    rolled_back: 'rollback',
+    rollback_failed: 'failed',
+    cleanup_pending: 'done',
+  };
+  let lastPhase = null;
+  session.operation = { operation: 'moveData', phase: 'preflight' };
+  const onPhase = (phase, details = {}) => {
+    const mapped = phaseAliases[phase] ?? phase;
+    const extra = { ...details };
+    if (phase === 'rolled_back') extra.result = 'rolled_back';
+    if (phase === 'rollback_failed') {
+      extra.result = 'rollback_failed';
+      extra.code = extra.code ?? 'rollback_failed';
+      extra.rollback = true;
+    }
+    if (phase === 'cleanup_pending') {
+      extra.result = 'cleanup_pending';
+      extra.cleanupPending = true;
+    }
+    lastPhase = mapped;
+    emitOperation(session, 'moveData', mapped, extra);
+  };
+  try {
+    const result = await moveData({
+      appDir: session.appDir,
+      platform: session.platform,
+      env: session.env,
+      homedir: session.homedir,
+      settingsFile: session.settingsFile,
+      desktopDir: session.desktopDir,
+      targetDataDir,
+      version: session.version,
+      server: {
+        wasRunning,
+        stopServer: async () => {
+          await stopServer(session);
+        },
+        startServer: async () => {
+          reloadSessionPaths(session);
+          return await startServer(session);
+        },
+      },
+      onPhase,
+    });
+    reloadSessionPaths(session);
+    const cleanupPending = result.cleanupPending === true;
+    return {
+      dataDir: result.dataDir,
+      backupDir: result.backupDir,
+      effectiveDataDir: session.effective.dataDir,
+      effectiveBackupDir: session.effective.backupDir,
+      previousDataDir: result.previousDataDir,
+      previousBackupDir: result.previousBackupDir,
+      restarted: result.restarted === true,
+      state: session.state,
+      cleanupPending,
+      ...(cleanupPending
+        ? { remainingOldPaths: result.remainingOldPaths ?? [] }
+        : {}),
+      ...(result.preBackupPath ? { preBackupPath: result.preBackupPath } : {}),
+      ...(result.journalFile ? { journalFile: result.journalFile } : {}),
+    };
+  } catch (error) {
+    const info = errorInfo(error);
+    try {
+      reloadSessionPaths(session);
+    } catch (reloadError) {
+      logAgent(
+        `не удалось перечитать настройки после ошибки переноса: ${errorInfo(reloadError).message}`,
+      );
+    }
+    const cause = info.details?.causeCode;
+    const message =
+      cause && !String(info.message).includes(String(cause))
+        ? `${info.message} (${cause})`
+        : info.message;
+    // Терминальный rollback/rollback_failed уже сообщён модулем (rollback
+    // нормализован в rollback/failed); не дублируем failed после отката.
+    if (lastPhase !== 'failed' && lastPhase !== 'rollback') {
+      emitOperation(session, 'moveData', 'failed', {
+        code: info.code,
+        message,
+      });
+    }
+    throw new AgentCommandError(info.code, message);
+  } finally {
+    session.operation = null;
+    if (session.server) emitCurrentState(session);
+  }
+}
+
 async function dispatch(session, command) {
   switch (command.cmd) {
     case 'status':
@@ -822,20 +1267,11 @@ async function dispatch(session, command) {
     case 'open':
       return openCommand(session, command.target);
     case 'backup':
-      throw new AgentCommandError(
-        'not_implemented',
-        'команда backup появится на этапе 8',
-      );
+      return await backupCommand(session);
     case 'restore':
-      throw new AgentCommandError(
-        'not_implemented',
-        'команда restore появится на этапе 8',
-      );
+      return await restoreCommand(session, command.path);
     case 'moveData':
-      throw new AgentCommandError(
-        'not_implemented',
-        'команда moveData появится на этапе 9',
-      );
+      return await moveDataCommand(session, command.path);
     case 'quit':
       return await quitCommand(session);
     default:
@@ -1062,6 +1498,127 @@ function startProtocolLoop(session) {
 }
 
 /**
+ * Завершить/откатить прерванный перенос данных до запуска сервера
+ * (`data-move.json`, этап 9). При `rolled_back`/`completed`/`cleanup_pending`
+ * перечитывает desktop.json и сообщает трею событием operation; при
+ * повреждённом журнале или `rollback_failed` — выставляет startupError, чтобы
+ * сервер не стартовал на непроверенных путях.
+ */
+async function recoverInterruptedMoveOnStartup(session) {
+  if (session.startupError) return;
+  let result;
+  try {
+    result = await recoverInterruptedMove({
+      appDir: session.appDir,
+      platform: session.platform,
+      env: session.env,
+      homedir: session.homedir,
+      settingsFile: session.settingsFile,
+      desktopDir: session.desktopDir,
+      moveJournalFile: session.moveJournalFile,
+      version: session.version,
+    });
+  } catch (error) {
+    const info = errorInfo(error);
+    const code = info.code === 'internal_error' ? 'rollback_failed' : info.code;
+    session.startupError = { code, message: info.message };
+    logAgent(`восстановление прерванного переноса: ${info.message}`);
+    sendLine(
+      session,
+      formatEvent('operation', {
+        operation: 'moveData',
+        phase: 'failed',
+        code,
+        message: info.message,
+        recovery: true,
+      }),
+    );
+    return;
+  }
+  if (result.action === 'none') {
+    if (result.journalCorrupt || result.error) {
+      const code = result.error?.code ?? 'move_failed';
+      const message =
+        result.message ??
+        result.error?.message ??
+        'журнал переноса данных повреждён';
+      session.startupError = { code, message };
+      logAgent(`восстановление прерванного переноса: ${message}`);
+      sendLine(
+        session,
+        formatEvent('operation', {
+          operation: 'moveData',
+          phase: 'failed',
+          code,
+          message,
+          recovery: true,
+        }),
+      );
+    }
+    return;
+  }
+  try {
+    reloadSessionPaths(session);
+  } catch (error) {
+    const info = errorInfo(error);
+    session.startupError = { code: info.code, message: info.message };
+    logAgent(`восстановление прерванного переноса: ${info.message}`);
+    sendLine(
+      session,
+      formatEvent('operation', {
+        operation: 'moveData',
+        phase: 'failed',
+        code: info.code,
+        message: info.message,
+        recovery: true,
+      }),
+    );
+    return;
+  }
+  const details = {
+    recovery: true,
+    action: result.action,
+    activeDataDir: result.activeDataDir,
+    activeBackupDir: result.activeBackupDir,
+    wasRunning: result.wasRunning === true,
+    cleanupPending: result.cleanupPending === true,
+  };
+  if (
+    Array.isArray(result.remainingOldPaths) &&
+    result.remainingOldPaths.length > 0
+  ) {
+    details.remainingOldPaths = result.remainingOldPaths;
+  }
+  logAgent(
+    `восстановление прерванного переноса: ${result.action}` +
+      (details.remainingOldPaths
+        ? `; осталось удалить: ${details.remainingOldPaths.join(', ')}`
+        : ''),
+  );
+  if (result.action === 'rolled_back') {
+    sendLine(
+      session,
+      formatEvent('operation', {
+        operation: 'moveData',
+        phase: 'rollback',
+        ...details,
+        message: 'Прерванный перенос отменён, активны прежние пути',
+      }),
+    );
+  } else {
+    sendLine(
+      session,
+      formatEvent('operation', {
+        operation: 'moveData',
+        phase: 'done',
+        ...details,
+        message: 'Прерванный перенос завершён',
+      }),
+    );
+  }
+}
+
+/**
  * Точка входа режима `--desktop-agent`. Не возвращает управление до выхода
  * процесса (quit/EOF/сигнал); stdout — только NDJSON, диагностика — в stderr.
  */
@@ -1085,6 +1642,18 @@ export async function runDesktopAgent() {
     });
   } else {
     setState(session, 'stopped');
+  }
+  // Восстановление прерванного переноса — до старта сервера и до обработки
+  // команд; трей уже получил hello/state и может слать start, он подождёт.
+  await recoverInterruptedMoveOnStartup(session);
+  if (session.startupError) {
+    setState(session, 'error', {
+      code: session.startupError.code,
+      message: session.startupError.message,
+      port: 0,
+    });
+  } else {
+    emitCurrentState(session);
   }
   startProtocolLoop(session);
   // Ждём завершения через finish()/shutdownFromParent().

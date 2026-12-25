@@ -109,6 +109,10 @@ export const ARCHIVE_LAUNCHER_SOURCES = Object.freeze([
     target: 'desktop-agent.mjs',
   }),
   Object.freeze({
+    source: 'scripts/desktop-ops.mjs',
+    target: 'desktop-ops.mjs',
+  }),
+  Object.freeze({
     source: 'scripts/launcher/start.cmd',
     target: 'start.cmd',
   }),

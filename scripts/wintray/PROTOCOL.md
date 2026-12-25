@@ -76,6 +76,28 @@ stdin агента, читает NDJSON из его stdout. Сетевых сл�
 команды (`ok:false`), `failed` содержит `code` и `message`. Трей не обязан
 показывать каждую фазу, но может показывать прогресс/блокировать меню.
 
+Уточнения для `moveData`:
+- `rolled_back` сообщается как `phase:"rollback"` (поле `result:"rolled_back"`,
+  `recovery`-события — см. ниже); `rollback_failed` — как `phase:"failed"` с
+  `code:"rollback_failed"` и `rollback:true`; частичное удаление старого —
+  `phase:"done"` с `cleanupPending:true` и `remainingOldPaths` (это успех:
+  сервер уже работает на новом пути, старые остатки можно удалить вручную
+  или повторить recovery при следующем старте);
+- `backup`-фаза журнала транслируется как `backing_up`;
+- при `wasRunning:false` сервер всё равно кратковременно поднимается для
+  health на новом пути и затем останавливается (`restarted:false`,
+  `state:"stopped"`).
+
+На старте агент до запуска сервера читает `data-move.json` и завершает/
+откатывает прерванный перенос (`recoverInterruptedMove`). Если операция
+восстановления что-то изменила, агент эмитит `event:"operation"` с
+`operation:"moveData"`, `recovery:true` и фазой `rollback` (откат на старые
+пути) или `done` (новые пути активны); при `cleanupPending` в событии есть
+`remainingOldPaths`, при `error` — `code`/`message`. Битый журнал или
+`rollback_failed` переводят агента в `state:"error"` с тем же `code`, сервер
+не стартует до ручного вмешательства. Если журнала нет или перенос уже
+`done` (`reason:"already_done"`), событий нет.
+
 ### Ответ (`id`, `ok`)
 
 Успех: `{"protocol":1,"id":1,"ok":true, ...}`.
@@ -97,9 +119,9 @@ stdin агента, читает NDJSON из его stdout. Сетевых сл�
 | `credentials` | — | `username`, `password`, `created` (ISO или null); ошибка `no_credentials` |
 | `logTail` | `lines`?: целое 1..500 (по умолчанию 60) | `path`, `lines` (фактически), `text` (пустой, если лога нет), `exists` |
 | `open` | `target`?: `"app"` \| `"connect"` (по умолчанию `"app"`) | `url`; ошибка `server_not_running` |
-| `backup` | — | `path` (полный путь архива), `restarted` (bool), `state`; при остановленном сервере не запускает его |
-| `restore` | `path`: путь к `.tar.gz` | `path`, `beforeRestore` (путь старого каталога `.before-restore-*`), `restarted`, `state` |
-| `moveData` | `path`: новый абсолютный каталог данных | `dataDir`, `backupDir`, `effectiveDataDir`, `effectiveBackupDir`, `previousDataDir`, `restarted`, `state`, `cleanupPending?` |
+| `backup` | — | `path` (полный путь архива), `restarted` (bool), `state`; при остановленном сервере не запускает его; после успеха обновляет `lastBackupAt`/напоминание в `launcher.json` |
+| `restore` | `path`: путь к `.tar.gz` | `path`, `beforeRestore` (путь старого каталога `.before-restore-*`), `restarted`, `state`; старый каталог не удаляется, при ошибке данные и сервер возвращаются; после успеха обновляет `launcher.json` |
+| `moveData` | `path`: новый абсолютный каталог данных | `dataDir`, `backupDir`, `effectiveDataDir`, `effectiveBackupDir`, `previousDataDir`, `previousBackupDir`, `restarted`, `state`, `cleanupPending`, `remainingOldPaths?`, `preBackupPath?`, `journalFile?` |
 | `quit` | — | `ok:true`, затем агент штатно останавливает сервер (если запущен) и выходит с кодом 0 |
 
 Порядок обработки: команды обрабатываются агентом последовательно. Если

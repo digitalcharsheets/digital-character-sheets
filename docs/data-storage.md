@@ -1129,6 +1129,62 @@ before an upgrade and stops if the backup fails.
 Per-user JSON/Excel exports are a separate feature; see
 [export-format.md](export-format.md).
 
+### Tray and desktop-agent operations
+
+The Windows tray (`dcs-tray.exe`) talks to the hidden desktop agent
+(`launcher.mjs --desktop-agent`), which owns the same data directory and
+backup directory. Its menu exposes backup, restore and (in settings) moving
+the data directory; the agent performs them while the UI only sends commands
+and shows phases (contract: `scripts/wintray/PROTOCOL.md`).
+
+- **Backup.** If the server is running, the agent stops it gracefully, runs
+  `ops/dcs-backup.mjs` into the effective backup directory, verifies the tar
+  listing and `.sha256` sidecar, restarts the server, and updates
+  `launcher.json` (`lastBackupAt`, counter and reminder reset). If the server
+  was stopped, it stays stopped. A backup failure returns the server to its
+  previous state and never modifies the data directory. A running server is
+  never archived live: the stop is what makes the snapshot consistent.
+- **Restore.** The agent stops the server (if running), calls the existing
+  restore path (safe tar entries, sidecar checksum, current directory moved
+  to `.before-restore-*`, rollback on error), and restarts the server if it
+  was running. The `.before-restore-*` directory is kept for recovery, not
+  deleted. On error the old data and server are returned; after a successful
+  restore that fails to start, the restored data stays on disk and the state
+  reports the start error. The first-run credentials are not printed.
+- **Move data directory.** The transaction moves both the data directory and
+  the backup directory (by default the sibling `backups` folder) to a new
+  local fixed disk, using copies and a SHA-256 manifest: preflight (absolute
+  target, empty or absent, not inside the application, not a system/root/
+  home/OneDrive/Desktop directory, enough free space, source scanned for
+  symlinks), mandatory pre-backup into the current backup directory, copy,
+  manifest verification, atomic switch of `desktop.json` (data, backup and
+  effective paths), start + `/api/health` 200 and version check on the new
+  directory, and only then deletion of the old directories. On any failure
+  before deletion the new server is stopped, `desktop.json` is restored,
+  the old server is started again if it was running, and the new copy is
+  left for diagnostics; old data is never deleted before a successful health
+  check. Transient `.instance.lock`, `*.lock`, `*.partial` and `*.tmp` entries
+  are not copied; hidden files and secrets are.
+- **Journal and crash recovery.** The transaction is recorded in
+  `data-move.json` next to `desktop.json`. On the next start, before starting
+  the server, the agent reads the journal and completes or rolls back the
+  interrupted move: old paths still active → `rolled_back`; new paths intact →
+  finish deleting the old ones (`completed` or `cleanup_pending`); new copy
+  broken while the old is intact → switch back to the old paths; both broken
+  or settings cannot be restored → startup error `rollback_failed` and no
+  server start. A corrupt journal is reported as `move_failed` without
+  touching data. Partial deletion of the old copy is a successful move with
+  `cleanupPending:true` and `remainingOldPaths`; the server keeps running on
+  the new paths and the leftovers can be removed manually or by the next
+  recovery. Pre-backup archives stay in the new backup directory.
+- **Limits.** Moving is supported only to a local fixed disk on Windows
+  (UNC, network, removable, CD-ROM and unknown drive types are rejected);
+  same-volume targets are allowed when the checks pass, but a second local
+  disk is recommended so a disk failure does not take both copies. The
+  install folder must not contain the data directory. `desktop.json` and the
+  backup archives are personal data; the journal stores paths, counts and
+  hashes, never file contents or credentials.
+
 ## Data baseline and the offline upgrade
 
 Pre-baseline formats are not supported by the runtime. The old offline

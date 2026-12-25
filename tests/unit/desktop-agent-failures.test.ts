@@ -293,8 +293,9 @@ describe('desktop agent: ошибки настроек и протокола', (
       expect(unknown.error?.code).toBe('unknown_command');
       const badPort = await setup.agent.send('setPort', { port: 70000 });
       expect(badPort.error?.code).toBe('invalid_port');
-      const stub = await setup.agent.send('backup');
-      expect(stub.error?.code).toBe('not_implemented');
+      // backup уже реализован (этап 8); в фейковом app нет dcs-backup.mjs.
+      const backup = await setup.agent.send('backup');
+      expect(backup.error?.code).toBe('backup_failed');
 
       const quit = await setup.agent.send('quit');
       expect(quit.ok).toBe(true);
