@@ -28,6 +28,23 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.60.0-rc.2] - 2026-12-25
+
+### Added
+
+- **Language selection in the Windows installer and tray.** The interactive
+  installer opens with the standard language dialog (English/Русский) and
+  remembers the choice; the uninstaller reuses it, and `/S` never shows the
+  dialog. The tray Settings window now offers **System default (Windows
+  language) / English / Русский**: the choice is stored as
+  `desktop.json.language` and applied immediately to the menu, tooltip,
+  dialogs and settings window without restarting the tray or server. A clean
+  install seeds the tray language from the installer choice (only when no
+  `desktop.json` exists; updates and existing settings are left untouched).
+  `dcs-tray.exe` accepts `--lang auto|en|ru` for CLI modes, and the
+  uninstaller passes its remembered language to the data-deletion and LAN
+  helpers, so the uninstall flow stays in one language.
+
 ## [0.60.0-rc.1] - 2026-12-25
 
 First pre-release of the 0.60.0 line: the Windows app becomes a console-free
