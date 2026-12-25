@@ -36,7 +36,7 @@ describe('L2 installer: остановка запущенного приложе
       'File /oname=$PLUGINSDIR\\${TRAY_EXE} "${TRAY_HELPER}"',
     );
     const shutdownAt = main.indexOf(
-      `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0`,
+      `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
     );
     expect(extractAt).toBeGreaterThan(0);
     expect(shutdownAt).toBeGreaterThan(extractAt);
@@ -334,15 +334,25 @@ describe('L2 installer: выборы при обновлении, /S и сооб
     );
     expect(template).toContain('Section "$(SecDesktop)" SecDesktop');
     expect(template).toContain('Section /o "$(SecAutoStart)" SecAutoStart');
-    // Установщик не трогает desktop.json, data/ и backups/ (они вне app);
+    // Установщик не удаляет существующий desktop.json, data/ и backups/:
     // desktop.json удаляет только деинсталлятор после успешного удаления app.
+    // На чистой установке setup создаёт минимальный desktop.json (seeding
+    // языка) через tmp+rename и только когда файла ещё нет.
     const installerOnly = template.slice(
       0,
       template.indexOf('Section "Uninstall"'),
     );
     expect(installerOnly).not.toMatch(
-      /(?:Delete|RMDir|Rename|WriteRegStr)[^\n]*desktop\.json/,
+      /(?:Delete|RMDir)[^\n]*desktop\.json(?![.\w-])/,
     );
+    expect(installerOnly).not.toMatch(/WriteRegStr[^\n]*desktop\.json/);
+    for (const line of installerLines(installerOnly, 'Rename')) {
+      if (line.includes('desktop.json')) {
+        expect(line, line).toContain(
+          'desktop.json.dcs-setup.tmp" "$LOCALAPPDATA\\DigitalCharsheets\\desktop.json"',
+        );
+      }
+    }
     // data-move.json удаляется деинсталлятором; каталоги data/ не трогаются.
     expect(template).not.toMatch(
       /(?:Delete|RMDir|Rename)[^\n]*DigitalCharsheets\\data(?=[\\"])/,

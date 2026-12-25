@@ -950,13 +950,38 @@ The update uses the same folder (the installer remembers a custom one):
   console and run setup again. This is the one-time transition from the console
   entry point to the tray.
 
+**Language:** every interactive install starts with the standard NSIS language
+dialog (`MUI_LANGDLL_*`; **English / Русский**); the language saved from the
+previous run is pre-selected. Cancel in this dialog exits before any file or setting is changed.
+The choice is stored per user in `HKCU\Software\DigitalCharsheets\InstallerLanguage`
+(also used as the `/S` default). The tray's own language lives in
+`desktop.json` as `language: "auto" | "en" | "ru"` (default `auto` = Windows UI
+language) and can be changed in the tray settings window; the change applies
+immediately to the tray menu, tooltip and window. On a **clean install only**
+(no install manifest, `dcs-tray.exe` or `launcher.mjs` in the app folder) and
+only when `%LOCALAPPDATA%\DigitalCharsheets\desktop.json` does not exist yet,
+setup atomically (temp file + rename) seeds the minimal
+`{"version":1,"language":"en"|"ru"}` file: Russian when the installer language
+is Russian (NSIS `1049`), English otherwise. Updates never change or create
+`desktop.json`, and an existing file (for example with `language: "auto"`)
+always wins; a seeding error is reported in the details but does not fail the
+installation. Setup passes `--lang en|ru` (derived from the selected installer
+language) to every helper call — `--shutdown`, `--allow-lan`, `--uninstall-data`
+and `--remove-lan` — so helper dialogs and messages use the same language; the
+tray reads `desktop.json` for GUI launches and without `--lang`. The uninstaller
+remembers the installer language and passes the same `--lang` to its helpers.
+
 **Uninstall:** use Settings → Apps → Installed apps → Digital Character Sheets
 (or `uninstall.exe` in the app folder, or `uninstall.exe /S` for a silent
-uninstall). The interactive uninstaller first stops the tray and server through
-the installed `dcs-tray.exe --shutdown --report-running`: an old console process
-or a tray that does not stop aborts before any file is removed. It then runs the
-installed `dcs-tray.exe --uninstall-data`: the native dialogs ask whether to
-delete your data (default **No** — keep), then, if you chose to delete data,
+uninstall). The uninstaller uses the remembered installer language without
+asking; if no language was saved, it shows the language dialog interactively
+(or follows the Windows UI language in `/S`); cancelling that dialog exits
+without changes. The interactive uninstaller first stops the tray and server
+through the installed `dcs-tray.exe --shutdown --report-running --lang en|ru`:
+an old console process or a tray that does not stop aborts before any file is
+removed. It then runs the installed `dcs-tray.exe --uninstall-data --lang en|ru`:
+the native dialogs ask whether to delete your data (default **No** — keep),
+then, if you chose to delete data,
 whether to make a **final backup** (default **Yes**; the folder picker starts at
 Documents and defaults to `Documents\Digital Character Sheets Backups`; if you
 decline or cancel the picker, a separate confirmation asks whether to delete
@@ -974,7 +999,7 @@ stays available for a retry; a data/backups choice already made stays applied.
 Kept `data/`, `backups/` and logs remain in `%LOCALAPPDATA%\DigitalCharsheets`;
 the folder is removed only when it is empty. The firewall rule is removed
 best-effort by the helper from the uninstaller's temporary folder
-(`dcs-tray.exe --remove-lan`): no rule means no UAC prompt; a present rule asks
+(`dcs-tray.exe --remove-lan --lang en|ru`): no rule means no UAC prompt; a present rule asks
 for administrator confirmation once, and cancelling UAC or an error only shows a
 message — the uninstall continues. If the rule is still there, delete
 **Digital Character Sheets (LAN)** in Windows Security → Firewall manually.
@@ -982,12 +1007,16 @@ message — the uninstall continues. If the rule is still there, delete
 **Silent install and silent uninstall:** `setup.exe /S` uses the defaults on a
 clean install (desktop shortcut on, autostart and LAN access off) and does not
 start the application; add `/D=<folder>` (last parameter, unquoted) to install
-elsewhere. An `/S` update follows the actual shortcuts (for example, a Startup
-shortcut created earlier stays enabled) and restarts a tray that was running in
-the background without opening a browser. `uninstall.exe /S` never shows UI and
-never calls the interactive data helper: **data and backups are always kept**,
-and no UAC prompt is shown; it removes the app, shortcuts, Startup entry,
-`desktop.json`, `data-move.json` and HKCU entries. The uninstaller runs only the
+elsewhere. `/S` never shows the language dialog: it uses the saved
+`InstallerLanguage` or the Windows UI language, and a clean `/S` install seeds
+`desktop.json` from that language (`ru` for `1049`, otherwise `en`); an update
+never creates or changes `desktop.json`. An `/S` update follows the actual
+shortcuts (for example, a Startup shortcut created earlier stays enabled) and
+restarts a tray that was running in the background without opening a browser.
+`uninstall.exe /S` never shows UI and never calls the interactive data helper:
+**data and backups are always kept**, and no UAC prompt is shown; it removes the
+app, shortcuts, Startup entry, `desktop.json`, `data-move.json` and HKCU entries
+(including `InstallerLanguage`). The uninstaller runs only the
 old unelevated `netsh` fallback for the firewall rule, so without administrator
 rights the rule stays (remove it manually). `desktop-uninstall.mjs` is required
 in the installed folder and is checked together with the tray at install and
@@ -1014,8 +1043,15 @@ test-hook environment: keep (default), cancel, delete data, delete backups,
 delete both, a final backup archive with `.sha256` in the chosen folder, and no
 data left; it also checks that `--remove-lan` without a rule returns 0 without
 UAC, and that a silent uninstall keeps data and backups even when the helper's
-test hook asks to delete them. That covers the path from `setup.exe` to a
-running app, both update paths,
+test hook asks to delete them. The language block checks seeding on clean `/S`
+installs (`InstallerLanguage` `1049` → `{"version":1,"language":"ru"}`,
+`1033` → `"en"`), that an update with another saved language does not change the
+seeded file, that an existing `desktop.json` (`language: "auto"`) is not
+overwritten, that an update without `desktop.json` does not create it, and that
+`/S` uninstall keeps data and removes `InstallerLanguage`; helper calls are
+checked with `--lang`. The interactive language dialog, its Cancel, and the
+uninstaller remembering the installer language are checked manually on Win11.
+That covers the path from `setup.exe` to a running app, both update paths,
 rollback and uninstall; the SmartScreen prompt for the unsigned installer, the
 MUI pages, the LAN UAC allow/cancel flow, enabling desktop/autostart in the GUI
 and a custom folder remain manual Windows checks (the procedure is in

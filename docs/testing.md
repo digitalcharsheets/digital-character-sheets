@@ -1811,6 +1811,33 @@ The scenario runs these stages on each invocation:
    intact, while the app files, shortcuts, `desktop.json`, `data-move.json` and
    HKCU entries are removed and the process list is empty.
 
+9. **Installer language seeding and `--lang`.** After the silent uninstall,
+   the script runs clean `/S` installs and updates with a preset
+   `HKCU\Software\DigitalCharsheets\InstallerLanguage`:
+   - clean `/S` with `InstallerLanguage=1049` → `desktop.json` is exactly
+     `{"version":1,"language":"ru"}` (minimal file: only `version` and
+     `language`); `InstallerLanguage=1049` is kept;
+   - `/S` update with `InstallerLanguage=1033` over that install → exit 0,
+     `desktop.json` is still `{"version":1,"language":"ru"}` (an update never
+     changes or creates the seeded file), `InstallerLanguage` becomes `1033`;
+   - clean `/S` with a pre-existing `desktop.json`
+     `{"version":1,"language":"auto"}` → the file is byte-for-byte unchanged;
+   - clean `/S` with `InstallerLanguage=1033` → `{"version":1,"language":"en"}`;
+   - `/S` update after deleting `desktop.json` → exit 0 and no `desktop.json`
+     is created (seeding happens only on a clean install);
+   - `/S` uninstall after language seeding keeps data/portable/backups, removes
+     the app, shortcuts, `desktop.json`, `data-move.json`, HKCU Uninstall and
+     `HKCU\Software\DigitalCharsheets` (including `InstallerLanguage`).
+   A clean `/S` without a saved language seeds `ru` on a Russian Windows and `en`
+   on an English one (the script checks the minimal `en|ru` shape; the Windows
+   UI language decides). Helper calls are checked with `--lang`: the direct
+   `--shutdown --report-running` in step 4 passes `--lang en`, the
+   `--uninstall-data` branches in step 7 pass `--lang en`/`ru`, and the
+   `--remove-lan` copy passes `--lang en`; the uninstaller itself passes
+   `--lang` derived from the selected UI language. The interactive language
+   dialog, its Cancel and the uninstaller remembering the installer language
+   are not clickable in CI and are checked manually on Win11 (below).
+
 Why the script waits instead of trusting exit codes: NSIS silent installers
 return the installer's exit code, but the uninstaller copies itself to `%TEMP%`
 and re-launches from there, and the tray starts child agent/server processes,
@@ -1822,22 +1849,29 @@ timeout is 25 minutes under the 30-minute job timeout. Logs go to
 `installer-update.log`, `installer-update-running.log`,
 `installer-uninstall.log`, `installer-rollback.log`, `installer-recovery.log`,
 `installer-remove-lan.log`, `uninstall-data-*.json` / `uninstall-data-*.err`,
-`final-backup/` (final backup archives and sidecars), `installer-smoke.log`,
-`installed-files.txt` and `kit-smoke-installer.log`.
+`final-backup/` (final backup archives and sidecars), `installer-lang-ru.log`,
+`installer-lang-update.log`, `installer-lang-existing.log`,
+`installer-lang-en.log`, `installer-lang-no-desktop.log`,
+`installer-lang-uninstall.log`, `installer-smoke.log`, `installed-files.txt`
+and `kit-smoke-installer.log`.
 `-KeepInstall` / `-KeepOnFailure` keep the app, shortcuts and registry for
 inspection; `-SkipKitSmoke` skips kit-smoke (for manual Win11 runs).
 
 CI cannot click the native uninstaller dialogs, so the interactive
 `--uninstall-data` branches are exercised through the helper's test-hook
 environment directly (step 7) and the full interactive uninstaller flow is a
-manual Win11 check (below). `l2-installer`, `l2-installer-update`,
-`l2-installer-uninstall`, `l2-installer-build`, `l2-installer-smoke` and
+manual Win11 check (below). CI also cannot click the language dialog; the
+seeding and `--lang` contract is covered by step 9 and the manual checks.
+`l2-installer`, `l2-installer-update`, `l2-installer-uninstall`,
+`l2-installer-language`, `l2-installer-build`, `l2-installer-smoke` and
 `l2-release` unit tests pin the template contract (shortcuts, Startup, LAN via
 `--allow-lan`, `--shutdown --report-running`, staging/rollback, manifest logic,
 uninstaller: shutdown 0/4/2/1, `--uninstall-data` 0/2/1, `/S` never calls the
-helper, LAN via `$PLUGINSDIR --remove-lan`, `desktop.json`/`data-move.json`),
-the builder/manifest/signing hook, the job and script shape and these
-documentation contracts.
+helper, LAN via `$PLUGINSDIR --remove-lan`, `desktop.json`/`data-move.json`,
+language: `MUI_LANGDLL_*`/`MUI_UNGETLANGUAGE`, `InstallerLanguage`, seeding
+guards/atomic write, `--lang en|ru` on every helper call), the
+builder/manifest/signing hook, the job and script shape and these documentation
+contracts.
 
 #### Manual Win11 checks for the installer
 
@@ -1929,6 +1963,37 @@ workspace is the tray-only harness and stays useful for the tray part.
    it); delete it manually or with `dcs-tray.exe --remove-lan` (UAC). Clean the
    stand afterwards (`appdata clean --yes`, `cleanup`, remove any firewall
    rule, close the RDP session).
+10. **Installer/uninstaller language, seeding and memory.** With
+    `%LOCALAPPDATA%\DigitalCharsheets` and
+    `HKCU\Software\DigitalCharsheets` cleared:
+    - run `setup.exe` interactively: the standard language dialog appears
+      (**English / Русский**); click **Cancel** → setup exits without changes
+      (no `app`, no `InstallerLanguage`, no `desktop.json`). Run again, choose
+      **English**, finish the install: pages and messages are English,
+      `HKCU\Software\DigitalCharsheets\InstallerLanguage` is `1033`, and a
+      clean install seeded `desktop.json` `{"version":1,"language":"en"}`;
+      the tray menu/tooltip/window are English (its settings window shows
+      language English/auto). Repeat from a clean state with **Русский**:
+      `InstallerLanguage` is `1049`, `desktop.json` is
+      `{"version":1,"language":"ru"}`, the tray UI is Russian;
+    - start `setup.exe` again over the Russian install: the dialog appears
+      again with **Русский** pre-selected; switch to **English** and complete
+      the update → `desktop.json` stays `{"version":1,"language":"ru"}`
+      (update never changes it), `InstallerLanguage` becomes `1033`; change the
+      tray language in the settings window to **Системный** / **English** and
+      check that `desktop.json.language` becomes `auto` / `en` immediately; then
+      run setup again and keep the language — the user's `desktop.json` choice
+      survives the update;
+    - uninstall from Settings → Apps: the uninstaller UI is in the remembered
+      installer language and shows **no** language dialog; the
+      `--uninstall-data` dialogs and messages match that language. Clear
+      `InstallerLanguage` (or install with an older setup that did not save it)
+      and run `uninstall.exe` interactively: the language dialog appears; click
+      **Cancel** → uninstaller exits without changing anything; run again,
+      choose a language, and verify the uninstaller UI and the data/backup
+      dialogs use it;
+    - `/S` install/uninstall use the saved or Windows language with **no**
+      dialog; the tray language window itself is covered by the tray checks.
 
 ### What kit-smoke checks
 

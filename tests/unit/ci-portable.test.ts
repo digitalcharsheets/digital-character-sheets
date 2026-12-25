@@ -317,6 +317,8 @@ describe('docs/lan.md: L1-раздел для оператора', () => {
       'desktop-uninstall.mjs',
       'data-move.json',
       '--remove-lan',
+      'InstallerLanguage',
+      '--lang',
     ]) {
       expect(lan, token).toContain(token);
     }

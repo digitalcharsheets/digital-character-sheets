@@ -53,7 +53,8 @@ runtime + `dcs-tray.exe`). Пользователь скачивает один 
   PowerShell, без npm): чистая установка `/S`, ярлыки и Startup, старая
   консольная версия, обновление поверх остановленного и запущенного трея,
   откат при занятых файлах/каталогах, восстановление после обрыва, удаление с
-  сохранением `data/`. Используется job'ом `smoke-installer` в
+  сохранением `data/`, удаление данных/финальный бэкап, seeding языка
+  (`desktop.json`) и `--lang`. Используется job'ом `smoke-installer` в
   `portable.yml`, ручным прогоном на Win11 и описан в `docs/testing.md`.
 
 ## Что делает установщик
@@ -166,10 +167,55 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
   кастомную папку по манифестной логике.
 - Все `MessageBox` имеют `/SD IDOK`: в `/S` они не блокируют установку, а
   ошибки приводят к `Abort` и коду выхода 2.
+- Диалог языка в `/S` не показывается: `$LANGUAGE` берётся из сохранённого
+  `HKCU\Software\DigitalCharsheets\InstallerLanguage` или из языка Windows;
+  на чистой установке из него же сеется `desktop.json` (`ru` для 1049, иначе
+  `en`), обновление `desktop.json` не трогает.
 - `uninstall.exe /S` не показывает UI и не вызывает интерактивный
   `--uninstall-data`: `data/`, portable `app\data` и `backups/` сохраняются;
   удаляются app/ярлыки/Startup/`desktop.json`/`data-move.json`/HKCU; правило LAN
   не трогается helper'ом (UAC нет).
+
+## Язык установщика и трея
+
+- **Диалог языка установщика** — стандартный MUI `LangDLL`
+  (`MUI_LANGDLL_REGISTRY_ROOT HKCU`, ключ `${APP_KEY}`,
+  `MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"`,
+  `MUI_LANGDLL_ALWAYSSHOW`): показывается при **каждом** интерактивном запуске
+  (English / Русский), сохранённый язык — предвыбранное значение; заголовок и
+  подсказка двуязычны. `!insertmacro MUI_LANGDLL_DISPLAY` +
+  `MUI_LANGDLL_SAVELANGUAGE` в `.onInit` (сохранение — до любых изменений);
+  Cancel обрабатывает сам MUI (`Abort` до записи языка/файлов).
+  `MUI_RESERVEFILE_LANGDLL` резервирует `LangDLL.dll`. В `/S` диалог
+  пропускается, используется сохранённый/системный `$LANGUAGE`.
+- **Деинсталлятор** помнит язык установщика: `un.onInit` с
+  `!insertmacro MUI_UNGETLANGUAGE` — при сохранённом `InstallerLanguage` UI
+  без диалога, без сохранённого — диалог (интерактивно) или язык Windows
+  (`/S`). Cancel диалога — выход без изменений.
+- **`$DCS_LANG`**: `$LANGUAGE == 1049` → `ru`, иначе `en` (задаётся в `.onInit`
+  и `un.onInit`). Передаётся как `--lang $DCS_LANG` во все вызовы helper'а:
+  `--shutdown --report-running`, `--allow-lan`, `--uninstall-data`,
+  `--remove-lan` (C++ принимает `--lang en|ru` в CLI-режимах; для
+  GUI/`--background` не передаётся — там конфликт, код 64).
+- **Seeding `desktop.json`** (язык трея): до касания файлов в главной секции
+  определяется `$DCS_IS_UPDATE` — манифест, `dcs-tray.exe` или `launcher.mjs`
+  в `$INSTDIR` (реестр намеренно не используется: пустая папка со старым
+  `InstallDir` — чистая установка). Только при `$DCS_IS_UPDATE == 0` и
+  отсутствии `%LOCALAPPDATA%\DigitalCharsheets\desktop.json` создаётся
+  каталог и атомарно (`desktop.json.dcs-setup.tmp` → `Rename`) пишется
+  минимальный `{"version":1,"language":"en"|"ru"}`. Обновление и существующий
+  `desktop.json` (например `language:"auto"`) не трогаются; обновление без
+  `desktop.json` его не создаёт. Ошибка `FileOpen`/`Rename` — только
+  `DetailPrint` (не фатальна), tmp удаляется. Seeding — после установки
+  payload/проверки файлов/записей реестра, до `SectionEnd`.
+- **Трей** читает `desktop.json.language` (`auto|en|ru`, по умолчанию `auto` =
+  язык Windows) при старте и в CLI-режимах; `--lang` перекрывает файл на один
+  вызов. Окно параметров трея меняет язык сразу (`setLanguage`), без
+  перезапуска сервера; `auto` следует языку Windows. Детали — в
+  `scripts/wintray/README.md` и `docs/lan.md`.
+- **`/S` и seeding:** на чистой `/S` с `InstallerLanguage=1049` → `ru`,
+  `1033` → `en`; без сохранённого языка — язык Windows. После `/S`-удаления
+  `HKCU\Software\DigitalCharsheets` (включая `InstallerLanguage`) удаляется.
 
 ## Деинсталлятор
 
@@ -181,6 +227,13 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
 В `REQUIRED_KIT_FILES` и проверке установленной папки с этапа 10 входит
 `desktop-uninstall.mjs` (Node-помощник удаления данных/финального бэкапа; в kit
 его кладёт `archive-docs`/`release`).
+
+Язык деинсталлятора: `un.onInit` с `MUI_UNGETLANGUAGE` берёт сохранённый
+`InstallerLanguage` (без диалога); если язык не сохранён — интерактивно
+показывается диалог, в `/S` используется язык Windows. Отмена диалога — выход
+без изменений. Выбранный язык (`$DCS_LANG`) передаётся как `--lang` во все
+вызовы helper'а (`--shutdown`, `--uninstall-data`, `--remove-lan`), поэтому
+диалоги данных/финального бэкапа и сообщения совпадают с UI деинсталлятора.
 
 Порядок интерактивного удаления:
 
@@ -327,7 +380,17 @@ integrity — `SHA256SUMS` и SSH-подпись `SHA256SUMS.sig`, а не OS-п
    `DCS_TRAY_TEST_HOOK=1` и `DCS_TRAY_TEST_UNINSTALL_CHOICES=delete-data,delete-backups`
    — `/S` не должен вызывать helper: data/portable/backups целы,
    `desktop.json`/`data-move.json`/app/ярлыки/реестр удалены.
-9. **Уборка** в `finally`: остановка процессов из app, удаление
+9. **Язык установщика (seeding и `--lang`)**: чистая `/S` с
+   `InstallerLanguage=1049` → `desktop.json` ровно
+   `{"version":1,"language":"ru"}`; `/S`-обновление с `1033` не меняет seeded
+   `ru` (и сохраняет `InstallerLanguage=1033`); существующий
+   `desktop.json` `{"version":1,"language":"auto"}` при чистой установке не
+   перезаписывается; чистая `/S` с `1033` → `en`; обновление без
+   `desktop.json` его не создаёт; `/S`-удаление сохраняет data/portable/backups
+   и чистит HKCU (включая `InstallerLanguage`). Плюс `--lang`: `--shutdown
+   --report-running --lang en` в D, `--uninstall-data ... --lang en|ru` в H,
+   `--remove-lan ... --lang en` в H8.
+10. **Уборка** в `finally`: остановка процессов из app, удаление
    `%LOCALAPPDATA%\DigitalCharsheets`, ярлыков и HKCU-записей. Флаги
    `-KeepInstall`/`-KeepOnFailure` оставляют следы для разбора,
    `-SkipKitSmoke` пропускает kit-smoke (ручной прогон).
@@ -368,6 +431,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\dcs-win11-stand\inst
   (best-effort, UAC cancel/ошибка не Abort), `/S` без helper'а и UAC,
   удаление `desktop.json`/`data-move.json`, сохранность `data/`/`backups/`/
   журналов, строки EN/RU.
+- `tests/unit/l2-installer-language.test.ts` — язык 0.60.0-rc.2: `MUI_LANGDLL_*`
+  (HKCU, `InstallerLanguage`, `ALWAYSSHOW`, `RESERVEFILE`), `DISPLAY` +
+  `SAVELANGUAGE` в `.onInit` до изменений, `un.onInit` с `MUI_UNGETLANGUAGE`
+  без побочных действий, `$DCS_LANG` (1049→ru, иначе en), `--lang $DCS_LANG`
+  во всех 5 вызовах helper'а, `DCS_IS_UPDATE` по маркерам до касания файлов,
+  seeding только на clean install/без `desktop.json`, атомарный tmp+rename,
+  минимальный JSON, нефатальные ошибки, отсутствие seeding в обновлении/
+  деинсталляторе.
 - `tests/unit/l2-installer-build.test.ts` — сборщик: `validateKitDir` (включая
   `dcs-tray.exe` и `desktop-uninstall.mjs`), манифест `F|`/`D|` и аварийный список, подстановка
   `TRAY_HELPER`, `findMakensis`, `signInstaller`, интеграционная сборка
@@ -397,6 +468,18 @@ Windows — job `smoke-installer`, `installer-smoke.ps1` или ручной с�
 - **Кастомная папка:** манифестная логика не даёт полного отката, если сбой
   случился уже после удаления старых файлов; чужие файлы и `data/` при этом не
   трогаются, а старый манифест возвращается для повтора.
+- **Диалог языка в CI не кликается:** `smoke-installer` проверяет seeding
+  (`ru`/`en`/`auto`/обновление/`/S`) и `--lang`, но сам диалог MUI
+  (English/Русский/Cancel), запоминание деинсталлятора и отсутствие диалога
+  при сохранённом языке проверяются вручную на Win11 (`docs/testing.md`).
+- **Seeding — только чистая установка:** обновление никогда не создаёт и не
+  меняет `desktop.json`; если пользователь удалил файл, язык трея станет
+  `auto` (язык Windows). Существующий `desktop.json` всегда приоритетнее
+  выбранного в установщике языка. Ошибка записи seeding не валит установку.
+- **`--lang` только `en|ru`:** установщик/деинсталлятор передают выбранный
+  язык (`auto` не передаётся); `auto` доступен только через
+  `desktop.json.language`/окно параметров трея. Для GUI/`--background` `--lang`
+  не передаётся (C++ считает его конфликтом).
 - **LAN и автозапуск в интерактивном UI** (чекбоксы, UAC cancel/allow,
   Startup при входе) в CI не переключаются: `smoke-installer` проверяет
   дефолты `/S`, `--allow-lan`/`--background` напрямую (через установленный

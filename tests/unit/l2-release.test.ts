@@ -157,6 +157,9 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'data-move.json',
       'smoke-backup-keep.txt',
       'final backup',
+      'InstallerLanguage',
+      '--lang',
+      'seeding',
     ]) {
       expect(testing, token).toContain(token);
     }
@@ -185,6 +188,10 @@ describe('docs: L2 installer и его проверки описаны', () => {
       'data-move.json',
       '--remove-lan',
       'final backup',
+      'InstallerLanguage',
+      '--lang',
+      'MUI_LANGDLL',
+      'language: "auto"',
     ]) {
       expect(lan, token).toContain(token);
     }
@@ -226,6 +233,9 @@ describe('docs: L2 installer и его проверки описаны', () => {
       '--uninstall-data',
       'data-move.json',
       'финальный бэкап',
+      'InstallerLanguage',
+      'MUI_LANGDLL',
+      '--lang',
     ]) {
       expect(l2Readme, token).toContain(token);
     }

@@ -15,7 +15,7 @@ windows-latest или ручной прогон через win11-stand). Скр�
      возвращает 2, не убивает процесс и не меняет файлы/`data/` до Abort;
   C. обновление поверх установки (не запущено): `data/` (включая portable
      `app\data`), версия и ярлыки сохраняются;
-  D. обновление поверх запущенного трея: `--shutdown --report-running` → 4;
+  D. обновление поверх запущенного трея: `--shutdown --report-running --lang en` → 4;
      `/S` проходит без ручного закрытия, сервер возвращается в фоне, health
      200 и версия совпадают, `desktop.json` (порт/`firstRunSeen`), `app\data`,
      ярлык рабочего стола и Startup-ярлык `--background` сохранены;
@@ -35,6 +35,13 @@ windows-latest или ручной прогон через win11-stand). Скр�
      `data/`, portable `app\data` и `backups/` даже при выставленных
      test-hook env (helper не вызывается), удаляет app/ярлыки/реестр/
      `desktop.json`/`data-move.json`;
+  L. язык установщика: seeding `desktop.json` (`{"version":1,"language":"ru"|"en"}`)
+     на чистой `/S`-установке (`InstallerLanguage`=1049→ru, 1033→en; без
+     сохранённого — системный), обновление с другим языком не меняет seeded
+     файл, существующий `desktop.json` (`auto`) не перезаписывается, обновление
+     без `desktop.json` его не создаёт, `/S`-удаление сохраняет данные и чистит
+     HKCU (включая `InstallerLanguage`); `--lang en|ru` передаётся helper'ам
+     (D/H);
   уборка: процессы из app останавливаются, app/ярлыки/реестр удаляются
      (если не задан `-KeepInstall`/`-KeepOnFailure`).
 
@@ -441,7 +448,7 @@ function Test-LanRulePresent {
 # DCS_TRAY_TEST_HOOK=1 + DCS_TRAY_TEST_UNINSTALL_CHOICES (+ optional backup dir).
 # The helper still applies the same decisions and calls desktop-uninstall.mjs.
 function Invoke-UninstallData {
-    param([string]$Choices = 'keep', [string]$BackupDir = '', [string]$What = 'case')
+    param([string]$Choices = 'keep', [string]$BackupDir = '', [string]$What = 'case', [string]$Lang = 'en')
     $outFile = Join-Path $LogDir ('uninstall-data-' + $What + '.json')
     $errFile = Join-Path $LogDir ('uninstall-data-' + $What + '.err')
     Remove-Item -LiteralPath $outFile, $errFile -Force -ErrorAction SilentlyContinue
@@ -458,7 +465,7 @@ function Invoke-UninstallData {
         # 5.1 does not expose ExitCode reliably for redirected Start-Process.
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $trayExe
-        $psi.Arguments = '--uninstall-data --app-dir "' + $app + '"'
+        $psi.Arguments = '--uninstall-data --app-dir "' + $app + '" --lang ' + $Lang
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
@@ -490,7 +497,7 @@ function Invoke-UninstallData {
     if ($stderr) { Write-TextFile $errFile $stderr }
     $json = $null
     if ($stdout) { try { $json = $stdout | ConvertFrom-Json } catch { } }
-    Write-SmokeLog ('      --uninstall-data [' + $Choices + '] -> exit ' + $code + $(if ($stderr) { ' (stderr: ' + $stderr.Substring(0, [Math]::Min(200, $stderr.Length)) + ')' } else { '' }))
+    Write-SmokeLog ('      --uninstall-data [' + $Choices + ', lang=' + $Lang + '] -> exit ' + $code + $(if ($stderr) { ' (stderr: ' + $stderr.Substring(0, [Math]::Min(200, $stderr.Length)) + ')' } else { '' }))
     return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Stderr = $stderr; Json = $json }
 }
 
@@ -514,6 +521,38 @@ function Read-DesktopConfig {
 
 function Write-DesktopConfig([int]$Port) {
     Write-TextFile $desktopJson ('{"version":1,"port":' + $Port + ',"firstRunSeen":true}')
+}
+
+function Set-InstallerLanguage([int]$Lang) {
+    if (-not (Test-Path -LiteralPath $appKey)) { New-Item -Path $appKey -Force | Out-Null }
+    New-ItemProperty -LiteralPath $appKey -Name 'InstallerLanguage' -Value ([string]$Lang) -PropertyType String -Force | Out-Null
+}
+
+function Read-DesktopRaw {
+    if (-not (Test-Path -LiteralPath $desktopJson)) { return $null }
+    return (Get-Content -Raw -Encoding UTF8 -LiteralPath $desktopJson)
+}
+
+# Minimal seeded file, e.g. {"version":1,"language":"ru"} (no port/firstRunSeen).
+function Assert-DesktopSeeded([string]$Expected, [string]$What) {
+    $raw = Read-DesktopRaw
+    Assert-True ($null -ne $raw) ($What + ': desktop.json создан')
+    if ($null -eq $raw) { return }
+    $expectedRaw = '{"version":1,"language":"' + $Expected + '"}'
+    Assert-Equal $raw.Trim() $expectedRaw ($What + ': минимальный JSON version/language')
+    $cfg = $null
+    try { $cfg = $raw | ConvertFrom-Json } catch { }
+    Assert-True ($null -ne $cfg -and $cfg.version -eq 1 -and $cfg.language -eq $Expected) ($What + ': language=' + $Expected)
+}
+
+# Any accepted seeded shape (used on a clean /S without a saved language: the
+# system UI language decides ru/en, so both are valid).
+function Assert-DesktopSeededShape([string]$What) {
+    $raw = Read-DesktopRaw
+    Assert-True ($null -ne $raw -and $raw.Trim() -match '^\{"version":1,"language":"(en|ru)"\}$') ($What + ': desktop.json — минимальный seeded JSON') ([string]$raw)
+    $cfg = $null
+    try { $cfg = $raw | ConvertFrom-Json } catch { }
+    Assert-True ($null -ne $cfg -and $cfg.version -eq 1 -and @('en', 'ru') -contains [string]$cfg.language) ($What + ': language en/ru') ([string]$raw)
 }
 
 function Start-TrayAndWait([int]$Port, [string]$What) {
@@ -642,6 +681,7 @@ try {
     Assert-InstalledApp 'после /S'
     Assert-True (-not (Test-Path -LiteralPath $data)) 'после /S нет data/ (установщик не запускает приложение)'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'data'))) 'после /S нет portable app\data'
+    Assert-DesktopSeededShape 'после /S (чистая установка, язык системы)'
     Assert-TrayShortcuts 'после /S' $true $false
     Assert-UninstallEntry 'после /S'
     Assert-NoRunningApp 'после /S'
@@ -692,8 +732,8 @@ try {
     Assert-PortableKept 'перед обновлением'
     Assert-TrayShortcuts 'перед обновлением' $true $true
 
-    $code = Invoke-Cli $trayExe ('--shutdown --report-running --app-dir "' + $app + '"') 150
-    Assert-Equal $code 4 '--shutdown --report-running при работающем трее возвращает 4'
+    $code = Invoke-Cli $trayExe ('--shutdown --report-running --app-dir "' + $app + '" --lang en') 150
+    Assert-Equal $code 4 '--shutdown --report-running --lang en при работающем трее возвращает 4'
     Assert-True (Wait-NoAppProcesses 30) 'после --shutdown процессов из app нет'
 
     Start-TrayAndWait $port 'повторный запуск перед обновлением'
@@ -833,7 +873,7 @@ try {
     Assert-InstalledApp 'после cancel (файлы app целы)'
 
     # H2. keep (по умолчанию): данные и portable data целы, бэкапов нет.
-    $r = Invoke-UninstallData -Choices 'keep' -What 'keep'
+    $r = Invoke-UninstallData -Choices 'keep' -What 'keep' -Lang 'ru'
     Assert-Equal $r.ExitCode 0 '--uninstall-data keep -> exit 0'
     Assert-True ($null -ne $r.Json -and $r.Json.ok -eq $true -and $r.Json.hasData -eq $true) 'keep: JSON ok и hasData=true'
     Assert-DataKept 'после keep'
@@ -879,7 +919,7 @@ try {
     $finalBackupDir = Join-Path $LogDir 'final-backup'
     if (Test-Path -LiteralPath $finalBackupDir) { Remove-Item -LiteralPath $finalBackupDir -Recurse -Force }
     [void][System.IO.Directory]::CreateDirectory($finalBackupDir)
-    $r = Invoke-UninstallData -Choices 'delete-data,backup,delete-backups' -BackupDir $finalBackupDir -What 'final-backup'
+    $r = Invoke-UninstallData -Choices 'delete-data,backup,delete-backups' -BackupDir $finalBackupDir -What 'final-backup' -Lang 'ru'
     Assert-Equal $r.ExitCode 0 '--uninstall-data delete-data,backup,delete-backups -> exit 0'
     Assert-True (-not (Test-Path -LiteralPath $data)) 'после финального бэкапа data удалён'
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'data'))) 'после финального бэкапа portable data удалён'
@@ -909,9 +949,9 @@ try {
     Assert-Equal $r.ExitCode 0 '--uninstall-data без данных/бэкапов -> exit 0'
     Assert-True ($null -ne $r.Json -and $r.Json.hasData -eq $false -and $r.Json.hasBackups -eq $false) 'без данных/бэкапов: JSON hasData=false, hasBackups=false'
 
-    # H8. --remove-lan без правила: helper из копии (как $PLUGINSDIR) не
-    #     поднимает UAC и выходит 0. Если правило уже есть (ручной Win11) —
-    #     проверка пропускается, UAC-ветка проверяется вручную.
+    # H8. --remove-lan без правила (--lang en, как из деинсталлятора): helper
+    #     из копии (как $PLUGINSDIR) не поднимает UAC и выходит 0. Если правило
+    #     уже есть (ручной Win11) — проверка пропускается, UAC-ветка вручную.
     if (Test-LanRulePresent) {
         Write-SmokeLog '      --remove-lan: правило LAN уже существует — проверка «без правила, без UAC» пропущена'
     } else {
@@ -920,7 +960,7 @@ try {
         $helperCopy = Join-Path $helperDir 'dcs-tray.exe'
         Copy-Item -LiteralPath $trayExe -Destination $helperCopy -Force
         $started = Get-Date
-        $p = Start-Process -FilePath $helperCopy -ArgumentList ('--remove-lan --app-dir "' + $app + '"') -PassThru -WindowStyle Hidden
+        $p = Start-Process -FilePath $helperCopy -ArgumentList ('--remove-lan --app-dir "' + $app + '" --lang en') -PassThru -WindowStyle Hidden
         $finished = $p.WaitForExit(30000)
         if (-not $finished) { & taskkill /PID $p.Id /T /F | Out-Null; $null = $p.WaitForExit(5000) }
         $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
@@ -962,6 +1002,72 @@ try {
     Assert-PortableKept 'после тихой деинсталляции (/S не вызывает --uninstall-data)'
     Assert-BackupsKept 'после тихой деинсталляции (/S не вызывает --uninstall-data)'
     Assert-NoRunningApp 'после тихой деинсталляции'
+
+    # ── L. Язык установщика: seeding desktop.json и --lang ──────────────────
+    Section 'L. Язык установщика: seeding desktop.json (ru/en/auto/update) и /S'
+    # L1. Чистая /S с сохранённым InstallerLanguage=1049 → ru.
+    Remove-InstallArtifacts
+    Set-InstallerLanguage 1049
+    $code = Invoke-Setup $SetupPath 600 (Join-Path $LogDir 'installer-lang-ru.log') 'clean install with InstallerLanguage=1049'
+    Assert-Equal $code 0 'L1: чистая /S-установка с InstallerLanguage=1049 завершилась с кодом 0'
+    Assert-InstalledApp 'L1 (чистая установка 1049)'
+    Assert-DesktopSeeded 'ru' 'L1 (чистая /S, InstallerLanguage=1049)'
+    Assert-Equal ([string](Get-ItemProperty -LiteralPath $appKey -Name 'InstallerLanguage').InstallerLanguage) '1049' 'L1: InstallerLanguage=1049 сохранён'
+    Assert-True (-not (Test-Path -LiteralPath $data)) 'L1: чистая установка не создала data/'
+
+    # L2. /S-обновление существующей установки с другим сохранённым языком:
+    #     seeded desktop.json не меняется (обновление не пересевает язык).
+    Set-InstallerLanguage 1033
+    $code = Invoke-Setup $SetupPath 600 (Join-Path $LogDir 'installer-lang-update.log') 'update over seeded ru with InstallerLanguage=1033'
+    Assert-Equal $code 0 'L2: /S-обновление с InstallerLanguage=1033 завершилось с кодом 0'
+    Assert-InstalledApp 'L2 (обновление)'
+    Assert-DesktopSeeded 'ru' 'L2 (обновление с 1033 не меняет seeded ru)'
+    Assert-Equal ([string](Get-ItemProperty -LiteralPath $appKey -Name 'InstallerLanguage').InstallerLanguage) '1033' 'L2: InstallerLanguage=1033 сохранён'
+
+    # L3. Существующий desktop.json (auto) при чистой установке не перезаписывается.
+    Remove-InstallArtifacts
+    Write-TextFile $desktopJson '{"version":1,"language":"auto"}'
+    Set-InstallerLanguage 1049
+    $code = Invoke-Setup $SetupPath 600 (Join-Path $LogDir 'installer-lang-existing.log') 'clean install over existing desktop.json auto'
+    Assert-Equal $code 0 'L3: чистая /S-установка с существующим desktop.json завершилась с кодом 0'
+    Assert-InstalledApp 'L3 (существующий desktop.json)'
+    Assert-Equal (Read-DesktopRaw).Trim() '{"version":1,"language":"auto"}' 'L3: существующий desktop.json не перезаписан'
+
+    # L4. Чистая /S с сохранённым InstallerLanguage=1033 → en.
+    Remove-InstallArtifacts
+    Set-InstallerLanguage 1033
+    $code = Invoke-Setup $SetupPath 600 (Join-Path $LogDir 'installer-lang-en.log') 'clean install with InstallerLanguage=1033'
+    Assert-Equal $code 0 'L4: чистая /S-установка с InstallerLanguage=1033 завершилась с кодом 0'
+    Assert-InstalledApp 'L4 (чистая установка 1033)'
+    Assert-DesktopSeeded 'en' 'L4 (чистая /S, InstallerLanguage=1033)'
+
+    # L5. Обновление без desktop.json не создаёт его (seeding — только clean install).
+    Remove-Item -LiteralPath $desktopJson -Force
+    Set-InstallerLanguage 1049
+    $code = Invoke-Setup $SetupPath 600 (Join-Path $LogDir 'installer-lang-no-desktop.log') 'update without desktop.json'
+    Assert-Equal $code 0 'L5: /S-обновление без desktop.json завершилось с кодом 0'
+    Assert-InstalledApp 'L5 (обновление без desktop.json)'
+    Assert-True (-not (Test-Path -LiteralPath $desktopJson)) 'L5: /S-обновление без desktop.json не создало его'
+
+    # L6. /S-удаление сохраняет данные и чистит HKCU (включая InstallerLanguage).
+    Write-DataSentinel
+    Write-PortableSentinel
+    Write-BackupsSentinel
+    Write-DataMoveJournal
+    $done = Start-SilentUninstall -LogFile (Join-Path $LogDir 'installer-lang-uninstall.log') -What 'uninstall after language seeding'
+    Assert-True $done 'L6: /S-удаление после seeding удалило app, ярлыки, реестр и метаданные'
+    Assert-NoAppFiles 'L6'
+    Assert-True (-not (Test-Path -LiteralPath $startMenu)) 'L6: нет папки «Пуск»'
+    Assert-True (-not (Test-Path -LiteralPath $desktopLnk)) 'L6: нет ярлыка рабочего стола'
+    Assert-True (-not (Test-Path -LiteralPath $startupLnk)) 'L6: нет Startup-ярлыка'
+    Assert-True (-not (Test-Path -LiteralPath $uninstallKey)) 'L6: нет записи HKCU Uninstall'
+    Assert-True (-not (Test-Path -LiteralPath $appKey)) 'L6: нет HKCU Software\DigitalCharsheets (включая InstallerLanguage)'
+    Assert-True (-not (Test-Path -LiteralPath $desktopJson)) 'L6: desktop.json удалён'
+    Assert-DataMoveRemoved 'L6'
+    Assert-DataKept 'L6'
+    Assert-PortableKept 'L6'
+    Assert-BackupsKept 'L6'
+    Assert-NoRunningApp 'L6'
 
     Section 'Итог'
     $global:LASTEXITCODE = 0

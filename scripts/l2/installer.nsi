@@ -15,6 +15,28 @@
 ; shortcut is removed on install/update/uninstall. The optional Startup
 ; shortcut runs dcs-tray.exe --background.
 ;
+; Language rules (0.60.0-rc.2):
+;   * every interactive install starts with the standard NSIS language dialog
+;     (English / Русский), even when a language was saved before; the saved
+;     value HKCU\${APP_KEY}\InstallerLanguage is the pre-selected default and
+;     is written back after the dialog. Cancel exits before any file or
+;     setting changes. `/S` never shows the dialog and uses the saved language
+;     or the Windows UI language; `$LANGUAGE` 1049 means Russian, anything
+;     else English;
+;   * the uninstaller remembers the installer language (MUI_UNGETLANGUAGE):
+;     a saved value is used without a dialog, without one the dialog is shown
+;     interactively (or the system language is used in /S). Cancel exits
+;     without changes;
+;   * every helper call receives `--lang en|ru` derived from `$LANGUAGE`
+;     (`$DCS_LANG`): shutdown, allow-lan, uninstall-data and remove-lan;
+;   * on a clean install (no manifest, dcs-tray.exe or launcher.mjs in
+;     $INSTDIR) and only when %LOCALAPPDATA%\DigitalCharsheets\desktop.json
+;     does not exist yet, setup atomically (tmp + rename) seeds the tray UI
+;     language as `{"version":1,"language":"en"|"ru"}`. Updates and an existing
+;     desktop.json are never touched (the user's choice wins); a seeding error
+;     is reported in the details and never fails the installation. The tray
+;     reads desktop.json.language; `--lang` overrides it for one helper call.
+;
 ; Update rules:
 ;   * before any file is touched, the new helper extracted to $PLUGINSDIR runs
 ;     `--shutdown --report-running --app-dir $INSTDIR`: 0 — nothing was running,
@@ -97,6 +119,9 @@ ManifestDPIAware true
 !define RULE_NAME "Digital Character Sheets (LAN)"
 !define APP_KEY "Software\${APP_ID}"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
+; NSIS language ids used for the tray language seeding and --lang.
+!define LANG_EN 1033
+!define LANG_RU 1049
 
 ; Section indices for the flag calls that run before the sections themselves
 ; are declared below (the declaration order is: main, desktop, autostart, LAN).
@@ -119,6 +144,10 @@ RequestExecutionLevel user
 Var DCS_OLD
 Var DCS_STAGING
 Var DCS_WAS_RUNNING
+; "en"/"ru" for helper calls (from $LANGUAGE after MUI language selection) and
+; whether $INSTDIR already holds an installation (no language seeding then).
+Var DCS_LANG
+Var DCS_IS_UPDATE
 
 VIProductVersion "${VERSION4}"
 VIAddVersionKey /LANG=0 "ProductName" "${APP_NAME}"
@@ -225,6 +254,18 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
 !define MUI_ICON "${ICON_FILE}"
 !define MUI_UNICON "${ICON_FILE}"
 
+; Standard MUI language dialog: shown on every interactive start, remembers the
+; choice in HKCU\Software\DigitalCharsheets\InstallerLanguage and skips the
+; dialog in /S. The title/info are bilingual because they are shown before a
+; language is selected. The uninstaller uses MUI_UNGETLANGUAGE (saved language
+; without a dialog; dialog/system when nothing was saved).
+!define MUI_LANGDLL_REGISTRY_ROOT "HKCU"
+!define MUI_LANGDLL_REGISTRY_KEY "${APP_KEY}"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
+!define MUI_LANGDLL_ALWAYSSHOW
+!define MUI_LANGDLL_WINDOWTITLE "${APP_NAME} — Language / Язык"
+!define MUI_LANGDLL_INFO "Please select the installer language. / Выберите язык установщика."
+
 !define MUI_WELCOMEPAGE_TITLE "$(StrWelcomeTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(StrWelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
@@ -257,6 +298,10 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
 ; English or Russian; NSIS picks the matching language from the system locale.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Russian"
+
+; LangDLL.dll is used by MUI_LANGDLL_DISPLAY (installer) and MUI_UNGETLANGUAGE
+; (uninstaller); reserve it so both compressed headers include it.
+!insertmacro MUI_RESERVEFILE_LANGDLL
 
 ; ─── Macros ────────────────────────────────────────────────────────────────
 
@@ -464,6 +509,17 @@ Section "$(SecApp)" SecApp
     Abort
   ${EndIf}
 
+  ; Detect an existing installation before touching anything: a manifest, the
+  ; tray or the launcher in $INSTDIR means update. The registry is deliberately
+  ; not used, so an empty folder with a stale InstallDir is still a clean
+  ; install. Seeding the tray language happens only when this is 0.
+  StrCpy $DCS_IS_UPDATE 0
+  ${If} ${FileExists} "$INSTDIR\${MANIFEST_NAME}"
+  ${OrIf} ${FileExists} "$INSTDIR\${TRAY_EXE}"
+  ${OrIf} ${FileExists} "$INSTDIR\launcher.mjs"
+    StrCpy $DCS_IS_UPDATE 1
+  ${EndIf}
+
   ; Extract the new helper before touching the installed app: an older install
   ; may have no dcs-tray.exe at all, and the installed helper may be an older
   ; version without --report-running. The helper only stops the app addressed
@@ -481,7 +537,7 @@ Section "$(SecApp)" SecApp
   DetailPrint "Stopping the running application (if any)"
   StrCpy $R0 1
   ClearErrors
-  ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0
+  ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
   IfErrors dcs_shutdown_failed
   ${If} $R0 == 4
     StrCpy $DCS_WAS_RUNNING 1
@@ -731,6 +787,32 @@ Section "$(SecApp)" SecApp
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" ${ESTIMATED_SIZE_KB}
 
+  ; Seed the tray UI language on a clean install only: the tray reads
+  ; desktop.json.language at startup. Updates never touch an existing
+  ; desktop.json (nor create one), and an existing file always wins. Write to
+  ; a temp file in the same folder and rename it, so a crash cannot leave a
+  ; half-written settings file. Any failure is informational only.
+  StrCmp $DCS_IS_UPDATE 1 dcs_seed_done
+  IfFileExists "$LOCALAPPDATA\DigitalCharsheets\desktop.json" dcs_seed_done
+  CreateDirectory "$LOCALAPPDATA\DigitalCharsheets"
+  Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp"
+  FileOpen $R9 "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp" w
+  ${If} $R9 == ""
+    DetailPrint "Could not seed the tray language (desktop.json was not created); the tray will follow the Windows language."
+  ${Else}
+    FileWrite $R9 '{"version":1,"language":"$DCS_LANG"}'
+    FileClose $R9
+    ClearErrors
+    Rename "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp" "$LOCALAPPDATA\DigitalCharsheets\desktop.json"
+    ${If} ${Errors}
+      Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp"
+      DetailPrint "Could not seed the tray language (desktop.json was not created); the tray will follow the Windows language."
+    ${Else}
+      DetailPrint "Tray interface language seeded: $DCS_LANG (desktop.json created on this clean install)"
+    ${EndIf}
+  ${EndIf}
+  dcs_seed_done:
+
   ; Start Menu: a per-user folder with the application shortcut to the tray.
   ; The old LAN shortcut is removed from both language variants; LAN access now
   ; lives in the tray menu (and lan-access.cmd stays in the folder as fallback).
@@ -785,7 +867,7 @@ Section /o "$(SecLan)" SecLan
   DetailPrint "Enabling LAN access (one administrator confirmation)"
   StrCpy $R0 1
   ClearErrors
-  ExecWait '"$INSTDIR\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR"' $R0
+  ExecWait '"$INSTDIR\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
   IfErrors dcs_lan_error
   ${If} $R0 == 0
     DetailPrint "Firewall rule added for $INSTDIR\runtime\node.exe"
@@ -809,6 +891,18 @@ SectionEnd
 ; keeps the user's choices; a clean install (including /S) keeps the defaults:
 ; desktop on, autostart off.
 Function .onInit
+  ; Interactive installs always show the language dialog (the saved value is
+  ; the default); /S skips it and uses the saved language or the Windows UI
+  ; language. Cancel aborts here, before any file or registry value changes.
+  ; MUI_LANGDLL_SAVELANGUAGE remembers the choice in
+  ; HKCU\Software\DigitalCharsheets\InstallerLanguage; the MUI instfiles
+  ; page writes the same value again when the page completes.
+  !insertmacro MUI_LANGDLL_DISPLAY
+  !insertmacro MUI_LANGDLL_SAVELANGUAGE
+  StrCpy $DCS_LANG "en"
+  ${If} $LANGUAGE == ${LANG_RU}
+    StrCpy $DCS_LANG "ru"
+  ${EndIf}
   SetShellVarContext current
   ; $LOCALAPPDATA is only the current user's folder after the context switch;
   ; the default must be resolved here, not in the compile-time InstallDir
@@ -861,6 +955,19 @@ FunctionEnd
 
 ; ─── Uninstaller ───────────────────────────────────────────────────────────
 
+; Remember the installer language: a saved value (HKCU\...\InstallerLanguage)
+; selects the uninstaller UI without asking; without one the standard language
+; dialog is shown interactively or the Windows UI language is used in /S.
+; Cancel exits before the confirm page: nothing is stopped, removed or changed.
+Function un.onInit
+  SetShellVarContext current
+  !insertmacro MUI_UNGETLANGUAGE
+  StrCpy $DCS_LANG "en"
+  ${If} $LANGUAGE == ${LANG_RU}
+    StrCpy $DCS_LANG "ru"
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
   SetShellVarContext current
   ; The uninstaller runs with its working directory inside $INSTDIR; leave it
@@ -879,7 +986,7 @@ Section "Uninstall"
   IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_stopped
     StrCpy $R0 1
     ClearErrors
-    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0
+    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
     IfErrors dcs_un_shutdown_failed
     ${If} $R0 == 2
       MessageBox MB_ICONSTOP|MB_OK "$(StrUninstOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
@@ -898,7 +1005,9 @@ Section "Uninstall"
   dcs_un_stopped:
 
   ; Interactive uninstall asks about user data and backups before any app file
-  ; is removed (--uninstall-data: 0 — continue, 2 — user cancelled, 1 — error;
+  ; is removed; the helper receives --lang en|ru so its dialogs match the
+  ; uninstaller UI (MUI_UNGETLANGUAGE remembers the installer choice)
+  ; (--uninstall-data: 0 — continue, 2 — user cancelled, 1 — error;
   ; 2/1 abort with nothing removed). /S never calls the interactive helper, so
   ; data/ and backups/ are always kept in a silent uninstall. Older installs
   ; without desktop-uninstall.mjs keep the previous behaviour (data stays).
@@ -909,7 +1018,7 @@ Section "Uninstall"
     DetailPrint "Asking about user data and backups (--uninstall-data)"
     StrCpy $R0 1
     ClearErrors
-    ExecWait '"$INSTDIR\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR"' $R0
+    ExecWait '"$INSTDIR\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
     IfErrors dcs_un_data_failed
     ${If} $R0 == 0
       DetailPrint "The data/backups decision was applied"
@@ -1017,7 +1126,7 @@ Section "Uninstall"
   IfFileExists "$PLUGINSDIR\${TRAY_EXE}" 0 dcs_un_fw_legacy
     StrCpy $R0 1
     ClearErrors
-    ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR"' $R0
+    ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
     IfErrors dcs_un_fw_helper_failed
     ${If} $R0 == 0
       DetailPrint "Firewall rule removed or was not present"

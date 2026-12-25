@@ -165,8 +165,8 @@ describe('installer-smoke.ps1: старое консольное приложе�
 
   it('обновление поверх запущенного трея: --report-running → 4, health/версия, desktop.json, data', () => {
     for (const token of [
-      "'--shutdown --report-running --app-dir \"' + $app + '\"'",
-      "Assert-Equal $code 4 '--shutdown --report-running",
+      "'--shutdown --report-running --app-dir \"' + $app + '\" --lang en'",
+      "Assert-Equal $code 4 '--shutdown --report-running --lang en",
       'Get-Health',
       'Get-ServerVersion',
       '/api/health',
@@ -267,7 +267,7 @@ describe('installer-smoke.ps1: этап 10 — удаление данных, ф
       'DCS_TRAY_TEST_HOOK',
       'DCS_TRAY_TEST_UNINSTALL_CHOICES',
       'DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR',
-      `'--uninstall-data --app-dir "' + \$app + '"'`,
+      `'--uninstall-data --app-dir "' + \$app + '" --lang ' + \$Lang`,
       "'cancel'",
       "'keep'",
       "'delete-backups'",
@@ -298,7 +298,7 @@ describe('installer-smoke.ps1: этап 10 — удаление данных, ф
   it('--remove-lan без правила: helper из копии (как $PLUGINSDIR), без UAC; UAC-ветка — вручную', () => {
     for (const token of [
       'Test-LanRulePresent',
-      `'--remove-lan --app-dir "' + \$app + '"'`,
+      `'--remove-lan --app-dir "' + \$app + '" --lang en'`,
       'helper-copy',
       '--remove-lan без правила завершился без UAC',
       "Assert-Equal $p.ExitCode 0 '--remove-lan без правила -> exit 0'",
@@ -323,6 +323,53 @@ describe('installer-smoke.ps1: этап 10 — удаление данных, ф
     // Интерактивный uninstaller в CI не кликается: helper-ветки проверяются
     // напрямую с test-hook env, ручной сценарий — в docs/testing.md.
     expect(script).toContain('Удаление при работающем трее');
+  });
+});
+
+describe('installer-smoke.ps1: язык установщика — seeding desktop.json и --lang', () => {
+  it('L: seeding ru/en/auto/update/без desktop.json, /S сохраняет данные и чистит HKCU', () => {
+    for (const token of [
+      "Section 'L. Язык установщика: seeding desktop.json (ru/en/auto/update) и /S'",
+      'Set-InstallerLanguage',
+      'InstallerLanguage',
+      "'InstallerLanguage'",
+      'Assert-DesktopSeeded',
+      'Assert-DesktopSeededShape',
+      '\'{"version":1,"language":"auto"}\'',
+      'installer-lang-ru.log',
+      'installer-lang-update.log',
+      'installer-lang-existing.log',
+      'installer-lang-en.log',
+      'installer-lang-no-desktop.log',
+      'installer-lang-uninstall.log',
+      "Assert-DesktopSeeded 'ru'",
+      "Assert-DesktopSeeded 'en'",
+      'L2 (обновление с 1033 не меняет seeded ru)',
+      'L3: существующий desktop.json не перезаписан',
+      'L5: /S-обновление без desktop.json не создало его',
+      'L6: нет HKCU Software\\DigitalCharsheets (включая InstallerLanguage)',
+      'L6: desktop.json удалён',
+      'L6: /S-удаление после seeding',
+    ]) {
+      expect(script, token).toContain(token);
+    }
+    // На чистой /S без сохранённого языка seed зависит от языка системы
+    // (ru-RU стенд → ru, EN CI → en), поэтому проверяется форма en|ru.
+    expect(script).toContain(
+      "Assert-DesktopSeededShape 'после /S (чистая установка, язык системы)'",
+    );
+    expect(script).toContain('Set-InstallerLanguage 1049');
+    expect(script).toContain('Set-InstallerLanguage 1033');
+    // --lang передаётся helper'ам: shutdown, uninstall-data, remove-lan.
+    expect(script).toContain(
+      '--shutdown --report-running --app-dir "\' + $app + \'" --lang en',
+    );
+    expect(script).toContain("--lang ' + $Lang");
+    expect(script).toContain(
+      '--remove-lan --app-dir "\' + $app + \'" --lang en',
+    );
+    expect(script).toContain("-What 'keep' -Lang 'ru'");
+    expect(script).toContain("-What 'final-backup' -Lang 'ru'");
   });
 });
 

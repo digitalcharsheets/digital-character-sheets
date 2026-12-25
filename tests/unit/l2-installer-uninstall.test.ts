@@ -26,17 +26,31 @@ const main = installerSection(template, 'Section "$(SecApp)" SecApp');
 
 const laneAt = uninstall.indexOf('--remove-lan');
 const shutdownAt = uninstall.indexOf(
-  `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0`,
+  `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
 );
 const uninstallDataAt = uninstall.indexOf(
-  `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR"' $R0`,
+  `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
 );
 const removeLanAt = uninstall.indexOf(
-  `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR"' $R0`,
+  `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
 );
 
 describe('L2 installer: деинсталлятор останавливает приложение до удаления', () => {
   it('helper из $PLUGINSDIR извлекается заранее; shutdown идёт с --report-running', () => {
+    // Деинсталлятор помнит язык установщика (MUI_UNGETLANGUAGE) и передаёт
+    // --lang en|ru helper'ам; без сохранённого языка — диалог/система.
+    const unInit = between(
+      template,
+      'Function un.onInit',
+      'FunctionEnd',
+      template.indexOf('; ─── Uninstaller'),
+    );
+    expect(unInit).toContain('!insertmacro MUI_UNGETLANGUAGE');
+    expect(unInit).toContain('SetShellVarContext current');
+    expect(template.indexOf('Function un.onInit')).toBeLessThan(
+      template.indexOf('Section "Uninstall"'),
+    );
+    expect(uninstall).toContain('--lang $DCS_LANG');
     const extractAt = uninstall.indexOf(
       'File /oname=$PLUGINSDIR\\${TRAY_EXE} "${TRAY_HELPER}"',
     );

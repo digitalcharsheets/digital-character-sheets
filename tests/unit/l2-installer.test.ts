@@ -163,7 +163,7 @@ describe('L2 installer: LAN через dcs-tray.exe --allow-lan', () => {
   it('секция вызывает helper с UAC; отмена/ошибка показывают сообщение, но не Abort', () => {
     const lan = installerSection(template, 'Section /o "$(SecLan)" SecLan');
     expect(lan).toContain(
-      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR"' $R0`,
+      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
     );
     expect(lan).toContain('${If} $R0 == 0');
     // 2 — UAC отменён, 3 — нет runtime\node.exe: сообщения, установка идёт дальше.
@@ -236,7 +236,7 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
     // Остановка идёт до удаления файлов: --report-running различает 0 (не
     // запущено) и 4 (трей остановлен); 2 — старая консольная версия, 1 — сбой.
     const stopAt = uninstall.indexOf(
-      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR"' $R0`,
+      `ExecWait '"$INSTDIR\\\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
     );
     expect(stopAt).toBeGreaterThan(0);
     expect(stopAt).toBeLessThan(
@@ -301,7 +301,7 @@ describe('L2 installer: деинсталлятор, реестр и тихий �
     expect(uninstall).toContain('StrCmp $0 "0" dcs_un_fw_done');
     expect(uninstall).toContain('IfSilent dcs_un_fw_legacy');
     expect(uninstall).toContain(
-      `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR"' $R0`,
+      `ExecWait '"$PLUGINSDIR\\\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0`,
     );
   });
 
