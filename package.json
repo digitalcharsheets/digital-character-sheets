@@ -1,6 +1,6 @@
 {
   "name": "digital-character-sheets",
-  "version": "0.60.0-rc.2",
+  "version": "0.60.0",
   "description": "Self-hosted campaign hub for tabletop RPGs: character sheets, GM tables, scenes and a shared TV screen; JSON files, no database.",
   "keywords": [
     "ttrpg",

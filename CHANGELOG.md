@@ -28,6 +28,52 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-25
+
+**Stable release.** Consolidates the `0.59.0-rc.1`–`rc.2` and
+`0.60.0-rc.1`–`rc.2` lines since `v0.58.0`; detailed per-change notes are in
+the sections below. Release assets: **8** — the seven base files (node
+`tar.gz`/`zip`, `win-x64` zip, `mac-arm64` zip, `linux-x64` `tar.gz`,
+`SHA256SUMS`, `SHA256SUMS.sig`) plus the Windows per-user
+`dcs-0.60.0-win-x64-setup.exe`.
+
+Game plugin changes from the `0.59.0` line: see the
+[Dark Heresy 1st Edition](src/games/dh1/CHANGELOG.md),
+[Dark Heresy 2nd Edition](src/games/dh2/CHANGELOG.md),
+[Dungeons & Dragons 5th Edition](src/games/dnd5e/CHANGELOG.md) and
+[Sandbox](src/games/sandbox/CHANGELOG.md) changelogs.
+
+### Highlights since 0.58.0
+
+- **Windows: console-free tray product (WINTRAY).** The Windows app now
+  starts `dcs-tray.exe`, a native Win32 tray helper that hides the desktop
+  agent and server, shows the server state, opens the app and the connect page,
+  starts/stops/restarts the server, and handles first-run credentials and
+  autostart. Tray settings manage the port, LAN access (UAC helper), data and
+  backup folders; backup, restore and moving `data/`/`backups/` go through
+  confirmations and a verified transaction (pre-backup, SHA-256 manifest,
+  atomic switch, rollback on failure; a crash never leaves two active data
+  folders). The installer, updater and uninstaller are rebuilt around the tray
+  product: updates over a running tray with rollback, explicit data/backup
+  choices on uninstall, silent `/S` keeps data and shows no UI. The installer
+  and tray also offer English/Русский (Windows default, immediate switch in
+  tray settings, `--lang` for CLI); `desktop.json.language` defaults to
+  `auto`, and updates never overwrite an existing setting.
+- **History-first Back navigation.** The header Back follows the browser
+  history (with cold fallbacks for direct links), table/archive tabs and scene
+  layers stay in the URL, creation wizards edit the current history entry, and
+  error/404/refused-admin screens are not Back targets. Mobile WebKit and a CI
+  engines job cover WebKit and Firefox.
+- **Sheet UI standards and mobile polish.** The phone dashboard is one column
+  with compact tiles; the access panel no longer sticks on `/settings`; shared
+  `Stepper`, `NoteButton` and `AddButton` primitives replace per-edition
+  copies; Rule 10 accent contrast is fixed; the UI board and contract are
+  brought to fact. The four game plugins adopt the shared sheet-action
+  standards.
+
+No app API, storage, schema or export changes; existing data needs no
+conversion.
+
 ## [0.60.0-rc.2] - 2026-12-25
 
 ### Added
