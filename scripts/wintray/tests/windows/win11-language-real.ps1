@@ -41,6 +41,7 @@ if (-not (Test-Path -LiteralPath $commonPath)) { throw 'Нет win11-common.ps1'
 . $commonPath
 
 $script:WindowClass = 'DigitalCharsheets.Tray.Window'
+$script:TestMessageName = 'DigitalCharsheets.Tray.TestCommand'
 $script:MenuSettings = 1009
 $script:IdSetAutostart = 3001
 $script:IdSetLanguageLabel = 3018
@@ -153,9 +154,19 @@ function Wait-Language([IntPtr]$Dialog, [string]$TitlePart, [string]$AutostartPa
     return $false
 }
 
-function Open-Settings([int]$TrayPid) {
-    $null = Post-TrayMenu $script:MenuSettings
-    return (Wait-TopDialog -ProcessId $TrayPid -MustHaveControl $script:IdSetAutostart -TimeoutSec 20)
+function Open-Settings([int]$TrayPid, [int]$TimeoutSec = 25) {
+    # Хук может прийти до того, как трей обработал state=running/ответ start
+    # (health отвечает раньше, чем агент/трей успевают закрыть pending).
+    # Поэтому повторяем Post-TrayMenu, пока окно не появится; пока pending
+    # getSettings висит, повторные хуки игнорируются CanOpenSettings.
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $dialog = Find-TopDialog -ProcessId $TrayPid -MustHaveControl $script:IdSetAutostart
+        if ($dialog -ne [IntPtr]::Zero) { return $dialog }
+        $null = Post-TrayMenu $script:MenuSettings
+        Start-Sleep -Milliseconds 350
+    }
+    return [IntPtr]::Zero
 }
 
 function Get-Health {

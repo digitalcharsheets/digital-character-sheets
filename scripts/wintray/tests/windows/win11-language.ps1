@@ -48,6 +48,7 @@ if (-not (Test-Path -LiteralPath $commonPath)) { throw 'Нет win11-common.ps1:
 . $commonPath
 
 $script:WindowClass = 'DigitalCharsheets.Tray.Window'
+$script:TestMessageName = 'DigitalCharsheets.Tray.TestCommand'
 $script:MenuSettings = 1009
 $script:IdSetAutostart = 3001
 $script:IdSetLanguageLabel = 3018
@@ -168,9 +169,15 @@ function Invoke-Cli([string[]]$Arguments = @(), [int]$TimeoutSec = 30) {
     return [pscustomobject]@{ Code = $code; StdOut = $stdout; StdErr = $stderr }
 }
 
-function Open-Settings([int]$TrayPid) {
-    $null = Post-TrayMenu $script:MenuSettings
-    return (Wait-TopDialog -ProcessId $TrayPid -MustHaveControl $script:IdSetAutostart -TimeoutSec 15)
+function Open-Settings([int]$TrayPid, [int]$TimeoutSec = 20) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $dialog = Find-TopDialog -ProcessId $TrayPid -MustHaveControl $script:IdSetAutostart
+        if ($dialog -ne [IntPtr]::Zero) { return $dialog }
+        $null = Post-TrayMenu $script:MenuSettings
+        Start-Sleep -Milliseconds 350
+    }
+    return [IntPtr]::Zero
 }
 
 function Wait-DialogLanguage([IntPtr]$Dialog, [string]$TitlePart, [string]$AutostartPart, [int]$TimeoutSec = 15) {
