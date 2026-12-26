@@ -26,7 +26,8 @@ import { sceneObjectOrder } from './scene-object-order';
  * Стена — препятствие для токенов и преграда на ТВ при выключенном рентгене.
  * Сцена 16×12: вертикальная стена x=6 (y 0…10), «Scout» справа от неё,
  * «Behind» вплотную слева (0.25-сетка: зазор 0.13 от полосы стены) и
- * legacy-«Squatter» прямо на стене (API его принимает; стена его накрывает).
+ * legacy-«Squatter» у передней грани (API его принимает; центр впереди, поэтому
+ * он остаётся видимым; под стеной — только центр на линии/за ней).
  *
  * GM-RUN: ввод X=6 (на стену) примагничивает к 6.25; drag на полклетки в
  * стену не пускает; drag на 2 клетки влево переносит на свободную 4.25.
@@ -39,7 +40,7 @@ const SCENE_NAME = 'Wall tokens';
 const WALL_ID = 'sp_AAAAAAAAAA';
 const SCOUT_ID = 'tk_AAAAAAAAAA';
 const BEHIND_ID = 'tk_BBBBBBBBBB';
-/** Legacy-токен, стоящий прямо на стене: API его принимает, рендер накрывает. */
+/** Legacy-токен у передней грани: API его принимает, центр впереди. */
 const SQUATTER_ID = 'tk_CCCCCCCCCC';
 const WALL_X = 6;
 
@@ -231,7 +232,7 @@ test.describe('стена и токены: расстановка и перек�
   );
 
   test(
-    'desktop: ТВ — cinematic: диорама и flat перекрывают токен стеной',
+    'desktop: ТВ — cinematic: стена накрывает токен за ней, передние видны',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const { partyId } = await seedWallTokens(page, context);
@@ -273,8 +274,8 @@ test.describe('стена и токены: расстановка и перек�
       expect(behindIndex, 'Behind рисуется до стены').toBeLessThan(wallIndex);
       expect(
         squatterIndex,
-        'legacy-токен на стене рисуется до неё и накрывается',
-      ).toBeLessThan(wallIndex);
+        'legacy-токен у передней грани рисуется после стены',
+      ).toBeGreaterThan(wallIndex);
       expect(scoutIndex, 'Scout рисуется после стены').toBeGreaterThan(
         wallIndex,
       );

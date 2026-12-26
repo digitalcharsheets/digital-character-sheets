@@ -61,9 +61,11 @@ function wallVisualBounds(wall: DioramaOcclusionWall): OcclusionBounds {
 /**
  * Стена нарисована «перед» токеном? В мире камера смотрит на +x/+y: если
  * токен лежит по ту сторону оси стены от камеры, стена ближе к зрителю.
- * Токен на полосе стены (в пределах полуширины + габарита токена) тоже
- * считается за стеной — стена перекрывает его основание/карточку.
- * Для кубов/стыков и синтетических объектов без мировых координат — по depth.
+ * Токен перед стеной (центр с положительной стороны нормали) остаётся перед
+ * ней; за стеной и на её линии — под стеной. На стенах стоять нельзя, поэтому
+ * положительное смещение — всегда перед, а габарит клетки не должен затягивать
+ * в стену соседний токен. Для кубов/стыков и синтетических объектов без мировых
+ * координат — по depth.
  */
 function wallCoversToken(
   wall: DioramaOcclusionWall,
@@ -84,11 +86,7 @@ function wallCoversToken(
     const dx = tx - occluder.x;
     const dy = ty - occluder.y;
     const dot = dx * occluder.nx + dy * occluder.ny;
-    if (dot < -1e-6) return true;
-    const support =
-      (size / 2) * (Math.abs(occluder.nx) + Math.abs(occluder.ny));
-    const halfWidth = occluder.halfWidth ?? 0.12;
-    return Math.abs(dot) < support + halfWidth - 1e-6;
+    return dot <= 1e-6;
   }
   return token.depth <= wall.depth + 1e-6;
 }

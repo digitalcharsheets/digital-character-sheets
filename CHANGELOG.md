@@ -28,6 +28,10 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Fixed
+
+- **A token in front of a wall stays in front in the cinematic TV diorama.** The wall-token order treated any token whose cell reached the wall strip as "on the wall", so a 3×3 token in front of a curved wall could be painted under it. A token is now covered only when its centre is on or behind the wall line; a token whose centre is in front stays visible even when its cell touches the wall. The `wall-occlusion` tests now cover a 3×3 token adjacent to a wall.
+
 ## [0.62.0-rc.1] - 2026-12-26
 
 ### Added

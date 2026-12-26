@@ -66,13 +66,20 @@ function renderFlat(
 }
 
 const BEHIND = token({ id: 'tk_behind', x: 3.75, y: 8.5, label: 'За стеной' });
-const ON_WALL = token({ id: 'tk_on', x: 5, y: 5, label: 'На стене' });
+const ON_WALL = token({ id: 'tk_on', x: 4.5, y: 5, label: 'На стене' });
 const FRONT = token({
   id: 'tk_front',
   x: 5.25,
   y: 0,
   size: 2,
   label: 'Перед стеной',
+});
+const FRONT_NEAR = token({
+  id: 'tk_front_near',
+  x: 5,
+  y: 4,
+  size: 3,
+  label: 'Перед стеной, клетка заходит на стену',
 });
 
 function dioramaScene(tokens: SceneToken[]): SceneRecord {
@@ -174,13 +181,20 @@ describe('диорама: порядок «перед/за стеной» в cin
     expect(info.indexOf(info.wallId)).toBeLessThan(info.indexOf('tk_front'));
   });
 
-  it('legacy-токен на стене: стена перекрывает его в cinematic', () => {
+  it('legacy-токен центром на стене: стена перекрывает его в cinematic', () => {
     const info = orderOf([ON_WALL], 'cinematic');
     expect(info.indexOf('tk_on')).toBeLessThan(info.indexOf(info.wallId));
     // В tactical порядок прежний.
     const tactical = orderOf([ON_WALL], 'tactical');
     expect(tactical.indexOf('tk_on')).toBeGreaterThan(
       tactical.indexOf(tactical.wallId),
+    );
+  });
+
+  it('токен 3×3 перед стеной, клетка заходит на стену: остаётся поверх', () => {
+    const info = orderOf([FRONT_NEAR], 'cinematic');
+    expect(info.indexOf(info.wallId)).toBeLessThan(
+      info.indexOf('tk_front_near'),
     );
   });
 
