@@ -149,20 +149,28 @@ function elementByToken(
   return element;
 }
 
+function renderFlatScene(): {
+  store: ReturnType<typeof createTokenMotionStore>;
+  container: HTMLElement;
+} {
+  const store = createTokenMotionStore();
+  const model = sceneModel([
+    tokenAt(MOVER_ID, 5, 2, 'Long mover label'),
+    tokenAt(NEIGHBOUR_ID, 4.5, 2, 'Long neighbour label'),
+  ]);
+  const { container } = render(
+    createElement(SceneSvg, {
+      scene: model,
+      tokenMotion: store,
+      view: 'flat',
+    }),
+  );
+  return { store, container };
+}
+
 describe('движение токенов в рендерере SceneSvg', () => {
   it('подаёт WAAPI старт старой позиции на токен и подпись', () => {
-    const store = createTokenMotionStore();
-    const model = sceneModel([
-      tokenAt(MOVER_ID, 5, 2, 'Long mover label'),
-      tokenAt(NEIGHBOUR_ID, 4.5, 2, 'Long neighbour label'),
-    ]);
-    const { container } = render(
-      createElement(SceneSvg, {
-        scene: model,
-        tokenMotion: store,
-        view: 'flat',
-      }),
-    );
+    const { store, container } = renderFlatScene();
     expect(records).toHaveLength(0);
 
     act(() => {
@@ -194,6 +202,36 @@ describe('движение токенов в рендерере SceneSvg', () =>
         transform: 'translate(-120px, 0px)',
       });
     }
+  });
+
+  it('ghost-копия движущегося токена получает тот же старт', () => {
+    const { store, container } = renderFlatScene();
+    act(() => {
+      store.publish({
+        tokens: [
+          {
+            tokenId: NEIGHBOUR_ID,
+            fromX: 2,
+            fromY: 2,
+            fromSize: 1,
+            durationMs: 285,
+          },
+        ],
+      });
+    });
+    const ghost = container.querySelector(
+      `[data-ghost-token-id="${NEIGHBOUR_ID}"]`,
+    );
+    expect(ghost, 'задний токен получил ghost-копию').not.toBeNull();
+    const regular = elementByToken(container, 'data-token-id', NEIGHBOUR_ID);
+    expect(recordsOn(regular)).toHaveLength(1);
+    expect(recordsOn(ghost!)).toHaveLength(1);
+    expect(recordsOn(ghost!)[0].keyframes[0]).toEqual(
+      recordsOn(regular)[0].keyframes[0],
+    );
+    expect(recordsOn(regular)[0].keyframes[0]).toEqual({
+      transform: 'translate(-100px, 0px)',
+    });
   });
 
   it('при новом payload продолжает путь от текущей видимой точки', () => {
@@ -314,6 +352,8 @@ describe('движение токенов в рендерере DioramaSvg', () 
       createElement(DioramaSvg, {
         scene: model,
         tokenMotion: store,
+        // Mover в focused-слое: движение обязано работать и для него.
+        turnTokenId: MOVER_ID,
       }),
     );
     const offset = dioramaTokenMotionOffset(
