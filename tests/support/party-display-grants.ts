@@ -224,12 +224,17 @@ export async function requestDisplay(
   );
 }
 
-/** Выпустить ссылку экрана мастером; возвращает токен. */
+/**
+ * Выпустить ссылку экрана мастером; возвращает токен. `days` не передан —
+ * поведение прежнее (до отзыва); число задаёт срок для сценариев истечения.
+ */
 export async function issueDisplayToken(
   partyId: string,
   gmCookie: string,
+  days?: number | null,
 ): Promise<string> {
-  const response = await displayPost(json({}, { cookie: gmCookie }), {
+  const body = days === undefined ? {} : { days };
+  const response = await displayPost(json(body, { cookie: gmCookie }), {
     params: Promise.resolve({ id: partyId }),
   });
   if (response.status !== 200) {

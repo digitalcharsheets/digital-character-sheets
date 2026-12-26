@@ -1,10 +1,12 @@
 import fs from 'fs/promises';
 
 import { deleteCharacterHistory } from '@/lib/character-history';
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
+  afterDataLock,
   getArchiveFile,
   getCharactersDir,
   getTrashDir,
@@ -122,6 +124,9 @@ async function trashFromSource(
     }
 
     invalidateCharacterList(userId);
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
     resetWriteSeqGuard(userId, characterId);
     try {
       await revokeShareForCharacter(userId, characterId, { locked: true });
@@ -240,6 +245,9 @@ export async function restoreCharacterFromTrash(
     await movePath(source, destination);
     await fs.unlink(metaFile).catch(() => undefined);
     invalidateCharacterList(userId);
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
     resetWriteSeqGuard(userId, characterId);
     return readFileSummary(destination, characterId);
   });
@@ -263,6 +271,11 @@ async function purgeTrashEntryLocked(
     // Файла уже нет — не ошибка очистки.
   }
   await fs.unlink(metaFile).catch(() => undefined);
+  if (removed) {
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
+  }
   await deleteCharacterHistory(userId, characterId);
   await revokeShareForCharacter(userId, characterId, { locked: true }).catch(
     () => undefined,

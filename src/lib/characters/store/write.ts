@@ -15,12 +15,14 @@ import {
   stampCharacterRevision,
 } from '@/lib/character-revision';
 import { normalizeCharacterRecord } from '@/lib/character-version';
+import { publishChange } from '@/lib/events';
 import { diffCharacterRecords } from '@/lib/history-diff';
 import { isUid } from '@/lib/ids';
 import { logFailure, logWarn } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
+  afterDataLock,
   getCharactersDir,
   resolveCharacterFile,
   withDataLock,
@@ -164,6 +166,13 @@ export async function saveCharacterToServer(
     }),
   );
   invalidateCharacterList(userId);
+  afterDataLock(() =>
+    publishChange({
+      type: 'character',
+      uid: userId,
+      characterId: character.id,
+    }),
+  );
   if (!existed) {
     // Маркер «лист создан» — без полного diff. История best-effort: её сбой
     // не должен отменять создание листа. Не-UUID (старые тесты/fixtures)
@@ -313,6 +322,9 @@ export async function updateCharacterOnServer(
 
       await writeJsonAtomic(filePath, stamped, { backup: true });
       invalidateCharacterList(userId);
+      afterDataLock(() =>
+        publishChange({ type: 'character', uid: userId, characterId }),
+      );
       return { character: stamped, diff };
     },
   );
@@ -352,6 +364,9 @@ export async function deleteCharacterFromServer(
     }
     await removeSheetBackup(filePath);
     invalidateCharacterList(userId);
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
 
     resetWriteSeqGuard(userId, characterId);
     // Ссылка и журнал относятся к удалённому листу: убираем их best-effort,

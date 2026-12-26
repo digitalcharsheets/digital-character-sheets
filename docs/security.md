@@ -619,11 +619,13 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
 - the invalidation stream `GET /api/display/<token>/events` uses the same
   bearer token and the same `404` for every refusal. Its events carry only
   `{}` — no payload, names, vitals or token — and the token is rechecked on
-  heartbeat and on `party` changes, so revoke, expiry, archive, deletion or a
-  blocked owner close it with `gone`. Opening is limited to 30 streams/minute
-  per IP, and concurrent streams are capped at 4 per token, 16 per IP and 200
-  per process;
-  over-limit opens answer `429` and the screen keeps its GET polling fallback;
+  heartbeat, on `party` changes and on the owner's profile, so revoke, expiry,
+  archive, deletion or a blocked owner close it with `gone`. `character` and
+  member `profile` events are matched server-side against the table's members
+  and grants; unrelated streams receive nothing. Opening is limited to 30
+  streams/minute per IP, and concurrent streams are capped at 4 per token, 16
+  per IP and 200 per process; over-limit opens answer `429` and the screen
+  keeps its GET polling fallback;
 - the page `/display/<token>` is rate limited per IP as well (30 loads/minute):
   resolving a token walks the table directory, and an anonymous flood of junk
   links would be disk work on every request. The proxy answers `429` with

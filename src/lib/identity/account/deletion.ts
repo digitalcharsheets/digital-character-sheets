@@ -1,6 +1,7 @@
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import { cascadeDeletedAccountParties } from '@/lib/parties';
-import { withDataLock } from '@/lib/storage';
+import { afterDataLock, withDataLock } from '@/lib/storage';
 
 import { resetWriteSeqGuard, revokeSharesForUser } from '../../characters';
 import { isUid } from '../../ids';
@@ -110,6 +111,7 @@ export async function deleteUserAccount(
             reason: 'failed',
           };
         }
+        afterDataLock(() => publishChange({ type: 'profile', uid }));
 
         // Столы лежат вне каталога аккаунта и пережили бы его удаление:
         // свои — в корзину, членства в чужих — убрать. Ошибки каскада уже

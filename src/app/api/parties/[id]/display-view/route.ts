@@ -6,6 +6,7 @@ import {
   isDisplayViewMode,
   setDisplayViewOverride,
 } from '@/lib/display';
+import { publishChange } from '@/lib/events';
 import {
   MAX_PARTY_BODY_BYTES,
   withPartyContext,
@@ -69,10 +70,14 @@ export async function PUT(
         'invalid_payload',
       );
     }
+    const before = getDisplayViewOverride(context.party.id);
     const view = setDisplayViewOverride(
       context.party.id,
       raw === null ? null : raw,
     );
+    if (view !== before) {
+      publishChange({ type: 'party', partyId: context.party.id });
+    }
     return NextResponse.json({ success: true, view }, { headers: NO_STORE });
   });
 }

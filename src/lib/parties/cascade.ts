@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import {
+  afterDataLock,
   getPartyDir,
   getPartyFile,
   getPartyTrashDir,
@@ -65,6 +67,7 @@ async function movePartyDirToTrash(
     await movePath(source, target);
   }
   invalidateCachedFile(file);
+  afterDataLock(() => publishChange({ type: 'party', partyId: party.id }));
 
   const meta = createPartyTrashMeta(party.id, {
     name: party.name,

@@ -5,11 +5,18 @@
  * и лимиты), поэтому живут в support, а не копируются.
  */
 
+import { expect } from 'vitest';
+
 import { GET as displayEventsGet } from '@/app/api/display/[token]/events/route';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
+import { cookieFor } from './character-flows';
 import { removeDir } from './data-dir';
-import { issueDisplayToken } from './party-display-grants';
+import {
+  createPartyWithDisplayGrants,
+  issueDisplayToken,
+  type PartyWithGrants,
+} from './party-display-grants';
 import { setupParty } from './party-http';
 
 export interface SseFrame {
@@ -165,29 +172,59 @@ export function busListenerCount(): number {
 
 export type DisplaySseOpened = Awaited<ReturnType<typeof openDisplaySse>>;
 
-export interface DisplaySseFixture {
+export interface DisplaySseFixture<
+  TSetup = Awaited<ReturnType<typeof setupParty>>,
+> {
   dataDir: string;
-  setup: Awaited<ReturnType<typeof setupParty>>;
+  setup: TSetup;
   token: string;
   opened: DisplaySseOpened[];
   open: (ip?: string) => Promise<DisplaySseOpened>;
   cleanup: () => Promise<void>;
 }
 
-/**
- * Общий сценарий двух SSE-файлов: переданный временный data-dir, стол мастера с
- * выпущенной ссылкой, сброс rate-limit и учёт открытых потоков для cleanup.
- * Разный только prefix логинов; иначе setup/afterEach пришлось бы копировать.
- */
-export async function setupDisplaySse(
-  prefix: string,
-  dataDir: string,
-): Promise<DisplaySseFixture> {
-  const setup = await setupParty(prefix);
-  const token = await issueDisplayToken(setup.party.id, setup.gmCookie);
-  resetAuthRateLimits();
-  const opened: DisplaySseOpened[] = [];
+/** Дождаться `retry`/`ready`; общий для всех SSE-сценариев. */
+export async function expectDisplayReady(
+  probe: SseProbe | null,
+): Promise<void> {
+  expect(probe).not.toBeNull();
+  expect(await probe!.nextFrame()).toEqual({
+    retry: '3000',
+    event: null,
+    data: null,
+  });
+  expect(await probe!.nextEvent()).toEqual({ event: 'ready', data: '{}' });
+}
 
+/** Дождаться инвалидации: событие несёт только `{}`, без payload. */
+export async function expectSseChanged(probe: SseProbe | null): Promise<void> {
+  expect(probe).not.toBeNull();
+  expect(await probe!.nextEvent()).toEqual({
+    event: 'changed',
+    data: '{}',
+  });
+}
+
+/** Поток получил `gone`, закрылся и снял подписчика с реестра. */
+export async function expectDisplayGoneAndClosed(
+  probe: SseProbe | null,
+): Promise<void> {
+  expect(probe).not.toBeNull();
+  expect(await probe!.nextEvent()).toEqual({
+    event: 'gone',
+    data: '{}',
+  });
+  expect(await probe!.nextEvent()).toBeNull();
+  expect(activeSseConnections()).toBe(0);
+  expect(busListenerCount()).toBe(0);
+}
+
+function makeFixture<TSetup>(
+  dataDir: string,
+  setup: TSetup,
+  token: string,
+): DisplaySseFixture<TSetup> {
+  const opened: DisplaySseOpened[] = [];
   return {
     dataDir,
     setup,
@@ -204,4 +241,34 @@ export async function setupDisplaySse(
       removeDir(dataDir);
     },
   };
+}
+
+/**
+ * Общий сценарий SSE-файлов: переданный временный data-dir, стол мастера с
+ * выпущенной ссылкой, сброс rate-limit и учёт открытых потоков для cleanup.
+ * Разный только prefix логинов и состав стола; иначе setup/afterEach пришлось
+ * бы копировать.
+ */
+export async function setupDisplaySse(
+  prefix: string,
+  dataDir: string,
+): Promise<DisplaySseFixture> {
+  const setup = await setupParty(prefix);
+  const token = await issueDisplayToken(setup.party.id, setup.gmCookie);
+  resetAuthRateLimits();
+  return makeFixture(dataDir, setup, token);
+}
+
+/** Стол с листами и грантами — для character/profile-сценариев. */
+export async function setupDisplaySseWithGrants(
+  prefix: string,
+  dataDir: string,
+): Promise<DisplaySseFixture<PartyWithGrants>> {
+  const setup = await createPartyWithDisplayGrants(prefix);
+  const token = await issueDisplayToken(
+    setup.party.id,
+    cookieFor(setup.gm.uid).cookie,
+  );
+  resetAuthRateLimits();
+  return makeFixture(dataDir, setup, token);
 }

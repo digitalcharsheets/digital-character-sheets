@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import {
   applyLoginChangeToContact,
@@ -7,7 +8,7 @@ import {
   readEmailIndexForUpdate,
   writeEmailIndex,
 } from '@/lib/mail';
-import { getUserFile, withDataLock } from '@/lib/storage';
+import { afterDataLock, getUserFile, withDataLock } from '@/lib/storage';
 
 import { normalizeLogin } from '../../ids';
 import type { LocalUser } from '../../local-storage';
@@ -225,7 +226,15 @@ export async function updateUserProfile(
 
       // user.json первым: он источник истины. Если запись индекса не удастся,
       // resolveLogin при промaхе пересоберёт индекс из этого файла.
+      const profileChanged =
+        updated.username !== current.username ||
+        updated.displayName !== current.displayName;
       await writeStoredUser(currentUserId, updated);
+      if (profileChanged) {
+        afterDataLock(() =>
+          publishChange({ type: 'profile', uid: currentUserId }),
+        );
+      }
 
       if (newLogin !== oldLogin) {
         delete index.logins[oldLogin];

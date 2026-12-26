@@ -1,10 +1,12 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import { enforceCharacterQuota } from '@/lib/quotas';
 import { revokeShareForCharacter } from '@/lib/shares';
 import {
+  afterDataLock,
   getArchiveDir,
   getArchiveFile,
   getCharactersDir,
@@ -65,6 +67,9 @@ export async function archiveCharacterFromServer(
     const archivedAt = new Date().toISOString();
     const summary = await readFileSummary(destination, characterId);
     invalidateCharacterList(userId);
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
     resetWriteSeqGuard(userId, characterId);
     try {
       await revokeShareForCharacter(userId, characterId, { locked: true });
@@ -102,6 +107,9 @@ export async function unarchiveCharacterFromServer(
     await fs.mkdir(getCharactersDir(userId), { recursive: true });
     await movePath(source, destination);
     invalidateCharacterList(userId);
+    afterDataLock(() =>
+      publishChange({ type: 'character', uid: userId, characterId }),
+    );
     resetWriteSeqGuard(userId, characterId);
     return readFileSummary(destination, characterId);
   });

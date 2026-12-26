@@ -1,5 +1,6 @@
 import { rateLimited } from '@/lib/api/respond';
 import { subscribeToChanges, type ChangeEvent } from '@/lib/events';
+import type { PartyRecordV1 } from '@/lib/parties';
 import {
   clientIpFromRequest,
   DISPLAY_SSE_OPEN_RATE_LIMIT,
@@ -28,6 +29,28 @@ const MAX_CONNECTIONS_PER_IP = 16;
 const MAX_CONNECTIONS_TOTAL = 200;
 
 type DisplayEventName = 'ready' | 'changed' | 'ping' | 'gone';
+
+interface ConnectionRelevance {
+  ownerUid: string;
+  memberUids: Set<string>;
+  characterIds: Set<string>;
+}
+
+/**
+ * Кого касается событие листа/профиля: владельца и участников стола по uid,
+ * а также привязанные листы по characterId. Сопоставление идёт на сервере,
+ * поэтому чужой стол не получает даже инвалидацию.
+ */
+function relevanceOf(party: PartyRecordV1): ConnectionRelevance {
+  return {
+    ownerUid: party.ownerUid,
+    memberUids: new Set([
+      party.ownerUid,
+      ...party.members.map((member) => member.uid),
+    ]),
+    characterIds: new Set(party.grants.map((grant) => grant.characterId)),
+  };
+}
 
 interface DisplaySseConnection {
   id: number;
@@ -71,7 +94,7 @@ function limitReached(token: string, ip: string): boolean {
 
 interface StartConnectionOptions {
   token: string;
-  partyId: string;
+  party: PartyRecordV1;
   ip: string;
   requestSignal: AbortSignal;
   controller: ReadableStreamDefaultController<Uint8Array>;
@@ -86,6 +109,8 @@ function startConnection(options: StartConnectionOptions): () => void {
   const current = state();
   const id = current.nextId;
   current.nextId += 1;
+  const partyId = options.party.id;
+  let relevance = relevanceOf(options.party);
 
   let closed = false;
   let closing = false;
@@ -113,6 +138,7 @@ function startConnection(options: StartConnectionOptions): () => void {
         close(true);
         return;
       }
+      relevance = relevanceOf(resolved.party);
       send(mode);
     } catch {
       // Чтение могло не удаться по внешней причине; поток не рвём, следующий
@@ -143,7 +169,7 @@ function startConnection(options: StartConnectionOptions): () => void {
   const connection: DisplaySseConnection = {
     id,
     token: options.token,
-    partyId: options.partyId,
+    partyId,
     ip: options.ip,
     close,
   };
@@ -156,8 +182,26 @@ function startConnection(options: StartConnectionOptions): () => void {
   options.requestSignal.addEventListener('abort', onAbort, { once: true });
   unsubscribe = subscribeToChanges((event: ChangeEvent) => {
     if (closed) return;
-    if (event.type !== 'party' || event.partyId !== options.partyId) return;
-    void refresh('changed');
+    if (event.type === 'party') {
+      if (event.partyId === partyId) void refresh('changed');
+      return;
+    }
+    if (event.type === 'profile') {
+      // Блокировка/удаление владельца должны закрыть поток, поэтому его
+      // профиль перепроверяет токен; имя участника — только инвалидация.
+      if (event.uid === relevance.ownerUid) {
+        void refresh('changed');
+      } else if (relevance.memberUids.has(event.uid)) {
+        send('changed');
+      }
+      return;
+    }
+    if (
+      relevance.characterIds.has(event.characterId) ||
+      relevance.memberUids.has(event.uid)
+    ) {
+      send('changed');
+    }
   });
 
   try {
@@ -209,7 +253,7 @@ export async function handleDisplayEventStream(
     start(controller) {
       closeConnection = startConnection({
         token: access.token,
-        partyId: access.resolved.party.id,
+        party: access.resolved.party,
         ip,
         requestSignal: request.signal,
         controller,

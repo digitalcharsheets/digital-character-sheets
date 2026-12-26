@@ -85,7 +85,7 @@ export {
 
 export { copyPath, movePath, type CopyPathOptions } from './path-ops';
 
-export { withDataLock, withSheetLock } from './data-lock';
+export { afterDataLock, withDataLock, withSheetLock } from './data-lock';
 
 export {
   clearReadCache,

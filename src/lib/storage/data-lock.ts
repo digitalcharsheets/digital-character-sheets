@@ -54,6 +54,7 @@ let globalWaiters = 0;
 let activeKeys = 0;
 const keyChains = new Map<string, Promise<void>>();
 const lockWaiters = new Set<() => void>();
+let afterRelease: Array<() => void> = [];
 
 function notifyLockWaiters(): void {
   for (const wake of lockWaiters) wake();
@@ -144,6 +145,33 @@ export async function withSheetLock<T>(
 }
 
 /**
+ * Выполнить callback после освобождения глобального лока. Если лок сейчас
+ * не удерживается — сразу. Доменные записи используют это для публикации
+ * события изменения: подписчик не должен читать данные под `withDataLock`.
+ * Ошибка отложенного callback не ломает уже успешную операцию.
+ */
+export function afterDataLock(callback: () => void): void {
+  if (globalHeld) {
+    afterRelease.push(callback);
+    return;
+  }
+  callback();
+}
+
+function flushAfterDataLock(): void {
+  if (afterRelease.length === 0) return;
+  const pending = afterRelease;
+  afterRelease = [];
+  for (const callback of pending) {
+    try {
+      callback();
+    } catch {
+      // Публикация события не должна отменять уже состоявшуюся запись.
+    }
+  }
+}
+
+/**
  * Выполнить `fn` под эксклюзивным локом каталога данных.
  * `fn` может быть асинхронным; лок держится до завершения его промиса.
  */
@@ -213,5 +241,6 @@ export async function withDataLock<T>(fn: () => Promise<T> | T): Promise<T> {
     globalWaiters -= 1;
     notifyLockWaiters();
     releaseLocal();
+    flushAfterDataLock();
   }
 }

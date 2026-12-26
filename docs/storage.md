@@ -221,6 +221,10 @@ quarantine copy uses `copyPath`.
 - `withSheetLock(key, fn)` — per-key serialization inside the process. Keys
   are namespaced (`sheet:<uid>/<id>`, `party:<id>`, `party-docs:<id>:<kind>`,
   and so on); the same key runs strictly in order, different keys in parallel.
+- `afterDataLock(fn)` — run a callback after the global mutex is released.
+  Inside the lock it queues, outside it runs immediately; domain writes publish
+  change events through it, so subscribers never read while the data lock is
+  held.
 
 Functions called while the global lock is already held take `{ locked: true }`
 where the domain passes that flag, so they do not deadlock.

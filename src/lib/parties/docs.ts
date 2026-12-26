@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
+import { publishChange } from '@/lib/events';
 import {
+  afterDataLock,
   getPartyJournalFile,
   getPartyNotesFile,
   getPartySharedFile,
@@ -468,6 +470,9 @@ async function mutateDocFile<T>(
       docs: next.docs,
     };
     await writeDocFile(partyId, kind, config, saved);
+    if (kind === 'journal') {
+      afterDataLock(() => publishChange({ type: 'party', partyId }));
+    }
     return saved;
   });
 }

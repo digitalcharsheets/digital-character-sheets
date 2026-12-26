@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { withDataLock, withSheetLock } from '@/lib/storage';
+import { afterDataLock, withDataLock, withSheetLock } from '@/lib/storage';
 
 import { removeDir, useTempDataDir } from '@tests/support';
 
@@ -140,5 +140,30 @@ describe('per-key локи', () => {
     await globalDone;
     await keyDone;
     expect(keyEntered).toBe(true);
+  });
+});
+
+describe('afterDataLock', () => {
+  it('вне глобального лока выполняет callback сразу', () => {
+    const order: string[] = [];
+    afterDataLock(() => order.push('callback'));
+    order.push('sync');
+    expect(order).toEqual(['callback', 'sync']);
+  });
+
+  it('внутри withDataLock откладывает callback до освобождения лока', async () => {
+    const order: string[] = [];
+    let insideFinished = false;
+
+    await withDataLock(() => {
+      afterDataLock(() => {
+        expect(insideFinished).toBe(true);
+        order.push('after');
+      });
+      order.push('inside');
+      insideFinished = true;
+    });
+
+    expect(order).toEqual(['inside', 'after']);
   });
 });

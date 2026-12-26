@@ -428,10 +428,15 @@ Domain writes publish neutral in-process facts through
 [`src/lib/events.ts`](../src/lib/events.ts) (kernel): a table, a character sheet
 or a profile changed. An event carries identifiers only — no payload, no names,
 no HP and no token — and the listener set lives on `globalThis` so route and
-page chunks share it. The bus is not a durable queue: a missed event is covered
-by the display client's safety GET. The display SSE transport subscribes to the
-bus and re-reads the allowlist payload through the existing `GET`; it never
-streams sheet data itself.
+page chunks share it. A write inside `withDataLock` queues its publication with
+`afterDataLock` and the callback runs after the global mutex is released, so a
+subscriber never reads under the lock. The bus is not a durable queue: a missed
+event is covered by the display client's safety GET. The display SSE transport
+subscribes to the bus and re-reads the allowlist payload through the existing
+`GET`; it never streams sheet data itself. It matches `party` events by table
+id, `character` events by member uid or grant character id, and `profile` events
+by member uid; the owner's profile revalidates the link. Unrelated tables
+receive nothing.
 
 ## Process-local read cache
 

@@ -1,7 +1,8 @@
 import { countCharacterFiles } from '@/lib/characters';
+import { publishChange } from '@/lib/events';
 import { findReservedLogin, isEmailReserved } from '@/lib/identity';
 import { logFailure } from '@/lib/log';
-import { getCharactersDir, withDataLock } from '@/lib/storage';
+import { afterDataLock, getCharactersDir, withDataLock } from '@/lib/storage';
 
 import type {
   AdminActionResponse,
@@ -243,7 +244,16 @@ export async function updateUserByAdmin(
         }
 
         // user.json — источник истины; индекс правим после него.
+        const profileChanged =
+          updated.displayName !== stored.displayName ||
+          updated.username !== stored.username ||
+          Boolean(updated.isBlocked) !== Boolean(stored.isBlocked);
         await writeStoredUser(targetUid, updated);
+        if (profileChanged) {
+          afterDataLock(() =>
+            publishChange({ type: 'profile', uid: targetUid }),
+          );
+        }
 
         if (renamedFrom !== null) {
           const index = await readLoginIndexForUpdate();

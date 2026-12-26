@@ -2,8 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { quarantineFile } from '@/lib/characters';
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import {
+  afterDataLock,
   getPartiesDir,
   getPartyDir,
   getPartyFile,
@@ -315,6 +317,8 @@ export async function updateParty(
       throw new PartyStoreError('invalid_record', 'Party id is not path-safe.');
     }
     await writeJsonAtomic(filePath, checked, { backup: true });
+    // Если вызывающий держит глобальный лок, публикация уйдёт после его снятия.
+    afterDataLock(() => publishChange({ type: 'party', partyId: checked.id }));
     return checked;
   };
 
