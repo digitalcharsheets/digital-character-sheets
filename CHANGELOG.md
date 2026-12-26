@@ -28,6 +28,10 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Changed
+
+- **TV tokens glide to saved positions.** A moved token on `/display` now travels from its old point to the new one with a 180–320 ms ease-out animation instead of jumping; its label, leader and ghost/focused copy follow the same offset. The first frame, a scene or view change, a return from a hidden tab, `online`/`pageshow`, a reconnect or a rate-limit pause are snapshots and do not animate; `prefers-reduced-motion` disables the motion; hidden tokens disappear immediately. The final position is the server coordinate, motion is presentation-only and the API, payload, schema and other screens are unchanged.
+
 ## [0.60.1-rc.1] - 2026-12-25
 
 ### Changed
