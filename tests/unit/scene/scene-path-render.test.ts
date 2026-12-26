@@ -37,6 +37,7 @@ const WALL_CLOSED = {
     role: 'wall',
     closed: true,
   }),
+  wallMode: 'line' as const,
   dash: true,
   dashSpacing: 3,
 };

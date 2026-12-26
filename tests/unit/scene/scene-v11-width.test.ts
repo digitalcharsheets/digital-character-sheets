@@ -144,7 +144,10 @@ describe('рендер: толщина flat и диорамы по width все�
   });
 
   it('flat: стена/дверь/пунктир новых форм получают strokeWidth = width × 40', () => {
-    const wallRect = parsePrimitive(rect({ width: 0.5 }));
+    const wallRect = {
+      ...parsePrimitive(rect({ width: 0.5 })),
+      wallMode: 'line' as const,
+    };
     expect(surfaceStyle(wallRect)).toMatchObject({
       fill: 'none',
       strokeWidth: 20,
@@ -175,7 +178,10 @@ describe('рендер: толщина flat и диорамы по width все�
     );
     expect(surfaceStyle(closedArcFloor)).toEqual({ fill: expect.any(String) });
     expect(
-      surfaceStyle(parsePrimitive(closedArc({ width: 1.5 }))),
+      surfaceStyle({
+        ...parsePrimitive(closedArc({ width: 1.5 })),
+        wallMode: 'line' as const,
+      }),
     ).toMatchObject({ strokeWidth: 60 });
   });
 
@@ -185,7 +191,12 @@ describe('рендер: толщина flat и диорамы по width все�
       wallMode: 'line',
     };
     expect(strokeContentPad(wide)).toBeGreaterThan(0);
-    expect(strokeContentPad(parsePrimitive(rect()))).toBe(0);
+    expect(
+      strokeContentPad({
+        ...parsePrimitive(rect()),
+        wallMode: 'line' as const,
+      }),
+    ).toBe(0);
     // Диорама: куб вершины (4;4) шириной 1.5 имеет угол на половине 0.75.
     const model = {
       id: 'sc_AAAAAAAAAA',

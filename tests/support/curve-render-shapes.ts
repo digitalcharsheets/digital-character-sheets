@@ -179,6 +179,11 @@ export const ARC_CLOSED_WALL = arcPrimitive('sp_0000000008', ARC_GEOMETRY, {
   closed: true,
   wallMode: 'line',
 });
+export const TEX_WALL_ARC = {
+  ...ARC_CLOSED_WALL,
+  id: 'sp_wall_arc',
+  wallMode: 'area' as const,
+};
 export const ARC_CLOSED_FLOOR = arcPrimitive('sp_0000000009', ARC_GEOMETRY, {
   closed: true,
   role: 'floor',
@@ -418,7 +423,7 @@ export const TEX_FLOOR_RECT = affineRectPrimitive({
 export const TEX_WALL_RECT = affineRectPrimitive({
   id: 'sp_wall_closed',
   role: 'wall',
-  wallMode: 'line',
+  wallMode: 'area',
   x: 5,
   y: 5,
   w: 4,
@@ -439,12 +444,12 @@ export const TEX_DECOR_DASHED = affineRectPrimitive({
 export const TEX_WALL_ELLIPSE = affineEllipsePrimitive({
   id: 'sp_wall_ellipse',
   role: 'wall',
-  wallMode: 'line',
+  wallMode: 'area',
 });
 export const TEX_WALL_POLYGON = affinePolygonPrimitive({
   id: 'sp_wall_polygon',
   role: 'wall',
-  wallMode: 'line',
+  wallMode: 'area',
 });
 export const TEX_WALL_OPEN = affinePolylinePrimitive({
   id: 'sp_wall_open',
@@ -503,7 +508,7 @@ export const TEX_TOKENS: SceneToken[] = [
 export const TEX_WALL_PATH = pathPrimitive(
   'sp_wall_path',
   [polygonContour([point(2, 2), point(6, 2), point(6, 6), point(2, 6)])],
-  { role: 'wall', wallMode: 'line' },
+  { role: 'wall', wallMode: 'area' },
 );
 export const TEX_WALL_OPEN_PATH = pathPrimitive(
   'sp_wall_open_path',
@@ -514,6 +519,7 @@ export const TEX_WALL_OPEN_PATH = pathPrimitive(
 export const TEX_WALL_MIXED = {
   ...MULTI_WALL,
   id: 'sp_wall_mixed',
+  wallMode: 'area' as const,
   dash: true,
   dashSpacing: 2,
 };
@@ -522,7 +528,7 @@ export const TEX_MATRIX_PRIMITIVES: ScenePrimitive[] = [
   affineRectPrimitive({
     id: 'sp_m_wall',
     role: 'wall',
-    wallMode: 'line',
+    wallMode: 'area',
     matrix: ROTATE_30,
   }),
   affineEllipsePrimitive({
@@ -538,7 +544,7 @@ export const TEX_MATRIX_PRIMITIVES: ScenePrimitive[] = [
   affineArcPrimitive({
     id: 'sp_m_wall_arc',
     role: 'wall',
-    wallMode: 'line',
+    wallMode: 'area',
     closed: true,
     matrix: ROTATE_30,
   }),
@@ -573,7 +579,7 @@ export const TEX_OVERLAY: SceneTransformOverlaySpec = {
 export const TEX_MATRIX_MIXED_WALL = affinePathPrimitive({
   id: 'sp_m_mixed_wall',
   role: 'wall',
-  wallMode: 'line',
+  wallMode: 'area',
   matrix: ROTATE_30,
   contours: [
     polygonContour([point(5, 5), point(9, 5), point(9, 8), point(5, 8)]),

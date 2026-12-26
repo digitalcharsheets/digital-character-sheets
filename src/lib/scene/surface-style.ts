@@ -5,6 +5,7 @@ import type {
   SceneShapePrimitive,
 } from './model';
 import { SCENE_CELL_PX, SCENE_PALETTE } from './palette';
+import { resolveWallMode } from './wall-mode';
 
 /**
  * ─── LANDMARK: SURFACE STYLE ──────────────────────────────────────────────
@@ -165,6 +166,9 @@ function withStroke(
 /** Стиль дуги: открытая — линия, замкнутая — заливка и/или обводка ролью. */
 function arcStyle(primitive: SceneArcPrimitive): SurfaceStyle {
   const { role } = primitive;
+  if (resolveWallMode(primitive) === 'area') {
+    return areaWallStyle(primitive);
+  }
   const strokeOnly = isStrokeOnlyRole(role);
   // С v11 `width` допустим и у замкнутой дуги: он влияет на обводку
   // wall/door или пунктирного контура; чистая заливка без dash его не видит.
@@ -188,7 +192,27 @@ function arcStyle(primitive: SceneArcPrimitive): SurfaceStyle {
   );
 }
 
+function areaWallStrokeWidth(): number {
+  return round(CELL * DEFAULT_STROKE_CELLS);
+}
+
+/** Area-стена: заливка площадью и контур по границе; `width` скрыт. */
+function areaWallStyle(primitive: SceneShapePrimitive): SurfaceStyle {
+  const strokeWidth = areaWallStrokeWidth();
+  return withStroke(
+    { fill: SCENE_PALETTE.wall },
+    STROKE_BY_ROLE.wall,
+    strokeWidth,
+    primitive.dash === true
+      ? wallDashArray(strokeWidth, primitive.dashSpacing)
+      : undefined,
+  );
+}
+
 function pathClosedStyle(primitive: ScenePathPrimitive): SurfaceStyle {
+  if (resolveWallMode(primitive) === 'area') {
+    return areaWallStyle(primitive);
+  }
   const { role } = primitive;
   const strokeWidth = curveStrokeWidth(primitive);
   const dashArray = dashArrayFor(primitive, strokeWidth);
@@ -206,7 +230,10 @@ function pathClosedStyle(primitive: ScenePathPrimitive): SurfaceStyle {
 }
 
 function pathOpenStyle(primitive: ScenePathPrimitive): SurfaceStyle {
-  const strokeWidth = curveStrokeWidth(primitive);
+  const strokeWidth =
+    resolveWallMode(primitive) === 'area'
+      ? areaWallStrokeWidth()
+      : curveStrokeWidth(primitive);
   return withStroke(
     { fill: 'none' },
     STROKE_BY_ROLE[primitive.role],
@@ -223,7 +250,8 @@ function pathOpenStyle(primitive: ScenePathPrimitive): SurfaceStyle {
 export function pathSurfaceLayers(
   primitive: ScenePathPrimitive,
 ): PathSurfaceLayers {
-  if (isStrokeOnlyRole(primitive.role)) {
+  const area = resolveWallMode(primitive) === 'area';
+  if (isStrokeOnlyRole(primitive.role) && !area) {
     return { whole: pathClosedStyle(primitive), closed: null, open: null };
   }
   const hasClosed = primitive.contours.some((contour) => contour.closed);
@@ -250,6 +278,7 @@ export function pathSurfaceLayers(
  * отрисовать слои раздельно, нужен `pathSurfaceLayers`.
  */
 export function surfaceStyle(primitive: SceneShapePrimitive): SurfaceStyle {
+  if (resolveWallMode(primitive) === 'area') return areaWallStyle(primitive);
   if (primitive.kind === 'arc') return arcStyle(primitive);
   if (primitive.kind === 'path') {
     const layers = pathSurfaceLayers(primitive);

@@ -130,6 +130,7 @@ describe('ScenePropertiesPanel: чтение v7 path/arc', () => {
     });
     const wallPath = lPath([[point(2, 2), point(8, 2), point(8, 8)]], {
       role: 'wall',
+      wallMode: 'line',
       width: 0.5,
     });
     // Тот же полукруг, но открытая стена-дуга с толщиной из модели.
@@ -145,17 +146,20 @@ describe('ScenePropertiesPanel: чтение v7 path/arc', () => {
       width: 0.4,
     });
     // Замкнутая дуга-стена: с v11 `width` у неё допустим и видим как обводка.
-    const wallClosedArc = arc({
-      cx: 8,
-      cy: 8,
-      rx: 4,
-      ry: 4,
-      start: 0,
-      end: 180,
-      closed: true,
-      role: 'wall',
-      width: 0.6,
-    });
+    const wallClosedArc = {
+      ...arc({
+        cx: 8,
+        cy: 8,
+        rx: 4,
+        ry: 4,
+        start: 0,
+        end: 180,
+        closed: true,
+        role: 'wall',
+        width: 0.6,
+      }),
+      wallMode: 'line' as const,
+    };
     const inspectorScene = makeTestScene({
       primitives: [HALF, fillPath, wallPath, openArc, wallClosedArc],
     });

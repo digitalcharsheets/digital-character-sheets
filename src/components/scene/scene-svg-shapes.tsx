@@ -6,6 +6,7 @@ import {
   pathPrimitiveToSvgD,
   pathSurfaceLayers,
   pathToSvgD,
+  resolveWallMode,
   SCENE_CELL_PX,
   surfaceStyle,
   textureFillUrl,
@@ -50,6 +51,9 @@ function texturedSurface(
   texture: SceneTexture,
 ): TextureRoleSurface | null {
   if (!isTextured(texture) || !closed) return null;
+  if (primitive.role === 'wall' && resolveWallMode(primitive) !== 'area') {
+    return null;
+  }
   return textureRoleSurface(primitive.role);
 }
 
@@ -92,38 +96,7 @@ function WorldShapePrimitive({
   if (primitive.kind === 'path') {
     const layers = pathSurfaceLayers(primitive);
     const hasClosed = contours.some((contour) => contour.closed);
-    const hasOpen = contours.some((contour) => !contour.closed);
     if (layers.whole) {
-      // Смешанная стена: в `off` это один stroke-only путь, а с фактурой
-      // замкнутые контуры получают штрих-заливку, открытые — только обводку.
-      if (
-        isTextured(texture) &&
-        primitive.role === 'wall' &&
-        hasClosed &&
-        hasOpen
-      ) {
-        const closed = contours.filter((contour) => contour.closed);
-        const open = contours.filter((contour) => !contour.closed);
-        return (
-          <>
-            <path
-              d={contoursToSvgD(closed, CELL)}
-              fillRule="evenodd"
-              {...texturedPaint(
-                primitive,
-                layers.whole,
-                true,
-                texture,
-                texturePrefix,
-              )}
-            />
-            <path
-              d={contoursToSvgD(open, CELL)}
-              {...paintFor(layers.whole, primitive.opacity)}
-            />
-          </>
-        );
-      }
       return (
         <path
           d={contoursToSvgD(contours, CELL)}
@@ -228,36 +201,7 @@ export function ShapePrimitive({
     // задела бы открытые подпути мнимой замыкающей хордой.
     const layers = pathSurfaceLayers(primitive);
     const hasClosed = primitive.contours.some((contour) => contour.closed);
-    const hasOpen = primitive.contours.some((contour) => !contour.closed);
     if (layers.whole) {
-      // Смешанная стена: в `off` один stroke-only путь; с фактурой замкнутые
-      // контуры получают штрих-заливку, открытые — только обводку.
-      if (
-        isTextured(texture) &&
-        primitive.role === 'wall' &&
-        hasClosed &&
-        hasOpen
-      ) {
-        return (
-          <>
-            <path
-              d={pathPrimitiveToSvgD(primitive, 'closed')}
-              fillRule="evenodd"
-              {...texturedPaint(
-                primitive,
-                layers.whole,
-                true,
-                texture,
-                texturePrefix,
-              )}
-            />
-            <path
-              d={pathPrimitiveToSvgD(primitive, 'open')}
-              {...paintFor(layers.whole, primitive.opacity)}
-            />
-          </>
-        );
-      }
       return (
         <path
           d={pathToSvgD(primitive)}

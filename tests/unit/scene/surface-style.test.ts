@@ -33,6 +33,7 @@ function rect(
     y: 1,
     w: 4,
     h: 3,
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     ...extra,
   };
 }
@@ -50,6 +51,7 @@ function ellipse(
     cy: 4,
     rx: 2,
     ry: 1,
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     ...extra,
   };
 }

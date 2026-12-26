@@ -40,6 +40,7 @@ function arc(
     start: 0,
     end: 180,
     closed,
+    ...(role === 'wall' && closed ? { wallMode: 'line' as const } : {}),
     ...rest,
   };
 }
@@ -66,6 +67,9 @@ function path(
     opacity: 1,
     fillRule: 'evenodd',
     contours: contours.map(contour),
+    ...(role === 'wall' && contours.some(Boolean)
+      ? { wallMode: 'line' as const }
+      : {}),
     ...extra,
   };
 }

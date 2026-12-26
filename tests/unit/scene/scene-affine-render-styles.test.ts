@@ -106,6 +106,7 @@ describe('SceneSvg: роли и слои под матрицей', () => {
       id: 'sp_WP',
       kind: 'path',
       role: 'wall',
+      wallMode: 'line',
       fillRule: 'evenodd',
       opacity: 1,
       contours: [

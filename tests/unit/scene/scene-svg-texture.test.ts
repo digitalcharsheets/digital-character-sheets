@@ -8,7 +8,6 @@ import { SCENE_PALETTE, toRenderModelFromRecord } from '@/lib/scene';
 
 import {
   ARC_CLOSED_FLOOR,
-  ARC_CLOSED_WALL,
   ARC_OPEN_WALL,
   ARC_OPEN_WATER,
   DONUT_PATH,
@@ -27,6 +26,7 @@ import {
   TEX_OVERLAY,
   TEX_SHAPES,
   TEX_TOKENS,
+  TEX_WALL_ARC,
   TEX_WALL_ELLIPSE,
   TEX_WALL_MIXED,
   TEX_WALL_OPEN_PATH,
@@ -78,7 +78,7 @@ describe('SceneSvg: texture off', () => {
     );
     expect(primitiveBlock(markup, 'sp_water')).toContain('opacity="0.8"');
     const wall = primitiveBlock(markup, 'sp_wall_closed');
-    expect(wall).toContain('fill="none"');
+    expect(wall).toContain(`fill="${SCENE_PALETTE.wall}"`);
     expect(wall).toContain(`stroke="${SCENE_PALETTE.wallEdge}"`);
     expect(primitiveBlock(markup, 'sp_door')).toContain(
       `stroke="${SCENE_PALETTE.doorEdge}"`,
@@ -179,9 +179,10 @@ describe('SceneSvg: замкнутые стены и кривые', () => {
     const markup = texturedFlatMarkup(
       [
         TEX_WALL_RECT,
+        TEX_WALL_ARC,
         TEX_WALL_ELLIPSE,
         TEX_WALL_POLYGON,
-        ARC_CLOSED_WALL,
+        TEX_WALL_ARC,
         ARC_OPEN_WALL,
         TEX_WALL_PATH,
         TEX_WALL_OPEN_PATH,
@@ -193,7 +194,7 @@ describe('SceneSvg: замкнутые стены и кривые', () => {
       'sp_wall_closed',
       'sp_wall_ellipse',
       'sp_wall_polygon',
-      'sp_0000000008',
+      'sp_wall_arc',
       'sp_wall_path',
     ]) {
       const block = primitiveBlock(markup, id);
@@ -201,7 +202,7 @@ describe('SceneSvg: замкнутые стены и кривые', () => {
       expect(block, id).toContain(`stroke="${SCENE_PALETTE.wallEdge}"`);
       expect(block, id).toContain('stroke-width="9.6"');
     }
-    for (const id of ['sp_wall_polygon', 'sp_0000000008']) {
+    for (const id of ['sp_wall_polygon', 'sp_wall_arc']) {
       expect(primitiveBlock(markup, id)).toContain('fill-rule="evenodd"');
     }
     for (const id of ['sp_0000000007', 'sp_wall_open_path', 'sp_door']) {
@@ -251,8 +252,9 @@ describe('SceneSvg: замкнутые стены и кривые', () => {
       texturedFlatMarkup([TEX_WALL_MIXED], 'off'),
       'sp_wall_mixed',
     );
-    expect(svgPathTags(offWall)).toHaveLength(1);
-    expect(offWall).toContain('fill="none"');
+    const offPaths = svgPathTags(offWall);
+    expect(offPaths).toHaveLength(2);
+    expect(offPaths[0]).toContain(`fill="${SCENE_PALETTE.wall}"`);
     expect(texturedSurfaces(offWall)).toEqual([]);
   });
 });
@@ -290,7 +292,7 @@ describe('SceneSvg: matrix и skew', () => {
       texturedFlatMarkup([TEX_MATRIX_MIXED_WALL], 'soft'),
       'sp_m_mixed_wall',
     );
-    expect(svgPathTags(off)).toHaveLength(1);
+    expect(svgPathTags(off)).toHaveLength(2);
     const paths = svgPathTags(soft);
     expect(paths).toHaveLength(2);
     expect(texturedSurfaces(paths[0])).toEqual(['wall']);
@@ -298,7 +300,7 @@ describe('SceneSvg: matrix и skew', () => {
     expect(paths[1]).toContain('fill="none"');
     expect(texturedSurfaces(paths[1])).toEqual([]);
     expect(`${svgPathD(paths[0])} ${svgPathD(paths[1])}`).toBe(
-      svgPathD(svgPathTags(off)[0]),
+      `${svgPathD(svgPathTags(off)[0])} ${svgPathD(svgPathTags(off)[1])}`,
     );
   });
 

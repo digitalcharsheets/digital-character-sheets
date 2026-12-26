@@ -52,7 +52,10 @@ function rect(
   width?: number,
 ): SceneShapePrimitive {
   const shape = makeRect(GRID, point(2, 2), point(6, 5), role)!;
-  return width === undefined ? shape : { ...shape, width };
+  const mode = role === 'wall' ? { wallMode: 'line' as const } : {};
+  return width === undefined
+    ? { ...shape, ...mode }
+    : { ...shape, ...mode, width };
 }
 
 function ellipse(
@@ -60,7 +63,10 @@ function ellipse(
   width?: number,
 ): SceneShapePrimitive {
   const shape = makeEllipse(GRID, point(8, 2), point(12, 5), role)!;
-  return width === undefined ? shape : { ...shape, width };
+  const mode = role === 'wall' ? { wallMode: 'line' as const } : {};
+  return width === undefined
+    ? { ...shape, ...mode }
+    : { ...shape, ...mode, width };
 }
 
 function polygon(
@@ -71,7 +77,10 @@ function polygon(
     [point(2, 8), point(6, 8), point(6, 11), point(2, 11)],
     role,
   );
-  return width === undefined ? shape : { ...shape, width };
+  const mode = role === 'wall' ? { wallMode: 'line' as const } : {};
+  return width === undefined
+    ? { ...shape, ...mode }
+    : { ...shape, ...mode, width };
 }
 
 function closedArc(
@@ -87,6 +96,7 @@ function closedArc(
     end: 180,
     closed: true,
     role,
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     ...(width === undefined ? {} : { width }),
   });
 }
@@ -250,7 +260,7 @@ describe('ScenePropertiesPanel: поле толщины у новых фигур
     const view = renderPanel(scene, floor.id);
     expect(screen.queryByLabelText('scenes.strokeWidth')).toBeNull();
     // Смена роли на стену показывает то же сохранённое значение.
-    const wall = { ...floor, role: 'wall' as const };
+    const wall = { ...floor, role: 'wall' as const, wallMode: 'line' as const };
     const wallScene = shapeScene([wall]);
     view.rerender(
       createElement(

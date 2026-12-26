@@ -62,6 +62,7 @@ export interface ArcShapeOptions {
   label?: string;
   dash?: boolean;
   width?: number;
+  wallMode?: SceneArcPrimitive['wallMode'];
 }
 
 /** Примитив `arc`: по умолчанию заливка-вода; `width` — только у открытой. */
@@ -81,6 +82,7 @@ export function arc(options: ArcShapeOptions): SceneArcPrimitive {
     ...(options.label === undefined ? {} : { label: options.label }),
     ...(options.dash === undefined ? {} : { dash: options.dash }),
     ...(options.width === undefined ? {} : { width: options.width }),
+    ...(options.wallMode === undefined ? {} : { wallMode: options.wallMode }),
   };
 }
 
@@ -122,7 +124,7 @@ export function path(
 
 export type LPathOptions = Pick<
   Partial<ScenePathPrimitive>,
-  'role' | 'label' | 'dash' | 'dashSpacing' | 'width'
+  'role' | 'label' | 'dash' | 'dashSpacing' | 'width' | 'wallMode'
 >;
 
 /** Замкнутый L-контур из вершин: start = первая, L до остальных, замыкание неявное. */
