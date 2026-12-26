@@ -19,6 +19,7 @@ export * from './palette';
 export * from './errors';
 export * from './save-body';
 export * from './render-model';
+export * from './token-motion';
 export * from './fit-view';
 export * from './location-composite';
 export * from './path-geometry';

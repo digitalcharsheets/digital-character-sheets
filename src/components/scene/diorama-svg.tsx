@@ -1,4 +1,4 @@
-import { memo, useId } from 'react';
+import { memo, useId, useRef } from 'react';
 
 import {
   computeDioramaOcclusion,
@@ -30,6 +30,7 @@ import {
   type SceneFitMode,
   type SceneRenderModel,
   type SceneTexture,
+  type TokenMotionSource,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +42,7 @@ import {
 } from './diorama-ground';
 import { LabelLines, LabelTitle } from './scene-label-text';
 import { SceneTextureDefs } from './scene-texture-defs';
+import { TokenMotionRunner } from './scene-token-motion';
 import { useSceneFitFrame } from './use-fit-view';
 
 /**
@@ -92,6 +94,12 @@ export interface DioramaSvgProps {
   fit?: SceneFitMode;
   /** Аспект контейнера для вписывания кадра (ТВ — 4/3); без него — по контенту. */
   fitAspect?: number;
+  /**
+   * Источник движения токенов: передаёт только `/display`. Без него DOM и
+   * вычисления рендерера прежние, а анимация идёт подпиской, не повторным
+   * рендером и не пересчётом проекции.
+   */
+  tokenMotion?: TokenMotionSource | null;
   className?: string;
 }
 
@@ -549,8 +557,10 @@ function DioramaSvgComponent({
   occlusionMode = DEFAULT_OCCLUSION_MODE,
   fit,
   fitAspect,
+  tokenMotion,
   className,
 }: DioramaSvgProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
   const isPaper = scene.background === 'paper';
   // Префикс паттернов уникален для экземпляра: ТВ, превью и канвас могут
   // рисовать одну сцену одновременно, а дубли id ломают ссылку url(#…).
@@ -633,6 +643,7 @@ function DioramaSvgComponent({
 
   return (
     <svg
+      ref={svgRef}
       viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
       role="img"
@@ -766,6 +777,14 @@ function DioramaSvgComponent({
           <SceneLabel key={label.key} label={label} paper={isPaper} />
         ))}
       </g>
+      {tokenMotion ? (
+        <TokenMotionRunner
+          source={tokenMotion}
+          svgRef={svgRef}
+          tokens={scene.tokens}
+          mode="diorama"
+        />
+      ) : null}
     </svg>
   );
 }

@@ -1,4 +1,4 @@
-import { memo, useId } from 'react';
+import { memo, useId, useRef } from 'react';
 
 import {
   activeSceneMatrix,
@@ -34,6 +34,7 @@ import {
   type SceneFitMode,
   type SceneRenderModel,
   type SceneRenderToken,
+  type TokenMotionSource,
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +52,7 @@ import {
   tokenObstacleBox,
   tokenRadius,
 } from './scene-token-layer';
+import { TokenMotionRunner } from './scene-token-motion';
 import {
   SceneTransformOverlay,
   type SceneTransformOverlaySpec,
@@ -407,6 +409,12 @@ export interface SceneSvgProps {
    * базовом кегле.
    */
   tvTokenLabels?: boolean;
+  /**
+   * Источник движения токенов: передаёт только `/display`. Без него DOM и
+   * вычисления рендерера прежние, а анимация идёт подпиской, не повторным
+   * рендером и не пересчётом кадра.
+   */
+  tokenMotion?: TokenMotionSource | null;
   className?: string;
 }
 
@@ -456,8 +464,10 @@ function SceneSvgComponent({
   fit,
   fitAspect,
   tvTokenLabels = false,
+  tokenMotion,
   className,
 }: SceneSvgProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
   const width = scene.grid.cols * CELL;
   const height = scene.grid.rows * CELL;
   const isSkew = view === 'skew';
@@ -596,6 +606,7 @@ function SceneSvgComponent({
 
   return (
     <svg
+      ref={svgRef}
       viewBox={viewBox}
       preserveAspectRatio="xMidYMid meet"
       role="img"
@@ -740,6 +751,14 @@ function SceneSvgComponent({
           );
         })}
       </g>
+      {tokenMotion ? (
+        <TokenMotionRunner
+          source={tokenMotion}
+          svgRef={svgRef}
+          tokens={scene.tokens}
+          mode="flat"
+        />
+      ) : null}
     </svg>
   );
 }

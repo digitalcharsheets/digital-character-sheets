@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DioramaSvg } from '@/components/scene/diorama-svg';
-import { toRenderModelFromRecord } from '@/lib/scene';
+import { createTokenMotionStore, toRenderModelFromRecord } from '@/lib/scene';
 import * as sceneLib from '@/lib/scene';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
@@ -41,22 +41,61 @@ describe('мемоизация DioramaSvg', () => {
       }),
     );
     const spy = vi.mocked(sceneLib.dioramaObjects);
+    const tokenMotion = createTokenMotionStore();
     const { rerender } = render(
-      createElement(DioramaSvg, { scene: model, turnTokenId: null }),
+      createElement(DioramaSvg, {
+        scene: model,
+        turnTokenId: null,
+        tokenMotion,
+      }),
     );
     expect(spy).toHaveBeenCalledTimes(1);
 
+    // Батч движения не меняет пропсы рендерера и не пересобирает проекцию.
+    act(() => {
+      tokenMotion.publish({
+        tokens: [
+          {
+            tokenId: 'tk_missing',
+            fromX: 0,
+            fromY: 0,
+            fromSize: 1,
+            durationMs: 180,
+          },
+        ],
+      });
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+
     // Тот же объект сцены и тот же ход: memo не пускает перерисовку.
-    rerender(createElement(DioramaSvg, { scene: model, turnTokenId: null }));
+    rerender(
+      createElement(DioramaSvg, {
+        scene: model,
+        turnTokenId: null,
+        tokenMotion,
+      }),
+    );
     expect(spy).toHaveBeenCalledTimes(1);
 
     // Новый серверный payload (новая ссылка сцены) — проекция пересобирается.
     const next = { ...model, rev: 2 };
-    rerender(createElement(DioramaSvg, { scene: next, turnTokenId: null }));
+    rerender(
+      createElement(DioramaSvg, {
+        scene: next,
+        turnTokenId: null,
+        tokenMotion,
+      }),
+    );
     expect(spy).toHaveBeenCalledTimes(2);
 
     // Сменился активный ход — тоже перерисовка (кольцо хода).
-    rerender(createElement(DioramaSvg, { scene: next, turnTokenId: 'tk_a' }));
+    rerender(
+      createElement(DioramaSvg, {
+        scene: next,
+        turnTokenId: 'tk_a',
+        tokenMotion,
+      }),
+    );
     expect(spy).toHaveBeenCalledTimes(3);
   });
 });

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneSvg } from '@/components/scene/scene-svg';
-import { toRenderModelFromRecord } from '@/lib/scene';
+import { createTokenMotionStore, toRenderModelFromRecord } from '@/lib/scene';
 import * as sceneLib from '@/lib/scene';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
@@ -45,22 +45,45 @@ describe('мемоизация SceneSvg', () => {
       }),
     );
     const spy = vi.mocked(sceneLib.primitiveBounds);
+    const tokenMotion = createTokenMotionStore();
     const { rerender } = render(
-      createElement(SceneSvg, { scene: model, view: 'flat' }),
+      createElement(SceneSvg, { scene: model, view: 'flat', tokenMotion }),
     );
     expect(spy).toHaveBeenCalledTimes(1);
 
+    // Батч движения не меняет пропсы рендерера и не пересобирает разметку.
+    act(() => {
+      tokenMotion.publish({
+        tokens: [
+          {
+            tokenId: 'tk_missing',
+            fromX: 0,
+            fromY: 0,
+            fromSize: 1,
+            durationMs: 180,
+          },
+        ],
+      });
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+
     // Тот же объект сцены, тот же вид: memo не пускает перерисовку.
-    rerender(createElement(SceneSvg, { scene: model, view: 'flat' }));
+    rerender(
+      createElement(SceneSvg, { scene: model, view: 'flat', tokenMotion }),
+    );
     expect(spy).toHaveBeenCalledTimes(1);
 
     // Новый серверный payload (новая ссылка сцены) — разметка пересобирается.
     const next = { ...model, rev: 2 };
-    rerender(createElement(SceneSvg, { scene: next, view: 'flat' }));
+    rerender(
+      createElement(SceneSvg, { scene: next, view: 'flat', tokenMotion }),
+    );
     expect(spy).toHaveBeenCalledTimes(2);
 
     // Сменился вид ТВ (скос) — тоже перерисовка.
-    rerender(createElement(SceneSvg, { scene: next, view: 'skew' }));
+    rerender(
+      createElement(SceneSvg, { scene: next, view: 'skew', tokenMotion }),
+    );
     expect(spy).toHaveBeenCalledTimes(3);
   });
 });

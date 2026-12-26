@@ -6,6 +6,7 @@
  * приходят из parties только на чтение, рендер — из scene.
  */
 export * from './link';
+export * from './motion';
 export * from './payload';
 export * from './policy';
 export * from './view';
