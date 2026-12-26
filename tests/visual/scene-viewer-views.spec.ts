@@ -8,6 +8,7 @@ import {
   openApp,
   screenshotPage,
 } from './helpers';
+import { openScratchViewer } from './scene-scratch-helpers';
 
 /**
  * ─── LANDMARK: SCENE VIEWER VIEWS / RUN ───────────────────────────────────
@@ -128,12 +129,7 @@ test.describe('просмотр сцены и вход в ведение', () =>
       );
       expect(patch.ok(), 'наполнение сцены просмотра').toBe(true);
 
-      await openScratchScenesTab(page, partyId);
-      await page
-        .getByTestId('scene-gallery-card')
-        .filter({ hasText: 'Viewer views scene' })
-        .getByTestId('scene-gallery-open')
-        .click();
+      await openScratchViewer(page, context, partyId, 'Viewer views scene');
       const viewer = page.getByTestId('scene-viewer');
       await expect(viewer).toBeVisible();
       const frame = page.getByTestId('scene-viewer-frame');

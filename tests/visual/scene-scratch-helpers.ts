@@ -92,12 +92,10 @@ export async function openScratchDisplay(
   await expectDisplayLive(page);
 }
 
-/** Открыть сцену временного стола в редакторе (1440×900, light, en). */
-export async function openScratchEditor(
+async function openScratchLight(
   page: Page,
   context: BrowserContext,
   partyId: string,
-  sceneName: string,
 ): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 });
   await prepare(context, {
@@ -106,5 +104,31 @@ export async function openScratchEditor(
     theme: 'light',
   });
   await openScratchScenesTab(page, partyId);
+}
+
+/** Открыть сцену временного стола в просмотрщике (1440×900, light, en). */
+export async function openScratchViewer(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+  sceneName: string,
+): Promise<void> {
+  await openScratchLight(page, context, partyId);
+  await page
+    .getByTestId('scene-gallery-card')
+    .filter({ hasText: sceneName })
+    .getByTestId('scene-gallery-open')
+    .click();
+  await expect(page.getByTestId('scene-viewer')).toBeVisible();
+}
+
+/** Открыть сцену временного стола в редакторе (1440×900, light, en). */
+export async function openScratchEditor(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+  sceneName: string,
+): Promise<void> {
+  await openScratchLight(page, context, partyId);
   await openSceneEditorFromGallery(page, sceneName);
 }
