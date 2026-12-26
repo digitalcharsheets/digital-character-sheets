@@ -69,7 +69,7 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   control to the TV). Tablets and phones stay flat (the phone editor is
   read-only). Saved token moves glide on the TV (180–320 ms, label and leader
   included), while the editor, previews, GM run and reduced-motion keep the
-  still frame. Viewing surfaces frame the map by its occupied content: the TV
+  still frame. The TV follows the table through an SSE invalidation stream and re-reads its payload only when something changes; a 2.5 s polling fallback remains for proxies or networks where the stream is unavailable. Viewing surfaces frame the map by its occupied content: the TV
   fits it into its 4:3 frame, and the read-only scene viewer and every GM/player
   preview use the same auto-fit (a one-cell margin, a 6×6-cell minimum, static
   geometry sets the baseline and tokens only expand it), while the editor and

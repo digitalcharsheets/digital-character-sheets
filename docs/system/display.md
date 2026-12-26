@@ -1,6 +1,6 @@
 ---
 title: "Display system"
-description: "The public TV screen: bearer link policy, payload allowlist, flat/skew/diorama rendering of transformed, textured and per-shape-wide scenes, rate limits and the display route"
+description: "The public TV screen: bearer link policy, payload allowlist, SSE invalidation stream with polling fallback, flat/skew/diorama rendering of transformed, textured and per-shape-wide scenes, rate limits and the display route"
 ---
 
 # Display system

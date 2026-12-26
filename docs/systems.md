@@ -95,7 +95,7 @@ src/lib/mail/{index.ts, config.ts, outbox.ts, transport.ts, worker.ts, templates
 src/lib/admin/{index.ts, users/, account/, stats/, internal.ts}; small admin-*.ts files in src/lib
 src/lib/transfer/{index.ts, shared.ts, import-service.ts, export-manifest.ts, party-export.ts}
 src/components/scene/{scene-svg, scene-canvas, scene-viewer, scene-toolbar, properties/, use-scene-editor, ...}
-src/components/display/{display-screen, display-panels, display-controls, display-unavailable}
+src/components/display/{display-screen, use-display-live, display-panels, display-controls, display-unavailable}
 src/components/tables/data/{use-table-data, use-table-resource}
 ```
 

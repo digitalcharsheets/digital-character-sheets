@@ -595,6 +595,12 @@ The rest of the host suite map covers the scene engine, display, tables and tran
 | `tests/visual/display.spec.ts` | TV 1920 active scene as a diorama in three themes and RU; flat, skew and diorama manual views (D81 auto-fit content frame, 4:3, `data-fit="content"`); live SSE updates (no 2.5 s GET while live, a scratch scene rename arrives via `changed`), fallback polling when SSE is blocked, revoke → unavailable; D18: token label ≥12 px in diorama, flat and skew (screen-space glyph em through `getScreenCTM()`; the dense 24×24 arena stays the D67 limit); hidden tokens absent; 32×32 controls, one-row TV corner and three-button view group; tablet 810 and phone stay flat; UI-9: complete scene title on 810 and 412 (`display-scene-title`, own row, ≤2 lines) and one line on the TV; UI-12: legend overlay on md+ and the same row below the map on the phone without overlapping token labels; UI-13: footer fits the 412 scroller with no horizontal overflow; UI-15: `expectTurnRingSeparated` checks the turn/HP bands, colours and gap in diorama/flat/skew and the mid-HP Ash scout case (`scene-occlusion.spec.ts` uses the same helper) |
 
 Display pages hold a live SSE stream: `openApp` skips `networkidle` for `/display/*`, the specs wait for `data-mode="live"` (or `"fallback"` when they block `/events`) and the screenshots are taken in live mode. The live transport tests use a scratch party so the shared display fixture is not mutated.
+
+Manual SSE check: through the reference nginx, `curl -N` on
+`/api/display/<token>/events` yields `retry: 3000`/`ready`, then `changed`
+after a scene edit, `ping` every 20 s and `gone` after revoke; the direct
+`127.0.0.1:3001` (LAN/no-proxy) stream behaves the same. Proxy settings and
+diagnostics are in [deployment.md](deployment.md#server-sent-events-sse).
 | `tests/visual/display-motion.spec.ts`, `display-motion.tablet.spec.ts`; `display-motion-helpers.ts` | TV token motion with explicit `reducedMotion: 'no-preference'`: real GM-RUN drag on the TV diorama, flat/skew single and group PATCH moves, WAAPI start/duration/easing, label and leader sharing the offset, final token base coordinate, view change without motion, hidden token disappears, reduced-motion TV, phone 412 and tablet 810; no PNG baselines change |
 | `tests/unit/api/display-payload.test.ts` | public display allowlist: active scene, hidden tokens and `showHp:false` vitals filtered, NPC visibility, initiative rows |
 | `tests/unit/api/display-screen.test.ts` | display screen access: `ETag`/`304`, revoke/archive/unknown token `404`, rate limit |
