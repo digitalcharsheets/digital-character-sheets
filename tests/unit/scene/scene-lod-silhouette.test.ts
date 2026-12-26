@@ -280,6 +280,8 @@ describe('LOD: нож-таргетинг, CSG-дефолт и сценовый �
         cy: 1.5 + Math.floor(index / 15) * 2,
         rx: 3,
         ry: 2,
+
+        wallMode: 'line',
       });
     }
     const model = toRenderModelFromRecord(makeTestScene({ primitives }));

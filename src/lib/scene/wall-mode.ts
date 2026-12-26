@@ -1,4 +1,8 @@
-import type { ScenePrimitive, SceneShapePrimitive } from './model';
+import type {
+  ScenePrimitive,
+  SceneShapePrimitive,
+  SceneWallMode,
+} from './model';
 
 /**
  * Замкнутая геометрия для режима стены. Это структурная проверка без
@@ -19,4 +23,22 @@ export function isClosedShapePrimitive(
   }
   if (primitive.kind === 'polygon') return primitive.points.length >= 3;
   return primitive.kind === 'rect' || primitive.kind === 'ellipse';
+}
+
+/**
+ * Режим стены для рендереров и препятствий: только замкнутая `wall`-фигура.
+ * Отсутствие режима у замкнутой стены — v12-дефолт `area`; открытые стены
+ * контурные, поэтому режима не имеют.
+ */
+export function resolveWallMode(
+  primitive: ScenePrimitive,
+): SceneWallMode | undefined {
+  if (
+    primitive.kind === 'label' ||
+    primitive.role !== 'wall' ||
+    !isClosedShapePrimitive(primitive)
+  ) {
+    return undefined;
+  }
+  return primitive.wallMode ?? 'area';
 }

@@ -201,6 +201,8 @@ describe('проекция диорамы', () => {
         w: 4,
         h: 2,
         label: 'Стена',
+
+        wallMode: 'line',
       }),
     ).toEqual(isoProject(4, 4));
     expect(

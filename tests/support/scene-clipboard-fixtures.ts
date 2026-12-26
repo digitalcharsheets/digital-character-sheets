@@ -66,6 +66,8 @@ export function clipboardScene(
         w: 6,
         h: 0.5,
         groupId: CLIP_IDS.wallsGroup,
+
+        wallMode: 'line',
       },
       {
         id: CLIP_IDS.wallBottom,
@@ -77,6 +79,8 @@ export function clipboardScene(
         w: 6,
         h: 0.5,
         groupId: CLIP_IDS.wallsGroup,
+
+        wallMode: 'line',
       },
       {
         id: CLIP_IDS.wallLeft,
@@ -88,6 +92,8 @@ export function clipboardScene(
         w: 0.5,
         h: 3,
         groupId: CLIP_IDS.wallsGroup,
+
+        wallMode: 'line',
       },
       {
         id: CLIP_IDS.crate,

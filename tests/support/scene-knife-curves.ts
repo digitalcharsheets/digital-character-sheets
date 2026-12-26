@@ -130,6 +130,7 @@ export type ArcExtra = Partial<
     | 'groupId'
     | 'closed'
     | 'width'
+    | 'wallMode'
   >
 >;
 
@@ -160,7 +161,14 @@ export function arcPrimitive(
 export type PathExtra = Partial<
   Pick<
     ScenePathPrimitive,
-    'role' | 'opacity' | 'label' | 'dash' | 'dashSpacing' | 'groupId' | 'width'
+    | 'role'
+    | 'opacity'
+    | 'label'
+    | 'dash'
+    | 'dashSpacing'
+    | 'groupId'
+    | 'width'
+    | 'wallMode'
   >
 >;
 
@@ -425,6 +433,8 @@ export const KNIFE_WALL_DONUT: SceneShapePrimitive = {
   label: 'Кольцо',
   points: [point(2, 2), point(12, 2), point(12, 12), point(2, 12)],
   holes: [[point(6, 6), point(8, 6), point(8, 8), point(6, 8)]],
+
+  wallMode: 'line',
 };
 
 /** Заполненный эллипс (8,8) r=3: вода, подпись, пунктир, группа. */

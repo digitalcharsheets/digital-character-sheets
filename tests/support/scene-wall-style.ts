@@ -115,5 +115,10 @@ export function closedPath(id: string, width?: number): SceneShapePrimitive {
     [point(2, 2), point(6, 2), point(6, 6), point(2, 6)],
     { role: 'wall', closed: true },
   );
-  return { ...base, id, ...(width === undefined ? {} : { width }) };
+  return {
+    ...base,
+    id,
+    wallMode: 'line',
+    ...(width === undefined ? {} : { width }),
+  };
 }

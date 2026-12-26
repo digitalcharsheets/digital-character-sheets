@@ -304,6 +304,7 @@ describe('диорама: экструзия мировых стен', () => {
       kind: 'polygon',
       role: 'wall',
       opacity: 1,
+      wallMode: 'line',
       points: [
         { x: 4, y: 4 },
         { x: 10, y: 4 },

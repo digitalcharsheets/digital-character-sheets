@@ -95,6 +95,8 @@ const SCENE: SceneRenderModel = toRenderModelFromRecord(
         h: 1,
         dash: true,
         dashSpacing: 3,
+
+        wallMode: 'line',
       },
       {
         id: 'sp_wall_plain',
@@ -105,6 +107,8 @@ const SCENE: SceneRenderModel = toRenderModelFromRecord(
         y: 5,
         w: 2,
         h: 1,
+
+        wallMode: 'line',
       },
       {
         id: 'sp_decor_plain',

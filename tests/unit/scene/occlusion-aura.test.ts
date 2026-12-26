@@ -38,6 +38,7 @@ const WALL_RECT: ScenePrimitive = {
   y: 5,
   w: 4,
   h: 1,
+  wallMode: 'line',
 };
 
 function token(

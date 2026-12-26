@@ -121,7 +121,7 @@ describe('ширина стены: диорама и flat согласованы
           point(10, 4),
         ]),
       ],
-      { role: 'wall' },
+      { role: 'wall', wallMode: 'line' },
     );
     const csgWall = wallOf([csg], 'cube:10000:2000');
     expect(hasCorner(csgWall, 9.88, 1.88)).toBe(true);
@@ -149,6 +149,8 @@ describe('ширина стены: диорама и flat согласованы
       rx: 4,
       ry: 2,
       width: 0.5,
+
+      wallMode: 'line',
     };
     const widePolygon: SceneShapePrimitive = {
       id: 'sp_polygon_wall',
@@ -157,6 +159,8 @@ describe('ширина стены: диорама и flat согласованы
       opacity: 1,
       points: [point(2, 2), point(6, 2), point(4, 5)],
       width: 0.5,
+
+      wallMode: 'line',
     };
     const wideArc = Object.assign(
       {
@@ -166,7 +170,7 @@ describe('ширина стены: диорама и flat согласованы
           { closed: true },
         ),
       },
-      { width: 0.5 },
+      { width: 0.5, wallMode: 'line' },
     ) as SceneShapePrimitive;
     // Точка контура и id её вершинной призмы: у прямых стен (rect, polygon) —
     // осевой куб с углом (±0.25; ±0.25); у гладкой вершины эллипса (12; 8) —

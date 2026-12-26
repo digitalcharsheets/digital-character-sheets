@@ -232,6 +232,7 @@ describe('прямые стены: прежние осевые кубы, miter �
       opacity: 1,
       width: 1.2,
       fillRule: 'evenodd',
+      wallMode: 'line',
       contours: [
         polygonContour([
           point(10, 10),

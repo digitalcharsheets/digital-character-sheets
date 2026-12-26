@@ -44,7 +44,8 @@ function openArc(
 function closedArc(
   overrides: Partial<SceneArcPrimitive> = {},
 ): SceneArcPrimitive {
-  return { ...openArc(), closed: true, ...overrides };
+  const arc = { ...openArc(), closed: true, ...overrides };
+  return arc.role === 'wall' ? { ...arc, wallMode: 'line' } : arc;
 }
 
 const MIXED_PATH: ScenePathPrimitive = {
@@ -79,6 +80,7 @@ function closedCurve(
       role,
       closed: true,
     }),
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     ...extra,
   };
 }

@@ -267,6 +267,7 @@ export interface DioramaOcclusionWall {
   faces: ReadonlyArray<{
     kind: string;
     points: readonly OcclusionPoint[];
+    holes?: readonly (readonly OcclusionPoint[])[];
   }>;
   /** Мировой центр/нормаль стены; у синтетических тестов может отсутствовать. */
   occluder?: {
@@ -275,6 +276,10 @@ export interface DioramaOcclusionWall {
     nx?: number;
     ny?: number;
     halfWidth?: number;
+    area?: ReadonlyArray<{
+      points: readonly OcclusionPoint[];
+      closed: boolean;
+    }>;
   };
 }
 
@@ -357,7 +362,12 @@ function coverageOfCardByWall(
   let covered = 0;
   for (let index = 0; index < wall.faces.length; index += 1) {
     if (!boundsOverlap(cardBounds, faceBounds[index])) continue;
-    covered += polygonIntersectionArea(cardPolygon, wall.faces[index].points);
+    let area = polygonIntersectionArea(cardPolygon, wall.faces[index].points);
+    for (const hole of wall.faces[index].holes ?? []) {
+      if (!boundsOverlap(cardBounds, boundsOfPoints(hole))) continue;
+      area -= polygonIntersectionArea(cardPolygon, hole);
+    }
+    covered += Math.max(0, area);
   }
   return Math.min(1, covered / cardArea);
 }

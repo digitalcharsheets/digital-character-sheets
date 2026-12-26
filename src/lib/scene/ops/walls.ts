@@ -1,4 +1,5 @@
 import { wallObstacleGeometry } from '../diorama-world';
+import { pointInPolygon } from '../geometry';
 import type {
   SceneGrid,
   ScenePoint,
@@ -49,16 +50,37 @@ interface WallRect {
   bottom: number;
 }
 
-const obstacleCache = new WeakMap<readonly ScenePrimitive[], WallSegment[]>();
+interface WallArea {
+  contours: Array<{ points: ScenePoint[]; closed: boolean }>;
+}
 
-function wallSegments(scene: SceneRecord): WallSegment[] {
+interface WallObstacles {
+  segments: WallSegment[];
+  areas: WallArea[];
+}
+
+const obstacleCache = new WeakMap<readonly ScenePrimitive[], WallObstacles>();
+
+function wallObstacles(scene: SceneRecord): WallObstacles {
   const cached = obstacleCache.get(scene.primitives);
   if (cached) return cached;
   const segments: WallSegment[] = [];
+  const areas: WallArea[] = [];
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
     const geometry = wallObstacleGeometry(primitive);
-    const radius = geometry.width / 2 + TOKEN_WALL_CLEARANCE;
+    const radius =
+      geometry.mode === 'area'
+        ? TOKEN_WALL_CLEARANCE
+        : geometry.width / 2 + TOKEN_WALL_CLEARANCE;
+    if (geometry.mode === 'area') {
+      areas.push({
+        contours: geometry.contours.map((contour) => ({
+          points: contour.points,
+          closed: contour.closed,
+        })),
+      });
+    }
     for (const contour of geometry.contours) {
       const points = contour.points;
       const edgeCount = contour.closed ? points.length : points.length - 1;
@@ -82,8 +104,33 @@ function wallSegments(scene: SceneRecord): WallSegment[] {
       }
     }
   }
-  obstacleCache.set(scene.primitives, segments);
-  return segments;
+  const obstacles = { segments, areas };
+  obstacleCache.set(scene.primitives, obstacles);
+  return obstacles;
+}
+
+function pointInArea(point: ScenePoint, area: WallArea): boolean {
+  let inside = false;
+  for (const contour of area.contours) {
+    if (contour.closed && pointInPolygon(point, contour.points)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function rectClearsAreas(rect: WallRect, areas: readonly WallArea[]): boolean {
+  const points: ScenePoint[] = [
+    { x: rect.left, y: rect.top },
+    { x: rect.right, y: rect.top },
+    { x: rect.right, y: rect.bottom },
+    { x: rect.left, y: rect.bottom },
+    { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 },
+  ];
+  for (const area of areas) {
+    if (points.some((point) => pointInArea(point, area))) return false;
+  }
+  return true;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -215,14 +262,15 @@ export function tokenFootprintClearsWalls(
   y: number,
   size: number,
 ): boolean {
-  const segments = wallSegments(scene);
-  if (segments.length === 0) return true;
+  const { segments, areas } = wallObstacles(scene);
+  if (segments.length === 0 && areas.length === 0) return true;
   const rect: WallRect = {
     left: x,
     top: y,
     right: x + size,
     bottom: y + size,
   };
+  if (!rectClearsAreas(rect, areas)) return false;
   for (const segment of segments) {
     if (
       segment.maxX < rect.left - segment.radius ||

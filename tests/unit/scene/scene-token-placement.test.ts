@@ -32,6 +32,7 @@ const WALL: ScenePrimitive = {
   kind: 'rect',
   role: 'wall',
   opacity: 1,
+  wallMode: 'line',
   x: 4,
   y: 5,
   w: 4,
@@ -248,5 +249,54 @@ describe('makeToken', () => {
   it('снапит угол токена к 0.25', () => {
     const created = makeToken(GRID, { x: 2.31, y: 3.18 }, { label: 'Страж' });
     expect(created).toMatchObject({ x: 2.25, y: 3.25 });
+  });
+});
+
+describe('обход area-стены', () => {
+  const AREA_WALL: ScenePrimitive = {
+    id: 'sp_AREA000010',
+    kind: 'rect',
+    role: 'wall',
+    opacity: 1,
+    wallMode: 'area',
+    x: 5,
+    y: 5,
+    w: 4,
+    h: 4,
+  };
+  const HOLE_WALL: ScenePrimitive = {
+    id: 'sp_AREA000011',
+    kind: 'polygon',
+    role: 'wall',
+    opacity: 1,
+    wallMode: 'area',
+    points: [
+      { x: 3, y: 3 },
+      { x: 13, y: 3 },
+      { x: 13, y: 13 },
+      { x: 3, y: 13 },
+    ],
+    holes: [
+      [
+        { x: 6, y: 6 },
+        { x: 10, y: 6 },
+        { x: 10, y: 10 },
+        { x: 6, y: 10 },
+      ],
+    ],
+  };
+
+  it('площадь блокирует токен внутри, а не только у кромки', () => {
+    const scene = baseScene({ primitives: [AREA_WALL], tokens: [] });
+    expect(tokenFootprintClearsWalls(scene, 6, 6, 1)).toBe(false);
+    expect(tokenFootprintClearsWalls(scene, 7, 7, 1)).toBe(false);
+    expect(tokenFootprintClearsWalls(scene, 2, 2, 1)).toBe(true);
+  });
+
+  it('токен в дырке area-стены остаётся допустимым, у кромки дырки — нет', () => {
+    const scene = baseScene({ primitives: [HOLE_WALL], tokens: [] });
+    expect(tokenFootprintClearsWalls(scene, 7, 7, 1)).toBe(true);
+    expect(tokenFootprintClearsWalls(scene, 5.8, 7, 1)).toBe(false);
+    expect(tokenFootprintClearsWalls(scene, 6, 6, 1)).toBe(false);
   });
 });

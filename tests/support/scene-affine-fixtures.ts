@@ -5,6 +5,7 @@ import type {
   ScenePathPrimitive,
   ScenePoint,
   ScenePrimitive,
+  SceneWallMode,
 } from '@/lib/scene';
 
 interface PrimitiveBaseOverrides {
@@ -16,6 +17,7 @@ interface PrimitiveBaseOverrides {
   dash?: boolean;
   dashSpacing?: number;
   label?: string;
+  wallMode?: SceneWallMode;
 }
 
 type RectOverrides = PrimitiveBaseOverrides & {

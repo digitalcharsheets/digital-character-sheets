@@ -83,6 +83,8 @@ describe('dioramaContentBounds: статика и динамика раздел�
       w: 2,
       h: 2,
       label: 'Vault',
+
+      wallMode: 'line',
     },
   ];
   const visible = dioramaToken({
@@ -129,6 +131,8 @@ describe('dioramaContentBounds: статика и динамика раздел�
           y: 3,
           w: 2,
           h: 2,
+
+          wallMode: 'line',
         },
       ],
     );

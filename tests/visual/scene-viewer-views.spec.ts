@@ -73,6 +73,7 @@ test.describe('просмотр сцены и вход в ведение', () =>
                 kind: 'rect',
                 role: 'wall',
                 opacity: 1,
+                wallMode: 'line',
                 x: 3,
                 y: 3,
                 w: 18,

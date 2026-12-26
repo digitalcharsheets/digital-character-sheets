@@ -40,7 +40,15 @@ export function pointString(points: DioramaPoint[]): string {
   return points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ');
 }
 
-function pathString(points: DioramaPoint[], close: boolean): string {
+/** `d` грани стены: внешний контур и дырки (evenodd) в мировых проекциях. */
+export function facePathD(
+  points: readonly DioramaPoint[],
+  holes: readonly (readonly DioramaPoint[])[] = [],
+): string {
+  return [points, ...holes].map((ring) => pathString(ring, true)).join(' ');
+}
+
+function pathString(points: readonly DioramaPoint[], close: boolean): string {
   const commands = points.map(
     (point, index) =>
       `${index === 0 ? 'M' : 'L'} ${round(point.x)} ${round(point.y)}`,

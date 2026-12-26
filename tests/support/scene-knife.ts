@@ -288,6 +288,8 @@ export function knifeSeedPatch(): ScenePatch {
       cy: SPLIT_Y,
       rx: KNIFE_ROUND_RADIUS,
       ry: KNIFE_ROUND_RADIUS,
+
+      wallMode: 'line',
     },
     {
       id: KNIFE_IDS.roundFloor,
@@ -313,6 +315,8 @@ export function knifeSeedPatch(): ScenePatch {
       cy: WINDOW_ARCH_Y,
       rx: KNIFE_ROUND_RADIUS,
       ry: KNIFE_ROUND_RADIUS,
+
+      wallMode: 'line',
     },
     {
       id: KNIFE_IDS.straightWall,

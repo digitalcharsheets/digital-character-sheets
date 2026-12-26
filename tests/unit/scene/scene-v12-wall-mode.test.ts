@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeSceneRecord,
   parseSceneValue,
+  resolveWallMode,
   SCENE_SCHEMA_VERSION,
   upgradeSceneV11,
 } from '@/lib/scene';
@@ -196,5 +197,59 @@ describe('v12: wallMode', () => {
     expect(
       upgradeSceneV11(rawScene([rect({ wallMode: 'line' })], 11)),
     ).toBeNull();
+  });
+});
+
+describe('resolveWallMode', () => {
+  it('возвращает area по умолчанию только для замкнутой стены', () => {
+    expect(
+      resolveWallMode({
+        id: 'sp_0000000001',
+        kind: 'rect',
+        role: 'wall',
+        opacity: 1,
+        x: 1,
+        y: 1,
+        w: 4,
+        h: 0.5,
+      }),
+    ).toBe('area');
+    expect(
+      resolveWallMode({
+        id: 'sp_0000000002',
+        kind: 'rect',
+        role: 'wall',
+        opacity: 1,
+        x: 1,
+        y: 1,
+        w: 4,
+        h: 0.5,
+        wallMode: 'line',
+      }),
+    ).toBe('line');
+    expect(
+      resolveWallMode({
+        id: 'sp_0000000003',
+        kind: 'polyline',
+        role: 'wall',
+        opacity: 1,
+        points: [
+          { x: 1, y: 1 },
+          { x: 4, y: 1 },
+        ],
+      }),
+    ).toBeUndefined();
+    expect(
+      resolveWallMode({
+        id: 'sp_0000000004',
+        kind: 'rect',
+        role: 'floor',
+        opacity: 1,
+        x: 1,
+        y: 1,
+        w: 4,
+        h: 4,
+      }),
+    ).toBeUndefined();
   });
 });

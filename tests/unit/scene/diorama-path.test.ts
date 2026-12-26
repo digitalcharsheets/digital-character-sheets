@@ -36,6 +36,7 @@ const CLOSED_WALL = {
     closed: true,
     label: 'Curved wall',
   }),
+  wallMode: 'line' as const,
   id: 'sp_0000000001',
 };
 const OPEN_WALL = {

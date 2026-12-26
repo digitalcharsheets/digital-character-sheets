@@ -70,6 +70,8 @@ export function exportSceneRecord(
         y: 4,
         w: 8,
         h: 0.5,
+
+        wallMode: 'line',
       },
       {
         id: 'sp_0000000004',

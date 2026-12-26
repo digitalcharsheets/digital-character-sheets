@@ -137,6 +137,8 @@ describe('фикстура «Wall styles»: схема и геометрия', (
       role: 'wall',
       dash: true,
       dashSpacing: 2,
+
+      wallMode: 'line',
     });
     expect('width' in shape(ID.wallClosedRect)).toBe(false);
   });

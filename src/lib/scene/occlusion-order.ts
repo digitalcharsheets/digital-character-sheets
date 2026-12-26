@@ -1,3 +1,4 @@
+import { pointInPolygon } from './geometry';
 import type {
   DioramaOcclusionObject,
   DioramaOcclusionToken,
@@ -73,6 +74,15 @@ function wallCoversToken(
 ): boolean {
   const t = token.token;
   const occluder = wall.occluder;
+  if (occluder?.area?.length) {
+    const size = t.size ?? 1;
+    const center = { x: (t.x ?? 0) + size / 2, y: (t.y ?? 0) + size / 2 };
+    let inside = false;
+    for (const ring of occluder.area) {
+      if (ring.closed) inside = pointInPolygon(center, ring.points) !== inside;
+    }
+    if (inside) return true;
+  }
   if (
     occluder &&
     occluder.nx !== undefined &&

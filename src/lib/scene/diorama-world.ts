@@ -1,4 +1,6 @@
+import { areaWallObjects, type AreaWallInput } from './diorama-area';
 import { dioramaCurveContours, dioramaWorldContours } from './diorama-curves';
+import { wallDashEdges } from './diorama-wall-edges';
 import type { ScenePoint, ScenePrimitive, SceneShapePrimitive } from './model';
 import { SCENE_CELL_PX } from './palette';
 import type { SceneRenderModel } from './render-model';
@@ -9,6 +11,7 @@ import {
   wallEllipseStepCap,
 } from './scene-lod';
 import { wallDashArray, wallWidthCells } from './surface-style';
+import { resolveWallMode } from './wall-mode';
 
 /**
  * ─── LANDMARK: DIORAMA WORLD ──────────────────────────────────────────────
@@ -182,6 +185,8 @@ export type DioramaWallFaceKind = 'top' | 'side-x' | 'side-y';
 export interface DioramaWallFace {
   kind: DioramaWallFaceKind;
   points: DioramaPoint[];
+  /** Дырки верхней грани area-стены (evenodd); у line-стен отсутствуют. */
+  holes?: DioramaPoint[][];
 }
 
 /** Видимая кромка стены в экранных координатах: отрезок для пунктира. */
@@ -210,6 +215,8 @@ export interface DioramaWallOccluder {
   ny?: number;
   /** Полуширина стены в клетках (для токенов, стоящих на стене). */
   halfWidth: number;
+  /** Замкнутые мировые контуры area-стены для проверки «токен на стене». */
+  area?: ReadonlyArray<{ points: ScenePoint[]; closed: boolean }>;
 }
 
 export interface DioramaWallObject {
@@ -453,6 +460,8 @@ function wallContours(
 
 /** Контуры стены в мировых клетках и её толщина — для обхода токенами. */
 export interface WallObstacleGeometry {
+  mode: 'line' | 'area';
+  /** Для line — толщина полосы; для area ширина не участвует и равна 0. */
   width: number;
   contours: Array<{ points: ScenePoint[]; closed: boolean }>;
 }
@@ -467,8 +476,10 @@ export function wallObstacleGeometry(
   primitive: SceneShapePrimitive,
   options: { ellipseMaxSteps?: number } = {},
 ): WallObstacleGeometry {
+  const mode = resolveWallMode(primitive) ?? 'line';
   return {
-    width: wallWidthCells(primitive),
+    mode,
+    width: mode === 'area' ? 0 : wallWidthCells(primitive),
     contours: wallContours(primitive, {
       ellipseMaxSteps: options.ellipseMaxSteps ?? 32,
     }).map((contour) => ({
@@ -501,6 +512,7 @@ function wallBoxes(scene: SceneRenderModel): WallBox[] {
   );
   for (const primitive of scene.primitives) {
     if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
+    if (resolveWallMode(primitive) === 'area') continue;
     const width = wallWidthCells(primitive);
     const opacity = primitive.opacity ?? 1;
     // `dashSpacing` действует только вместе с `dash`; иначе стена сплошная.
@@ -666,60 +678,6 @@ function wallFaces(corners: ScenePoint[]): DioramaWallFace[] {
   return faces;
 }
 
-function roundPoint(point: DioramaPoint): DioramaPoint {
-  return {
-    x: Math.round(point.x * 100) / 100,
-    y: Math.round(point.y * 100) / 100,
-  };
-}
-
-/**
- * Кромка в каноническом направлении (сверху вниз, затем слева направо):
- * общее ребро top и боковины приходит из разных граней в разном порядке и
- * должно дать один ключ и одну фазу пунктира. `null` — вырожденное ребро.
- */
-function normalizeEdge(
-  a: DioramaPoint,
-  b: DioramaPoint,
-): { key: string; edge: DioramaWallDashEdge } | null {
-  const first = roundPoint(a);
-  const second = roundPoint(b);
-  if (first.x === second.x && first.y === second.y) return null;
-  const swap =
-    first.y > second.y || (first.y === second.y && first.x > second.x);
-  const from = swap ? second : first;
-  const to = swap ? first : second;
-  return {
-    key: `${from.x}:${from.y}/${to.x}:${to.y}`,
-    edge: { from, to },
-  };
-}
-
-/**
- * Видимые кромки пунктирной стены: рёбра только обращённых к камере граней
- * (`wallFaces`) без повторов общих рёбер top/боковин. Так пунктир ложится на
- * верх, вертикали и нижние рёбра передних граней, а скрытые стороны в него
- * не попадают.
- */
-function wallDashEdges(
-  faces: readonly DioramaWallFace[],
-): DioramaWallDashEdge[] {
-  const edges: DioramaWallDashEdge[] = [];
-  const seen = new Set<string>();
-  for (const face of faces) {
-    for (let index = 0; index < face.points.length; index += 1) {
-      const normalized = normalizeEdge(
-        face.points[index],
-        face.points[(index + 1) % face.points.length],
-      );
-      if (normalized === null || seen.has(normalized.key)) continue;
-      seen.add(normalized.key);
-      edges.push(normalized.edge);
-    }
-  }
-  return edges;
-}
-
 /**
  * Пунктир стены: шаг — `width` × `dashSpacing`, как у плоской обводки.
  * Объект без `dash` пунктира не получает, поэтому разметка сплошных стен
@@ -788,5 +746,29 @@ export function dioramaWallObjects(
       ...(box.dash ? { dash: wallDash(box, faces) } : {}),
     });
   }
+  const ellipseMaxSteps = wallEllipseStepCap(
+    countWallEllipses(scene.primitives),
+  );
+  const areaInputs: AreaWallInput[] = [];
+  for (const primitive of scene.primitives) {
+    if (primitive.kind === 'label' || primitive.role !== 'wall') continue;
+    if (resolveWallMode(primitive) !== 'area') continue;
+    areaInputs.push({
+      id: primitive.id,
+      opacity: primitive.opacity ?? 1,
+      dash: primitive.dash === true,
+      ...(primitive.dash === true && primitive.dashSpacing !== undefined
+        ? { dashSpacing: primitive.dashSpacing }
+        : {}),
+      height: WALL_HEIGHT,
+      dashStroke: Math.round(DIORAMA_WALL_DASH_STROKE * 100) / 100,
+      contours: wallContours(primitive, { ellipseMaxSteps }).map((contour) => ({
+        points: contour.points,
+        closed: contour.closed,
+      })),
+      project: isoProject,
+    });
+  }
+  objects.push(...areaWallObjects(areaInputs));
   return objects;
 }

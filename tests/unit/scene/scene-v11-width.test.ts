@@ -104,6 +104,8 @@ describe('v11 strict: width у rect/ellipse/polygon/замкнутой arc', () 
             ],
           },
         ],
+
+        wallMode: 'line',
       }),
     ).toMatchObject({ width: 0.4 });
   });
@@ -178,7 +180,10 @@ describe('рендер: толщина flat и диорамы по width все�
   });
 
   it('strokeContentPad и диорама учитывают width новых форм', () => {
-    const wide = parsePrimitive(rect({ width: 1.5 }));
+    const wide: SceneShapePrimitive = {
+      ...parsePrimitive(rect({ width: 1.5 })),
+      wallMode: 'line',
+    };
     expect(strokeContentPad(wide)).toBeGreaterThan(0);
     expect(strokeContentPad(parsePrimitive(rect()))).toBe(0);
     // Диорама: куб вершины (4;4) шириной 1.5 имеет угол на половине 0.75.
@@ -209,7 +214,7 @@ describe('рендер: толщина flat и диорамы по width все�
     // Без width та же вершина даёт половину 0.12, а не 0.75.
     const plain = dioramaObjects({
       ...model,
-      primitives: [parsePrimitive(rect())],
+      primitives: [{ ...parsePrimitive(rect()), wallMode: 'line' as const }],
     }).find(
       (object): object is DioramaWallObject =>
         object.kind === 'wall' && object.id === 'cube:4000:4000',

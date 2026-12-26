@@ -117,6 +117,8 @@ function richScene() {
         h: 2,
         label: 'Vault',
         dash: true,
+
+        wallMode: 'line',
       },
       {
         id: 'sp_wall_polygon',
@@ -128,6 +130,8 @@ function richScene() {
           { x: 17, y: 12 },
           { x: 15, y: 15 },
         ],
+
+        wallMode: 'line',
       },
       {
         id: 'sp_wall_ellipse',
@@ -138,6 +142,8 @@ function richScene() {
         cy: 14,
         rx: 2,
         ry: 1,
+
+        wallMode: 'line',
       },
     ],
     tokens: [

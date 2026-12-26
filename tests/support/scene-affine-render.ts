@@ -667,6 +667,8 @@ export const AFFINE_WALL_RECT: RectP = {
   y: 5,
   w: 4,
   h: 1,
+
+  wallMode: 'line',
 };
 
 /** Токен (5;4) под стеной-экраном: закрыт на ~57% в identity-диораме. */

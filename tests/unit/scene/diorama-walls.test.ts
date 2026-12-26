@@ -43,6 +43,7 @@ const WALL_RECT: SceneShapePrimitive = {
   w: 4,
   h: 3,
   dash: true,
+  wallMode: 'line',
 };
 
 const WALL_POLYGON: SceneShapePrimitive = {
@@ -53,6 +54,7 @@ const WALL_POLYGON: SceneShapePrimitive = {
   points: [point(0, 0), point(6, 0), point(6, 6), point(0, 6)],
   holes: [[point(2, 2), point(4, 2), point(4, 4), point(2, 4)]],
   dash: true,
+  wallMode: 'line',
 };
 
 const WALL_ELLIPSE: SceneShapePrimitive = {
@@ -65,6 +67,7 @@ const WALL_ELLIPSE: SceneShapePrimitive = {
   rx: 2,
   ry: 1,
   dash: true,
+  wallMode: 'line',
 };
 
 const WALL_POLYLINE: SceneShapePrimitive = {
@@ -83,17 +86,14 @@ const WALL_SHAPES: SceneShapePrimitive[] = [
   WALL_ELLIPSE,
   WALL_POLYLINE,
 ];
-
 function model(primitives: ScenePrimitive[]): SceneRenderModel {
   return toRenderModelFromRecord(makeTestScene({ primitives }));
 }
-
 function render(primitives: ScenePrimitive[]): string {
   return renderToStaticMarkup(
     createElement(DioramaSvg, { scene: model(primitives) }),
   );
 }
-
 /** Слой разметки по `data-layer`: от его начала до следующего слоя. */
 function layer(markup: string, name: string): string {
   const start = markup.indexOf(`data-layer="${name}"`);

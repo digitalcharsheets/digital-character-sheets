@@ -53,6 +53,8 @@ describe('пунктир стены в диораме: все формы и со
       w: 2,
       h: 1,
       dash: true,
+
+      wallMode: 'line',
     };
     const ellipse: SceneShapePrimitive = {
       id: 'sp_w_ellipse',
@@ -64,6 +66,8 @@ describe('пунктир стены в диораме: все формы и со
       rx: 1.5,
       ry: 1,
       dash: true,
+
+      wallMode: 'line',
     };
     const polygon: SceneShapePrimitive = {
       id: 'sp_w_polygon',
@@ -75,6 +79,8 @@ describe('пунктир стены в диораме: все формы и со
         [point(9.5, 1.5), point(10.5, 1.5), point(10.5, 2.5), point(9.5, 2.5)],
       ],
       dash: true,
+
+      wallMode: 'line',
     };
     const path: SceneShapePrimitive = {
       ...makePath(GRID, [point(13, 1), point(16, 1), point(14.5, 3)], {
@@ -82,6 +88,7 @@ describe('пунктир стены в диораме: все формы и со
         closed: true,
       }),
       id: 'sp_w_path',
+      wallMode: 'line',
       width: 0.4,
       dash: true,
     };

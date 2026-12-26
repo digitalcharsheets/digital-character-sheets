@@ -73,6 +73,8 @@ describe('DioramaSvg: подписи и прозрачность', () => {
             w: 4,
             h: 2,
             label: 'Vault',
+
+            wallMode: 'line',
           },
           {
             id: 'sp_wall_polygon',
@@ -85,6 +87,8 @@ describe('DioramaSvg: подписи и прозрачность', () => {
               { x: 10, y: 5 },
             ],
             label: 'Bastion',
+
+            wallMode: 'line',
           },
           {
             id: 'sp_wall_ellipse',
@@ -96,6 +100,8 @@ describe('DioramaSvg: подписи и прозрачность', () => {
             rx: 2,
             ry: 1,
             label: 'Tower',
+
+            wallMode: 'line',
           },
           {
             id: 'sp_door',

@@ -183,6 +183,7 @@ export const WALLS_PRIMITIVES: ScenePrimitive[] = [
     opacity: 1,
     label: 'Closed 0.5',
     fillRule: 'evenodd',
+    wallMode: 'line',
     contours: [CLOSED_PATH_CONTOUR],
     width: 0.5,
     dash: true,

@@ -36,6 +36,8 @@ const WALL_RECT: ScenePrimitive = {
   y: 5,
   w: 4,
   h: 1,
+
+  wallMode: 'line',
 };
 
 const PAIR_NAMES: Array<Pick<SceneToken, 'id' | 'label' | 'x' | 'y'>> = [
