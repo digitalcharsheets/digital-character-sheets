@@ -78,7 +78,7 @@ function payloadError(parse: () => unknown): PartySceneError {
 
 describe('strict v11: версия, дефолты и normalizeTexture', () => {
   it('текущая схема v11, дефолты и миграционная фактура — off', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
     expect(DEFAULT_TEXTURE).toBe('off');
     expect(MIGRATED_TEXTURE).toBe('off');
   });
@@ -99,7 +99,7 @@ describe('strict v11: texture в записи', () => {
   it('принимает все три значения, сохраняет и перечитывает без изменений', () => {
     for (const texture of TEXTURES) {
       const parsed = parseSceneValue(makeTestScene({ texture }), null, true);
-      expect(parsed).toMatchObject({ v: 11, texture });
+      expect(parsed).toMatchObject({ v: 12, texture });
       const reread = parseSceneValue(
         JSON.parse(JSON.stringify(parsed)),
         null,
@@ -146,7 +146,7 @@ describe('strict v11: texture в записи', () => {
       true,
     );
     expect(parsed).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'strong',
       background: 'paper',
       visibleToPlayers: true,
@@ -175,7 +175,7 @@ describe('strict v11: matrix и мировые границы', () => {
       null,
       true,
     );
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.texture).toBe('off');
     for (const primitive of parsed.primitives) {
       expect(primitive.matrix).toEqual(ROTATE_90);
@@ -235,7 +235,7 @@ describe('strict v11: PATCH', () => {
     expect(parseScenePatch({ texture: 'soft' }, GRID)).toEqual({
       texture: 'soft',
     });
-    expect(parseScenePatch({ v: 11, texture: 'strong' }, GRID)).toEqual({
+    expect(parseScenePatch({ v: 12, texture: 'strong' }, GRID)).toEqual({
       texture: 'strong',
     });
     expect(

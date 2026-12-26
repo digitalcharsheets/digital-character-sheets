@@ -6,7 +6,7 @@ import { parseSceneValue } from '@/lib/scene';
 
 import {
   BASELINE_SCENE_ID,
-  makeSceneV11,
+  makeSceneV12,
   PARTY_SCENE_ID,
   readJsonFile,
   runUpgradeJson,
@@ -27,7 +27,7 @@ import {
   expectSceneRefused,
   sceneRectWith as rectWith,
   scenePortal,
-  sceneWithV11Primitives,
+  sceneWithV12Primitives,
 } from '@tests/support/data-upgrade-scenes-helpers';
 
 /**
@@ -46,7 +46,7 @@ const NO_PARENT = { locationId: undefined, portals: undefined };
 function v11Scene(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  return makeSceneV11({ ...NO_PARENT, ...overrides });
+  return makeSceneV12({ ...NO_PARENT, ...overrides });
 }
 
 const WIDE_PRIMITIVES = [
@@ -90,7 +90,7 @@ const WIDE_PRIMITIVES = [
   },
 ];
 
-describe('сцена v11 — целевая: no-op с width и группами', () => {
+describe('сцена v12 — целевая: no-op с width, wallMode и группами', () => {
   it.each(['off', 'soft', 'strong'])(
     'texture: %s, width у всех фигур и токен-группа — no-op без записи и .bak',
     (texture) => {
@@ -113,7 +113,7 @@ describe('сцена v11 — целевая: no-op с width и группами'
       expect(fs.existsSync(`${file}.bak`)).toBe(false);
       const parsed = parseSceneValue(original, null, false);
       expect(parsed.texture).toBe(texture);
-      expect(parsed.v).toBe(11);
+      expect(parsed.v).toBe(12);
       expect(
         parsed.primitives.map((item) => 'width' in item && item.width),
       ).toEqual([0.5, 0.75, 1, 1.5]);
@@ -140,13 +140,13 @@ describe('сцена v11 — целевая: no-op с width и группами'
         id: `sp_00000000${20 + index}`,
       })),
     ];
-    const base = makeSceneV11({
+    const base = makeSceneV12({
       id: PARTY_SCENE_ID,
       texture: 'strong',
       primitives,
       portals: [scenePortal()],
     });
-    const other = makeSceneV11({
+    const other = makeSceneV12({
       id: SECOND_SCENE_ID,
       locationId: 'loc_0000000001',
       portals: undefined,
@@ -232,7 +232,7 @@ describe('сцена v11 — целевая: no-op с width и группами'
   });
 });
 
-describe('сцена v11: невалидные width, группы, texture и matrix', () => {
+describe('сцена v12: невалидные width, wallMode, группы, texture и matrix', () => {
   it.each([
     [
       'rect 0.05',
@@ -294,22 +294,22 @@ describe('сцена v11: невалидные width, группы, texture и m
       'arc.width вне диапазона',
     ],
   ] as Array<[string, Record<string, unknown>, string]>)(
-    'v11: width %s — ошибка «сцена v11 невалидна», без записи',
+    'v11: width %s — ошибка «сцена v12 невалидна», без записи',
     (_label, primitive, expected) => {
       expectSceneRefused(
         harness,
-        sceneWithV11Primitives([primitive]),
+        sceneWithV12Primitives([primitive]),
         expected,
       );
     },
   );
 
-  it('смешение и битый groupId — ошибка «сцена v11 невалидна», без записи', () => {
+  it('смешение и битый groupId — ошибка «сцена v12 невалидна», без записи', () => {
     const base = v11Scene();
     const tokens = base.tokens as Array<Record<string, unknown>>;
     expectSceneRefused(
       harness,
-      sceneWithV11Primitives(
+      sceneWithV12Primitives(
         [rectWith([1, 0, 0, 1, 1, 1], { groupId: 'grp_0000000001' })],
         {
           tokens: tokens.map((token, index) =>
@@ -317,7 +317,7 @@ describe('сцена v11: невалидные width, группы, texture и m
           ),
         },
       ),
-      'сцена v11 невалидна: token #1: groupId не может быть общим у примитивов и токенов',
+      'сцена v12 невалидна: token #1: groupId не может быть общим у примитивов и токенов',
     );
     expectSceneRefused(
       harness,
@@ -325,7 +325,7 @@ describe('сцена v11: невалидные width, группы, texture и m
         ...base,
         tokens: [{ ...tokens[0], id: TOKEN_ID, groupId: 'grp_bad' }],
       },
-      'сцена v11 невалидна: token #1: groupId невалиден',
+      'сцена v12 невалидна: token #1: groupId невалиден',
     );
   });
 
@@ -335,7 +335,7 @@ describe('сцена v11: невалидные width, группы, texture и m
     ['null', null],
     ['пробел', ' off'],
   ] as Array<[string, unknown]>)(
-    'битая texture (%s) — ошибка «сцена v11 невалидна»',
+    'битая texture (%s) — ошибка «сцена v12 невалидна»',
     (_label, texture) => {
       const scene = v11Scene({ texture });
       if (texture === undefined) delete scene.texture;
@@ -348,12 +348,12 @@ describe('сцена v11: невалидные width, группы, texture и m
   );
 
   it.each(BAD_MATRIX_CASES)(
-    'v11: %s — ошибка «сцена v11 невалидна»',
+    'v11: %s — ошибка «сцена v12 невалидна»',
     (_label, matrix, expected) => {
       const scene =
         matrix === null
           ? { ...v11Scene(), matrix: [1, 0, 0, 1, 0, 0] }
-          : sceneWithV11Primitives([rectWith(matrix)]);
+          : sceneWithV12Primitives([rectWith(matrix)]);
       expectSceneRefused(harness, scene, expected);
     },
   );
@@ -361,12 +361,12 @@ describe('сцена v11: невалидные width, группы, texture и m
   it('v11: мировой образ вне холста и порталы без локации — ошибка', () => {
     expectSceneRefused(
       harness,
-      sceneWithV11Primitives([rectWith([1, 0, 0, 1, 21, 0])]),
+      sceneWithV12Primitives([rectWith([1, 0, 0, 1, 21, 0])]),
       'мировой образ выходит за холст',
     );
     expectSceneRefused(
       harness,
-      makeSceneV11({
+      makeSceneV12({
         locationId: undefined,
         portals: [scenePortal()],
       }),
@@ -374,15 +374,15 @@ describe('сцена v11: невалидные width, группы, texture и m
     );
   });
 
-  it('v12 и v13 — «новее поддерживаемой 11», файл не перезаписывается', () => {
-    for (const version of [12, 13]) {
+  it('v13 и v14 — «новее поддерживаемой 12», файл не перезаписывается', () => {
+    for (const version of [13, 14]) {
       const file = seedScene(v11Scene({ v: version }), BASELINE_SCENE_ID);
       const original = readJsonFile<Record<string, any>>(file);
       const before = snapshotTree(workspace.root);
       const applied = runUpgradeJson(args('--apply'));
       expect(applied.status).toBe(1);
       expect(applied.json.errors[0].message).toContain(
-        'новее поддерживаемой 11',
+        'новее поддерживаемой 12',
       );
       expect(applied.json.counts.applied).toBe(0);
       expect(snapshotTree(workspace.root)).toEqual(before);

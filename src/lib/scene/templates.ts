@@ -11,9 +11,14 @@ import {
   type SceneRecord,
   type SceneTexture,
   type SceneToken,
+  type SceneWallMode,
 } from './model';
 import { remapCopiedGroupIds } from './ops/group-membership';
-import { parseSceneValue, ScenePayloadError } from './validation';
+import {
+  parseSceneValue,
+  ScenePayloadError,
+  upgradeSceneV11,
+} from './validation';
 
 /**
  * ─── LANDMARK: SCENE TEMPLATES ────────────────────────────────────────────
@@ -115,6 +120,7 @@ interface ShapeExtras {
   label?: string;
   dash?: boolean;
   groupId?: string;
+  wallMode?: SceneWallMode;
 }
 
 type ShapeGeometry =
@@ -211,6 +217,7 @@ function roomTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 1, y: 1, w: 22, h: 0.5 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(
@@ -219,6 +226,7 @@ function roomTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 1, y: 14.5, w: 22, h: 0.5 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(
@@ -227,6 +235,7 @@ function roomTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 1, y: 1.5, w: 0.5, h: 13 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(
@@ -235,6 +244,7 @@ function roomTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 22.5, y: 1.5, w: 0.5, h: 13 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(sid(6), 'door', { kind: 'rect', x: 11.5, y: 14.5, w: 2, h: 0.5 }),
@@ -244,13 +254,14 @@ function roomTemplate(): SceneTemplateContent {
         { kind: 'ellipse', cx: 7.5, cy: 8, rx: 1, ry: 1 },
         {
           groupId: pillars,
+          wallMode: 'area',
         },
       ),
       shape(
         sid(8),
         'wall',
         { kind: 'ellipse', cx: 16.5, cy: 8, rx: 1, ry: 1 },
-        { groupId: pillars },
+        { groupId: pillars, wallMode: 'area' },
       ),
       shape(sid(9), 'decor', {
         kind: 'ellipse',
@@ -291,6 +302,7 @@ function corridorTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 1, y: 2, w: 22, h: 0.5 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(
@@ -299,6 +311,7 @@ function corridorTemplate(): SceneTemplateContent {
         { kind: 'rect', x: 1, y: 5.5, w: 22, h: 0.5 },
         {
           groupId: walls,
+          wallMode: 'area',
         },
       ),
       shape(sid(4), 'door', { kind: 'rect', x: 1, y: 2.5, w: 0.5, h: 3 }),
@@ -350,7 +363,7 @@ function arenaTemplate(): SceneTemplateContent {
         sid(2),
         'wall',
         { kind: 'ellipse', cx: 12, cy: 12, rx: 10.5, ry: 10.5 },
-        { label: 'Арена' },
+        { label: 'Арена', wallMode: 'line' },
       ),
       shape(
         sid(3),
@@ -358,6 +371,7 @@ function arenaTemplate(): SceneTemplateContent {
         { kind: 'ellipse', cx: 6.5, cy: 6.5, rx: 1, ry: 1 },
         {
           groupId: pillars,
+          wallMode: 'area',
         },
       ),
       shape(
@@ -366,19 +380,20 @@ function arenaTemplate(): SceneTemplateContent {
         { kind: 'ellipse', cx: 17.5, cy: 6.5, rx: 1, ry: 1 },
         {
           groupId: pillars,
+          wallMode: 'area',
         },
       ),
       shape(
         sid(5),
         'wall',
         { kind: 'ellipse', cx: 6.5, cy: 17.5, rx: 1, ry: 1 },
-        { groupId: pillars },
+        { groupId: pillars, wallMode: 'area' },
       ),
       shape(
         sid(6),
         'wall',
         { kind: 'ellipse', cx: 17.5, cy: 17.5, rx: 1, ry: 1 },
-        { groupId: pillars },
+        { groupId: pillars, wallMode: 'area' },
       ),
       shape(
         sid(7),
@@ -611,13 +626,14 @@ const TEMPLATE_PROBE_DATE = '2026-01-01T00:00:00.000Z';
  */
 export function parseTemplateContent(
   value: unknown,
+  options: { legacy?: boolean } = {},
 ): SceneTemplateContent | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
   const raw = value as Record<string, unknown>;
   const probe: Record<string, unknown> = {
-    v: SCENE_SCHEMA_VERSION,
+    v: options.legacy ? 11 : SCENE_SCHEMA_VERSION,
     id: TEMPLATE_PROBE_ID,
     name: 'template',
     grid: raw.grid,
@@ -631,7 +647,10 @@ export function parseTemplateContent(
     updatedAt: TEMPLATE_PROBE_DATE,
   };
   try {
-    const parsed: SceneRecord = parseSceneValue(probe, null, true);
+    const parsed = options.legacy
+      ? upgradeSceneV11(probe, new Set())
+      : parseSceneValue(probe, null, true);
+    if (!parsed) return null;
     return {
       grid: parsed.grid,
       background: parsed.background,

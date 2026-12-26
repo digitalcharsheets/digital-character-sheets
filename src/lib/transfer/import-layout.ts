@@ -10,12 +10,14 @@ import {
   type PartyRecordV1,
 } from '@/lib/parties';
 import {
+  SCENE_SCHEMA_VERSION,
   upgradeSceneV5,
   upgradeSceneV6,
   upgradeSceneV7,
   upgradeSceneV8,
   upgradeSceneV9,
   upgradeSceneV10,
+  upgradeSceneV11,
   type ScenePortal,
   type SceneRecord,
   type SceneTexture,
@@ -92,30 +94,31 @@ export interface RestoreLayoutInput {
  * Схема содержимого сцены по версии формата: 5.0–5.3 → v5, 5.4 → v6,
  * 5.5 → v7, 5.6 → v8, 5.7 → v9, 5.8 → v10, 5.9+ → v11.
  */
-type SceneContentSchema = 5 | 6 | 7 | 8 | 9 | 10 | 11;
+type SceneContentSchema = 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 function sceneContentSchema(
   formatVersion: string | undefined,
 ): SceneContentSchema {
-  if (formatVersion === undefined) return 11;
+  if (formatVersion === undefined) return 12;
   const [majorPart, minorPart] = formatVersion.split('.');
   const major = Number.parseInt(majorPart ?? '', 10);
   const minor = Number.parseInt(minorPart ?? '0', 10);
-  if (!Number.isFinite(major) || !Number.isFinite(minor)) return 11;
+  if (!Number.isFinite(major) || !Number.isFinite(minor)) return 12;
   if (major < 5) return 5;
-  if (major > 5) return 11;
+  if (major > 5) return 12;
   if (minor <= 3) return 5;
   if (minor === 4) return 6;
   if (minor === 5) return 7;
   if (minor === 6) return 8;
   if (minor === 7) return 9;
   if (minor === 8) return 10;
-  return 11;
+  if (minor <= 10) return 11;
+  return 12;
 }
 
 /** 5.0–5.8: содержимое сцен старше v11 и требует ленивого апгрейда. */
 function isLegacySceneFormat(formatVersion: string | undefined): boolean {
-  return sceneContentSchema(formatVersion) !== 11;
+  return sceneContentSchema(formatVersion) !== SCENE_SCHEMA_VERSION;
 }
 
 interface RestoredLocation {
@@ -200,26 +203,32 @@ async function restoreSceneContent(
       updatedAt: record.updatedAt,
     };
     const upgraded =
-      contentSchema === 10
-        ? // 5.8: v10-сцена с `matrix`, `texture` и группами токенов;
-          // апгрейд тождественный, но проверяет v10-поля строго (width у
-          // новых фигур в v10 не существовал).
-          upgradeSceneV10({ ...snapshot, v: 10, texture: scene.texture })
-        : contentSchema === 9
-          ? // 5.7: v9-сцена с `matrix`, `texture` и без групп токенов;
-            // апгрейд тождественный, но проверяет v9-поля строго.
-            upgradeSceneV9({ ...snapshot, v: 9, texture: scene.texture })
-          : contentSchema === 8
-            ? // 5.6: v8-сцена с `matrix`; локальную геометрию с активной матрицей
-              // import-geometry не снапит, поэтому разбор строгий.
-              upgradeSceneV8({ ...snapshot, v: 8 })
-            : contentSchema === 7
-              ? // 5.5: v7-сцена без `matrix`; локальную геометрию уже снапнул
-                // import-geometry (arc/path точные), поэтому разбор строгий.
-                upgradeSceneV7({ ...snapshot, v: 7 })
-              : contentSchema === 6
-                ? upgradeSceneV6({ ...snapshot, v: 6 })
-                : upgradeSceneV5({ ...snapshot, v: 5 });
+      contentSchema === 11
+        ? upgradeSceneV11({
+            ...snapshot,
+            v: 11,
+            texture: scene.texture,
+          })
+        : contentSchema === 10
+          ? // 5.8: v10-сцена с `matrix`, `texture` и группами токенов;
+            // апгрейд тождественный, но проверяет v10-поля строго (width у
+            // новых фигур в v10 не существовал).
+            upgradeSceneV10({ ...snapshot, v: 10, texture: scene.texture })
+          : contentSchema === 9
+            ? // 5.7: v9-сцена с `matrix`, `texture` и без групп токенов;
+              // апгрейд тождественный, но проверяет v9-поля строго.
+              upgradeSceneV9({ ...snapshot, v: 9, texture: scene.texture })
+            : contentSchema === 8
+              ? // 5.6: v8-сцена с `matrix`; локальную геометрию с активной матрицей
+                // import-geometry не снапит, поэтому разбор строгий.
+                upgradeSceneV8({ ...snapshot, v: 8 })
+              : contentSchema === 7
+                ? // 5.5: v7-сцена без `matrix`; локальную геометрию уже снапнул
+                  // import-geometry (arc/path точные), поэтому разбор строгий.
+                  upgradeSceneV7({ ...snapshot, v: 7 })
+                : contentSchema === 6
+                  ? upgradeSceneV6({ ...snapshot, v: 6 })
+                  : upgradeSceneV5({ ...snapshot, v: 5 });
     if (!upgraded) {
       throw new Error(
         `legacy scene content is not a valid v${contentSchema} scene`,

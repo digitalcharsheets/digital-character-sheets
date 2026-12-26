@@ -57,7 +57,7 @@ describe('ленивое чтение v6/v5', () => {
           }),
         ]),
       )!;
-      expect(parsed.v).toBe(11);
+      expect(parsed.v).toBe(12);
       const migrated = parsed.primitives[0] as ScenePathPrimitive;
       expect(migrated).toMatchObject({
         kind: 'path',
@@ -102,7 +102,7 @@ describe('ленивое чтение v6/v5', () => {
       }),
     );
     expect(parsed).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       locationId: LOCATION_ID,
       portals: [portal],
@@ -140,7 +140,7 @@ describe('ленивое чтение v6/v5', () => {
       v: 5,
     };
     const parsed = normalizeSceneRecord(v5)!;
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.texture).toBe('off');
     expect(parsed.locationId).toBe(LOCATION_ID);
     expect(parsed.primitives[0]).toMatchObject({
@@ -168,7 +168,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
     const openScene = upgradeSceneV6(
       rawV6([v6Path({ points: anchors64, closed: false })]),
     )!;
-    expect(openScene.v).toBe(11);
+    expect(openScene.v).toBe(12);
     expect(countScenePoints(openScene.primitives)).toBe(64);
     expect(scenePointCount(openScene)).toBe(64);
     expect(
@@ -201,7 +201,7 @@ describe('бюджет точек: общий helper limits.ts', () => {
       points: Array.from({ length: 24 }, (_, i) => pt(i, 15)),
     };
     const exact = normalizeSceneRecord(rawV6([...ten.slice(0, 9), polygon]))!;
-    expect(exact.v).toBe(11);
+    expect(exact.v).toBe(12);
     expect(scenePointCount(exact)).toBe(SCENE_LIMITS.totalPointsPerScene);
     expect(countScenePoints(exact.primitives)).toBe(
       SCENE_LIMITS.totalPointsPerScene,

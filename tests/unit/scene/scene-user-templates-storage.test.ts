@@ -45,7 +45,7 @@ describe('localStorage: чтение и запись', () => {
     expect(
       JSON.parse(storage.values.get(userTemplatesKey(PARTY)) ?? ''),
     ).toEqual({
-      v: 1,
+      v: 2,
       templates: [template],
     });
 
@@ -72,7 +72,7 @@ describe('localStorage: чтение и запись', () => {
     storage.values.set(key, JSON.stringify([valid]));
     expect(readUserTemplates(storage, PARTY)).toEqual([]);
 
-    storage.values.set(key, JSON.stringify({ v: 2, templates: [valid] }));
+    storage.values.set(key, JSON.stringify({ v: 3, templates: [valid] }));
     expect(readUserTemplates(storage, PARTY)).toEqual([]);
 
     storage.values.set(key, JSON.stringify({ v: 1, templates: 'nope' }));
@@ -81,7 +81,7 @@ describe('localStorage: чтение и запись', () => {
     storage.values.set(
       key,
       JSON.stringify({
-        v: 1,
+        v: 2,
         templates: [
           valid,
           { ...valid, id: 'tpl_short' },
@@ -121,7 +121,7 @@ describe('localStorage: чтение и запись', () => {
     };
     storage.values.set(
       userTemplatesKey(PARTY),
-      JSON.stringify({ v: 1, templates: [tampered] }),
+      JSON.stringify({ v: 2, templates: [tampered] }),
     );
     const [read] = readUserTemplates(storage, PARTY);
     expect(read.content.tokens).toHaveLength(1);
@@ -178,7 +178,7 @@ describe('localStorage: чтение и запись', () => {
     }
     storage.values.set(
       userTemplatesKey(PARTY),
-      JSON.stringify({ v: 1, templates: [...templates, templates[0]] }),
+      JSON.stringify({ v: 2, templates: [...templates, templates[0]] }),
     );
     const read = readUserTemplates(storage, PARTY);
     expect(read).toHaveLength(SCENE_USER_TEMPLATES_LIMIT);
@@ -284,5 +284,35 @@ describe('normalizeUserTemplate / instantiateUserTemplate', () => {
       content: { ...template.content, primitives: [{ id: 'sp_bad' }] },
     } as unknown as SceneUserTemplate;
     expect(() => instantiateUserTemplate(tampered)).toThrow(SceneTemplateError);
+  });
+});
+
+describe('legacy v1 user templates → v12', () => {
+  it('v1-конверт без режимов поднимает содержимое по v11-эвристике', () => {
+    const storage = memoryStorage();
+    const current = templateFromScene();
+    const legacy = {
+      ...current,
+      content: {
+        ...current.content,
+        primitives: current.content.primitives.map((primitive) => {
+          const copy = { ...primitive } as Record<string, unknown>;
+          delete copy.wallMode;
+          return copy;
+        }),
+      },
+    };
+    storage.values.set(
+      userTemplatesKey(PARTY),
+      JSON.stringify({ v: 1, templates: [legacy] }),
+    );
+    const [read] = readUserTemplates(storage, PARTY);
+    const walls = read.content.primitives.filter(
+      (primitive) => primitive.kind !== 'label' && primitive.role === 'wall',
+    );
+    expect(walls).toHaveLength(2);
+    for (const primitive of walls) {
+      expect(primitive).toMatchObject({ wallMode: 'area' });
+    }
   });
 });

@@ -53,7 +53,7 @@ describe('сцена v9 → v11: тождественный шаг', () => {
     (texture) => {
       const file = seedScene(v9Scene({ texture }), BASELINE_SCENE_ID);
       const { original, stored } = applySceneUpgrade(harness, file);
-      expect(stored.v).toBe(11);
+      expect(stored.v).toBe(12);
       expect(stored.texture).toBe(texture);
       expect(stored.rev).toBe(original.rev + 1);
       expect(readJsonFile(`${file}.bak`)).toEqual(original);
@@ -126,7 +126,7 @@ describe('сцена v9 → v11: тождественный шаг', () => {
     expect(applied.status).toBe(0);
     expect(applied.json.errors).toEqual([]);
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(11);
+    expect(stored.v).toBe(12);
     expect(stored.texture).toBe('strong');
     // Шаг 9→11 тождественный: поля, включая identity-матрицу, как есть.
     expect(stored.primitives).toEqual(original.primitives);
@@ -135,7 +135,7 @@ describe('сцена v9 → v11: тождественный шаг', () => {
     expect(stored.rev).toBe(original.rev + 1);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.primitives[2].groupId).toBe('grp_0000000001');
     expect(parsed.primitives[3].groupId).toBe('grp_0000000001');
   });
@@ -190,9 +190,9 @@ describe('сцена v9 → v11: тождественный шаг', () => {
       makeSceneV9,
       9,
     );
-    expect(source.v).toBe(11);
+    expect(source.v).toBe(12);
     expect(source.portals).toEqual([scenePortal()]);
-    expect(target.v).toBe(11);
+    expect(target.v).toBe(12);
     expect(target.locationId).toBe('loc_0000000001');
   });
 

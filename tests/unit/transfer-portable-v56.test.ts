@@ -92,7 +92,7 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     ]);
     // `texture` в 5.6 не существует: сцена получает off, как после 8→9→10.
     expect(scenes.map((scene) => scene.texture)).toEqual(['off', 'off']);
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
 
     const parsedPortable = parsePortableTable(
       JSON.parse(JSON.stringify(portalTable)),
@@ -274,7 +274,7 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
     }
   });
 
-  it('принимает 5.0–5.10, отклоняет 5.11+, чужие мажоры', () => {
+  it('принимает 5.0–5.11, отклоняет 5.12+, чужие мажоры', () => {
     const table = makePortableTable();
     for (const version of [
       '5.0',
@@ -288,12 +288,13 @@ describe('portable 5.6 и старые 5.0–5.6: чтение и texture off', 
       '5.8',
       '5.9',
       '5.10',
+      '5.11',
     ]) {
       const parsed = parseTable(table, version);
       expect(parsed.ok, version).toBe(true);
       if (parsed.ok) expect(parsed.metadata.version, version).toBe(version);
     }
-    for (const version of ['5.11', '6.0', '4.1']) {
+    for (const version of ['5.12', '6.0', '4.1']) {
       const parsed: ParseExportResult = parseTable(table, version);
       expect(parsed.ok, version).toBe(false);
       if (parsed.ok) continue;

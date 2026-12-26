@@ -87,7 +87,7 @@ test.describe('столы: список', () => {
   });
 
   test(
-    'экспорт стола — конверт 5.10 без секретов',
+    'экспорт стола — конверт 5.11 без секретов',
     { tag: '@fast' },
     async ({ page, context }) => {
       await prepare(context);
@@ -119,7 +119,7 @@ test.describe('столы: список', () => {
       expect(payload.metadata).toMatchObject({
         appName: 'Digital Character Sheets',
         kind: 'table',
-        version: '5.10',
+        version: '5.11',
         tableCount: 1,
       });
       expect(payload.table.name).toBeTruthy();
@@ -167,7 +167,7 @@ test.describe('столы: список', () => {
       expect(payload.metadata).toMatchObject({
         appName: 'Digital Character Sheets',
         kind: 'backup',
-        version: '5.10',
+        version: '5.11',
       });
       // Посеянный аккаунт владеет одним столом; игрок в чужом в бэкап не идёт.
       expect(payload.metadata.tableCount).toBeGreaterThan(0);

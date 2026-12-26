@@ -1011,6 +1011,17 @@ export function makeSceneV11(
   return { ...scene, v: 11, primitives, ...overrides };
 }
 
+/**
+ * Сцена v12 (текущая цель): v11-поля плюс `wallMode` у замкнутых стен. Фикстура
+ * без явных режимов проверяет v12-дефолт `area`; конкретные сцены задают режим
+ * через `overrides.primitives`.
+ */
+export function makeSceneV12(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { ...makeSceneV11(overrides), v: 12, ...overrides };
+}
+
 // ── столы ───────────────────────────────────────────────────────────────────
 
 export const PARTY_ID = 'p_0000000001';

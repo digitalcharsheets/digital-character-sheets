@@ -67,7 +67,7 @@ describe('display/player payload: groupId токена не уходит', () =>
       createdAt: source.createdAt,
       updatedAt: source.updatedAt,
     });
-    expect(record.v).toBe(11);
+    expect(record.v).toBe(12);
     for (const token of record.tokens) {
       expect(token).not.toHaveProperty('groupId');
     }

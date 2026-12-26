@@ -67,8 +67,8 @@ describe('сцена v8 → v11: texture off и строгая проверка 
         change.details.texture,
       ]),
     ).toEqual([
-      [8, 11, 'off'],
-      [8, 11, 'off'],
+      [8, 12, 'off'],
+      [8, 12, 'off'],
     ]);
     expect(snapshotTree(workspace.root)).toEqual(before);
 
@@ -88,7 +88,7 @@ describe('сцена v8 → v11: texture off и строгая проверка 
 
     // Strict-парсер v9 хранит не-identity матрицы и опускает identity.
     const parsed = parseSceneValue(source, null, false);
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.texture).toBe('off');
     const byId = new Map(parsed.primitives.map((item) => [item.id, item]));
     expect(byId.get('sp_0000000011')).toMatchObject({

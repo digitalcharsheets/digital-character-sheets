@@ -8,7 +8,7 @@ import {
   makeLocation,
   makePartyV3,
   makeSceneV4,
-  makeSceneV11,
+  makeSceneV12,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -52,7 +52,7 @@ function sceneAt(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
   return {
-    ...makeSceneV11({
+    ...makeSceneV12({
       id,
       locationId: 'loc_0000000001',
       portals: undefined,
@@ -231,7 +231,7 @@ describe('party v3 → v4: холст локаций по bbox', () => {
     const scene = readJsonFile<Record<string, any>>(
       `${partyFile().replace(/party\.json$/, '')}scenes/${SECOND_SCENE_ID}.json`,
     );
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.locationId).toBe('loc_0000000001');
   });

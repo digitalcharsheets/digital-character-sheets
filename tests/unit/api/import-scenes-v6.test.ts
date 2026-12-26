@@ -185,12 +185,12 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
       table,
     );
     expect(body.warnings).toEqual([{ code: 'copy_on_repeat' }]);
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
 
     const { byName } = await importedScenes(imported, secondAccount.uid);
     const scene = byName.get('Кривые')!;
     const target = byName.get('Соседний зал')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('off');
     expect(scene.visibleToPlayers).toBe(true);
     // Точная геометрия не снапится: значения совпадают с исходными; matrix нет.
@@ -225,7 +225,7 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
     const { byName } = await importedScenes(imported, owner.uid);
     const scene = byName.get('Зал')!;
     const target = byName.get('Соседний зал')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toHaveLength(2);
     expect(scene.primitives[1]).toMatchObject({
@@ -271,7 +271,7 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
         label: 'Выход',
       },
     ]);
-    expect(parseSceneValue(scene, null, true).v).toBe(11);
+    expect(parseSceneValue(scene, null, true).v).toBe(12);
   });
 
   it('5.8 roundtrip: matrix и texture переносятся без потерь, локальная геометрия не снапится', async () => {
@@ -313,7 +313,7 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
 
     const { byName } = await importedScenes(imported, secondAccount.uid);
     const scene = byName.get('Матрицы')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('strong');
     // Локальная геометрия и матрицы совпадают с исходными (без снапа).
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
@@ -344,11 +344,11 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
     );
     const { byName } = await importedScenes(imported, owner.uid);
     const scene = byName.get('Зал')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toEqual(v7CurveScenePrimitives());
     expect(JSON.stringify(scene)).not.toContain('"matrix"');
-    expect(parseSceneValue(scene, null, true).v).toBe(11);
+    expect(parseSceneValue(scene, null, true).v).toBe(12);
     expect(scene.portals).toHaveLength(1);
   });
 
@@ -391,7 +391,7 @@ describe('POST /api/import: сцены v11 (portable 5.8), апгрейд 5.6, 5
     const { byName } = await importedScenes(imported, owner.uid);
     const broken = byName.get('Смещённая');
     if (broken) {
-      expect(broken.v).toBe(11);
+      expect(broken.v).toBe(12);
       expect(broken.texture).toBe('off');
       expect(broken.primitives).toEqual([]);
     }

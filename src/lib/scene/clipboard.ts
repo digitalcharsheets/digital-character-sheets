@@ -14,7 +14,11 @@ import {
   tokenIdsOf,
   type SceneSelection,
 } from './ops/selection';
-import { parseSceneValue, ScenePayloadError } from './validation';
+import {
+  applyLegacyWallModesToPrimitives,
+  parseSceneValue,
+  ScenePayloadError,
+} from './validation';
 
 /**
  * ─── LANDMARK: SCENE CLIPBOARD ────────────────────────────────────────────
@@ -49,7 +53,9 @@ import { parseSceneValue, ScenePayloadError } from './validation';
 /** Метка формата буфера: чужие JSON-строки не принимаем за сцену. */
 export const SCENE_CLIPBOARD_KIND = 'dcs-scene-clipboard';
 /** Версия формата буфера; несовпадение — явный отказ `unsupported-version`. */
-export const SCENE_CLIPBOARD_VERSION = 1;
+export const SCENE_CLIPBOARD_VERSION = 2;
+/** Старый буфер без `wallMode`; поднимается по v11-эвристике. */
+export const SCENE_CLIPBOARD_LEGACY_VERSION = 1;
 
 /** Снимок выбранного: только данные, без id сцены/стола. */
 export interface SceneClipboardPayload {
@@ -158,18 +164,26 @@ function parseSceneClipboardValue(value: unknown): SceneClipboardParseResult {
   if (typeof value.version !== 'number' || !Number.isInteger(value.version)) {
     return { ok: false, reason: 'invalid-format' };
   }
-  if (value.version !== SCENE_CLIPBOARD_VERSION) {
+  if (
+    value.version !== SCENE_CLIPBOARD_VERSION &&
+    value.version !== SCENE_CLIPBOARD_LEGACY_VERSION
+  ) {
     return { ok: false, reason: 'unsupported-version' };
   }
   if (!Array.isArray(value.primitives) || !Array.isArray(value.tokens)) {
     return { ok: false, reason: 'invalid-format' };
   }
+  const primitives =
+    value.version === SCENE_CLIPBOARD_LEGACY_VERSION
+      ? applyLegacyWallModesToPrimitives(value.primitives)
+      : value.primitives;
+  if (!primitives) return { ok: false, reason: 'invalid-format' };
   return {
     ok: true,
     payload: {
       kind: SCENE_CLIPBOARD_KIND,
       version: SCENE_CLIPBOARD_VERSION,
-      primitives: value.primitives as ScenePrimitive[],
+      primitives: primitives as ScenePrimitive[],
       tokens: value.tokens as SceneToken[],
     },
   };

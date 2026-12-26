@@ -13,6 +13,7 @@
  * публичный API, который сужается по мере разрезки UI и parties.
  */
 export * from './model';
+export * from './wall-mode';
 export * from './defaults';
 export * from './limits';
 export * from './palette';

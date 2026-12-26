@@ -79,7 +79,7 @@ describe('ленивое чтение v10 → v11', () => {
     );
     const parsed = normalizeSceneRecord(raw)!;
     expect(parsed).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'soft',
       rev: 7,
       locationId: LOCATION_ID,
@@ -177,7 +177,7 @@ describe('ленивое чтение v10 → v11', () => {
   });
 
   it('upgradeSceneV10 берёт только v10 и не трогает v11/v9/v8/мусор', () => {
-    expect(upgradeSceneV10(rawV10())).toMatchObject({ v: 11 });
+    expect(upgradeSceneV10(rawV10())).toMatchObject({ v: 12 });
     expect(upgradeSceneV10(makeTestScene())).toBeNull();
     expect(upgradeSceneV10({ ...rawV10(), v: 9 })).toBeNull();
     expect(upgradeSceneV10({ ...rawV10(), v: 8 })).toBeNull();
@@ -190,21 +190,21 @@ describe('ленивое чтение v10 → v11', () => {
     expect(upgradeSceneV10(legacy)).toBeNull();
     expect(
       upgradeSceneV10(legacy, new Set(), { lenientGeometry: true }),
-    ).toMatchObject({ v: 11 });
+    ).toMatchObject({ v: 12 });
     expect(normalizeSceneRecord(legacy)?.primitives[0]).toMatchObject({
       x: 1.3,
     });
   });
 });
 
-describe('границы версий v11', () => {
-  it('SCENE_SCHEMA_VERSION = 11; v11 strict, v12+ не читается', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+describe('границы версий v12', () => {
+  it('SCENE_SCHEMA_VERSION = 12; v12 strict, v13+ не читается', () => {
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
     const withWidth = makeTestScene({
-      primitives: [rectWith({ width: 0.5 }) as never],
+      primitives: [rectWith({ width: 0.5, wallMode: 'area' }) as never],
     });
     expect(normalizeSceneRecord(withWidth)).toEqual(withWidth);
-    for (const version of [12, 13]) {
+    for (const version of [13, 14]) {
       expect(
         normalizeSceneRecord({ ...makeTestScene(), v: version }),
         `v${version}`,
@@ -212,7 +212,7 @@ describe('границы версий v11', () => {
     }
   });
 
-  it('v11 strict: width у всех фигур сохраняется, невалидный — ошибка', () => {
+  it('v12 strict: width у всех фигур сохраняется, невалидный — ошибка', () => {
     const primitives = [
       rectWith({ width: 0.1 }),
       {
@@ -243,7 +243,7 @@ describe('границы версий v11', () => {
     const parsed = normalizeSceneRecord(
       makeTestScene({ primitives: primitives as never }),
     )!;
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(
       parsed.primitives.map((item) => 'width' in item && item.width),
     ).toEqual([0.1, 2, 0.75, 1.5]);

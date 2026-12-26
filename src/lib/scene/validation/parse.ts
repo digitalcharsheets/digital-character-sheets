@@ -38,6 +38,7 @@ import {
   type SceneTokenSize,
 } from '../model';
 import { SCENE_MATRIX_LIMITS } from '../transform';
+import { isClosedShapePrimitive } from '../wall-mode';
 import { primitiveWorldCanvasBounds } from '../world-geometry';
 import { normalizeArcGeometry, normalizeCurvePathGeometry } from './curves';
 import {
@@ -358,6 +359,9 @@ function normalizePrimitive(
   const matrix = normalizeSceneMatrix(value.matrix);
 
   if (value.kind === 'label') {
+    if (value.wallMode !== undefined) {
+      invalid('wallMode is allowed only for closed wall shapes');
+    }
     if (!coordinateInRange(value.x, grid.cols, 'x', ctx)) {
       invalid(`label.x must be snapped inside 0…${grid.cols}`);
     }
@@ -400,6 +404,10 @@ function normalizePrimitive(
   if (typeof value.role !== 'string' || !SHAPE_ROLES.has(value.role)) {
     invalid('primitive.role is not supported');
   }
+  const wallMode = value.wallMode;
+  if (wallMode !== undefined && wallMode !== 'line' && wallMode !== 'area') {
+    invalid('primitive.wallMode must be line or area');
+  }
   if (value.dash !== undefined && typeof value.dash !== 'boolean') {
     invalid('primitive.dash must be a boolean');
   }
@@ -428,6 +436,13 @@ function normalizePrimitive(
     ...(groupId === undefined ? {} : { groupId }),
     ...(matrix === undefined ? {} : { matrix }),
   } as SceneShapePrimitive;
+  const closedWall = value.role === 'wall' && isClosedShapePrimitive(primitive);
+  if (value.wallMode !== undefined && !closedWall) {
+    invalid('wallMode is allowed only for closed wall shapes');
+  }
+  if (closedWall) {
+    primitive.wallMode = wallMode === 'line' ? 'line' : 'area';
+  }
   if (value.label !== undefined) {
     primitive.label = text(value.label, {
       required: false,

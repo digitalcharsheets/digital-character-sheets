@@ -77,9 +77,15 @@ describe('POST /api/import: portable 5.9 → v11 и 5.8 → v11', () => {
     );
     const { byName } = await importedScenes(party, owner.uid);
     const scene = byName.get('Толстые стены')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('soft');
-    expect(scene.primitives).toEqual(widthScenePrimitives());
+    expect(scene.primitives).toEqual(
+      widthScenePrimitives().map((primitive) =>
+        primitive.id === 'sp_0000000008'
+          ? { ...primitive, wallMode: 'line' }
+          : primitive,
+      ),
+    );
     expect(
       scene.primitives.map((item) =>
         'width' in item ? item.width : undefined,

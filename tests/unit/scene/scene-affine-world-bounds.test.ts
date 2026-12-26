@@ -27,7 +27,7 @@ import {
 import {
   expectSceneRefused,
   sceneWithV8Primitives,
-  sceneWithV11Primitives,
+  sceneWithV12Primitives,
 } from '@tests/support/data-upgrade-scenes-helpers';
 import { measureDenseAffineScene } from '@tests/support/scene-affine-dense';
 import {
@@ -271,7 +271,7 @@ describe('data:upgrade: мировые границы', () => {
       arcActualInsideFullOutside(),
       pathArcActualInsideFullOutside(),
     ] as unknown as Array<Record<string, unknown>>;
-    seedScene(sceneWithV11Primitives(primitives), BASELINE_SCENE_ID);
+    seedScene(sceneWithV12Primitives(primitives), BASELINE_SCENE_ID);
     const before = snapshotTree(workspace.root);
     expectNoopDryRun(args('--dry-run'), workspace.root, before, {
       scenes: { scanned: 1, changed: 0, unchanged: 1 },

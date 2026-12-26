@@ -14,6 +14,7 @@ import {
   makeSceneV9,
   makeSceneV10,
   makeSceneV11,
+  makeSceneV12,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -113,6 +114,20 @@ export function sceneWithV11Primitives(
   };
 }
 
+export function sceneWithV12Primitives(
+  primitives: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    ...makeSceneV12({
+      locationId: undefined,
+      portals: undefined,
+      ...overrides,
+    }),
+    primitives,
+  };
+}
+
 /** Apply отклонён (exit 1, без записи и `.bak`); проверить сообщение и путь. */
 export function expectSceneApplyRejected(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
@@ -164,7 +179,7 @@ export function expectSceneMigratedHeader(
   stored: Record<string, any>,
   original: Record<string, any>,
 ): void {
-  expect(stored.v).toBe(11);
+  expect(stored.v).toBe(12);
   expect(stored.texture).toBe(original.texture ?? 'off');
   expect(stored.rev).toBe(original.rev + 1);
   expect(Date.parse(stored.updatedAt)).toBeGreaterThan(
@@ -215,8 +230,8 @@ export function expectLocatedPairUpgrade(
       change.details.texture,
     ]),
   ).toEqual([
-    ['scene', fromVersion, 11, 'soft'],
-    ['scene', fromVersion, 11, 'strong'],
+    ['scene', fromVersion, 12, 'soft'],
+    ['scene', fromVersion, 12, 'strong'],
   ]);
   expect(snapshotTree(harness.workspace.root)).toEqual(before);
 
@@ -236,7 +251,7 @@ export function expectLocatedPairUpgrade(
 export function expectLocatedScenesDryRun(
   harness: Pick<UpgradeTestHarness, 'args' | 'workspace'>,
   expected: ReadonlyArray<{ sceneId: string; fromVersion: number }>,
-  toVersion = 11,
+  toVersion = 12,
 ): { dry: UpgradeJsonRun; before: SnapshotEntry[] } {
   const before = snapshotTree(harness.workspace.root);
   const dry = runUpgradeJson(harness.args('--dry-run'));

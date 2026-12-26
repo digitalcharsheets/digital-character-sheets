@@ -38,6 +38,13 @@ const DASH_SPACING = {
 
 const LABEL = { type: 'string', maxLength: 80 };
 
+export const WALL_MODE = {
+  type: 'string',
+  enum: ['line', 'area'],
+  description:
+    'Scene v12 closed wall mode: `line` contour or `area` filled footprint. Only a closed `role: "wall"` may carry it.',
+};
+
 const WIDTH = {
   type: 'number',
   minimum: 0.1,
@@ -137,7 +144,7 @@ export const sceneCurveSchemas = {
       'closed',
     ],
     description:
-      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall; `closed: true` is the area "arc + straight chord". Scene v11 allows `width` (0.1–2, default 0.24) on both: it strokes walls/doors and dashed contours, while a closed fill without a stroke stores it without a visible effect. `role`, `opacity`, `dash`, `dashSpacing`, `label`, an optional `groupId` and the scene-v8 affine `matrix` work as on other shapes; `points`/`holes` are not accepted.',
+      'Parametric elliptical arc (scene v7). Angles are degrees: 0° = +X, positive direction is clockwise in screen coordinates (y down); `0 <= start < 360` and `start < end < start + 360` (a full 360° turn is an `ellipse`, never an arc). Geometry is exact (off-grid); the full ellipse `cx ± rx`, `cy ± ry` must fit the scene grid. `closed: false` is an open arc/wall; `closed: true` is the area "arc + straight chord". Scene v12 allows `width` (0.1–2, default 0.24) on both: it strokes walls/doors and dashed contours, while a closed fill without a stroke stores it without a visible effect. `role`, `opacity`, `dash`, `dashSpacing`, `label`, an optional `groupId` and the scene-v8 affine `matrix` work as on other shapes; `points`/`holes` are not accepted.',
     properties: {
       id: PRIMITIVE_ID,
       kind: { type: 'string', enum: ['arc'] },
@@ -169,6 +176,7 @@ export const sceneCurveSchemas = {
         description:
           'Stroke width in cells (0.1–2); default 0.24. Allowed on any arc since scene v11: an open arc/wall uses it as stroke width, a closed arc as wall/door or dashed-contour width (a plain fill has no stroke, so width is not visible).',
       },
+      wallMode: WALL_MODE,
       label: LABEL,
       dash: DASH,
       dashSpacing: DASH_SPACING,
@@ -199,6 +207,7 @@ export const sceneCurveSchemas = {
         description:
           'Stroke width in cells (0.1–2); default 0.24. Allowed on any v7 path.',
       },
+      wallMode: WALL_MODE,
       label: LABEL,
       dash: DASH,
       dashSpacing: DASH_SPACING,

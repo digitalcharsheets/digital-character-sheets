@@ -107,7 +107,7 @@ describe('POST /api/import: старые 5.0–5.3 сцены поднимают
       expect(list.scenes).toHaveLength(1);
       expect(imported.chapters).toMatchObject([{ name: 'Акт I', order: 0 }]);
       const scene = byName.get('Старый зал')!;
-      expect(scene.v).toBe(11);
+      expect(scene.v).toBe(12);
       expect(scene.texture).toBe('off');
       expect(scene.chapterId).toBe(imported.chapters[0].id);
       expect(scene.visibleToPlayers).toBe(true);
@@ -143,7 +143,7 @@ describe('POST /api/import: старые 5.0–5.3 сцены поднимают
       expect(JSON.stringify(scene)).not.toContain('groupId');
       expect(JSON.stringify(scene)).not.toContain('"kind":"path"');
       expect(JSON.stringify(scene)).not.toContain('"matrix"');
-      expect(parseSceneValue(scene, null, true).v).toBe(11);
+      expect(parseSceneValue(scene, null, true).v).toBe(12);
     },
   );
 
@@ -166,11 +166,11 @@ describe('POST /api/import: старые 5.0–5.3 сцены поднимают
     const { list } = await importedScenes(imported, owner.uid);
     expect(list.scenes).toHaveLength(1);
     const scene = await getPartyScene(imported, owner.uid, list.scenes[0].id);
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('off');
     expect(scene.chapterId).toBe(imported.chapters[0].id);
     expect(scene.primitives).toHaveLength(3);
     expect(scene.tokens).toHaveLength(1);
-    expect(parseSceneValue(scene, null, true).v).toBe(11);
+    expect(parseSceneValue(scene, null, true).v).toBe(12);
   });
 });

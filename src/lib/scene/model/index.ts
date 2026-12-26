@@ -75,6 +75,13 @@ export type SceneMatrix = [number, number, number, number, number, number];
 export type ScenePrimitiveRole =
   'floor' | 'wall' | 'door' | 'water' | 'hazard' | 'decor';
 
+/**
+ * Режим замкнутой стены: `line` — контур (кольцо, рамка), `area` —
+ * заполненная площадь (толстая стена, колонна). Поле допустимо только у
+ * замкнутой фигуры с ролью `wall`; у открытой стены оно не хранится.
+ */
+export type SceneWallMode = 'line' | 'area';
+
 interface SceneShapeBase {
   id: string;
   role: ScenePrimitiveRole;
@@ -94,6 +101,11 @@ interface SceneShapeBase {
    * картинку не влияет; матрица v8 толщину не масштабирует.
    */
   width?: number;
+  /**
+   * Режим замкнутой стены (v12). У открытой стены и не-стены поле
+   * отсутствует; у замкнутой стены без поля применяется дефолт `area`.
+   */
+  wallMode?: SceneWallMode;
   /**
    * Группа примитивов: `grp_` + 10 Crockford base32. Группа плоская (без
    * вложенности) и не хранит состав отдельно — членство задаёт это поле у
@@ -315,10 +327,10 @@ export interface ScenePortal {
 }
 
 /** Текущая схема сцены; другие версии рантайм не принимает. */
-export const SCENE_SCHEMA_VERSION = 11;
+export const SCENE_SCHEMA_VERSION = 12;
 
 export interface SceneRecord {
-  v: 11;
+  v: 12;
   id: string;
   name: string;
   grid: SceneGrid;

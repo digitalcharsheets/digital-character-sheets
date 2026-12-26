@@ -14,7 +14,7 @@ import {
   makeSceneV6,
   makeSceneV7,
   makeSceneV9,
-  makeSceneV11,
+  makeSceneV12,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -82,7 +82,7 @@ describe('несогласованное состояние и fail-closed', () 
       TRASH_PARTY_ID,
     );
     seedScene(
-      makeSceneV11({
+      makeSceneV12({
         id: 'sc_0000000005',
         locationId: undefined,
         portals: undefined,

@@ -113,7 +113,7 @@ describe('PATCH /scenes: группы токенов v10 в схеме v11', () 
     });
     expect(response.status).toBe(200);
     const patched = (await response.json()).scene;
-    expect(patched).toMatchObject({ v: 11, rev: 2 });
+    expect(patched).toMatchObject({ v: 12, rev: 2 });
     expect(patched.tokens.map((t: { groupId?: string }) => t.groupId)).toEqual([
       TOKEN_GROUP,
       TOKEN_GROUP,
@@ -122,7 +122,7 @@ describe('PATCH /scenes: группы токенов v10 в схеме v11', () 
     expect(
       (stored.tokens as Array<{ groupId?: string }>).map((t) => t.groupId),
     ).toEqual([TOKEN_GROUP, TOKEN_GROUP]);
-    expect(parseSceneValue(stored, null, true).v).toBe(11);
+    expect(parseSceneValue(stored, null, true).v).toBe(12);
   });
 
   it('смешение groupId у примитивов и токенов в одном PATCH — 400, сцена не меняется', async () => {

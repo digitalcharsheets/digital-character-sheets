@@ -272,12 +272,12 @@ describe('строгий v11: path', () => {
   });
 });
 
-describe('PATCH: строгий v11', () => {
+describe('PATCH: строгий v12', () => {
   const grid = makeTestScene().grid;
 
   it('принимает v:11 и без v, отклоняет v:5–v:10', () => {
     expect(parseScenePatch({ name: 'Зал' }, grid)).toEqual({ name: 'Зал' });
-    expect(parseScenePatch({ v: 11, name: 'Зал' }, grid)).toEqual({
+    expect(parseScenePatch({ v: 12, name: 'Зал' }, grid)).toEqual({
       name: 'Зал',
     });
     for (const version of [5, 6, 7, 8, 9, 10]) {

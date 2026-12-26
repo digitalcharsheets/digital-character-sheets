@@ -24,7 +24,7 @@ import {
 } from '@tests/support/openapi-scene-helpers';
 
 /**
- * OpenAPI: сцена schema v11 (v10-поля плюс `width` 0.1–2 у всех фигур),
+ * OpenAPI: сцена schema v12 (v10-поля плюс `width` 0.1–2 у всех фигур),
  * portable 5.9 в transfer-описаниях. Здесь — форма схем
  * (`SceneToken.groupId`, `SceneTexture` в SceneView/сводках/display/create/
  * patch, `SceneMatrix`, `matrix` во всех вариантах `ScenePrimitive`), версии
@@ -33,20 +33,21 @@ import {
  * `openapi-scene-tokens-shapes.test.ts`.
  */
 
-describe('OpenAPI: сцена v11, width и группы токенов', () => {
-  it('версия API, SceneView.v = 11 и PATCH v = 11', () => {
-    expect(API_VERSION).toBe('1.19.0');
-    expect(openApiDocument.info.version).toBe('1.19.0');
+describe('OpenAPI: сцена v12, width и группы токенов', () => {
+  it('версия API, SceneView.v = 12 и PATCH v = 12', () => {
+    expect(API_VERSION).toBe('1.20.0');
+    expect(openApiDocument.info.version).toBe('1.20.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
-      enum: [11],
+      enum: [12],
     });
     expect(schemas.ScenePatchRequest.properties.v).toMatchObject({
       type: 'integer',
-      enum: [11],
+      enum: [12],
     });
     const validate = getValidator('SceneView');
     expect(validate(scene())).toBe(true);
+    expect(validate(scene({ v: 11 }))).toBe(false);
     expect(validate(scene({ v: 10 }))).toBe(false);
     expect(validate(scene({ v: 9 }))).toBe(false);
     expect(validate(scene({ v: 8 }))).toBe(false);
@@ -224,11 +225,11 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
     });
   });
 
-  it('ScenePatchRequest: v:11, width, texture, matrix и groupId токена; v:10/v:9 — 400', () => {
+  it('ScenePatchRequest: v:12, width, texture, matrix и groupId токена; v:11/v:10/v:9 — 400', () => {
     const validate = getValidator('ScenePatchRequest');
     expect(
       validate({
-        v: 11,
+        v: 12,
         texture: 'soft',
         primitives: [
           arcPrimitive({ groupId: GROUP_ID, matrix: ROTATION }),
@@ -254,7 +255,8 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
     expect(validate({ primitives: [arcPrimitive({ matrix: ROTATION })] })).toBe(
       true,
     );
-    expect(validate({ v: 11 })).toBe(true);
+    expect(validate({ v: 12 })).toBe(true);
+    expect(validate({ v: 11 })).toBe(false);
     expect(validate({ v: 10 })).toBe(false);
     expect(validate({ v: 9 })).toBe(false);
     expect(validate({ v: 8 })).toBe(false);
@@ -300,12 +302,12 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
     ).toBe(false);
   });
 
-  it('описания путей: v11, PATCH v10→400, width, texture и группы токенов', () => {
+  it('описания путей: v12, PATCH v11→400, width, texture и группы токенов', () => {
     const getDescription = String(
       (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).get
         .description,
     );
-    expect(getDescription).toContain('schema v11');
+    expect(getDescription).toContain('schema v12');
     expect(getDescription).toContain('width');
     expect(getDescription).toContain('texture');
     expect(getDescription).toContain('group');
@@ -313,8 +315,8 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
       (openApiDocument.paths['/api/parties/{id}/scenes/{sceneId}'] as any).patch
         .description,
     );
-    expect(patchDescription).toContain('schema v11');
-    expect(patchDescription).toContain('v: 10');
+    expect(patchDescription).toContain('schema v12');
+    expect(patchDescription).toContain('v: 11');
     expect(patchDescription).toContain('width');
     expect(patchDescription).toContain('`texture`');
     expect(patchDescription).toContain('groupId');
@@ -325,22 +327,23 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
     );
     expect(createDescription).toContain('texture: "off"');
     expect(createDescription).toContain('soft | strong');
-    expect(String(schemas.SceneView.description)).toContain('schema v11');
+    expect(String(schemas.SceneView.description)).toContain('schema v12');
     expect(String(schemas.SceneView.description)).toContain('width');
     expect(String(schemas.ScenePatchRequest.description)).toContain('groupId');
     expect(String(schemas.ScenePatchRequest.description)).toContain('width');
     expect(String(schemas.ScenePrimitive.description)).toContain('v11');
   });
 
-  it('transfer-описания: export 5.9/v11 с width и группами, import 5.0–5.9 с апгрейдом до v11', () => {
+  it('transfer-описания: export 5.11/v12 с width, wallMode и группами, import 5.0–5.11', () => {
     const exportDescription = String(
       (openApiDocument.paths['/api/export'] as any).get.description,
     );
     const importDescription = String(
       (openApiDocument.paths['/api/import'] as any).post.description,
     );
-    expect(exportDescription).toContain('5.9');
-    expect(exportDescription).toContain('v11');
+    expect(exportDescription).toContain('5.11');
+    expect(exportDescription).toContain('v12');
+    expect(exportDescription).toContain('wallMode');
     expect(exportDescription).toContain('width');
     expect(exportDescription).toContain('texture');
     expect(exportDescription).toContain('matrix');
@@ -350,6 +353,8 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
     expect(exportDescription).toContain('groupId');
     expect(exportDescription).toContain('tokens');
     for (const token of [
+      '5.11',
+      '5.10',
       '5.9',
       '5.8',
       '5.7',
@@ -361,6 +366,7 @@ describe('OpenAPI: сцена v11, width и группы токенов', () => 
       'arc',
       'path',
       'fillRule',
+      'v12',
       'v11',
       'width',
       'matrix',

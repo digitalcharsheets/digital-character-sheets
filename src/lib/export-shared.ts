@@ -38,7 +38,7 @@ import type { Character } from './types';
  */
 export const EXPORT_APP_NAME = 'Digital Character Sheets';
 export const EXPORT_FORMAT = 'dcs-export';
-export const EXPORT_FORMAT_VERSION = '5.10';
+export const EXPORT_FORMAT_VERSION = '5.11';
 
 /** Конфиг секций экспорта; тип живёт в контракте модулей. */
 export type ExportConfig = GameExportConfig;

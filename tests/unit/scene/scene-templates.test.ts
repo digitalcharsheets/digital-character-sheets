@@ -331,3 +331,34 @@ describe('parseTemplateContent', () => {
     ).toBeUndefined();
   });
 });
+
+describe('wallMode встроенных шаблонов', () => {
+  it('room/corridor: стены и колонны area; arena: кольцо line, колонны area; camp без стен', () => {
+    for (const id of ['room', 'corridor'] as const) {
+      const template = getSceneTemplate(id);
+      if (!template) throw new Error(`${id} missing`);
+      for (const primitive of template.primitives) {
+        if (primitive.kind !== 'label' && primitive.role === 'wall') {
+          expect(primitive.wallMode, `${id}:${primitive.id}`).toBe('area');
+        }
+      }
+    }
+    const arena = getSceneTemplate('arena');
+    if (!arena) throw new Error('arena missing');
+    const walls = arena.primitives.filter(
+      (primitive) => primitive.kind !== 'label' && primitive.role === 'wall',
+    );
+    expect(walls).toHaveLength(5);
+    expect(walls[0]).toMatchObject({ rx: 10.5, wallMode: 'line' });
+    for (const primitive of walls.slice(1)) {
+      expect(primitive).toMatchObject({ wallMode: 'area' });
+    }
+    const camp = getSceneTemplate('camp');
+    if (!camp) throw new Error('camp missing');
+    expect(
+      camp.primitives.some(
+        (primitive) => primitive.kind !== 'label' && primitive.role === 'wall',
+      ),
+    ).toBe(false);
+  });
+});

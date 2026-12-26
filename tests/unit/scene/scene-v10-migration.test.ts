@@ -78,7 +78,7 @@ describe('ленивое чтение v9 → v11', () => {
     );
     const parsed = normalizeSceneRecord(raw)!;
     expect(parsed).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'soft',
       rev: 7,
       locationId: LOCATION_ID,
@@ -144,7 +144,7 @@ describe('ленивое чтение v9 → v11', () => {
   });
 
   it('upgradeSceneV9 берёт только v9 и не трогает v11/v10/v8/мусор', () => {
-    expect(upgradeSceneV9(rawV9())).toMatchObject({ v: 11, texture: 'off' });
+    expect(upgradeSceneV9(rawV9())).toMatchObject({ v: 12, texture: 'off' });
     expect(upgradeSceneV9(makeTestScene())).toBeNull();
     expect(upgradeSceneV9({ ...rawV9(), v: 10 })).toBeNull();
     expect(upgradeSceneV9({ ...rawV9(), v: 8 })).toBeNull();
@@ -168,15 +168,15 @@ describe('ленивое чтение v9 → v11', () => {
     expect(upgradeSceneV9(legacy)).toBeNull();
     expect(
       upgradeSceneV9(legacy, new Set(), { lenientGeometry: true }),
-    ).toMatchObject({ v: 11, texture: 'off' });
+    ).toMatchObject({ v: 12, texture: 'off' });
     expect(normalizeSceneRecord(legacy)?.primitives[0]).toMatchObject({
       x: 1.3,
     });
   });
 });
 
-describe('цепочка v5–v8 → v11', () => {
-  it('upgradeSceneV5..V8 возвращают v11 с texture off и без matrix', () => {
+describe('цепочка v5–v8 → v12', () => {
+  it('upgradeSceneV5..V8 возвращают v12 с texture off и без matrix', () => {
     const common = {
       rev: 3,
       locationId: LOCATION_ID,
@@ -201,7 +201,7 @@ describe('цепочка v5–v8 → v11', () => {
     ];
     for (const [label, record] of upgrades) {
       expect(record, label).toMatchObject({
-        v: 11,
+        v: 12,
         texture: 'off',
         rev: 3,
         locationId: LOCATION_ID,

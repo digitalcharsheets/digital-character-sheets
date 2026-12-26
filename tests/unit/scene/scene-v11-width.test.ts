@@ -33,7 +33,7 @@ import {
 
 describe('v11 strict: width у rect/ellipse/polygon/замкнутой arc', () => {
   it('SCENE_SCHEMA_VERSION = 11, лимиты 0.1…2', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
     expect(SCENE_LIMITS.strokeWidthMin).toBe(0.1);
     expect(SCENE_LIMITS.strokeWidthMax).toBe(2);
   });

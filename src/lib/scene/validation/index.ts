@@ -17,6 +17,7 @@ export {
 } from './parse';
 export { normalizeTexture } from './texture';
 export {
+  applyLegacyWallModesToPrimitives,
   normalizeSceneRecord,
   upgradeSceneV5,
   upgradeSceneV6,
@@ -24,4 +25,5 @@ export {
   upgradeSceneV8,
   upgradeSceneV9,
   upgradeSceneV10,
+  upgradeSceneV11,
 } from './upgrade';

@@ -4,7 +4,7 @@ import {
   makeSceneV5,
   makeSceneV6,
   makeSceneV7,
-  makeSceneV11,
+  makeSceneV12,
   PARTY_SCENE_ID,
   SECOND_SCENE_ID,
 } from '@tests/support/data-upgrade-fixtures';
@@ -203,17 +203,17 @@ describe('сцены v5/v6/v7/v8/v9/v10/v11: кросс-файловая про�
     expectSceneApplyRejected(harness, 'локация сцены с порталами не найдена');
   });
 
-  it('v11-цель: цель не существует — ошибка «сцена v11 невалидна»', () => {
+  it('v11-цель: цель не существует — ошибка «сцена v12 невалидна»', () => {
     seedLocatedSceneParty(seedParty);
     seedScene(
-      makeSceneV11({
+      makeSceneV12({
         id: PARTY_SCENE_ID,
         portals: [scenePortal({ targetSceneId: 'sc_0000000009' })],
       }),
       PARTY_SCENE_ID,
     );
     seedScene(
-      makeSceneV11({
+      makeSceneV12({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,
@@ -222,18 +222,18 @@ describe('сцены v5/v6/v7/v8/v9/v10/v11: кросс-файловая про�
     );
     expectSceneApplyRejected(
       harness,
-      'сцена v11 невалидна: portals[0]: цель sc_0000000009 не найдена',
+      'сцена v12 невалидна: portals[0]: цель sc_0000000009 не найдена',
     );
   });
 
   it('v11-цель: цель в другой локации — ошибка', () => {
     seedLocatedSceneParty(seedParty);
     seedScene(
-      makeSceneV11({ id: PARTY_SCENE_ID, portals: [scenePortal()] }),
+      makeSceneV12({ id: PARTY_SCENE_ID, portals: [scenePortal()] }),
       PARTY_SCENE_ID,
     );
     seedScene(
-      makeSceneV11({
+      makeSceneV12({
         id: SECOND_SCENE_ID,
         locationId: 'loc_0000000002',
         portals: undefined,
@@ -242,7 +242,7 @@ describe('сцены v5/v6/v7/v8/v9/v10/v11: кросс-файловая про�
     );
     expectSceneApplyRejected(
       harness,
-      'сцена v11 невалидна: portals[0]: цель sc_0000000002 не в той же локации',
+      'сцена v12 невалидна: portals[0]: цель sc_0000000002 не в той же локации',
     );
   });
 });

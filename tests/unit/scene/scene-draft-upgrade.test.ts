@@ -37,8 +37,8 @@ import {
 } from '@tests/support/scene-draft-fixtures';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
-describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и текущий v11', () => {
-  it('v11: правки, texture и token.groupId как есть, upgradedFrom null', () => {
+describe('restoreSceneDraft: цепочка v5–v11 и текущий v12', () => {
+  it('v12: правки, texture и token.groupId как есть, upgradedFrom null', () => {
     const grouped = makeTestScene({
       name: 'Правка',
       texture: 'soft',
@@ -50,7 +50,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
     const current = restored(grouped);
     expect(current.upgradedFrom).toBeNull();
     expect(current.scene).toMatchObject({
-      v: 11,
+      v: 12,
       name: 'Правка',
       texture: 'soft',
     });
@@ -72,7 +72,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
     const fromV10 = restored(draftV(10, grouped));
     expect(fromV10).toMatchObject({ upgradedFrom: 10 });
     expect(fromV10.scene).toMatchObject({
-      v: 11,
+      v: 12,
       name: 'Draft v10',
       texture: 'soft',
     });
@@ -86,7 +86,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
     const fromV9 = restored(draftV(9, { name: 'Draft v9', texture: 'soft' }));
     expect(fromV9).toMatchObject({ upgradedFrom: 9 });
     expect(fromV9.scene).toMatchObject({
-      v: 11,
+      v: 12,
       name: 'Draft v9',
       texture: 'soft',
     });
@@ -98,7 +98,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
     );
     expect(fromV8).toMatchObject({ upgradedFrom: 8 });
     expect(fromV8.scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       name: 'Draft v8',
     });
@@ -117,7 +117,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
       }),
     );
     expect(outcome).toMatchObject({ upgradedFrom: 7 });
-    expect(outcome.scene).toMatchObject({ v: 11, texture: 'off' });
+    expect(outcome.scene).toMatchObject({ v: 12, texture: 'off' });
     expect(outcome.scene.primitives).toMatchObject([
       { kind: 'arc', groupId: GROUP_ID },
       { kind: 'path', groupId: GROUP_ID },
@@ -138,7 +138,7 @@ describe('restoreSceneDraft: цепочка v5–v9 → v11, v10 → v11 и те
       record,
     );
     expect(outcome).toMatchObject({ upgradedFrom: 6 });
-    expect(outcome.scene).toMatchObject({ v: 11, texture: 'off', rev: 2 });
+    expect(outcome.scene).toMatchObject({ v: 12, texture: 'off', rev: 2 });
     const migrated = outcome.scene.primitives[0] as ScenePathPrimitive;
     expect(migrated).toMatchObject({
       kind: 'path',
@@ -247,7 +247,7 @@ describe('restoreSceneDraft: legacy-геометрия без снапа', () =>
 describe('restoreSceneDraft: версии и отказы', () => {
   it.each([
     ['v4', draftV(4), 'unsupported'],
-    ['v12', draftV(12), 'future'],
+    ['v13', draftV(13), 'future'],
     ['v42', draftV(42), 'future'],
   ] as const)('%s → %s', (_name, draft, status) => {
     dropped(draft, status);
@@ -348,7 +348,7 @@ describe('restoreSceneDraft: применимость к серверной сц
       rev: BASE.rev,
       updatedAt: SERVER_UPDATED_AT,
       name: 'Draft name',
-      v: 11,
+      v: 12,
       texture: 'off',
     });
     expect(outcome.upgradedFrom).toBe(8);

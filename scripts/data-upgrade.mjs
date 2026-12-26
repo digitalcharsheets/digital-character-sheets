@@ -111,7 +111,8 @@ const SCENE_V8_VERSION = 8;
 const SCENE_V9_VERSION = 9;
 const SCENE_V10_VERSION = 10;
 const SCENE_V11_VERSION = 11;
-const SCENE_TARGET_VERSION = SCENE_V11_VERSION;
+const SCENE_V12_VERSION = 12;
+const SCENE_TARGET_VERSION = SCENE_V12_VERSION;
 /** Фактура, которую получают сцены при миграции: старые данные её не знали. */
 const SCENE_MIGRATED_TEXTURE = 'off';
 const SCENE_TEXTURES = new Set(['off', 'soft', 'strong']);
@@ -2600,6 +2601,98 @@ function validateSceneV10(value) {
   }
 }
 
+/** Режимы замкнутой стены v12. */
+const SCENE_WALL_MODES = new Set(['line', 'area']);
+
+function scenePrimitiveClosed(raw) {
+  if (!isRecord(raw) || raw.role !== 'wall') return false;
+  if (raw.kind === 'rect' || raw.kind === 'ellipse' || raw.kind === 'polygon') {
+    return true;
+  }
+  if (raw.kind === 'arc') return raw.closed === true;
+  if (raw.kind === 'path') {
+    return (
+      Array.isArray(raw.contours) &&
+      raw.contours.some(
+        (contour) =>
+          isRecord(contour) &&
+          contour.closed === true &&
+          Array.isArray(contour.segments) &&
+          contour.segments.length > 0,
+      )
+    );
+  }
+  return false;
+}
+
+function sceneLegacyWallMode(raw) {
+  if (!scenePrimitiveClosed(raw)) return undefined;
+  if (raw.kind === 'rect') {
+    return typeof raw.w === 'number' &&
+      Number.isFinite(raw.w) &&
+      typeof raw.h === 'number' &&
+      Number.isFinite(raw.h) &&
+      Math.min(raw.w, raw.h) <= 1.5
+      ? 'area'
+      : 'line';
+  }
+  if (raw.kind === 'ellipse') {
+    return typeof raw.rx === 'number' &&
+      Number.isFinite(raw.rx) &&
+      typeof raw.ry === 'number' &&
+      Number.isFinite(raw.ry) &&
+      raw.rx <= 1.5 &&
+      raw.ry <= 1.5
+      ? 'area'
+      : 'line';
+  }
+  return 'line';
+}
+
+function sceneHasWallMode(value) {
+  return (
+    Array.isArray(value?.primitives) &&
+    value.primitives.some(
+      (primitive) => isRecord(primitive) && primitive.wallMode !== undefined,
+    )
+  );
+}
+
+/** v11 → v12: каждой замкнутой стене явный режим по старой эвристике. */
+function upgradeSceneV11ToV12(value) {
+  const primitives = Array.isArray(value?.primitives)
+    ? value.primitives.map((primitive) => {
+        if (!isRecord(primitive)) return primitive;
+        const mode = sceneLegacyWallMode(primitive);
+        return mode === undefined
+          ? primitive
+          : { ...primitive, wallMode: mode };
+      })
+    : value?.primitives;
+  return { ...value, v: SCENE_V12_VERSION, primitives };
+}
+
+/** Строгая проверка v12: поля v11 плюс wallMode только у замкнутой стены. */
+function validateSceneV12(value) {
+  const base = validateSceneV11({ ...value, v: SCENE_V11_VERSION });
+  if (base) return base;
+  if (!Array.isArray(value.primitives)) return 'primitives не массив';
+  for (const [index, primitive] of value.primitives.entries()) {
+    if (!isRecord(primitive)) continue;
+    if (primitive.wallMode === undefined) continue;
+    if (
+      typeof primitive.wallMode !== 'string' ||
+      !SCENE_WALL_MODES.has(primitive.wallMode)
+    ) {
+      return `primitives[${index}].wallMode должен быть line | area`;
+    }
+    if (!scenePrimitiveClosed(primitive)) {
+      return `primitives[${index}].wallMode допустим только у замкнутой стены`;
+    }
+  }
+  return null;
+}
+
 /**
  * Сцена v11 (цель): strict-проверка v10-полей (`texture`, `matrix`/мир,
  * порталы, однородные группы) плюс `width` 0.1…2 у всех фигур — в том числе
@@ -2774,7 +2867,8 @@ function validateTargetPortalsInParty(value, sceneLocations, partyLocations) {
       value.v !== SCENE_V8_VERSION &&
       value.v !== SCENE_V9_VERSION &&
       value.v !== SCENE_V10_VERSION &&
-      value.v !== SCENE_V11_VERSION) ||
+      value.v !== SCENE_V11_VERSION &&
+      value.v !== SCENE_V12_VERSION) ||
     !Array.isArray(value.portals) ||
     value.portals.length === 0
   ) {
@@ -3873,13 +3967,38 @@ function preplanScene(value, nowIso) {
   }
   if (version < 1) {
     return scenePreplanError(
-      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3/v4/v5/v6/v7/v8/v9/v10 как вход и v11)`,
+      `версия сцены ${version} ниже входной (поддерживаются v1/v2/v3/v4/v5/v6/v7/v8/v9/v10/v11 как вход и v12)`,
     );
   }
   if (version === SCENE_TARGET_VERSION) {
+    const problem = validateSceneV12(value);
+    if (problem) return scenePreplanError(`сцена v12 невалидна: ${problem}`);
+    return { kind: 'noop', version };
+  }
+  if (sceneHasWallMode(value)) {
+    return scenePreplanError(
+      `wallMode не поддерживается в сцене v${version} (появился в v12)`,
+    );
+  }
+  if (version === SCENE_V11_VERSION) {
     const problem = validateSceneV11(value);
     if (problem) return scenePreplanError(`сцена v11 невалидна: ${problem}`);
-    return { kind: 'noop', version };
+    const revFrom = value.rev;
+    const revTo = revFrom + 1;
+    return {
+      kind: 'change',
+      fromVersion: version,
+      revFrom,
+      revTo,
+      primitivesConverted: 0,
+      pathsConverted: 0,
+      segmentsConverted: 0,
+      base: {
+        ...upgradeSceneV11ToV12(value),
+        rev: revTo,
+        updatedAt: nowIso,
+      },
+    };
   }
   if (version === SCENE_V10_VERSION) {
     const problem = validateSceneV10(value);
@@ -3895,7 +4014,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: 0,
       segmentsConverted: 0,
       base: {
-        ...upgradeSceneV10ToV11(value),
+        ...upgradeSceneV11ToV12(upgradeSceneV10ToV11(value)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3915,7 +4034,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: 0,
       segmentsConverted: 0,
       base: {
-        ...upgradeSceneV9ToV11(value),
+        ...upgradeSceneV11ToV12(upgradeSceneV9ToV11(value)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3935,7 +4054,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: 0,
       segmentsConverted: 0,
       base: {
-        ...upgradeSceneV8ToV11(value),
+        ...upgradeSceneV11ToV12(upgradeSceneV8ToV11(value)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3955,7 +4074,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: 0,
       segmentsConverted: 0,
       base: {
-        ...upgradeSceneV7ToV11(value),
+        ...upgradeSceneV11ToV12(upgradeSceneV7ToV11(value)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -3976,7 +4095,7 @@ function preplanScene(value, nowIso) {
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
       base: {
-        ...upgradeSceneV7ToV11(upgraded.data),
+        ...upgradeSceneV11ToV12(upgradeSceneV7ToV11(upgraded.data)),
         rev: revTo,
         updatedAt: nowIso,
       },
@@ -4001,7 +4120,7 @@ function preplanScene(value, nowIso) {
       primitivesConverted: 0,
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
-      base: upgradeSceneV7ToV11(upgraded.data),
+      base: upgradeSceneV11ToV12(upgradeSceneV7ToV11(upgraded.data)),
     };
   }
   if (version === SCENE_V4_VERSION) {
@@ -4023,7 +4142,7 @@ function preplanScene(value, nowIso) {
       primitivesConverted: 0,
       pathsConverted: upgraded.pathsConverted,
       segmentsConverted: upgraded.segmentsConverted,
-      base: upgradeSceneV7ToV11(upgraded.data),
+      base: upgradeSceneV11ToV12(upgradeSceneV7ToV11(upgraded.data)),
     };
   }
   if (version !== 1 && version !== 2 && version !== 3) {
@@ -4110,7 +4229,7 @@ function preplanScene(value, nowIso) {
     primitivesConverted,
     pathsConverted: upgraded.pathsConverted,
     segmentsConverted: upgraded.segmentsConverted,
-    base: upgradeSceneV7ToV11(upgraded.data),
+    base: upgradeSceneV11ToV12(upgradeSceneV7ToV11(upgraded.data)),
   };
 }
 
@@ -4255,12 +4374,12 @@ function addSceneChange(context, item, preplan, chapterId) {
     chapterId === undefined
       ? { ...preplan.base }
       : { ...preplan.base, chapterId };
-  const problem = validateSceneV11(data);
+  const problem = validateSceneV12(data);
   if (problem) {
     addError(
       context,
       item.relPath,
-      `сцена не проходит проверку v11: ${problem}`,
+      `сцена не проходит проверку v12: ${problem}`,
     );
     return;
   }
@@ -4272,6 +4391,12 @@ function addSceneChange(context, item, preplan, chapterId) {
   // Сколько фигур несут явную толщину: полезная сводка для v11-миграции.
   const strokeWidths = data.primitives.filter(
     (primitive) => isRecord(primitive) && primitive.width !== undefined,
+  ).length;
+  const wallAreas = data.primitives.filter(
+    (primitive) => isRecord(primitive) && primitive.wallMode === 'area',
+  ).length;
+  const wallLines = data.primitives.filter(
+    (primitive) => isRecord(primitive) && primitive.wallMode === 'line',
   ).length;
   addChange(context, {
     kind: 'scene',
@@ -4288,6 +4413,8 @@ function addSceneChange(context, item, preplan, chapterId) {
       texture: data.texture,
       tokenGroups,
       strokeWidths,
+      wallAreas,
+      wallLines,
       folderConverted: preplan.folder !== undefined,
       ...(chapterId === undefined ? {} : { chapterId }),
       revFrom: preplan.revFrom,
@@ -4645,7 +4772,8 @@ function planLegacyLocationCanvases(partyRaw, sceneItems) {
         scene.v !== SCENE_V8_VERSION &&
         scene.v !== SCENE_V9_VERSION &&
         scene.v !== SCENE_V10_VERSION &&
-        scene.v !== SCENE_V11_VERSION
+        scene.v !== SCENE_V11_VERSION &&
+        scene.v !== SCENE_V12_VERSION
       ) {
         return {
           error: `${pwhere}: сцена ${placement.sceneId} версии v${scene.v} не может стоять в локации — холст не построить (fail-closed)`,
@@ -4873,13 +5001,14 @@ async function scanPartyDir(context, partyDir) {
         item.value.v === SCENE_V8_VERSION ||
         item.value.v === SCENE_V9_VERSION ||
         item.value.v === SCENE_V10_VERSION ||
-        item.value.v === SCENE_V11_VERSION,
+        item.value.v === SCENE_V11_VERSION ||
+        item.value.v === SCENE_V12_VERSION,
     )
   ) {
     addError(
       context,
       partyRel,
-      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5/v6/v7/v8/v9/v10/v11 — сначала должен быть записан party.json v4`,
+      `несогласованное состояние: party.json v${partyInfo.version}, но есть сцены v4/v5/v6/v7/v8/v9/v10/v11/v12 — сначала должен быть записан party.json v4`,
     );
     return;
   }
@@ -4928,7 +5057,8 @@ async function scanPartyDir(context, partyDir) {
           value.v === SCENE_V8_VERSION ||
           value.v === SCENE_V9_VERSION ||
           value.v === SCENE_V10_VERSION ||
-          value.v === SCENE_V11_VERSION) &&
+          value.v === SCENE_V11_VERSION ||
+          value.v === SCENE_V12_VERSION) &&
         isSceneId(value.id)
       ) {
         sceneLocations.set(
@@ -5588,6 +5718,8 @@ function buildReport(context, mode) {
     chaptersCreated: 0,
     locationsResized: 0,
     scenesMigrated: 0,
+    wallAreas: 0,
+    wallLines: 0,
   };
   for (const change of context.changes) {
     const details = change.details ?? {};
@@ -5607,7 +5739,11 @@ function buildReport(context, mode) {
     if (typeof details.locationsResized === 'number') {
       totals.locationsResized += details.locationsResized;
     }
-    if (change.kind === 'scene') totals.scenesMigrated += 1;
+    if (change.kind === 'scene') {
+      totals.scenesMigrated += 1;
+      totals.wallAreas += Number(details.wallAreas ?? 0);
+      totals.wallLines += Number(details.wallLines ?? 0);
+    }
   }
   const report = {
     tool: 'data:upgrade',
@@ -5749,6 +5885,7 @@ function renderHuman(context, mode) {
         `rankChoices перенесено ${counts.rankChoicesTransferred}; ` +
         `глав создано ${counts.chaptersCreated}; ` +
         `сцен мигрировано ${counts.scenesMigrated}; ` +
+        `стены: area ${counts.wallAreas} / line ${counts.wallLines}; ` +
         `invite очищено ${counts.invitesCleared} (сохранено ${counts.invitesKept}); ` +
         `display очищено ${counts.displaysCleared} (сохранено ${counts.displaysKept})`,
     );

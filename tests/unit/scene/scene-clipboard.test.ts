@@ -134,7 +134,7 @@ describe('serializeSceneClipboard / parseSceneClipboard', () => {
       parseSceneClipboard(JSON.stringify({ ...payload, kind: 'other' })),
     ).toEqual({ ok: false, reason: 'invalid-format' });
     expect(
-      parseSceneClipboard(JSON.stringify({ ...payload, version: 2 })),
+      parseSceneClipboard(JSON.stringify({ ...payload, version: 3 })),
     ).toEqual({ ok: false, reason: 'unsupported-version' });
     expect(
       parseSceneClipboard(JSON.stringify({ ...payload, version: '1' })),
@@ -316,5 +316,33 @@ describe('pasteSceneClipboard: та же сцена и тот же стол', ()
     expect(result.scene.initiative).toEqual(scene.initiative);
     expect(result.scene.locationId).toBe('loc_0000000000');
     expectClipboardSceneValid(result.scene);
+  });
+});
+
+describe('legacy v1 clipboard → v12', () => {
+  it('замкнутая стена v1 получает wallMode по эвристике', () => {
+    const parsed = parseSceneClipboard(
+      JSON.stringify({
+        kind: SCENE_CLIPBOARD_KIND,
+        version: 1,
+        primitives: [
+          {
+            id: 'sp_0000000001',
+            kind: 'rect',
+            role: 'wall',
+            opacity: 1,
+            x: 1,
+            y: 1,
+            w: 10,
+            h: 0.5,
+          },
+        ],
+        tokens: [],
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.payload.version).toBe(SCENE_CLIPBOARD_VERSION);
+    expect(parsed.payload.primitives[0]).toMatchObject({ wallMode: 'area' });
   });
 });

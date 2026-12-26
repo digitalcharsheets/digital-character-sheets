@@ -47,14 +47,14 @@ function payloadError(parse: () => unknown): PartySceneError {
 
 describe('strict v11: groupId у токенов', () => {
   it('схема v11 и токен-группа принимается, сохраняется и перечитывается', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
     const tokens = [
       { ...TOKEN_A, groupId: GROUP_ID },
       { ...TOKEN_B, groupId: GROUP_ID },
       TOKEN_C,
     ];
     const parsed = parseSceneValue(withTokens(...tokens), null, true);
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.tokens.map((token) => token.groupId)).toEqual([
       GROUP_ID,
       GROUP_ID,
@@ -179,11 +179,11 @@ describe('strict v11: groupId у токенов', () => {
         GRID,
       ),
     ).toThrow('groupId cannot be shared by primitives and tokens');
-    // Явный v: 10 больше не валиден, v: 11 — валиден.
+    // Явный v: 10 и v: 11 больше не валидны, v: 12 — валиден.
     expect(() => parseScenePatch({ v: 10 }, GRID)).toThrow(
       'scene version is not supported',
     );
-    expect(parseScenePatch({ v: 11, name: 'Зал' }, GRID)).toEqual({
+    expect(parseScenePatch({ v: 12, name: 'Зал' }, GRID)).toEqual({
       name: 'Зал',
     });
   });

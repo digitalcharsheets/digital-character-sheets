@@ -74,6 +74,88 @@ function hasClosedShapeWidth(value: Record<string, unknown>): boolean {
   });
 }
 
+/** Порог v11-эвристики для тонких rect и малых ellipse; локальные размеры. */
+const LEGACY_WALL_AREA_MAX = 1.5;
+
+function finiteDimension(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Режим старой замкнутой стены без поля `wallMode`: тонкие rect и малые
+ * ellipse — area, остальные закрытые фигуры — line. Открытые стены и не-стены
+ * возвращают undefined. Форма проверяется до строгого разбора; битые поля
+ * остаются ошибкой разбора, а не поводом угадывать режим.
+ */
+function legacyWallMode(
+  primitive: Record<string, unknown>,
+): 'line' | 'area' | undefined {
+  if (primitive.role !== 'wall') return undefined;
+  if (primitive.kind === 'rect') {
+    if (!finiteDimension(primitive.w) || !finiteDimension(primitive.h)) {
+      return undefined;
+    }
+    return Math.min(primitive.w, primitive.h) <= LEGACY_WALL_AREA_MAX
+      ? 'area'
+      : 'line';
+  }
+  if (primitive.kind === 'ellipse') {
+    if (!finiteDimension(primitive.rx) || !finiteDimension(primitive.ry)) {
+      return undefined;
+    }
+    return primitive.rx <= LEGACY_WALL_AREA_MAX &&
+      primitive.ry <= LEGACY_WALL_AREA_MAX
+      ? 'area'
+      : 'line';
+  }
+  if (primitive.kind === 'polygon') return 'line';
+  if (primitive.kind === 'arc') {
+    return primitive.closed === true ? 'line' : undefined;
+  }
+  if (primitive.kind === 'path') {
+    if (!Array.isArray(primitive.contours)) return undefined;
+    return primitive.contours.some(
+      (contour) =>
+        isRecord(contour) &&
+        contour.closed === true &&
+        Array.isArray(contour.segments) &&
+        contour.segments.length > 0,
+    )
+      ? 'line'
+      : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Добавить v11-эвристику ко всем старым сценам без `wallMode`. Поле входа
+ * здесь запрещено: до v12 его не существовало; иначе старый вход с полем
+ * молча стал бы валидным. Возвращает копию; `null` — вход с `wallMode`.
+ */
+export function applyLegacyWallModesToPrimitives(
+  primitives: readonly unknown[],
+): unknown[] | null {
+  let invalidInput = false;
+  const result = primitives.map((primitive) => {
+    if (!isRecord(primitive)) return primitive;
+    if (primitive.wallMode !== undefined) {
+      invalidInput = true;
+      return primitive;
+    }
+    const mode = legacyWallMode(primitive);
+    return mode === undefined ? primitive : { ...primitive, wallMode: mode };
+  });
+  return invalidInput ? null : result;
+}
+
+function addLegacyWallModes(
+  value: Record<string, unknown>,
+): Record<string, unknown> | null {
+  if (!Array.isArray(value.primitives)) return value;
+  const primitives = applyLegacyWallModesToPrimitives(value.primitives);
+  return primitives ? { ...value, primitives } : null;
+}
+
 /**
  * В v8 и раньше поля `texture` не было. Запись с ним не поднимаем (`null`),
  * а не теряем выбор фактуры молча: старый вход обязан быть без `texture`,
@@ -225,9 +307,11 @@ export function upgradeSceneV8(
   ) {
     return null;
   }
+  const withModes = addLegacyWallModes(value);
+  if (!withModes) return null;
   try {
     return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION, texture: MIGRATED_TEXTURE },
+      { ...withModes, v: SCENE_SCHEMA_VERSION, texture: MIGRATED_TEXTURE },
       memberIds,
       false,
       options,
@@ -254,9 +338,11 @@ export function upgradeSceneV10(
 ): SceneRecord | null {
   if (!isRecord(value) || value.v !== 10) return null;
   if (hasClosedShapeWidth(value)) return null;
+  const withModes = addLegacyWallModes(value);
+  if (!withModes) return null;
   try {
     return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION },
+      { ...withModes, v: SCENE_SCHEMA_VERSION },
       memberIds,
       false,
       options,
@@ -283,9 +369,11 @@ export function upgradeSceneV9(
 ): SceneRecord | null {
   if (!isRecord(value) || value.v !== 9) return null;
   if (hasTokenGroupId(value) || hasClosedShapeWidth(value)) return null;
+  const withModes = addLegacyWallModes(value);
+  if (!withModes) return null;
   try {
     return parseSceneValue(
-      { ...value, v: SCENE_SCHEMA_VERSION },
+      { ...withModes, v: SCENE_SCHEMA_VERSION },
       memberIds,
       false,
       options,
@@ -310,6 +398,34 @@ export function upgradeSceneV5(
 }
 
 /**
+ * Мягко поднять сцену v11 до v12: поля v11 валидируются по-прежнему, а каждой
+ * замкнутой стене явно проставляется режим по эвристике (тонкие rect и малые
+ * ellipse — area, остальные закрытые — line). Вход v11 с `wallMode` не
+ * поднимается: поля в v11 не было. `v` становится 12; открытые стены поля не
+ * получают.
+ */
+export function upgradeSceneV11(
+  value: unknown,
+  memberIds: ReadonlySet<string> = new Set(),
+  options: SceneParseOptions = {},
+): SceneRecord | null {
+  if (!isRecord(value) || value.v !== 11) return null;
+  const withModes = addLegacyWallModes(value);
+  if (!withModes) return null;
+  try {
+    return parseSceneValue(
+      { ...withModes, v: SCENE_SCHEMA_VERSION },
+      memberIds,
+      false,
+      options,
+    );
+  } catch (error) {
+    if (error instanceof ScenePayloadError) return null;
+    throw error;
+  }
+}
+
+/**
  * Сцена с диска или `null`; битый файл не роняет список. v10 поднимается
  * `upgradeSceneV10` (тождественно, строго по v10-полям, группы токенов
  * сохраняются), v9 — `upgradeSceneV9` (строго по v9-полям), v8 —
@@ -323,6 +439,9 @@ export function normalizeSceneRecord(
   memberIds: ReadonlySet<string> = new Set(),
 ): SceneRecord | null {
   if (isRecord(value)) {
+    if (value.v === 11) {
+      return upgradeSceneV11(value, memberIds, { lenientGeometry: true });
+    }
     if (value.v === 10) {
       return upgradeSceneV10(value, memberIds, { lenientGeometry: true });
     }

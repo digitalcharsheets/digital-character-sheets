@@ -136,7 +136,7 @@ describe('сцена: версии v8/v9/v10/v11 на диске', () => {
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
     expect(scene).toMatchObject({
-      v: 11,
+      v: 12,
       id: SCENE_ID,
       texture: 'off',
       rev: 3,
@@ -187,7 +187,7 @@ describe('сцена: версии v8/v9/v10/v11 на диске', () => {
       const primitives = scene.primitives as Array<Record<string, unknown>>;
 
       expect(scene).toMatchObject({
-        v: 11,
+        v: 12,
         id: SCENE_ID,
         texture,
         rev: 4,
@@ -232,7 +232,7 @@ describe('сцена: версии v8/v9/v10/v11 на диске', () => {
     const raw = writeRawFile(value);
     const scene = (await readRawScene()) as Record<string, unknown>;
     expect(scene).toMatchObject({
-      v: 11,
+      v: 12,
       id: SCENE_ID,
       texture: 'soft',
       rev: 5,
@@ -301,7 +301,7 @@ describe('сцена: версии v8/v9/v10/v11 на диске', () => {
     });
     const raw = writeRawFile(value);
     const scene = (await readRawScene()) as Record<string, unknown>;
-    expect(scene).toMatchObject({ v: 11, texture: 'off' });
+    expect(scene).toMatchObject({ v: 12, texture: 'off' });
     expect(
       (scene.primitives as Array<Record<string, unknown>>).map(
         (item) => item.width,

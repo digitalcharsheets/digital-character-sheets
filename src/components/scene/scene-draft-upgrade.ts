@@ -11,6 +11,7 @@ import {
   upgradeSceneV8,
   upgradeSceneV9,
   upgradeSceneV10,
+  upgradeSceneV11,
   type SceneRecord,
 } from '@/lib/scene';
 
@@ -84,17 +85,19 @@ function parseDraftVersion(
   }
   const members = draftMemberIds(value);
   const upgraded =
-    version === 10
-      ? upgradeSceneV10(value, members, DRAFT_PARSE_OPTIONS)
-      : version === 9
-        ? upgradeSceneV9(value, members, DRAFT_PARSE_OPTIONS)
-        : version === 8
-          ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
-          : version === 7
-            ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
-            : version === 6
-              ? upgradeSceneV6(value, members)
-              : upgradeSceneV5(value, members);
+    version === 11
+      ? upgradeSceneV11(value, members, DRAFT_PARSE_OPTIONS)
+      : version === 10
+        ? upgradeSceneV10(value, members, DRAFT_PARSE_OPTIONS)
+        : version === 9
+          ? upgradeSceneV9(value, members, DRAFT_PARSE_OPTIONS)
+          : version === 8
+            ? upgradeSceneV8(value, members, DRAFT_PARSE_OPTIONS)
+            : version === 7
+              ? upgradeSceneV7(value, members, DRAFT_PARSE_OPTIONS)
+              : version === 6
+                ? upgradeSceneV6(value, members)
+                : upgradeSceneV5(value, members);
   if (!upgraded) return null;
   // Финальный разбор текущей схемы: шаг upgrade уже проверил старую форму,
   // но применимость черновика проверяем теми же правилами, что и запись с

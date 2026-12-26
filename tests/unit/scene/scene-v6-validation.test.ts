@@ -57,7 +57,7 @@ describe('v6 → v11: конверсия path', () => {
         }),
       ]),
     )!;
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed).not.toHaveProperty('matrix');
     const migrated = parsed.primitives[0] as ScenePathPrimitive;
     expect(migrated).toMatchObject({
@@ -153,7 +153,7 @@ describe('v6 → v11: конверсия path', () => {
     const parsed = normalizeSceneRecord(
       rawV6([rect, ellipse, polygon, polyline, testLabel()]),
     )!;
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.primitives).toMatchObject([
       rect,
       ellipse,
@@ -187,7 +187,7 @@ describe('v6 → v11: конверсия path', () => {
   });
 
   it('upgradeSceneV6 принимает только v6 и идемпотентен', () => {
-    expect(upgradeSceneV6(rawV6())).toMatchObject({ v: 11, texture: 'off' });
+    expect(upgradeSceneV6(rawV6())).toMatchObject({ v: 12, texture: 'off' });
     expect(upgradeSceneV6(makeTestScene())).toBeNull();
     expect(upgradeSceneV6({ ...rawV6(), v: 5 })).toBeNull();
     expect(upgradeSceneV6(null)).toBeNull();
@@ -308,7 +308,7 @@ describe('v6 → v11: сохранность полей сцены', () => {
       }),
     );
     expect(parsed).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       id: 'sc_AAAAAAAAAA',
       background: 'paper',
@@ -343,7 +343,7 @@ describe('v6 → v11: сохранность полей сцены', () => {
       },
     ]);
     const parsed = normalizeSceneRecord(legacy)!;
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.primitives[0]).toMatchObject({ x: 1.3 });
   });
 });

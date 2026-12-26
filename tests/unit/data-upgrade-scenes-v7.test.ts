@@ -51,7 +51,7 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
       expect(change).toMatchObject({
         kind: 'scene',
         fromVersion: 7,
-        toVersion: 11,
+        toVersion: 12,
       });
     }
     expect(snapshotTree(workspace.root)).toEqual(before);
@@ -82,7 +82,7 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
 
     // Результат проходит strict-парсер v9 и сохраняет arc/path/группу/портал.
     const parsed = parseSceneValue(source, null, false);
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
     ]);
@@ -139,7 +139,7 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
     );
     expect(change).toMatchObject({
       fromVersion: 7,
-      toVersion: 11,
+      toVersion: 12,
       applied: true,
     });
     expect(change.details).toMatchObject({
@@ -161,7 +161,7 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
     expect(stored.tokens).toEqual(original.tokens);
     expect(stored.initiative).toEqual(original.initiative);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
-    expect(parseSceneValue(stored, null, false).v).toBe(11);
+    expect(parseSceneValue(stored, null, false).v).toBe(12);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
 
     expectIdempotentScenesApply(harness, [BASELINE_SCENE_ID]);
@@ -210,8 +210,14 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
       BASELINE_SCENE_ID,
     );
     const { original, stored } = applySceneUpgrade(harness, file);
-    expect(stored.primitives).toEqual(original.primitives);
-    expect(parseSceneValue(stored, null, false).v).toBe(11);
+    expect(stored.primitives).toEqual(
+      original.primitives.map((primitive: Record<string, unknown>) =>
+        primitive.id === 'sp_0000000012'
+          ? { ...primitive, wallMode: 'line' }
+          : primitive,
+      ),
+    );
+    expect(parseSceneValue(stored, null, false).v).toBe(12);
     expect(fs.existsSync(`${file}.bak`)).toBe(true);
   });
 
@@ -236,8 +242,8 @@ describe('сцена v7 → v9: шаг 7→8→9', () => {
     expect(applied.status).toBe(0);
     expect(applied.json.errors).toEqual([]);
     expect(applied.json.counts.scenesMigrated).toBe(2);
-    expect(readJsonFile(first).v).toBe(11);
-    expect(readJsonFile(second).v).toBe(11);
+    expect(readJsonFile(first).v).toBe(12);
+    expect(readJsonFile(second).v).toBe(12);
     expect(readJsonFile(first).portals).toEqual([
       scenePortal({ targetSceneId: SECOND_SCENE_ID }),
     ]);

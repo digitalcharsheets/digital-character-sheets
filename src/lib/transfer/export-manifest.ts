@@ -39,7 +39,7 @@ export interface ExportExclusion {
   policyRef: string;
 }
 
-export const EXPORT_FORMAT_VERSION = '5.10';
+export const EXPORT_FORMAT_VERSION = '5.11';
 
 export const EXPORT_MANIFEST: readonly ExportManifestEntry[] = [
   {

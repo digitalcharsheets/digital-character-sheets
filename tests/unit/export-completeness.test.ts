@@ -163,9 +163,9 @@ function collectKeys(
   return out;
 }
 
-describe('export 5.10: манифест и конверт', () => {
-  it('формат 5.10', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe('5.10');
+describe('export 5.11: манифест и конверт', () => {
+  it('формат 5.11', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe('5.11');
     expect(BACKUP.metadata.version).toBe(EXPORT_FORMAT_VERSION);
   });
 

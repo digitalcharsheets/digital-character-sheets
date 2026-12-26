@@ -46,13 +46,13 @@ describe('сцена v10 → v11: тождественный шаг', () => {
     (texture) => {
       const file = seedScene(v10Scene({ texture }), BASELINE_SCENE_ID);
       const { original, stored } = applySceneUpgrade(harness, file);
-      expect(stored.v).toBe(11);
+      expect(stored.v).toBe(12);
       expect(stored.texture).toBe(texture);
       expect(stored.rev).toBe(original.rev + 1);
       expect(readJsonFile(`${file}.bak`)).toEqual(original);
       const parsed = parseSceneValue(stored, null, false);
       expect(parsed.texture).toBe(texture);
-      expect(parsed.v).toBe(11);
+      expect(parsed.v).toBe(12);
       const grouped = parsed.tokens.filter((token) => token.groupId);
       expect(grouped).toHaveLength(2);
       expect(grouped[0].groupId).toBe(grouped[1].groupId);
@@ -143,7 +143,7 @@ describe('сцена v10 → v11: тождественный шаг', () => {
     const change = applied.json.changes.find(
       (item: { kind: string }) => item.kind === 'scene',
     ) as Record<string, any>;
-    expect(change).toMatchObject({ fromVersion: 10, toVersion: 11 });
+    expect(change).toMatchObject({ fromVersion: 10, toVersion: 12 });
     expect(change.details).toMatchObject({
       fromVersion: 10,
       texture: 'strong',
@@ -151,14 +151,14 @@ describe('сцена v10 → v11: тождественный шаг', () => {
       strokeWidths: 2,
     });
     const stored = readJsonFile<Record<string, any>>(file);
-    expect(stored.v).toBe(11);
+    expect(stored.v).toBe(12);
     // Шаг 10→11 тождественный: поля, включая identity-матрицу, как есть.
     expect(stored.primitives).toEqual(original.primitives);
     expect(stored.tokens).toEqual(original.tokens);
     expect(stored.rev).toBe(original.rev + 1);
     expect(readJsonFile(`${file}.bak`)).toEqual(original);
     const parsed = parseSceneValue(stored, null, false);
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.primitives[0].groupId).toBe('grp_0000000001');
     expect(parsed.primitives[1].groupId).toBe('grp_0000000001');
     expect(parsed.primitives[3]).toMatchObject({ width: 0.5 });
@@ -175,9 +175,9 @@ describe('сцена v10 → v11: тождественный шаг', () => {
       makeSceneV10,
       10,
     );
-    expect(source.v).toBe(11);
+    expect(source.v).toBe(12);
     expect(source.portals).toEqual([scenePortal()]);
-    expect(target.v).toBe(11);
+    expect(target.v).toBe(12);
     expect(target.locationId).toBe('loc_0000000001');
   });
 });

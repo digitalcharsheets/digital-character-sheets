@@ -181,7 +181,7 @@ describe('версии сцены в рантайме', () => {
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene).toMatchObject({ v: 11, texture: 'off' });
+    expect(scene).toMatchObject({ v: 12, texture: 'off' });
     expect(primitives[0]).toMatchObject({
       id: 'sp_0123456789',
       kind: 'polygon',
@@ -220,7 +220,7 @@ describe('версии сцены в рантайме', () => {
 
     const scene = (await readScene()) as Record<string, unknown>;
     expect(scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       locationId: 'loc_0123456789',
     });
@@ -251,7 +251,7 @@ describe('версии сцены в рантайме', () => {
     const scene = (await readScene()) as Record<string, unknown>;
     const primitives = scene.primitives as Array<Record<string, unknown>>;
 
-    expect(scene).toMatchObject({ v: 11, texture: 'off' });
+    expect(scene).toMatchObject({ v: 12, texture: 'off' });
     expect(primitives[0]).toMatchObject({ kind: 'polygon' });
 
     const open = primitives[1];
@@ -336,7 +336,7 @@ describe('версии сцены в рантайме', () => {
     const raw = writeSceneFile(value);
     const scene = (await readScene()) as Record<string, unknown>;
 
-    expect(scene).toMatchObject({ v: 11, id: SCENE_ID, texture: 'off' });
+    expect(scene).toMatchObject({ v: 12, id: SCENE_ID, texture: 'off' });
     // Ленивый подъём не добавляет matrix и не трогает файл на диске.
     expect(scene.primitives).toEqual([FLAT_FLOOR]);
     expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
@@ -347,13 +347,13 @@ describe('версии сцены в рантайме', () => {
     const raw = writeSceneFile(value);
     const scene = (await readScene()) as Record<string, unknown>;
 
-    expect(scene).toMatchObject({ v: 11, id: SCENE_ID, texture: 'off' });
+    expect(scene).toMatchObject({ v: 12, id: SCENE_ID, texture: 'off' });
     expect(scene.primitives).toEqual([FLAT_FLOOR]);
     expect(fs.readFileSync(scenePath(party.id, SCENE_ID), 'utf8')).toBe(raw);
   });
 
-  it('более новую схему (v12) не переписывает и не карантинит', async () => {
-    const value = sceneFile(12, []);
+  it('более новую схему (v13) не переписывает и не карантинит', async () => {
+    const value = sceneFile(13, []);
     const raw = writeSceneFile(value);
 
     expect(await readScene()).toEqual({ status: 404 });

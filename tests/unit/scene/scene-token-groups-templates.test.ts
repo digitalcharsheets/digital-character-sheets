@@ -43,7 +43,7 @@ import {
 function parsePlan(plan: ReturnType<typeof planSceneDuplicate>): SceneRecord {
   return parseSceneValue(
     {
-      v: 11,
+      v: 12,
       id: 'sc_0000000000',
       name: plan.name,
       grid: plan.grid,
@@ -123,7 +123,7 @@ describe('planSceneDuplicate: токен-группы, инициатива и �
       tokenByLabel(plan, 'В').id,
     );
     // Пробная запись с новыми id проходит strict v11.
-    expect(parsePlan(plan)).toMatchObject({ v: 11 });
+    expect(parsePlan(plan)).toMatchObject({ v: 12 });
   });
 });
 
@@ -218,7 +218,7 @@ describe('шаблоны: токены без групп, группы прим�
   it('acceptsScene: пресет materialize без групп токенов проходит strict v11', () => {
     const payload = instantiateSceneTemplate('camp');
     const probe: SceneRecord = {
-      v: 11,
+      v: 12,
       id: 'sc_0000000000',
       name: payload.name,
       grid: payload.grid,

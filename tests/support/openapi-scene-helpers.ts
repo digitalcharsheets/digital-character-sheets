@@ -112,7 +112,7 @@ export function pathPrimitive(overrides: Record<string, unknown> = {}) {
 
 export function scene(overrides: Record<string, unknown> = {}) {
   return {
-    v: 11,
+    v: 12,
     id: 'sc_0000000001',
     name: 'Кривые',
     grid: { cols: 24, rows: 16, unit: 'ft', size: 5 },

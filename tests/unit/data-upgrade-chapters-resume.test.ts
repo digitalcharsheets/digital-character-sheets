@@ -16,7 +16,7 @@ import {
   makeSceneV2,
   makeSceneV3,
   makeSceneV4,
-  makeSceneV11,
+  makeSceneV12,
   PARTY_ID,
   PARTY_SCENE_ID,
   readJsonFile,
@@ -137,7 +137,7 @@ describe('частичный сбой и повтор', () => {
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(JSON.parse(partyBefore));
 
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.rev).toBe(originalScene.rev + 1);
     expect(scene.folder).toBeUndefined();
     expect(scene.chapterId).toBe('ch_0000000001');
@@ -203,7 +203,7 @@ describe('частичный сбой и повтор', () => {
     ]);
     expect(readJsonFile(`${partyFile()}.bak`)).toEqual(originalParty);
     expect(readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).v).toBe(
-      11,
+      12,
     );
     expect(
       readJsonFile<Record<string, any>>(sceneFile(PARTY_SCENE_ID)).chapterId,
@@ -238,7 +238,7 @@ describe('частичный сбой и повтор', () => {
     const secondScene = readJsonFile<Record<string, any>>(
       sceneFile(SECOND_SCENE_ID),
     );
-    expect(secondScene.v).toBe(11);
+    expect(secondScene.v).toBe(12);
     expect(secondScene.rev).toBe(originalSecond.rev + 1);
     expect(secondScene.folder).toBeUndefined();
     expect(secondScene.chapterId).toBe(chapterIdForFolder(PARTY_ID, 'Глава B'));
@@ -258,7 +258,7 @@ describe('частичный сбой и повтор', () => {
 describe('стол с локациями: v5 no-op и вход v3 с холстом', () => {
   it('party v5 с валидной локацией и сцена v11 — no-op, без записи', () => {
     seedLocationParty(
-      makeSceneV11({
+      makeSceneV12({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,
@@ -306,7 +306,7 @@ describe('стол с локациями: v5 no-op и вход v3 с холст�
     });
     expect(fs.readFileSync(partyFile(), 'utf8')).toBe(partyBefore);
     const scene = readJsonFile<Record<string, any>>(sceneFile(SECOND_SCENE_ID));
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.rev).toBe(original.rev + 1);
     expect(scene.locationId).toBe(LOCATION_ID);
     expect(scene.chapterId).toBeUndefined();
@@ -320,7 +320,7 @@ describe('стол с локациями: v5 no-op и вход v3 с холст�
 
   it('party v3 с локацией и сценой v11: стол получает v5 и холст по bbox сцены', () => {
     seedLocationParty(
-      makeSceneV11({
+      makeSceneV12({
         id: SECOND_SCENE_ID,
         locationId: LOCATION_ID,
         portals: undefined,

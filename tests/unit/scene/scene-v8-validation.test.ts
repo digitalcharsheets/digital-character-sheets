@@ -110,7 +110,7 @@ describe('strict v11: matrix на фигурах и метках', () => {
       null,
       true,
     );
-    expect(parsed.v).toBe(11);
+    expect(parsed.v).toBe(12);
     expect(parsed.primitives.map((primitive) => primitive.kind)).toEqual([
       'rect',
       'ellipse',
@@ -339,7 +339,7 @@ describe('strict v11: matrix на фигурах и метках', () => {
     expect(() => parseScenePatch({ matrix: ROTATE_90 }, grid)).toThrow(
       'matrix is not allowed on the scene',
     );
-    expect(() => parseScenePatch({ v: 11, matrix: ROTATE_90 }, grid)).toThrow(
+    expect(() => parseScenePatch({ v: 12, matrix: ROTATE_90 }, grid)).toThrow(
       'matrix is not allowed on the scene',
     );
     for (const version of [8, 9, 10]) {
@@ -350,13 +350,13 @@ describe('strict v11: matrix на фигурах и метках', () => {
   });
 });
 
-describe('PATCH v11: matrix и версия', () => {
+describe('PATCH v12: matrix и версия', () => {
   const grid = makeTestScene().grid;
 
-  it('принимает v11 и матрицу в примитивах, опускает identity', () => {
+  it('принимает v12 и матрицу в примитивах, опускает identity', () => {
     const patch = parseScenePatch(
       {
-        v: 11,
+        v: 12,
         primitives: [
           ...allKindsWith(ROTATE_90_ALL_KINDS),
           testLabel({ id: 'sp_0000000008', matrix: IDENTITY }),

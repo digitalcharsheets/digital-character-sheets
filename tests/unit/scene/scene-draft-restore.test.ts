@@ -31,17 +31,17 @@ import {
 
 /**
  * Восстановление черновика сцены через upgrade-цепочку и применимость к
- * серверной ревизии: v5–v9→v11, v10→v11, текущий v11, будущий v12,
+ * серверной ревизии: v5–v11 → v12, текущий v12, будущий v13,
  * `legacy`-геометрия без снапа, `matrix`/`texture`/токен-группы не теряются
  * молча. Хранилище в памяти и исходы `restored`/`dropped` — в
  * `tests/support/scene-draft-fixtures.ts`.
  */
 
 describe('restoreSceneDraft: upgrade и применимость', () => {
-  it('v11: применяются правки, token.groupId сохраняется, черновик расходуется', () => {
+  it('v12: применяются правки, token.groupId сохраняется, черновик расходуется', () => {
     const outcome = restored(
-      draftV(11, {
-        name: 'Draft v11',
+      draftV(12, {
+        name: 'Draft v12',
         texture: 'soft',
         rev: 1,
         tokens: [
@@ -52,9 +52,9 @@ describe('restoreSceneDraft: upgrade и применимость', () => {
     );
     expect(outcome.upgradedFrom).toBeNull();
     expect(outcome.scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'soft',
-      name: 'Draft v11',
+      name: 'Draft v12',
       rev: 1,
     });
     expect(outcome.scene.tokens.map((token) => token.groupId)).toEqual([
@@ -77,7 +77,7 @@ describe('restoreSceneDraft: upgrade и применимость', () => {
     );
     expect(outcome.upgradedFrom).toBe(10);
     expect(outcome.scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'soft',
       name: 'Draft v10',
       rev: 1,
@@ -94,7 +94,7 @@ describe('restoreSceneDraft: upgrade и применимость', () => {
     );
     expect(outcome.upgradedFrom).toBe(9);
     expect(outcome.scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'soft',
       name: 'Draft v9',
       rev: 1,
@@ -112,7 +112,7 @@ describe('restoreSceneDraft: upgrade и применимость', () => {
     const outcome = restored(draftV(version, { name: `Draft v${version}` }));
     expect(outcome).toMatchObject({ upgradedFrom: expectedFrom });
     expect(outcome.scene).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       name: `Draft v${version}`,
     });
@@ -250,14 +250,38 @@ describe('restoreSceneDraft: upgrade и применимость', () => {
     },
   );
 
-  it('v4 → unsupported, v12 → future; запись сброшена', () => {
+  it('v4 → unsupported, v13 → future; запись сброшена', () => {
     dropped(draftV(4), 'unsupported');
-    dropped(draftV(12), 'future');
+    dropped(draftV(13), 'future');
   });
 
   it('без хранилища восстановление считает, что черновика нет', () => {
     expect(restoreSceneDraft(PARTY, BASE.id, BASE, null)).toEqual({
       status: 'empty',
     });
+  });
+});
+
+describe('restoreSceneDraft: legacy v11 → v12', () => {
+  it('v11-черновик получает режимы стен по старой эвристике и upgradedFrom 11', () => {
+    const outcome = restored(
+      draftV(11, {
+        primitives: [
+          {
+            id: 'sp_0000000001',
+            kind: 'rect',
+            role: 'wall',
+            opacity: 1,
+            x: 1,
+            y: 1,
+            w: 22,
+            h: 0.5,
+          },
+        ],
+      }),
+    );
+    expect(outcome.upgradedFrom).toBe(11);
+    expect(outcome.scene.v).toBe(12);
+    expect(outcome.scene.primitives[0]).toMatchObject({ wallMode: 'area' });
   });
 });

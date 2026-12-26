@@ -58,7 +58,7 @@ describe('сцена v11: родитель и совместимость', () =>
   it('принимает одиночную сцену в главе и сцену в локации', () => {
     const inChapter = parseSceneValue(sceneV9(), null, false);
     expect(inChapter).toMatchObject({
-      v: 11,
+      v: 12,
       id: 'sc_AAAAAAAAAA',
       chapterId: CHAPTER_ID,
     });
@@ -71,7 +71,7 @@ describe('сцена v11: родитель и совместимость', () =>
       null,
       false,
     );
-    expect(inLocation).toMatchObject({ v: 11, locationId: LOCATION_ID });
+    expect(inLocation).toMatchObject({ v: 12, locationId: LOCATION_ID });
     expect(inLocation).not.toHaveProperty('chapterId');
   });
 
@@ -134,7 +134,7 @@ describe('сцена v11: родитель и совместимость', () =>
   });
 
   it('рантайм читает v11; v10, v9, v8, v7, v6 и v5 мягко поднимаются при чтении', () => {
-    expect(SCENE_SCHEMA_VERSION).toBe(11);
+    expect(SCENE_SCHEMA_VERSION).toBe(12);
     expect(normalizeSceneRecord(makeTestScene())).not.toBeNull();
     expect(normalizeSceneRecord(sceneV9())).not.toBeNull();
     // Строгая запись v5/v6 не принимает: версия должна быть текущей.
@@ -149,7 +149,7 @@ describe('сцена v11: родитель и совместимость', () =>
     // Чтение с диска и старых portable поднимает v6 и v5 до v11.
     const upgraded = normalizeSceneRecord(sceneV5());
     expect(upgraded).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       id: 'sc_AAAAAAAAAA',
       chapterId: CHAPTER_ID,
@@ -157,7 +157,7 @@ describe('сцена v11: родитель и совместимость', () =>
     expect(upgraded).not.toHaveProperty('folder');
     expect(upgraded?.primitives).toEqual([]);
     expect(upgraded?.tokens).toEqual([]);
-    expect(normalizeSceneRecord(legacyV6)?.v).toBe(11);
+    expect(normalizeSceneRecord(legacyV6)?.v).toBe(12);
   });
 
   it('upgradeSceneV5 поднимает только v5 и возвращает v11', () => {
@@ -180,7 +180,7 @@ describe('сцена v11: родитель и совместимость', () =>
       }),
     );
     expect(upgraded).toMatchObject({
-      v: 11,
+      v: 12,
       texture: 'off',
       chapterId: CHAPTER_ID,
     });
@@ -213,7 +213,7 @@ describe('сцена v11: родитель и совместимость', () =>
       ],
     });
     const upgraded = normalizeSceneRecord(legacy);
-    expect(upgraded?.v).toBe(11);
+    expect(upgraded?.v).toBe(12);
     expect(upgraded?.primitives[0]).toMatchObject({ x: 1.3 });
     expect(() => parseSceneValue(legacy, null, true)).toThrow(
       'scene version is not supported',

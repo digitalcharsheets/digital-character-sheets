@@ -30,8 +30,10 @@ import {
  * при чтении): шаблон — переносимый контент, а не привязка к листам.
  */
 
-/** Версия конверта localStorage; чужая версия читается как «шаблонов нет». */
-export const SCENE_USER_TEMPLATE_VERSION = 1;
+/** Версия конверта localStorage; v1 без режимов читается и поднимается. */
+export const SCENE_USER_TEMPLATE_VERSION = 2;
+/** Старый конверт v1: содержимое ещё без `wallMode`. */
+export const SCENE_USER_TEMPLATE_LEGACY_VERSION = 1;
 /** Сколько пользовательских шаблонов держим на один стол. */
 export const SCENE_USER_TEMPLATES_LIMIT = 20;
 /** Длина названия шаблона — как у имени сцены. */
@@ -126,6 +128,7 @@ function trimDescription(value: unknown): string | undefined | null {
  */
 export function normalizeUserTemplate(
   value: unknown,
+  options: { legacyContent?: boolean } = {},
 ): SceneUserTemplate | null {
   if (!isRecord(value)) return null;
   if (!isUserTemplateId(value.id)) return null;
@@ -137,7 +140,9 @@ export function normalizeUserTemplate(
   const createdAt = toIso(value.createdAt);
   const updatedAt = toIso(value.updatedAt);
   if (!createdAt || !updatedAt) return null;
-  const content = parseTemplateContent(value.content);
+  const content = parseTemplateContent(value.content, {
+    legacy: options.legacyContent === true,
+  });
   if (!content) return null;
   return {
     id: value.id,
@@ -246,12 +251,19 @@ export function readUserTemplates(
     return [];
   }
   if (!isRecord(parsed)) return [];
-  if (parsed.v !== SCENE_USER_TEMPLATE_VERSION) return [];
+  const version = parsed.v;
+  if (
+    version !== SCENE_USER_TEMPLATE_VERSION &&
+    version !== SCENE_USER_TEMPLATE_LEGACY_VERSION
+  ) {
+    return [];
+  }
+  const legacyContent = version === SCENE_USER_TEMPLATE_LEGACY_VERSION;
   if (!Array.isArray(parsed.templates)) return [];
   const templates: SceneUserTemplate[] = [];
   const seen = new Set<string>();
   for (const entry of parsed.templates) {
-    const template = normalizeUserTemplate(entry);
+    const template = normalizeUserTemplate(entry, { legacyContent });
     if (!template || seen.has(template.id)) continue;
     seen.add(template.id);
     templates.push(template);

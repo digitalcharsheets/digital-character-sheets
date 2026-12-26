@@ -79,7 +79,7 @@ export function expectV58GroupedScene(
   scene: SceneRecord,
   byName: ReadonlyMap<string, SceneRecord>,
 ): void {
-  expect(scene.v).toBe(11);
+  expect(scene.v).toBe(12);
   expect(scene.texture).toBe('soft');
   expect(scene.tokens.map((token) => token.groupId)).toEqual([
     TOKEN_GROUP,

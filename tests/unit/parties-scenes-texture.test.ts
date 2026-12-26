@@ -28,14 +28,14 @@ const t = installLayoutTest();
 describe('сцена: texture при создании и PATCH', () => {
   it('новая сцена без texture получает off, явные off/soft/strong сохраняются', async () => {
     const byDefault = await t.addScene('Мост');
-    expect(byDefault).toMatchObject({ v: 11, texture: 'off' });
+    expect(byDefault).toMatchObject({ v: 12, texture: 'off' });
     expect((await getPartyScene(t.party, t.gmUid, byDefault.id)).texture).toBe(
       'off',
     );
 
     for (const texture of ['off', 'soft', 'strong'] as const) {
       const scene = await t.addScene(`Сцена ${texture}`, { texture });
-      expect(scene).toMatchObject({ v: 11, texture });
+      expect(scene).toMatchObject({ v: 12, texture });
       expect((await getPartyScene(t.party, t.gmUid, scene.id)).texture).toBe(
         texture,
       );
@@ -62,7 +62,7 @@ describe('сцена: texture при создании и PATCH', () => {
       1,
     );
     expect(soft).toMatchObject({
-      v: 11,
+      v: 12,
       rev: 2,
       name: 'Мост',
       background: 'stone-dark',
@@ -131,7 +131,7 @@ describe('сцена: texture при создании и PATCH', () => {
       expect(error.reason).toBe('invalid_payload');
     }
     expect(await getPartyScene(t.party, t.gmUid, scene.id)).toMatchObject({
-      v: 11,
+      v: 12,
       rev: 1,
       name: 'Мост',
       texture: 'off',
@@ -141,10 +141,10 @@ describe('сцена: texture при создании и PATCH', () => {
       t.party,
       t.gmUid,
       scene.id,
-      { v: 11, texture: 'strong' },
+      { v: 12, texture: 'strong' },
       1,
     );
-    expect(accepted).toMatchObject({ v: 11, rev: 2, texture: 'strong' });
+    expect(accepted).toMatchObject({ v: 12, rev: 2, texture: 'strong' });
   });
 
   it('сцена в локации принимает texture: раскладка, список мастера и игрок согласны', async () => {
@@ -233,7 +233,7 @@ describe('сцена: texture при создании и PATCH', () => {
       updatedAt: record.updatedAt,
     });
     expect(playerRecord).toMatchObject({
-      v: 11,
+      v: 12,
       id: scene.id,
       texture: 'strong',
       visibleToPlayers: true,

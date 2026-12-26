@@ -60,7 +60,7 @@ describe('POST /api/import: portable 5.7 и 5.6 → v11', () => {
     });
     const byName = await importTwoScenes(owner, table, '5.6');
     const scene = byName.get('Матрицы')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('off');
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
     expect(JSON.stringify(scene)).toContain('"matrix"');
@@ -80,7 +80,7 @@ describe('POST /api/import: portable 5.7 и 5.6 → v11', () => {
     });
     const byName = await importTwoScenes(owner, table, '5.7');
     const scene = byName.get('Зал')!;
-    expect(scene.v).toBe(11);
+    expect(scene.v).toBe(12);
     expect(scene.texture).toBe('soft');
     expect(scene.primitives).toEqual(v8MatrixScenePrimitives());
     expect(byName.get('Соседний зал')!.texture).toBe('strong');
