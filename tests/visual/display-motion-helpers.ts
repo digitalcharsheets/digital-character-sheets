@@ -10,6 +10,7 @@ import { isoProject, SCENE_CELL_PX } from '@/lib/scene';
 
 import { fetchRunScene, type RunSceneToken } from './gm-run-helpers';
 import { openApp, prepare, servedUrl } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 import { seedScratchScene } from './scene-scratch-helpers';
 
 /**
@@ -150,11 +151,15 @@ export async function openDisplayWithFirstPoll(
   const firstPoll = page.waitForResponse(
     (response) =>
       response.request().method() === 'GET' &&
-      response.url().includes(`/api/display/${encodeURIComponent(token)}`),
+      new URL(response.url()).pathname ===
+        `/api/display/${encodeURIComponent(token)}`,
   );
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
   await firstPoll;
+  // Ждём живой SSE: жест сразу после открытия не должен потеряться между
+  // первым GET и подключением потока (иначе сработал бы fallback-снапшот).
+  await expectDisplayLive(page);
   // Даём React применить снапшот первого опроса до следующего жеста.
   await page.waitForTimeout(100);
 }
@@ -399,6 +404,25 @@ export async function seedMotionScratch(
       ],
     },
   });
+}
+
+/**
+ * Открыть ТВ на временной сцене с токенами: общий setup для motion- и
+ * live-сценариев (1920×1080, тёмная тема; reduce по умолчанию).
+ */
+export async function openMotionScratchTv(
+  browser: Browser,
+  page: Page,
+  context: BrowserContext,
+  options: { reducedMotion?: MotionTvOptions['reducedMotion'] } = {},
+) {
+  const scratch = await seedMotionScratch(page, context);
+  const tv = await openMotionTv(browser, scratch.token, {
+    viewport: { width: 1920, height: 1080 },
+    reducedMotion: options.reducedMotion ?? 'reduce',
+    theme: 'dark',
+  });
+  return { scratch, tv };
 }
 
 export async function patchSceneTokens(

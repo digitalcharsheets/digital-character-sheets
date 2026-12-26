@@ -11,6 +11,7 @@ import {
   BRIDGE_TOKEN_IDS,
 } from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
+import { openMotionScratchTv } from './display-motion-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -22,7 +23,9 @@ import {
 import {
   boxesOverlap,
   expectDisplayFooterFits,
+  expectDisplayLive,
   requireBox,
+  watchDisplayPolls,
 } from './layout-helpers';
 import { expectTurnRingSeparated } from './token-rings-helpers';
 
@@ -187,7 +190,7 @@ test.describe('экран игроков', () => {
    * Общий вход в ТВ-кадр: две проверки делят один и тот же setup (1920×1080,
    * английский, тёмная тема), поэтому повторяли бы его четыре строки.
    */
-  async function openTv(page: Page, context: BrowserContext) {
+  async function prepareTv(page: Page, context: BrowserContext) {
     const display = getDisplayParty();
     test.skip(!display, 'нет посеянной дисплейной ссылки (нужен data-dir)');
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -196,9 +199,15 @@ test.describe('экран игроков', () => {
       language: 'en',
       theme: 'dark',
     });
-    await openApp(page, `/display/${display!.token}`);
-    await expect(page.getByTestId('display-screen')).toBeVisible();
     return display!;
+  }
+
+  async function openTv(page: Page, context: BrowserContext) {
+    const display = await prepareTv(page, context);
+    await openApp(page, `/display/${display.token}`);
+    await expect(page.getByTestId('display-screen')).toBeVisible();
+    await expectDisplayLive(page);
+    return display;
   }
 
   test(
@@ -407,6 +416,7 @@ test.describe('экран игроков', () => {
       });
       await openApp(page, `/display/${display!.token}`);
       await expect(page.getByTestId('display-screen')).toBeVisible();
+      await expectDisplayLive(page);
 
       // UI-9: на 810 блок сцены уходит на отдельную строку, и имя видно
       // целиком, а не «Bridg…».
@@ -444,6 +454,7 @@ test.describe('экран игроков', () => {
       await openApp(page, `/display/${display!.token}`);
 
       await expect(page.getByTestId('display-screen')).toBeVisible();
+      await expectDisplayLive(page);
       await expect(page.getByTestId('display-scene')).toBeVisible();
       await expect(page.getByTestId('display-view-group')).toHaveCount(0);
 
@@ -498,6 +509,7 @@ test.describe('экран игроков', () => {
       });
       await openApp(page, `/display/${display!.token}`);
       await expect(page.getByTestId('display-screen')).toBeVisible();
+      await expectDisplayLive(page);
 
       // Храповик Chrome Android: без minimum-scale=1 широкая оболочка UI scale
       // 60% (166.7vw) ужимала страницу ниже 100%, и фиксированный корень
@@ -572,39 +584,73 @@ test.describe('экран игроков', () => {
   );
 
   test(
-    'ТВ: 304-опрос не ломает диораму и не меняет кадр',
+    'ТВ: живой SSE обновляет кадр, а отзыв закрывает поток',
+    { tag: ['@desktop'] },
+    async ({ browser, page, context }) => {
+      const { scratch, tv } = await openMotionScratchTv(browser, page, context);
+      try {
+        await expect(tv.page.getByTestId('display-scene-title')).toHaveText(
+          'TV motion',
+        );
+        await expectDisplayLive(tv.page);
+        const polls = watchDisplayPolls(tv.page, scratch.token);
+        await tv.page.waitForTimeout(3000);
+        expect(polls(), 'в live-режиме нет периодического GET').toBe(0);
+
+        const renamed = await page.request.patch(
+          `/api/parties/${scratch.partyId}/scenes/${scratch.sceneId}`,
+          {
+            headers: { 'If-Match': '*' },
+            data: { name: 'SSE live updated' },
+          },
+        );
+        expect(renamed.status(), 'PATCH имени сцены').toBe(200);
+        await expect(tv.page.getByTestId('display-scene-title')).toHaveText(
+          'SSE live updated',
+        );
+        await expect.poll(polls, { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+        await tv.page.waitForTimeout(3000);
+        expect(
+          polls(),
+          'changed даёт один GET, без 2,5-секундного опроса',
+        ).toBe(1);
+
+        const revoked = await page.request.delete(
+          `/api/parties/${scratch.partyId}/display`,
+        );
+        expect(revoked.status(), 'DELETE display-ссылки').toBe(200);
+        await expect(tv.page.getByTestId('display-unavailable')).toBeVisible({
+          timeout: 10_000,
+        });
+        await expect(tv.page.getByTestId('display-screen')).toHaveCount(0);
+      } finally {
+        await tv.context.close();
+      }
+    },
+  );
+
+  test(
+    'ТВ: при отключённом SSE включается резервный опрос',
     { tag: ['@desktop'] },
     async ({ page, context }) => {
-      const display = getDisplayParty();
-      test.skip(!display, 'нет посеянной дисплейной ссылки (нужен data-dir)');
-      let polls = 0;
-      await page.route('**/api/display/**', async (route) => {
-        polls += 1;
-        await route.fulfill({
-          status: 304,
-          headers: { etag: '"poll-test"' },
-        });
-      });
-      await page.setViewportSize({ width: 1920, height: 1080 });
-      await prepare(context, {
-        authenticated: false,
-        language: 'en',
-        theme: 'dark',
-      });
-      await openApp(page, `/display/${display!.token}`);
-      await expect(page.getByTestId('diorama-svg')).toBeVisible();
-      const before = await page.getByTestId('diorama-svg').innerHTML();
-      await expect
-        .poll(() => polls, { timeout: 10_000 })
-        .toBeGreaterThanOrEqual(2);
-      await expect(page.getByTestId('diorama-svg')).toBeVisible();
-      await expect(page.getByTestId('display-screen')).toHaveAttribute(
-        'data-map-view',
-        'diorama',
+      const display = await prepareTv(page, context);
+      await page.route(
+        `**/api/display/${encodeURIComponent(display.token)}/events`,
+        (route) => route.abort(),
       );
-      await expect(page.getByTestId('diorama-token-turn-ring')).toHaveCount(1);
-      expect(await page.getByTestId('diorama-svg').innerHTML()).toBe(before);
-      await expectNoRawI18nKeys(page, 'экран игроков после 304 (en)');
+      const polls = watchDisplayPolls(page, display.token);
+      await openApp(page, `/display/${display.token}`);
+      await expect(page.getByTestId('display-screen')).toBeVisible();
+      await expect(page.getByTestId('display-refresh-mode')).toHaveAttribute(
+        'data-mode',
+        'fallback',
+      );
+      await expect(page.getByTestId('display-refresh-mode')).toContainText(
+        'auto-refresh',
+      );
+      await expect.poll(polls, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+      await expect(page.getByTestId('diorama-svg')).toBeVisible();
+      await expectNoRawI18nKeys(page, 'экран игроков в fallback (en)');
     },
   );
 

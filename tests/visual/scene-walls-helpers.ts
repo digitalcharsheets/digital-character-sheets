@@ -9,6 +9,7 @@ import {
   WALLS_SCENE_NAME,
 } from '../support/scene-walls';
 import { openApp } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 import {
   openScratchDisplay,
   openScratchEditor,
@@ -77,6 +78,7 @@ export async function patchWallTexture(
   expect(scene.texture, 'фактура в ответе PATCH').toBe(texture);
   await openApp(page, `/display/${scratch.token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
+  await expectDisplayLive(page);
 }
 
 /** Точки верхней грани призмы стены (viewBox-координаты диорамы). */

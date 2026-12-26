@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
 import { expectNoRawI18nKeys, openApp, screenshotPage } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 
 /**
  * Эфир сцены как тумблер: в редакторе (вкладка «Сцена») и в библиотеке
@@ -40,6 +41,7 @@ test.describe('эфир сцены: тумблер и заглушка ТВ', ()
       const tv = await context.newPage();
       await tv.setViewportSize({ width: 1920, height: 1080 });
       await openApp(tv, `/display/${token}`);
+      await expectDisplayLive(tv);
       const empty = tv.getByTestId('display-empty');
       await expect(empty).toBeVisible();
       await expect(empty).toContainText('No scene on air');

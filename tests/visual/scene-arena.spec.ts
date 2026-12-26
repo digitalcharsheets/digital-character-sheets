@@ -14,6 +14,7 @@ import {
   prepare,
   screenshotPage,
 } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 
 /**
  * ─── LANDMARK: SUNKEN ARENA VISUAL SCENARIO ───────────────────────────────
@@ -161,6 +162,7 @@ test.describe('сложная арена «Sunken arena»', () => {
         theme: 'dark',
       });
       await openApp(page, `/display/${token}`);
+      await expectDisplayLive(page);
       const screen = page.getByTestId('display-screen');
       await expect(screen).toBeVisible();
       await expect(screen).toContainText('Arena Night');

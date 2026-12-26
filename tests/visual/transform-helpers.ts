@@ -26,6 +26,7 @@ import {
   seedScratchParty,
 } from './editor-helpers';
 import { openApp, prepare } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 
 /**
  * ─── LANDMARK: TRANSFORM VISUAL HELPERS ───────────────────────────────────
@@ -287,6 +288,7 @@ export async function openTransformDisplay(
   });
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
+  await expectDisplayLive(page);
 }
 
 /** Точка мира (клетки) → координаты окна с учётом вписывания и камеры. */

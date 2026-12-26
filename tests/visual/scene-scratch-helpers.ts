@@ -8,6 +8,7 @@ import {
   seedScratchParty,
 } from './editor-helpers';
 import { openApp, prepare } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 
 /**
  * ─── LANDMARK: SCENE SCRATCH VISUAL HELPERS ───────────────────────────────
@@ -88,6 +89,7 @@ export async function openScratchDisplay(
   });
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
+  await expectDisplayLive(page);
 }
 
 /** Открыть сцену временного стола в редакторе (1440×900, light, en). */

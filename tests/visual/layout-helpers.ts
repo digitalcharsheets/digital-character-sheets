@@ -34,9 +34,35 @@ export async function requireBox(
   return box!;
 }
 
+/** Дождаться, что экран получил `ready` по SSE и перешёл в live-режим. */
+export async function expectDisplayLive(page: Page): Promise<void> {
+  await expect(
+    page.getByTestId('display-refresh-mode'),
+    'экран получил live-режим SSE',
+  ).toHaveAttribute('data-mode', 'live');
+}
+
+/**
+ * Счётчик GET публичного payload (не SSE `/events`) для проверки live и
+ * fallback-режимов. Возвращает функцию чтения счётчика.
+ */
+export function watchDisplayPolls(page: Page, token: string): () => number {
+  let polls = 0;
+  const path = `/api/display/${encodeURIComponent(token)}`;
+  page.on('request', (request) => {
+    if (
+      request.method() === 'GET' &&
+      new URL(request.url()).pathname === path
+    ) {
+      polls += 1;
+    }
+  });
+  return () => polls;
+}
+
 /**
  * UI-13: футер экрана игроков не вылезает вбок. Скроллер `display-screen` и
- * сам футер не шире окна, «автообновление» и подсказка остаются в отступах
+ * сам футер не шире окна, режим обновления и подсказка остаются в отступах
  * `px-6` и переносятся, а не режутся. `body`/`main` переполнение внутри
  * скроллера экрана не видят, поэтому проверяем его напрямую.
  */
@@ -60,10 +86,7 @@ export async function expectDisplayFooterFits(page: Page): Promise<void> {
   );
 
   for (const [label, element] of [
-    [
-      'автообновление',
-      footer.locator('span').filter({ hasText: /auto-refresh/ }),
-    ],
+    ['режим обновления', footer.getByTestId('display-refresh-mode')],
     [
       'подсказка',
       footer

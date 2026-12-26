@@ -8,12 +8,11 @@ import {
   MOTION_BUNDLE,
   MOTION_MOVER,
   moveTokens,
-  openMotionTv,
+  openMotionScratchTv,
   patchSceneTokens,
   readMotionRecords,
   readTokenBaseCenter,
   runFlatDisplayMotionScenario,
-  seedMotionScratch,
   tokenMotionRecords,
 } from './display-motion-helpers';
 import {
@@ -65,11 +64,8 @@ test(
   'ТВ 1920: GM-RUN двигает токен, группа и виды плавно доводят',
   { tag: ['@desktop'] },
   async ({ browser, page, context }) => {
-    const scratch = await seedMotionScratch(page, context);
-    const tv = await openMotionTv(browser, scratch.token, {
-      viewport: { width: 1920, height: 1080 },
+    const { scratch, tv } = await openMotionScratchTv(browser, page, context, {
       reducedMotion: 'no-preference',
-      theme: 'dark',
     });
 
     try {
@@ -206,12 +202,7 @@ test(
   'ТВ 1920: prefers-reduced-motion не запускает переезд',
   { tag: ['@desktop'] },
   async ({ browser, page, context }) => {
-    const scratch = await seedMotionScratch(page, context);
-    const tv = await openMotionTv(browser, scratch.token, {
-      viewport: { width: 1920, height: 1080 },
-      reducedMotion: 'reduce',
-      theme: 'dark',
-    });
+    const { scratch, tv } = await openMotionScratchTv(browser, page, context);
 
     try {
       await expect(tv.page.getByTestId('diorama-svg')).toBeVisible();

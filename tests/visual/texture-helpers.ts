@@ -28,6 +28,7 @@ import {
   seedScratchParty,
 } from './editor-helpers';
 import { openApp, prepare } from './helpers';
+import { expectDisplayLive } from './layout-helpers';
 
 /**
  * ─── LANDMARK: SURFACE TEXTURE VISUAL HELPERS ─────────────────────────────
@@ -381,6 +382,7 @@ export async function openTextureDisplay(
   });
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
+  await expectDisplayLive(page);
   return { token };
 }
 
@@ -391,6 +393,7 @@ export async function refreshTextureDisplay(
 ): Promise<void> {
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
+  await expectDisplayLive(page);
 }
 
 /**

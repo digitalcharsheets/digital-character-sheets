@@ -14,6 +14,7 @@ import { PRIVACY_VERSION } from '../../src/lib/legal/privacy';
 import { TERMS_VERSION } from '../../src/lib/legal/terms';
 import { SHEET_VIEW_COMPACT_KEY } from '../../src/lib/sheet-view';
 import { VISUAL_RECOVERY_PHRASE } from './fixtures';
+import { expectDisplayLive } from './layout-helpers';
 import {
   readAdminState,
   readCanonicalState,
@@ -330,7 +331,11 @@ export async function openApp(page: Page, path = '/'): Promise<void> {
       ? new URL(path, connectBaseUrl()!).toString()
       : path;
   await page.goto(target, { waitUntil: 'domcontentloaded' });
-  await page.waitForLoadState('networkidle');
+  // `/display/<token>` держит живой SSE-поток: `networkidle` для него не
+  // наступает. Экран и его данные спеки ждут конкретными проверками.
+  if (!path.startsWith('/display/')) {
+    await page.waitForLoadState('networkidle');
+  }
   await page.addStyleTag({ content: MOTION_CSS });
 
   // Loader — единственный .animate-spin на страницах; ждём его исчезновения.
@@ -496,6 +501,7 @@ export async function openDarkTv(
     theme: 'dark',
   });
   await openApp(page, `/display/${token}`);
+  await expectDisplayLive(page);
 }
 
 export async function screenshotPage(
