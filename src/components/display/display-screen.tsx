@@ -17,6 +17,7 @@ import {
 } from '@/components/display/display-panels';
 import { DisplayUnavailable } from '@/components/display/display-unavailable';
 import { useDisplayViewMode } from '@/components/display/display-view';
+import { useDisplaySceneMotion } from '@/components/display/use-display-motion';
 import { DioramaSvg } from '@/components/scene/diorama-svg';
 import { SceneSvg } from '@/components/scene/scene-svg';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
@@ -68,6 +69,9 @@ interface SyncSignal {
 
 function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
   const [payload, setPayload] = useState(initialPayload);
+  // Признак «текущий payload пришёл как снапшот»: первый опрос, возврат
+  // видимости, online/pageshow и выход из ошибки не должны анимироваться.
+  const [payloadSnapshot, setPayloadSnapshot] = useState(true);
   const [connection, setConnection] = useState<Connection>('live');
   const [sync, setSync] = useState<SyncSignal>({ count: 0, strong: false });
   const etagRef = useRef<string | null>(null);
@@ -75,6 +79,7 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
   // адрес каждые 2,5 с. 429 — временная пауза из `Retry-After`.
   const stoppedRef = useRef(false);
   const blockedUntilRef = useRef(0);
+  const snapshotNextRef = useRef(true);
 
   const poll = useCallback(async () => {
     if (stoppedRef.current || Date.now() < blockedUntilRef.current) return;
@@ -101,7 +106,9 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       }
       if (response.status === 429) {
         // Слишком частый опрос: ждём столько, сколько просит сервер, и не
-        // теряем последний кадр. Следующий тик после паузы проверит снова.
+        // теряем последний кадр. Следующий тик после паузы проверит снова;
+        // возможный сдвиг за паузу — ресинк, а не плавный переезд.
+        snapshotNextRef.current = true;
         blockedUntilRef.current =
           Date.now() +
           retryAfterMs(response.headers.get('retry-after'), POLL_INTERVAL_MS);
@@ -110,6 +117,7 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       }
       if (response.status === 304) {
         blockedUntilRef.current = 0;
+        snapshotNextRef.current = false;
         setConnection('live');
         setSync((current) => ({ count: current.count + 1, strong: false }));
         return;
@@ -119,10 +127,14 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
       if (!body.display) throw new Error('display payload is empty');
       etagRef.current = response.headers.get('etag');
       setPayload(body.display);
+      setPayloadSnapshot(snapshotNextRef.current);
+      snapshotNextRef.current = false;
       blockedUntilRef.current = 0;
       setConnection('live');
       setSync((current) => ({ count: current.count + 1, strong: true }));
     } catch {
+      // После обрыва связи первый успешный ответ — ресинк.
+      snapshotNextRef.current = true;
       setConnection((current) =>
         current === 'gone' ? current : 'reconnecting',
       );
@@ -132,20 +144,36 @@ function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
   useEffect(() => {
     // Первый опрос — таймером, а не в теле эффекта: состояние ставит callback,
     // и запуск не превращается в каскадный рендер синхронно с монтированием.
+    // Первый опрос после монтирования — тоже снапшот: если мастер успел
+    // что-то сдвинуть между SSR и опросом, токен не должен доезжать.
+    snapshotNextRef.current = true;
     const kickoff = window.setTimeout(() => void poll(), 0);
     const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
+    const resync = () => {
+      snapshotNextRef.current = true;
+      void poll();
+    };
+    const markSnapshot = () => {
+      // online/pageshow не запускают новый запрос: следующий обычный опрос
+      // сам поймёт, что позиции могли разойтись, пока вкладка спала.
+      snapshotNextRef.current = true;
+    };
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void poll();
+      if (document.visibilityState === 'visible') resync();
     };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', markSnapshot);
+    window.addEventListener('pageshow', markSnapshot);
     return () => {
       window.clearTimeout(kickoff);
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', markSnapshot);
+      window.removeEventListener('pageshow', markSnapshot);
     };
   }, [poll]);
 
-  return { payload, connection, sync };
+  return { payload, connection, sync, payloadSnapshot };
 }
 
 /**
@@ -224,7 +252,7 @@ export function DisplayScreen({
   initialPayload: DisplayPayload;
 }) {
   const { t, tUnsafe, language } = useTranslation();
-  const { payload, connection, sync } = useDisplayPolling(
+  const { payload, connection, sync, payloadSnapshot } = useDisplayPolling(
     token,
     initialPayload,
   );
@@ -232,6 +260,7 @@ export function DisplayScreen({
     useDisplayViewMode(payload.view ?? null);
   const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
   const scene = payload.scene;
+  const tokenMotion = useDisplaySceneMotion(scene, viewMode, payloadSnapshot);
   // Модель рендера мемоизируется по ссылке сцены: ответ 304 не меняет payload,
   // поэтому DioramaSvg (React.memo) не пересобирает проекцию на каждом пульсе.
   const renderScene = useMemo(
@@ -408,6 +437,7 @@ export function DisplayScreen({
                   occlusionMode={occlusionMode}
                   fit="content"
                   fitAspect={TV_FIT_ASPECT}
+                  tokenMotion={tokenMotion}
                   className="absolute inset-0"
                 />
               ) : (
@@ -419,6 +449,7 @@ export function DisplayScreen({
                   fit="content"
                   fitAspect={TV_FIT_ASPECT}
                   tvTokenLabels
+                  tokenMotion={tokenMotion}
                   className="absolute inset-0"
                 />
               )
