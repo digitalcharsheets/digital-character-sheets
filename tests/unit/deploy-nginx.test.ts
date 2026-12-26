@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest';
  * ─── LANDMARK: DEPLOY NGINX ─────────────────────────────────────────────────
  * `deploy/nginx/dcs.conf` (прод HTTPS) и `deploy/nginx/dcs-dev.conf` (стенд
  * HTTP) — версионируемые эталонные конфиги. Тест держит контракт:
- *   • прод: TLS/HSTS только на каноническом имени, редиректы старых имён,
+ *   • прод: только canonical-имя dcsheets.space, HTTP→HTTPS, TLS/HSTS,
  *     proxy HTTP/1.1 + Upgrade, перезапись XFF/X-Forwarded-Host, limit_req
  *     на auth-мутациях, таймауты и client_max_body_size выше 20 MiB импорта;
+ *     legacy-блоков *.thfree.space нет;
  *   • никаких CSP/anti-frame заголовков в nginx — их ставит next.config.ts;
  *   • dev: HTTP на 3001, свой map-переменная, без TLS/HSTS/limit_req;
  *   • docs/deployment.md ссылается на файлы, а nginx-вставки в docs — их
@@ -67,7 +68,7 @@ function serverBlocks(text: string): string[] {
 const PROD_SERVERS = serverBlocks(PROD);
 
 describe('deploy/nginx/dcs.conf: production HTTPS', () => {
-  it('TLS/HSTS только на каноническом имени; старые имена — 301 на новый хост', () => {
+  it('TLS/HSTS только на каноническом dcsheets.space; legacy-блоков нет', () => {
     const canonical = PROD_SERVERS.find(
       (block) =>
         block.includes('server_name dcsheets.space;') &&
@@ -85,22 +86,13 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
     );
     expect(hstsBlocks).toHaveLength(1);
     expect(hstsBlocks[0]).toBe(canonical);
-    // Старые имена только редиректят: без HSTS (он бы прибил посетителей к ним).
-    for (const oldName of ['dcs.thfree.space', 'dcs-dev.thfree.space']) {
-      const oldBlocks = PROD_SERVERS.filter((block) =>
-        block.includes(`server_name ${oldName};`),
-      );
-      expect(oldBlocks.length, oldName).toBeGreaterThanOrEqual(2);
-      for (const block of oldBlocks) {
-        expect(block, oldName).toContain('return 301 https://');
-        expect(block, oldName).not.toContain('Strict-Transport-Security');
-      }
-    }
+    // В эталонном конфиге нет старых хостов: только canonical HTTP→HTTPS
+    // и production-блок.
+    expect(PROD_SERVERS).toHaveLength(2);
+    expect(PROD).not.toContain('dcs.thfree.space');
+    expect(PROD).not.toContain('dcs-dev.thfree.space');
     expect(PROD_LINES).toContain(
       'return 301 https://dcsheets.space$request_uri;',
-    );
-    expect(PROD_LINES).toContain(
-      'return 301 https://dev.dcsheets.space$request_uri;',
     );
     expect(PROD_LINES).toContain('listen 443 ssl http2;');
   });
@@ -165,7 +157,7 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
 });
 
 describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
-  it('слушает 80, проксирует на 3001, без TLS/HSTS/limit_req', () => {
+  it('слушает 80, проксирует на 3001, без TLS/HSTS/limit_req; только dev.dcsheets.space', () => {
     for (const line of [
       'map $http_upgrade $dcs_dev_connection_upgrade {',
       'listen 80;',
@@ -191,6 +183,8 @@ describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
     expect(DEV_LINES.join('\n')).not.toContain('Strict-Transport-Security');
     expect(DEV_LINES.join('\n')).not.toContain('limit_req');
     expect(DEV_LINES.join('\n')).not.toContain('$proxy_add_x_forwarded_for');
+    expect(DEV).not.toContain('dcs.thfree.space');
+    expect(DEV).not.toContain('dcs-dev.thfree.space');
   });
 
   it('оба файла — LF, без CRLF, начинаются с комментария-шапки', () => {
@@ -231,10 +225,11 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
     );
   });
 
-  it('документация описывает редиректы, HSTS, лимиты и XFF', () => {
+  it('документация описывает canonical-домены, HTTP→HTTPS, HSTS, лимиты и XFF', () => {
     for (const token of [
-      'dcs.thfree.space',
-      'dcs-dev.thfree.space',
+      'dcsheets.space',
+      'dev.dcsheets.space',
+      'canonical',
       'return 301',
       'Strict-Transport-Security',
       'limit_req',
@@ -247,6 +242,8 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
     ]) {
       expect(DEPLOYMENT, token).toContain(token);
     }
+    expect(DEPLOYMENT).not.toContain('dcs.thfree.space');
+    expect(DEPLOYMENT).not.toContain('dcs-dev.thfree.space');
   });
 
   it('документация описывает SSE, буферизацию и fallback', () => {

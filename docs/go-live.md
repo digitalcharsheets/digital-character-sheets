@@ -25,8 +25,9 @@ public issue.
 - [ ] DNS points at the reverse proxy; TLS certificate is valid and renews.
 - [ ] Proxy passes `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto` and
       `X-Forwarded-For`; the app listens on loopback behind it.
-- [ ] HSTS is enabled for the final names; redirect-only legacy names do not
-      send HSTS (see [deployment.md](deployment.md#https-and-reverse-proxy)).
+- [ ] HSTS is enabled for the canonical production name `dcsheets.space`; the
+      dev bench `dev.dcsheets.space` is plain HTTP on a trusted network (see
+      [deployment.md](deployment.md#https-and-reverse-proxy)).
 - [ ] `limit_req` protects login and recovery endpoints; the app's own
       rate-limit remains the second layer.
 - [ ] nginx is adapted from [`deploy/nginx/dcs.conf`](../deploy/nginx/dcs.conf)

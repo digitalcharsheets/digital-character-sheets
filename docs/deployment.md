@@ -1078,10 +1078,8 @@ dev bench (both from the repository; they are not packed into the release
 archive). Copy the one you need to `/etc/nginx/conf.d/`, adjust the domains,
 certificate paths and upstream port, then run `sudo nginx -t` and reload nginx.
 Change the files in the repository when the proxy setup changes, not a private
-copy. Production serves `dcsheets.space`, the bench serves
-`dev.dcsheets.space`, and the old `*.thfree.space` names only redirect (the
-redirect blocks for both old names are in `deploy/nginx/dcs.conf`;
-`dcs-dev.conf` proxies to the bench on `127.0.0.1:3001`).
+copy. The canonical production name is `dcsheets.space`; the dev bench is
+`dev.dcsheets.space` (`dcs-dev.conf` proxies it on `127.0.0.1:3001`).
 
 ### nginx (Next 16)
 
@@ -1248,25 +1246,16 @@ footer shows `auto-refresh`, the stream failed and the 2.5 s GET fallback is
 working; check `/api/display/<token>/events` for `404`, `429`/`Retry-After` and
 the `ready`/`ping` sequence.
 
-### Domain move (`dcs.thfree.space` → `dcsheets.space`)
+### Canonical names
 
-The app reads its own host nowhere: no canonical URL, no absolute links in HTML,
-so a domain move is a proxy-and-DNS change. Keep the old names as permanent
-redirects — bookmarks, share links and search results live years longer than a
-migration window. The redirect blocks for `dcs.thfree.space` and
-`dcs-dev.thfree.space` (HTTP → HTTPS and old HTTPS → the new host) are in
-[`deploy/nginx/dcs.conf`](../deploy/nginx/dcs.conf); they return `301` to the
-new host with `$request_uri`. Rules that make the move boring:
-
-- `return 301` (not a page asking to click) and `$request_uri` — path, query and
-  fragment survive, so `/character/<id>` and guest links keep working;
-- keep the old certificates until the last redirect is removed; `certbot` renews
-  by `server_name`, and removing a name too early breaks renewal silently;
-- HSTS (`Strict-Transport-Security`) is set only on the new names: the old ones
-  only redirect, and HSTS on a name you plan to retire pins visitors to it;
-- sessions are cookie-scoped by host, so after the move everyone signs in once
-  on the new domain — acceptable, and the login form returns people to the sheet
-  they opened (`?next=`).
+The reference configs contain only the canonical names: production is
+`https://dcsheets.space` (`dcs.conf`) and the dev bench is
+`http://dev.dcsheets.space` (`dcs-dev.conf`). Plain HTTP on the production name
+redirects with `return 301` and `$request_uri` to HTTPS; the dev bench is plain
+HTTP on a trusted network. `dcs.conf` adds `Strict-Transport-Security` only on
+the canonical production server; the plain-HTTP redirect and the dev bench do
+not send it. No legacy host blocks are included; if a retired name must still
+answer, add a separate server block outside these files.
 
 ### Caching
 
