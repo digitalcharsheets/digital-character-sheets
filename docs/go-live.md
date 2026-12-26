@@ -34,6 +34,11 @@ public issue.
       `X-Forwarded-Host` are overwritten rather than appended, and the proxy
       adds only HSTS among browser security headers (CSP and the rest stay with
       the app).
+- [ ] If TV screens are used, the proxy has `proxy_buffering off` (the
+      reference configs do), and `proxy_read_timeout` is above the 20 s SSE
+      heartbeat. Verify `/api/display/<token>/events` streams after deployment;
+      LAN mode without a proxy needs no proxy setting (see
+      [deployment.md](deployment.md#server-sent-events-sse)).
 - [ ] The proxy caps request bodies: the reference nginx config sets
       `client_max_body_size 21m`, just above the 20 MiB backup-import limit, so
       an oversized upload normally gets the app's JSON

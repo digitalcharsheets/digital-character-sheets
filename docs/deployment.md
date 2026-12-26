@@ -1059,7 +1059,10 @@ is limited to a trusted local network. In the default public setup:
 - set `DCS_TOTP_KEY` if two-factor authentication is used and the key must
   live outside the data-directory backup (otherwise `.totp-key` is generated);
 - proxy with **HTTP/1.1** and pass `Upgrade`/`Connection`;
-- allow long-lived responses (long `proxy_read_timeout`).
+- allow long-lived responses (long `proxy_read_timeout`);
+- disable proxy buffering for the TV's SSE stream (`proxy_buffering off` or the
+  proxy's equivalent) and keep `proxy_read_timeout` above its 20 s heartbeat;
+  the reference configs do both.
 
 Security headers (CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
 `Permissions-Policy`) are set by the application (`next.config.ts`). Do not add
@@ -1112,6 +1115,10 @@ location / {
     proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
 
+    # TV SSE stream: do not buffer the upstream response. The app also sends
+    # X-Accel-Buffering: no and a 20 s heartbeat; proxy_read_timeout is above it.
+    proxy_buffering off;
+
     proxy_connect_timeout 10s;
     proxy_send_timeout 3600s;
     proxy_read_timeout 3600s;
@@ -1128,6 +1135,8 @@ canonical name, and enables HTTP/2 with `listen 443 ssl http2;` (supported by
 current LTS nginx; on nginx 1.25.1+ you can switch to `listen 443 ssl;` plus
 `http2 on;` to silence the deprecation warning). A stale proxy config can look
 exactly like an application crash — check it before suspecting data versions.
+The `proxy_buffering off` line is for the TV's SSE stream; see
+[Server-sent events](#server-sent-events-sse).
 
 The application has its own sliding-window limiter, but a second echelon at the
 edge keeps the Node process out of a flood entirely. The reference config
@@ -1167,7 +1176,8 @@ the app accepts is a 20 MiB backup import, so 21m lets the app return its JSON
 `413 payload_too_large` for an over-limit upload while nginx still cuts off
 anything absurd; a request larger than 21m gets nginx's own 413. The
 `proxy_read_timeout 3600s` above is for long-lived streaming responses and does
-not shorten slow reads.
+not shorten slow reads; the TV SSE heartbeat is 20 s, so a timeout below that
+would cut an idle stream.
 
 ```nginx
 client_header_timeout 10s;
@@ -1187,6 +1197,56 @@ servers 127.0.0.1:4101 {
     }
 }
 ```
+
+### Server-sent events (SSE)
+
+The public TV screen keeps a Server-Sent Events stream open at
+`GET /api/display/<token>/events`. The stream is an invalidation channel, not a
+data channel: after `retry: 3000` it sends `event: ready`, then `event: changed`
+when the table, scene, character or profile feeding the screen changes,
+`event: ping` every 20 s, and `event: gone` when the link becomes invalid. Every
+event carries `data: {}`; the client re-reads the allowlist payload with its
+`If-None-Match`/`ETag` contract after `changed`, and while the stream is healthy
+it does not poll on a timer. A 60 s visible safety GET covers a missed event; if
+the stream is unavailable the screen falls back to the 2.5 s GET and the footer
+shows `auto-refresh` instead of `updates on change`.
+
+The proxy must not buffer the upstream stream: the reference configs set
+`proxy_buffering off;` in `location /` (the app also sends
+`X-Accel-Buffering: no` and `Cache-Control: no-store, no-transform`). Keep
+`proxy_http_version 1.1` and the `Upgrade`/`Connection` handling so the RSC pages
+and the stream work; `proxy_read_timeout 3600s` is far above the 20 s heartbeat
+(a heartbeat shorter than the timeout keeps idle connections from being cut).
+`deploy/nginx/dcs.conf`, `deploy/nginx/dcs-dev.conf` and the excerpts above
+carry these settings. A different reverse proxy needs the equivalent
+buffering-disable setting and the same idle timeout.
+
+LAN mode (`DCS_LAN=1`, private networks) is served directly by the Node process;
+it has no proxy and therefore no proxy-buffering requirement. It is, like the
+rest of LAN mode, limited to a trusted local network. Do not expose it to the
+public internet.
+
+Diagnostics: from a trusted host, open the stream with `curl -N` (the token is a
+credential; do not paste it into tickets or chat). Through a local nginx with
+the dev config:
+
+```bash
+curl -N -H 'Host: dev.dcsheets.space' \
+  'http://127.0.0.1/api/display/<token>/events'
+```
+
+For the public site use the canonical HTTPS URL instead. The first bytes are
+`retry: 3000`, `event: ready` and `data: {}`; a change to the table produces
+`event: changed`, a healthy idle stream produces an `event: ping` every 20 s, and
+a revoke/expiry/archive/block an `event: gone`. If nothing arrives until the
+connection closes, the proxy is most likely buffering: compare
+`proxy_buffering off` with the reference config. If the connection closes
+around 60 s, raise `proxy_read_timeout`. The stream appears in the app/nginx
+logs as a long `GET /api/display/<token>/events`; as with the payload GET, that
+URL carries the display token, so do not widen logging of it. If the browser
+footer shows `auto-refresh`, the stream failed and the 2.5 s GET fallback is
+working; check `/api/display/<token>/events` for `404`, `429`/`Retry-After` and
+the `ready`/`ping` sequence.
 
 ### Domain move (`dcs.thfree.space` → `dcsheets.space`)
 

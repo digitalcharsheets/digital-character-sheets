@@ -117,6 +117,7 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
       'proxy_set_header X-Forwarded-For $remote_addr;',
       'proxy_set_header X-Forwarded-Host $host;',
       'proxy_set_header X-Forwarded-Proto $scheme;',
+      'proxy_buffering off;',
       'proxy_connect_timeout 10s;',
       'proxy_send_timeout 3600s;',
       'proxy_read_timeout 3600s;',
@@ -178,6 +179,7 @@ describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
       'proxy_set_header X-Forwarded-For $remote_addr;',
       'proxy_set_header X-Forwarded-Host $host;',
       'proxy_set_header X-Forwarded-Proto $scheme;',
+      'proxy_buffering off;',
       'client_header_timeout 10s;',
       'client_body_timeout   20s;',
       'client_max_body_size  21m;',
@@ -242,6 +244,20 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
       'X-Forwarded-Host',
       'dcs_dev_connection_upgrade',
       'nginx 1.25.1+',
+    ]) {
+      expect(DEPLOYMENT, token).toContain(token);
+    }
+  });
+
+  it('документация описывает SSE, буферизацию и fallback', () => {
+    for (const token of [
+      'Server-sent events (SSE)',
+      '/api/display/<token>/events',
+      'proxy_buffering off',
+      'heartbeat',
+      'fallback',
+      'DCS_LAN=1',
+      'curl -N',
     ]) {
       expect(DEPLOYMENT, token).toContain(token);
     }
