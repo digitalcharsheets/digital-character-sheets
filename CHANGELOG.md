@@ -28,9 +28,15 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.62.0-rc.1] - 2026-12-26
+
 ### Added
 
 - **The TV screen follows table changes over SSE.** `GET /api/display/<token>/events` is an invalidation-only stream (`ready`, `changed`, `ping`, `gone`) that never carries the payload, names, vitals or the token. The screen reads the payload with its existing `If-None-Match`/`ETag` contract after `changed`, so there is no periodic GET while the stream is healthy; a missed event is covered by a 60 s visible safety check. When the stream is unavailable the client falls back to the 2.5 s GET; a hidden tab closes the stream and timers, a visible return and `online` perform an immediate snapshot GET, reconnect is a snapshot, `404`/`gone` stops the screen with the shared unavailable view and `429` waits out `Retry-After`. The footer shows live updates (`display.liveUpdates`) vs `auto-refresh`, and the Live indicator pulses only on a new payload. Revoke, expiry, archive, table deletion and a blocked owner close the stream. The reference nginx configs add `proxy_buffering off` for the stream; LAN mode remains direct and needs no proxy. The HTTP API contract is **1.19.0**.
+
+### Removed
+
+- **Legacy nginx redirect hosts are gone from the reference configs.** `deploy/nginx/dcs.conf` serves only the canonical production `dcsheets.space` (with plain HTTP still redirecting to HTTPS) and `deploy/nginx/dcs-dev.conf` only the dev bench `dev.dcsheets.space`; the old `*.thfree.space` 301 server blocks were removed.
 
 ## [0.61.0-rc.1] - 2026-12-26
 
