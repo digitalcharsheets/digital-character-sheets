@@ -1129,18 +1129,21 @@ keep only the `proxy_set_header` lines. `dcs-dev.conf` uses its own
 `$dcs_dev_connection_upgrade` variable, so both files can be loaded by one
 nginx without a duplicate `map` error. The production file also redirects the
 old names with `return 301` and `$request_uri`, sends HSTS only on the
-canonical name, and enables HTTP/2 with `listen 443 ssl http2;` (supported by
-current LTS nginx; on nginx 1.25.1+ you can switch to `listen 443 ssl;` plus
-`http2 on;` to silence the deprecation warning). A stale proxy config can look
-exactly like an application crash — check it before suspecting data versions.
+canonical name, and enables HTTP/2 with `listen 443 ssl;` plus `http2 on;` (the
+directive requires nginx 1.25.1+; on older LTS 1.18–1.24 use
+`listen 443 ssl http2;` instead). A stale proxy config can look exactly like an
+application crash — check it before suspecting data versions.
 The `proxy_buffering off` line is for the TV's SSE stream; see
 [Server-sent events](#server-sent-events-sse).
 
 The application has its own sliding-window limiter, but a second echelon at the
-edge keeps the Node process out of a flood entirely. The reference config
-declares the zone in `http {}` and applies it to auth mutations — login,
-registration, recovery and existence checks; read-only session/profile/logout
-requests keep only the app's limits. Tune the rate to your traffic:
+edge keeps the Node process out of a flood entirely. The production reference
+config declares `dcs_auth` in `http {}` and applies it to auth mutations —
+login, registration, recovery and existence checks; read-only
+session/profile/logout requests keep only the app's limits. The dev bench
+applies the same rule under its own `dcs_dev_auth` zone: nginx allows only one
+declaration per zone name, and both reference files may be loaded by one nginx.
+Tune the rate to your traffic:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=dcs_auth:10m rate=20r/m;

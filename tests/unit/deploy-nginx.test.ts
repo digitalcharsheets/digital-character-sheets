@@ -9,11 +9,13 @@ import { describe, expect, it } from 'vitest';
  * `deploy/nginx/dcs.conf` (прод HTTPS) и `deploy/nginx/dcs-dev.conf` (стенд
  * HTTP) — версионируемые эталонные конфиги. Тест держит контракт:
  *   • прод: только canonical-имя dcsheets.space, HTTP→HTTPS, TLS/HSTS,
- *     proxy HTTP/1.1 + Upgrade, перезапись XFF/X-Forwarded-Host, limit_req
- *     на auth-мутациях, таймауты и client_max_body_size выше 20 MiB импорта;
- *     legacy-блоков *.thfree.space нет;
+ *     HTTP/2 через `listen 443 ssl;` + `http2 on;`, proxy HTTP/1.1 +
+ *     Upgrade, перезапись XFF/X-Forwarded-Host, limit_req на auth-мутациях,
+ *     таймауты и client_max_body_size выше 20 MiB импорта; legacy-блоков
+ *     *.thfree.space нет;
  *   • никаких CSP/anti-frame заголовков в nginx — их ставит next.config.ts;
- *   • dev: HTTP на 3001, свой map-переменная, без TLS/HSTS/limit_req;
+ *   • dev: HTTP на 3001, свой map-переменная, без TLS/HSTS, свой auth-лимит
+ *     с зоной dcs_dev_auth;
  *   • docs/deployment.md ссылается на файлы, а nginx-вставки в docs — их
  *     точные фрагменты (иначе документация и конфиг разъедутся).
  */
@@ -72,7 +74,8 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
     const canonical = PROD_SERVERS.find(
       (block) =>
         block.includes('server_name dcsheets.space;') &&
-        block.includes('listen 443 ssl http2;'),
+        block.includes('listen 443 ssl;') &&
+        block.includes('http2 on;'),
     );
     expect(canonical, 'server 443 для dcsheets.space').toBeDefined();
     expect(canonical).toContain('ssl_certificate');
@@ -94,7 +97,9 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
     expect(PROD_LINES).toContain(
       'return 301 https://dcsheets.space$request_uri;',
     );
-    expect(PROD_LINES).toContain('listen 443 ssl http2;');
+    expect(PROD_LINES).toContain('listen 443 ssl;');
+    expect(PROD_LINES).toContain('http2 on;');
+    expect(PROD_LINES).not.toContain('listen 443 ssl http2;');
   });
 
   it('proxy: HTTP/1.1 + Upgrade, перезапись XFF и X-Forwarded-Host, длинные таймауты', () => {
@@ -157,11 +162,15 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
 });
 
 describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
-  it('слушает 80, проксирует на 3001, без TLS/HSTS/limit_req; только dev.dcsheets.space', () => {
+  it('слушает 80, проксирует на 3001, без TLS/HSTS, свой auth-лимит dcs_dev_auth; только dev.dcsheets.space', () => {
     for (const line of [
       'map $http_upgrade $dcs_dev_connection_upgrade {',
+      'limit_req_zone $binary_remote_addr zone=dcs_dev_auth:10m rate=20r/m;',
       'listen 80;',
       'server_name dev.dcsheets.space;',
+      'location ~ ^/api/auth(?:/(?:register|recover(?:/.*)?|pre-consent|exists))?$ {',
+      'limit_req zone=dcs_dev_auth burst=5 nodelay;',
+      'limit_req_status 429;',
       'proxy_pass http://127.0.0.1:3001;',
       'proxy_http_version 1.1;',
       'proxy_set_header Upgrade $http_upgrade;',
@@ -181,7 +190,7 @@ describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
     expect(DEV_LINES.join('\n')).not.toContain('listen 443');
     expect(DEV_LINES.join('\n')).not.toContain('ssl_certificate');
     expect(DEV_LINES.join('\n')).not.toContain('Strict-Transport-Security');
-    expect(DEV_LINES.join('\n')).not.toContain('limit_req');
+    expect(DEV_LINES.join('\n')).not.toContain('zone=dcs_auth:');
     expect(DEV_LINES.join('\n')).not.toContain('$proxy_add_x_forwarded_for');
     expect(DEV).not.toContain('dcs.thfree.space');
     expect(DEV).not.toContain('dcs-dev.thfree.space');
@@ -238,6 +247,8 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
       'X-Forwarded-For $remote_addr',
       'X-Forwarded-Host',
       'dcs_dev_connection_upgrade',
+      'dcs_dev_auth',
+      'http2 on;',
       'nginx 1.25.1+',
     ]) {
       expect(DEPLOYMENT, token).toContain(token);
