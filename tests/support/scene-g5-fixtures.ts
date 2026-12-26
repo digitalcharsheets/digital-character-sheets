@@ -93,6 +93,8 @@ export const G5_PRIMITIVES: readonly ScenePrimitive[] = [
     h: 0.5,
     label: 'North wall',
     groupId: G5_IDS.group,
+
+    wallMode: 'line',
   },
   {
     id: G5_IDS.southWall,
@@ -105,6 +107,8 @@ export const G5_PRIMITIVES: readonly ScenePrimitive[] = [
     h: 0.5,
     label: 'South wall',
     groupId: G5_IDS.group,
+
+    wallMode: 'line',
   },
   {
     id: G5_IDS.ellipse,
@@ -216,6 +220,8 @@ export const G5_GROUPED_FLOOR: readonly ScenePrimitive[] = [
     w: 10,
     h: 0.5,
     groupId: G5_IDS.group,
+
+    wallMode: 'line',
   },
   {
     id: G5_IDS.floor,

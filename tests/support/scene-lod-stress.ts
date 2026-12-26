@@ -71,6 +71,8 @@ function buildPrimitives(): ScenePrimitive[] {
         cy: y,
         rx,
         ry,
+
+        wallMode: 'line',
       };
       primitives.push(wall);
       continue;

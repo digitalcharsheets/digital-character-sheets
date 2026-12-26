@@ -614,6 +614,8 @@ export function buildBridgeOverCanyon({
       y: 1.5,
       w: 3,
       h: 3,
+
+      wallMode: 'line',
     },
     {
       id: BRIDGE_PRIMITIVE_IDS.bastion,
@@ -625,6 +627,8 @@ export function buildBridgeOverCanyon({
       cy: 3.5,
       rx: 2,
       ry: 2,
+
+      wallMode: 'line',
     },
     {
       id: BRIDGE_PRIMITIVE_IDS.crag,
@@ -639,6 +643,8 @@ export function buildBridgeOverCanyon({
         { x: 1.5, y: 15.5 },
         { x: 0.5, y: 15 },
       ],
+
+      wallMode: 'line',
     },
     // Ворота на концах настила: пунктир роли door.
     {
@@ -986,6 +992,8 @@ export function buildCampByTheRiver({
       y: 2.5,
       w: 3,
       h: 3,
+
+      wallMode: 'line',
     },
     // Ворота частокола: пунктир роли door в проёме северной стены.
     {
@@ -1640,6 +1648,8 @@ export function buildCollapsedCorridor({
         { x: 6, y: 4 },
         { x: 4.5, y: 2.5 },
       ],
+
+      wallMode: 'line',
     },
     {
       id: CORRIDOR_PRIMITIVE_IDS.wallNorthEast,

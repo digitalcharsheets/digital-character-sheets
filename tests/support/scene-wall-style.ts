@@ -100,6 +100,8 @@ export const WALL_RECT: RectShape = {
   y: 2,
   w: 4,
   h: 3,
+
+  wallMode: 'line',
 };
 
 /**

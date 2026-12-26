@@ -103,6 +103,8 @@ function tinyPrimitives(rows: number): ScenePrimitive[] {
       w: 1,
       h: 0.5,
       label: 'Стена',
+
+      wallMode: 'line',
     },
     {
       id: 'sp_T4DOOR',
@@ -210,6 +212,8 @@ function densePrimitives(): ScenePrimitive[] {
       w: 4,
       h: 1,
       label: 'Северная стена',
+
+      wallMode: 'line',
     },
     {
       id: 'sp_DNWALL2',
@@ -221,6 +225,8 @@ function densePrimitives(): ScenePrimitive[] {
       w: 4,
       h: 1,
       label: 'Южная стена',
+
+      wallMode: 'line',
     },
     {
       id: 'sp_DNDOOR',

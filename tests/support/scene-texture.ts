@@ -278,6 +278,8 @@ const wallKeep: ScenePrimitive = {
   y: 5.5,
   w: 1,
   h: 2,
+
+  wallMode: 'line',
 };
 
 /** Полигон-опасность с дыркой: пунктирная рамка и зона внутри. */
@@ -490,6 +492,8 @@ const matrixWall: ScenePrimitive = {
   w: 1.5,
   h: 1.5,
   matrix: TEXTURE_MATRIX_WALL_MATRIX,
+
+  wallMode: 'line',
 };
 
 const titleLabel: ScenePrimitive = {

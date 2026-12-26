@@ -173,6 +173,8 @@ export const WALLS_PRIMITIVES: ScenePrimitive[] = [
     y: 10,
     w: 5,
     h: 3,
+
+    wallMode: 'line',
   },
   {
     id: ID.wallClosedPath,

@@ -77,6 +77,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     y: 2,
     w: 4,
     h: 3,
+
+    wallMode: 'line',
   },
   {
     id: ID.rectThin,
@@ -88,6 +90,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     y: 2,
     w: 4,
     h: 3,
+
+    wallMode: 'line',
   },
   {
     id: ID.ellipseThick,
@@ -100,6 +104,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     cy: 3.5,
     rx: 2,
     ry: 1.5,
+
+    wallMode: 'line',
   },
   {
     id: ID.ellipseThin,
@@ -111,6 +117,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     cy: 3.5,
     rx: 2,
     ry: 1.5,
+
+    wallMode: 'line',
   },
   {
     id: ID.polygonThick,
@@ -120,6 +128,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     label: 'Polygon 1.2',
     width: 1.2,
     points: polygonPoints(0),
+
+    wallMode: 'line',
   },
   {
     id: ID.polygonThin,
@@ -128,6 +138,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     opacity: 1,
     label: 'Polygon 0.24',
     points: polygonPoints(9),
+
+    wallMode: 'line',
   },
   {
     id: ID.arcThick,
@@ -143,6 +155,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     start: 0,
     end: 180,
     closed: true,
+
+    wallMode: 'line',
   },
   {
     id: ID.arcThin,
@@ -157,6 +171,8 @@ export const STROKE_WIDTH_PRIMITIVES: ScenePrimitive[] = [
     start: 0,
     end: 180,
     closed: true,
+
+    wallMode: 'line',
   },
 ];
 

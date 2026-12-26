@@ -93,6 +93,8 @@ export const OCCLUSION_PRIMITIVES: ScenePrimitive[] = [
     y: 5,
     w: 4,
     h: 1,
+
+    wallMode: 'line',
   },
   {
     id: OCCLUSION_PRIMITIVE_IDS.crates,
