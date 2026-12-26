@@ -37,8 +37,8 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function open(): Promise<OpenedStream> {
-  return fixture.open();
+async function open(ip?: string): Promise<OpenedStream> {
+  return fixture.open(ip);
 }
 
 async function openWithFakeTimers(): Promise<{
@@ -178,14 +178,16 @@ describe('GET /api/display/<token>/events', () => {
     await expectAbortedAndClosed(stream, baselineTimers);
   });
 
-  it('не оставляет соединений, слушателей и таймеров после серии открытий', async () => {
+  it('не оставляет соединений, слушателей и таймеров после 100 открытий', async () => {
     vi.useFakeTimers();
     const baselineTimers = vi.getTimerCount();
     const baselineConnections = activeSseConnections();
     const baselineListeners = busListenerCount();
 
-    for (let index = 0; index < 5; index += 1) {
-      const stream = await open();
+    for (let index = 0; index < 100; index += 1) {
+      // У каждого открытия свой IP: проверяем утечки, не упираясь в лимит
+      // 30 открытий/мин на адрес; активных соединений всё равно одно.
+      const stream = await open(`203.0.113.${index + 1}`);
       expect(activeSseConnections()).toBe(baselineConnections + 1);
       expect(busListenerCount()).toBe(baselineListeners + 1);
       expect(vi.getTimerCount()).toBe(baselineTimers + 1);
