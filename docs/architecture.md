@@ -422,6 +422,17 @@ held (global has priority over new keys). The global `mkdir` lock remains
 cross-process; the per-key coordination is local, which is safe because one
 process per data dir is required (see below).
 
+## Change events
+
+Domain writes publish neutral in-process facts through
+[`src/lib/events.ts`](../src/lib/events.ts) (kernel): a table, a character sheet
+or a profile changed. An event carries identifiers only — no payload, no names,
+no HP and no token — and the listener set lives on `globalThis` so route and
+page chunks share it. The bus is not a durable queue: a missed event is covered
+by the display client's safety GET. The display SSE transport subscribes to the
+bus and re-reads the allowlist payload through the existing `GET`; it never
+streams sheet data itself.
+
 ## Process-local read cache
 
 `sessions.json`, every `user.json`, `index/logins.json`,

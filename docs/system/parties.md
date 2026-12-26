@@ -163,7 +163,7 @@ survives a role/`dash` change) and a `matrix` never scales it. Default widths
 keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
 the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
 record is refused; `details.strokeWidths`); the current baseline is scene 11,
-party 5, export 5.10 and API 1.18.0. The inspector field, its i18n (no new keys)
+party 5, export 5.10 and API 1.19.0. The inspector field, its i18n (no new keys)
 and the `scene-stroke-width` visual scenario are described in
 [scene.md](scene.md#wall-thickness-r-11-v11-d85).
 

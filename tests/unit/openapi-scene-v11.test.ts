@@ -35,8 +35,8 @@ import {
 
 describe('OpenAPI: сцена v11, width и группы токенов', () => {
   it('версия API, SceneView.v = 11 и PATCH v = 11', () => {
-    expect(API_VERSION).toBe('1.18.0');
-    expect(openApiDocument.info.version).toBe('1.18.0');
+    expect(API_VERSION).toBe('1.19.0');
+    expect(openApiDocument.info.version).toBe('1.19.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
       enum: [11],

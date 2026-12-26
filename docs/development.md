@@ -621,7 +621,7 @@ Versions are independent:
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
 | Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 11, party 5**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path and the launch points invoke it with `--auto`; the runtime never migrates on read or at startup. |
 | Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.10**: party v5 locations with the required `visibleToPlayers`; scene v11 with the required `texture` `off \| soft \| strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every shape, primitive and token `groupId` and affine `matrix`. Import accepts 5.0–5.10: a 5.10 location without boolean `visibleToPlayers`, a 5.7–5.10 scene without `texture`, an invalid `width` in 5.9/5.10, a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in 5.0–5.8 and a token `groupId` in 5.0–5.7 are `invalid_table`; 5.9 and older locations import hidden; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
-| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.18.0** (the sheet-to-tables list includes the table description). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
+| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.19.0** (adds the public display SSE invalidation endpoint). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
 
 The Plugin API follows a freeze-and-deprecate policy (2.x):
 
@@ -643,7 +643,7 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   renumber sheets or bump the data baseline.
 
 The current data baseline (profile 9; sheets 4/11/9/5; scene 11; party 5;
-export 5.10; API contract 1.18.0) is served by offline conversion, not runtime
+export 5.10; API contract 1.19.0) is served by offline conversion, not runtime
 chains: profiles and sheets from 0.48 and tables/scenes from 0.48 through 0.54
 plus v6–v11 scenes are converted by `npm run data:upgrade` (the launch points
 call the same script with `--auto` before the server starts), and the startup

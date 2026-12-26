@@ -15,6 +15,10 @@ The URL is the credential: a bearer link can be typed on a TV remote or opened o
 
 Theme, language, fullscreen and the map view are device-local choices, not table state. Polling keeps the TV awake and current: the client re-requests the payload every 2.5 s with `If-None-Match` and re-acquires the screen wake lock.
 
+## Event invalidation stream
+
+`GET /api/display/<token>/events` is the bearer-authenticated SSE companion to the payload endpoint. It is an invalidation channel only: after `retry: 3000` it sends `ready`, then `changed` (re-read the payload with its `ETag`), `ping` (a 20-second heartbeat) and `gone` (the link became invalid; the server closes the stream). The data of every event is `{}`; the stream never carries the payload, names, vitals, hidden tokens or the token hash. The token is checked when the stream opens and rechecked on heartbeat and on `party` change events; revoke, expiry, archive, table deletion and a blocked owner close it with `gone`. Opening is rate limited per IP (30/minute) and concurrent streams are capped at 4 per token, 16 per IP and 200 per process; an over-limit open answers `429` and the screen keeps its GET polling fallback. The neutral change bus and its domain publications are described in [architecture.md](../architecture.md#change-events); the API contract is in [api.md](../api.md).
+
 ## View modes (DIORAMA D61, GM push D62)
 
 On a TV width (`>= 1300 px`) the screen offers **three** presentations of the active scene:
@@ -62,23 +66,25 @@ The system is `src/lib/display/` with a single public entry:
 
 | File | Lines | Responsibility |
 | --- | --- | --- |
+| [`access.ts`](../../src/lib/display/access.ts) | 67 | Shared public-route access: IP limit, token normalization/resolve, the common `404` and API security headers |
+| [`event-stream.ts`](../../src/lib/display/event-stream.ts) | 224 | SSE invalidation stream: token recheck, heartbeat, connection registry/limits, abort/cancel cleanup; no payload |
 | [`link.ts`](../../src/lib/display/link.ts) | 405 | Token derivation, hash lookup, resolve, issue/reissue/revoke, GM and member status |
 | [`payload.ts`](../../src/lib/display/payload.ts) | 215 | Allowlist payload and `buildPublicSceneView()` (primitives copied with `matrix` and `width`, scene `texture` forwarded) |
 | [`policy.ts`](../../src/lib/display/policy.ts) | 23 | Token format (`16` Crockford chars, 4-char groups) and expiry bounds |
 | [`motion.ts`](../../src/lib/display/motion.ts) | 101 | Pure TV payload diff: same scene/view, common tokens with changed `x`/`y`, duration/offset plan and snapshot/reduced-motion reset |
 | [`view.ts`](../../src/lib/display/view.ts) | 32 | Shared helpers: `Retry-After`; HP/initials re-exported from the kernel `vitals` |
 | [`view-override.ts`](../../src/lib/display/view-override.ts) | 84 | GM TV-view override: validation, in-memory `globalThis` map, TTL/cap |
-| [`index.ts`](../../src/lib/display/index.ts) | 12 | The only public entry of the system |
+| [`index.ts`](../../src/lib/display/index.ts) | 16 | The only public entry of the system |
 
 The screen UI is under `src/components/display/`: `display-screen.tsx` (527) with polling, the TV layout and its tablet/phone adaptation, the three-view switch and the 4:3 auto-fit (`fit="content"`, `TV_FIT_ASPECT = 4 / 3`, `tvTokenLabels`), `display-panels.tsx` (301) for party, stage and initiative, `display-controls.tsx` (254) for language, themes, fullscreen, the three-button view group and the one-row TV corner standard (D81: h-8 `rounded-md` pill/groups, 32×32 outline buttons, `title`/`aria` override hint instead of a visible badge), `display-view.ts` (111) for the device-local view mode and override precedence, `use-display-motion.ts` (64) for the previous-scene diff and stable motion source, and `display-unavailable.tsx` (43) for the single unavailable view. The frame itself is shared with the rest of the scene engine: `src/lib/scene/fit-view.ts` (485) and `src/components/scene/use-fit-view.ts` (79) serve the TV renderers, `SceneViewer` and `ScenePreview` with the same hybrid content frame (see [scene.md](scene.md#auto-fit-frame-d81)). The run-screen selector is `use-tv-view.ts` + the header of `gm-run-screen.tsx`. The scene adapter moved into the scene engine: `toRenderModelFromDisplayScene()` in `src/lib/scene/render-model.ts` turns the server allowlist view (primitives with `matrix`, `width` and `texture` included) into the `SceneRenderModel` for both `SceneSvg` and `DioramaSvg`; the projection, world contours, standee geometry and explicit HP arc live in `src/lib/scene/diorama.ts`/`diorama-world.ts`, the world geometry in `src/lib/scene/world-geometry.ts`, the skew matrix in `src/lib/scene/skew.ts`, the pattern engine in `src/lib/scene/surface-texture.ts` with `src/components/scene/scene-texture-defs.tsx`, and `DioramaSvg` in `src/components/scene/diorama-svg.tsx` (with `diorama-ground.tsx`), so neither the screen nor the gallery imports the other system's UI. The scene motion helpers live in `src/lib/scene/token-motion.ts`, and `src/components/scene/scene-token-motion.tsx` subscribes to the display source and applies the WAAPI transform inside both renderers without re-rendering them. `SummarySubtitle` lives in the UI kit (it only joins translated facts), and `DisplayLinkBox` stays in `src/components/parties/`, because managing the link is part of the table screen rather than the public screen; the table page renders it under the tabs on every tab (D92).
 
-The routes are thin: `src/app/display/[token]/page.tsx` (53) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (93) serves the payload; `src/app/api/parties/[id]/display/route.ts` (96) and `.../display/visible/route.ts` (21) manage and expose the link; `.../display-view/route.ts` (~80) stores the GM override.
+The routes are thin: `src/app/display/[token]/page.tsx` (53) and `not-found.tsx` (10) serve the page; `src/app/api/display/[token]/route.ts` (67) serves the payload and `.../events/route.ts` (17) opens the SSE stream; `src/app/api/parties/[id]/display/route.ts` (96) and `.../display/visible/route.ts` (21) manage and expose the link; `.../display-view/route.ts` (~80) stores the GM override.
 
 ## Public entry
 
 The page resolves the token on every request, renders the first frame on the server from the same allowlist payload, and lets the client poll afterwards. Metadata carries the party name, `robots: noindex` and `referrer: no-referrer`; an invalid token calls `notFound()`, which yields HTTP `404` and the shared unavailable screen.
 
-The API is `GET` only. The bearer token is checked on each request, so revoke, expiry, archiving the table and blocking the owner take effect immediately. A success is `{ success: true, display: payload }` under the security headers; every failure is the same `404` with `reason: not_found`, which does not identify the table.
+The payload API is `GET` only. The bearer token is checked on each request, so revoke, expiry, archiving the table and blocking the owner take effect immediately. A success is `{ success: true, display: payload }` under the security headers; every failure is the same `404` with `reason: not_found`, which does not identify the table. The separate event stream uses the same token and refusal policy and carries no payload.
 
 `src/lib/display/index.ts` is the only public entry: it re-exports the link service, the allowlist payload, the token policy and the view helpers. It depends on storage and kernel primitives, the scene render model, read-only parties data, the plugin contract and the UI kit; `src/components/display/` is the UI entry for the screen ([systems.md](../systems.md)).
 
@@ -105,7 +111,7 @@ Initiative is `null` when the tracker is disabled, the table has no active scene
 ## Invariants
 
 - The public surface is uncacheable and unindexable: `/display/*` gets `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow, noarchive` and `Referrer-Policy: no-referrer` from `next.config.ts`, the API sets `Cache-Control: no-store, max-age=0` itself, and `304` responses keep the headers.
-- The API is limited to 120 requests per minute per IP; the page is limited to 30 loads per minute per IP in the proxy, because a page load walks the table directory. Both answer `429` with `Retry-After`.
+- The API is limited to 120 requests per minute per IP; the page is limited to 30 loads per minute per IP in the proxy, because a page load walks the table directory. Both answer `429` with `Retry-After`. The event stream has its own per-IP open limit and active-connection caps per token, IP and process; its `changed`/`ping`/`gone` events carry only `{}`.
 - The `ETag` is a hash of the response body. Polling with `If-None-Match` receives `304` without a body while the data is unchanged; the screen polls every 2.5 s, pauses in a hidden tab, stops on `404` and pauses on `429`.
 - The screen is read-only in both directions: no mutation endpoint accepts the display token, and the page needs no session and writes no table data.
 - The TV view group is device-local (`localStorage`) and appears only at `>= 1300 px`; the flat map is always the fallback and the tablet/phone view (D12). The GM override is in-memory, never table data; it enters the payload only as `view` (and the ETag), and never changes the active-scene flow or 304 handling. Under an override the view buttons are `disabled`; the lock is a `title`/`aria-label` hint (`display.viewByGm`, `display.viewByGmHint`) on the wrapper (`display-view-by-gm`, `data-overridden="true"`) and buttons, not visible text (D81).

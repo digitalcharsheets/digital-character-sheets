@@ -29,6 +29,7 @@
       "paths": [
         "src/lib/api/",
         "src/lib/security/",
+        "src/lib/events.ts",
         "src/lib/i18n/",
         "src/lib/trash.ts",
         "src/lib/config.ts",

@@ -74,9 +74,18 @@ export const DISPLAY_PAGE_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
-/** Публичный экран стола: опрос раз в 2–3 с, поэтому 120 запросов в минуту на IP. */
+/** Публичный экран стола: GET payload, 120 запросов в минуту на IP. */
 export const DISPLAY_RATE_LIMIT: RateLimitRule = {
   limit: 120,
+  windowMs: 60_000,
+};
+
+/**
+ * Открытие SSE-потока ТВ: отдельное окно от GET, потому что поток живёт
+ * минутами, а реконнект после обрыва не должен тратить лимит payload-запросов.
+ */
+export const DISPLAY_SSE_OPEN_RATE_LIMIT: RateLimitRule = {
+  limit: 30,
   windowMs: 60_000,
 };
 

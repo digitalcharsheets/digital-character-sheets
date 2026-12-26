@@ -2,17 +2,12 @@ import crypto from 'node:crypto';
 
 import { NextResponse } from 'next/server';
 
-import { jsonError, rateLimited } from '@/lib/api/respond';
 import {
   buildDisplayPayload,
-  normalizeDisplayToken,
-  resolvePartyDisplay,
+  DISPLAY_API_SECURITY_HEADERS,
+  resolveDisplayAccess,
 } from '@/lib/display';
-import {
-  DISPLAY_RATE_LIMIT,
-  getAuthRateLimiter,
-  rateLimitKey,
-} from '@/lib/security/rate-limit';
+import { DISPLAY_RATE_LIMIT } from '@/lib/security/rate-limit';
 
 /**
  * ─── LANDMARK: PUBLIC DISPLAY API (GET /api/display/<token>) ───────────────
@@ -29,21 +24,6 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const SECURITY_HEADERS: Record<string, string> = {
-  'Cache-Control': 'no-store, max-age=0',
-  'X-Robots-Tag': 'noindex, nofollow, noarchive',
-  'Referrer-Policy': 'no-referrer',
-};
-
-function displayNotFound(): NextResponse {
-  return jsonError(
-    404,
-    'Display link not found.',
-    'not_found',
-    SECURITY_HEADERS,
-  );
-}
-
 function hasMatchingEtag(header: string | null, etag: string): boolean {
   if (header === null) return false;
   return header
@@ -56,36 +36,30 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  const limiter = getAuthRateLimiter();
-  const decision = limiter.check(
-    rateLimitKey('display', request),
+  const { token } = await params;
+  const access = await resolveDisplayAccess(
+    request,
+    token,
+    'display',
     DISPLAY_RATE_LIMIT,
   );
-  if (!decision.allowed) {
-    return rateLimited(decision.retryAfterSeconds);
-  }
+  if (!access.ok) return access.response;
 
-  const { token } = await params;
-  const canonical = normalizeDisplayToken(token);
-  if (!canonical) return displayNotFound();
-  const resolved = await resolvePartyDisplay(canonical);
-  if (!resolved) return displayNotFound();
-
-  const payload = await buildDisplayPayload(resolved.party);
+  const payload = await buildDisplayPayload(access.resolved.party);
   const body = JSON.stringify({ success: true, display: payload });
   const etag = `"${crypto.createHash('sha256').update(body, 'utf8').digest('hex').slice(0, 32)}"`;
 
   if (hasMatchingEtag(request.headers.get('if-none-match'), etag)) {
     return new Response(null, {
       status: 304,
-      headers: { ...SECURITY_HEADERS, ETag: etag },
+      headers: { ...DISPLAY_API_SECURITY_HEADERS, ETag: etag },
     });
   }
 
   return new NextResponse(body, {
     status: 200,
     headers: {
-      ...SECURITY_HEADERS,
+      ...DISPLAY_API_SECURITY_HEADERS,
       ETag: etag,
       'Content-Type': 'application/json; charset=utf-8',
     },

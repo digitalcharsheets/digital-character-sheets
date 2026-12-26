@@ -36,6 +36,7 @@ the bottom system [storage](storage.md), which the kernel imports.
 | Ids and helpers | [`src/lib/ids.ts`](../../src/lib/ids.ts), [`src/lib/character-id.ts`](../../src/lib/character-id.ts), [`src/lib/utils.ts`](../../src/lib/utils.ts), [`src/lib/deep-equal.ts`](../../src/lib/deep-equal.ts), [`src/lib/routes.ts`](../../src/lib/routes.ts) | uid and login normalisation, new sheet id, `cn`, structural JSON equality, typed UI route builders. |
 | API helpers | [`src/lib/api/`](../../src/lib/api) (5 files, 273 lines) | Entity tags, response envelopes, rate-limit replies, TOTP/sudo failure mapping. |
 | Security foundations | [`src/lib/security/`](../../src/lib/security) (21 files, 3,494 lines) | Server-side sessions with `jti`, the 10-minute sudo window, CSRF origin guard, scrypt password/phrase hashing, rate limiting, payload and path validation, tokens, TOTP, CSP. |
+| Change events | [`src/lib/events.ts`](../../src/lib/events.ts) (62 lines) | In-process `party`/`character`/`profile` bus on `globalThis`: subscribe, unsubscribe and error-isolated publish; identifiers only, no payload, no persistence and no domain imports. |
 | i18n | [`src/lib/i18n/`](../../src/lib/i18n) (11 files plus 26 domain dictionaries, 4,447 lines) | Typed key catalogue, lazy dictionary loading, `en`/`ru` dictionaries, interpolation and plurals. |
 
 ## Public entry
@@ -49,6 +50,17 @@ are imported one by one.
 The direction is one explicit entry per primitive family (storage, locks,
 cache, configuration, ids and routes, API helpers, security, i18n), so that
 consumers stop depending on internal file placement.
+
+## Change events
+
+[`src/lib/events.ts`](../../src/lib/events.ts) is a dependency-free in-process
+bus for data-change facts. Domains publish `party`, `character` or `profile`
+events after a successful write; the event carries only the identifiers needed
+for matching. The listener set lives on `globalThis`, so route and page chunks
+share it across Next's bundles and HMR; subscribers must unsubscribe when their
+stream or worker closes. A throwing listener is isolated and does not fail the
+writer. The bus is not a queue and does not persist: a missed event is covered
+by the display client's safety GET, not by replay.
 
 ## Invariants
 

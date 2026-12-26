@@ -35,12 +35,12 @@ function documentHash(document: unknown): string {
 describe('openapi: документ не изменился после split по доменам', () => {
   it('канонический хэш совпадает с монолитным эталоном', () => {
     const hash = documentHash(openApiDocument);
-    // Хэш фиксирует текущий контракт OpenAPI (API 1.18.0: сцена v11, portable
-    // 5.10, party v5). Намеренное изменение спеки обновляет и хэш;
+    // Хэш фиксирует текущий контракт OpenAPI (API 1.19.0: SSE-поток экрана,
+    // сцена v11, portable 5.10, party v5). Намеренное изменение спеки обновляет и хэш;
     // additive-поля диагностики Health и уже описанные в схеме поля
     // API_VERSION не поднимают.
     expect(hash).toBe(
-      '8532539a0bab7abf5c40301308a74903ac4b159262a98f4d9170c93e08186bf3',
+      '186b402ac8f5ea3362eefa5815d3603c7fbb009cb53d7c0af0c4a1a1984a3e30',
     );
   });
 });

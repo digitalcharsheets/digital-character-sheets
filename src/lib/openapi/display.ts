@@ -101,6 +101,35 @@ export const displayPaths = {
       },
     },
   },
+  '/api/display/{token}/events': {
+    get: {
+      tags: ['Parties'],
+      operationId: 'streamDisplayEvents',
+      summary: 'Display invalidation stream',
+      description:
+        'Public bearer SSE stream for the TV screen. The token from the display link is the only credential; unknown, revoked, expired, archived or blocked links answer the same `404` as the payload endpoint. The stream carries no display payload: `ready` opened the stream, `changed` asks the client to re-read `GET /api/display/{token}` with its ETag, `ping` is a heartbeat, and `gone` closes the stream after the link becomes invalid. `retry: 3000` sets the reconnect delay; the data of each event is `{}`. The stream is rate limited per IP (30/minute) and limited in concurrent connections at 4 per token, 16 per IP and 200 per process; an over-limit open answers `429` and the client falls back to polling.',
+      parameters: [paramRef('DisplayToken')],
+      responses: {
+        200: {
+          description:
+            'SSE stream. Frames use `retry: 3000` and `event: ready|changed|ping|gone` with `data: {}`.',
+          content: {
+            'text/event-stream': {
+              schema: {
+                type: 'string',
+                description:
+                  'Server-sent events; the stream never carries sheet or payload data.',
+              },
+            },
+          },
+        },
+        404: errorResponse(
+          'Unknown, revoked, expired or archived display link (the same answer for all cases).',
+        ),
+        429: { $ref: '#/components/responses/RateLimited' },
+      },
+    },
+  },
   '/api/parties/{id}/display-view': {
     get: {
       tags: ['Parties'],
