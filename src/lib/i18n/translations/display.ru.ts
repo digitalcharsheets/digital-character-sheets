@@ -29,6 +29,7 @@ export const ruDisplay = {
   'display.emptyScene': 'Сцена не в эфире',
   'display.emptySceneHint':
     'Мастер готовит следующую сцену — она появится здесь автоматически.',
+  'display.liveUpdates': 'обновление по событиям',
   'display.autoRefresh': 'автообновление · {seconds} с',
   'display.hiddenHint':
     'Экран показывает только видимые токены. Скрытые враги и заметки мастера остаются в панели.',

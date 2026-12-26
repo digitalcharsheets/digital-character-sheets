@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 
 import { MonitorOff } from 'lucide-react';
@@ -17,6 +17,12 @@ import {
 } from '@/components/display/display-panels';
 import { DisplayUnavailable } from '@/components/display/display-unavailable';
 import { useDisplayViewMode } from '@/components/display/display-view';
+import {
+  DISPLAY_POLL_SECONDS,
+  useDisplayLive,
+  type Connection,
+  type SyncSignal,
+} from '@/components/display/use-display-live';
 import { useDisplaySceneMotion } from '@/components/display/use-display-motion';
 import { DioramaSvg } from '@/components/scene/diorama-svg';
 import { SceneSvg } from '@/components/scene/scene-svg';
@@ -25,7 +31,6 @@ import { useTranslation } from '@/context/language-context';
 import { getGameMark } from '@/games/favicons';
 import { pluginEditionLabel } from '@/games/plugin-api';
 import { getPluginManifest } from '@/games/plugin-manifests';
-import { retryAfterMs } from '@/lib/display/view';
 import type { DisplayPayload } from '@/lib/parties/shared';
 import { SCENE_PALETTE, toRenderModelFromDisplayScene } from '@/lib/scene';
 import { wakeLockController } from '@/lib/screen-wake-lock';
@@ -34,11 +39,12 @@ import { cn } from '@/lib/utils';
 /**
  * ─── LANDMARK: DISPLAY SCREEN (/display/<token>) ──────────────────────────
  * Read-only ТВ-экран: карта, партия, видимые NPC/враги и инициатива. Экран
- * не мутирует данные — только опрашивает публичный payload раз в 2,5 с с
- * `If-None-Match` (ответ `304` без тела) и заново запрашивает Wake Lock,
- * чтобы телевизор не засыпал.
+ * не мутирует данные. Payload приходит из серверного рендера и дальше
+ * обновляется через `useDisplayLive`: EventSource просит перечитать GET,
+ * при отказе потока работает резервный GET раз в 2,5 с; Wake Lock
+ * запрашивается заново, чтобы телевизор не засыпал.
  *
- * 404 на опрос означает, что ссылку отозвали или стол архивировали: экран
+ * 404/`gone` означают, что ссылку отозвали или стол архивировали: экран
  * переходит на «недоступно» без перезагрузки. Ошибки сети — «переподключение»,
  * экран не теряет последний кадр.
  *
@@ -46,139 +52,15 @@ import { cn } from '@/lib/utils';
  * экрана; клиент обновляет его на монтировании.
  */
 
-const POLL_INTERVAL_MS = 2500;
-const POLL_SECONDS = POLL_INTERVAL_MS / 1000;
 /**
  * ТВ-контейнер карты — 4:3 (`aspect-[4/3]`): авто-кадр вписывается в этот
  * аспект, чтобы контент занимал максимум площади без полей по бокам.
  */
 const TV_FIT_ASPECT = 4 / 3;
 
-type Connection = 'live' | 'reconnecting' | 'gone' | 'rate_limited';
-
 /**
- * Сигнал для индикатора «В эфире»: каждый успешный опрос даёт мягкий пульс,
- * а новый payload — усиленный. Счётчик нужен, чтобы повторный синк с теми же
- * данными всё равно перезапускал анимацию (remount по key), а не оставался
- * незамеченным.
- */
-interface SyncSignal {
-  count: number;
-  strong: boolean;
-}
-
-function useDisplayPolling(token: string, initialPayload: DisplayPayload) {
-  const [payload, setPayload] = useState(initialPayload);
-  // Признак «текущий payload пришёл как снапшот»: первый опрос, возврат
-  // видимости, online/pageshow и выход из ошибки не должны анимироваться.
-  const [payloadSnapshot, setPayloadSnapshot] = useState(true);
-  const [connection, setConnection] = useState<Connection>('live');
-  const [sync, setSync] = useState<SyncSignal>({ count: 0, strong: false });
-  const etagRef = useRef<string | null>(null);
-  // 404 истребляет ссылку навсегда: опрос останавливается, а не долбит мёртвый
-  // адрес каждые 2,5 с. 429 — временная пауза из `Retry-After`.
-  const stoppedRef = useRef(false);
-  const blockedUntilRef = useRef(0);
-  const snapshotNextRef = useRef(true);
-
-  const poll = useCallback(async () => {
-    if (stoppedRef.current || Date.now() < blockedUntilRef.current) return;
-    if (
-      typeof document !== 'undefined' &&
-      document.visibilityState === 'hidden'
-    ) {
-      return;
-    }
-    try {
-      const response = await fetch(
-        `/api/display/${encodeURIComponent(token)}`,
-        {
-          cache: 'no-store',
-          headers: etagRef.current
-            ? { 'if-none-match': etagRef.current }
-            : undefined,
-        },
-      );
-      if (response.status === 404) {
-        stoppedRef.current = true;
-        setConnection('gone');
-        return;
-      }
-      if (response.status === 429) {
-        // Слишком частый опрос: ждём столько, сколько просит сервер, и не
-        // теряем последний кадр. Следующий тик после паузы проверит снова;
-        // возможный сдвиг за паузу — ресинк, а не плавный переезд.
-        snapshotNextRef.current = true;
-        blockedUntilRef.current =
-          Date.now() +
-          retryAfterMs(response.headers.get('retry-after'), POLL_INTERVAL_MS);
-        setConnection('rate_limited');
-        return;
-      }
-      if (response.status === 304) {
-        blockedUntilRef.current = 0;
-        snapshotNextRef.current = false;
-        setConnection('live');
-        setSync((current) => ({ count: current.count + 1, strong: false }));
-        return;
-      }
-      if (!response.ok) throw new Error(`display poll ${response.status}`);
-      const body = (await response.json()) as { display?: DisplayPayload };
-      if (!body.display) throw new Error('display payload is empty');
-      etagRef.current = response.headers.get('etag');
-      setPayload(body.display);
-      setPayloadSnapshot(snapshotNextRef.current);
-      snapshotNextRef.current = false;
-      blockedUntilRef.current = 0;
-      setConnection('live');
-      setSync((current) => ({ count: current.count + 1, strong: true }));
-    } catch {
-      // После обрыва связи первый успешный ответ — ресинк.
-      snapshotNextRef.current = true;
-      setConnection((current) =>
-        current === 'gone' ? current : 'reconnecting',
-      );
-    }
-  }, [token]);
-
-  useEffect(() => {
-    // Первый опрос — таймером, а не в теле эффекта: состояние ставит callback,
-    // и запуск не превращается в каскадный рендер синхронно с монтированием.
-    // Первый опрос после монтирования — тоже снапшот: если мастер успел
-    // что-то сдвинуть между SSR и опросом, токен не должен доезжать.
-    snapshotNextRef.current = true;
-    const kickoff = window.setTimeout(() => void poll(), 0);
-    const interval = window.setInterval(() => void poll(), POLL_INTERVAL_MS);
-    const resync = () => {
-      snapshotNextRef.current = true;
-      void poll();
-    };
-    const markSnapshot = () => {
-      // online/pageshow не запускают новый запрос: следующий обычный опрос
-      // сам поймёт, что позиции могли разойтись, пока вкладка спала.
-      snapshotNextRef.current = true;
-    };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') resync();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', markSnapshot);
-    window.addEventListener('pageshow', markSnapshot);
-    return () => {
-      window.clearTimeout(kickoff);
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', markSnapshot);
-      window.removeEventListener('pageshow', markSnapshot);
-    };
-  }, [poll]);
-
-  return { payload, connection, sync, payloadSnapshot };
-}
-
-/**
- * Индикатор «В эфире»: пульс точки на каждом синке, усиленный — когда
- * пришли новые данные. Анимация одноразовая, уважает `prefers-reduced-motion`
+ * Индикатор «В эфире»: точка пульсирует только на новом payload, не на
+ * heartbeat и `304`. Анимация одноразовая, уважает `prefers-reduced-motion`
  * (см. `.display-live-sync` в globals.css); текст и `role="status"` меняются
  * только при смене состояния соединения, поэтому скринридер не спамится.
  */
@@ -252,7 +134,7 @@ export function DisplayScreen({
   initialPayload: DisplayPayload;
 }) {
   const { t, tUnsafe, language } = useTranslation();
-  const { payload, connection, sync, payloadSnapshot } = useDisplayPolling(
+  const { payload, connection, sync, payloadSnapshot, live } = useDisplayLive(
     token,
     initialPayload,
   );
@@ -514,8 +396,14 @@ export function DisplayScreen({
             за правый край скроллера. На <sm блок переносится на свою строку
             и переносит текст; на планшете/ТВ остаётся справа, как раньше. */}
         <div className="ml-auto flex max-w-full min-w-0 flex-col items-end text-right max-sm:basis-full max-sm:items-start max-sm:text-left">
-          <span className="text-muted-foreground text-11px">
-            {t('display.autoRefresh', { seconds: POLL_SECONDS })}
+          <span
+            data-testid="display-refresh-mode"
+            data-mode={live && connection === 'live' ? 'live' : 'fallback'}
+            className="text-muted-foreground text-11px"
+          >
+            {live && connection === 'live'
+              ? t('display.liveUpdates')
+              : t('display.autoRefresh', { seconds: DISPLAY_POLL_SECONDS })}
           </span>
           <span className="text-muted-foreground text-11px">
             {t('display.hiddenHint')}

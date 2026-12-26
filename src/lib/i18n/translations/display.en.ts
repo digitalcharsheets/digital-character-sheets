@@ -29,6 +29,7 @@ export const enDisplay = {
   'display.emptyScene': 'No scene on air',
   'display.emptySceneHint':
     'The GM is preparing the next scene — it will appear here automatically.',
+  'display.liveUpdates': 'updates on change',
   'display.autoRefresh': 'auto-refresh · {seconds} s',
   'display.hiddenHint':
     'Only visible tokens are shown. Hidden enemies and GM notes stay in the panel.',
