@@ -5,7 +5,6 @@ export const enShowcase = {
   'showcase.heroSubtitle':
     'Character sheets, GM tables, scenes and a shared TV screen — on your own server.',
   'showcase.openDemo': 'Open demo',
-  'showcase.menuPresentation': 'Presentation',
   'showcase.capabilitiesTitle': 'Features',
   'showcase.capability.sheets.title': 'Character sheets',
   'showcase.capability.sheets.body':

@@ -5,7 +5,6 @@ export const ruShowcase = {
   'showcase.heroSubtitle':
     'Цифровые листы, стол мастера, сцены и общий ТВ-экран — на вашем сервере.',
   'showcase.openDemo': 'Открыть демо',
-  'showcase.menuPresentation': 'Презентация',
   'showcase.capabilitiesTitle': 'Возможности',
   'showcase.capability.sheets.title': 'Листы персонажей',
   'showcase.capability.sheets.body':
