@@ -6,7 +6,7 @@ import {
   openSceneEditorFromGallery,
   openScratchScenesTab,
 } from './editor-helpers';
-import { screenshotPage } from './helpers';
+import { prepare, screenshotPage } from './helpers';
 import { seedScratchScene } from './scene-scratch-helpers';
 
 const LINE_ID = 'sp_WMB0000001';
@@ -79,6 +79,7 @@ export async function checkWallModeInspector(
   page: Page,
   context: BrowserContext,
   screenshots: { line: string; area: string },
+  theme: 'light' | 'dark' | 'warm' = 'light',
 ): Promise<void> {
   const scratch = await seedScratchScene(page, context, {
     scratchName: 'Wall mode inspector scratch',
@@ -87,6 +88,7 @@ export async function checkWallModeInspector(
     background: 'stone-dark',
     patch: PATCH,
   });
+  await prepare(context, { authenticated: false, language: 'en', theme });
   await openScratchScenesTab(page, scratch.partyId);
   await page.getByTestId('scene-gallery-edit').first().click();
   await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
