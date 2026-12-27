@@ -137,3 +137,45 @@ describe('useSceneSession: смена режима без повторной з�
     ]);
   });
 });
+
+describe('useSceneSession: сцена из URL', () => {
+  it('открывает initialSceneId, не меняя активную сцену', async () => {
+    const second = makeTestScene({
+      id: 'sc_BBBBBBBBBB',
+      name: 'B',
+    });
+    fetchSceneList.mockResolvedValue({
+      ...LIST,
+      scenes: [
+        ...LIST.scenes,
+        {
+          id: second.id,
+          name: second.name,
+          createdAt: second.createdAt,
+          updatedAt: second.updatedAt,
+        },
+      ],
+    });
+    fetchSceneRecord.mockImplementation(
+      async (_partyId: string, sceneId: string) =>
+        sceneId === second.id ? second : SCENE,
+    );
+    const onActiveError = vi.fn();
+    const { result } = renderHook(() =>
+      useSceneSession({
+        partyId: PARTY,
+        mode: 'run',
+        readOnly: false,
+        initialSceneId: second.id,
+        onActiveError,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.scene?.id).toBe(second.id));
+    expect(result.current.list?.activeSceneId).toBe(SCENE.id);
+    expect(setActiveSceneRequest).not.toHaveBeenCalled();
+    expect(onActiveError).not.toHaveBeenCalled();
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
+    expect(fetchSceneRecord).toHaveBeenCalledWith(PARTY, second.id);
+  });
+});

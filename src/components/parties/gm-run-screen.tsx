@@ -52,8 +52,8 @@ import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
 const RUN_PANEL_STORAGE_KEY = 'dcs-gm-run-panel';
 
 /**
- * ─── LANDMARK: GM RUN SCREEN (/tables/[id]/run) ───────────────────────────
- * Отдельный экран ведения игры. Доступен только мастеру стола: игроку и
+ * ─── LANDMARK: GM WORKSPACE RUN SCREEN (/tables/[id]/gm) ──────────────────
+ * Экран ведения игры в мастерской `/tables/[id]/gm`. Доступен только мастеру стола: игроку и
  * постороннему показывается понятный отказ, архивному столу — отказ с
  * возвратом. Здесь же проверяются сессия и членство (через API); сам экран
  * собирается из шапки, списка сцен, карты (`SceneCanvas` с `runMode`) и
@@ -94,7 +94,14 @@ function sceneContext(
  * проверены сервером (членство — 404, чужой стол — 403), поэтому клиент лишь
  * показывает понятное состояние, а не угадывает доступ.
  */
-export function GmRunScreen({ tableId }: { tableId: string }) {
+export function GmRunScreen({
+  tableId,
+  initialSceneId = null,
+}: {
+  tableId: string;
+  /** Сцена из `?scene=`: открыть её без автоматического эфира. */
+  initialSceneId?: string | null;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const { user, isUserLoading } = useLocalAuth();
@@ -176,7 +183,12 @@ export function GmRunScreen({ tableId }: { tableId: string }) {
     );
   }
 
-  return <GmRunWorkspace partyId={detail.data.party.id} />;
+  return (
+    <GmRunWorkspace
+      partyId={detail.data.party.id}
+      initialSceneId={initialSceneId}
+    />
+  );
 }
 
 /** Карточка состояния внутри экрана: пусто, ошибка, отказ без сцены. */
@@ -215,14 +227,20 @@ function RunNotice({
   );
 }
 
-function GmRunWorkspace({ partyId }: { partyId: string }) {
+function GmRunWorkspace({
+  partyId,
+  initialSceneId,
+}: {
+  partyId: string;
+  initialSceneId: string | null;
+}) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { isSmallScreen, isTabletScreen } = useViewportFlags();
   // Телефон — только просмотр: без drag, правок, добавления и
   // переключения сцен. Планшет и десктоп — полный экран ведения.
   const readOnly = isSmallScreen;
-  const run = useGmRun({ partyId, readOnly });
+  const run = useGmRun({ partyId, readOnly, initialSceneId });
   // Живые HP связанных листов для карты, списка и панели: ростер уже
   // загружен контроллером, отдельных запросов на рендер нет.
   const memberVitals = useMemo(

@@ -242,8 +242,9 @@ name and its location/chapter context (full text in `title`, readable at
 clicking activates or deactivates the scene (`activeSceneId: null` leaves the
 TV with the placeholder), and an inactive TV link reason stays in `title`.
 Opening a scene in the GM-RUN list does not change the broadcast (`openScene`
-only flushes pending saves and switches the GM's current scene); portal
-transitions and “Run game” still activate the target scene. Its scene lists
+only flushes pending saves and switches the GM's current scene); “Run game” and
+a persistent `?scene=` likewise only open the scene. Portal transitions are the
+explicit exception and still activate the target scene. Its scene lists
 show a green dot for the live scene and a highlight + `aria-current` for the
 open one with no text. The separate «Show live» button is removed from the
 GM-RUN Initiative panel, from the editor's Scene and Initiative tabs, and the

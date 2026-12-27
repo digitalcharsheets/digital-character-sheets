@@ -89,7 +89,11 @@ export function parentRoute(pathname: string): string | null {
     return `${CHARACTERS_ROUTE}/${second}`;
   }
 
-  if (segments.length === 3 && first === 'tables' && third === 'run') {
+  if (
+    segments.length === 3 &&
+    first === 'tables' &&
+    (third === 'run' || third === 'gm')
+  ) {
     return tablePath(second);
   }
 

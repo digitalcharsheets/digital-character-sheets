@@ -38,6 +38,8 @@ export interface UseSceneSessionOptions {
   partyId: string;
   mode: SceneSessionMode;
   readOnly: boolean;
+  /** Сцена из URL/входа; сеанс выбирает её, если она есть в списке. */
+  initialSceneId?: string | null;
   /** Тост ошибки переключения эфира: у режимов разные ключи. */
   onActiveError: () => void;
   /** Сбросить режимное состояние (undo, выделение) при смене документа. */
@@ -107,6 +109,7 @@ export function useSceneSession({
   partyId,
   mode,
   readOnly,
+  initialSceneId,
   onActiveError,
   onSceneSwitch,
 }: UseSceneSessionOptions): SceneSession {
@@ -125,7 +128,10 @@ export function useSceneSession({
     reorderScenes,
   } = useSceneData(partyId, {
     initialScene: mode === 'run' ? 'active' : 'remembered',
-    remember: mode === 'edit',
+    initialSceneId,
+    // Ведение без сцены в URL открывает активную, а если её нет — последнюю
+    // открытую мастером; запоминание нужно как fallback, но не вместо эфира.
+    remember: true,
   });
 
   const [scene, setScene] = useState<SceneRecord | null>(null);

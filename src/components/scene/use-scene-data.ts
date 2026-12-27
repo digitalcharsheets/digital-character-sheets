@@ -19,6 +19,8 @@ export type { SceneListData } from './scene-client';
 export interface UseSceneDataOptions {
   /** Какую сцену выбрать, если текущая выбранная отсутствует в новом списке. */
   initialScene?: 'remembered' | 'active';
+  /** Явная сцена из URL/входа; побеждает остальные правила, если есть в списке. */
+  initialSceneId?: string | null;
   /** Помнить последнюю выбранную сцену в localStorage. Ведению это не нужно. */
   remember?: boolean;
 }
@@ -30,12 +32,16 @@ export interface UseSceneDataOptions {
  * контроллера сеанса; хук отвечает только за список и ростер.
  *
  * Редактор помнит последнюю сцену (`remembered`), ведение открывает активную
- * сцену стола (`active`) и не пишет localStorage: у мастера и у ТВ разные
- * понятия «текущая» и «в эфире».
+ * сцену стола (`active`), а если текущей нет — последнюю открытую мастером;
+ * у мастера и у ТВ разные понятия «текущая» и «в эфире».
  */
 export function useSceneData(
   partyId: string,
-  { initialScene = 'remembered', remember = true }: UseSceneDataOptions = {},
+  {
+    initialScene = 'remembered',
+    initialSceneId = null,
+    remember = true,
+  }: UseSceneDataOptions = {},
 ) {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -46,11 +52,13 @@ export function useSceneData(
   // Опции выбора сцены читаются в момент прихода списка. Смена режима не
   // должна пересоздавать `applyList` и заново грузить список/ростер.
   const initialSceneRef = useRef(initialScene);
+  const initialSceneIdRef = useRef(initialSceneId);
   const rememberRef = useRef(remember);
   useEffect(() => {
     initialSceneRef.current = initialScene;
+    initialSceneIdRef.current = initialSceneId;
     rememberRef.current = remember;
-  }, [initialScene, remember]);
+  }, [initialScene, initialSceneId, remember]);
   const memberColors = useMemo(
     () =>
       Object.fromEntries(
@@ -65,6 +73,12 @@ export function useSceneData(
       setSelectedId((current) => {
         if (current && next.scenes.some((item) => item.id === current)) {
           return current;
+        }
+        if (
+          initialSceneIdRef.current &&
+          next.scenes.some((item) => item.id === initialSceneIdRef.current)
+        ) {
+          return initialSceneIdRef.current;
         }
         if (
           initialSceneRef.current === 'active' &&
@@ -93,7 +107,7 @@ export function useSceneData(
   );
 
   // Мастер возвращается к последней сцене, с которой работал, а не к первой.
-  // Ведению запоминать нечего: его текущая сцена приходит из списка/URL.
+  // Ведению это нужно как fallback, если в URL сцены нет и активной нет.
   useEffect(() => {
     if (!remember || !selectedId) return;
     try {

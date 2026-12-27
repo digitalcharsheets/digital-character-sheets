@@ -29,6 +29,7 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ### Changed
 
+- **GM scene workspace opens at `/tables/<id>/gm`.** The old `/tables/<id>/run` redirects there with the query preserved, `?scene=` is now a persistent deep link (F5 opens the same scene), and the table/editor “Run game” buttons target the new address. Opening a scene and “Run game” no longer switch the broadcast; the header air toggle remains the explicit control, and portal transitions keep their existing activation behavior.
 - **The format gate covers Markdown and the native tray C++.** `npm run format` and `format:check` now run Prettier on Markdown (`proseWrap: preserve`) and clang-format on `scripts/wintray/**/*.{cpp,h}`; the npm `clang-format` dev dependency makes the C++ check reproducible from `npm ci`. The generated `THIRD-PARTY-NOTICES.md` stays excluded. `npm run verify` checks both in its format step.
 
 ## [0.63.0-rc.2] - 2026-12-27

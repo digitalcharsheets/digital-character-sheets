@@ -343,7 +343,7 @@ in-app Settings link is plain `/settings` and relies on history) and on
 still has a Back to the dashboard. The fallback table is `/new/manual` → `/new`,
 `/new/*` → `/new`, `/tables/new` → `/tables`, `/tables/<id>` → `/tables`,
 `/tables/<id>/character/...` → `/tables/<id>`, `/character/<id>/history` →
-`/character/<id>` and `/tables/<id>/run` → `/tables/<id>`. Top-level pages have
+`/character/<id>`, `/tables/<id>/run` and `/tables/<id>/gm` → `/tables/<id>`. Top-level pages have
 no parent; admin tabs are peers, because the tabs themselves are the section
 navigation. The table is explicit because stripping the last segment would point
 `/share/<token>` at a missing `/share` page.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import type { SceneListData } from '@/components/scene/scene-client';
@@ -24,6 +24,7 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
+import { replaceGmQuery } from './gm-query';
 import { tableSceneEditorPath } from './gm-run-routes';
 import {
   findFreeTokenSpot,
@@ -96,10 +97,13 @@ export interface GmRunController {
 export function useGmRun({
   partyId,
   readOnly,
+  initialSceneId = null,
 }: {
   partyId: string;
   /** Телефон: экран только для просмотра, запись выключена. */
   readOnly: boolean;
+  /** Сцена из URL: открыть её, не меняя эфир. */
+  initialSceneId?: string | null;
 }): GmRunController {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -123,6 +127,7 @@ export function useGmRun({
     partyId,
     mode: 'run',
     readOnly,
+    initialSceneId,
     onActiveError: handleActiveError,
     onSceneSwitch: clearForSceneSwitch,
   });
@@ -157,50 +162,14 @@ export function useGmRun({
     loadScene,
   } = session;
 
-  // Начальная загрузка: показываем сцену из `?scene=` (кнопки «Вести игру»
-  // из просмотра/редактора), иначе активную сцену стола, а если её нет —
-  // первую в списке (в эфир её отправит бейдж «ТВ не в эфире» в шапке).
-  // Найденную сцену мастеру сразу делаем активной; `?scene=` чистим, чтобы
-  // перезагрузка не повторяла активацию. На телефоне (readOnly) сцену
-  // открываем, но активную не переключаем: экран там только для чтения.
-  const initialHandledRef = useRef(false);
-  const aliveRef = useRef(true);
-  useEffect(
-    () => () => {
-      aliveRef.current = false;
-    },
-    [],
-  );
+  // Текущая сцена — часть адреса. `?scene=` больше не одноразовый и не
+  // включает эфир: он задаёт место, а ТВ меняется только тумблером. После
+  // загрузки списка и при каждом выборе сцены URL приводится к состоянию
+  // через replaceState, поэтому F5 открывает ту же сцену, а история не растёт.
   useEffect(() => {
-    if (initialHandledRef.current || !list) return;
-    initialHandledRef.current = true;
-    const requested = new URLSearchParams(window.location.search).get('scene');
-    const requestedId =
-      requested && list.scenes.some((item) => item.id === requested)
-        ? requested
-        : null;
-    void (async () => {
-      if (requestedId && !readOnly && list.activeSceneId !== requestedId) {
-        await showActive(requestedId);
-        if (!aliveRef.current) return;
-      }
-      if (!aliveRef.current) return;
-      if (requestedId) setSceneId(requestedId);
-      if (requested !== null) {
-        // `?scene=` одноразовый: убираем только его заменой текущей записи,
-        // чтобы F5 не повторял активацию, а «назад» не вёл на адрес с
-        // параметром. Остальные параметры, hash и history.state (поля Next и
-        // индекс истории) сохраняем, иначе ломается возврат по истории.
-        const url = new URL(window.location.href);
-        url.searchParams.delete('scene');
-        window.history.replaceState(
-          window.history.state,
-          '',
-          `${url.pathname}${url.search}${url.hash}`,
-        );
-      }
-    })();
-  }, [list, readOnly, setSceneId, showActive]);
+    if (!list) return;
+    replaceGmQuery({ scene: currentSceneId });
+  }, [currentSceneId, list]);
 
   const mutate = useCallback(
     (next: SceneRecord) => {

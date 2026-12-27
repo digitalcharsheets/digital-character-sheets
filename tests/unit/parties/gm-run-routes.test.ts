@@ -18,15 +18,15 @@ import {
 describe('маршруты ведения', () => {
   it('sceneRunPath ведёт в ведение с экранированным id сцены', () => {
     expect(sceneRunPath('party-1', 'sc_AAAAAAAAAA')).toBe(
-      '/tables/party-1/run?scene=sc_AAAAAAAAAA',
+      '/tables/party-1/gm?scene=sc_AAAAAAAAAA',
     );
     expect(sceneRunPath('party 1', 'sc/a&b')).toBe(
-      '/tables/party%201/run?scene=sc%2Fa%26b',
+      '/tables/party%201/gm?scene=sc%2Fa%26b',
     );
   });
 
-  it('базовые адреса ведения и сцен не изменились', () => {
-    expect(tableRunPath('party-1')).toBe('/tables/party-1/run');
+  it('базовые адреса мастерской и сцен', () => {
+    expect(tableRunPath('party-1')).toBe('/tables/party-1/gm');
     expect(tableScenesPath('party-1')).toBe('/tables/party-1?tab=scenes');
     expect(tableSceneEditorPath('party-1', 'sc_1')).toBe(
       '/tables/party-1?tab=scenes&scene=sc_1',

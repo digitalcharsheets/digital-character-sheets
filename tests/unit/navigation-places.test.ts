@@ -295,6 +295,7 @@ describe('parentRoute', () => {
     expect(parentRoute('/tables/p_1')).toBe('/tables');
     expect(parentRoute('/tables/p_1/character/m_1/c_1')).toBe('/tables/p_1');
     expect(parentRoute('/tables/p_1/run')).toBe('/tables/p_1');
+    expect(parentRoute('/tables/p_1/gm')).toBe('/tables/p_1');
 
     // Равноправные вкладки/корневые страницы — без родителя.
     expect(parentRoute('/admin/mail')).toBeNull();

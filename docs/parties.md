@@ -33,6 +33,7 @@ invites, documents) is described in [api.md](api.md) and
 | `/tables`                                         | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states                                                                                                                                                                                                                                                                         |
 | `/tables/new`                                     | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
 | `/tables/[id]`                                    | Table screen, role-aware; the header arrow returns to where the table was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/tables/[id]/gm`                                 | GM scene workspace (`SCENEWORKSPACE` stage 2: run screen): full-bleed GM run with the current scene in `?scene=`, persistent across F5; `/tables/[id]/run` is an old alias and redirects here preserving the query. Only the GM may enter; players and outsiders get the shared forbidden state                                                                                                                                                                                                                                                  |
 | `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `/join/[code]`                                    | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`)                                                                                                                                                                                                                                                                               |
 | `/archive`                                        | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -249,9 +250,10 @@ vertex editing, duplicate, copy/paste, templates and the knife; a Boolean
 result does not inherit it. The visual spec `scene-stroke-width.spec.ts`
 checks the TV diorama/flat thickness at 1.2 vs 0.24 and the editor field/PATCH.
 
-The GM also gets a separate **Run game** screen at `/tables/<id>/run` (button
-in the table header): full-bleed map with the active scene where geometry and
-primitives are read-only, while tokens are live — select/shift-select, drag with
+The GM also gets a **Run game** workspace at `/tables/<id>/gm` (button in the
+table header; `/tables/<id>/run` redirects here): full-bleed map with the
+current scene (active by default) where geometry and primitives are read-only,
+while tokens are live — select/shift-select, drag with
 cell snapping, visibility, `showHp`, HP/manual vitals, position and the scene's
 initiative tracker. `Add player` puts a PC token from the roster (or selects
 the existing one), enemies/NPCs are only manipulated. Changes are autosaved to
@@ -273,8 +275,10 @@ button, on a read-only phone it is a status. The reason of an inactive TV link
 is kept in the badge's `title` (`screenExpired`/`screenArchived`/`screenBlocked`/
 `screenIdleHint`). Opening a scene from the scene list only opens it for the
 GM: the broadcast stays on the previously active scene, so the GM can prepare
-the next scene without showing it to the players; portal transitions and
-“Run game” (`?scene=`) still activate the target scene immediately. Both scene
+the next scene without showing it to the players. Portal transitions remain the
+explicit exception and activate the target scene; “Run game” and a persistent
+`?scene=` only open the scene and do not change the broadcast — the single air
+toggle lives in the workspace header. Both scene
 lists show a green dot for the live scene and a highlight plus `aria-current`
 for the currently opened one (no text badge). The header carries no
 `Live: name` / `Not live` scene badge and there is no separate «Show live»
