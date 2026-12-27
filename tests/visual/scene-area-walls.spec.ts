@@ -11,12 +11,13 @@ import {
 } from './scene-scratch-helpers';
 
 /**
- * Area-стены на реальных пресетах `room`/`arena`: редактор, flat/skew,
- * диорама, GM-RUN и ТВ. Старые line-эталоны (arena, viewer) не меняются.
+ * Area-стены на реальных пресетах `room`/`corridor`/`arena`: редактор,
+ * flat/skew, диорама, GM-RUN и ТВ. Старые line-эталоны (arena, viewer) не
+ * меняются.
  */
-test.describe('area-стены: room и arena', () => {
+test.describe('area-стены: room, corridor и arena', () => {
   test(
-    'desktop: редактор, flat/skew, диорама, GM-RUN и ТВ для room и arena',
+    'desktop: редактор, flat/skew, диорама, GM-RUN и ТВ для room, corridor и arena',
     { tag: ['@desktop'] },
     async ({ page, context }) => {
       for (const {
@@ -38,6 +39,16 @@ test.describe('area-стены: room и arena', () => {
           diorama: 'area-room-diorama-desktop-en.png',
           gmRun: 'area-room-gm-run-desktop-en.png',
           tv: 'area-room-tv-en.png',
+        },
+        {
+          templateId: 'corridor',
+          sceneName: 'Area corridor',
+          editor: 'area-corridor-editor-desktop-en.png',
+          flat: 'area-corridor-flat-desktop-en.png',
+          skew: 'area-corridor-skew-desktop-en.png',
+          diorama: 'area-corridor-diorama-desktop-en.png',
+          gmRun: 'area-corridor-gm-run-desktop-en.png',
+          tv: 'area-corridor-tv-en.png',
         },
         {
           templateId: 'arena',
