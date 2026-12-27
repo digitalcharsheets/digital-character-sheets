@@ -632,7 +632,7 @@ test.describe('срез видимости и перекрытия', () => {
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const { partyId } = await seedWharf(page, context);
-      await openApp(page, `/tables/${partyId}/run`);
+      await openApp(page, `/tables/${partyId}/gm`);
       const run = page.getByTestId('gm-run');
       await expect(run).toBeVisible();
       await expect(run).toHaveAttribute('data-occlusion-mode', 'tactical');

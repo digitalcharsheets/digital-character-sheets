@@ -684,7 +684,7 @@ test('06-run — GM runs the scene, drops HP and triggers a transition', async (
     );
     tvSession.mark('tv-ready');
 
-    await openApp(page, `/tables/${tableId}/run`);
+    await openApp(page, `/tables/${tableId}/gm`);
     await showCaption(page, {
       role: 'GM',
       text: 'Run the game: live HP on the GM screen',

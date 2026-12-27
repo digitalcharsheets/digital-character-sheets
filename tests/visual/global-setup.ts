@@ -2342,7 +2342,7 @@ async function seedRunFixtures(
   const dataDir = process.env.DCS_VISUAL_DATA_DIR;
   if (!dataDir) {
     console.log(
-      '[visual] /tables/<id>/run: DCS_VISUAL_DATA_DIR не задан — сценарии ведения пропущены',
+      '[visual] /tables/<id>/gm: DCS_VISUAL_DATA_DIR не задан — сценарии ведения пропущены',
     );
     return null;
   }

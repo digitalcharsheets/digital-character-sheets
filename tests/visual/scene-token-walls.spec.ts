@@ -164,7 +164,7 @@ test.describe('стена и токены: расстановка и перек�
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
       const { partyId, sceneId } = await seedWallTokens(page, context);
-      await openApp(page, `/tables/${partyId}/run`);
+      await openApp(page, `/tables/${partyId}/gm`);
       await expect(page.getByTestId('gm-run')).toBeVisible();
       await openRunPanel(page);
       await openRunTab(page, 'tokens');

@@ -52,7 +52,7 @@ export function getDisplayParty(): { id: string; token: string } | null {
   return readDisplayParty();
 }
 
-/** Стол и токен экрана для сценариев ведения (`/tables/<id>/run`). */
+/** Стол и токен экрана для сценариев ведения (`/tables/<id>/gm`). */
 export function getRunParty(): { id: string; token: string } | null {
   return readRunParty(test.info().project.name);
 }

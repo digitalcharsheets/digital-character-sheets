@@ -16,9 +16,9 @@ import { openScratchViewer } from './scene-scratch-helpers';
  * X-ray; выбор живёт в отдельном ключе устройства и переживает перезаход;
  * у игрока переключателя нет (см. player-scenes.spec).
  * RC-7: «Вести игру» из просмотра и редактора открывает ведение на нужной
- * сцене (`?scene=`), чистит адрес и делает сцену активной; из редактора
+ * сцене (`?scene=` — постоянная часть адреса) и не меняет эфир; из редактора
  * несохранённая правка сначала сохраняется; неизвестный `?scene=` не ломает
- * вход.
+ * вход, а заменяется текущей сценой.
  */
 test.describe('просмотр сцены и вход в ведение', () => {
   test(
@@ -203,7 +203,13 @@ test.describe('просмотр сцены и вход в ведение', () =>
       );
 
       // Возвращаем плоскую карту и X-ray, затем «Вести игру» из просмотра:
-      // открывается ведение на этой сцене, ?scene= вычищается, сцена активна.
+      // открывается ведение на этой сцене, ?scene= остаётся в адресе, эфир не
+      // меняется.
+      const viewerActiveBefore = (
+        (await (
+          await page.request.get(`/api/parties/${partyId}/scenes`)
+        ).json()) as { activeSceneId: string | null }
+      ).activeSceneId;
       await page.getByTestId('scene-view-flat').click();
       await page.getByTestId('scene-view-xray').click();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
@@ -212,11 +218,15 @@ test.describe('просмотр сцены и вход в ведение', () =>
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Viewer views scene',
       );
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === sceneId,
+      );
       const list = (await (
         await page.request.get(`/api/parties/${partyId}/scenes`)
       ).json()) as { activeSceneId: string | null };
-      expect(list.activeSceneId).toBe(sceneId);
+      expect(list.activeSceneId).toBe(viewerActiveBefore);
     },
   );
 
@@ -235,33 +245,55 @@ test.describe('просмотр сцены и вход в ведение', () =>
       const partyId = scratch.partyId;
       const alphaId = scratch.sceneIds['Deep link alpha'];
       const betaId = scratch.sceneIds['Deep link beta'];
+      const activeBefore = (
+        (await (
+          await page.request.get(`/api/parties/${partyId}/scenes`)
+        ).json()) as { activeSceneId: string | null }
+      ).activeSceneId;
 
-      // Deep link на бету: ведение открывает её, делает активной и чистит
-      // адрес, чтобы F5 не повторял активацию.
-      await openApp(page, `/tables/${partyId}/run?scene=${betaId}`);
+      // Deep link на бету: ведение открывает её и оставляет `?scene=` в
+      // адресе, но не включает эфир. F5 открывает ту же сцену.
+      await openApp(page, `/tables/${partyId}/gm?scene=${betaId}`);
       await expect(page.getByTestId('gm-run')).toBeVisible();
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Deep link beta',
       );
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
-      await expect(
-        page
-          .getByTestId('gm-run-scene-item')
-          .filter({ hasText: 'Deep link beta' }),
-      ).toHaveAttribute('data-active', 'true');
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === betaId,
+      );
       let list = (await (
         await page.request.get(`/api/parties/${partyId}/scenes`)
       ).json()) as { activeSceneId: string | null };
-      expect(list.activeSceneId).toBe(betaId);
+      expect(list.activeSceneId).toBe(activeBefore);
 
-      // Неизвестный ?scene= не ломает вход: открывается текущая/активная
-      // сцена, адрес чистится, ошибки нет.
-      await page.goto(`/tables/${partyId}/run?scene=sc_missing`);
+      await page.reload();
       await expect(page.getByTestId('gm-run')).toBeVisible();
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Deep link beta',
       );
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === betaId,
+      );
+
+      // Неизвестный ?scene= не ломает вход: открывается активная сцена
+      // (а без неё — последняя открытая), адрес заменяется её id.
+      const fallbackId = activeBefore ?? betaId;
+      const fallbackName =
+        fallbackId === alphaId ? 'Deep link alpha' : 'Deep link beta';
+      await page.goto(`/tables/${partyId}/gm?scene=sc_missing`);
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+        fallbackName,
+      );
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === fallbackId,
+      );
 
       // «Вести игру» из редактора с несохранённой правкой: имя меняется и
       // сразу нажимается Run — правка обязана сохраниться до перехода.
@@ -280,12 +312,11 @@ test.describe('просмотр сцены и вход в ведение', () =>
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Deep link alpha edited',
       );
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
-      await expect(
-        page
-          .getByTestId('gm-run-scene-item')
-          .filter({ hasText: 'Deep link alpha edited' }),
-      ).toHaveAttribute('data-active', 'true');
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === alphaId,
+      );
       // Правка реально в сцене, а не только в шапке ведения.
       const saved = (await (
         await page.request.get(`/api/parties/${partyId}/scenes/${alphaId}`)
@@ -294,7 +325,7 @@ test.describe('просмотр сцены и вход в ведение', () =>
       list = (await (
         await page.request.get(`/api/parties/${partyId}/scenes`)
       ).json()) as { activeSceneId: string | null };
-      expect(list.activeSceneId).toBe(alphaId);
+      expect(list.activeSceneId).toBe(activeBefore);
     },
   );
 });

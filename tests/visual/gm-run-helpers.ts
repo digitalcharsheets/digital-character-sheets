@@ -60,7 +60,7 @@ export interface RunSceneSummary {
   chapterId?: string;
 }
 
-/** Войти мастером ведения и открыть `/tables/<id>/run`. */
+/** Войти мастером ведения и открыть `/tables/<id>/gm`. */
 export async function openGmRun(
   page: Page,
   context: BrowserContext,
@@ -71,7 +71,7 @@ export async function openGmRun(
     account: options.account ?? 'run',
     language: options.language ?? 'en',
   });
-  await openApp(page, `/tables/${partyId}/run`);
+  await openApp(page, `/tables/${partyId}/gm`);
 }
 
 /** Список сцен и активная сцена — через API, чтобы не зависеть от DOM. */

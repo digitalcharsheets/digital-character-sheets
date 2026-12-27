@@ -73,7 +73,7 @@ test(
       await expectNoTokenMotion(tv.page, [MOTION_MOVER.id, MOTION_BUNDLE.id]);
 
       // Реальный жест мастера: автозапуск дебаунса и следующий опрос ТВ.
-      await openApp(page, `/tables/${scratch.partyId}/run`);
+      await openApp(page, `/tables/${scratch.partyId}/gm`);
       await expect(page.getByTestId('gm-run-title')).toBeVisible();
       await expect(canvasToken(page, MOTION_MOVER.label)).toBeVisible();
 

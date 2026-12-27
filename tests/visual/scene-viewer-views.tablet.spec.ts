@@ -7,7 +7,8 @@ import { openApp } from './helpers';
  * ─── LANDMARK: SCENE VIEWER VIEWS (TABLET) ────────────────────────────────
  * На планшете мастер тоже видит переключатель видов в просмотре, а в шапке
  * редактора — «Вести игру» (иконка без подписи, 1024 px): кнопка сохраняет
- * правку и открывает ведение на этой сцене.
+ * правку и открывает ведение на этой сцене; `?scene=` остаётся в адресе, эфир
+ * не меняется.
  */
 test.describe('просмотр и ведение (планшет)', () => {
   test('tablet: виды в просмотре и «Вести игру» из редактора', async ({
@@ -65,8 +66,12 @@ test.describe('просмотр и ведение (планшет)', () => {
     await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
       'Tablet scene',
     );
-    await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
-    await openApp(page, `/tables/${partyId}/run`);
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/tables/${partyId}/gm` &&
+        url.searchParams.get('scene') !== null,
+    );
+    await openApp(page, `/tables/${partyId}/gm`);
     await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
       'Tablet scene',
     );

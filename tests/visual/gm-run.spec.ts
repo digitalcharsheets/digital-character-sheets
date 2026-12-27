@@ -29,7 +29,7 @@ import {
 } from './helpers';
 
 /**
- * Экран ведения ГМ (`/tables/<id>/run`): отдельный маршрут, read-only
+ * Экран ведения ГМ (`/tables/<id>/gm`): отдельный маршрут, read-only
  * геометрия, live-токены с автосохранением и undo/redo, PC из ростера,
  * инициатива, ручной переход по порталу с обновлением ТВ и вход в редактор.
  * Стол `visual-run` свой у каждого проекта, поэтому снимки и мутации не
@@ -644,6 +644,11 @@ test.describe('экран ведения', () => {
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'East chamber',
       );
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === eastId,
+      );
       await expect(page.getByTestId('gm-run-tokens-empty')).toContainText(
         'No tokens on this scene yet.',
       );
@@ -691,6 +696,11 @@ test.describe('экран ведения', () => {
         .click();
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Hall of the drowned',
+      );
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') === hallId,
       );
       await expect(page.getByTestId('gm-run-token-row')).toHaveCount(
         HALL_EXPECTED.tokenCount + 1,
@@ -995,7 +1005,7 @@ test.describe('экран ведения', () => {
       // `openApp`: 404-ответ опроса стола остаётся незакрытым потоком, и
       // `networkidle` не наступает — ждём сам экран «не найдено».
       await prepare(context, { account: 'canonical', language: 'en' });
-      await page.goto(`/tables/${partyId}/run`, {
+      await page.goto(`/tables/${partyId}/gm`, {
         waitUntil: 'domcontentloaded',
       });
       const notFound = page.getByTestId('gm-run-not-found');
@@ -1307,7 +1317,11 @@ test.describe('экран ведения', () => {
       );
       await page.getByTestId('table-run').click();
       await expect(page.getByTestId('gm-run')).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') !== null,
+      );
       await page.getByTestId('gm-run-back').click();
       await expect(page).toHaveURL(
         (url) =>
@@ -1340,8 +1354,9 @@ test.describe('экран ведения', () => {
       );
 
       // Слой сцены: «Вести игру» из редактора кладёт `?scene=`, который
-      // очищается заменой; Back возвращает слой под редактором (обзор
-      // локации), а стрелка стола на нём ведёт в библиотеку, не «вперёд» в run.
+      // остаётся постоянной частью адреса; Back возвращает слой под
+      // редактором (обзор локации), а стрелка стола на нём ведёт в
+      // библиотеку, не «вперёд» в ведение.
       await openApp(page, `${tablePathname}?tab=scenes`);
       await expect(page.getByTestId('scenes-library')).toBeVisible();
       await expect
@@ -1366,11 +1381,15 @@ test.describe('экран ведения', () => {
       await expect(overlay).toBeVisible();
       await overlay.getByTestId('scene-editor-run').click();
       await expect(page.getByTestId('gm-run')).toBeVisible();
-      // `?scene=` не остаётся в адресе ведения и не становится местом.
+      // `?scene=` остаётся в адресе: это место, а не одноразовый вход.
       await expect
         .poll(() => new URL(page.url()).searchParams.get('scene'))
-        .toBeNull();
-      await expect(page).toHaveURL(new RegExp(`/tables/${partyId}/run$`));
+        .not.toBeNull();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('scene') !== null,
+      );
       await page.getByTestId('gm-run-back').click();
       await expect(page).toHaveURL(overviewUrl);
       await expect(page.getByTestId('location-overview')).toBeVisible();
@@ -1381,7 +1400,7 @@ test.describe('экран ведения', () => {
 
       // Холодный вход в ведение: предыдущего места нет — Back заменяет запись
       // на обзор стола; стрелка стола ведёт к родителю `/tables`, а не в run.
-      await openApp(page, `${tablePathname}/run`);
+      await openApp(page, `${tablePathname}/gm`);
       await expect(page.getByTestId('gm-run')).toBeVisible();
       await page.getByTestId('gm-run-back').click();
       await expect(page).toHaveURL(new RegExp(`${tablePathname}$`));
@@ -1505,3 +1524,26 @@ test.describe('экран ведения (телефон)', () => {
     },
   );
 });
+
+test(
+  'desktop: старый /run редиректит в /gm с сохранением query',
+  { tag: ['@fast', '@desktop'] },
+  async ({ page, context }) => {
+    const run = getRunParty();
+    test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+    const partyId = run!.id;
+    await prepare(context, { account: 'run', language: 'en' });
+    const list = await runSceneList(page, partyId);
+    const sceneId = list.activeSceneId ?? list.scenes[0]?.id ?? null;
+    expect(sceneId, 'у стола ведения есть сцена').not.toBeNull();
+
+    await page.goto(`/tables/${partyId}/run?scene=${sceneId}&probe=keep`);
+    await expect(page.getByTestId('gm-run')).toBeVisible();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/tables/${partyId}/gm` &&
+        url.searchParams.get('scene') === sceneId &&
+        url.searchParams.get('probe') === 'keep',
+    );
+  },
+);
