@@ -28,6 +28,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.63.0-rc.1] - 2026-12-27
+
 ### Added
 
 - **Explicit wall modes: Line or Area.** Every closed wall now has `wallMode: 'line' | 'area'`; Area fills the footprint (room walls, corridor walls, columns and other solid walls), Line keeps the old contour (the arena ring). Open walls never carry the field and a new closed wall starts as Area. The inspector offers **Line | Area** with a mixed state; `width` is hidden for Area and returns for Line. Area walls are filled in flat/skew, become extruded footprints with even-odd holes in the diorama, keep D94 tokens on/behind/in front correct, and work as areas in knife Split/Window and Boolean (line walls are excluded from Boolean). The built-in Room/Corridor/Arena templates use the modes, and Room's door is a real gap in the wall. `wallMode` survives templates, clipboard, duplication, scene export/import, TV/player payload, `data:upgrade` and portable export.
