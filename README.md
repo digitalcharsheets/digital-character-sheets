@@ -92,9 +92,14 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   click and stack rules, a shared clamp at the map edge, one undo per drag);
   HP, initiative and visibility stay per token, token groups have no transform
   handles, and the TV/player screen never sees the group — it looks the same as
-  before. Scenes with token groups or per-shape thickness require the current
-  format (scene v11, export 5.9, API 1.16.0); existing maps are upgraded at
-  launch by the offline `data:upgrade` (manual `--dry-run`/`--apply` remain).
+  before. Closed walls now carry an explicit **Line / Area** mode: **Area**
+  fills the footprint (room walls and pillars), **Line** keeps a contour (the
+  arena ring); new closed walls default to Area, the inspector switches a
+  selected wall, and the mode survives flat, skew, diorama, TV, templates,
+  knife/Boolean and export/import. Scenes with explicit wall modes, token
+  groups or per-shape thickness require the current format (scene v12, export
+  5.11, API 1.20.0); existing maps are upgraded at launch by the offline
+  `data:upgrade` (manual `--dry-run`/`--apply` remain).
   Dense maps render lighter with adaptive level-of-detail sampling, and long
   labels wrap, shrink in the diorama and truncate with the full text in the
   tooltip and accessible name. See

@@ -1,26 +1,27 @@
 ---
 title: "Export format"
-description: "Portable JSON/Excel export envelope (format 5.10), tables, layout, canvas, location visibility, portals, scene v11, width, texture, matrix, token groups and import rules"
+description: "Portable JSON/Excel export envelope (format 5.11), tables, layout, canvas, location visibility, portals, scene v12 with explicit line/area walls, width, texture, matrix, token groups and import rules"
 ---
 
 # Export format
 
 Digital Character Sheets uses one portable envelope for single-character,
 single-table and full-backup JSON exports. The user-facing import accepts only
-this format; the current version is **5.10**, additive to major 5, and the import
-also accepts **5.8**, **5.7**, **5.6**, **5.5**, **5.4**, **5.3**, **5.2**, **5.1** and
+this format; the current version is **5.11**, additive to major 5, and the import
+also accepts **5.10**, **5.9**, **5.8**, **5.7**, **5.6**, **5.5**, **5.4**, **5.3**, **5.2**, **5.1** and
 **5.0** (see [api.md](api.md) and [deployment.md](deployment.md#upgrades)).
 
 ## JSON envelope
 
-All JSON exports share the same envelope. Version **5.10** writes the baseline
+All JSON exports share the same envelope. Version **5.11** writes the baseline
 sheet, scene and party versions and none of the removed fields; a table carries
 `scenes`, `activeSceneIndex`, the chapters (`chapters`), the locations with
 their scene placements and `cols`/`rows` canvas (`locations`, 5.3), scene
 `portals` (5.2), `settings` carries the four visibility flags, and a backup
-carries `archivedCharacters`. Version 5.10 files (party v5: every location carries
-`visibleToPlayers`; scenes v11, `width` on every
-shape, required `texture`, optional `matrix`, optional token `groupId`), 5.8
+carries `archivedCharacters`. Version 5.11 files (party v5: every location carries
+`visibleToPlayers`; scenes v12 with explicit `wallMode`, `width` on every
+shape, required `texture`, optional `matrix`, optional token `groupId`), 5.10
+files (scenes v11, same fields without `wallMode`) 5.8
 files (scenes v10, required `texture`, optional `matrix`, optional token
 `groupId`), 5.7 files (scenes v9, required `texture`, optional `matrix`), 5.6
 files (scenes v8, optional `matrix`), 5.5 files (scenes v7), 5.4 files (scenes
@@ -33,7 +34,7 @@ remain importable; legacy files have no `texture`, so their scenes get `off`.
   "metadata": {
     "appName": "Digital Character Sheets",
     "format": "dcs-export",
-    "version": "5.10",
+    "version": "5.11",
     "kind": "character",
     "exportDate": "2026-11-08T21:32:41.717Z",
     "characterCount": 1,
@@ -57,29 +58,7 @@ remain importable; legacy files have no `texture`, so their scenes get `off`.
   `backup` exports; `archivedCharacterCount` is present when a backup carries
   archived sheets.
 
-Exports always write the `Digital Character Sheets` application name and
-format version `5.10` (party v5: every location carries the boolean
-`visibleToPlayers`; scene schema v11: the required `texture` `off | soft |
-strong`, `arc`, `path` contours L/C/A with `fillRule`, `width` 0.1–2 on every
-shape, optional `groupId` on shapes/labels and on tokens, and the optional
-affine `matrix` on shapes and labels). Import accepts major 5: 5.10, 5.9, 5.8,
-5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.10 file must carry
-`visibleToPlayers` on every location (a missing or non-boolean value is
-`invalid_table`), while locations from 5.9 and older are imported hidden
-(`visibleToPlayers: false`) because the field did not exist before 5.10;
-5.10 and 5.9 scenes are kept as written
-(including `matrix`, `texture`, token `groupId` and `width` on every shape) and
-validated strictly as v11, while a 5.9 scene without `texture` (or with an
-unknown value) or with an invalid `width` is `invalid_table`; a `width` on
-`rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file is `invalid_table`
-(the field did not exist before 5.9); a token `groupId` in a 5.0–5.7 file is
-`invalid_table` (flat token groups did not exist before 5.8); 5.8 scenes (v10)
-are upgraded to v11 by the identity step with `matrix`, `texture` and token
-groups (no `width` on a new shape is accepted), 5.7 scenes (v9) to v11 by the
-identity chain with `matrix` and `texture` (no token groups appear), 5.6 scenes
-(v8) to v11 with `texture: "off"` and keep their `matrix`, and 5.5 scenes (v7),
-5.4 scenes (v6) and older 5.x scenes (v5) go through the chain to v11
-(`texture: "off"`). A newer minor (`5.11+`), the old pre-rename name
+Exports always write the `Digital Character Sheets` application name and format version **5.11** (party v5: every location carries the boolean `visibleToPlayers`; scene schema v12: the required `texture` `off | soft | strong`, `arc`, `path` contours L/C/A with `fillRule`, `width` 0.1–2 on every shape, explicit `wallMode: 'line' | 'area'` on a closed wall, optional `groupId` on shapes/labels and on tokens, and the optional affine `matrix` on shapes and labels). Import accepts major 5: 5.11, 5.10, 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3, 5.2, 5.1 and legacy 5.0; a 5.11 or 5.10 file must carry `visibleToPlayers` on every location (a missing or non-boolean value is `invalid_table`), while locations from 5.9 and older are imported hidden (`visibleToPlayers: false`) because the field did not exist before 5.10. A 5.11 scene is validated strictly as v12; a 5.10 or 5.9 scene is validated strictly as v11 and then upgraded to v12 by the v11 line/area heuristic (including `matrix`, `texture`, token `groupId` and `width`), while a 5.9 scene without `texture` (or with an unknown value) or with an invalid `width` is `invalid_table`; a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in a 5.0–5.8 file is `invalid_table` (the field did not exist before 5.9); a token `groupId` in a 5.0–5.7 file is `invalid_table` (flat token groups did not exist before 5.8); 5.8 scenes (v10) are upgraded to v12 by the identity step and the heuristic with `matrix`, `texture` and token groups (no `width` on a new shape is accepted), 5.7 scenes (v9) to v12 by the identity chain with `matrix` and `texture` (no token groups appear), 5.6 scenes (v8) to v12 with `texture: "off"` and keep their `matrix`, and 5.5 scenes (v7), 5.4 scenes (v6) and older 5.x scenes (v5) go through the chain to v12 (`texture: "off"`). A newer minor (`5.12+`), the old pre-rename name
 (`DigitalCharsheets-qwen`) and older format versions (2.0–4.1) are rejected on
 import with a machine `reason` (see [Import rules](#import-rules)).
 
@@ -98,7 +77,7 @@ exporter: tables where the user is a player are never exported.
   file), `name` and `order`; `locations`: `ref`, `chapterRef`, `name`, `order`,
   `cols`/`rows` (the location canvas, 5.3+; integer cells 8–480), `grid`
   (`unit`, `size`), `background` and, since 5.10, `visibleToPlayers` (boolean;
-  required in a 5.10 file, absent in older files and read as `false`), plus
+  required in a 5.11/5.10 file, absent in older files and read as `false`), plus
   `scenes` — placements
   `{ sceneIndex, x, y }` where `sceneIndex` is the index in the table's `scenes`
   array. A solo scene in a chapter carries `chapterRef`; a scene in a location
@@ -109,7 +88,7 @@ exporter: tables where the user is a player are never exported.
 - `scenes` with vector primitives and tokens, `activeSceneIndex` (index in the
   array, validated against the scenes array) and, per scene, the required
   `texture` (`off | soft | strong`), `visibleToPlayers`, `chapterRef`, optional
-  `portals` and the initiative tracker. A primitive carries the v11 geometry
+  `portals` and the initiative tracker. A primitive carries the v12 geometry
   (`arc`, `path` contours L/C/A), `width` (5.9; every shape), `groupId` and, since
   5.6, its optional affine `matrix` as written; the scene `v`/`id`/`rev` are server-owned and not written.
   `texture` is mandatory since 5.7: a 5.7+ file without it (or with a value
@@ -189,7 +168,7 @@ The sheet is named after the character.
 ## Import rules
 
 The user-facing import (`POST /api/import`, and the dialog client-side)
-accepts only the `dcs-export` format of major version 5 (5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3,
+accepts only the `dcs-export` format of major version 5 (5.11, 5.10, 5.9, 5.8, 5.7, 5.6, 5.5, 5.4, 5.3,
 5.2, 5.1 and 5.0) and validates `appName`, `format`, version, `kind`, the payload
 fields, the
 layout structure (including the location canvas), portal references and the
@@ -199,13 +178,15 @@ translates it through `io.importError*`. There is no converter for old exports
 
 | File | `reason` | Result |
 | --- | --- | --- |
-| `dcs-export` **5.9** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids; chapters, locations with their `cols`/`rows` canvas, placements and scene portals are recreated with new internal ids (portal target index → new `sc_…`, new `po_…`); scenes are v11, with `arc`, `path` contours L/C/A, `fillRule`, `width` on every shape, primitive and token `groupId`, the affine `matrix` and `texture` preserved as written (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped) and validated strictly as v11. A 5.9 scene without `texture` or with an unknown value is `invalid_table`; an invalid `width` (outside 0.1–2 or a wrong type), an invalid token `groupId` or a group shared by primitives and tokens is rejected by the strict PATCH (`scene_restore_failed`). |
-| `dcs-export` **5.8** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v10 and are upgraded to v11 by the identity step `upgradeSceneV10`, with `arc`, `path` contours L/C/A, `fillRule`, primitive and token `groupId`, the affine `matrix` and `texture` preserved as written (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped); token groups are kept and `width` on `rect`/`ellipse`/`polygon`/closed `arc` is `invalid_table`. A 5.8 scene without `texture` or with an unknown value is `invalid_table`; an invalid token `groupId` or a group shared by primitives and tokens is rejected by the strict PATCH (`scene_restore_failed`). |
-| `dcs-export` **5.7** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v9 and are upgraded to v11 by the identity chain, with `arc`, `path` contours L/C/A, `fillRule`, primitive `groupId`, the affine `matrix` and `texture` preserved as written; token groups do not appear (a token `groupId` in a 5.7 file is `invalid_table`). A 5.7 scene without `texture` or with an unknown value is `invalid_table`. |
-| `dcs-export` **5.6** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v8 with `arc`, `path` contours L/C/A, `fillRule`, `groupId` and `matrix` preserved as written; they are upgraded to v11 with `texture: "off"` (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped). |
-| `dcs-export` **5.5** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v7 (`arc`, `path` contours L/C/A, `fillRule`, `groupId`) and are upgraded to v11 on import without a matrix (`arc`/v7 `path` geometry is not snapped); `texture` becomes `off`. |
-| `dcs-export` **5.4** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v6 (`path` anchors, `groupId`) and are upgraded to v11 on import: the path becomes one C-contour, the old forms are snapped to 0.5 before the upgrade; `texture` becomes `off`. |
-| `dcs-export` **5.3–5.0** | — | Imported as well: a 5.3 (or older 5.x) table with v5 scenes is upgraded to v11 on import (v5→v6→v8→v9→v10→v11, `texture: "off"`); a 5.0–5.2 location without a canvas gets the legacy bbox canvas. |
+| `dcs-export` **5.11** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids; chapters, locations with `visibleToPlayers`, their `cols`/`rows` canvas, placements and scene portals are recreated with new internal ids; scenes are v12 and are validated strictly as v12, keeping `arc`, `path` contours L/C/A, `fillRule`, `width`, `wallMode`, primitive and token `groupId`, the affine `matrix` and `texture` as written (geometry of a matrix primitive is not snapped). |
+| `dcs-export` **5.10** with baseline sheets, a table or a backup | — | Imported the same way; locations must carry boolean `visibleToPlayers`; scenes are v11 and are validated strictly as v11, then upgraded to v12 by the v11 → v12 line/area heuristic; `arc`, `path`, `width`, `groupId`, `matrix` and `texture` are preserved. |
+| `dcs-export` **5.9** with baseline sheets, a table or a backup | — | Imported: characters first, then owner tables with grants mapped to the new sheet ids; chapters, locations with their `cols`/`rows` canvas, placements and scene portals are recreated with new internal ids (portal target index → new `sc_…`, new `po_…`); scenes are v11, with `arc`, `path` contours L/C/A, `fillRule`, `width` on every shape, primitive and token `groupId`, the affine `matrix` and `texture` preserved as written (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped), validated strictly as v11 and upgraded to v12 by the v11 → v12 heuristic. A 5.9 scene without `texture` or with an unknown value is `invalid_table`; an invalid `width` (outside 0.1–2 or a wrong type), an invalid token `groupId` or a group shared by primitives and tokens is rejected by the strict PATCH (`scene_restore_failed`). |
+| `dcs-export` **5.8** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v10 and are upgraded through v11 to v12 by the identity step `upgradeSceneV10`, with `arc`, `path` contours L/C/A, `fillRule`, primitive and token `groupId`, the affine `matrix` and `texture` preserved as written (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped); token groups are kept and `width` on `rect`/`ellipse`/`polygon`/closed `arc` is `invalid_table`. A 5.8 scene without `texture` or with an unknown value is `invalid_table`; an invalid token `groupId` or a group shared by primitives and tokens is rejected by the strict PATCH (`scene_restore_failed`). |
+| `dcs-export` **5.7** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v9 and are upgraded to v12 by the identity chain, with `arc`, `path` contours L/C/A, `fillRule`, primitive `groupId`, the affine `matrix` and `texture` preserved as written; token groups do not appear (a token `groupId` in a 5.7 file is `invalid_table`). A 5.7 scene without `texture` or with an unknown value is `invalid_table`. |
+| `dcs-export` **5.6** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v8 with `arc`, `path` contours L/C/A, `fillRule`, `groupId` and `matrix` preserved as written; they are upgraded to v12 with `texture: "off"` (`arc`/`path` geometry and the local geometry of a primitive with a matrix are not snapped). |
+| `dcs-export` **5.5** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v7 (`arc`, `path` contours L/C/A, `fillRule`, `groupId`) and are upgraded to v12 on import without a matrix (`arc`/v7 `path` geometry is not snapped); `texture` becomes `off`. |
+| `dcs-export` **5.4** with baseline sheets, a table or a backup | — | Imported the same way; scenes are v6 (`path` anchors, `groupId`) and are upgraded to v12 on import: the path becomes one C-contour, the old forms are snapped to 0.5 before the upgrade; `texture` becomes `off`. |
+| `dcs-export` **5.3–5.0** | — | Imported as well: a 5.3 (or older 5.x) table with v5 scenes is upgraded to v12 on import (v5→v6→v8→v9→v10→v11→v12, `texture: "off"`); a 5.0–5.2 location without a canvas gets the legacy bbox canvas. |
 | `dcs-export` **5.2** with baseline sheets, a table or a backup | — | Imported the same way; a location without `cols`/`rows` gets the legacy canvas `max(48, bbox)` × `max(32, bbox)` over its placed scenes (empty location → 48×32). |
 | `dcs-export` **5.1** with baseline sheets, a table or a backup | — | Imported the same way; 5.1 has no portals and its locations without canvas get the legacy canvas. |
 | `dcs-export` **5.0** with baseline sheets, a table or a backup | — | Imported the same way; scenes with `folder` get a chapter per unique trimmed folder in first-appearance order, and a 5.0 table without structure yields empty `chapters`/`locations`. |
@@ -215,18 +196,18 @@ translates it through `io.importError*`. There is no converter for old exports
 | Another `format` value | `foreign_format` | Rejected as an unknown format. |
 | Bare arrays, bare characters, v1 envelopes or non-object JSON | `bad_format` / `no_metadata` | Rejected with a "re-export" message. |
 | No `version` / another major / unknown `kind` | `no_version` / `unsupported_version` / `no_kind` | Rejected with a machine `reason`. |
-| A **5.0–5.10** envelope whose sheet is not on the current `schemaVersion` (or has an unknown `systemId`) | `invalid_character` | Rejected: a baseline envelope must carry baseline sheets; re-export from the current build. |
-| A **5.x** envelope with a minor newer than the current format (`5.11+`) or any other major | `unsupported_version` | Rejected with a "re-export" message: the file was written by a newer build. |
+| A **5.0–5.11** envelope whose sheet is not on the current `schemaVersion` (or has an unknown `systemId`) | `invalid_character` | Rejected: a baseline envelope must carry baseline sheets; re-export from the current build. |
+| A **5.x** envelope with a minor newer than the current format (`5.12+`) or any other major | `unsupported_version` | Rejected with a "re-export" message: the file was written by a newer build. |
 | A table whose `chapters`/`locations` break the layout contract (duplicate `ref`, unknown `chapterRef`, `sceneIndex` out of bounds or duplicated, a scene both in a chapter and in a location, bad grid/background/position, invalid or missing 5.3 canvas, a scene outside the canvas, a legacy bbox above 480, limit exceeded, `activeSceneIndex` out of bounds) | `invalid_table` | Rejected as a whole; the error names the offending field. |
-| A **5.7/5.8/5.9/5.10** table whose scene has no `texture` (or has a value other than `off | soft | strong`) | `invalid_table` | Rejected as a whole; the error names `texture`. |
-| A **5.10** table whose location has no boolean `visibleToPlayers` | `invalid_table` | Rejected as a whole; the error names the location flag. |
+| A **5.7/5.8/5.9/5.10/5.11** table whose scene has no `texture` (or has a value other than `off | soft | strong`) | `invalid_table` | Rejected as a whole; the error names `texture`. |
+| A **5.11/5.10** table whose location has no boolean `visibleToPlayers` | `invalid_table` | Rejected as a whole; the error names the location flag. |
 | A **5.0–5.7** table whose token carries `groupId` | `invalid_table` | Rejected as a whole: flat token groups exist only since 5.8 (schema v10); the error names the 5.8 format. |
 | A **5.0–5.8** table whose `rect`/`ellipse`/`polygon`/closed `arc` carries `width` | `invalid_table` | Rejected as a whole: `width` on those shapes exists only since 5.9 (schema v11); the error names the 5.9 format. |
 | A table whose `portals` break the contract (not an array, more than 20, bad `targetSceneIndex` — out of bounds, the scene itself or another location, source outside a location, bad `x`/`y`, empty/too long `label`) | `invalid_table` | Rejected as a whole; the error names the offending portal field. |
 | A table whose scene has an invalid `matrix` (not 6 finite numbers, `|det| < 1e-6`, σ outside 0.01–100, `|e|,|f| > 10000`, or a `matrix` on a token/portal/scene), off-grid local geometry under an active matrix, a world image outside the canvas (the world AABB of a shape, or a `label`'s anchor, beyond `[0, cols] × [0, rows]` ± `1e-4`), (5.8/5.9) an invalid token `groupId` or a `groupId` shared by primitives and tokens, or (5.9) an invalid `width` | — (warning `scene_restore_failed`) | The scene is not restored with silently snapped or clamped geometry: the strict scene PATCH rejects it and the import reports a warning; the rest of the table is imported. |
 | Empty payload or missing/wrong `character`/`characters`/`table` | `missing_character` / `missing_characters` / `missing_table` / `invalid_table` / `empty` | Rejected. |
 
-- **5.0–5.10** natively: character, table and backup, including scenes, chapters,
+- **5.0–5.11** natively: character, table and backup, including scenes, chapters,
   locations with their canvas, placements, portals and archived sheets. The
   baseline data versions are
   `schemaVersion` 4 for `dnd5e`, 11 for `dh1`, 9 for `dh2` and 5 for `sandbox`;
@@ -299,7 +280,7 @@ The server-owned `rev` counter of a sheet is not exported and is ignored on
 import: the revision belongs to one file on one server, and a sheet written
 into another account starts its own count.
 
-Exports always use format **5.10**. Each character has a machine `systemId`
+Exports always use format **5.11**. Each character has a machine `systemId`
 (`dnd5e`, `dh1`, `dh2`), the module `schemaVersion` (`4` for `dnd5e`, `11` for
 `dh1`, `9` for `dh2`) and no legacy `gameSystem` mirror. Dark Heresy divination
 fields are stable IDs (`"divination": "mutationWithout"`,
@@ -327,7 +308,7 @@ stored DH1 path choice.
 
 ## Right of access
 
-`POST /api/auth/pre-consent` returns a 5.10 backup envelope with the account's
+`POST /api/auth/pre-consent` returns a 5.11 backup envelope with the account's
 sheets, archived sheets and owner tables before the privacy policy is
 accepted. The right of
 access does not depend on consent, so the export is available without it. The
@@ -383,7 +364,7 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
 - [`src/lib/transfer/import-layout.ts`](../src/lib/transfer/import-layout.ts) —
   fail-soft restoration of chapters, locations, scenes, placements and portals.
 - [`src/lib/transfer/export-manifest.ts`](../src/lib/transfer/export-manifest.ts)
-  — parity manifest of the current format (5.10; 5.9 and older are compatible subsets): entities and fields that must be in the
+  — parity manifest of the current format (5.11; 5.10 and older are compatible subsets): entities and fields that must be in the
   file (`backup`, `table`, `settings`, `grant`, `doc`, `session`, `chapter`,
   `location` (with `cols`/`rows` and, since 5.10, `visibleToPlayers`),
   `locationGrid`, `locationScene`, `scene`
@@ -427,6 +408,5 @@ own origin, so the CSP (`script-src 'self'`) needs no exception. Measured on
   contours L/C/A, `fillRule`), 5.6 scene v8 (affine `matrix`), 5.7 scene v9
   (`texture` `off | soft | strong`, required), 5.8 scene v10 (`groupId` on
   tokens as well as primitives, flat homogeneous token groups), 5.10 location
-  visibility, and 5.9/5.10 scene
-  v11 (`width` 0.1–2 on every shape: `rect`/`ellipse`/`polygon`/`polyline`/`arc`/`path`, R-11 closed).
+  visibility, 5.11 scene v12 and 5.9/5.10 scene v11 (`width` 0.1–2 on every shape: `rect`/`ellipse`/`polygon`/`polyline`/`arc`/`path`, R-11 closed).
 - [parties.md](parties.md) — tables, grants and documents

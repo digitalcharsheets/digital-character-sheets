@@ -1,11 +1,11 @@
 ---
 title: "ADR 0013: data baseline and offline data:upgrade"
-description: "ADR: the data baseline versions, export 5.10, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
+description: "ADR: the data baseline versions, export 5.11, location canvas, the offline data:upgrade and preflight, and the removal of legacy tooling"
 ---
 
 # ADR 0013: data baseline and offline data:upgrade
 
-- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11; D86: launch-time automatic invocation of the same offline upgrade; D88: party 5, export 5.10, API 1.17.0)
+- **Status:** accepted, amended 2026-12-17/19 (D66: party 4; D70: scene 6, export 5.4; D74a: scene 7, export 5.5; D74c/D75: scene 8, export 5.6, API 1.13.0, target 8; D76: scene 9, export 5.7, API 1.14.0, target 9; D77–D83: baseline unchanged; D84: scene 10, export 5.8, API 1.15.0, target 10; D85: scene 11, export 5.9, API 1.16.0, target 11; D86: launch-time automatic invocation of the same offline upgrade; D88: party 5, export 5.10, API 1.17.0; D103: scene 12, export 5.11, API 1.20.0, target 12)
 - **Date:** 2026-12-14
 - **Deciders:** project owner, implementation
 - **Supersedes:** ADR 0002 (legacy migration tooling) and ADR 0004 (legacy aliases), both removed; extends [ADR 0009](0009-scene-system.md), [ADR 0010](0010-wave-3-boundaries.md) and [ADR 0011](0011-storage.md)
@@ -52,9 +52,9 @@ old fields, personal data and guessing rules alive.
    | Dark Heresy 1e sheet | 11 |
    | Dark Heresy 2e sheet | 9 |
    | sandbox sheet | 5 |
-   | scene | 11 |
-   | `party.json` | 4 |
-   | export | 5.9 |
+   | scene | 12 |
+   | `party.json` | 5 |
+   | export | 5.11 |
    | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
@@ -829,6 +829,12 @@ old fields, personal data and guessing rules alive.
   history, `.session-secret`, `.totp-key` and the mail queue. Keep it outside
   the data directory, restrict access and encrypt offsite copies; a leaked
   backup can be used to forge sessions or decrypt TOTP secrets.
+
+### Update after 0.62: WALLMODE (D103) — scene v12, portable 5.11, target 12
+
+- **Baseline moves to scene 12 / party 5 / export 5.11** (API 1.20.0). Every closed wall carries an explicit `wallMode: 'line' | 'area'`; absent on a closed wall means `area`, and open/non-wall shapes never store it. The runtime reads strict v12, lazily upgrades v11 through `upgradeSceneV11`, and the offline `data:upgrade` targets 12 with the v11 line/area heuristic (`rect` with `min(w,h) ≤ 1.5` or `ellipse` with `rx,ry ≤ 1.5` → area; other closed shapes → line), `rev+1`, fresh `updatedAt`, `.bak` and `wallAreas`/`wallLines` in the report; v12 is a no-op and v13+ is refused.
+- **Export 5.11 / import 5.0–5.11.** 5.11 writes v12 and strict `wallMode`; 5.10 and older are validated as their historical versions and upgraded to v12 by the same heuristic. Locations in 5.11/5.10 carry `visibleToPlayers`; older locations remain hidden. The JSON/Excel envelope and parity manifest move to 5.11; plugin API/sheet schemas do not change.
+- **Tests and data baseline.** `data-upgrade-scenes-v12` covers the v11→v12 heuristic, report, `.bak`, idempotence and `v13+` refusal; `scene-v12-wall-mode`, flat/diorama/area, inspector, knife/Boolean and template tests cover the contract. The visual set adds area/line fixtures and template/`wall-modes` views without changing unrelated line baselines.
 
 ## Alternatives considered
 

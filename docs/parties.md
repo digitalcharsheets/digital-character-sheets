@@ -234,7 +234,7 @@ it, so the TV/player screens are unchanged. The grouping keys are
 move and single-token selection. The visual specs are
 `scene-token-groups.spec.ts` and `scene-token-groups.tablet.spec.ts`.
 
-**Wall thickness on every shape (D85).** Since scene v11 every shape has a
+**Wall modes (D103) and wall thickness on every shape (D85).** Since scene v12 a closed `role: 'wall'` shape carries `wallMode: 'line' | 'area'`: line keeps a contour, area fills the footprint (and can carry holes); new closed walls default to area, open walls never store it. Since scene v11 every shape has a
 thickness. The Properties tab shows **Stroke width** (`scenes.strokeWidth`,
 0.1–2 cells, step 0.05, `readOnly` disabled) for a single selected shape only
 where the stroke is visible — `rect`, `ellipse`, `polygon` and closed `arc` at

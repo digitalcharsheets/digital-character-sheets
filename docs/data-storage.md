@@ -1,6 +1,6 @@
 ---
 title: "Data storage"
-description: "On-disk data layout, current schema versions, the scene v11 / party v5 / export 5.10 baseline, backups and write safety"
+description: "On-disk data layout, current schema versions, the scene v12 / party v5 / export 5.11 baseline, backups and write safety"
 ---
 
 # Data storage
@@ -17,9 +17,9 @@ files are served from a process-local cache (see
 - Override: `DCS_DATA_DIR=/absolute/or/relative/path`.
 - The directory must be writable by the server process.
 - The data directory is **not** committed; `data/*` is gitignored.
-- The versions below are the **current data baseline** (scene v11 / party v5 /
-  export 5.10): the runtime reads and writes only these versions, and data
-  directories written before it (0.48 through scene v10) are converted offline
+- The versions below are the **current data baseline** (scene v12 / party v5 /
+  export 5.11): the runtime reads and writes only these versions, and data
+  directories written before it (0.48 through scene v11) are converted offline
   before the new build starts (see [Data baseline](#data-baseline) and
   [Data baseline and the offline upgrade](#data-baseline-and-the-offline-upgrade)).
 
@@ -287,9 +287,9 @@ The runtime reads and writes only the current versions:
 | `dh1` sheet | 11 |
 | `dh2` sheet | 9 |
 | `sandbox` sheet | 5 |
-| scene | 11 |
+| scene | 12 |
 | `party.json` | 5 |
-| export envelope | 5.10 |
+| export envelope | 5.11 |
 | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
@@ -699,27 +699,28 @@ display/player payload, the allowlist or the render model (the token mapping
 is field-by-field); a primitive `groupId` is forwarded as before.
 `texture` is required since v9: a record without it or with an unknown value is
 invalid, and `texture` on a primitive/token/portal is an error. Strict writes
-and PATCH require v11 (an explicit `v` other than 11 — including `v: 10`,
-`v: 9`, `v: 8` and `v: 7` — and the v6 `path` form `points`/`closed` are
-rejected; `width` 0.1–2 is accepted on every shape); the
-reader upgrades v10 scenes (`upgradeSceneV10`: identity v10 → v11; a v10
+and PATCH require v12 (an explicit `v` other than 12 — including `v: 11`,
+`v: 10`, `v: 9`, `v: 8` and `v: 7` — and the v6 `path` form `points`/`closed`
+are rejected; `width` 0.1–2 is accepted on every shape; `wallMode` is accepted
+only on a closed wall, missing on a closed wall means `area`); the
+reader upgrades v11 scenes (`upgradeSceneV11`: v11 → v12 with the line/area
+heuristic), v10 scenes (`upgradeSceneV10`: identity v10 → v11; a v10
 record carrying `width` on `rect`/`ellipse`/`polygon`/closed `arc` is rejected,
-because the field did not exist there), v9 scenes (`upgradeSceneV9`: identity
-v9 → v10 → v11; a v9 record carrying `token.groupId` is rejected, because the
-field did not exist in v9), v8 scenes (`upgradeSceneV8`: v8 → v11 with
-`texture: 'off'`, `matrix`/world rules as in v8; a v8 record carrying `texture`
+because the field did not exist there), v9 scenes (`upgradeSceneV9`: identity v9 → v10 → v11 → v12; a v9 record carrying `token.groupId` is rejected, because the
+field did not exist in v9), v8 scenes (`upgradeSceneV8`: v8 → v12 with
+`texture: 'off'` and the chain, `matrix`/world rules as in v8; a v8 record carrying `texture`
 or `token.groupId` is rejected, not silently changed), v7 scenes
-(`upgradeSceneV7`: v7 → v8 → v9 → v10 → v11, no `matrix` appears,
+(`upgradeSceneV7`: v7 → v8 → v9 → v10 → v11 → v12, no `matrix` appears,
 `texture: 'off'`), v6 (`upgradeSceneV6`: `path` anchors to one C-contour, then
-v11) and v5 (chained v5→v6→v8→v10→v11). Scene v1–v4 files are not migrated on
+the chain) and v5 (chained v5→v6→v8→v10→v11→v12). Scene v1–v4 files are not migrated on
 read; the offline `data:upgrade` converts them (v1 through a frozen converter
-in the script; v3 `folder` becomes a chapter; v4 → v11 keeps the parent, bumps
+in the script; v3 `folder` becomes a chapter; v4 → v12 keeps the parent, bumps
 `rev`/`updatedAt`, adds no portals and gets `texture: 'off'`; v5/v6 are
-chained; v7 → v11 only bumps the version and validates v7 without a matrix;
-v8 → v11 validates v8 including `matrix`/world bounds and adds `texture: 'off'`;
-v9 → v11 is identity with `rev+1`/fresh `updatedAt`/`.bak` and rejects
-`token.groupId`; v10 → v11 is identity with `rev+1`/fresh `updatedAt`/`.bak`
-and rejects `width` on a new shape). A newer schema (v12) is left untouched. The file carries its own `rev` for
+chained; v7 → v12 only bumps the version and validates v7 without a matrix;
+v8 → v12 validates v8 including `matrix`/world bounds and adds `texture: 'off'`;
+v9 → v12 is identity with `rev+1`/fresh `updatedAt`/`.bak` and rejects
+`token.groupId`; v10 → v12 is identity with `rev+1`/fresh `updatedAt`/`.bak`
+and rejects `width` on a new shape). A newer schema (v13) is left untouched. The file carries its own `rev` for
 `If-Match`, `createdAt`/`updatedAt`, never a uid. A scene write is one file
 plus the `scenesRev`/`activeSceneId` fields of `party.json`, performed under
 `withSheetLock('party:<id>')` with `keepRevision`, so it does not move the
@@ -1322,10 +1323,10 @@ party 3), the 0.53+ versions (scene 5, party 3 or 4), v6 scenes (the
 location-canvas + scene-v6 baseline, party 4), v7 scenes (the scene-v7
 baseline, party 4), v8 scenes (the scene-v8 baseline, party 4), v9 scenes (the
 scene-v9 baseline, party 4), v10 scenes (the scene-v10 baseline, party 4) and
-v11 scenes (the scene-v11 baseline, party 4 or 5),
-plus documents/named invites/shares 1; the target is scene 11 / party 5. A file
-on the baseline is a no-op; a lower version, a newer version
-(scene v12, party v6), a missing or non-numeric version, a sheet without
+v11 scenes (the scene-v11 baseline, party 4 or 5), v12 scenes (the scene-v12
+baseline, party 5), plus documents/named invites/shares 1; the target is
+scene 12 / party 5. A file on the baseline is a no-op; a lower version, a
+newer version (scene v13, party v6), a missing or non-numeric version, a sheet without
 `systemId` or an unreadable file is reported as an error and nothing is
 written (exit `1`). The only exception is scene v1: its small frozen converter
 (`migratePrimitiveV1`) lives in the script, so the runtime never reads v1. Files are only written when at least one change is planned; a second
@@ -1342,58 +1343,58 @@ run on the baseline reports no changes and exits `0`.
   `Document ID`, `_key`), moves DH1 `advancedPath`/`alternatePath` into
   `rankChoices` when the map is absent, keeps plugin fields, bumps `rev`, writes
   a `.bak` and appends a `migration` marker to `history/<id>.jsonl`.
-- **Scenes 1/2/3/4/5/6/7/8/9/10 → 11:** scene v1 primitives go through the frozen
+- **Scenes 1/2/3/4/5/6/7/8/9/10/11 → 12:** scene v1 primitives go through the frozen
   converter; scenes v1/v2 become v3 and then v11, while a v3 scene keeps its
   content and gets `chapterId` from its `folder` (unique trimmed folders in
   scene order, then `createdAt`/id); `folder` is removed. A v4 scene keeps its
   parent (`chapterId`/`locationId`), bumps `rev` and gets a fresh `updatedAt`
-  with no portals added. A v5 scene moves through v6, v7, v8, v9 and v10 to v11
+  with no portals added. A v5 scene moves through v6, v7, v8, v9, v10 and v11 to v12
   (`rev + 1`, fresh `updatedAt`; fields, portals, initiative and parent
   preserved; no `path`/`groupId`/`matrix` invented; `texture: 'off'`). A v6
-  scene is converted to v7, then v8/v9/v10/v11: each `path`
+  scene is converted to v7, then v8/v9/v10/v11/v12: each `path`
   (`points`/`closed`/`width`) becomes one C-contour with the same Catmull-Rom
   formula the runtime uses, `fillRule: 'evenodd'`, open `width` kept, other
   primitives copied; `rev + 1`, fresh `updatedAt`, a `.bak`, `texture: 'off'`.
   A v7 scene is validated strictly as v7 (including `arc`, `path`, `groupId`;
   any `matrix`, `texture` or `token.groupId` in a v7 record is an error), then
-  written as v11 with no new geometry fields, `texture: 'off'`, `rev + 1`/fresh
+  written as v12 with no new geometry fields, `texture: 'off'`, `rev + 1`/fresh
   `updatedAt`/`.bak`; a second run is a no-op. A v8 scene is validated strictly
   as v8 — including the matrix rules (6 finite numbers, `|det| >= 1e-6`, σ
   0.01–100, `|e|,|f| <= 10000`, rounding 1e-6, identity accepted) and the world
   canvas bounds (the world AABB of a shape — for a `label`, only its anchor —
   stays in `[0, cols] × [0, rows]` within `1e-4`; the script carries an
   autonomous copy of the SVD/world-bounds formulas and imports only `node:*`) —
-  and is then written as v11 with `texture: 'off'`, `matrix` as is, `rev + 1`,
+  and is then written as v12 with `texture: 'off'`, `matrix` as is, `rev + 1`,
   fresh `updatedAt` and a `.bak`. A v8 record containing any `texture` (on the
   scene, primitives, tokens or portals) or any `token.groupId` is rejected
   rather than losing the choice silently. A v9 scene is validated strictly as
   v9 (`texture` `off | soft | strong`, matrix rules and world bounds, primitive
-  groups/`groupId`; `token.groupId` in v9 is an error) and written as v11 by
+  groups/`groupId`; `token.groupId` in v9 is an error) and written as v12 by
   the identity chain: only `v` changes, `rev + 1`, a fresh `updatedAt` and a
   `.bak`; the fields (including an explicit identity matrix) stay as they are.
   A v10 scene is validated strictly as v10 (`texture` `off | soft | strong`, the
   matrix rules and world bounds, portals and homogeneous flat groups; `width` on
-  `rect`/`ellipse`/`polygon`/closed `arc` is an error) and written as v11 by the
+  `rect`/`ellipse`/`polygon`/closed `arc` is an error) and written as v12 by the
   identity step: only `v` changes, `rev + 1`, a fresh `updatedAt` and a `.bak`.
-  A v11 scene is a no-op validated as v11, including `texture`
-  (`off | soft | strong`), the matrix rules and world bounds, portals,
+  A v12 scene is a no-op validated as v12, including `texture`
+  (`off | soft | strong`), `wallMode` (`line | area` on closed walls), the matrix rules and world bounds, portals,
   homogeneous flat groups (`groupId` valid on primitives or tokens, never both;
   a singleton token group is accepted and not rewritten) and `width` 0.1–2 on
   any shape; it is not rewritten, so an explicit identity stays in the file (the
-  strict parser omits it on read), and the report gains `strokeWidths` (the
-  number of primitives with an explicit `width`). `matrix` on tokens, portals
+  strict parser omits it on read), and the report gains `strokeWidths` and
+  `wallAreas`/`wallLines` (the number of closed walls with an explicit mode). `matrix` on tokens, portals
   or the scene is an error, as is `texture` on primitives/tokens/portals, a
   `groupId` shared by primitives and tokens or a `width` outside 0.1–2; a v7
   record containing any `matrix` is rejected (v7 had no such field), and a
   v7→v8 step adds no matrix and therefore does not run the world check. The
-  result of every step is validated as a v11 scene before writing (local portal
+  result of every step is validated as a v12 scene before writing (local portal
   invariants included), with a `.bak`. A scene without a folder stays without a
   parent. Portals of every migrated or target scene are checked against the
   table (the location exists, the target scene exists and is in the same
   location, not the scene itself), and an invalid or inconsistent scene stops
   the run fail-closed. A scene of an older version that carries `portals`,
   `chapterId` or `locationId` is an inconsistent state; v4 + `folder` is an
-  error. A v12+ scene is a newer-version error and is left untouched.
+  error. A v13+ scene is a newer-version error and is left untouched.
 
 - **Parties 1/2 → 4:** a v1 record first loses `initiative` and gets its
   invite/display records re-derived (a derived record is kept; an old random

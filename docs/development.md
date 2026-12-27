@@ -28,7 +28,7 @@ hand, run `npm run plugins:generate`.
 
 Open <http://localhost:3000>. The first server start creates the data directory
 and runs the startup **preflight**: profiles, sheets, scenes and parties must be
-on the current baseline versions (profile 9; sheets 4/11/9/5; scene 11; party 5).
+on the current baseline versions (profile 9; sheets 4/11/9/5; scene 12; party 5).
 A data directory with older files is converted before the server starts:
 `predev` runs `npm run data:upgrade -- --auto` (the same automatic call exists in
 `scripts/start.mjs`, the archive `start.js` and the launcher). The in-process
@@ -619,9 +619,9 @@ Versions are independent:
 | Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | root `CHANGELOG.md` | **3**. A breaking manifest schema change (for example a new required field) increments the integer. |
 | Game edition (plugin) | `plugin.json#version` | `src/games/<id>/CHANGELOG.md` | Each plugin's own semver; any change inside `src/games/<id>/` bumps it by one minor per release, even if several books are added. |
 | Sheet format | `plugin.json#schemaVersion` and `schema-version.ts` | that plugin's `CHANGELOG.md` | Baseline: `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox), with `migrations: []`. A new version starts from the baseline: a non-empty chain begins at `schemaVersion` minus its step count, runs by +1 and ends at `schemaVersion`; the baseline itself was reached offline via `data:upgrade` (D52, [ADR 0013](adr/0013-data-baseline.md)). |
-| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 11, party 5**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path and the launch points invoke it with `--auto`; the runtime never migrates on read or at startup. |
-| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.10**: party v5 locations with the required `visibleToPlayers`; scene v11 with the required `texture` `off \| soft \| strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every shape, primitive and token `groupId` and affine `matrix`. Import accepts 5.0–5.10: a 5.10 location without boolean `visibleToPlayers`, a 5.7–5.10 scene without `texture`, an invalid `width` in 5.9/5.10, a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in 5.0–5.8 and a token `groupId` in 5.0–5.7 are `invalid_table`; 5.9 and older locations import hidden; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
-| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.19.0** (adds the public display SSE invalidation endpoint). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
+| Data baseline | `USER_SCHEMA_VERSION` (`src/lib/user-schema.ts`), `SCENE_SCHEMA_VERSION` (`src/lib/scene`), `PARTY_SCHEMA_VERSION` (`src/lib/parties/record.ts`), `src/lib/data-baseline/versions.ts` | root `CHANGELOG.md` | **Profile 9, scene 12, party 5**; sheet versions come from the plugin manifests. A bump changes the minimum the runtime reads and must also extend `scripts/data-upgrade.mjs`, the preflight and the docs. `npm run data:upgrade` is the only conversion path and the launch points invoke it with `--auto`; the runtime never migrates on read or at startup. |
+| Export format | `EXPORT_FORMAT_VERSION` in `src/lib/export-shared.ts` (and `src/lib/transfer/export-manifest.ts`) | root `CHANGELOG.md` | **5.11**: party v5 locations with the required `visibleToPlayers`; scene v12 with explicit `wallMode` and the required `texture` `off \| soft \| strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every shape, primitive and token `groupId` and affine `matrix`. Import accepts 5.0–5.11: a 5.11/5.10 location without boolean `visibleToPlayers`, a 5.7–5.10 scene without `texture`, an invalid `width` in 5.9/5.10, a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in 5.0–5.8 and a token `groupId` in 5.0–5.7 are `invalid_table`; 5.9 and older locations import hidden; older envelopes, a newer minor and the old application name are rejected with a "re-export" message ([export-format.md](export-format.md)). |
+| API contract | `API_VERSION` in `src/lib/api-version.ts` | root `CHANGELOG.md` | **1.20.0** (adds scene v12 with explicit `wallMode`, the v11→v12 data upgrade and portable 5.11). Sent as `X-API-Version` and OpenAPI `info.version`; it changes with the public HTTP contract, independently of the app version ([api.md](api.md)). |
 
 The Plugin API follows a freeze-and-deprecate policy (2.x):
 
@@ -642,10 +642,10 @@ The Plugin API follows a freeze-and-deprecate policy (2.x):
   silently move `PLUGIN_API_VERSION`, and a future 2.1 SDK addition does not
   renumber sheets or bump the data baseline.
 
-The current data baseline (profile 9; sheets 4/11/9/5; scene 11; party 5;
-export 5.10; API contract 1.19.0) is served by offline conversion, not runtime
+The current data baseline (profile 9; sheets 4/11/9/5; scene 12; party 5;
+export 5.11; API contract 1.20.0) is served by offline conversion, not runtime
 chains: profiles and sheets from 0.48 and tables/scenes from 0.48 through 0.54
-plus v6–v11 scenes are converted by `npm run data:upgrade` (the launch points
+plus v6–v12 scenes are converted by `npm run data:upgrade` (the launch points
 call the same script with `--auto` before the server starts), and the startup
 preflight refuses to start on older files instead of migrating them on read.
 Scene 4 → 5 keeps the parent and adds no portals; 5 → 6 adds no fields; 6 → 7
@@ -653,9 +653,9 @@ converts `path` anchors into C-contours; 7 → 8 validates v7 strictly and write
 `v: 8` without a matrix; 8 → 9 validates v8 strictly and adds `texture: 'off'`;
 9 → 10 is the identity step with v9 `token.groupId` and bad `texture` rejected;
 10 → 11 is the identity step with `width` on `rect`/`ellipse`/`polygon`/closed
-`arc` in a v10 record rejected; scene 11 is a no-op that validates `texture`,
-the matrix rules, world bounds, portals, homogeneous flat groups and `width`
-0.1–2. Party 3 → 4 adds a canvas by the bbox of placed scenes; party 4 → 5 adds
+`arc` in a v10 record rejected; 11 → 12 adds `wallMode` to closed walls by the
+v11 heuristic; scene 12 is a no-op that validates `texture`, `wallMode`, the
+matrix rules, world bounds, portals, homogeneous flat groups and `width` 0.1–2. Party 3 → 4 adds a canvas by the bbox of placed scenes; party 4 → 5 adds
 `visibleToPlayers: false` to every location; v11 and v5 are no-ops at their
 target. `data:upgrade -- --dry-run` is the read-only check; `--apply` makes a
 full backup first. The full conversion rules and skipped files are in

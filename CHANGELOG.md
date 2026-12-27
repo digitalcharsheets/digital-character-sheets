@@ -28,6 +28,14 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Added
+
+- **Explicit wall modes: Line or Area.** Every closed wall now has `wallMode: 'line' | 'area'`; Area fills the footprint (room walls, corridor walls, columns and other solid walls), Line keeps the old contour (the arena ring). Open walls never carry the field and a new closed wall starts as Area. The inspector offers **Line | Area** with a mixed state; `width` is hidden for Area and returns for Line. Area walls are filled in flat/skew, become extruded footprints with even-odd holes in the diorama, keep D94 tokens on/behind/in front correct, and work as areas in knife Split/Window and Boolean (line walls are excluded from Boolean). The built-in Room/Corridor/Arena templates use the modes, and Room's door is a real gap in the wall. `wallMode` survives templates, clipboard, duplication, scene export/import, TV/player payload, `data:upgrade` and portable export.
+
+### Changed
+
+- **Scene schema v12, portable 5.11, API 1.20.0, data target 12.** v11 scenes, drafts, user templates, clipboard and portable files are upgraded to v12 with the line/area heuristic (`rect` with `min(w,h) ≤ 1.5` or `ellipse` with `rx,ry ≤ 1.5` become Area; other closed shapes stay Line); `data:upgrade --dry-run/--apply` reports `wallAreas`/`wallLines`, writes `.bak`, is idempotent and refuses v13+. The new fixture `wall-modes` covers all closed types, open walls and tokens behind/on/before an Area wall.
+
 ### Fixed
 
 - **A token in front of a wall stays in front in the cinematic TV diorama.** The wall-token order treated any token whose cell reached the wall strip as "on the wall", so a 3×3 token in front of a curved wall could be painted under it. A token is now covered only when its centre is on or behind the wall line; a token whose centre is in front stays visible even when its cell touches the wall. The `wall-occlusion` tests now cover a 3×3 token adjacent to a wall.
