@@ -98,22 +98,22 @@ green, and the visual baselines are updated deliberately.
 
 ## Surfaces, fields and borders
 
-| Role | Token | Light | Dark | Warm |
-| --- | --- | --- | --- | --- |
-| Page background | `--background` | `240 18% 94%` | `228 10% 11%` | `38 38% 92%` |
-| Body text | `--foreground` | `228 12% 13%` | `40 8% 96%` | `28 18% 16%` |
-| Card / popover | `--card` | `240 12% 96%` | `228 9% 15%` | `38 30% 95%` |
-| Raised list card | `--card-raised` | `240 16% 98%` | `228 9% 17%` | `38 26% 96%` |
-| Secondary text | `--muted-foreground` | `228 10% 42%` | `228 8% 64%` | `28 12% 38%` |
-| Border | `--border` | `235 12% 78%` | `228 8% 30%` | `35 15% 72%` |
-| Field border | `--input` | `235 10% 55%` | `228 8% 46%` | `35 12% 52%` |
-| Primary action | `--primary` | `232 53% 50%` | `232 55% 55%` | `232 38% 42%` |
-| On primary | `--primary-foreground` | `0 0% 100%` | `0 0% 100%` | `0 0% 100%` |
-| Secondary surface | `--secondary` | `240 12% 91%` | `228 8% 20%` | `38 22% 89%` |
-| On secondary | `--secondary-foreground` | `228 12% 13%` | `40 8% 96%` | `28 18% 16%` |
-| Soft primary | `--primary-soft` | `232 53% 91%` | `232 55% 22%` | `232 30% 90%` |
-| On soft primary | `--primary-soft-foreground` | `232 45% 34%` | `232 70% 86%` | `232 35% 30%` |
-| Focus ring | `--ring` | `232 53% 50%` | `232 60% 66%` | `232 38% 42%` |
+| Role              | Token                       | Light         | Dark          | Warm          |
+| ----------------- | --------------------------- | ------------- | ------------- | ------------- |
+| Page background   | `--background`              | `240 18% 94%` | `228 10% 11%` | `38 38% 92%`  |
+| Body text         | `--foreground`              | `228 12% 13%` | `40 8% 96%`   | `28 18% 16%`  |
+| Card / popover    | `--card`                    | `240 12% 96%` | `228 9% 15%`  | `38 30% 95%`  |
+| Raised list card  | `--card-raised`             | `240 16% 98%` | `228 9% 17%`  | `38 26% 96%`  |
+| Secondary text    | `--muted-foreground`        | `228 10% 42%` | `228 8% 64%`  | `28 12% 38%`  |
+| Border            | `--border`                  | `235 12% 78%` | `228 8% 30%`  | `35 15% 72%`  |
+| Field border      | `--input`                   | `235 10% 55%` | `228 8% 46%`  | `35 12% 52%`  |
+| Primary action    | `--primary`                 | `232 53% 50%` | `232 55% 55%` | `232 38% 42%` |
+| On primary        | `--primary-foreground`      | `0 0% 100%`   | `0 0% 100%`   | `0 0% 100%`   |
+| Secondary surface | `--secondary`               | `240 12% 91%` | `228 8% 20%`  | `38 22% 89%`  |
+| On secondary      | `--secondary-foreground`    | `228 12% 13%` | `40 8% 96%`   | `28 18% 16%`  |
+| Soft primary      | `--primary-soft`            | `232 53% 91%` | `232 55% 22%` | `232 30% 90%` |
+| On soft primary   | `--primary-soft-foreground` | `232 45% 34%` | `232 70% 86%` | `232 35% 30%` |
+| Focus ring        | `--ring`                    | `232 53% 50%` | `232 60% 66%` | `232 38% 42%` |
 
 `primary-soft` is a real token, not a board-only reference: role badges and any
 soft primary emphasis use it. Do not approximate it with `bg-primary/10` for a
@@ -190,33 +190,33 @@ the token is `destructive`:
 Each family has a strong colour for icons/emphasis, a soft surface and a text
 colour for that surface.
 
-| Family | Strong | Soft | On soft |
-| --- | --- | --- | --- |
+| Family  | Strong        | Soft          | On soft       |
+| ------- | ------------- | ------------- | ------------- |
 | Primary | `232 53% 50%` | `232 53% 91%` | `232 45% 34%` |
 | Success | `152 45% 22%` | `150 30% 94%` | `152 45% 22%` |
-| Warning | `32 65% 22%` | `40 60% 93%` | `32 65% 22%` |
-| Info | `232 50% 28%` | `230 50% 95%` | `232 50% 28%` |
-| Danger | `0 60% 44%` | `0 55% 94%` | `0 60% 32%` |
+| Warning | `32 65% 22%`  | `40 60% 93%`  | `32 65% 22%`  |
+| Info    | `232 50% 28%` | `230 50% 95%` | `232 50% 28%` |
+| Danger  | `0 60% 44%`   | `0 55% 94%`   | `0 60% 32%`   |
 
 Dark theme:
 
-| Family | Strong | Soft | On soft |
-| --- | --- | --- | --- |
+| Family  | Strong        | Soft          | On soft       |
+| ------- | ------------- | ------------- | ------------- |
 | Primary | `232 55% 55%` | `232 55% 22%` | `232 70% 86%` |
 | Success | `152 35% 82%` | `152 25% 18%` | `152 35% 82%` |
-| Warning | `40 65% 82%` | `40 30% 18%` | `40 65% 82%` |
-| Info | `230 60% 85%` | `230 30% 20%` | `230 60% 85%` |
-| Danger | `0 55% 48%` | `0 30% 20%` | `0 55% 82%` |
+| Warning | `40 65% 82%`  | `40 30% 18%`  | `40 65% 82%`  |
+| Info    | `230 60% 85%` | `230 30% 20%` | `230 60% 85%` |
+| Danger  | `0 55% 48%`   | `0 30% 20%`   | `0 55% 82%`   |
 
 Warm theme:
 
-| Family | Strong | Soft | On soft |
-| --- | --- | --- | --- |
+| Family  | Strong        | Soft          | On soft       |
+| ------- | ------------- | ------------- | ------------- |
 | Primary | `232 38% 42%` | `232 30% 90%` | `232 35% 30%` |
-| Success | `145 30% 22%` | `80 25% 92%` | `145 30% 22%` |
-| Warning | `32 65% 22%` | `38 55% 92%` | `32 65% 22%` |
-| Info | `220 25% 30%` | `220 20% 92%` | `220 25% 30%` |
-| Danger | `8 55% 40%` | `12 45% 92%` | `8 55% 30%` |
+| Success | `145 30% 22%` | `80 25% 92%`  | `145 30% 22%` |
+| Warning | `32 65% 22%`  | `38 55% 92%`  | `32 65% 22%`  |
+| Info    | `220 25% 30%` | `220 20% 92%` | `220 25% 30%` |
+| Danger  | `8 55% 40%`   | `12 45% 92%`  | `8 55% 30%`   |
 
 The strong dark danger is a filled-button colour; the pale dark danger is the
 text/icon colour on the soft surface. Warm/dark destructive values are
@@ -230,39 +230,39 @@ that pattern.
 
 ## Components
 
-| Component | Contract |
-| --- | --- |
-| `Alert` | `role="alert"`, soft surface + 25% family border; the icon is passed by the caller (`absolute left-4 top-4`, 16 px) and the text is `AlertDescription` (14 px). The component has no built-in circle or title — a caller heading is ordinary markup (`font-medium`). Text is never colour-only |
-| `Badge` | 22 px pill (12/600 + `py-0.5` + border); soft fill only: `default` = primary-soft role, `success`/`warning`/`info`/`destructive` = status families, `secondary` = neutral, `outline` = marker such as “you”. Never `bg-primary`/`bg-destructive` on a badge |
-| `Checkbox` | 16×16, radius 4, `border-primary`; checked is a `primary` fill with **no check glyph** (Radix `aria-checked` carries the state); `dot` = 12 px visible square inside a 24×24 hit area for DH characteristics |
-| `Switch` | 44×24 track, 20 px thumb; `primary` when checked, `input` when off; link the row label (`label htmlFor` or a wrapping label) so the row is the hit area |
-| `Dialog`/`AlertDialog`/`Sheet` | `--background` surface, `--border`, `p-6`, `gap-4`, `max-w-lg`; radius 0 below 640 and 8 from `sm` (`sm:rounded-lg`); overlay `bg-black/80`; close button 40×40 below `md` and 16×16 from `md`; no muted dialog |
-| `Select` | trigger 40 px, radius 6, `--background`, `--input` border; `bg-popover` list; 14 px at rest, 16 px on phone focus (iOS zoom guard); `Input`/`Textarea` are 16 px on phones |
-| `Toast` | semantic variant, soft surface, strong icon; destructive keeps a clear action |
-| `Button` | `default` = primary, `destructive` = strong danger, `outline`/`secondary` = neutral surface; no ad-hoc hex |
-| `Input`/`Textarea` | 40 px (Textarea `min-h-[80px]`), radius 6, `--background`, `--input` border, `--ring` focus; 16 px below `md`, 14 from `md` |
-| `Card` | `--card` surface, radius 8, `--border`; `CardHeader`/`Content`/`Footer` are `p-6`; `CardTitle` is Inter 24/600 and `CardDescription` 14 px muted; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, archive cards use `muted`; do not tint a card with a status colour except via the semantic soft surface |
-| `PageHeader` | one `h1` (Manrope 700, 24 px → 30 px at `sm`), title/description/meta/actions; width from the shell contract |
-| `Stepper`/`StepButton` | `src/components/ui/stepper.tsx` (kit id `stepper`): `Stepper` composes `− value +` (or vertical `+ value −`) from `value`, `onDecrease`/`onIncrease`, `decreaseLabel`/`increaseLabel`, `testId` and `orientation`; `StepButton` is the standalone button (`direction`, required `label`) used around pips/dots. Visible square 24 px, icon 16 px, outer hit 24 px desktop / 40 px below `md`; ghost button with `bg-background border-input` square; no capsule. See [Steppers (sheet counters)](#steppers-sheet-counters) |
-| `NoteButton` | `src/components/ui/note-button.tsx` (kit id `note-button`): sheet note icon — `Info` 16 px, ghost with **no background/border** in any state; `hasNote` false = `muted-foreground` (hover `foreground`), true = the game's `primary` (hover `primary`); required `label` (`aria-label`); `data-note-button`, `data-note-state="empty|filled"`; `size="row"` (default) = 24×24, 40×40 phone hit (`icon-xs-touch`), `size="compact"` = 16×16, 32×32 phone hit via `::before`, `touch={false}` disables the 32 px zone. See [Notes and Add on sheets](#notes-and-add-on-sheets) |
-| `AddButton` | `src/components/ui/add-button.tsx` (kit id `add-button`): inline «Add» on sheets; `editing={false}` (default) = `outline` (`bg-background`, `border-input`), `editing` = `primary` (`bg-primary`, `text-primary-foreground`); `data-add-button`, `data-add-state="view|edit"`; the caller's `size`, icon, label and handlers are kept — the mode never changes geometry. See [Notes and Add on sheets](#notes-and-add-on-sheets) |
-| `InfoTip` | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`). This is a help hint, not a note icon — notes use `NoteButton` |
+| Component                      | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Alert`                        | `role="alert"`, soft surface + 25% family border; the icon is passed by the caller (`absolute left-4 top-4`, 16 px) and the text is `AlertDescription` (14 px). The component has no built-in circle or title — a caller heading is ordinary markup (`font-medium`). Text is never colour-only                                                                                                                                                                                                                                                                                                               |
+| `Badge`                        | 22 px pill (12/600 + `py-0.5` + border); soft fill only: `default` = primary-soft role, `success`/`warning`/`info`/`destructive` = status families, `secondary` = neutral, `outline` = marker such as “you”. Never `bg-primary`/`bg-destructive` on a badge                                                                                                                                                                                                                                                                                                                                                  |
+| `Checkbox`                     | 16×16, radius 4, `border-primary`; checked is a `primary` fill with **no check glyph** (Radix `aria-checked` carries the state); `dot` = 12 px visible square inside a 24×24 hit area for DH characteristics                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `Switch`                       | 44×24 track, 20 px thumb; `primary` when checked, `input` when off; link the row label (`label htmlFor` or a wrapping label) so the row is the hit area                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `Dialog`/`AlertDialog`/`Sheet` | `--background` surface, `--border`, `p-6`, `gap-4`, `max-w-lg`; radius 0 below 640 and 8 from `sm` (`sm:rounded-lg`); overlay `bg-black/80`; close button 40×40 below `md` and 16×16 from `md`; no muted dialog                                                                                                                                                                                                                                                                                                                                                                                              |
+| `Select`                       | trigger 40 px, radius 6, `--background`, `--input` border; `bg-popover` list; 14 px at rest, 16 px on phone focus (iOS zoom guard); `Input`/`Textarea` are 16 px on phones                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `Toast`                        | semantic variant, soft surface, strong icon; destructive keeps a clear action                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `Button`                       | `default` = primary, `destructive` = strong danger, `outline`/`secondary` = neutral surface; no ad-hoc hex                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `Input`/`Textarea`             | 40 px (Textarea `min-h-[80px]`), radius 6, `--background`, `--input` border, `--ring` focus; 16 px below `md`, 14 from `md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Card`                         | `--card` surface, radius 8, `--border`; `CardHeader`/`Content`/`Footer` are `p-6`; `CardTitle` is Inter 24/600 and `CardDescription` 14 px muted; list cards on `/` and `/tables` opt into `--card-raised` via `data-card-surface="raised"`, archive cards use `muted`; do not tint a card with a status colour except via the semantic soft surface                                                                                                                                                                                                                                                         |
+| `PageHeader`                   | one `h1` (Manrope 700, 24 px → 30 px at `sm`), title/description/meta/actions; width from the shell contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `Stepper`/`StepButton`         | `src/components/ui/stepper.tsx` (kit id `stepper`): `Stepper` composes `− value +` (or vertical `+ value −`) from `value`, `onDecrease`/`onIncrease`, `decreaseLabel`/`increaseLabel`, `testId` and `orientation`; `StepButton` is the standalone button (`direction`, required `label`) used around pips/dots. Visible square 24 px, icon 16 px, outer hit 24 px desktop / 40 px below `md`; ghost button with `bg-background border-input` square; no capsule. See [Steppers (sheet counters)](#steppers-sheet-counters)                                                                                   |
+| `NoteButton`                   | `src/components/ui/note-button.tsx` (kit id `note-button`): sheet note icon — `Info` 16 px, ghost with **no background/border** in any state; `hasNote` false = `muted-foreground` (hover `foreground`), true = the game's `primary` (hover `primary`); required `label` (`aria-label`); `data-note-button`, `data-note-state="empty                                                                                                                                                                                                                                                                         | filled"`; `size="row"` (default) = 24×24, 40×40 phone hit (`icon-xs-touch`), `size="compact"`= 16×16, 32×32 phone hit via`::before`, `touch={false}` disables the 32 px zone. See [Notes and Add on sheets](#notes-and-add-on-sheets) |
+| `AddButton`                    | `src/components/ui/add-button.tsx` (kit id `add-button`): inline «Add» on sheets; `editing={false}` (default) = `outline` (`bg-background`, `border-input`), `editing` = `primary` (`bg-primary`, `text-primary-foreground`); `data-add-button`, `data-add-state="view                                                                                                                                                                                                                                                                                                                                       | edit"`; the caller's `size`, icon, label and handlers are kept — the mode never changes geometry. See [Notes and Add on sheets](#notes-and-add-on-sheets)                                                                             |
+| `InfoTip`                      | compact «i» help (`src/components/ui/info-tip.tsx`): native icon `Button` (`type="button"`, `variant="ghost"`, `size="icon-sm-touch"`) with `aria-label` and `aria-haspopup="dialog"`; opens a `PopoverContent` (`role="dialog"`, the same `aria-label`, `data-info-tip-content`) on click/tap or Enter/Space; Esc and an outside click close it and return focus to the icon; the text exists only while open; `testId` names the button and `${testId}-content`; the scene toolbar uses it for `vertexHint`/`arcHint` (`scene-vertex-hint`). This is a help hint, not a note icon — notes use `NoteButton` |
 
 ### Role and status badges
 
 One mapping, shared by the admin user list, dialogs and plugin surfaces. A
 badge carries text; colour and the hairline border only reinforce it.
 
-| Meaning | Variant | Fill | Text |
-| --- | --- | --- | --- |
-| Administrator | `default` | `primary-soft` | `primary-soft-foreground` |
-| Tester | `info` | `info-soft` | `info-soft-foreground` |
-| User | `secondary` | `secondary` | `secondary-foreground` |
-| You (marker) | `outline` | transparent | `foreground` |
-| Active / confirmed | `success` | `success-soft` | `success-soft-foreground` |
-| Pending / test | `warning` | `warning-soft` | `warning-soft-foreground` |
+| Meaning                  | Variant       | Fill               | Text                          |
+| ------------------------ | ------------- | ------------------ | ----------------------------- |
+| Administrator            | `default`     | `primary-soft`     | `primary-soft-foreground`     |
+| Tester                   | `info`        | `info-soft`        | `info-soft-foreground`        |
+| User                     | `secondary`   | `secondary`        | `secondary-foreground`        |
+| You (marker)             | `outline`     | transparent        | `foreground`                  |
+| Active / confirmed       | `success`     | `success-soft`     | `success-soft-foreground`     |
+| Pending / test           | `warning`     | `warning-soft`     | `warning-soft-foreground`     |
 | Blocked / bounced / lost | `destructive` | `destructive-soft` | `destructive-soft-foreground` |
-| Hidden / archived | `secondary` | `secondary` | `secondary-foreground` |
+| Hidden / archived        | `secondary`   | `secondary`        | `secondary-foreground`        |
 
 Soft fills keep the list scannable: a solid primary or red pill is a call to
 action, not a state. If a state needs stronger emphasis, add an icon or a row
@@ -288,19 +288,19 @@ eight-value identity palette (`src/lib/avatar.ts`) instead of a status family.
 
 ### Component scale
 
-| Element | Default | Compact | Notes |
-| --- | --- | --- | --- |
-| Button (text) | 40 px (`default`) | 36 px (`sm`), 28 px (`xs`), 44 px (`lg`) | `dense` 44 phone → 32 from `sm`; `touch` 44 phone → 40 from `sm`; icon-only sizes are separate |
-| Input / Select | 40 px | — | border `--input`, focus ring `--ring`; `Input`/`Textarea` are 16 px on phones; `Select` is 14 px at rest and 16 px on phone focus (iOS zoom guard) |
-| Badge | **22 px** pill (12/600 + `py-0.5` + border) | `text-10px` override in dense sheet rows (e.g. `conditions-list`) | full radius, soft fill, 25% hairline border |
-| Table header | 48 px (`h-12`) | — | `text-muted-foreground`, left aligned, no fill |
-| Table row | `p-4` | dense sheet/game tables override cells (`px-2`/`p-1`); there is no kit `p-2` dialog size | bottom border, hover `muted/50` |
-| Card | radius 8 px, `p-6` | `p-4` for stat cards | surface `--card`; raised/muted opt-in; `CardTitle` Inter 24/600, `CardDescription` 14 |
-| Dialog | radius 0 below 640, 8 from `sm`; `p-6` | — | surface `--background`, overlay `bg-black/80`, `max-w-lg`; close 40 phone / 16 desktop |
-| Checkbox / Switch | 16×16 (`dot` 12/24) / 44×24 | — | see [Components](#components) |
-| Stepper | visible 24×24, icon 16 | — | outer hit 24 desktop / 40 phone (`icon-xs-touch`); `Stepper`/`StepButton` |
-| NoteButton | row: 24×24, icon 16 | compact: 16×16, icon 16 | transparent ghost; row hit 40 phone (`icon-xs-touch`); compact hit 32 phone (`::before`), `touch={false}` disables |
-| AddButton | inherits the caller's `size` (40 `default`, 36 `sm`, 32 `icon`/`icon-md`, 28 `xs` …) | — | view = `outline` (`bg-background` + border), edit = `primary` (`bg-primary` + `text-primary-foreground`); mode changes tone only |
+| Element           | Default                                                                              | Compact                                                                                  | Notes                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Button (text)     | 40 px (`default`)                                                                    | 36 px (`sm`), 28 px (`xs`), 44 px (`lg`)                                                 | `dense` 44 phone → 32 from `sm`; `touch` 44 phone → 40 from `sm`; icon-only sizes are separate                                                     |
+| Input / Select    | 40 px                                                                                | —                                                                                        | border `--input`, focus ring `--ring`; `Input`/`Textarea` are 16 px on phones; `Select` is 14 px at rest and 16 px on phone focus (iOS zoom guard) |
+| Badge             | **22 px** pill (12/600 + `py-0.5` + border)                                          | `text-10px` override in dense sheet rows (e.g. `conditions-list`)                        | full radius, soft fill, 25% hairline border                                                                                                        |
+| Table header      | 48 px (`h-12`)                                                                       | —                                                                                        | `text-muted-foreground`, left aligned, no fill                                                                                                     |
+| Table row         | `p-4`                                                                                | dense sheet/game tables override cells (`px-2`/`p-1`); there is no kit `p-2` dialog size | bottom border, hover `muted/50`                                                                                                                    |
+| Card              | radius 8 px, `p-6`                                                                   | `p-4` for stat cards                                                                     | surface `--card`; raised/muted opt-in; `CardTitle` Inter 24/600, `CardDescription` 14                                                              |
+| Dialog            | radius 0 below 640, 8 from `sm`; `p-6`                                               | —                                                                                        | surface `--background`, overlay `bg-black/80`, `max-w-lg`; close 40 phone / 16 desktop                                                             |
+| Checkbox / Switch | 16×16 (`dot` 12/24) / 44×24                                                          | —                                                                                        | see [Components](#components)                                                                                                                      |
+| Stepper           | visible 24×24, icon 16                                                               | —                                                                                        | outer hit 24 desktop / 40 phone (`icon-xs-touch`); `Stepper`/`StepButton`                                                                          |
+| NoteButton        | row: 24×24, icon 16                                                                  | compact: 16×16, icon 16                                                                  | transparent ghost; row hit 40 phone (`icon-xs-touch`); compact hit 32 phone (`::before`), `touch={false}` disables                                 |
+| AddButton         | inherits the caller's `size` (40 `default`, 36 `sm`, 32 `icon`/`icon-md`, 28 `xs` …) | —                                                                                        | view = `outline` (`bg-background` + border), edit = `primary` (`bg-primary` + `text-primary-foreground`); mode changes tone only                   |
 
 ### Touch targets
 
@@ -331,19 +331,19 @@ One rule, measured on the phone (`< 768 px`: `isPhoneView` and the
 
 ### Icon-only sizes
 
-| Variant | Size | Use |
-| --- | --- | --- |
-| `icon-xs` | 24 | dense sheet rows, conditions, compact icon slots |
-| `icon-sm` | 28 | small icon actions in lists and dialogs (chapter list, display controls, GM-RUN header), `InfoTip` on desktop; paired with `xs` |
-| `icon-md` | 32 | admin/archive tables, dialogs, notes, header inspiration |
-| `icon` | 40 | header, toolbars, default actions; paired with `default` |
-| `icon-header` | 32, 36 from `md` | header actions (32 is the ordinary phone minimum) |
-| `dense` / `dense-icon` | 44 below `sm`, 32 from `sm` | dense card rows; paired with each other |
-| `touch` / `touch-icon` | 44 below `sm`, 40 from `sm` | card actions and any touch target |
-| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` (768) | dialog/list rows, steppers and `NoteButton` row that need a phone hit area |
-| `xs` (text) | 28 | dense filters and list rows; paired with `icon-sm` |
-| `sm` (text) | 36 | text buttons, not icon-only |
-| `lg` (text) | 44 | prominent text buttons, not icon-only |
+| Variant                           | Size                         | Use                                                                                                                             |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `icon-xs`                         | 24                           | dense sheet rows, conditions, compact icon slots                                                                                |
+| `icon-sm`                         | 28                           | small icon actions in lists and dialogs (chapter list, display controls, GM-RUN header), `InfoTip` on desktop; paired with `xs` |
+| `icon-md`                         | 32                           | admin/archive tables, dialogs, notes, header inspiration                                                                        |
+| `icon`                            | 40                           | header, toolbars, default actions; paired with `default`                                                                        |
+| `icon-header`                     | 32, 36 from `md`             | header actions (32 is the ordinary phone minimum)                                                                               |
+| `dense` / `dense-icon`            | 44 below `sm`, 32 from `sm`  | dense card rows; paired with each other                                                                                         |
+| `touch` / `touch-icon`            | 44 below `sm`, 40 from `sm`  | card actions and any touch target                                                                                               |
+| `icon-xs-touch` / `icon-sm-touch` | 24 / 28, 40 below `md` (768) | dialog/list rows, steppers and `NoteButton` row that need a phone hit area                                                      |
+| `xs` (text)                       | 28                           | dense filters and list rows; paired with `icon-sm`                                                                              |
+| `sm` (text)                       | 36                           | text buttons, not icon-only                                                                                                     |
+| `lg` (text)                       | 44                           | prominent text buttons, not icon-only                                                                                           |
 
 Component exceptions on top of the size variants: `NoteButton` `row` uses
 `icon-xs-touch` (24/40) with a 16 px icon, and `compact` uses `icon` overridden
@@ -474,6 +474,7 @@ Other gates keep the direction:
   visually (see [Rule 10 gate](#rule-10-gate)).
 
 <!-- ui-tokens -->
+
 ```json
 {
   "light": {
@@ -562,6 +563,7 @@ Other gates keep the direction:
   }
 }
 ```
+
 <!-- /ui-tokens -->
 
 ## Freshness states
@@ -794,7 +796,7 @@ Everything else is in flow or fixed:
 
 - **Access panel.** `AccessPanel` (`src/components/settings/access-panel.tsx`)
   is the same in-flow banner on `/settings` and `/admin`: `mb-6 rounded-lg
-  border p-3 shadow-sm`, warning-soft when locked and success-soft when
+border p-3 shadow-sm`, warning-soft when locked and success-soft when
   unlocked, with icon, title, badge/countdown and action. It has no `sticky`
   prop and no `z-20`/`sticky top-0`; scrolling moves it away so it never covers
   cards or the TOTP QR. `tests/visual/pages.spec.ts` asserts it is out of the

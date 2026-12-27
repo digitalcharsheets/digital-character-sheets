@@ -60,16 +60,15 @@ bool RunProcessHidden(const std::wstring& application,
   buffer.push_back(L'\0');
   const BOOL created = CreateProcessW(
       application.empty() ? nullptr : application.c_str(), buffer.data(),
-      nullptr, nullptr, FALSE,
-      CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, nullptr, nullptr, &startup,
-      &process);
+      nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+      nullptr, nullptr, &startup, &process);
   if (!created) {
     LogTray(L"не удалось запустить процесс: " + application + L": " +
             WinErrorText(GetLastError()));
     return false;
   }
-  const DWORD wait = WaitForSingleObject(process.hProcess,
-                                         static_cast<DWORD>(timeoutMs));
+  const DWORD wait =
+      WaitForSingleObject(process.hProcess, static_cast<DWORD>(timeoutMs));
   bool ok = wait == WAIT_OBJECT_0;
   if (ok) {
     DWORD code = 0;
@@ -89,8 +88,8 @@ bool RunProcessHidden(const std::wstring& application,
 std::wstring NetshPath() {
   wchar_t windowsDir[MAX_PATH] = {0};
   const UINT length = GetWindowsDirectoryW(windowsDir, MAX_PATH);
-  const std::wstring root =
-      length > 0 ? std::wstring(windowsDir, length) : std::wstring(L"C:\\Windows");
+  const std::wstring root = length > 0 ? std::wstring(windowsDir, length)
+                                       : std::wstring(L"C:\\Windows");
   return JoinPath(JoinPath(root, L"System32"), L"netsh.exe");
 }
 
@@ -147,9 +146,9 @@ int ApplyFirewallRule(LanMode mode, const std::wstring& appDir) {
   RuleState state = QueryRule(&showCode);
   LogTray(std::wstring(L"LAN: правило ") + RuleName() + L": show exit=" +
           std::to_wstring(showCode) +
-          (state == RuleState::Present
-               ? L" (есть)"
-               : state == RuleState::Absent ? L" (нет)" : L" (неизвестно)"));
+          (state == RuleState::Present  ? L" (есть)"
+           : state == RuleState::Absent ? L" (нет)"
+                                        : L" (неизвестно)"));
 
   if (mode == LanMode::Remove) {
     if (state == RuleState::Absent) return kLanOk;
@@ -191,8 +190,8 @@ int ApplyFirewallRule(LanMode mode, const std::wstring& appDir) {
   return kLanError;
 }
 
-std::vector<std::wstring> WaitAndFindAppDirProcesses(
-    const std::wstring& appDir, ULONGLONG graceMs) {
+std::vector<std::wstring> WaitAndFindAppDirProcesses(const std::wstring& appDir,
+                                                     ULONGLONG graceMs) {
   const ULONGLONG deadline = GetTickCount64() + graceMs;
   for (;;) {
     std::vector<std::wstring> found = FindAppDirProcesses(appDir);
@@ -247,8 +246,8 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal,
 
   const std::wstring exe = ExePath();
   const std::wstring directory = DirName(exe);
-  std::wstring parameters =
-      mode == LanMode::Allow ? L"--allow-lan-elevated" : L"--remove-lan-elevated";
+  std::wstring parameters = mode == LanMode::Allow ? L"--allow-lan-elevated"
+                                                   : L"--remove-lan-elevated";
   if (!appDir.empty()) {
     parameters += L" --app-dir " + QuoteArg(appDir);
   }
@@ -282,8 +281,8 @@ int RunLan(LanMode mode, const std::wstring& appDir, bool elevatedInternal,
     LogTray(L"LAN: повышенный процесс не запущен (нет хэндла)");
     return kLanError;
   }
-  const DWORD wait = WaitForSingleObject(info.hProcess,
-                                         static_cast<DWORD>(kLanWaitMs));
+  const DWORD wait =
+      WaitForSingleObject(info.hProcess, static_cast<DWORD>(kLanWaitMs));
   DWORD childCode = 1;
   if (wait == WAIT_OBJECT_0) {
     GetExitCodeProcess(info.hProcess, &childCode);
@@ -357,8 +356,8 @@ int RunShutdownCommand(const std::wstring& appDir, bool reportRunning,
       }
       LogTray(L"--shutdown: окно трея найдено, PID " + std::to_wstring(pid) +
               L", жду выхода");
-      const DWORD wait = WaitForSingleObject(
-          process, static_cast<DWORD>(kShutdownWaitMs));
+      const DWORD wait =
+          WaitForSingleObject(process, static_cast<DWORD>(kShutdownWaitMs));
       DWORD trayExitCode = 0;
       if (wait == WAIT_OBJECT_0) {
         GetExitCodeProcess(process, &trayExitCode);

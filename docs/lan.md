@@ -33,15 +33,15 @@ from the internet.
 In LAN mode the server keeps the same pages, API, roles and data as in public
 mode; what changes is the transport and the edge around it:
 
-| | Public deployment | LAN mode (`DCS_LAN=1`) |
-| --- | --- | --- |
-| Transport | HTTPS through a reverse proxy | plain HTTP, no TLS |
-| Bind | loopback behind the proxy | the LAN interface (`0.0.0.0`) |
-| Session cookie | `__Host-dcs_session`, `Secure` | `dcs_session`, no `Secure` or `__Host-` |
-| Client IP | proxy's `X-Forwarded-For` / `X-Real-IP` | socket address (`x-real-ip` from the local edge shim) |
-| Edge mode | `DCS_EDGE=proxy` | `DCS_EDGE=local` (default with `DCS_LAN=1`) |
-| Mail | needs an HTTPS `instance.publicUrl` | unavailable with an empty `publicUrl` |
-| Launch checklist | `go-live.md` (repository docs) | this page |
+|                  | Public deployment                       | LAN mode (`DCS_LAN=1`)                                |
+| ---------------- | --------------------------------------- | ----------------------------------------------------- |
+| Transport        | HTTPS through a reverse proxy           | plain HTTP, no TLS                                    |
+| Bind             | loopback behind the proxy               | the LAN interface (`0.0.0.0`)                         |
+| Session cookie   | `__Host-dcs_session`, `Secure`          | `dcs_session`, no `Secure` or `__Host-`               |
+| Client IP        | proxy's `X-Forwarded-For` / `X-Real-IP` | socket address (`x-real-ip` from the local edge shim) |
+| Edge mode        | `DCS_EDGE=proxy`                        | `DCS_EDGE=local` (default with `DCS_LAN=1`)           |
+| Mail             | needs an HTTPS `instance.publicUrl`     | unavailable with an empty `publicUrl`                 |
+| Launch checklist | `go-live.md` (repository docs)          | this page                                             |
 
 The mode is validated in `src/lib/env.ts` (repository source). With `DCS_LAN=1`:
 
@@ -543,6 +543,7 @@ archive, same as the public archive installation.
    code signature; see [keys/README.md](../keys/README.md). Bundled kits are
    not OS-signed, so SmartScreen/Gatekeeper may ask once; never disable OS
    protection to skip that prompt.
+
 3. **Unpack** the new archive beside the old one, for example
    `/opt/dcs/releases/dcs-X.Y.Z/`. The data directory and `dcs.config.json`
    stay outside; the new archive does not touch them.
@@ -681,20 +682,20 @@ the repository.
 
 ## Troubleshooting
 
-| Symptom | Likely cause and fix |
-| --- | --- |
-| Phone cannot open `http://<ip>:<port>` | Not on the same network (guest Wi-Fi/isolation); firewall blocks the port; IP changed (DHCP); server bound to loopback — set `HOSTNAME=0.0.0.0` (archive) or `-H 0.0.0.0`, and allow the port on the private profile. |
-| Server starts, but only `127.0.0.1` is reachable | `next start` ignores `HOSTNAME`: use `-H 0.0.0.0` (checkout) or run the archive's `node start.js` with `HOSTNAME=0.0.0.0`. |
-| Startup fails with an environment error | `DCS_LAN=1` with `DCS_COOKIE_SECURE=1`, or `DCS_COOKIE_SECURE=1` with `DCS_COOKIE_INSECURE=1`; remove one. Check that `DCS_EDGE` is `proxy` or `local` and `DCS_LAN` is `0`/`1`. |
-| Login succeeds but the session is lost or the API answers `401` | The page was opened over HTTPS on a host where the LAN cookie is expected, or old `__Host-`/`Secure` cookies from another mode are present; use `http://<ip>:<port>`, clear cookies for that host, and check `DCS_LAN=1` in the server log (`lan_mode` warning). |
-| `/api/health` answers `503` `degraded` | Data directory missing/not writable for the service user, or free disk space below `DCS_MIN_FREE_BYTES`; check `DCS_DATA_DIR`, permissions and `checks.disk`/`df`; the app does not create a writable directory itself. |
-| A page or request answers `503` | Data directory unavailable or maintenance mode; check `/api/health` and the server log. |
-| Server exits with `Data directory is already in use` | Another process holds `.instance.lock` on the same data directory; stop it. A stale lock from a crashed process is cleared on the next start. |
-| Server refuses to start after copying an old data directory | Baseline preflight found old files and automatic conversion was disabled, failed or skipped (for example a direct `server.js` start); stop the server, run `node ops/data-upgrade.mjs --dry-run` (archive) or `npm run data:upgrade -- --dry-run` (checkout), then `--apply`, or start through `start.js`/the launcher with `DCS_AUTO_UPGRADE` unset. |
-| `--apply` exits `1` with an invite-key error | The data has invite/display records and the script has no key; pass `--invite-key`, set `DCS_INVITE_KEY`/`DCS_SESSION_SECRET`, or keep the existing `<data-dir>/.session-secret`. Do not use a different key: old records are cleared with a warning. |
-| Port already in use (`EADDRINUSE`) | Another process or a second copy of the server uses `PORT`; stop it or choose another `PORT`, then update the firewall rule and URLs. |
-| An invite or display link points to `localhost` | The link was created from a `localhost` tab; open the table at `http://<ip>:<port>` and reissue the link. |
-| Mail or the test letter is unavailable | Expected with an empty `publicUrl` and `mail.enabled=false`; LAN mode does not provide mail. |
+| Symptom                                                         | Likely cause and fix                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phone cannot open `http://<ip>:<port>`                          | Not on the same network (guest Wi-Fi/isolation); firewall blocks the port; IP changed (DHCP); server bound to loopback — set `HOSTNAME=0.0.0.0` (archive) or `-H 0.0.0.0`, and allow the port on the private profile.                                                                                                                                 |
+| Server starts, but only `127.0.0.1` is reachable                | `next start` ignores `HOSTNAME`: use `-H 0.0.0.0` (checkout) or run the archive's `node start.js` with `HOSTNAME=0.0.0.0`.                                                                                                                                                                                                                            |
+| Startup fails with an environment error                         | `DCS_LAN=1` with `DCS_COOKIE_SECURE=1`, or `DCS_COOKIE_SECURE=1` with `DCS_COOKIE_INSECURE=1`; remove one. Check that `DCS_EDGE` is `proxy` or `local` and `DCS_LAN` is `0`/`1`.                                                                                                                                                                      |
+| Login succeeds but the session is lost or the API answers `401` | The page was opened over HTTPS on a host where the LAN cookie is expected, or old `__Host-`/`Secure` cookies from another mode are present; use `http://<ip>:<port>`, clear cookies for that host, and check `DCS_LAN=1` in the server log (`lan_mode` warning).                                                                                      |
+| `/api/health` answers `503` `degraded`                          | Data directory missing/not writable for the service user, or free disk space below `DCS_MIN_FREE_BYTES`; check `DCS_DATA_DIR`, permissions and `checks.disk`/`df`; the app does not create a writable directory itself.                                                                                                                               |
+| A page or request answers `503`                                 | Data directory unavailable or maintenance mode; check `/api/health` and the server log.                                                                                                                                                                                                                                                               |
+| Server exits with `Data directory is already in use`            | Another process holds `.instance.lock` on the same data directory; stop it. A stale lock from a crashed process is cleared on the next start.                                                                                                                                                                                                         |
+| Server refuses to start after copying an old data directory     | Baseline preflight found old files and automatic conversion was disabled, failed or skipped (for example a direct `server.js` start); stop the server, run `node ops/data-upgrade.mjs --dry-run` (archive) or `npm run data:upgrade -- --dry-run` (checkout), then `--apply`, or start through `start.js`/the launcher with `DCS_AUTO_UPGRADE` unset. |
+| `--apply` exits `1` with an invite-key error                    | The data has invite/display records and the script has no key; pass `--invite-key`, set `DCS_INVITE_KEY`/`DCS_SESSION_SECRET`, or keep the existing `<data-dir>/.session-secret`. Do not use a different key: old records are cleared with a warning.                                                                                                 |
+| Port already in use (`EADDRINUSE`)                              | Another process or a second copy of the server uses `PORT`; stop it or choose another `PORT`, then update the firewall rule and URLs.                                                                                                                                                                                                                 |
+| An invite or display link points to `localhost`                 | The link was created from a `localhost` tab; open the table at `http://<ip>:<port>` and reissue the link.                                                                                                                                                                                                                                             |
+| Mail or the test letter is unavailable                          | Expected with an empty `publicUrl` and `mail.enabled=false`; LAN mode does not provide mail.                                                                                                                                                                                                                                                          |
 
 For the full data layout and write-safety rules, see `data-storage.md` in the
 repository; for the storage protocol and locks, see `storage.md`; for the
@@ -715,12 +716,12 @@ wrappers prefer `runtime/node` and need no installed Node.
 A release that ships L1 publishes the Node archive (L0) and three kits; stable
 releases from 0.57.0 also publish a per-user Windows installer:
 
-| Kit | Archive | Platform | Runtime in the kit |
-| --- | --- | --- | --- |
-| Windows | `dcs-<version>-win-x64.zip` | Windows 10/11 x64 | `runtime/node.exe` |
-| Windows installer | `dcs-<version>-win-x64-setup.exe` | Windows 10/11 x64 | `runtime/node.exe` (installed from the win-x64 kit) |
-| macOS | `dcs-<version>-mac-arm64.zip` | macOS arm64 (Apple silicon) | `runtime/node` |
-| Linux | `dcs-<version>-linux-x64.tar.gz` | Linux x64, glibc (not musl/Alpine) | `runtime/node` |
+| Kit               | Archive                           | Platform                           | Runtime in the kit                                  |
+| ----------------- | --------------------------------- | ---------------------------------- | --------------------------------------------------- |
+| Windows           | `dcs-<version>-win-x64.zip`       | Windows 10/11 x64                  | `runtime/node.exe`                                  |
+| Windows installer | `dcs-<version>-win-x64-setup.exe` | Windows 10/11 x64                  | `runtime/node.exe` (installed from the win-x64 kit) |
+| macOS             | `dcs-<version>-mac-arm64.zip`     | macOS arm64 (Apple silicon)        | `runtime/node`                                      |
+| Linux             | `dcs-<version>-linux-x64.tar.gz`  | Linux x64, glibc (not musl/Alpine) | `runtime/node`                                      |
 
 Intel Macs are the **second wave**: `dcs-<version>-mac-x64.zip` is not part of
 this release. On an Intel Mac use the Node archive (L0) with Node.js >= 22.12,
@@ -916,12 +917,12 @@ itself. The helper extracted from setup runs
 file; its exit code decides what happens (the helper installed by an older
 version is not used):
 
-| Code | Meaning | What setup does |
-| --- | --- | --- |
-| `0` | the app was not running | replaces the files; does not start the app in `/S` |
-| `4` | the tray was running and stopped cleanly | replaces the files, then starts the tray in the background (`--background`; no browser in `/S`) |
-| `2` | old console processes from the app folder are still running | shows a message and aborts **before** removing or replacing any file; nothing is killed |
-| `1` | timeout or helper error | shows a message and aborts **before** any file is changed |
+| Code | Meaning                                                     | What setup does                                                                                 |
+| ---- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `0`  | the app was not running                                     | replaces the files; does not start the app in `/S`                                              |
+| `4`  | the tray was running and stopped cleanly                    | replaces the files, then starts the tray in the background (`--background`; no browser in `/S`) |
+| `2`  | old console processes from the app folder are still running | shows a message and aborts **before** removing or replacing any file; nothing is killed         |
+| `1`  | timeout or helper error                                     | shows a message and aborts **before** any file is changed                                       |
 
 The update uses the same folder (the installer remembers a custom one):
 

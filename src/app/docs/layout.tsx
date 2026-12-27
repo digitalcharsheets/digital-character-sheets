@@ -35,5 +35,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function DocsRootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return <DocsLayoutShell tree={docsSource.getPageTree()}>{children}</DocsLayoutShell>;
+  return (
+    <DocsLayoutShell tree={docsSource.getPageTree()}>
+      {children}
+    </DocsLayoutShell>
+  );
 }

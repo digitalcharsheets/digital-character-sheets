@@ -52,7 +52,9 @@ describe('wintray: rc.2 — выбор языка (desktop.json, setLanguage, --
   });
 
   it('main/cli: --lang auto|en|ru для CLI-режимов, GUI/--background → 64', () => {
-    const main = read('main.cpp');
+    // Сравниваем с нормализованными пробелами: clang-format имеет право
+    // переносить длинные вызовы, это не изменение контракта.
+    const main = read('main.cpp').replace(/\s+/g, ' ');
     const cliHeader = read('cli.h');
     const cli = read('cli.cpp');
     for (const needle of [
@@ -63,7 +65,7 @@ describe('wintray: rc.2 — выбор языка (desktop.json, setLanguage, --
       'language::ParseChoice',
       'language::ResolveLanguage',
       'RunShutdownCommand(targetDir, reportRunning, lang)',
-      'RunLanCommand(dcs::cli::LanMode::Allow, targetDir,\n                                     false, lang)',
+      'RunLanCommand(dcs::cli::LanMode::Allow, targetDir, false, lang)',
       'RunUninstallData(targetDir, lang)',
       'RunHelp(lang)',
       'RunVersion(lang)',

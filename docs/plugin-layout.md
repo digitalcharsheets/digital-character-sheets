@@ -71,23 +71,23 @@ belongs where.
 
 ## Required files and why
 
-| File | What breaks without it |
-| --- | --- |
-| `plugin.json` | The folder is not discovered; no registry entry, no metadata |
-| `index.ts` | The manifest entry points cannot resolve; no module object |
-| `types.ts` | The sheet shape is implicit and `tsc` cannot check `schema.ts` |
-| `schema.ts` | Import/export cannot validate; OpenAPI has no sheet shape |
-| `schema-version.ts` | The version is duplicated between manifest and module |
-| `defaults.ts`, `demo.ts` | Creation and `/demo` have no deterministic drafts |
-| `normalize.ts`, `merge.ts` | Import/normalization branches by game appear in the core |
-| `export.ts`, `excel.ts` | Export falls back to raw JSON or loses sections |
-| `create-form.tsx`, `sheet.tsx` | The plugin is not usable from `/new` or the sheet page |
-| `sheet.module.css` | Layout rules leak into `globals.css` (blocked by `plugins:purity`) |
-| `ui.ts`, `bulk-editor.ts`, `fonts.ts` | Slots, `/stats-editor` and the theme font stay empty |
-| `assets/favicon.svg` | Not required: the tab icon has no master and falls back to the core icon |
-| `i18n/en.json`, `i18n/ru.json` | One site language falls back to raw keys |
-| `tests/unit/module.test.ts` | Required once visible or 1.0+: manifest ↔ module and defaults/demo are not checked by the plugin |
-| `tests/unit/contract.test.ts` | Required once visible or 1.0+: feature contract (sections, slots, bulk tables) has no owner |
+| File                                  | What breaks without it                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `plugin.json`                         | The folder is not discovered; no registry entry, no metadata                                     |
+| `index.ts`                            | The manifest entry points cannot resolve; no module object                                       |
+| `types.ts`                            | The sheet shape is implicit and `tsc` cannot check `schema.ts`                                   |
+| `schema.ts`                           | Import/export cannot validate; OpenAPI has no sheet shape                                        |
+| `schema-version.ts`                   | The version is duplicated between manifest and module                                            |
+| `defaults.ts`, `demo.ts`              | Creation and `/demo` have no deterministic drafts                                                |
+| `normalize.ts`, `merge.ts`            | Import/normalization branches by game appear in the core                                         |
+| `export.ts`, `excel.ts`               | Export falls back to raw JSON or loses sections                                                  |
+| `create-form.tsx`, `sheet.tsx`        | The plugin is not usable from `/new` or the sheet page                                           |
+| `sheet.module.css`                    | Layout rules leak into `globals.css` (blocked by `plugins:purity`)                               |
+| `ui.ts`, `bulk-editor.ts`, `fonts.ts` | Slots, `/stats-editor` and the theme font stay empty                                             |
+| `assets/favicon.svg`                  | Not required: the tab icon has no master and falls back to the core icon                         |
+| `i18n/en.json`, `i18n/ru.json`        | One site language falls back to raw keys                                                         |
+| `tests/unit/module.test.ts`           | Required once visible or 1.0+: manifest ↔ module and defaults/demo are not checked by the plugin |
+| `tests/unit/contract.test.ts`         | Required once visible or 1.0+: feature contract (sections, slots, bulk tables) has no owner      |
 
 `README.md` and `CHANGELOG.md` are documentation rather than contract files, so
 the gate neither requires them nor checks their content: they describe the
@@ -144,12 +144,12 @@ skeleton either.
 The gate checks the skeleton, not the mechanics. Different rules produce
 different files and are expected:
 
-| Area | dh1 | dh2 | dnd5e | sandbox |
-| --- | --- | --- | --- | --- |
-| Data pack | `dark-heresy-data.ts`, `dark-heresy-ranks.ts`, `divination-i18n.ts` (hand-written) | `dh2e-*.ts` (generated from an external catalog) | `epic-boons.ts` (feature data) | inline demo data |
-| Edition helpers | `capabilities.ts`, `stats.ts`, `dh-stats.ts`, `field-policy.ts`, `experience.ts`, `gender.ts`, `inventory.ts` | same concept names, own copies | `embedded.ts` (companions), `derive.ts` | `capabilities.ts`, `derive.ts`, `embedded.ts`, `history.ts` |
-| UI sections | eight DH section files | nine DH section files (including `requisition-block.tsx`) | 14 5e section files | eight small section files |
-| Tests | 35 files | 34 files | 14 files | 17 files |
+| Area            | dh1                                                                                                           | dh2                                                       | dnd5e                                   | sandbox                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------- |
+| Data pack       | `dark-heresy-data.ts`, `dark-heresy-ranks.ts`, `divination-i18n.ts` (hand-written)                            | `dh2e-*.ts` (generated from an external catalog)          | `epic-boons.ts` (feature data)          | inline demo data                                            |
+| Edition helpers | `capabilities.ts`, `stats.ts`, `dh-stats.ts`, `field-policy.ts`, `experience.ts`, `gender.ts`, `inventory.ts` | same concept names, own copies                            | `embedded.ts` (companions), `derive.ts` | `capabilities.ts`, `derive.ts`, `embedded.ts`, `history.ts` |
+| UI sections     | eight DH section files                                                                                        | nine DH section files (including `requisition-block.tsx`) | 14 5e section files                     | eight small section files                                   |
+| Tests           | 35 files                                                                                                      | 34 files                                                  | 14 files                                | 17 files                                                    |
 
 Two editions of one family (`dh1`, `dh2`) keep **independent copies** of the
 alike mechanics (`dh-stats.ts`, `skill-training.ts`,
@@ -250,19 +250,19 @@ plugin. Rendering uses `sharp`, pinned in `devDependencies`.
 
 ## Checks
 
-| Command | What it verifies |
-| --- | --- |
-| `npm run plugins:generate` | registry, dictionaries and family list from manifests |
-| `npm run plugins:check` | generated files are in sync with manifests |
-| `npm run plugins:layout` | required skeleton, test names, visual config |
-| `npm run icons:build` | render tab icons from the SVG masters and write the registry |
-| `npm run icons:check` | rasters and registry are in sync with the masters |
-| `npm run plugins:boundaries` | plugin imports only the allowlisted host API |
-| `npm run plugins:imports` | the core imports only the plugin contract |
-| `npm run plugins:purity` | no game names/selectors in core code and CSS |
-| `npm run plugins:conformance` | manifest ↔ module, schema, i18n, slots |
+| Command                       | What it verifies                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------- |
+| `npm run plugins:generate`    | registry, dictionaries and family list from manifests                                 |
+| `npm run plugins:check`       | generated files are in sync with manifests                                            |
+| `npm run plugins:layout`      | required skeleton, test names, visual config                                          |
+| `npm run icons:build`         | render tab icons from the SVG masters and write the registry                          |
+| `npm run icons:check`         | rasters and registry are in sync with the masters                                     |
+| `npm run plugins:boundaries`  | plugin imports only the allowlisted host API                                          |
+| `npm run plugins:imports`     | the core imports only the plugin contract                                             |
+| `npm run plugins:purity`      | no game names/selectors in core code and CSS                                          |
+| `npm run plugins:conformance` | manifest ↔ module, schema, i18n, slots                                                |
 | `npm run test:plugin -- <id>` | plugin-specific unit tests (including `section-sdk.test.ts` and `sdk-render.test.ts`) |
-| `npm run verify` | the full gate: all of the above plus typecheck, dead code, unit/smoke and docs checks |
+| `npm run verify`              | the full gate: all of the above plus typecheck, dead code, unit/smoke and docs checks |
 
 ## Related
 

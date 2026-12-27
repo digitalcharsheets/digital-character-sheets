@@ -27,16 +27,16 @@ invites, documents) is described in [api.md](api.md) and
 
 ## Routes
 
-| Route | Purpose |
-| --- | --- |
-| `/` | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks |
-| `/tables` | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states |
-| `/tables/new` | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
-| `/tables/[id]` | Table screen, role-aware; the header arrow returns to where the table was opened from |
-| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from |
-| `/join/[code]` | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`) |
-| `/archive` | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it |
-| `/display/[token]` | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session |
+| Route                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                                               | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/tables`                                         | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states                                                                                                                                                                                                                                                                         |
+| `/tables/new`                                     | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
+| `/tables/[id]`                                    | Table screen, role-aware; the header arrow returns to where the table was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/join/[code]`                                    | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`)                                                                                                                                                                                                                                                                               |
+| `/archive`                                        | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/display/[token]`                                | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session                                                                                                   |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -659,13 +659,13 @@ The **Settings** tab exists for the GM only (a player never sees it, and a deep
 link falls back to the overview). It holds four visibility switches and the
 default access for new grants:
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `playersSeeRoster` | `true` | The member list and character cards of others are visible to players. |
-| `playersSeeOtherCharacters` | `false` | Other players' PC cards are shown read-only (card and vitals, no full sheet). Requires the roster to be visible. |
-| `playersSeeHandouts` | `true` | The handouts tab is visible and `GET /shared` is open to players. |
-| `playersSeeJournal` | `true` | The journal tab is visible and `GET /journal` is open to players. |
-| `defaultGrant` | sheet, all four sections off | The GM's preference for future grants; presets and manual sections, see above. |
+| Setting                     | Default                      | Effect                                                                                                           |
+| --------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `playersSeeRoster`          | `true`                       | The member list and character cards of others are visible to players.                                            |
+| `playersSeeOtherCharacters` | `false`                      | Other players' PC cards are shown read-only (card and vitals, no full sheet). Requires the roster to be visible. |
+| `playersSeeHandouts`        | `true`                       | The handouts tab is visible and `GET /shared` is open to players.                                                |
+| `playersSeeJournal`         | `true`                       | The journal tab is visible and `GET /journal` is open to players.                                                |
+| `defaultGrant`              | sheet, all four sections off | The GM's preference for future grants; presets and manual sections, see above.                                   |
 
 The server enforces the same switches: with `playersSeeHandouts` or
 `playersSeeJournal` off a player gets `403 handouts_disabled` /
@@ -767,7 +767,7 @@ The table screen shows a compact sheet summary. It is an optional plugin
 contract (`GameModule#partySummary`): the plugin returns up to three vitals and
 up to five conditions as dictionary keys and values, plus a subtitle. The
 subtitle is either `subtitleParts` — translatable facts (`labelKey?`,
-`valueKey?`, `value?`) joined with ` · ` by the host, e.g. a translated
+`valueKey?`, `value?`) joined with `·` by the host, e.g. a translated
 `Adeptus Mechanicus · Sage` instead of a raw `role: sage` id — or the older
 plain `subtitleKey`/`subtitleValues` template. A condition may carry a free-text
 `title` for its tooltip (for example, the full list behind a “+N” overflow

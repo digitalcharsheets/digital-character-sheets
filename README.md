@@ -136,11 +136,11 @@ No terminal, no Node.js install and no npm are needed: on Windows run the
 installer (or unpack the zip), on macOS and Linux unpack one archive and start
 the app with a double-click.
 
-| Your computer | Download this file | Start |
-| --- | --- | --- |
-| Windows 10/11 x64 | `dcs-<version>-win-x64-setup.exe` (installer) or `dcs-<version>-win-x64.zip` (portable kit) | Double-click the installer — it installs for the current user, creates Start Menu (and desktop) shortcuts to the tray, optional autostart and an uninstaller in Settings → Apps; or unpack the zip and double-click `start.cmd` |
-| macOS on Apple silicon (M-series) | `dcs-<version>-mac-arm64.zip` | Unpack, then right-click `start.command` → **Open** |
-| Linux x64 (glibc) | `dcs-<version>-linux-x64.tar.gz` | Unpack, then run `start.sh` |
+| Your computer                     | Download this file                                                                          | Start                                                                                                                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows 10/11 x64                 | `dcs-<version>-win-x64-setup.exe` (installer) or `dcs-<version>-win-x64.zip` (portable kit) | Double-click the installer — it installs for the current user, creates Start Menu (and desktop) shortcuts to the tray, optional autostart and an uninstaller in Settings → Apps; or unpack the zip and double-click `start.cmd` |
+| macOS on Apple silicon (M-series) | `dcs-<version>-mac-arm64.zip`                                                               | Unpack, then right-click `start.command` → **Open**                                                                                                                                                                             |
+| Linux x64 (glibc)                 | `dcs-<version>-linux-x64.tar.gz`                                                            | Unpack, then run `start.sh`                                                                                                                                                                                                     |
 
 The zip/tarball downloads are the **L1 bundled kits**: each archive contains the
 pinned Node.js runtime under `runtime/` (with its license), the launcher, the

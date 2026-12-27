@@ -42,8 +42,7 @@ const Entry kEntries[] = {
     {Str::StatusStopping, L"Stopping server…", L"Остановка сервера…"},
     {Str::StatusError, L"Error", L"Ошибка"},
     {Str::StatusAgentLaunching, L"Starting agent…", L"Запуск агента…"},
-    {Str::StatusAgentNotRunning, L"Agent is not running",
-     L"Агент не запущен"},
+    {Str::StatusAgentNotRunning, L"Agent is not running", L"Агент не запущен"},
     {Str::LabelPort, L"port", L"порт"},
     {Str::LabelVersion, L"version", L"версия"},
     {Str::LabelExitCode, L"exit code", L"код выхода"},
@@ -114,7 +113,8 @@ const Entry kEntries[] = {
      L"Не удалось перенести данные"},
     {Str::ErrorUnsupportedEntry,
      L"The data folder contains a symlink or special file that cannot be moved",
-     L"В каталоге данных есть симлинк или особый файл, который нельзя перенести"},
+     L"В каталоге данных есть симлинк или особый файл, который нельзя "
+     L"перенести"},
     {Str::ErrorCopyFailed, L"Failed to copy the files",
      L"Не удалось скопировать файлы"},
     {Str::ErrorVerifyFailed,
@@ -123,8 +123,7 @@ const Entry kEntries[] = {
     {Str::ErrorSwitchFailed,
      L"Failed to switch settings or start the server on the new path",
      L"Не удалось переключить настройки или запустить сервер на новом пути"},
-    {Str::ErrorHealthFailed,
-     L"Server failed to start on the new data folder",
+    {Str::ErrorHealthFailed, L"Server failed to start on the new data folder",
      L"Сервер не запустился на новом каталоге данных"},
     {Str::ErrorDeleteFailed, L"Failed to delete the old folders",
      L"Не удалось удалить старые каталоги"},
@@ -156,16 +155,15 @@ const Entry kEntries[] = {
      L"Агент прислал некорректное сообщение"},
     {Str::ErrorAgentPipe, L"Failed to send a command to the agent",
      L"Не удалось отправить команду агенту"},
-    {Str::ErrorUnknown, L"Unknown agent error",
-     L"Неизвестная ошибка агента"},
-    {Str::ErrorInvalidLanguage,
-     L"Unsupported interface language.",
+    {Str::ErrorUnknown, L"Unknown agent error", L"Неизвестная ошибка агента"},
+    {Str::ErrorInvalidLanguage, L"Unsupported interface language.",
      L"Недопустимый язык интерфейса."},
     {Str::ErrorUninstallHelperMissing,
-     L"Data removal helper not found (desktop-uninstall.mjs or runtime\\node.exe).",
-     L"Не найден помощник удаления данных (desktop-uninstall.mjs или runtime\\node.exe)."},
-    {Str::ErrorUninstallHelperFailed,
-     L"The data removal helper failed.",
+     L"Data removal helper not found (desktop-uninstall.mjs or "
+     L"runtime\\node.exe).",
+     L"Не найден помощник удаления данных (desktop-uninstall.mjs или "
+     L"runtime\\node.exe)."},
+    {Str::ErrorUninstallHelperFailed, L"The data removal helper failed.",
      L"Помощник удаления данных завершился с ошибкой."},
 
     {Str::NotifyErrorTitle, L"Server error", L"Ошибка сервера"},
@@ -217,8 +215,7 @@ const Entry kEntries[] = {
     {Str::OpenLogFailed, L"Failed to open the server log.",
      L"Не удалось открыть журнал сервера."},
 
-    {Str::FirstRunTitle,
-     L"Digital Character Sheets — first-run credentials",
+    {Str::FirstRunTitle, L"Digital Character Sheets — first-run credentials",
      L"Digital Character Sheets — данные первого входа"},
     {Str::FirstRunIntro,
      L"Sign in to the application with these credentials. The password is "
@@ -230,8 +227,7 @@ const Entry kEntries[] = {
     {Str::FirstRunCopy, L"Copy password", L"Копировать пароль"},
     {Str::FirstRunCopyDone, L"Password copied to the clipboard.",
      L"Пароль скопирован в буфер обмена."},
-    {Str::FirstRunCopyFailed,
-     L"Could not copy the password to the clipboard.",
+    {Str::FirstRunCopyFailed, L"Could not copy the password to the clipboard.",
      L"Не удалось скопировать пароль в буфер обмена."},
     {Str::FirstRunOpen, L"Open in browser", L"Открыть в браузере"},
     {Str::FirstRunOpening, L"Opening the browser…", L"Открываю браузер…"},
@@ -271,19 +267,15 @@ const Entry kEntries[] = {
      L"Настройки порта применены."},
     {Str::SettingsApplyingPort, L"Applying port…", L"Применяю порт…"},
     {Str::SettingsLanguageLabel, L"Interface language:", L"Язык интерфейса:"},
-    {Str::SettingsLanguageAuto,
-     L"System (Windows language)",
+    {Str::SettingsLanguageAuto, L"System (Windows language)",
      L"Системный (по языку Windows)"},
     {Str::SettingsLanguageEnglish, L"English", L"English"},
     {Str::SettingsLanguageRussian, L"Russian", L"Русский"},
-    {Str::SettingsLanguageApplying,
-     L"Applying the interface language…",
+    {Str::SettingsLanguageApplying, L"Applying the interface language…",
      L"Применяю язык интерфейса…"},
-    {Str::SettingsLanguageChanged,
-     L"Interface language changed.",
+    {Str::SettingsLanguageChanged, L"Interface language changed.",
      L"Язык интерфейса изменён."},
-    {Str::SettingsLanguageFailed,
-     L"Could not change the interface language.",
+    {Str::SettingsLanguageFailed, L"Could not change the interface language.",
      L"Не удалось изменить язык интерфейса."},
     {Str::SettingsLoading, L"Loading settings…", L"Загрузка настроек…"},
     {Str::SettingsBusy, L"Operation in progress…", L"Выполняется операция…"},
@@ -295,7 +287,8 @@ const Entry kEntries[] = {
     {Str::MoveDataConfirmTitle, L"Move data folder", L"Перенос папки данных"},
     {Str::MoveDataConfirmPrefix,
      L"The server will be stopped. Data and backups will be moved to:\n",
-     L"Сервер будет остановлен. Данные и резервные копии будут перенесены в:\n"},
+     L"Сервер будет остановлен. Данные и резервные копии будут перенесены "
+     L"в:\n"},
     {Str::MoveDataConfirmSuffix,
      L"\n\nA safety backup is created first; old folders are deleted only "
      L"after successful verification. Choose an empty folder or create a new "
@@ -339,15 +332,13 @@ const Entry kEntries[] = {
      L"be stopped briefly and then restarted.",
      L"Создать резервную копию папки данных? Если сервер запущен, он будет "
      L"ненадолго остановлен и затем возвращён."},
-    {Str::BackupProgressTitle, L"Creating backup",
-     L"Создание резервной копии"},
-    {Str::BackupStarting, L"Preparing backup…",
-     L"Подготовка резервной копии…"},
-    {Str::BackupDonePrefix, L"Backup created:\n", L"Резервная копия создана:\n"},
+    {Str::BackupProgressTitle, L"Creating backup", L"Создание резервной копии"},
+    {Str::BackupStarting, L"Preparing backup…", L"Подготовка резервной копии…"},
+    {Str::BackupDonePrefix, L"Backup created:\n",
+     L"Резервная копия создана:\n"},
     {Str::BackupRestarted, L"\n\nThe server has been restarted.",
      L"\n\nСервер возвращён в работу."},
-    {Str::BackupStopped,
-     L"\n\nThe server was not running and remains stopped.",
+    {Str::BackupStopped, L"\n\nThe server was not running and remains stopped.",
      L"\n\nСервер не был запущен и остался остановлен."},
     {Str::BackupFailedPrefix, L"Failed to create a backup:\n",
      L"Не удалось создать резервную копию:\n"},
@@ -380,11 +371,9 @@ const Entry kEntries[] = {
     {Str::RestoreFailedPrefix, L"Failed to restore:\n",
      L"Не удалось восстановить:\n"},
 
-    {Str::ProgressWorking, L"Operation in progress…",
-     L"Операция выполняется…"},
+    {Str::ProgressWorking, L"Operation in progress…", L"Операция выполняется…"},
     {Str::PhasePreflight, L"Preparing…", L"Подготовка…"},
-    {Str::PhaseStopping, L"Stopping the server…",
-     L"Останавливаю сервер…"},
+    {Str::PhaseStopping, L"Stopping the server…", L"Останавливаю сервер…"},
     {Str::PhaseStopped, L"Server stopped.", L"Сервер остановлен."},
     {Str::PhaseArchiving, L"Creating the archive…", L"Создаю архив…"},
     {Str::PhaseBackingUp, L"Creating a safety backup…",
@@ -395,16 +384,14 @@ const Entry kEntries[] = {
     {Str::PhaseSwitching, L"Switching paths…", L"Переключаю пути…"},
     {Str::PhaseStarting, L"Starting the server…", L"Запускаю сервер…"},
     {Str::PhaseHealth, L"Checking server health…", L"Проверяю сервер…"},
-    {Str::PhaseDeleting, L"Removing old folders…",
-     L"Удаляю старые каталоги…"},
+    {Str::PhaseDeleting, L"Removing old folders…", L"Удаляю старые каталоги…"},
     {Str::PhaseDone, L"Done.", L"Готово."},
     {Str::PhaseFailed, L"Failed.", L"Ошибка."},
     {Str::PhaseRollback, L"Rolling back…", L"Откат…"},
 
     {Str::RecoveryTitle, L"Data transfer recovery",
      L"Восстановление после переноса данных"},
-    {Str::RecoveryDone,
-     L"An interrupted data move has been completed.",
+    {Str::RecoveryDone, L"An interrupted data move has been completed.",
      L"Прерванный перенос данных завершён."},
     {Str::RecoveryDonePrefix,
      L"An interrupted data move has been completed. Active data folder:\n",
@@ -429,8 +416,7 @@ const Entry kEntries[] = {
      L"Не удалось открыть окно выбора."},
 
     // Удаление данных (--uninstall-data, этап 10).
-    {Str::UninstallTitle,
-     L"Digital Character Sheets — remove data",
+    {Str::UninstallTitle, L"Digital Character Sheets — remove data",
      L"Digital Character Sheets — удаление данных"},
     {Str::UninstallDataQuestionPrefix,
      L"Delete the application data?\n\nThese folders will be removed:\n",
@@ -451,46 +437,38 @@ const Entry kEntries[] = {
      L"Создать финальную резервную копию данных перед удалением?\n\n"
      L"Архив будет сохранён в выбранную папку (по умолчанию: "
      L"Документы\\\\Digital Character Sheets Backups)."},
-    {Str::UninstallFinalBackupTitle, L"Final backup", L"Финальная резервная копия"},
-    {Str::UninstallPickBackupTitle,
-     L"Choose the final backup folder",
+    {Str::UninstallFinalBackupTitle, L"Final backup",
+     L"Финальная резервная копия"},
+    {Str::UninstallPickBackupTitle, L"Choose the final backup folder",
      L"Выберите папку для финальной резервной копии"},
-    {Str::UninstallNoBackupTitle,
-     L"Delete without a backup",
+    {Str::UninstallNoBackupTitle, L"Delete without a backup",
      L"Удаление без резервной копии"},
     {Str::UninstallNoBackupQuestion,
      L"Delete the data without a final backup?\n\n"
      L"Deleted data cannot be restored.",
      L"Удалить данные без финальной резервной копии?\n\n"
      L"Восстановить данные после удаления будет невозможно."},
-    {Str::UninstallDoneTitle,
-     L"Data removal complete",
+    {Str::UninstallDoneTitle, L"Data removal complete",
      L"Удаление данных завершено"},
     {Str::UninstallDonePrefix, L"Done.\n\n", L"Готово.\n\n"},
-    {Str::UninstallFinalBackupLabel,
-     L"Final backup:\n",
+    {Str::UninstallFinalBackupLabel, L"Final backup:\n",
      L"Финальная резервная копия:\n"},
-    {Str::UninstallFinalBackupsLabel,
-     L"Final backups:\n",
+    {Str::UninstallFinalBackupsLabel, L"Final backups:\n",
      L"Финальные резервные копии:\n"},
     {Str::UninstallDeletedDataLabel, L"Deleted data:\n", L"Удалены данные:\n"},
-    {Str::UninstallDeletedBackupsLabel,
-     L"Deleted backups:\n",
+    {Str::UninstallDeletedBackupsLabel, L"Deleted backups:\n",
      L"Удалены резервные копии:\n"},
     {Str::UninstallKeptDataLabel, L"Kept data:\n", L"Сохранены данные:\n"},
-    {Str::UninstallKeptBackupsLabel,
-     L"Kept backups:\n",
+    {Str::UninstallKeptBackupsLabel, L"Kept backups:\n",
      L"Сохранены резервные копии:\n"},
     {Str::UninstallWarningsLabel, L"Warnings:\n", L"Предупреждения:\n"},
-    {Str::UninstallErrorTitle, L"Data removal error", L"Ошибка удаления данных"},
-    {Str::UninstallErrorPrefix,
-     L"Data removal failed.\n\n",
+    {Str::UninstallErrorTitle, L"Data removal error",
+     L"Ошибка удаления данных"},
+    {Str::UninstallErrorPrefix, L"Data removal failed.\n\n",
      L"Не удалось выполнить удаление.\n\n"},
-    {Str::UninstallErrorNoChanges,
-     L"Data and backups were not changed.",
+    {Str::UninstallErrorNoChanges, L"Data and backups were not changed.",
      L"Данные и резервные копии не изменены."},
-    {Str::UninstallDeletePartial,
-     L"Removal was only partially completed.",
+    {Str::UninstallDeletePartial, L"Removal was only partially completed.",
      L"Удаление выполнено частично."},
     {Str::UninstallRemainingLabel, L"Remaining:\n", L"Осталось:\n"},
     {Str::UninstallErrorsLabel, L"Errors:\n", L"Ошибки:\n"},
@@ -549,12 +527,13 @@ const Entry kEntries[] = {
      L"Несовместимые аргументы."},
     {Str::CliLangMissing, L"Missing value for --lang.",
      L"Не указано значение для --lang."},
-    {Str::CliLangInvalid,
-     L"--lang expects auto, en or ru.",
+    {Str::CliLangInvalid, L"--lang expects auto, en or ru.",
      L"--lang принимает только auto, en или ru."},
     {Str::CliLangGuiConflict,
-     L"--lang is only available for CLI modes, not for the GUI tray or --background.",
-     L"--lang доступен только для CLI-режимов, а не для GUI-трея и --background."},
+     L"--lang is only available for CLI modes, not for the GUI tray or "
+     L"--background.",
+     L"--lang доступен только для CLI-режимов, а не для GUI-трея и "
+     L"--background."},
     {Str::CliVersionSuffix, L"tray", L"трей"},
 
     {Str::CliHelp,
@@ -562,13 +541,15 @@ const Entry kEntries[] = {
      L"\n"
      L"Usage:\n"
      L"  dcs-tray.exe [--background]\n"
-     L"      Start the tray and the hidden desktop agent, start the server and\n"
+     L"      Start the tray and the hidden desktop agent, start the server "
+     L"and\n"
      L"      open the browser after it is running. --background: no browser\n"
      L"      (used by autostart). On the first run the credentials dialog is\n"
      L"      shown; the tray can manage the Startup shortcut.\n"
      L"\n"
      L"  dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]\n"
-     L"      Ask the running tray to stop the server and exit gracefully, then\n"
+     L"      Ask the running tray to stop the server and exit gracefully, "
+     L"then\n"
      L"      wait for its exit. Exit codes: 0 - not running or stopped;\n"
      L"      4 - the tray was running and stopped gracefully (only with\n"
      L"      --report-running, used by the installer); 2 - old console\n"
@@ -577,7 +558,8 @@ const Entry kEntries[] = {
      L"\n"
      L"  dcs-tray.exe --allow-lan [--app-dir PATH]\n"
      L"  dcs-tray.exe --remove-lan [--app-dir PATH]\n"
-     L"      Add or remove the firewall rule \"Digital Character Sheets (LAN)\"\n"
+     L"      Add or remove the firewall rule \"Digital Character Sheets "
+     L"(LAN)\"\n"
      L"      for <app-dir>\\runtime\\node.exe (private profile). Requests\n"
      L"      elevation (UAC) when needed; --remove-lan does nothing (exit 0)\n"
      L"      when the rule is already absent. Exit codes: 0 - done;\n"
@@ -607,7 +589,8 @@ const Entry kEntries[] = {
      L"--app-dir PATH overrides the application folder for --shutdown, the\n"
      L"LAN modes and --uninstall-data (default: the folder of dcs-tray.exe).\n"
      L"The tray itself runs\n"
-     L"from the kit folder with launcher.mjs and runtime\\node.exe next to it.\n"
+     L"from the kit folder with launcher.mjs and runtime\\node.exe next to "
+     L"it.\n"
      L"The tray window class is DigitalCharsheets.Tray.Window; the single\n"
      L"instance mutex is Local\\DigitalCharsheets.Tray.\n"
      L"\n"
@@ -772,9 +755,7 @@ const wchar_t* DegradedReasonText(const std::string& reason, Lang lang) {
   return nullptr;
 }
 
-size_t TableSize() {
-  return sizeof(kEntries) / sizeof(kEntries[0]);
-}
+size_t TableSize() { return sizeof(kEntries) / sizeof(kEntries[0]); }
 
 }  // namespace strings
 }  // namespace dcs

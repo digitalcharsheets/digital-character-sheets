@@ -36,12 +36,12 @@ sections the guest may see.
 
 Each link stores a `permissions` object:
 
-| Key | What it controls |
-| --- | --- |
-| `notes` | The Notes dialog: the main notes field and every extra note tab. |
+| Key          | What it controls                                                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `notes`      | The Notes dialog: the main notes field and every extra note tab.                                                                                                                                                         |
 | `sheetNotes` | Inline notes inside sheet entries: `notes` in items, resources, stats, conditions and similar fields, plus the dedicated `statNotes`, `hitPointsNotes` and `hpTracking` fields. Quest notes are not part of this switch. |
-| `backstory` | The backstory text and the control that opens it (DH button, D&D accordion). |
-| `quests` | The read-only quest journal with objectives, rewards, locations, NPCs and the notes inside each quest. |
+| `backstory`  | The backstory text and the control that opens it (DH button, D&D accordion).                                                                                                                                             |
+| `quests`     | The read-only quest journal with objectives, rewards, locations, NPCs and the notes inside each quest.                                                                                                                   |
 
 All four default to `true`, which matches links issued before this selection
 existed. The base sheet (characteristics, combat, inventory, spells, skills and
@@ -70,12 +70,12 @@ empty section. The rules are game-agnostic: a plugin opts in by reading
 
 The API:
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/characters/{id}/share` | Status without the token (`active`, `createdAt`, `expiresAt`, `includeHistory`, `permissions`). |
-| `POST` | `/api/characters/{id}/share` | Create or rotate. Body `{ "expiresInDays": 7 \| 30 \| 90 \| null, "includeHistory": false, "permissions": { … } }`. |
-| `PATCH` | `/api/characters/{id}/share` | Update the active link's `permissions` and/or `includeHistory` without rotating the token. Permission keys that are omitted keep their current values. |
-| `DELETE` | `/api/characters/{id}/share` | Revoke; idempotent. |
+| Method   | Path                         | Purpose                                                                                                                                                |
+| -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/characters/{id}/share` | Status without the token (`active`, `createdAt`, `expiresAt`, `includeHistory`, `permissions`).                                                        |
+| `POST`   | `/api/characters/{id}/share` | Create or rotate. Body `{ "expiresInDays": 7 \| 30 \| 90 \| null, "includeHistory": false, "permissions": { … } }`.                                    |
+| `PATCH`  | `/api/characters/{id}/share` | Update the active link's `permissions` and/or `includeHistory` without rotating the token. Permission keys that are omitted keep their current values. |
+| `DELETE` | `/api/characters/{id}/share` | Revoke; idempotent.                                                                                                                                    |
 
 All four require the owner's session. The uid comes from the signed cookie and
 the sheet id is validated before any disk access. `PATCH` answers

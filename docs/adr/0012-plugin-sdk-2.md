@@ -64,9 +64,9 @@ introduced or removed.
    `source`, `syncKey`, `save`, `syncOnSource?` and `autoSaveMs?` (default
    700 ms; `0` leaves only explicit flush and focusout). `saving` and
    `autoRegister` are removed. `useSheetSave` becomes `useSectionSave(active,
-   save)` for aggregates and special cases. The registry is
+save)` for aggregates and special cases. The registry is
    `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save,
-   discard?, isDirty?, suspend?, resume? })` keeps a stable mount order;
+discard?, isDirty?, suspend?, resume? })` keeps a stable mount order;
    `saveAll` walks the registered callbacks in that order and stops on `false`;
    `suspend`/`resume` pause and resume a pending debounce while the leave dialog
    is open. `SheetHandle.saveAll()` is kept and calls the registry; the

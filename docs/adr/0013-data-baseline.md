@@ -45,17 +45,17 @@ old fields, personal data and guessing rules alive.
    writes only these versions; a file below the minimum is rejected or
    quarantined and the offline upgrade must run first.
 
-   | Object | Version |
-   | --- | --- |
-   | `user.json` | 9 |
-   | D&D 5e sheet | 4 |
-   | Dark Heresy 1e sheet | 11 |
-   | Dark Heresy 2e sheet | 9 |
-   | sandbox sheet | 5 |
-   | scene | 12 |
-   | `party.json` | 5 |
-   | export | 5.11 |
-   | manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
+   | Object               | Version                                   |
+   | -------------------- | ----------------------------------------- |
+   | `user.json`          | 9                                         |
+   | D&D 5e sheet         | 4                                         |
+   | Dark Heresy 1e sheet | 11                                        |
+   | Dark Heresy 2e sheet | 9                                         |
+   | sandbox sheet        | 5                                         |
+   | scene                | 12                                        |
+   | `party.json`         | 5                                         |
+   | export               | 5.11                                      |
+   | manifest             | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
    Party documents, named invites and `shares.json` stay at version 1; the
    scene v1 reader is not part of the runtime. The 0.49–0.51 baseline was
@@ -203,7 +203,7 @@ old fields, personal data and guessing rules alive.
    and the preflight only detects and reports.
 8. **Export format 5.9 is the only exchange format.** Exports write 5.9 with
    the current schema versions (scene v11: the required `texture` `off | soft |
-   strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every
+strong`, `arc`, `path` contours L/C/A, `fillRule`, `width` 0.1–2 on every
    shape, `groupId` on primitives and tokens, and the optional affine `matrix`
    on shapes and labels),
    chapters/locations/placements, scene portals (`portals` with
@@ -275,7 +275,6 @@ old fields, personal data and guessing rules alive.
     scene and party minimums are constants in their systems; the sheet baseline
     is the plugin's `schemaVersion` with `migrations: []`; the manifest format
     is 3. A data version is not tied to the application version.
-
 
 ### Update 0.52: LOCATIONS
 
@@ -422,7 +421,6 @@ old fields, personal data and guessing rules alive.
   scenes (a newer minor is `unsupported_version`, and `matrix` is unknown to
   it), so re-export with the newer build instead of downgrading.
 
-
 ### Update after 0.56: scene v9 (D76)
 
 - **Schema v9 / portable 5.7 / API 1.14.0.** A scene carries the required
@@ -480,7 +478,6 @@ old fields, personal data and guessing rules alive.
   a newer minor → `unsupported_version`; a v9 scene is refused by its strict
   PATCH), so re-export with the newer build instead of downgrading.
 
-
 ### Update after 0.56: SCENE_WORKFLOW (D77–D80) — no baseline change
 
 - **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
@@ -522,7 +519,6 @@ old fields, personal data and guessing rules alive.
   in the browser's `history.state`; neither changes the data baseline. Rollback
   advice is therefore unchanged from the scene v9 section above.
 
-
 ### Update after 0.56: SCENE_TV (D81) — no baseline change
 
 - **Versions stay: scene 9, API 1.14.0, portable 5.7, `data:upgrade` target 9.**
@@ -550,7 +546,6 @@ old fields, personal data and guessing rules alive.
   `dioramaViewBox(scene)` remains the default and the fallback for empty
   content; R-14 (LOD/labels) and the rest of `SCENE_ADVANCED` are unchanged.
   Rollback advice is therefore unchanged from the scene v9 section above.
-
 
 ### Update after 0.56: SCENE_TAILS (D82) — no baseline change
 
@@ -622,16 +617,15 @@ old fields, personal data and guessing rules alive.
 
 ### Update after 0.56: SCENE_ADVANCED (D84) — scene v10, portable 5.8, target 10
 
-- **Baseline moves: scene 10, API 1.15.0, portable 5.8, `data:upgrade` target
-  10.** D84 is the first SCENE_ADVANCED change that moves the baseline (D77–D83
+- **Baseline moves: scene 10, API 1.15.0, portable 5.8, `data:upgrade` target 10.** D84 is the first SCENE_ADVANCED change that moves the baseline (D77–D83
   kept scene 9 / export 5.7; D85 moves it again to scene 11 / export 5.9). A scene may now carry flat, homogeneous token
   groups: an optional `token.groupId` (`grp_` + 10 Crockford, the same
   `SceneGroupId` as a primitive group) in schema **v10**, with no `groups[]`
   registry or nesting. Strict PATCH accepts v10 only (an explicit `v: 9` is
   `400`); `texture` is still required; a `groupId` shared by primitives and
   tokens answers `400 invalid_payload` (`groupId cannot be shared by
-  primitives and tokens`), an invalid token group id `400` `token.groupId is
-  invalid`; a singleton token group is syntactically valid (ops prune it) and
+primitives and tokens`), an invalid token group id `400` `token.groupId is
+invalid`; a singleton token group is syntactically valid (ops prune it) and
   the 300/64/600 limits are unchanged. API contract **1.15.0** exposes
   `SceneGroupId` and the optional `SceneToken.groupId` in `SceneView`, create
   and PATCH (`v` enum `[10]`), and 5.8/v10 in the transfer descriptions; the
@@ -673,7 +667,7 @@ old fields, personal data and guessing rules alive.
   table is imported); `5.9+`/`6.0` and `4.1` are `unsupported_version`.
 - **Operator action and rollback.** A data directory at scene 9 needs one
   offline upgrade before the new build starts: `npm run data:upgrade --
-  --dry-run`, then `--apply` (archive: `node ops/data-upgrade.mjs`). The
+--dry-run`, then `--apply` (archive: `node ops/data-upgrade.mjs`). The
   9→10 step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party
   4 and the sheet versions do not move, and the operator backup advice is
   unchanged from the scene v9 section. A pre-D84 build (scene v9, export 5.7)
@@ -695,8 +689,7 @@ old fields, personal data and guessing rules alive.
 
 ### Update after 0.56: SCENE_ADVANCED (D85) — scene v11, portable 5.9, target 11
 
-- **Baseline moves: scene 11, API 1.16.0, portable 5.9, `data:upgrade` target
-  11.** D85 is the second and last SCENE_ADVANCED change that moves the baseline
+- **Baseline moves: scene 11, API 1.16.0, portable 5.9, `data:upgrade` target 11.** D85 is the second and last SCENE_ADVANCED change that moves the baseline
   (D77–D83 kept scene 9 / export 5.7; D84 moved to scene 10 / export 5.8), and
   it closes R-11 and the track (G7). `width` (0.1–2 cells, default 0.24; a door
   without `width` draws 0.2) is now accepted on every shape — `rect`,
@@ -704,9 +697,9 @@ old fields, personal data and guessing rules alive.
   `path` — in schema **v11**; a `label` never stores it, and a plain closed fill
   stores the value without a visual effect (it shows on `wall`/`door`, on
   `hazard`/`dash` contours and on open contours; `surfaceStyle(primitive).strokeWidth
-  !== undefined` is the one visibility rule). Strict PATCH accepts v11 only (an
+!== undefined` is the one visibility rule). Strict PATCH accepts v11 only (an
   explicit `v: 10` or `v: 9` is `400`); an out-of-range `width` answers `400
-  invalid_payload` with `…width must be 0.1…2`; `texture` is still required and
+invalid_payload` with `…width must be 0.1…2`; `texture` is still required and
   the group rules are unchanged. API contract **1.16.0** exposes `width` on
   `SceneView`/create/PATCH for every shape (including `rect`/`ellipse`/`polygon`
   and closed `arc`), `v` enum `[11]` in `SceneView`/PATCH and 5.9/v11 in the
@@ -727,7 +720,7 @@ old fields, personal data and guessing rules alive.
   and written as v11 by the identity chain; v8→v11 adds `texture: 'off'`;
   v7→v11 adds no matrix; v6→v11 converts the v6 path; v5/v4/v1–v3 chain through
   the same steps. A v11 scene is a no-op validated as v11 — `texture` (`off |
-  soft | strong`), the matrix rules and world bounds, portals, homogeneous flat
+soft | strong`), the matrix rules and world bounds, portals, homogeneous flat
   groups (`groupId` on primitives or tokens, valid `grp_` ids, never mixed) and
   `width` 0.1–2 on every shape — and is not rewritten. A v10 record with
   `width` on a new shape is an error (`width у rect допустим только с v11`), a
@@ -754,7 +747,7 @@ old fields, personal data and guessing rules alive.
   `4.1` are `unsupported_version`.
 - **Operator action and rollback.** A data directory at scene 10 needs one
   offline upgrade before the new build starts: `npm run data:upgrade --
-  --dry-run`, then `--apply` (archive: `node ops/data-upgrade.mjs`). The 10→11
+--dry-run`, then `--apply` (archive: `node ops/data-upgrade.mjs`). The 10→11
   step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party 4 and
   the sheet versions do not move, and the operator backup advice is unchanged
   from the scene v9 section. A pre-D85 build (scene v10, export 5.8) refuses v11
@@ -816,7 +809,7 @@ old fields, personal data and guessing rules alive.
 - `data:upgrade` and the preflight live outside the application bundle. The
   self-hosted archive ships the script as `ops/data-upgrade.mjs` with
   `RUNNING.md`, so an archive operator runs `node ops/data-upgrade.mjs
-  --dry-run` / `--apply`; the `npm run data:upgrade` form and
+--dry-run` / `--apply`; the `npm run data:upgrade` form and
   `scripts/data-upgrade.mjs` belong to a repository checkout. `--apply` needs
   `tar` on `PATH` in both forms.
 - `consents.jsonl` is not required by the baseline: a private LAN instance that

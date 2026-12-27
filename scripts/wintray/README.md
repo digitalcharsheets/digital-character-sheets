@@ -57,7 +57,7 @@
   «Копировать пароль», «Открыть в браузере», чекбокс автозапуска, «Закрыть» →
   `setFirstRunSeen`), пункт меню «Данные первого входа»; автозапуск через
   Startup-ярлык `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
-  Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background`
+Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background`
   (checkable пункт меню и чекбокс в диалоге; источник истины — ярлык).
 - **Этапы 7–9:** окно «Параметры…» (`getSettings`/`setPort`, автозапуск,
   эффективные папки данных/бэкапов, LAN, «Изменить папку данных…» → `moveData`
@@ -71,29 +71,29 @@
 
 ## Состав каталога
 
-| Файл | Назначение |
-| --- | --- |
-| `build-wintray.mjs` | Сборка PE: версия/издатель из `package.json`, `windres`, компиляция, линковка, `verify-pe.mjs`. |
-| `verify-pe.mjs` | Разбор PE без внешних утилит: machine/subsystem/импорты/ресурсы/`VERSIONINFO`/манифест. |
-| `tray.rc`, `tray.manifest`, `resource.h` | Иконки, манифест (PerMonitorV2, `asInvoker`), `VERSIONINFO`. |
-| `assets/app.ico` | Иконка приложения (копия `src/app/favicon.ico`). |
-| `assets/tray-{neutral,running,stopped,degraded,error}.ico` | Иконки состояний трея (16/20/24/32/48/64/256). |
-| `assets/badge-*.svg`, `assets/make-icons.mjs` | Мастера бейджей и dev-утилита их перерисовки (в сборку PE не входит). |
-| `json.{h,cpp}` | Плоский JSON-парсер/сериализатор (UTF-8, экранирование, числа, вложенные объекты для `error`). |
-| `protocol.{h,cpp}` | Разбор NDJSON-сообщений агента и сборка команд (protocol v1). |
-| `strings.{h,cpp}` | Единая таблица строк EN/RU и текстов по кодам ошибок/причинам. |
-| `agent.{h,cpp}` | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог. |
-| `autostart.{h,cpp}` | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление. |
-| `picker.{h,cpp}` | Стандартные `IFileOpenDialog` (папка/архив `*.tar.gz`), проверка локального фиксированного каталога. |
-| `uninstall.{h,cpp}` | `--uninstall-data`: inspect/execute через `desktop-uninstall.mjs`, MessageBox-решения, folder picker, итог; test-hook env. |
-| `language.{h,cpp}` | `desktop.json.language` (`auto`/`en`/`ru`), разрешение `--lang > desktop.json > Windows`, парсер значения (header-only для selftest). |
-| `tray-app.{h,cpp}` | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход. |
-| `cli.{h,cpp}` | `--shutdown`, LAN-правило и UAC, `--help`/`--version`. |
-| `main.cpp` | Разбор аргументов, single-instance, диспетчер режимов. |
-| `win-util.{h,cpp}` | Пути, UTF-8↔UTF-16, `tray.log`, адресный поиск процессов. |
-| `tests/selftest.cpp` | Host-самопроверка `json`/`protocol`/`strings` (+ режимы сверки с Node). |
-| `tests/windows/` | Фейковый kit, PS-сценарии Win11-smoke (основной, первый вход/автозапуск, LAN/UAC) и оркестратор через `win11-stand` (см. `tests/windows/README.md`). |
-| `build/` | Артефакты сборки (`dcs-tray.exe`, `tray-version.h`, объекты). В git не входит: каталог `build/` в корневом `.gitignore`. |
+| Файл                                                       | Назначение                                                                                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build-wintray.mjs`                                        | Сборка PE: версия/издатель из `package.json`, `windres`, компиляция, линковка, `verify-pe.mjs`.                                                      |
+| `verify-pe.mjs`                                            | Разбор PE без внешних утилит: machine/subsystem/импорты/ресурсы/`VERSIONINFO`/манифест.                                                              |
+| `tray.rc`, `tray.manifest`, `resource.h`                   | Иконки, манифест (PerMonitorV2, `asInvoker`), `VERSIONINFO`.                                                                                         |
+| `assets/app.ico`                                           | Иконка приложения (копия `src/app/favicon.ico`).                                                                                                     |
+| `assets/tray-{neutral,running,stopped,degraded,error}.ico` | Иконки состояний трея (16/20/24/32/48/64/256).                                                                                                       |
+| `assets/badge-*.svg`, `assets/make-icons.mjs`              | Мастера бейджей и dev-утилита их перерисовки (в сборку PE не входит).                                                                                |
+| `json.{h,cpp}`                                             | Плоский JSON-парсер/сериализатор (UTF-8, экранирование, числа, вложенные объекты для `error`).                                                       |
+| `protocol.{h,cpp}`                                         | Разбор NDJSON-сообщений агента и сборка команд (protocol v1).                                                                                        |
+| `strings.{h,cpp}`                                          | Единая таблица строк EN/RU и текстов по кодам ошибок/причинам.                                                                                       |
+| `agent.{h,cpp}`                                            | Запуск агента, Job Object, pipe, поток-читатель, stderr в лог.                                                                                       |
+| `autostart.{h,cpp}`                                        | Startup-ярлык (`IShellLinkW`/`IPersistFile`): путь, наличие, создание/удаление.                                                                      |
+| `picker.{h,cpp}`                                           | Стандартные `IFileOpenDialog` (папка/архив `*.tar.gz`), проверка локального фиксированного каталога.                                                 |
+| `uninstall.{h,cpp}`                                        | `--uninstall-data`: inspect/execute через `desktop-uninstall.mjs`, MessageBox-решения, folder picker, итог; test-hook env.                           |
+| `language.{h,cpp}`                                         | `desktop.json.language` (`auto`/`en`/`ru`), разрешение `--lang > desktop.json > Windows`, парсер значения (header-only для selftest).                |
+| `tray-app.{h,cpp}`                                         | Скрытое окно, иконка/меню, конечный автомат жизненного цикла, первый вход, выход.                                                                    |
+| `cli.{h,cpp}`                                              | `--shutdown`, LAN-правило и UAC, `--help`/`--version`.                                                                                               |
+| `main.cpp`                                                 | Разбор аргументов, single-instance, диспетчер режимов.                                                                                               |
+| `win-util.{h,cpp}`                                         | Пути, UTF-8↔UTF-16, `tray.log`, адресный поиск процессов.                                                                                            |
+| `tests/selftest.cpp`                                       | Host-самопроверка `json`/`protocol`/`strings` (+ режимы сверки с Node).                                                                              |
+| `tests/windows/`                                           | Фейковый kit, PS-сценарии Win11-smoke (основной, первый вход/автозапуск, LAN/UAC) и оркестратор через `win11-stand` (см. `tests/windows/README.md`). |
+| `build/`                                                   | Артефакты сборки (`dcs-tray.exe`, `tray-version.h`, объекты). В git не входит: каталог `build/` в корневом `.gitignore`.                             |
 
 ## Сборка
 
@@ -116,9 +116,9 @@ node scripts/wintray/build-wintray.mjs
 3. генерирует `build/tray-version.h` из `package.json` (его включают `tray.rc`
    и C++), собирает `tray.rc` через `windres` (иконки, манифест, `VERSIONINFO`);
 4. параллельно компилирует `*.cpp` (`-std=c++17 -O2 -municode -mwindows
-   -DUNICODE -finput-charset=UTF-8`, Win32-потоки, без `std::thread`/`std::mutex`);
+-DUNICODE -finput-charset=UTF-8`, Win32-потоки, без `std::thread`/`std::mutex`);
 5. линкует `-static -static-libgcc -static-libstdc++ -Wl,--subsystem,windows
-   -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1`, библиотеки
+-Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1`, библиотеки
    только системные (`comctl32`, `shell32`, `user32`, `gdi32`, `advapi32`,
    `ole32`, `uuid` — последний нужен только линковщику для CLSID/IID);
 6. запускает `verify-pe.mjs` и печатает размер, SHA-256, импорты, ресурсы.
@@ -164,13 +164,13 @@ node scripts/wintray/assets/make-icons.mjs   # devDependency sharp, из кор�
 Смысл состояния передаётся формой бейджа и текстом (tooltip/меню/строка
 состояния), а не только цветом:
 
-| Состояние | Иконка | Бейдж |
-| --- | --- | --- |
-| `running` | `tray-running.ico` | зелёный круг с треугольником «play» |
-| `stopped` | `tray-stopped.ico` | серый круг с квадратом «stop» |
-| `degraded` | `tray-degraded.ico` | янтарный треугольник с «!» |
-| `error` (и локальные ошибки агента) | `tray-error.ico` | красный круг с крестом |
-| `starting`/`stopping`/запуск агента | `tray-neutral.ico` | базовый знак без бейджа |
+| Состояние                           | Иконка              | Бейдж                               |
+| ----------------------------------- | ------------------- | ----------------------------------- |
+| `running`                           | `tray-running.ico`  | зелёный круг с треугольником «play» |
+| `stopped`                           | `tray-stopped.ico`  | серый круг с квадратом «stop»       |
+| `degraded`                          | `tray-degraded.ico` | янтарный треугольник с «!»          |
+| `error` (и локальные ошибки агента) | `tray-error.ico`    | красный круг с крестом              |
+| `starting`/`stopping`/запуск агента | `tray-neutral.ico`  | базовый знак без бейджа             |
 
 ## Что нужно в kit
 
@@ -207,7 +207,7 @@ dcs-tray.exe (GUI, per-user, без окна)
 - Агент стартует с `CREATE_NO_WINDOW | CREATE_SUSPENDED`, назначается в job и
   только потом возобновляется (`ResumeThread`): сервер и его дети рождаются уже
   внутри job. Дочерним передаются только три хэндла (`PROC_THREAD_ATTRIBUTE_
-  HANDLE_LIST`): stdin-pipe, stdout-pipe и лог stderr.
+HANDLE_LIST`): stdin-pipe, stdout-pipe и лог stderr.
 - При закрытии job (выход трея, `--shutdown`, аварийное завершение) всё дерево
   процессов завершается. Перед закрытием job трей пытается штатно остановить
   сервер.
@@ -281,24 +281,24 @@ dcs-tray.exe (GUI, per-user, без окна)
 русский (`LANG_RUSSIAN`), иначе английский. Все строки — в одной таблице
 `strings.cpp` (EN + RU на каждый id; self-check проверяет полноту).
 
-| Пункт (RU / EN) | Этап 3 |
-| --- | --- |
-| Открыть Digital Character Sheets / Open Digital Character Sheets | работает (`open target=app`), enabled при `running`/`degraded` |
-| Открыть страницу подключения / Open connect page | работает (`open target=connect`) |
-| Строка состояния (disabled) | порт/версия, причина `degraded`/`error`, операция |
-| Запустить сервер / Start server | работает (`start`) |
-| Остановить сервер / Stop server | работает (`stop`) |
-| Перезапустить сервер / Restart server | работает (`restart`) |
-| Создать резервную копию / Create backup | активен при `agentReady`, состоянии `stopped`/`running`/`degraded`, без pending/operation: подтверждение → `backup` → progress-диалог с путём архива/ошибкой |
-| Восстановить из копии… / Restore from backup… | активен там же: выбор `.tar.gz` (стартуя из `effectiveBackupDir`) → предупреждение → `restore` → progress с `path`/`beforeRestore`/ошибкой |
-| Разрешить доступ из локальной сети / Allow access from local network | работает: `--allow-lan` с UAC, сообщение о результате/отмене |
-| Запускать при входе в Windows / Start when I sign in to Windows | checkable; создаёт/удаляет Startup-ярлык (`dcs-tray.exe --background`); ошибки — сообщением |
-| Параметры… / Settings… | активен (кроме `starting`/`stopping`/operation/pending): `getSettings` → окно параметров (порт, автозапуск, папки, LAN, перенос данных, открыть папки) |
-| Открыть папку данных / Open data folder | работает, если `effectiveDataDir` существует |
-| Открыть папку бэкапов / Open backups folder | активен, если `effectiveBackupDir` существует |
-| Открыть журнал / Open log | работает, если `<effectiveDataDir>\logs\server.log` существует |
-| Данные первого входа / First-run credentials | показывается, пока `hasCredentials=true`; enabled, когда агент готов и нет незавершённых запросов; открывает диалог |
-| Выход / Exit | штатный выход |
+| Пункт (RU / EN)                                                      | Этап 3                                                                                                                                                       |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Открыть Digital Character Sheets / Open Digital Character Sheets     | работает (`open target=app`), enabled при `running`/`degraded`                                                                                               |
+| Открыть страницу подключения / Open connect page                     | работает (`open target=connect`)                                                                                                                             |
+| Строка состояния (disabled)                                          | порт/версия, причина `degraded`/`error`, операция                                                                                                            |
+| Запустить сервер / Start server                                      | работает (`start`)                                                                                                                                           |
+| Остановить сервер / Stop server                                      | работает (`stop`)                                                                                                                                            |
+| Перезапустить сервер / Restart server                                | работает (`restart`)                                                                                                                                         |
+| Создать резервную копию / Create backup                              | активен при `agentReady`, состоянии `stopped`/`running`/`degraded`, без pending/operation: подтверждение → `backup` → progress-диалог с путём архива/ошибкой |
+| Восстановить из копии… / Restore from backup…                        | активен там же: выбор `.tar.gz` (стартуя из `effectiveBackupDir`) → предупреждение → `restore` → progress с `path`/`beforeRestore`/ошибкой                   |
+| Разрешить доступ из локальной сети / Allow access from local network | работает: `--allow-lan` с UAC, сообщение о результате/отмене                                                                                                 |
+| Запускать при входе в Windows / Start when I sign in to Windows      | checkable; создаёт/удаляет Startup-ярлык (`dcs-tray.exe --background`); ошибки — сообщением                                                                  |
+| Параметры… / Settings…                                               | активен (кроме `starting`/`stopping`/operation/pending): `getSettings` → окно параметров (порт, автозапуск, папки, LAN, перенос данных, открыть папки)       |
+| Открыть папку данных / Open data folder                              | работает, если `effectiveDataDir` существует                                                                                                                 |
+| Открыть папку бэкапов / Open backups folder                          | активен, если `effectiveBackupDir` существует                                                                                                                |
+| Открыть журнал / Open log                                            | работает, если `<effectiveDataDir>\logs\server.log` существует                                                                                               |
+| Данные первого входа / First-run credentials                         | показывается, пока `hasCredentials=true`; enabled, когда агент готов и нет незавершённых запросов; открывает диалог                                          |
+| Выход / Exit                                                         | штатный выход                                                                                                                                                |
 
 Уведомления (balloon) показываются только при переходе в `degraded`/`error`
 (и при фоновых ошибках старта/агента), не на каждый старт; модальные диалоги —
@@ -311,18 +311,18 @@ GUI-subsystem не имеет консоли. `--help`/`--version` подклю�
 консоли они возвращают код без окна. Ошибки CLI пишутся в stderr (если он
 есть/перенаправлен). Установщику/скриптам достаточно кодов возврата.
 
-| Режим | Поведение | Коды возврата |
-| --- | --- | --- |
-| `dcs-tray.exe [--background]` | Обычный трей / трей без браузера | `0` — штатный выход; `1` — не удалось создать mutex/окно |
-| `dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]` | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева | `0` — не запущено (или остановлено без `--report-running`); `4` — трей был запущен и штатно остановлен (только с `--report-running`, для установщика); `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка (в т.ч. трей завершился с ненулевым кодом) |
-| `dcs-tray.exe --allow-lan [--app-dir PATH]` | Добавить/обновить правило брандмауэра; не elevated — self-elevation UAC | `0` — готово; `2` — UAC отменён; `3` — не найден `runtime\node.exe`; `1` — ошибка |
-| `dcs-tray.exe --remove-lan [--app-dir PATH]` | Удалить правило; до elevation проверяет `netsh show`: если правила нет — сразу успех без UAC | `0` — готово (в т.ч. правила не было); `2` — UAC отменён; `1` — ошибка |
-| `dcs-tray.exe --uninstall-data [--app-dir PATH]` | Интерактивное удаление данных через `desktop-uninstall.mjs` (см. «Удаление данных»); сам трей не запускает/не останавливает и не удаляет app/ярлыки | `0` — продолжать удаление (решения приняты/ничего не выбрано); `2` — отменено пользователем (Cancel); `1` — ошибка (helper/JSON/picker/удаление; при `invalid_path`/`backup_failed` ничего не удалено, при `delete_failed` — частичное удаление и details) |
-| `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated` | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы. Outer передаёт `--app-dir` и `--tray-log <path>` (явный журнал для elevated-ветки) | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка |
-| `dcs-tray.exe --lang auto|en|ru <CLI-режим>` | Язык сообщений/диалогов этого вызова: `auto` — язык Windows; без `--lang` — `desktop.json.language` (битый/нет → auto). Для GUI/`--background` запрещён; повтор/неизвестное значение/без значения → `64`. `--allow-lan`/`--remove-lan` передают повышенному helper'у конкретный `--lang en|ru`; elevated принимает `--lang` | `0` — режим выполнен; иначе коды режима; `64` — неверный/запрещённый `--lang` |
-| `dcs-tray.exe --help`, `-h`, `/?` [--lang …] | Текст помощи (EN/RU: `--lang` или `desktop.json`/Windows) | `0` |
-| `dcs-tray.exe --version` [--lang …] | `Digital Character Sheets tray <версия> (protocol 1)` / `… трей …` | `0` |
-| неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help` | `64` |
+| Режим                                                          | Поведение                                                                                                                                                                                        | Коды возврата                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dcs-tray.exe [--background]`                                  | Обычный трей / трей без браузера                                                                                                                                                                 | `0` — штатный выход; `1` — не удалось создать mutex/окно                                                                                                                                                                                                                                                                |
+| `dcs-tray.exe --shutdown [--report-running] [--app-dir PATH]`  | Найти окно трея по классу, попросить штатно выйти, дождаться выхода процесса (до 100 с), проверить остатки дерева                                                                                | `0` — не запущено (или остановлено без `--report-running`); `4` — трей был запущен и штатно остановлен (только с `--report-running`, для установщика); `2` — найдены процессы из папки приложения (старая консольная версия), штатно остановить нельзя; `1` — таймаут/ошибка (в т.ч. трей завершился с ненулевым кодом) |
+| `dcs-tray.exe --allow-lan [--app-dir PATH]`                    | Добавить/обновить правило брандмауэра; не elevated — self-elevation UAC                                                                                                                          | `0` — готово; `2` — UAC отменён; `3` — не найден `runtime\node.exe`; `1` — ошибка                                                                                                                                                                                                                                       |
+| `dcs-tray.exe --remove-lan [--app-dir PATH]`                   | Удалить правило; до elevation проверяет `netsh show`: если правила нет — сразу успех без UAC                                                                                                     | `0` — готово (в т.ч. правила не было); `2` — UAC отменён; `1` — ошибка                                                                                                                                                                                                                                                  |
+| `dcs-tray.exe --uninstall-data [--app-dir PATH]`               | Интерактивное удаление данных через `desktop-uninstall.mjs` (см. «Удаление данных»); сам трей не запускает/не останавливает и не удаляет app/ярлыки                                              | `0` — продолжать удаление (решения приняты/ничего не выбрано); `2` — отменено пользователем (Cancel); `1` — ошибка (helper/JSON/picker/удаление; при `invalid_path`/`backup_failed` ничего не удалено, при `delete_failed` — частичное удаление и details)                                                              |
+| `dcs-tray.exe --allow-lan-elevated` / `--remove-lan-elevated`  | Внутренние elevated-режимы (вызываются только из `RunLan` через `runas`); из CLI напрямую не документированы. Outer передаёт `--app-dir` и `--tray-log <path>` (явный журнал для elevated-ветки) | `0` — готово; `3` — не найден `runtime\node.exe`; `4` — процесс не elevated; `1` — ошибка                                                                                                                                                                                                                               |
+| `dcs-tray.exe --lang auto                                      | en                                                                                                                                                                                               | ru <CLI-режим>`                                                                                                                                                                                                                                                                                                         | Язык сообщений/диалогов этого вызова: `auto` — язык Windows; без `--lang` — `desktop.json.language` (битый/нет → auto). Для GUI/`--background` запрещён; повтор/неизвестное значение/без значения → `64`. `--allow-lan`/`--remove-lan` передают повышенному helper'у конкретный `--lang en | ru`; elevated принимает `--lang` | `0` — режим выполнен; иначе коды режима; `64` — неверный/запрещённый `--lang` |
+| `dcs-tray.exe --help`, `-h`, `/?` [--lang …]                   | Текст помощи (EN/RU: `--lang` или `desktop.json`/Windows)                                                                                                                                        | `0`                                                                                                                                                                                                                                                                                                                     |
+| `dcs-tray.exe --version` [--lang …]                            | `Digital Character Sheets tray <версия> (protocol 1)` / `… трей …`                                                                                                                               | `0`                                                                                                                                                                                                                                                                                                                     |
+| неизвестный аргумент / конфликт режимов / неверный `--app-dir` | Сообщение в stderr + подсказка `--help`                                                                                                                                                          | `64`                                                                                                                                                                                                                                                                                                                    |
 
 `--app-dir PATH` должен быть абсолютным (`C:\...` или UNC); применяется к
 `--shutdown`, LAN-режимам (включая elevated-шаг: внешний процесс передаёт
@@ -351,7 +351,7 @@ CLI-режимами.
   `credentials`; повторное закрытие снова шлёт `setFirstRunSeen`.
 - **Автозапуск.** Источник истины — наличие ярлыка
   `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
-  Digital Character Sheets.lnk`; ярлык указывает на текущий
+Digital Character Sheets.lnk`; ярлык указывает на текущий
   `<appDir>\dcs-tray.exe` с аргументом `--background`, рабочая папка — appDir.
   Создаётся/удаляется через COM `IShellLinkW`+`IPersistFile` (без реестра и
   планировщика); чекбокс в диалоге и checkable-пункт меню читают/меняют одно
@@ -366,6 +366,7 @@ CLI-режимами.
 ### Параметры, резервные копии и перенос данных (этапы 7–9)
 
 **Окно параметров** (`Settings…` → `getSettings` → `IDD_SETTINGS`):
+
 - автозапуск (чекбокс сразу создаёт/удаляет Startup-ярлык, как в first-run);
 - порт: «Автоматически (3000–3010)» или «Фиксированный порт: N» (1–65535;
   неверное значение — предупреждение, запрос не уходит). `Apply` шлёт `setPort`;
@@ -379,6 +380,7 @@ CLI-режимами.
   «Закрыть» недоступна до завершения команды.
 
 **Перенос данных** (`Изменить папку данных…` → `moveData`):
+
 1. Стандартный folder picker (`IFileOpenDialog`, `FOS_PICKFOLDERS`), старт из
    родителя текущей папки данных (или `DCS_TRAY_TEST_MOVE_TARGET` при
    `DCS_TRAY_TEST_HOOK=1` — только для Windows-smoke).
@@ -480,9 +482,10 @@ CLI-режимами.
 установщика; данные/бэкапы удаляет только `desktop-uninstall.mjs`.
 
 Порядок:
+
 1. `runtime\node.exe <appDir>\desktop-uninstall.mjs --inspect --app-dir
-   <appDir>` → `{ok, appDir, dataDirs:[{path,exists,bytes}], backupDirs,
-   hasData, hasBackups}`. Если `hasData=false && hasBackups=false` — выход `0`
+<appDir>` → `{ok, appDir, dataDirs:[{path,exists,bytes}], backupDirs,
+hasData, hasBackups}`. Если `hasData=false && hasBackups=false` — выход `0`
    **без диалогов**.
 2. «Удалить данные приложения?» — `Yes/No/Cancel`, по умолчанию **No**
    (сохранить); показываются пути и размеры; `Cancel` → код `2`.
@@ -496,8 +499,8 @@ CLI-режимами.
    **No**; задаётся, только если `hasBackups`; можно удалить бэкапы, сохранив
    данные. `Cancel` → код `2`.
 5. Execute: `--app-dir DIR [--delete-data] [--delete-backups]
-   [--final-backup-dir DIR]` → `{ok, finalBackup, finalBackups, deletedData,
-   deletedBackups, keptData, keptBackups, warnings}`; итоговый MessageBox с
+[--final-backup-dir DIR]` → `{ok, finalBackup, finalBackups, deletedData,
+deletedBackups, keptData, keptBackups, warnings}`; итоговый MessageBox с
    путями финальных копий, удалённым/сохранённым и предупреждениями. Ошибки
    helper'а: `invalid_path`/`backup_failed` — сообщение, ничего не удалено;
    `delete_failed` — `details.remaining*/errors` и код `1`.
@@ -559,7 +562,7 @@ UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запяту�
 
 - `--allow-lan`: если процесс не elevated — `ShellExecuteExW` с `lpVerb="runas"`
   запускает себя же с `--allow-lan-elevated --app-dir "<appDir>" --tray-log
-  "<tray.log>"`, внешний процесс ждёт завершения (до 90 с) и возвращает код.
+"<tray.log>"`, внешний процесс ждёт завершения (до 90 с) и возвращает код.
   `--tray-log` — внутренний аргумент elevated-шага: UAC-процесс не наследует
   переопределённый `LOCALAPPDATA` (Windows-smoke изолирует профиль через env),
   поэтому outer передаёт явный путь журнала, и обе ветки пишут в один файл. В
@@ -567,15 +570,15 @@ UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запяту�
   изолированный `%TEMP%\...\wintray-lan\...`, реальный профиль не создаётся.
   Отмена UAC
   (`ERROR_CANCELLED`) → код `2`, без падения. Elevated-шаг: `netsh advfirewall
-  firewall delete rule name="Digital Character Sheets (LAN)"` (best-effort,
+firewall delete rule name="Digital Character Sheets (LAN)"` (best-effort,
   чтобы обновить путь после переустановки), затем `add rule ... dir=in
-  action=allow program="<node>" profile=private enable=yes`, затем проверка
+action=allow program="<node>" profile=private enable=yes`, затем проверка
   `show rule`: правило должно существовать. `netsh` запускается скрыто
   (`CREATE_NO_WINDOW`), exit code пишется в `tray.log`; итог определяется по
   `show`, а не только по коду `add`.
 - `--remove-lan`: до elevation `show rule`; если правила нет — сразу успех
   (`0`) без UAC. Если есть — `delete rule name="Digital Character Sheets
-  (LAN)"` → `show rule` подтверждает отсутствие. Elevated-шаг не требует
+(LAN)"` → `show rule` подтверждает отсутствие. Elevated-шаг не требует
   `runtime\node.exe`. Это позволяет установщику вызывать `--remove-lan` из
   `$PLUGINSDIR` best-effort после удаления app: без правила UAC не появится.
 - Если `--allow-lan` вызван из уже elevated процесса (установщик, консоль
@@ -585,24 +588,24 @@ UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запяту�
 
 ## Окно, мутекс и сообщения (контракт для тестов)
 
-| Сущность | Значение |
-| --- | --- |
-| Класс окна | `DigitalCharsheets.Tray.Window` |
-| Заголовок окна | `Digital Character Sheets Tray` (окно скрытое, не в панели задач) |
-| Mutex одного экземпляра | `Local\DigitalCharsheets.Tray` (namespace `Local\` — сессия/пользователь) |
-| Запрос штатного выхода (`--shutdown`) | `RegisterWindowMessageW("DigitalCharsheets.Tray.Shutdown")`, `PostMessage` |
-| Запрос открытия (второй экземпляр / двойной клик) | `RegisterWindowMessageW("DigitalCharsheets.Tray.Open")` |
-| `TaskbarCreated` | `RegisterWindowMessageW("TaskbarCreated")` — пересоздание иконки |
-| Трей-колбэк | `WM_APP+1`; сообщения агента: `WM_APP+2` (строки), `WM_APP+3` (EOF stdout) |
-| Иконка трея | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк) |
-| Тестовый хук меню (только Windows-smoke) | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1006` backup, `1007` restore, `1008` LAN, `1009` settings, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск, `1015` папка бэкапов), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
-| Тестовые env-обходы picker'ов (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_RESTORE_PATH` заменяет выбор `.tar.gz` в `restore`, `DCS_TRAY_TEST_MOVE_TARGET` — выбор папки в `moveData` (подтверждение/прогресс/ответы остаются реальными). Без хука переменные игнорируются. |
-| Тестовые env `--uninstall-data` (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_UNINSTALL_CHOICES` (токены `keep`, `delete-data`, `delete-backups`, `backup`, `no-backup`, `cancel`, `inspect`; см. «Удаление данных»), `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` (абсолютный путь финального бэкапа), `DCS_TRAY_TEST_UNINSTALL_AUTO=1` (авто-режим keep без токенов). Без хука/без CHOICES/AUTO — только интерактивный UI. |
-| Окно параметров (`IDD_SETTINGS`) | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3019`): автозапуск, язык (`3018`/`3019`: System/English/Русский), порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close. |
-| Язык (rc.2) | `desktop.json.language`; `setLanguage`; `invalid_language`; `--lang auto|en|ru`; `win11-language.ps1`. Fake-agent: `DCS_FAKE_SET_LANGUAGE_ERROR=1` — `setLanguage` возвращает `invalid_language` (проверка отката). |
-| Progress-диалог (`IDD_PROGRESS`) | `IDD_PROGRESS` (`203`), `IDC_PROGRESS_TEXT` (`3101`), `IDC_PROGRESS_CLOSE` (`3102`); «Закрыть» активна после терминального ответа. |
-| Первый вход | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`. |
-| Startup-ярлык | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background` |
+| Сущность                                               | Значение                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Класс окна                                             | `DigitalCharsheets.Tray.Window`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Заголовок окна                                         | `Digital Character Sheets Tray` (окно скрытое, не в панели задач)                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Mutex одного экземпляра                                | `Local\DigitalCharsheets.Tray` (namespace `Local\` — сессия/пользователь)                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Запрос штатного выхода (`--shutdown`)                  | `RegisterWindowMessageW("DigitalCharsheets.Tray.Shutdown")`, `PostMessage`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Запрос открытия (второй экземпляр / двойной клик)      | `RegisterWindowMessageW("DigitalCharsheets.Tray.Open")`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `TaskbarCreated`                                       | `RegisterWindowMessageW("TaskbarCreated")` — пересоздание иконки                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Трей-колбэк                                            | `WM_APP+1`; сообщения агента: `WM_APP+2` (строки), `WM_APP+3` (EOF stdout)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Иконка трея                                            | `uID = 1`, `uCallbackMessage = WM_APP+1`, без `NIM_SETVERSION` (legacy-колбэк)                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Тестовый хук меню (только Windows-smoke)               | `RegisterWindowMessageW("DigitalCharsheets.Tray.TestCommand")`; активен только при `DCS_TRAY_TEST_HOOK=1`; `wParam` = ID пункта меню (`1001` open app, `1002` open connect, `1003` start, `1004` stop, `1005` restart, `1006` backup, `1007` restore, `1008` LAN, `1009` settings, `1010` папка данных, `1011` журнал, `1012` данные первого входа, `1013` exit, `1014` автозапуск, `1015` папка бэкапов), выполняется тот же `OnMenuCommand`. Без переменной окружения сообщение игнорируется. |
+| Тестовые env-обходы picker'ов (только Windows-smoke)   | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_RESTORE_PATH` заменяет выбор `.tar.gz` в `restore`, `DCS_TRAY_TEST_MOVE_TARGET` — выбор папки в `moveData` (подтверждение/прогресс/ответы остаются реальными). Без хука переменные игнорируются.                                                                                                                                                                                                                                                     |
+| Тестовые env `--uninstall-data` (только Windows-smoke) | При `DCS_TRAY_TEST_HOOK=1`: `DCS_TRAY_TEST_UNINSTALL_CHOICES` (токены `keep`, `delete-data`, `delete-backups`, `backup`, `no-backup`, `cancel`, `inspect`; см. «Удаление данных»), `DCS_TRAY_TEST_UNINSTALL_BACKUP_DIR` (абсолютный путь финального бэкапа), `DCS_TRAY_TEST_UNINSTALL_AUTO=1` (авто-режим keep без токенов). Без хука/без CHOICES/AUTO — только интерактивный UI.                                                                                                               |
+| Окно параметров (`IDD_SETTINGS`)                       | `IDD_SETTINGS` (`202`), контролы `IDC_SET_*` (`3001..3019`): автозапуск, язык (`3018`/`3019`: System/English/Русский), порт auto/fixed+edit, текущий порт, папки, перенос, LAN, открыть папки, статус, Apply/Close.                                                                                                                                                                                                                                                                             |
+| Язык (rc.2)                                            | `desktop.json.language`; `setLanguage`; `invalid_language`; `--lang auto                                                                                                                                                                                                                                                                                                                                                                                                                        | en  | ru`; `win11-language.ps1`. Fake-agent: `DCS_FAKE_SET_LANGUAGE_ERROR=1`—`setLanguage`возвращает`invalid_language` (проверка отката). |
+| Progress-диалог (`IDD_PROGRESS`)                       | `IDD_PROGRESS` (`203`), `IDC_PROGRESS_TEXT` (`3101`), `IDC_PROGRESS_CLOSE` (`3102`); «Закрыть» активна после терминального ответа.                                                                                                                                                                                                                                                                                                                                                              |
+| Первый вход                                            | `WM_APP+4` (`kMsgFirstRun`) — отложенный показ диалога из обработки `state`; `IDD_FIRST_RUN` (`201`), контролы `IDC_FR_*` (`2001..2010`), см. `resource.h`/`tray.rc`.                                                                                                                                                                                                                                                                                                                           |
+| Startup-ярлык                                          | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk` → `<appDir>\dcs-tray.exe --background`                                                                                                                                                                                                                                                                                                                                                                   |
 
 `--shutdown` не требует mutex и не создаёт окно; второй экземпляр ищет окно
 `FindWindowW(класс, nullptr)` в своей сессии. Другие пользователи/сессии
@@ -638,20 +641,20 @@ UI): `DCS_TRAY_TEST_UNINSTALL_CHOICES` — токены через запяту�
 Агент сам возвращает ошибки (`health_timeout`, `stop_timeout` и т.д.);
 таймауты трея — верхняя граница на случай зависшего агента/pipe.
 
-| Что | Значение |
-| --- | --- |
-| `hello`/первое `state` после запуска агента | 10 с (`status` fallback через 3 с после `hello`, ответ до 5 с) |
-| `start` | 90 с (агент: READY_TIMEOUT_MS 60 с + data-upgrade) |
-| `restart` | 120 с |
-| `stop` | 30 с (агент: SHUTDOWN_GRACE 10 + FALLBACK 2 + KILL 3 + порт 5 = 20 с) |
-| `quit` (ответ) | 20 с |
-| `open` | 10 с |
-| ожидание выхода агента после `quit` | 40 с |
-| выход до готовности агента (EOF) | 30 с |
-| общий предел штатного выхода | 90 с |
-| ожидание `--shutdown` | 100 с |
-| бюджет `WM_ENDSESSION` на штатный путь | 6 с, затем принудительное закрытие job |
-| период тика UI (таймауты/проверка процесса агента) | 250 мс |
+| Что                                                | Значение                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------- |
+| `hello`/первое `state` после запуска агента        | 10 с (`status` fallback через 3 с после `hello`, ответ до 5 с)        |
+| `start`                                            | 90 с (агент: READY_TIMEOUT_MS 60 с + data-upgrade)                    |
+| `restart`                                          | 120 с                                                                 |
+| `stop`                                             | 30 с (агент: SHUTDOWN_GRACE 10 + FALLBACK 2 + KILL 3 + порт 5 = 20 с) |
+| `quit` (ответ)                                     | 20 с                                                                  |
+| `open`                                             | 10 с                                                                  |
+| ожидание выхода агента после `quit`                | 40 с                                                                  |
+| выход до готовности агента (EOF)                   | 30 с                                                                  |
+| общий предел штатного выхода                       | 90 с                                                                  |
+| ожидание `--shutdown`                              | 100 с                                                                 |
+| бюджет `WM_ENDSESSION` на штатный путь             | 6 с, затем принудительное закрытие job                                |
+| период тика UI (таймауты/проверка процесса агента) | 250 мс                                                                |
 
 ## Проверки
 

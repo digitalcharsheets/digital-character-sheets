@@ -1,5 +1,6 @@
 // Автозапуск трея: ярлык в Startup текущего пользователя
-// (%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character Sheets.lnk)
+// (%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Digital Character
+// Sheets.lnk)
 // -> <appDir>\dcs-tray.exe --background.
 // Источник истины — наличие ярлыка; реестр и планировщик не используются.
 #pragma once

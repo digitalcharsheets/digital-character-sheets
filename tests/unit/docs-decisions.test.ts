@@ -27,7 +27,9 @@ function walk(dir: string, extensions: readonly string[]): string[] {
 /** Номера решений из таблицы `| D<n> | … |`. */
 function canonicalNumbers(): number[] {
   const text = fs.readFileSync(DECISIONS, 'utf8');
-  return [...text.matchAll(/^\| D(\d+) \|/gm)].map((match) => Number(match[1]));
+  return [...text.matchAll(/^\|\s*D(\d+)\s*\|/gm)].map((match) =>
+    Number(match[1]),
+  );
 }
 
 /** Ссылки `D<n>` во всех файлах, кроме самой легенды. */

@@ -32,8 +32,7 @@ constexpr ULONGLONG kInspectTimeoutMs = 60000;
 // защита от зависания helper'а.
 constexpr ULONGLONG kExecuteTimeoutMs = 30 * 60 * 1000;
 constexpr size_t kMaxCaptureBytes = 4 * 1024 * 1024;
-constexpr wchar_t kDefaultBackupFolder[] =
-    L"Digital Character Sheets Backups";
+constexpr wchar_t kDefaultBackupFolder[] = L"Digital Character Sheets Backups";
 
 std::wstring GetStr(Str id, Lang lang) {
   return std::wstring(strings::Get(id, lang));
@@ -131,9 +130,9 @@ int AskYesNo(const std::wstring& text, const std::wstring& title,
 }
 
 int AskYesNoCancel(const std::wstring& text, const std::wstring& title) {
-  return MessageBoxW(nullptr, text.c_str(), title.c_str(),
-                     MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 |
-                         MB_SETFOREGROUND);
+  return MessageBoxW(
+      nullptr, text.c_str(), title.c_str(),
+      MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND);
 }
 
 // Детерминированный формат размера (без локали): "1.2 MB"/"1.2 МБ".
@@ -194,7 +193,7 @@ struct ExecuteInfo {
 
 std::wstring JsonString(const JsonValue* value) {
   return value != nullptr && value->IsString() ? Widen(value->stringValue)
-                                              : std::wstring();
+                                               : std::wstring();
 }
 
 void CollectStringArray(const JsonValue* array,
@@ -217,8 +216,9 @@ std::vector<TargetEntry> ParseTargets(const JsonValue* array) {
     const JsonValue* bytes = item.Find("bytes");
     if (bytes != nullptr && bytes->IsNumber() && bytes->numberValue >= 0) {
       entry.hasBytes = true;
-      entry.bytes = bytes->isInteger ? bytes->intValue
-                                     : static_cast<long long>(bytes->numberValue);
+      entry.bytes = bytes->isInteger
+                        ? bytes->intValue
+                        : static_cast<long long>(bytes->numberValue);
     }
     if (!entry.path.empty()) entries.push_back(entry);
   }
@@ -338,8 +338,7 @@ std::wstring BuildErrorText(const HelperErrorInfo& error, Lang lang) {
   }
   if (!error.deleted.empty()) {
     if (!text.empty() && text.back() != L'\n') text += L"\n";
-    AppendLabel(&text, GetStr(Str::UninstallDeletedLabel, lang),
-                error.deleted);
+    AppendLabel(&text, GetStr(Str::UninstallDeletedLabel, lang), error.deleted);
   }
   if (!error.remaining.empty()) {
     AppendLabel(&text, GetStr(Str::UninstallRemainingLabel, lang),
@@ -358,12 +357,12 @@ std::wstring BuildErrorText(const HelperErrorInfo& error, Lang lang) {
 std::wstring BuildResultText(const ExecuteInfo& result, Lang lang) {
   std::wstring text = GetStr(Str::UninstallDonePrefix, lang);
   if (!result.finalBackups.empty()) {
-    AppendLabel(&text,
-                GetStr(result.finalBackups.size() > 1
-                           ? Str::UninstallFinalBackupsLabel
-                           : Str::UninstallFinalBackupLabel,
-                       lang),
-                result.finalBackups);
+    AppendLabel(
+        &text,
+        GetStr(result.finalBackups.size() > 1 ? Str::UninstallFinalBackupsLabel
+                                              : Str::UninstallFinalBackupLabel,
+               lang),
+        result.finalBackups);
   }
   AppendLabel(&text, GetStr(Str::UninstallDeletedDataLabel, lang),
               result.deletedData);
@@ -416,8 +415,9 @@ void DrainPipe(HANDLE pipe, std::string* out) {
         available == 0) {
       return;
     }
-    const DWORD want =
-        available < sizeof(buffer) ? available : static_cast<DWORD>(sizeof(buffer));
+    const DWORD want = available < sizeof(buffer)
+                           ? available
+                           : static_cast<DWORD>(sizeof(buffer));
     DWORD read = 0;
     if (!ReadFile(pipe, buffer, want, &read, nullptr) || read == 0) return;
     if (out->size() < kMaxCaptureBytes) {
@@ -463,8 +463,8 @@ ProcessCapture RunHelperCapture(const std::wstring& nodePath,
   startup.hStdOutput = outWrite;
   startup.hStdError = errWrite;
 
-  std::wstring command = QuoteArg(nodePath) + L" " + QuoteArg(helperPath) +
-                         L" " + args;
+  std::wstring command =
+      QuoteArg(nodePath) + L" " + QuoteArg(helperPath) + L" " + args;
   std::vector<wchar_t> commandBuffer(command.begin(), command.end());
   commandBuffer.push_back(L'\0');
   PROCESS_INFORMATION process{};
@@ -515,9 +515,9 @@ ProcessCapture RunHelperCapture(const std::wstring& nodePath,
 
 std::wstring DocumentsDir() {
   wchar_t path[MAX_PATH] = {0};
-  const HRESULT hr = SHGetFolderPathW(
-      nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr, SHGFP_TYPE_CURRENT,
-      path);
+  const HRESULT hr =
+      SHGetFolderPathW(nullptr, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, nullptr,
+                       SHGFP_TYPE_CURRENT, path);
   if (FAILED(hr) || path[0] == L'\0') return std::wstring();
   return std::wstring(path);
 }
@@ -552,10 +552,9 @@ bool ParseTestChoices(const std::wstring& raw, TestChoices* choices,
   size_t start = 0;
   while (start <= normalized.size()) {
     const size_t comma = normalized.find(L',', start);
-    const std::wstring token =
-        LowerAscii(TrimWs(normalized.substr(start, comma == std::wstring::npos
-                                                       ? std::wstring::npos
-                                                       : comma - start)));
+    const std::wstring token = LowerAscii(TrimWs(normalized.substr(
+        start,
+        comma == std::wstring::npos ? std::wstring::npos : comma - start)));
     if (!token.empty()) {
       if (token == L"cancel") {
         choices->cancel = true;
@@ -572,8 +571,7 @@ bool ParseTestChoices(const std::wstring& raw, TestChoices* choices,
       } else if (token == L"keep") {
         choices->keep = true;
       } else {
-        *error = L"неизвестный токен DCS_TRAY_TEST_UNINSTALL_CHOICES: " +
-                 token;
+        *error = L"неизвестный токен DCS_TRAY_TEST_UNINSTALL_CHOICES: " + token;
         return false;
       }
     }
@@ -581,9 +579,8 @@ bool ParseTestChoices(const std::wstring& raw, TestChoices* choices,
     start = comma + 1;
   }
   if (choices->cancel) {
-    if (choices->inspectOnly || choices->deleteData ||
-        choices->deleteBackups || choices->backup || choices->noBackup ||
-        choices->keep) {
+    if (choices->inspectOnly || choices->deleteData || choices->deleteBackups ||
+        choices->backup || choices->noBackup || choices->keep) {
       *error = L"cancel не сочетается с другими токенами CHOICES";
       return false;
     }
@@ -624,8 +621,8 @@ struct ExecutionPlan {
 // Общий вызов execute для интерактивного и test-режима. Возвращает 0/1 и
 // печатает JSON helper'а в test-режиме.
 int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
-               const std::wstring& appDir, const ExecutionPlan& plan,
-               Lang lang, bool automated) {
+               const std::wstring& appDir, const ExecutionPlan& plan, Lang lang,
+               bool automated) {
   std::wstring args = L"--app-dir " + QuoteArg(appDir);
   if (plan.deleteData) args += L" --delete-data";
   if (plan.deleteBackups) args += L" --delete-backups";
@@ -633,8 +630,8 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
     args += L" --final-backup-dir " + QuoteArg(plan.finalBackupDir);
   }
   LogTray(L"uninstall-data: execute: " + args);
-  const ProcessCapture call = RunHelperCapture(
-      nodePath, helperPath, args, appDir, kExecuteTimeoutMs);
+  const ProcessCapture call =
+      RunHelperCapture(nodePath, helperPath, args, appDir, kExecuteTimeoutMs);
   const std::string raw = TrimAscii(call.out);
   const std::wstring title = GetStr(Str::UninstallErrorTitle, lang);
   if (!call.started) {
@@ -643,8 +640,8 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
     if (automated) {
       EmitJson(BuildErrorJson("uninstall_helper_failed", message));
     } else {
-      ShowErrorBox(GetStr(Str::UninstallErrorPrefix, lang) + message +
-                       L"\n\n" + GetStr(Str::UninstallErrorNoChanges, lang),
+      ShowErrorBox(GetStr(Str::UninstallErrorPrefix, lang) + message + L"\n\n" +
+                       GetStr(Str::UninstallErrorNoChanges, lang),
                    title);
     }
     return kUninstallError;
@@ -666,9 +663,8 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
     const std::wstring hint = StderrHint(call.err);
     LogTray(L"uninstall-data: некорректный JSON helper'а, exit=" +
             std::to_wstring(call.exitCode) + L", stderr=" + hint);
-    const std::wstring message =
-        GetStr(Str::UninstallHelperBadOutput, lang) +
-        (hint.empty() ? std::wstring() : L"\n" + hint);
+    const std::wstring message = GetStr(Str::UninstallHelperBadOutput, lang) +
+                                 (hint.empty() ? std::wstring() : L"\n" + hint);
     if (automated) {
       EmitJson(BuildErrorJson("uninstall_helper_failed", message));
     } else {
@@ -697,8 +693,9 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
     if (error.code.empty()) error.code = "uninstall_helper_failed";
     if (error.message.empty()) {
       const std::wstring hint = StderrHint(call.err);
-      error.message = hint.empty() ? "helper exit " + std::to_string(call.exitCode)
-                                   : Narrow(hint);
+      error.message = hint.empty()
+                          ? "helper exit " + std::to_string(call.exitCode)
+                          : Narrow(hint);
     }
     LogTray(L"uninstall-data: ошибка helper'а: " + Widen(error.code) + L": " +
             Widen(error.message));
@@ -717,12 +714,13 @@ int RunExecute(const std::wstring& nodePath, const std::wstring& helperPath,
   ParseExecute(root, &result);
   LogTray(L"uninstall-data: готово: удалено data=" +
           std::to_wstring(result.deletedData.size()) + L", backups=" +
-          std::to_wstring(result.deletedBackups.size()) + L", финальных копий=" +
-          std::to_wstring(result.finalBackups.size()));
+          std::to_wstring(result.deletedBackups.size()) +
+          L", финальных копий=" + std::to_wstring(result.finalBackups.size()));
   if (automated) {
     EmitJson(raw);
   } else {
-    ShowInfo(BuildResultText(result, lang), GetStr(Str::UninstallDoneTitle, lang));
+    ShowInfo(BuildResultText(result, lang),
+             GetStr(Str::UninstallDoneTitle, lang));
   }
   return kUninstallOk;
 }
@@ -770,8 +768,8 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
   }
   if (!missing.empty()) {
     LogTray(L"uninstall-data: " + missing);
-    const std::wstring text = GetStr(Str::UninstallErrorPrefix, lang) + missing +
-                              L"\n\n" +
+    const std::wstring text = GetStr(Str::UninstallErrorPrefix, lang) +
+                              missing + L"\n\n" +
                               GetStr(Str::UninstallErrorNoChanges, lang);
     if (automated) {
       EmitJson(BuildErrorJson("uninstall_helper_missing", missing));
@@ -829,8 +827,9 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
     if (error.code.empty()) error.code = "uninstall_helper_failed";
     if (error.message.empty()) {
       const std::wstring hint = StderrHint(inspectCall.err);
-      error.message = hint.empty() ? "helper exit " + std::to_string(inspectCall.exitCode)
-                                   : Narrow(hint);
+      error.message =
+          hint.empty() ? "helper exit " + std::to_string(inspectCall.exitCode)
+                       : Narrow(hint);
     }
     LogTray(L"uninstall-data: inspect: ошибка helper'а: " + Widen(error.code) +
             L": " + Widen(error.message));
@@ -861,7 +860,8 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
   std::wstring createdDefaultDir;
   auto cleanupCreatedDefault = [&]() {
     if (!createdDefaultDir.empty()) {
-      // Удаляем только если мы его создали и он пуст; чужое/непустое не трогаем.
+      // Удаляем только если мы его создали и он пуст; чужое/непустое не
+      // трогаем.
       RemoveDirectoryW(createdDefaultDir.c_str());
       createdDefaultDir.clear();
     }
@@ -888,7 +888,8 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
       }
       dir = TrimWs(dir);
       if (dir.empty() || !IsAbsolutePath(dir)) {
-        const std::wstring message = GetStr(Str::UninstallBackupDirInvalid, lang);
+        const std::wstring message =
+            GetStr(Str::UninstallBackupDirInvalid, lang);
         LogTray(L"uninstall-data: " + message);
         EmitJson(BuildErrorJson("invalid_path", message));
         return kUninstallError;
@@ -917,9 +918,9 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
   }
 
   if (plan.deleteData) {
-    const int backupAnswer = AskYesNo(
-        GetStr(Str::UninstallFinalBackupQuestion, lang),
-        GetStr(Str::UninstallFinalBackupTitle, lang), true);
+    const int backupAnswer =
+        AskYesNo(GetStr(Str::UninstallFinalBackupQuestion, lang),
+                 GetStr(Str::UninstallFinalBackupTitle, lang), true);
     if (backupAnswer == IDYES) {
       const std::wstring defaultDir = DefaultBackupDir();
       const std::wstring documents = DocumentsDir();
@@ -948,9 +949,9 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
       } else {
         // Отмена picker'а — не отказ от удаления: спрашиваем отдельно.
         cleanupCreatedDefault();
-        const int withoutBackup = AskYesNo(
-            GetStr(Str::UninstallNoBackupQuestion, lang),
-            GetStr(Str::UninstallNoBackupTitle, lang), false);
+        const int withoutBackup =
+            AskYesNo(GetStr(Str::UninstallNoBackupQuestion, lang),
+                     GetStr(Str::UninstallNoBackupTitle, lang), false);
         if (withoutBackup == IDYES) {
           plan.finalBackupDir.clear();
         } else {
@@ -959,9 +960,9 @@ int RunUninstallData(const std::wstring& appDir, strings::Lang lang) {
       }
     } else {
       // Отказ от бэкапа — отдельное подтверждение (по умолчанию «Нет»).
-      const int withoutBackup = AskYesNo(
-          GetStr(Str::UninstallNoBackupQuestion, lang),
-          GetStr(Str::UninstallNoBackupTitle, lang), false);
+      const int withoutBackup =
+          AskYesNo(GetStr(Str::UninstallNoBackupQuestion, lang),
+                   GetStr(Str::UninstallNoBackupTitle, lang), false);
       if (withoutBackup == IDYES) {
         plan.finalBackupDir.clear();
       } else {

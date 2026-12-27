@@ -221,10 +221,12 @@ class Parser {
         ++pos_;
         return true;
       }
-      if (c < 0x20) return SetError("неэкранированный управляющий символ в строке");
+      if (c < 0x20)
+        return SetError("неэкранированный управляющий символ в строке");
       if (c == '\\') {
         ++pos_;
-        if (pos_ >= text_.size()) return SetError("обрыв escape-последовательности");
+        if (pos_ >= text_.size())
+          return SetError("обрыв escape-последовательности");
         const char esc = text_[pos_++];
         switch (esc) {
           case '"':
@@ -256,16 +258,19 @@ class Parser {
             if (!ParseHex4(hi)) return false;
             unsigned int cp = hi;
             if (hi >= 0xD800 && hi <= 0xDBFF) {
-              // Суррогатная пара: старший суррогат обязан идти в паре с младшим.
+              // Суррогатная пара: старший суррогат обязан идти в паре с
+              // младшим.
               if (pos_ + 2 > text_.size() || text_[pos_] != '\\' ||
                   text_[pos_ + 1] != 'u') {
-                return SetError("одиночный старший суррогат в \\u-экранировании");
+                return SetError(
+                    "одиночный старший суррогат в \\u-экранировании");
               }
               pos_ += 2;
               unsigned int lo = 0;
               if (!ParseHex4(lo)) return false;
               if (lo < 0xDC00 || lo > 0xDFFF) {
-                return SetError("неверная суррогатная пара в \\u-экранировании");
+                return SetError(
+                    "неверная суррогатная пара в \\u-экранировании");
               }
               cp = 0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00);
             } else if (hi >= 0xDC00 && hi <= 0xDFFF) {
@@ -277,13 +282,15 @@ class Parser {
           default:
             return SetError("неизвестная escape-последовательность JSON");
         }
-        if (out.size() > kMaxStringBytes) return SetError("слишком длинная строка JSON");
+        if (out.size() > kMaxStringBytes)
+          return SetError("слишком длинная строка JSON");
         continue;
       }
       if (c < 0x80) {
         out.push_back(static_cast<char>(c));
         ++pos_;
-        if (out.size() > kMaxStringBytes) return SetError("слишком длинная строка JSON");
+        if (out.size() > kMaxStringBytes)
+          return SetError("слишком длинная строка JSON");
         continue;
       }
       // Сырой UTF-8: проверяем корректность последовательности, чтобы в UI не
@@ -302,10 +309,12 @@ class Parser {
       } else {
         return SetError("некорректный UTF-8 в строке JSON");
       }
-      if (pos_ + len > text_.size()) return SetError("обрыв UTF-8 в строке JSON");
+      if (pos_ + len > text_.size())
+        return SetError("обрыв UTF-8 в строке JSON");
       for (size_t i = 1; i < len; ++i) {
         const unsigned char b = static_cast<unsigned char>(text_[pos_ + i]);
-        if ((b & 0xC0) != 0x80) return SetError("некорректный UTF-8 в строке JSON");
+        if ((b & 0xC0) != 0x80)
+          return SetError("некорректный UTF-8 в строке JSON");
         cp = (cp << 6) | (b & 0x3F);
       }
       if ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) ||
@@ -315,7 +324,8 @@ class Parser {
       }
       out.append(text_, pos_, len);
       pos_ += len;
-      if (out.size() > kMaxStringBytes) return SetError("слишком длинная строка JSON");
+      if (out.size() > kMaxStringBytes)
+        return SetError("слишком длинная строка JSON");
     }
   }
 
@@ -345,7 +355,8 @@ class Parser {
     if (pos_ < text_.size() && (text_[pos_] == 'e' || text_[pos_] == 'E')) {
       integerSyntax = false;
       ++pos_;
-      if (pos_ < text_.size() && (text_[pos_] == '+' || text_[pos_] == '-')) ++pos_;
+      if (pos_ < text_.size() && (text_[pos_] == '+' || text_[pos_] == '-'))
+        ++pos_;
       if (pos_ >= text_.size() || !IsDigit(text_[pos_])) {
         return SetError("ожидалась экспонента числа JSON");
       }

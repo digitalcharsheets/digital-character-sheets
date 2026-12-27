@@ -36,7 +36,21 @@ The log starts when the feature is enabled; older edits cannot be backfilled.
 `<data-dir>/users/<uid>/history/<character-id>.jsonl`, one revision per line:
 
 ```json
-{"v":1,"id":"m3k2-7f3c","at":"2026-05-12T18:04:11.000Z","source":"save","changes":[{"kind":"changed","path":"stats.strength","before":{"value":10},"after":{"value":12}}],"summary":{"changed":1,"added":0,"removed":0,"bulk":0}}
+{
+  "v": 1,
+  "id": "m3k2-7f3c",
+  "at": "2026-05-12T18:04:11.000Z",
+  "source": "save",
+  "changes": [
+    {
+      "kind": "changed",
+      "path": "stats.strength",
+      "before": { "value": 10 },
+      "after": { "value": 12 }
+    }
+  ],
+  "summary": { "changed": 1, "added": 0, "removed": 0, "bulk": 0 }
+}
 ```
 
 The limit is **2 MiB per sheet**, overridable with `DCS_HISTORY_MAX_BYTES`
@@ -50,10 +64,10 @@ deletes its history; deleting the account removes the user directory.
 Both endpoints require the owner's session; the uid comes from the cookie and
 the sheet id is validated before disk access.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/characters/{id}/history?limit=50&before=…` | Sessions, newest first, with a cursor for the next page. |
-| `DELETE` | `/api/characters/{id}/history` | Clear the log (irreversible); the sheet is untouched. |
+| Method   | Path                                             | Purpose                                                  |
+| -------- | ------------------------------------------------ | -------------------------------------------------------- |
+| `GET`    | `/api/characters/{id}/history?limit=50&before=…` | Sessions, newest first, with a cursor for the next page. |
+| `DELETE` | `/api/characters/{id}/history`                   | Clear the log (irreversible); the sheet is untouched.    |
 
 `GET` caps a page at 50 sessions and about 2000 changes. `limit` is 1…100;
 `before` is the ISO start of the oldest session on the previous page. The

@@ -18,7 +18,7 @@ There is no separate email input and no email login. If the login itself is an
 email address, it is copied to `contactEmail`:
 
 - at registration, without a verification mark (`contactEmailSource:
-  "login-registration"`);
+"login-registration"`);
 - when the login is changed to an email (`login-change`);
 - when the user adds an address in the profile (`manual-add`).
 
@@ -161,9 +161,9 @@ not left next to it; retention removes them on schedule.
       "secure": false,
       "user": "dcs@mail.example.org",
       "password": "…",
-      "caFile": ""
-    }
-  }
+      "caFile": "",
+    },
+  },
 }
 ```
 

@@ -157,7 +157,10 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
   "version": "1.0.0",
   "order": 20,
   "defaultStatus": "published",
-  "name": { "en": "Dark Heresy — 1st Edition", "ru": "Dark Heresy — 1-я редакция" },
+  "name": {
+    "en": "Dark Heresy — 1st Edition",
+    "ru": "Dark Heresy — 1-я редакция"
+  },
   "description": { "en": "…", "ru": "…" },
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
@@ -171,10 +174,17 @@ Every module folder has a `plugin.json` (`src/games/plugin.schema.json`):
   },
   "dependencies": { "host": "^2.0.0", "plugins": {} },
   "entry": { "module": "index.ts#dh1Module" },
-  "sheet": { "mode": "custom", "client": "sheet.tsx", "createForm": "create-form.tsx" },
+  "sheet": {
+    "mode": "custom",
+    "client": "sheet.tsx",
+    "createForm": "create-form.tsx"
+  },
   "i18n": { "en": "i18n/en.json", "ru": "i18n/ru.json" },
   "demo": { "entry": "index.ts#createDemo" },
-  "export": { "json": "index.ts#toPortableJson", "excel": "index.ts#buildExcelSections" },
+  "export": {
+    "json": "index.ts#toPortableJson",
+    "excel": "index.ts#buildExcelSections"
+  },
   "migrations": [],
   "tests": { "conformance": ">=1" }
 }
@@ -236,20 +246,22 @@ pulled into every page:
 const slots = useGameUiSlots(systemId);
 slots?.HeaderSubtitle?.(character, t);
 slots?.CardSummary?.(character, t);
-{slots?.HeaderActions && (
-  <slots.HeaderActions
-    character={character}
-    isCompactView={isCompactView}
-    isPhoneView={isPhoneView}
-  />
-)}
+{
+  slots?.HeaderActions && (
+    <slots.HeaderActions
+      character={character}
+      isCompactView={isCompactView}
+      isPhoneView={isPhoneView}
+    />
+  );
+}
 ```
 
 `loadGameUiSlots(systemId)` caches the loaded object; if the chunk fails the
 host keeps the neutral fallbacks (and logs the error).
 
 The sheet itself is loaded lazily (`components.loadSheet`), so a render error in
-a plugin shows the *sheet unavailable* card instead of breaking the page; the
+a plugin shows the _sheet unavailable_ card instead of breaking the page; the
 header, sidebar, dialogs and JSON export keep working.
 
 `BulkEditor` is data, not a component: the plugin returns
@@ -265,27 +277,27 @@ per-game save handlers out of the page.
 
 `GameModule<TCharacter>` ([`src/games/types.ts`](../src/games/types.ts)):
 
-| Field | Purpose |
-| --- | --- |
-| `id` | `SystemId` (`dnd5e`, `dh1`, `dh2`, …); stored as `systemId` in sheets. |
-| `gameId` | Game family (`dnd`, `darkHeresy`). Editions are grouped by it. |
-| `order` | Sort order in the creation wizard and admin lists. |
-| `defaultStatus` | `published` / `test` / `hidden`; runtime override in the game catalog. |
-| `nameKey`, `descriptionKey` | i18n keys; names are never stored in sheets. |
-| `shortCode` | Locale-independent edition code for the admin character list (`dnd5e`, `dh1e`, `dh2e`); declared in `plugin.json#shortCode` and duplicated in the module, not translated, the full game + edition goes to the tooltip (D29). |
-| `schemaVersion` | Sheet format written and read by the module, its baseline minimum: `4` for `dnd5e`, `11` for `dh1`, `9` for `dh2`, `5` for `sandbox`; the manifest declares it and a future migration chain ends here. |
-| `schema` | Zod schema; `ZodType<TCharacter>` makes `tsc` check it against the type. |
-| `i18n` | Declared locales (`en`/`ru` plus optional extras), merged by the core with an en↔ru fallback. |
-| `capabilities` | Fixed feature flags of the module (edition, +30, fatigue field). |
-| `createDefaults()` | Character draft (no `id`) for forms/tests. |
-| `createDemo()` | Demo character for `/demo` (no `id`). |
-| `components.loadCreateForm` / `loadSheet` | Lazy UI entry points; the host wraps the sheet in `Suspense` + `ErrorBoundary` and passes a typed `ref: SheetHandle` (`saveAll()`). |
-| `ui` | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog`. The host renders a neutral fallback when a slot is missing. The tab icon is not a slot: it is generated from `assets/favicon.svg` (see [plugin-layout.md](plugin-layout.md#icons)). |
-| `export.toPortableJson` | JSON field selection for export 5.2. |
-| `export.buildExcelSections` | Localized Excel sections. |
-| `normalize(raw, options?)` | **Required.** Normalization of the current sheet: coerces types and (with `applyDefaults`) fills missing structures. The core has no per-game branches. |
-| `merge(target, source, config)` | **Required.** Import merge; the host checks only that both sides are the same edition. |
-| `validate(character)` | **Optional.** Cross-field game invariants that the zod schema cannot express; the server calls it after schema/derive and answers `400 invalid_invariant` with `path`/`message`. Pre-existing violations do not block an unrelated save. |
+| Field                                     | Purpose                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                      | `SystemId` (`dnd5e`, `dh1`, `dh2`, …); stored as `systemId` in sheets.                                                                                                                                                                                                                                             |
+| `gameId`                                  | Game family (`dnd`, `darkHeresy`). Editions are grouped by it.                                                                                                                                                                                                                                                     |
+| `order`                                   | Sort order in the creation wizard and admin lists.                                                                                                                                                                                                                                                                 |
+| `defaultStatus`                           | `published` / `test` / `hidden`; runtime override in the game catalog.                                                                                                                                                                                                                                             |
+| `nameKey`, `descriptionKey`               | i18n keys; names are never stored in sheets.                                                                                                                                                                                                                                                                       |
+| `shortCode`                               | Locale-independent edition code for the admin character list (`dnd5e`, `dh1e`, `dh2e`); declared in `plugin.json#shortCode` and duplicated in the module, not translated, the full game + edition goes to the tooltip (D29).                                                                                       |
+| `schemaVersion`                           | Sheet format written and read by the module, its baseline minimum: `4` for `dnd5e`, `11` for `dh1`, `9` for `dh2`, `5` for `sandbox`; the manifest declares it and a future migration chain ends here.                                                                                                             |
+| `schema`                                  | Zod schema; `ZodType<TCharacter>` makes `tsc` check it against the type.                                                                                                                                                                                                                                           |
+| `i18n`                                    | Declared locales (`en`/`ru` plus optional extras), merged by the core with an en↔ru fallback.                                                                                                                                                                                                                      |
+| `capabilities`                            | Fixed feature flags of the module (edition, +30, fatigue field).                                                                                                                                                                                                                                                   |
+| `createDefaults()`                        | Character draft (no `id`) for forms/tests.                                                                                                                                                                                                                                                                         |
+| `createDemo()`                            | Demo character for `/demo` (no `id`).                                                                                                                                                                                                                                                                              |
+| `components.loadCreateForm` / `loadSheet` | Lazy UI entry points; the host wraps the sheet in `Suspense` + `ErrorBoundary` and passes a typed `ref: SheetHandle` (`saveAll()`).                                                                                                                                                                                |
+| `ui`                                      | Optional UI slots (stage 3): `HeaderActions`, `HeaderSubtitle`, `CompactNav`, `BulkEditor`, `CardSummary`, `HouseRulesDialog`. The host renders a neutral fallback when a slot is missing. The tab icon is not a slot: it is generated from `assets/favicon.svg` (see [plugin-layout.md](plugin-layout.md#icons)). |
+| `export.toPortableJson`                   | JSON field selection for export 5.2.                                                                                                                                                                                                                                                                               |
+| `export.buildExcelSections`               | Localized Excel sections.                                                                                                                                                                                                                                                                                          |
+| `normalize(raw, options?)`                | **Required.** Normalization of the current sheet: coerces types and (with `applyDefaults`) fills missing structures. The core has no per-game branches.                                                                                                                                                            |
+| `merge(target, source, config)`           | **Required.** Import merge; the host checks only that both sides are the same edition.                                                                                                                                                                                                                             |
+| `validate(character)`                     | **Optional.** Cross-field game invariants that the zod schema cannot express; the server calls it after schema/derive and answers `400 invalid_invariant` with `path`/`message`. Pre-existing violations do not block an unrelated save.                                                                           |
 
 ## Adding a new edition (example: `dh3`)
 
@@ -315,10 +327,10 @@ per-game save handlers out of the page.
    - `index.ts` — the `GameModule<DH3Character>` object plus the named entry
      points the manifest references (`createDefaults`, `createDemo`,
      `toPortableJson`, `buildExcelSections`).
-   - `plugin.json` — the manifest (see *Plugin manifest*).
+   - `plugin.json` — the manifest (see _Plugin manifest_).
    - `README.md` — the edition's own documentation: what it adds, its rules
-     and test list (English, not gated; see *Plugin-owned documentation*).
-2. **Manifest** — add `src/games/dh3/plugin.json` (see *Plugin manifest*
+     and test list (English, not gated; see _Plugin-owned documentation_).
+2. **Manifest** — add `src/games/dh3/plugin.json` (see _Plugin manifest_
    above) and run `npm run plugins:generate`. The registry is generated; no
    core edit is needed.
 3. **Game metadata** — nothing to edit: the family block in `plugin.json`
@@ -442,11 +454,11 @@ host contexts.
 `scripts/plugins/boundaries.json` and checks every file under
 `src/games/<id>/`:
 
-| List | Meaning |
-| --- | --- |
-| `forbidden` | never importable from a module: `@/app*`, `@/instrumentation`, `fs`, `path`, `child_process`, `os` (with `node:` variants). Saving goes through the host API, not the file system. |
-| `allowed` | always importable: React, zod, react-hook-form, Radix primitives, lucide icons, `@/components/ui/*`, `@/lib/utils`, `@/lib/i18n`, `@/lib/form-validation`, `@/games/plugin-api` (types), `@/games/plugin-host` (host hooks), and `next/font/local` (exact match only; the rest of `next/*` stays forbidden). |
-| `legacy` | debt ratchet. **Empty since stage 5**: plugins no longer import `@/context/*`, `@/hooks/*`, `@/lib/types` or `next/navigation`; the list is kept as the mechanism for future transitional debt. |
+| List        | Meaning                                                                                                                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `forbidden` | never importable from a module: `@/app*`, `@/instrumentation`, `fs`, `path`, `child_process`, `os` (with `node:` variants). Saving goes through the host API, not the file system.                                                                                                                           |
+| `allowed`   | always importable: React, zod, react-hook-form, Radix primitives, lucide icons, `@/components/ui/*`, `@/lib/utils`, `@/lib/i18n`, `@/lib/form-validation`, `@/games/plugin-api` (types), `@/games/plugin-host` (host hooks), and `next/font/local` (exact match only; the rest of `next/*` stays forbidden). |
+| `legacy`    | debt ratchet. **Empty since stage 5**: plugins no longer import `@/context/*`, `@/hooks/*`, `@/lib/types` or `next/navigation`; the list is kept as the mechanism for future transitional debt.                                                                                                              |
 
 `legacy` is a ratchet, not a permission list: adding an import of a listed
 module from one more file fails the check, and so does a stale entry after the

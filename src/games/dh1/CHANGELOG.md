@@ -122,13 +122,12 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
   names promise: Ranged Weapons/Laspistol and the Items card (no duplicate
   baselines).
 
-
 ## [1.38.1] - 2026-12-20
 
 ### Added
 
 - A second skill row with the same name is rejected on save (`400
-  invalid_invariant`); legacy sheets that already contain duplicates still open
+invalid_invariant`); legacy sheets that already contain duplicates still open
   and accept unrelated edits. This uses the host `validate` hook (Plugin SDK
   1.5).
 

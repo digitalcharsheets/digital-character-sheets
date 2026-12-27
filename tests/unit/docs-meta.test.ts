@@ -92,6 +92,21 @@ describe('docs/meta.json: карта → порядок страниц', () => {
     ]);
   });
 
+  it('принимает таблицу, выровненную Prettier', () => {
+    const rows = generator.parseMap(
+      README.replace(
+        '| [one.md](one.md) | First |',
+        '| [one.md](one.md)             | First                |',
+      ),
+    );
+    expect(rows.map((row) => row.path)).toEqual([
+      'one.md',
+      'adr/0001-a.md',
+      'two.md',
+    ]);
+    expect(rows[0]?.description).toBe('First');
+  });
+
   it('собирает корневой meta с папкой ADR на её месте и ссылкой на API', () => {
     const rows = generator.parseMap(README);
     const meta = generator.buildMeta(rows);

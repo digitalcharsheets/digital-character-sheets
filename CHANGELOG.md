@@ -25,8 +25,11 @@ but did not receive annotated release tags, so the tag history restarts with
 the scene fixes it announced were not actually applied; they are corrected in
 0.42.3.
 
-
 ## [Unreleased]
+
+### Changed
+
+- **The format gate covers Markdown and the native tray C++.** `npm run format` and `format:check` now run Prettier on Markdown (`proseWrap: preserve`) and clang-format on `scripts/wintray/**/*.{cpp,h}`; the npm `clang-format` dev dependency makes the C++ check reproducible from `npm ci`. The generated `THIRD-PARTY-NOTICES.md` stays excluded. `npm run verify` checks both in its format step.
 
 ## [0.63.0-rc.2] - 2026-12-27
 
@@ -275,7 +278,6 @@ conversion. Game plugin versions are unchanged.
 - First-run and autostart edge cases: the dialog is shown once per session
   only when credentials exist and `firstRunSeen` is false, and the Startup
   shortcut is the single source of truth for autostart.
-
 
 ## [0.59.0-rc.2] - 2026-12-25
 
@@ -1741,8 +1743,7 @@ output unchanged.
   the list cannot disagree with the layout after a concurrent write.
 - **Dead code and dictionary cleanup.** The unused `scenes.zoomReset` and
   `scenes.zoomResetTitle` keys were removed (2 109 keys per dictionary, hashes
-  updated) and the `test-only` export cap was lowered from 180 to the actual
-  178.
+  updated) and the `test-only` export cap was lowered from 180 to the actual 178.
 - **Documentation and contracts.** [scene.md](docs/system/scene.md),
   [parties.md](docs/system/parties.md), [display.md](docs/system/display.md),
   [transfer.md](docs/system/transfer.md), [parties.md](docs/parties.md),
@@ -2050,8 +2051,7 @@ output unchanged.
   a token prunes a one-member group and its initiative row; duplicate, paste
   and scene duplicate give a copied group a new id (a copied singleton loses
   the group); templates strip token groups.
-- **Scene v10, portable 5.8, API 1.15.0, OpenAPI v10, `data:upgrade` target
-  10.** A token may carry an optional `groupId` (`grp_` + 10 Crockford, the
+- **Scene v10, portable 5.8, API 1.15.0, OpenAPI v10, `data:upgrade` target 10.** A token may carry an optional `groupId` (`grp_` + 10 Crockford, the
   same id space as a primitive group); groups are flat and homogeneous — there
   is no `groups[]` registry or nesting, and the same `groupId` may not appear
   on both primitives and tokens (`400 invalid_payload`; an invalid token group
@@ -2091,7 +2091,7 @@ output unchanged.
   the baseline (D77–D83 kept scene 9 / portable 5.7; D85 moves it again to
   scene 11 / 5.9). An operator upgrades a
   scene 9 data directory with one offline run (`npm run data:upgrade --
-  --dry-run`, then `--apply`; archive: `node ops/data-upgrade.mjs`): the 9→10
+--dry-run`, then `--apply`; archive: `node ops/data-upgrade.mjs`): the 9→10
   step is identity plus `rev+1`, a fresh `updatedAt` and a `.bak`; party 4,
   the profile and the sheets do not move. A pre-D84 build refuses v10 files at
   preflight and cannot restore a 5.8 export, so rollback needs the pre-upgrade
@@ -2173,8 +2173,7 @@ output unchanged.
   templates, scene duplicate and the knife; a Boolean result does not inherit
   it. No new UI text was needed: the field reuses the existing
   `scenes.strokeWidth` key, so both dictionaries stay at 2 217 keys.
-- **Scene v11, portable 5.9, API 1.16.0, OpenAPI v11, `data:upgrade` target
-  11.** `width` is accepted on every shape in strict v11 (finite 0.1–2; an
+- **Scene v11, portable 5.9, API 1.16.0, OpenAPI v11, `data:upgrade` target 11.** `width` is accepted on every shape in strict v11 (finite 0.1–2; an
   out-of-range or wrong-type value answers `400 invalid_payload`), while
   strict v10 and older records, and the lazy upgrades v5–v10, reject it on
   `rect`/`ellipse`/`polygon`/closed `arc` because the field did not exist
@@ -2253,8 +2252,7 @@ output unchanged.
   800/800, `diorama-world.ts` 566/800 and `scene-canvas.tsx` 843/911. Seven
   new host unit files — five core (`scene-v11-width`, `scene-v11-width-ops`,
   `scene-v11-migration`, `data-upgrade-scenes-v11`, `api/import-scenes-v59`)
-  and two UI (`scene-stroke-width-panel` 343, `scene-stroke-width-fixture`
-  129) — with support `scene-v11-width`, `scene-stroke-width`,
+  and two UI (`scene-stroke-width-panel` 343, `scene-stroke-width-fixture` 129) — with support `scene-v11-width`, `scene-stroke-width`,
   `scene-stroke-width-fixtures` and `portable-v59-fixtures`;
   `transfer-portable-v59` and `openapi-scene-v11{,-matrix}` replace the
   v58/v10 names. The host set is **731 files** (286 under
@@ -2395,7 +2393,6 @@ output unchanged.
 - Window on a round wall produces a clean open arc with a gap instead of a
   block-like opening; Window no longer ignores non-wall fills.
 
-
 ### Changed (D74b)
 
 - **Exact Merge/Subtract for straight, arc and cubic shapes (D74b).** Boolean
@@ -2414,7 +2411,6 @@ output unchanged.
   untouched; the preview uses the same exact engine, crops to the result and is
   computed once per change of the scene, selection or base. `path` operands
   with cubic segments no longer use the temporary flattening path.
-
 
 ### Added (D74c)
 
@@ -2504,7 +2500,6 @@ output unchanged.
 - **Moving a transformed shape no longer distorts it.** Translation changes
   only the matrix's `e`/`f` (rounded, identity omitted when it lands back),
   leaving the authored local geometry intact.
-
 
 ## [0.55.1-rc.2] - 2026-12-17
 
@@ -2873,7 +2868,7 @@ schema, export/API version or allowlist changes.
   standee geometry, depth sort, allowlist, SVG snapshot, view mode/local
   persistence, toggle and memoization; `tests/visual/display.spec.ts` covers
   the TV diorama in three themes and RU, the fallback toggle, `304` stability,
-  >=12 px labels and the flat tablet/phone screens.
+  > =12 px labels and the flat tablet/phone screens.
 
 ### Performance
 
@@ -3150,7 +3145,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
   mobile rail for phones); there are no per-block Edit/Save buttons any more.
   Sections save themselves through `useSectionDraft` (700 ms debounce, blur/
   focusout, flush on exit) and return `{ draft, setDraft, setPatch, dirty,
-  flush, reset }`; `useSectionSave(active, save)` covers aggregate drafts, and
+flush, reset }`; `useSectionSave(active, save)` covers aggregate drafts, and
   `useSheetSaveRegistry` exposes `{ register, saveAll, discardAll, hasDirty }`
   with `SheetSaveRegistryProvider` from `@/games/plugin-host`. Leaving edit
   mode with unsent local drafts opens one Save / Discard / Stay dialog; Add
@@ -3460,7 +3455,7 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
   (`src/lib/transfer/party-export.ts`, `src/components/transfer/`), removing
   the `parties → transfer` edge.
 - Documentation updated: `docs/systems.md`, `docs/system/{kernel,parties,
-  scene,display}.md`, `docs/openapi` layout in `docs/api.md`, `docs/i18n.md`,
+scene,display}.md`, `docs/openapi` layout in `docs/api.md`, `docs/i18n.md`,
   `docs/testing.md`, `docs/security.md`, `CONTRIBUTING.md`, `docs/adr/0008`.
 
 ### Fixed
@@ -3472,7 +3467,7 @@ data-storage layout, UI text and behaviour are the same as 0.45.0.
 
 - Verification for the release: `npm run verify` green (2 781 unit tests, the
   build and 98/98 smoke checks on the stand) and `npm run test:visual --grep
-  "@fast"` 179/179. The full visual run has known pre-existing failures
+"@fast"` 179/179. The full visual run has known pre-existing failures
   outside this plan (stale `scene-editor.tablet` baseline without the “Hand”
   toolbar button, plugin and audit scenes from TABLES2); the list is in the
   workspace tracker `_NEW_SYSTEMS_PROMPT.md` §8.
@@ -3488,7 +3483,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
 
 - **Visit cards on the table show translated facts.** The `partySummary`
   contract gained `subtitleParts`: an array of translatable facts (`labelKey?`,
-  `valueKey?`, `value?`) that the host joins with ` · `; the public display
+  `valueKey?`, `value?`) that the host joins with `·`; the public display
   screen renders the same facts.
 - **Summary conditions can carry a full-list title.** The contract gained an
   optional free-text `title` on a summary condition, so an overflow badge can
@@ -3585,8 +3580,8 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
   panel started listing every PC grant.
 - **Players only get a card for another person's sheet.** A players-visible NPC
   or another player's grant no longer opens a full sheet: `GET
-  /api/parties/{id}/characters/{memberId}/{characterId}` answers `403
-  summary_only` for any grant that is not the caller's own sheet, and the roster
+/api/parties/{id}/characters/{memberId}/{characterId}` answers `403
+summary_only` for any grant that is not the caller's own sheet, and the roster
   shows those entries as `summary` (the plugin visit card stays). The GM still
   reads grantees' sheets by grant.
 - **The GM opens own cards even from a “Summary only” grant.** A card of the
@@ -3686,7 +3681,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
   used by another table at selection time; `/join` shows the second-table
   warning after joining.
 - **API:** `If-Match` on `PATCH /api/parties/{id}` (optional, `409
-  rev_mismatch`; invalid header `400 invalid_if_match`), `API_VERSION` 1.5.0.
+rev_mismatch`; invalid header `400 invalid_if_match`), `API_VERSION` 1.5.0.
   The edit dialog sends the table revision and reports a conflict instead of
   overwriting another window's edit.
 
@@ -3829,7 +3824,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md) and
 - **Scene folders, drag reorder and “last scene” memory.** The GM list can
   group scenes by an optional folder (`folder`, up to 40 chars, edited in the
   scene inspector), drag scenes into a saved order (`PUT
-  /api/parties/{id}/scenes/order`, `sceneOrder`, `scenesRev` bumped) and returns
+/api/parties/{id}/scenes/order`, `sceneOrder`, `scenesRev` bumped) and returns
   to the last scene opened in this browser (per table; the order and folders
   stay server-side). The scene cap grows to **50**.
 - **Initiative is grouped by token kind.** Rows are grouped under
@@ -4235,7 +4230,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md) and
 
 - A table moved to the trash now really appears in **Trash** on `/archive` and
   can be restored by its owner (`GET /api/parties/trash`, `POST
-  /api/parties/trash/{id}/restore`). Before, the action only removed the
+/api/parties/trash/{id}/restore`). Before, the action only removed the
   directory from `data/parties` and the UI had no list or restore, so the table
   looked lost until the operator restored it.
 - The archive tabs follow the useful order **Characters → Tables → Trash**;
@@ -4253,7 +4248,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md) and
 ### Added
 
 - A GM adds their own sheets to the table as **NPC**: `PUT
-  /api/parties/{id}/npcs` replaces only the GM's `kind: npc` grants, and
+/api/parties/{id}/npcs` replaces only the GM's `kind: npc` grants, and
   `visibleToPlayers` hides an NPC from players while keeping it in the GM
   roster. The table screen gets **Add NPC** and a one-click visibility switch
   on each GM-owned NPC card.
@@ -4635,7 +4630,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
   and no stored file; the same login keeps its colour across display-name
   renames and across the three themes. The colour is a secondary cue —
   collisions are expected — and every palette value keeps white initials at
-  >= 4.5:1 (`tests/unit/avatar.test.ts`).
+  > = 4.5:1 (`tests/unit/avatar.test.ts`).
 - UI kit contract: `src/components/ui/kit.registry.ts` lists every primitive,
   its sizes and the allowed one-off overrides, and `tests/unit/ui-kit.test.ts`
   enforces it. Buttons gain `dense`, `dense-icon`, `touch`, `touch-icon` and
@@ -4674,7 +4669,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
 - `scripts/dcs-backup.sh` archives the data directory with rotation and a
   SHA-256 sidecar; `scripts/dcs-restore-test.sh` unpacks a backup into a
   temporary data directory and checks `/api/health`; `dcs-prod.sh deploy
-  --backup` takes a backup before an upgrade.
+--backup` takes a backup before an upgrade.
 - `src/lib/env.ts` validates all runtime `DCS_*` values at startup; malformed
   numbers, URLs, cookie flags, TOTP keys or inline config now abort the boot.
   `.env.example` documents the variables.
@@ -4738,7 +4733,7 @@ Game plugin changes: see the [`dh1`](src/games/dh1/CHANGELOG.md),
 - Every `/api` response carries `X-API-Version` (also `info.version` in
   OpenAPI); plugins can declare a `validate(character)` hook for game
   invariants (`400 invalid_invariant`, Plugin API 1.5.0); `POST
-  /api/auth/profile/delete` replaces a body-bearing `DELETE`.
+/api/auth/profile/delete` replaces a body-bearing `DELETE`.
 - Read caches are bounded (LRU 512 entries / 5 min for files, 64 users / 60 s
   for sheet lists), so memory does not grow until restart.
 - A standalone release archive (`npm run release`) with `.tar.gz`, `.zip` and
@@ -4815,7 +4810,7 @@ four tabs plus a short sudo window for protected actions.
 - Status colours are tokens end to end: condition badges use success/secondary,
   quest priorities use destructive/warning/info, and danger panels, banners and
   the error screen use the soft pair instead of `bg-destructive/10
-  text-destructive` (2.79:1 on the dark card).
+text-destructive` (2.79:1 on the dark card).
 - Archived sheets can be moved straight to the trash from `/archive` with the
   same confirmation as the dashboard delete; restoring first is no longer
   required. `DELETE /api/characters/{id}` accepts an archived sheet.
@@ -5388,7 +5383,7 @@ Two-factor sign-in, an archive with a 14-day trash, and a security pass.
 ### Added
 
 - Two-factor authentication (TOTP, RFC 6238 on `node:crypto`): `POST
-  /api/auth/totp/setup` returns the base32 secret, an `otpauth://` URI and a QR
+/api/auth/totp/setup` returns the base32 secret, an `otpauth://` URI and a QR
   generated on the server (`src/lib/qr-codegen.ts`, the vendored Project Nayuki
   encoder, MIT), so the secret never leaves the installation; `enable` returns
   ten one-time backup codes, and `disable`/`backup-codes` need the current
@@ -5397,8 +5392,8 @@ Two-factor sign-in, an archive with a 14-day trash, and a security pass.
   code, and recovery or an admin reset switches 2FA off. Sign-in without the code
   answers `401 totp_required`, with a wrong one `401 totp_invalid`.
 - Archive and trash: `archive/` and `trash/` inside every account, `GET
-  /api/characters/archive`, `POST /api/characters/{id}/archive`, `POST
-  /api/characters/{id}/restore`, `GET|DELETE /api/characters/trash`, an
+/api/characters/archive`, `POST /api/characters/{id}/archive`, `POST
+/api/characters/{id}/restore`, `GET|DELETE /api/characters/trash`, an
   `/archive` page with both lists and an "Archive" action on character cards.
   Deleted sheets stay for 14 days with `deletedAt`/`expiresAt` metadata and are
   purged automatically; account deletion leaves a shadow copy in
@@ -5424,7 +5419,7 @@ Two-factor sign-in, an archive with a 14-day trash, and a security pass.
   `Sec-Fetch-Site`) live in `src/proxy.ts`; the session cookie is
   `__Host-dcs_session` in production (the old `dcs_session` is still read for 14
   days); `/api/search` is rate limited and `/login` answers `X-Robots-Tag:
-  noindex`; quotas are 100 sheets and 50 MiB per account, grandfathered for
+noindex`; quotas are 100 sheets and 50 MiB per account, grandfathered for
   accounts already over them; `user.json` moves to schema v5 and scrypt to
   N=2^15, parameters are rehashed on the next successful sign-in. A nonce CSP
   was prototyped and rejected with a measurement (p95 6–10 → 21–22 ms), and the
@@ -5664,7 +5659,7 @@ A dead-code gate and a lighter repository.
   which calls `promisify(crypto.scrypt)` while loading and has no `crypto.scrypt`
   in a browser; the policy now lives in `security/password-policy.ts`, and a
   unit test forbids client modules from importing `security/{password,scrypt,
-  phrase}`, `server-*` and `node:fs`/`node:crypto`. The API was never affected —
+phrase}`, `server-*` and `node:fs`/`node:crypto`. The API was never affected —
   only the client bundle, so `/login` was the only broken screen.
 
 ## [0.16.0] - 2026-11-22

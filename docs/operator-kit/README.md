@@ -46,7 +46,7 @@ lawyer or a data-protection specialist.
   contact.
 - **Destruction acts.** When a sheet, account or table is really removed from
   the trash (expiry, a user's “delete forever” or `node scripts/trash.mjs
-  purge`), the app writes an act and a journal line under
+purge`), the app writes an act and a journal line under
   `<data-dir>/destruction/`; `node scripts/trash.mjs acts` lists them and
   `node scripts/trash.mjs journal` exports the journal as JSONL. The act and
   the journal are kept for three years (Roskomnadzor order No. 179) and are

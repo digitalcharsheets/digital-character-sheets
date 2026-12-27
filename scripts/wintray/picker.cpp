@@ -42,9 +42,9 @@ bool ShowPicker(HWND owner, const std::wstring& initialDir,
     return false;
   }
   IFileOpenDialog* dialog = nullptr;
-  HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr,
-                                CLSCTX_INPROC_SERVER, IID_IFileOpenDialog,
-                                reinterpret_cast<void**>(&dialog));
+  HRESULT hr =
+      CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                       IID_IFileOpenDialog, reinterpret_cast<void**>(&dialog));
   if (FAILED(hr) || dialog == nullptr) {
     if (error != nullptr) *error = HResultText(hr);
     return false;
@@ -58,10 +58,9 @@ bool ShowPicker(HWND owner, const std::wstring& initialDir,
   if (!title.empty()) dialog->SetTitle(title.c_str());
   if (!initialDir.empty() && DirExists(initialDir)) {
     IShellItem* folderItem = nullptr;
-    if (SUCCEEDED(SHCreateItemFromParsingName(initialDir.c_str(), nullptr,
-                                              IID_IShellItem,
-                                              reinterpret_cast<void**>(
-                                                  &folderItem))) &&
+    if (SUCCEEDED(SHCreateItemFromParsingName(
+            initialDir.c_str(), nullptr, IID_IShellItem,
+            reinterpret_cast<void**>(&folderItem))) &&
         folderItem != nullptr) {
       dialog->SetFolder(folderItem);
       folderItem->Release();
@@ -146,8 +145,7 @@ bool IsLocalFixedFolder(const std::wstring& path) {
        {L"OneDrive", L"OneDriveConsumer", L"OneDriveCommercial"}) {
     wchar_t buffer[32768];
     const DWORD length = GetEnvironmentVariableW(
-        name, buffer,
-        static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0])));
+        name, buffer, static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0])));
     if (length > 0 && length < sizeof(buffer) / sizeof(buffer[0])) {
       if (IsUnderDir(path, std::wstring(buffer, length))) return false;
     }

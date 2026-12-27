@@ -1,0 +1,12 @@
+---
+Language: Cpp
+BasedOnStyle: Google
+ColumnLimit: 80
+IndentWidth: 2
+UseTab: Never
+DerivePointerAlignment: false
+PointerAlignment: Left
+# Windows-заголовки зависят от порядка включения: windows.h должен идти
+# раньше shellapi/commctrl. Поэтому C++-include-ы не сортируем.
+SortIncludes: Never
+IncludeBlocks: Preserve

@@ -120,7 +120,6 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 - The talents visual frame now scrolls to `#talents-section`, so it no longer
   duplicates the skills frame.
 
-
 ## [1.36.1] - 2026-12-20
 
 ### Changed
@@ -280,7 +279,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 ### Added
 
 - The sheet rejects a second row with the same skill name (`400
-  invalid_invariant` on save). A legacy sheet that already contains duplicates
+invalid_invariant` on save). A legacy sheet that already contains duplicates
   still opens and accepts unrelated edits; only a new duplicate is rejected.
   This uses the host `validate` hook (Plugin SDK 1.5).
 
@@ -701,7 +700,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 ### Added
 
-- Options from *Enemies Within*, *Enemies Without* and *Enemies Beyond*: 15
+- Options from _Enemies Within_, _Enemies Without_ and _Enemies Beyond_: 15
   home worlds, 13 backgrounds and 12 roles, with aptitudes, skills, talents and
   full EN/RU bonus texts.
 - Elite advances: Sister of Battle (750 XP) and Astropath (300 XP).

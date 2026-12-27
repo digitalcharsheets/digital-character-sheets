@@ -11,6 +11,12 @@ const config = {
   bracketSpacing: true,
   arrowParens: 'always',
   endOfLine: 'lf',
+  // Markdown: сохранять ручные переносы абзацев — docs читаются людьми.
+  proseWrap: 'preserve',
+
+  // YAML-frontmatter документации исторически в двойных кавычках: это не
+  // JS-стиль, а данные для fumadocs; не переписываем его ради singleQuote.
+  overrides: [{ files: '*.md', options: { singleQuote: false } }],
 
   plugins: [
     // «isort»-часть: сортировка и группировка импортов. Должен быть первым.

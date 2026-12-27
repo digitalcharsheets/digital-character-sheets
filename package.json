@@ -37,8 +37,8 @@
     "lint:fix": "eslint . --fix",
     "eol:check": "node scripts/check-eol.mjs",
     "eol:fix": "node scripts/check-eol.mjs --fix",
-    "format": "npm run eol:fix && prettier --write .",
-    "format:check": "npm run eol:check && prettier --check .",
+    "format": "npm run eol:fix && prettier --write . && node scripts/quality/format-wintray.mjs --write",
+    "format:check": "npm run eol:check && prettier --check . && node scripts/quality/format-wintray.mjs --check",
     "legal:scan": "node scripts/legal/scan.mjs",
     "legal:shingles": "node scripts/legal/shingles.mjs check",
     "legal:shingles:index": "node scripts/legal/shingles.mjs index",
@@ -111,7 +111,9 @@
     "postinstall": "node scripts/plugins/generate.mjs",
     "pretest": "node scripts/plugins/generate.mjs && node scripts/icons/build.mjs",
     "pretypecheck": "node scripts/plugins/generate.mjs && node scripts/icons/build.mjs",
-    "predeadcode:check": "node scripts/plugins/generate.mjs"
+    "predeadcode:check": "node scripts/plugins/generate.mjs",
+    "format:cpp": "node scripts/quality/format-wintray.mjs --write",
+    "format:cpp:check": "node scripts/quality/format-wintray.mjs --check"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -166,6 +168,7 @@
     "@types/smtp-server": "^3.5.13",
     "ajv": "^8.20.0",
     "autocannon": "^9.0.0",
+    "clang-format": "1.8.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
     "eslint-plugin-jsx-a11y": "^6.10.2",

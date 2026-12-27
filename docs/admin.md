@@ -24,12 +24,12 @@ previous place; a cold 403 therefore does not leave a dead Back button.
 
 The panel is split into four real URLs:
 
-| Tab | URL | Contents |
-| --- | --- | --- |
-| Overview | `/admin` | Active/deleted counts, sign-ins 24 h/7 d, live sessions and server load. |
-| Users | `/admin/users` | Search, role/status filters, sorting, pagination, create/restore, edit/block/delete. |
-| Management | `/admin/manage` | Site modes, games and editions, site title. |
-| Mail | `/admin/mail` | Mail queue, pause, test letter and service campaign. |
+| Tab        | URL             | Contents                                                                             |
+| ---------- | --------------- | ------------------------------------------------------------------------------------ |
+| Overview   | `/admin`        | Active/deleted counts, sign-ins 24 h/7 d, live sessions and server load.             |
+| Users      | `/admin/users`  | Search, role/status filters, sorting, pagination, create/restore, edit/block/delete. |
+| Management | `/admin/manage` | Site modes, games and editions, site title.                                          |
+| Mail       | `/admin/mail`   | Mail queue, pause, test letter and service campaign.                                 |
 
 All four tabs share the `SudoProvider`, the same access panel and the same
 server-side checks.
@@ -115,20 +115,20 @@ actually checks against the host. Version axes and their bump rules are in
 [development.md](development.md); manifest fields are in
 [plugin-sdk.md](plugin-sdk.md).
 
-| Control | Stored as | Effect |
-| --- | --- | --- |
-| Current visibility | `plugins[id].visibility` | Overrides the manifest `defaultStatus`: |
-| Enabled | `plugins[id].enabled` | `false` removes the plugin from creation, menus and `/demo`; existing sheets open read-only with a banner and JSON export still works (D9). |
+| Control              | Stored as                  | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current visibility   | `plugins[id].visibility`   | Overrides the manifest `defaultStatus`:                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Enabled              | `plugins[id].enabled`      | `false` removes the plugin from creation, menus and `/demo`; existing sheets open read-only with a banner and JSON export still works (D9).                                                                                                                                                                                                                                                                                                            |
 | Use the game's theme | `plugins[id].useHostTheme` | `true` replaces the plugin palette and font with the core ones on the sheet, `/share` and `/demo`; layout and CSS module stay. Default `false`. The gear button in the Settings column opens the per-edition dialog. A player can additionally opt out of game themes globally in **Settings → Interface**; there the switch is off by default, so on an owned sheet the plugin theme appears only when the admin allows it and the player enables it. |
 
 Tags from the manifest are stored but intentionally not displayed (D15).
 The visibility matrix:
 
-| Status | Who sees it in `/new`, `/demo` and menus |
-| --- | --- |
-| `published` | everyone (including guests) |
-| `test` | `tester` and `admin` |
-| `hidden` | `admin` only |
+| Status      | Who sees it in `/new`, `/demo` and menus |
+| ----------- | ---------------------------------------- |
+| `published` | everyone (including guests)              |
+| `test`      | `tester` and `admin`                     |
+| `hidden`    | `admin` only                             |
 
 The same section also shows a **Demo** link for plugins whose manifest declares
 a demo entry, and the **Site title** card below it.

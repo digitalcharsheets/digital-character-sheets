@@ -38,7 +38,7 @@ Next/агент не нужны: в фейковом kit вместо агент
   отдельный старый `runtime\node.exe` (не предок) по-прежнему → `2`;
 - автозапуск через пункт меню (хук `1014`): создаёт Startup-ярлык
   `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
-  Digital Character Sheets.lnk` → `dcs-tray.exe --background`, повторный
+Digital Character Sheets.lnk` → `dcs-tray.exe --background`, повторный
   вызов удаляет;
 - `win11-firstrun.ps1`: авто-диалог первого входа в `--background`, пароль в
   буфере обмена по кнопке, чекбокс автозапуска/ярлык, `open` из диалога,
@@ -60,7 +60,7 @@ Next/агент не нужны: в фейковом kit вместо агент
   фейковый): helper `--inspect` напрямую и `--uninstall-data` с test-hook
   env: `inspect`, `keep`, `cancel` (код 2), `delete-data,no-backup` (бэкапы и
   соседний `.before-restore-*` целы), `delete-backups`, `delete-data,backup,
-  delete-backups` с финальным архивом в выбранной папке, нет данных/бэкапов
+delete-backups` с финальным архивом в выбранной папке, нет данных/бэкапов
   (код 0 без диалогов), `--remove-lan` без правила (0 без UAC). LOCALAPPDATA
   подменяется на изолированный WorkRoot, установленный app не меняется;
 - `win11-settings.ps1` (этапы 7–9): окно параметров (хук `1009` →
@@ -90,19 +90,19 @@ Next/агент не нужны: в фейковом kit вместо агент
 
 ## Файлы
 
-| Файл | Назначение |
-| --- | --- |
-| `fake-agent.mjs` | Фейковый NDJSON-агент; в kit копируется как `launcher.mjs`. |
-| `prepare-fake-kit.mjs` | Собирает `scripts/wintray/build/win11-smoke/fake-kit/` и `fake-kit.zip` (dcs-tray.exe, fake launcher, `runtime/node.exe` из кэша, package.json). |
-| `win11-common.ps1` | Общие функции сценариев (Pass/Check/Wait-Until/JSON-чтение/сброс состояния/P-вызовы); оркестратор push-ит его в `%TEMP%\dcs-win11-stand`, сценарии подключают dot-source. |
-| `win11-smoke.ps1` | Основной сценарий (CLI/запуск/stop/restart/exit/background/shutdown/`--report-running`/старый процесс/нет node/автозапуск из меню). |
-| `win11-firstrun.ps1` | Первый вход и автозапуск: диалог, буфер обмена, чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню, `--report-running` → 4. |
-| `win11-settings.ps1` | Этапы 7–9: окно параметров, порт/port_busy, автозапуск, `moveData`/`cleanupPending`, `backup`, `restore`, recovery-событие. |
-| `win11-lan.ps1` | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`. |
-| `win11-uninstall.ps1` | Этап 10 на реальном установленном app: helper `--inspect`, test-hook ветки `--uninstall-data` (inspect/keep/cancel/delete-data/delete-backups/финальный бэкап/нет данных), `--remove-lan` без правила; изолированный LOCALAPPDATA. |
-| `win11-language.ps1` | rc.2: выбор языка в окне параметров (COMBOBOX 3019), `setLanguage` без перезапуска сервера, persist после рестарта, откат при ошибке, CLI `--lang`/desktop.json/битый файл/64; fake-kit. |
+| Файл                      | Назначение                                                                                                                                                                                                                                                                       |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fake-agent.mjs`          | Фейковый NDJSON-агент; в kit копируется как `launcher.mjs`.                                                                                                                                                                                                                      |
+| `prepare-fake-kit.mjs`    | Собирает `scripts/wintray/build/win11-smoke/fake-kit/` и `fake-kit.zip` (dcs-tray.exe, fake launcher, `runtime/node.exe` из кэша, package.json).                                                                                                                                 |
+| `win11-common.ps1`        | Общие функции сценариев (Pass/Check/Wait-Until/JSON-чтение/сброс состояния/P-вызовы); оркестратор push-ит его в `%TEMP%\dcs-win11-stand`, сценарии подключают dot-source.                                                                                                        |
+| `win11-smoke.ps1`         | Основной сценарий (CLI/запуск/stop/restart/exit/background/shutdown/`--report-running`/старый процесс/нет node/автозапуск из меню).                                                                                                                                              |
+| `win11-firstrun.ps1`      | Первый вход и автозапуск: диалог, буфер обмена, чекбокс/Startup-ярлык, `open`, `setFirstRunSeen`, повторный показ из меню, `--report-running` → 4.                                                                                                                               |
+| `win11-settings.ps1`      | Этапы 7–9: окно параметров, порт/port_busy, автозапуск, `moveData`/`cleanupPending`, `backup`, `restore`, recovery-событие.                                                                                                                                                      |
+| `win11-lan.ps1`           | LAN/UAC фазы: `prepare` → клик UAC с хоста → `finish` → `cleanup`.                                                                                                                                                                                                               |
+| `win11-uninstall.ps1`     | Этап 10 на реальном установленном app: helper `--inspect`, test-hook ветки `--uninstall-data` (inspect/keep/cancel/delete-data/delete-backups/финальный бэкап/нет данных), `--remove-lan` без правила; изолированный LOCALAPPDATA.                                               |
+| `win11-language.ps1`      | rc.2: выбор языка в окне параметров (COMBOBOX 3019), `setLanguage` без перезапуска сервера, persist после рестарта, откат при ошибке, CLI `--lang`/desktop.json/битый файл/64; fake-kit.                                                                                         |
 | `win11-language-real.ps1` | То же на **реальном установленном app** (настоящий агент): стартовый язык из seeded `desktop.json`, переключение EN/RU/auto, `setLanguage` без перезапуска сервера (health/порт/`tray.log`), persist после рестарта, CLI `--lang`; запускается после l2, опционально `-Cleanup`. |
-| `run-win11-smoke.sh` | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC. |
+| `run-win11-smoke.sh`      | Оркестратор: push zip, smoke, first-run, клики UAC, cleanup; сохраняет лог и скриншоты UAC.                                                                                                                                                                                      |
 
 ## Подготовка
 
@@ -382,7 +382,7 @@ helper'а и дерево изолированного WorkRoot.
    а в данных/бэкапах есть тестовые файлы (можно создать вручную в
    `%LOCALAPPDATA%\DigitalCharsheets\data` и `...\backups`; секреты не
    нужны). Запустить `%LOCALAPPDATA%\DigitalCharsheets\app\dcs-tray.exe
-   --uninstall-data --app-dir "%LOCALAPPDATA%\DigitalCharsheets\app"`.
+--uninstall-data --app-dir "%LOCALAPPDATA%\DigitalCharsheets\app"`.
 2. **Keep по умолчанию**: «Удалить данные?» → «Нет»; «Удалить резервные
    копии?» → «Нет»; итогового MessageBox нет, код `0`, файлы на месте.
    Скриншот первого вопроса — в `reports/wintray/`.

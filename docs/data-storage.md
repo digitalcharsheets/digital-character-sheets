@@ -98,20 +98,20 @@ files are served from a process-local cache (see
 ## `consents.jsonl` — proof of acceptance
 
 Append-only JSONL: one line per **event**, never an in-place update. Rewriting the
-file would destroy the very thing it exists for — evidence of *when* and *what*
+file would destroy the very thing it exists for — evidence of _when_ and _what_
 the account accepted.
 
 ```
 {"uid":"…","version":"2026-11-26","termsVersion":"2026-11-26","source":"login","at":"2026-11-26T21:41:58.176Z"}
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `uid` | account id; the only link to the person, and the profile may be gone |
-| `at` | ISO timestamp of the acceptance |
-| `version` | accepted revision of the privacy policy (`PRIVACY_VERSION`) |
+| Field          | Meaning                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `uid`          | account id; the only link to the person, and the profile may be gone                                      |
+| `at`           | ISO timestamp of the acceptance                                                                           |
+| `version`      | accepted revision of the privacy policy (`PRIVACY_VERSION`)                                               |
 | `termsVersion` | accepted revision of the terms of use (`TERMS_VERSION`); absent for rows written before the terms existed |
-| `source` | `register`, `login` or `erasure` |
+| `source`       | `register`, `login` or `erasure`                                                                          |
 
 Rules the code keeps:
 
@@ -169,29 +169,29 @@ directory and sheets stay where they are.
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `uid` | Immutable UUID; also the directory name. |
-| `username` | Normalized login (lowercase, trimmed). The login index key. |
-| `displayName` | Human-readable name shown in the UI. |
-| `passwordHash` | Salted `scrypt` hash (`scrypt$N$r$p$<salt>$<hash>`, see [`src/lib/security/scrypt.ts`](../src/lib/security/scrypt.ts)). Unsalted SHA-256 values written by older versions are verified once and transparently replaced on the next successful login. |
-| `role` | `user`, `tester` or `admin`. Missing/invalid values are treated as `user` (fail-closed). `tester` sees `test` editions but has no access to `/admin` or admin API. |
-| `isBlocked` | When true, login is refused and existing sessions stop working. |
-| `blockedAt` | Timestamp set while blocked; removed on unblock. |
-| `lastLoginAt` | Updated on successful login; absent before the first login. |
-| `mustChangePassword` | Present only for the bootstrap admin; removed after a password change. |
-| `recoveryPhrase` | Salted `scrypt` hash of the normalized phrase (`src/lib/security/phrase.ts`). The phrase itself is never stored; older plaintext values are re-hashed on the first successful verification and by the startup pass. |
-| `totp` | Optional second factor: `{ secret, enabledAt?, lastStep? }`. `secret` is AES-256-GCM ciphertext (`v1.<iv>.<tag>.<cipher>`) keyed by `DCS_TOTP_KEY` with the uid as AAD; `enabledAt` is absent while enrollment is pending; `lastStep` blocks code replay. |
-| `totpBackupCodes` | Keyed hashes of up to ten one-time backup codes; the codes themselves are shown once and never stored. |
-| `language` | Optional chosen UI language (`en` or `ru`). Missing means "never picked": the first document then follows the `dcs_language` cookie or `Accept-Language`. Login copies it into the cookie; `PUT /api/auth/preferences` rewrites it. |
-| `characterOrder` | Optional dashboard order: sheet ids in display order. Missing or empty means "most recently modified first". Unknown ids are ignored (a sheet may be deleted elsewhere), new sheets go last; `PUT /api/characters/order` rewrites it, capped at 500 ids. Sheet files and exports are not touched. |
-| `contactEmail` | Optional normalized mail contact. It may be unverified or absent and never authenticates. Registration copies it from an email-looking login; a removed address is not recreated on the next read. |
-| `contactEmailVerifiedAt` | Set only by a successful confirmation (or a trusted import). Without it, password reset and security/service mail are refused. |
-| `contactEmailStatus` | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes. |
-| `contactEmailSource` | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. `login-migration` is no longer produced but stays in the union for profiles that already carry it. |
-| `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation. |
-| `emailOtpEnabled` / `emailOtpEnabledAt` | Second factor by email is on, and when it was switched on. Missing means off. The flag is not cleared automatically when the address changes or bounces: sign-in then refuses the method instead of silently falling back to the password, and the recovery phrase is the way back in. |
-| `createdAt`/`updatedAt` | ISO timestamps; missing values are filled from file mtime. |
+| Field                                                    | Meaning                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uid`                                                    | Immutable UUID; also the directory name.                                                                                                                                                                                                                                                          |
+| `username`                                               | Normalized login (lowercase, trimmed). The login index key.                                                                                                                                                                                                                                       |
+| `displayName`                                            | Human-readable name shown in the UI.                                                                                                                                                                                                                                                              |
+| `passwordHash`                                           | Salted `scrypt` hash (`scrypt$N$r$p$<salt>$<hash>`, see [`src/lib/security/scrypt.ts`](../src/lib/security/scrypt.ts)). Unsalted SHA-256 values written by older versions are verified once and transparently replaced on the next successful login.                                              |
+| `role`                                                   | `user`, `tester` or `admin`. Missing/invalid values are treated as `user` (fail-closed). `tester` sees `test` editions but has no access to `/admin` or admin API.                                                                                                                                |
+| `isBlocked`                                              | When true, login is refused and existing sessions stop working.                                                                                                                                                                                                                                   |
+| `blockedAt`                                              | Timestamp set while blocked; removed on unblock.                                                                                                                                                                                                                                                  |
+| `lastLoginAt`                                            | Updated on successful login; absent before the first login.                                                                                                                                                                                                                                       |
+| `mustChangePassword`                                     | Present only for the bootstrap admin; removed after a password change.                                                                                                                                                                                                                            |
+| `recoveryPhrase`                                         | Salted `scrypt` hash of the normalized phrase (`src/lib/security/phrase.ts`). The phrase itself is never stored; older plaintext values are re-hashed on the first successful verification and by the startup pass.                                                                               |
+| `totp`                                                   | Optional second factor: `{ secret, enabledAt?, lastStep? }`. `secret` is AES-256-GCM ciphertext (`v1.<iv>.<tag>.<cipher>`) keyed by `DCS_TOTP_KEY` with the uid as AAD; `enabledAt` is absent while enrollment is pending; `lastStep` blocks code replay.                                         |
+| `totpBackupCodes`                                        | Keyed hashes of up to ten one-time backup codes; the codes themselves are shown once and never stored.                                                                                                                                                                                            |
+| `language`                                               | Optional chosen UI language (`en` or `ru`). Missing means "never picked": the first document then follows the `dcs_language` cookie or `Accept-Language`. Login copies it into the cookie; `PUT /api/auth/preferences` rewrites it.                                                               |
+| `characterOrder`                                         | Optional dashboard order: sheet ids in display order. Missing or empty means "most recently modified first". Unknown ids are ignored (a sheet may be deleted elsewhere), new sheets go last; `PUT /api/characters/order` rewrites it, capped at 500 ids. Sheet files and exports are not touched. |
+| `contactEmail`                                           | Optional normalized mail contact. It may be unverified or absent and never authenticates. Registration copies it from an email-looking login; a removed address is not recreated on the next read.                                                                                                |
+| `contactEmailVerifiedAt`                                 | Set only by a successful confirmation (or a trusted import). Without it, password reset and security/service mail are refused.                                                                                                                                                                    |
+| `contactEmailStatus`                                     | `ok` or `bounced`. Missing means `ok`; a hard bounce stops mail until an administrator resets the status or the address changes.                                                                                                                                                                  |
+| `contactEmailSource`                                     | `login-registration`, `login-migration`, `login-change` or `manual-add`; the UI uses it to explain where the address came from. `login-migration` is no longer produced but stays in the union for profiles that already carry it.                                                                |
+| `pendingContactEmail` / `pendingContactEmailRequestedAt` | Candidate address during an email-login change; the current `contactEmail` stays the contact until confirmation.                                                                                                                                                                                  |
+| `emailOtpEnabled` / `emailOtpEnabledAt`                  | Second factor by email is on, and when it was switched on. Missing means off. The flag is not cleared automatically when the address changes or bounces: sign-in then refuses the method instead of silently falling back to the password, and the recovery phrase is the way back in.            |
+| `createdAt`/`updatedAt`                                  | ISO timestamps; missing values are filled from file mtime.                                                                                                                                                                                                                                        |
 
 `sessions.json` maps each live session `jti` to `{ uid, createdAt, expiresAt }`.
 A record exists only while the session is valid: logout, password/phrase change,
@@ -280,17 +280,17 @@ be logged into; an administrator can set a password from `/admin`.
 
 The runtime reads and writes only the current versions:
 
-| Object | Version |
-| --- | --- |
-| `user.json` | 9 |
-| `dnd5e` sheet | 4 |
-| `dh1` sheet | 11 |
-| `dh2` sheet | 9 |
-| `sandbox` sheet | 5 |
-| scene | 12 |
-| `party.json` | 5 |
-| export envelope | 5.11 |
-| manifest | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
+| Object          | Version                                   |
+| --------------- | ----------------------------------------- |
+| `user.json`     | 9                                         |
+| `dnd5e` sheet   | 4                                         |
+| `dh1` sheet     | 11                                        |
+| `dh2` sheet     | 9                                         |
+| `sandbox` sheet | 5                                         |
+| scene           | 12                                        |
+| `party.json`    | 5                                         |
+| export envelope | 5.11                                      |
+| manifest        | `manifestVersion: 3`, `pluginApi: ^2.0.0` |
 
 Party documents, named invites and `shares.json` stay at version 1. A file
 below the minimum is not migrated on read or at startup: it is rejected or
@@ -432,7 +432,6 @@ The baseline stores the canonical code and `normalize` accepts only the codes
 notes block belonged to versions below the baseline and are gone with the old
 normalization; 0.48 sheets are already on the canonical codes.
 
-
 ### Discriminant and editions
 
 `systemId` is the machine identifier of the sheet, taken from the plugin
@@ -556,8 +555,8 @@ Two separate mechanisms keep a sheet out of the active list:
   byte limit.
 - **Trash** (`users/<uid>/trash/<id>.json` plus `<id>.meta.json`) holds a
   deleted sheet for `TRASH_RETENTION_DAYS` (14 days). `DELETE
-  /api/characters/[id]` moves the sheet there; `POST
-  /api/characters/[id]/restore` puts it back and checks the sheet limit again.
+/api/characters/[id]` moves the sheet there; `POST
+/api/characters/[id]/restore` puts it back and checks the sheet limit again.
   Expired entries are removed by `cleanupExpiredTrash` (`src/lib/trash.ts`):
   on startup, and lazily (at most once an hour) when the archive API is read.
 
@@ -599,22 +598,22 @@ Every id is checked before it is turned into a path.
 
 `party.json` (schema v5) holds:
 
-| Field | Meaning |
-| --- | --- |
-| `id`, `name`, `description`, `systemId` | Identity of the table. `systemId` is immutable after creation; another edition means another party. |
-| `ownerUid` | Owner, server-only. The owner is the single `gm` member in P1. |
-| `createdAt`, `updatedAt`, `rev` | Revision of the whole record (`PATCH`, `If-Match`). |
-| `grantsRev` | Separate revision of grants and NPCs, so autosaving notes never moves it. |
-| `scenesRev` | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`. |
-| `activeSceneId` | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer. |
-| `chapters[]` | `{ id: 'ch_…', name, order, createdAt, updatedAt }`: top-level containers. Up to 50; `order` is the manual library order (D12). |
-| `locations[]` | `{ id: 'loc_…', chapterId, name, order, cols, rows, grid: { unit, size }, background, visibleToPlayers, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter on a fixed canvas. Up to 30; at most 20 scenes per location. `cols`/`rows` are the canvas size in cells (integers 8–480; defaults and presets 48×32 and 72×48); the location owns the shared cell unit/size and background (D17/D18). `x`/`y` are integer cells, every placed scene must fit the canvas (`x + scene.grid.cols <= cols`, `y + scene.grid.rows <= rows`) and rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). Since party v5 `visibleToPlayers` (boolean, default `false`) opens the location to players: they see it as a composite map of all its scenes, and a scene of an open location is readable even when its own flag is false; tokens, portals, initiative and uids never reach the player payloads (D88). |
-| `display` | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed). |
-| `archivedAt`, `archivedBy` | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server. |
-| `members[]` | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses. |
-| `grants[]` | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties. |
-| `invite` | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. The common code is derived from the party id, the issue time and the invite key, and only a code whose re-derivation matches the stored hash joins; old random codes are rejected and cleared by the offline upgrade (D52). |
-| `settings` | `{ playersSeeRoster, playersSeeOtherCharacters, playersSeeHandouts, playersSeeJournal, defaultGrant: { mode, permissions } }`. Missing fields are read with defaults (`roster: true`, `other characters: false`, `handouts: true`, `journal: true`), so records from older versions stay valid. |
+| Field                                   | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`, `description`, `systemId` | Identity of the table. `systemId` is immutable after creation; another edition means another party.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ownerUid`                              | Owner, server-only. The owner is the single `gm` member in P1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `createdAt`, `updatedAt`, `rev`         | Revision of the whole record (`PATCH`, `If-Match`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `grantsRev`                             | Separate revision of grants and NPCs, so autosaving notes never moves it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `scenesRev`                             | Revision of scenes and the active scene. Scene writes bump this counter, not `rev`/`updatedAt`: dragging a token must not reorder the table list or break an `If-Match` on renaming the table. Missing in older records and read as `0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `activeSceneId`                         | The scene shown on the party display (one per table, `sc_…`). Absent when the display is empty; a dangling id is treated as empty by the display layer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `chapters[]`                            | `{ id: 'ch_…', name, order, createdAt, updatedAt }`: top-level containers. Up to 50; `order` is the manual library order (D12).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `locations[]`                           | `{ id: 'loc_…', chapterId, name, order, cols, rows, grid: { unit, size }, background, visibleToPlayers, scenes: [{ sceneId, x, y }], createdAt, updatedAt }`: mosaics of scenes inside a chapter on a fixed canvas. Up to 30; at most 20 scenes per location. `cols`/`rows` are the canvas size in cells (integers 8–480; defaults and presets 48×32 and 72×48); the location owns the shared cell unit/size and background (D17/D18). `x`/`y` are integer cells, every placed scene must fit the canvas (`x + scene.grid.cols <= cols`, `y + scene.grid.rows <= rows`) and rectangles must not overlap. `location.scenes` ↔ `scene.locationId` are two sides of the same link and are changed under the party lock with compensation (D24). Since party v5 `visibleToPlayers` (boolean, default `false`) opens the location to players: they see it as a composite map of all its scenes, and a scene of an open location is readable even when its own flag is false; tokens, portals, initiative and uids never reach the player payloads (D88). |
+| `display`                               | `{ hash, createdAt, expiresAt }` for the read-only screen link, or absent when the link is not issued. Only the SHA-256 of the derived token is stored, so a copy of `party.json` cannot open the screen; `expiresAt: null` means "until revoked". A broken record is ignored (fail closed).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `archivedAt`, `archivedBy`              | Archive marker: the archive time and the server-only uid of the owner who archived the table (`POST /api/parties/{id}/archive`, cleared by `/restore`). An archived table keeps its directory and is read-only for everyone; `archivedBy` never leaves the server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `members[]`                             | `{ id, uid, role: gm\|player, displayName, joinedAt }`. `uid` never leaves the server; `displayName` is a snapshot refreshed from the live profile for API responses.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `grants[]`                              | `{ id, memberId, characterId, mode: sheet\|summary, permissions, kind: pc\|npc, active, visibleToPlayers, updatedAt }`. A grant is created by the sheet owner only; a GM cannot grant access to someone else's sheet. At most one `active` grant per member, at most 10 active grants per sheet across all parties.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `invite`                                | `{ hash, createdAt, expiresAt, uses, maxUses }` or `null`. `hash` is `HMAC-SHA256(secret, 'party-invite:' + code)`; the code itself is never written. The common code is derived from the party id, the issue time and the invite key, and only a code whose re-derivation matches the stored hash joins; old random codes are rejected and cleared by the offline upgrade (D52).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `settings`                              | `{ playersSeeRoster, playersSeeOtherCharacters, playersSeeHandouts, playersSeeJournal, defaultGrant: { mode, permissions } }`. Missing fields are read with defaults (`roster: true`, `other characters: false`, `handouts: true`, `journal: true`), so records from older versions stay valid.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 `notes.json` is GM-only and is never read by a player route. `shared.json`
 holds notes and handouts with `visibility: 'all' | member ids`; the server
@@ -847,7 +846,7 @@ can be purged earlier by its owner through the API.
 Deleting an account also cascades into parties (`src/lib/parties/cascade.ts`):
 parties owned by the deleted uid move to `.trash/parties` with the
 `account_deleted` reason, and the uid's membership and grants are removed from
-other owners' parties. Grants of *other* members that point at the deleted
+other owners' parties. Grants of _other_ members that point at the deleted
 account's sheets are left in place, like sheet archive/trash never destroys a
 grant: the roster marks such a sheet unavailable (`available: false`) and a
 sheet read answers `403`/`404`. A cascade error is logged and does not fail the
@@ -899,12 +898,12 @@ with `visibility` equal to its old status (§5.9 of the plugin plan).
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `plugins[id].visibility` | `published` / `test` / `hidden` — who sees the plugin in creation and menus. Matrix: `published` → everyone, `test` → tester+admin, `hidden` → admin. Invalid values are ignored. |
-| `plugins[id].enabled` | Whether the plugin is active at all. `false` disappears from creation/menus/demo; existing sheets open **read-only** with a banner, JSON export keeps working (D9). Missing → `true`. |
-| `plugins[id].useHostTheme` | `true` — use the core palette and font instead of `ui.theme` on the sheet, `/share` and `/demo`. Missing → `false`. |
-| `siteTitle` | Optional header title override (≤80 chars). Empty/absent → built-in brand. |
+| Field                      | Meaning                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins[id].visibility`   | `published` / `test` / `hidden` — who sees the plugin in creation and menus. Matrix: `published` → everyone, `test` → tester+admin, `hidden` → admin. Invalid values are ignored.     |
+| `plugins[id].enabled`      | Whether the plugin is active at all. `false` disappears from creation/menus/demo; existing sheets open **read-only** with a banner, JSON export keeps working (D9). Missing → `true`. |
+| `plugins[id].useHostTheme` | `true` — use the core palette and font instead of `ui.theme` on the sheet, `/share` and `/demo`. Missing → `false`.                                                                   |
+| `siteTitle`                | Optional header title override (≤80 chars). Empty/absent → built-in brand.                                                                                                            |
 
 `enabled` and `visibility` are independent (D16): a hidden plugin can still be
 enabled for admins, and a disabled plugin stays hidden from everyone's creation
@@ -1047,7 +1046,13 @@ quarantine copies, it never moves. One line is appended to
 `.quarantine/report.jsonl`:
 
 ```json
-{"at":"2026-12-04T12:00:00.000Z","uid":"…","id":"m3k2-7f3c","file":"users/…/characters/m3k2-7f3c.json","reason":"Unexpected end of JSON input"}
+{
+  "at": "2026-12-04T12:00:00.000Z",
+  "uid": "…",
+  "id": "m3k2-7f3c",
+  "file": "users/…/characters/m3k2-7f3c.json",
+  "reason": "Unexpected end of JSON input"
+}
 ```
 
 The copy and the report line are made once per file signature
@@ -1275,27 +1280,27 @@ archive steps. `--apply` needs `tar` on `PATH` in both forms. The launch points
 `--auto` before the server starts; `DCS_AUTO_UPGRADE=0` disables that mode.
 The runtime still never converts on read or at startup.
 
-| Flag | Meaning |
-| --- | --- |
-| `--dry-run` | Default; report only. Mutually exclusive with `--apply` and `--auto`. |
-| `--apply` | Back up the data directory, then write the converted files. |
-| `--auto` | Launch-point mode: scan once; current data is a quiet no-op (exit 0), old data follows `--apply`; errors, newer/unknown files and a live lock refuse without writing. `DCS_AUTO_UPGRADE=0` disables it. |
-| `--data-dir DIR` | Data directory to convert; defaults to `DCS_DATA_DIR` or `./data`. |
-| `--invite-key VALUE` | Base64 32-byte invite key for re-deriving invite/display records; otherwise `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` (read-only). |
-| `--backup-dir DIR` | Where to write the tar backup; defaults to `DCS_BACKUP_DIR` or the parent directory of the data directory. Must be outside the data directory. |
-| `--json` | Print the machine-readable report to stdout instead of the human report. |
-| `-h`, `--help` | Print usage. |
+| Flag                 | Meaning                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`          | Default; report only. Mutually exclusive with `--apply` and `--auto`.                                                                                                                                   |
+| `--apply`            | Back up the data directory, then write the converted files.                                                                                                                                             |
+| `--auto`             | Launch-point mode: scan once; current data is a quiet no-op (exit 0), old data follows `--apply`; errors, newer/unknown files and a live lock refuse without writing. `DCS_AUTO_UPGRADE=0` disables it. |
+| `--data-dir DIR`     | Data directory to convert; defaults to `DCS_DATA_DIR` or `./data`.                                                                                                                                      |
+| `--invite-key VALUE` | Base64 32-byte invite key for re-deriving invite/display records; otherwise `DCS_INVITE_KEY`, `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` (read-only).                                         |
+| `--backup-dir DIR`   | Where to write the tar backup; defaults to `DCS_BACKUP_DIR` or the parent directory of the data directory. Must be outside the data directory.                                                          |
+| `--json`             | Print the machine-readable report to stdout instead of the human report.                                                                                                                                |
+| `-h`, `--help`       | Print usage.                                                                                                                                                                                            |
 
 Environment: `DCS_DATA_DIR`, `DCS_INVITE_KEY`, `DCS_SESSION_SECRET`,
 `DCS_BACKUP_DIR`, `DCS_AUTO_UPGRADE=0`.
 
 Exit codes:
 
-| Code | Meaning |
-| --- | --- |
-| `0` | Success, or the data directory is already on the baseline (no changes); `--auto` also exits 0 after applying changes or skipping a missing/disabled data directory. |
-| `2` | Dry-run found changes (nothing was written). |
-| `1` | Error or refusal: live `.instance.lock` on `--apply`/`--auto` with changes, unsupported or unknown versions, a sheet without `systemId`, backup or write failure, invite/display records that need a key, or unreadable files. |
+| Code | Meaning                                                                                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | Success, or the data directory is already on the baseline (no changes); `--auto` also exits 0 after applying changes or skipping a missing/disabled data directory.                                                            |
+| `2`  | Dry-run found changes (nothing was written).                                                                                                                                                                                   |
+| `1`  | Error or refusal: live `.instance.lock` on `--apply`/`--auto` with changes, unsupported or unknown versions, a sheet without `systemId`, backup or write failure, invite/display records that need a key, or unreadable files. |
 
 ### What it reads and skips
 

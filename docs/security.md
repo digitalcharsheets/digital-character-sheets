@@ -30,18 +30,18 @@ current code.
 
 ## Assets
 
-| Asset | Where | Why it matters |
-| --- | --- | --- |
-| Account credentials (`passwordHash`, `recoveryPhrase`) | `users/<uid>/user.json` | Account takeover |
-| Session signing key | `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` | Forgery of any session |
-| Character sheets | `users/<uid>/characters/<id>.json` | Private game data of every player |
-| Character history | `users/<uid>/history/<id>.jsonl` | Old values can include notes/backstory that were later deleted from the sheet |
-| Read-only share links | `<data-dir>/shares.json` (SHA-256 only) | Bearer access to one sheet without a session; the raw tokens live only in the owner's dialog/browser |
-| Login index | `index/logins.json` | Maps a login to a uid (the uid is the file path) |
-| Party memberships and grants | `parties/<id>/party.json` | Which account plays which sheet, with which sections visible to the GM |
-| Party invite hashes | `parties/<id>/party.json#invite.hash` | Offline brute force of a short invite code |
-| Party documents | `parties/<id>/{notes,shared,journal}.json` | GM secrets, handouts and recaps; `gmNotes` must not reach players |
-| Ability to sign in as another user | `/api/auth*` | Everything else follows |
+| Asset                                                  | Where                                                | Why it matters                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Account credentials (`passwordHash`, `recoveryPhrase`) | `users/<uid>/user.json`                              | Account takeover                                                                                     |
+| Session signing key                                    | `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` | Forgery of any session                                                                               |
+| Character sheets                                       | `users/<uid>/characters/<id>.json`                   | Private game data of every player                                                                    |
+| Character history                                      | `users/<uid>/history/<id>.jsonl`                     | Old values can include notes/backstory that were later deleted from the sheet                        |
+| Read-only share links                                  | `<data-dir>/shares.json` (SHA-256 only)              | Bearer access to one sheet without a session; the raw tokens live only in the owner's dialog/browser |
+| Login index                                            | `index/logins.json`                                  | Maps a login to a uid (the uid is the file path)                                                     |
+| Party memberships and grants                           | `parties/<id>/party.json`                            | Which account plays which sheet, with which sections visible to the GM                               |
+| Party invite hashes                                    | `parties/<id>/party.json#invite.hash`                | Offline brute force of a short invite code                                                           |
+| Party documents                                        | `parties/<id>/{notes,shared,journal}.json`           | GM secrets, handouts and recaps; `gmNotes` must not reach players                                    |
+| Ability to sign in as another user                     | `/api/auth*`                                         | Everything else follows                                                                              |
 
 ## Trust boundaries
 
@@ -91,31 +91,31 @@ src/lib (session, storage, auth) → <data-dir>
 
 ## Threat catalogue
 
-| Threat | Control |
-| --- | --- |
-| Reset another account's password without any proof | Recovery must prove possession of the phrase and hand out a single-use token; `recover/update` accepts only that token ([`src/lib/security/tokens.ts`](../src/lib/security/tokens.ts)) |
-| Guess the recovery phrase word by word | Whole-phrase comparison after normalization; ownership words from sheets are not a factor |
-| Read or overwrite files outside `users/<uid>/characters` (`../user`, absolute ids) | One validator for request ids and one containment check ([`src/lib/storage/path-safety.ts`](../src/lib/storage/path-safety.ts)) |
-| Offline cracking of a leaked password hash | Salted `scrypt` with a versioned format and `timingSafeEqual` |
-| Online password guessing | Shared limiter per IP + login, `429` with `Retry-After` ([`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts)) |
-| Account enumeration (login / `exists`) | Identical status and text for «no account» and «wrong password»; existence checks are rate limited |
-| Stolen session cookie replayed after logout or password change | Sessions carry a `jti` that is stored (and revocable) server-side |
-| Guessed or leaked share link replayed after revoke, expiry, block or account deletion | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts)) |
-| Share page leaking the owner, a denied section or becoming editable | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context |
-| Cross-site scripting and framing | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer |
-| Import route abused to create accounts or take over another account's data | The import is authenticated (`GET /api/import` answers `405`), takes the owner from the session, accepts only 5.x exports (older formats and the old application name are refused with a machine `reason`; the old offline importer and `scripts/legacy-migration` are removed), creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
-| An oversized import exhausting memory | The request body is capped at 20 MiB and a table file at 8 MiB before parsing; larger files get `413 payload_too_large`, no truncation |
-| Oversized or malformed JSON breaking a sheet | Module schema validation on write, request body limit |
-| Read or modify a party/sheet by guessing `partyId`/`memberId` | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid |
-| A GM grants themselves a player's sheet | `PUT /grants` reads the sheet with the caller's uid and refuses the gm role; NPC grants are a separate P2 endpoint |
-| Guessing an invite code or joining by opening a link | 8 Crockford characters, HMAC on disk, 10 attempts/minute per IP+uid, one `404` for wrong/expired/exhausted, and only `POST` mutates membership |
-| A player reads GM notes, hidden handouts or `gmNotes` | Separate files and routes; the player payload is an allowlist and never contains those keys |
-| A party sheet leaks `userId` or closed sections | `mode: summary` refuses the full sheet; `sanitizeCharacterForShare` applies the grant permissions before sending |
-| A player archives or restores a table, or edits an archived one | Archive state is owner-GM only (`POST /api/parties/{id}/archive` and `/restore`; a player gets `403 gm_required`, a non-member `404`), a repeated call is `409`, and an archived party answers `403 party_archived` on every mutation ([`manage.ts`](../src/lib/parties/manage.ts)) |
-| The archiving owner's uid reaches a player through the archive marker | `PartyView` exposes only `archivedAt`; `archivedBy` stays server-side and no party response carries a uid ([`views.ts`](../src/lib/parties/views.ts), [`record.ts`](../src/lib/parties/record.ts)) |
-| Deleting an account leaves parties ownerless or memberships pointing at a missing profile | Account deletion cascades: parties owned by the deleted uid move to `.trash/parties` with a marker, the uid's membership and grants are removed from other owners' parties, and cascade failures are logged without rolling back the deletion ([`cascade.ts`](../src/lib/parties/cascade.ts)) |
-| Operator restore overwrites a live party or escapes the data directory | `restore-party` accepts only a direct child of `.trash/parties`, validates the `p_…` id, and refuses to overwrite `parties/<id>` ([`scripts/trash.mjs`](../scripts/trash.mjs)) |
-| A slow client holding request headers or body open (slowloris) | The reverse proxy closes slow reads (`client_header_timeout`/`client_body_timeout` in nginx; `read_header`/`read_body` in Caddy); the application has no separate transport timeout and relies on that boundary, while the event loop keeps serving other requests |
+| Threat                                                                                    | Control                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reset another account's password without any proof                                        | Recovery must prove possession of the phrase and hand out a single-use token; `recover/update` accepts only that token ([`src/lib/security/tokens.ts`](../src/lib/security/tokens.ts))                                                                                                                                                                                                    |
+| Guess the recovery phrase word by word                                                    | Whole-phrase comparison after normalization; ownership words from sheets are not a factor                                                                                                                                                                                                                                                                                                 |
+| Read or overwrite files outside `users/<uid>/characters` (`../user`, absolute ids)        | One validator for request ids and one containment check ([`src/lib/storage/path-safety.ts`](../src/lib/storage/path-safety.ts))                                                                                                                                                                                                                                                           |
+| Offline cracking of a leaked password hash                                                | Salted `scrypt` with a versioned format and `timingSafeEqual`                                                                                                                                                                                                                                                                                                                             |
+| Online password guessing                                                                  | Shared limiter per IP + login, `429` with `Retry-After` ([`src/lib/security/rate-limit.ts`](../src/lib/security/rate-limit.ts))                                                                                                                                                                                                                                                           |
+| Account enumeration (login / `exists`)                                                    | Identical status and text for «no account» and «wrong password»; existence checks are rate limited                                                                                                                                                                                                                                                                                        |
+| Stolen session cookie replayed after logout or password change                            | Sessions carry a `jti` that is stored (and revocable) server-side                                                                                                                                                                                                                                                                                                                         |
+| Guessed or leaked share link replayed after revoke, expiry, block or account deletion     | The link is a 256-bit token stored only as SHA-256; every open re-checks expiry, the owner profile and the block state; deleting a sheet/account revokes the record ([`src/lib/shares.ts`](../src/lib/shares.ts))                                                                                                                                                                         |
+| Share page leaking the owner, a denied section or becoming editable                       | The public page derives the owner from the token, strips denied content, `userId`/`__*`, has no public write API, and renders through a no-op read-only context                                                                                                                                                                                                                           |
+| Cross-site scripting and framing                                                          | CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, no third-party image optimizer                                                                                                                                                                                                                                                                                                |
+| Import route abused to create accounts or take over another account's data                | The import is authenticated (`GET /api/import` answers `405`), takes the owner from the session, accepts only 5.x exports (older formats and the old application name are refused with a machine `reason`; the old offline importer and `scripts/legacy-migration` are removed), creates only the caller's data with new ids, and never writes an id or path from the file (invariant 18) |
+| An oversized import exhausting memory                                                     | The request body is capped at 20 MiB and a table file at 8 MiB before parsing; larger files get `413 payload_too_large`, no truncation                                                                                                                                                                                                                                                    |
+| Oversized or malformed JSON breaking a sheet                                              | Module schema validation on write, request body limit                                                                                                                                                                                                                                                                                                                                     |
+| Read or modify a party/sheet by guessing `partyId`/`memberId`                             | Every party route starts with the session, then membership (`404`, not `403`), then role/grant; responses carry member ids, never uid                                                                                                                                                                                                                                                     |
+| A GM grants themselves a player's sheet                                                   | `PUT /grants` reads the sheet with the caller's uid and refuses the gm role; NPC grants are a separate P2 endpoint                                                                                                                                                                                                                                                                        |
+| Guessing an invite code or joining by opening a link                                      | 8 Crockford characters, HMAC on disk, 10 attempts/minute per IP+uid, one `404` for wrong/expired/exhausted, and only `POST` mutates membership                                                                                                                                                                                                                                            |
+| A player reads GM notes, hidden handouts or `gmNotes`                                     | Separate files and routes; the player payload is an allowlist and never contains those keys                                                                                                                                                                                                                                                                                               |
+| A party sheet leaks `userId` or closed sections                                           | `mode: summary` refuses the full sheet; `sanitizeCharacterForShare` applies the grant permissions before sending                                                                                                                                                                                                                                                                          |
+| A player archives or restores a table, or edits an archived one                           | Archive state is owner-GM only (`POST /api/parties/{id}/archive` and `/restore`; a player gets `403 gm_required`, a non-member `404`), a repeated call is `409`, and an archived party answers `403 party_archived` on every mutation ([`manage.ts`](../src/lib/parties/manage.ts))                                                                                                       |
+| The archiving owner's uid reaches a player through the archive marker                     | `PartyView` exposes only `archivedAt`; `archivedBy` stays server-side and no party response carries a uid ([`views.ts`](../src/lib/parties/views.ts), [`record.ts`](../src/lib/parties/record.ts))                                                                                                                                                                                        |
+| Deleting an account leaves parties ownerless or memberships pointing at a missing profile | Account deletion cascades: parties owned by the deleted uid move to `.trash/parties` with a marker, the uid's membership and grants are removed from other owners' parties, and cascade failures are logged without rolling back the deletion ([`cascade.ts`](../src/lib/parties/cascade.ts))                                                                                             |
+| Operator restore overwrites a live party or escapes the data directory                    | `restore-party` accepts only a direct child of `.trash/parties`, validates the `p_…` id, and refuses to overwrite `parties/<id>` ([`scripts/trash.mjs`](../scripts/trash.mjs))                                                                                                                                                                                                            |
+| A slow client holding request headers or body open (slowloris)                            | The reverse proxy closes slow reads (`client_header_timeout`/`client_body_timeout` in nginx; `read_header`/`read_body` in Caddy); the application has no separate transport timeout and relies on that boundary, while the event loop keeps serving other requests                                                                                                                        |
 
 ## Invariants
 
@@ -162,9 +162,9 @@ src/lib (session, storage, auth) → <data-dir>
    [`email-index.ts`](../src/lib/mail/email-index.ts) map is derived from
    profiles and updated under `withDataLock`.
 10. **Email tokens are hashes.** Verification (24 h) and reset (30 min) tokens
-   are stored as SHA-256 plus an `emailHash`, one active token per
-   `uid + kind`; a successful exchange deletes the record. The link carries the
-   token in the fragment, `GET` never consumes it, only `POST` does.
+    are stored as SHA-256 plus an `emailHash`, one active token per
+    `uid + kind`; a successful exchange deletes the record. The link carries the
+    token in the fragment, `GET` never consumes it, only `POST` does.
 11. **Email changes are a strong action.** Adding a contact in the profile or
     changing a login where the old or the new login is an email requires the
     current password and, with TOTP enabled, a current code/backup code. An
@@ -174,9 +174,9 @@ src/lib (session, storage, auth) → <data-dir>
     one revokes the other sessions. Without the password a stolen session cannot
     move the channel.
 12. **Disabling mail is not disabling the account.** With `mail.enabled=false`
-   sign-in, registration and sheets work; `contactEmail`, verification flags
-   and the index are kept, while verify/reset/worker do not run. `email/remove`
-   still works — it is a data-deletion right, not a mail operation.
+    sign-in, registration and sheets work; `contactEmail`, verification flags
+    and the index are kept, while verify/reset/worker do not run. `email/remove`
+    still works — it is a data-deletion right, not a mail operation.
 13. **A party is reachable only through membership and a grant.** There is no
     access by `partyId` alone: no membership answers `404`, a sheet without a
     grant answers `404`, and a grant is created by the sheet owner. A GM cannot
@@ -339,23 +339,23 @@ and recovery also keep a second counter per account without the IP. A
 successful attempt clears the window only for login (including the second step,
 `2fa/verify`) and `recover/verify`; the other windows count every attempt.
 
-| Endpoint | Limit | On excess |
-| --- | --- | --- |
-| `POST /api/auth` | 10 failures / 10 min per IP+login **and** per account | `429`, `Retry-After` |
-| `POST /api/auth/register` | 10 / 10 min per IP+login | `429`, `Retry-After` |
-| `POST /api/auth/exists` | 20 / 10 min per IP+login | `429`, `Retry-After` |
-| `POST /api/auth/recover/verify` | 5 failures / 15 min per IP+login **and** per account | `429`, `Retry-After` |
-| `POST /api/auth/recover/update` | 5 / 15 min per IP | `429`, `Retry-After` |
-| `PUT /api/auth/profile`, `POST /api/auth/phrase`, `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min per IP+uid | `429`, `Retry-After` |
-| `POST /api/parties/join`, `POST /api/parties` | 10 / 1 min per IP+uid | `429`, `Retry-After` |
-| `POST /api/parties/{id}/invite` | 20 / 1 min per IP+uid | `429`, `Retry-After` |
-| `POST /api/import` | 5 / 1 min per IP+uid | `429`, `Retry-After` |
-| `GET /api/search` | 30 / 1 min per IP | `429`, `Retry-After` |
-| `GET /display/{token}` | 30 / 1 min per IP (in [`proxy.ts`](../src/proxy.ts)) | `429`, `Retry-After` |
-| `GET /api/display/{token}` | 120 / 1 min per IP | `429`, `Retry-After` |
-| `POST /api/auth/2fa/verify` (TOTP and email codes) | 10 / 15 min per account **and** 30 / 15 min per IP | `429`, `Retry-After` |
-| `POST /api/auth/2fa/request` (email sign-in code) | 1 / 60 s, 5 / 15 min and 5 / 24 h per account; 20 / h per IP | `429`, `Retry-After` |
-| Email verification and reset | request 5 / 15 min + 5 / 24 h per account and 20 / h per IP (plus 1 / 60 s cooldown); confirm 10 / 15 min per IP; add/remove 10 / 10 min per account; reset request 3 / h per identifier and 10 / h per IP; reset confirm 10 / 15 min per IP | `429`, `Retry-After` |
+| Endpoint                                                                                                    | Limit                                                                                                                                                                                                                                        | On excess            |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `POST /api/auth`                                                                                            | 10 failures / 10 min per IP+login **and** per account                                                                                                                                                                                        | `429`, `Retry-After` |
+| `POST /api/auth/register`                                                                                   | 10 / 10 min per IP+login                                                                                                                                                                                                                     | `429`, `Retry-After` |
+| `POST /api/auth/exists`                                                                                     | 20 / 10 min per IP+login                                                                                                                                                                                                                     | `429`, `Retry-After` |
+| `POST /api/auth/recover/verify`                                                                             | 5 failures / 15 min per IP+login **and** per account                                                                                                                                                                                         | `429`, `Retry-After` |
+| `POST /api/auth/recover/update`                                                                             | 5 / 15 min per IP                                                                                                                                                                                                                            | `429`, `Retry-After` |
+| `PUT /api/auth/profile`, `POST /api/auth/phrase`, `POST /api/auth/re-auth`, `POST /api/auth/profile/delete` | 10 / 10 min per IP+uid                                                                                                                                                                                                                       | `429`, `Retry-After` |
+| `POST /api/parties/join`, `POST /api/parties`                                                               | 10 / 1 min per IP+uid                                                                                                                                                                                                                        | `429`, `Retry-After` |
+| `POST /api/parties/{id}/invite`                                                                             | 20 / 1 min per IP+uid                                                                                                                                                                                                                        | `429`, `Retry-After` |
+| `POST /api/import`                                                                                          | 5 / 1 min per IP+uid                                                                                                                                                                                                                         | `429`, `Retry-After` |
+| `GET /api/search`                                                                                           | 30 / 1 min per IP                                                                                                                                                                                                                            | `429`, `Retry-After` |
+| `GET /display/{token}`                                                                                      | 30 / 1 min per IP (in [`proxy.ts`](../src/proxy.ts))                                                                                                                                                                                         | `429`, `Retry-After` |
+| `GET /api/display/{token}`                                                                                  | 120 / 1 min per IP                                                                                                                                                                                                                           | `429`, `Retry-After` |
+| `POST /api/auth/2fa/verify` (TOTP and email codes)                                                          | 10 / 15 min per account **and** 30 / 15 min per IP                                                                                                                                                                                           | `429`, `Retry-After` |
+| `POST /api/auth/2fa/request` (email sign-in code)                                                           | 1 / 60 s, 5 / 15 min and 5 / 24 h per account; 20 / h per IP                                                                                                                                                                                 | `429`, `Retry-After` |
+| Email verification and reset                                                                                | request 5 / 15 min + 5 / 24 h per account and 20 / h per IP (plus 1 / 60 s cooldown); confirm 10 / 15 min per IP; add/remove 10 / 10 min per account; reset request 3 / h per identifier and 10 / h per IP; reset confirm 10 / 15 min per IP | `429`, `Retry-After` |
 
 The limiter keeps a debounced snapshot in `<data-dir>/.state/rate-limit.json`
 (written at most once a second; entries older than the 60-minute TTL are
@@ -459,17 +459,17 @@ it.
 
 Every response carries the headers from `next.config.ts`:
 
-| Header | Value | Why |
-| --- | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'`, `script-src 'self' 'unsafe-inline'`, inline styles for Next, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` | No third-party script host, no plugin objects, no form posts elsewhere. `'unsafe-inline'` remains a documented residual risk (see below) |
-| `X-Frame-Options` | `DENY` | Clickjacking: the app cannot be embedded in someone else's page |
-| `X-Content-Type-Options` | `nosniff` | No MIME sniffing of uploads/responses |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` | No full URL (and no sheet ids) leaks to external hosts |
-| `Permissions-Policy` | camera/microphone/geolocation/payment/usb disabled | The app needs none of them |
-| `X-Robots-Tag` on `/login` | `noindex, nofollow` | The sign-in page is useless in search results |
-| `X-Robots-Tag` on `/share/*` | `noindex, nofollow, noarchive` | The share token is in the URL; it must not enter search indexes |
-| `Cache-Control` on `/share/*` | `no-store` | Revocation takes effect immediately; no CDN/proxy copy of a sheet |
-| `Referrer-Policy` on `/share/*` | `no-referrer` | The token must not leak to an external host through a referer |
+| Header                          | Value                                                                                                                                                                     | Why                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Security-Policy`       | `default-src 'self'`, `script-src 'self' 'unsafe-inline'`, inline styles for Next, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` | No third-party script host, no plugin objects, no form posts elsewhere. `'unsafe-inline'` remains a documented residual risk (see below) |
+| `X-Frame-Options`               | `DENY`                                                                                                                                                                    | Clickjacking: the app cannot be embedded in someone else's page                                                                          |
+| `X-Content-Type-Options`        | `nosniff`                                                                                                                                                                 | No MIME sniffing of uploads/responses                                                                                                    |
+| `Referrer-Policy`               | `strict-origin-when-cross-origin`                                                                                                                                         | No full URL (and no sheet ids) leaks to external hosts                                                                                   |
+| `Permissions-Policy`            | camera/microphone/geolocation/payment/usb disabled                                                                                                                        | The app needs none of them                                                                                                               |
+| `X-Robots-Tag` on `/login`      | `noindex, nofollow`                                                                                                                                                       | The sign-in page is useless in search results                                                                                            |
+| `X-Robots-Tag` on `/share/*`    | `noindex, nofollow, noarchive`                                                                                                                                            | The share token is in the URL; it must not enter search indexes                                                                          |
+| `Cache-Control` on `/share/*`   | `no-store`                                                                                                                                                                | Revocation takes effect immediately; no CDN/proxy copy of a sheet                                                                        |
+| `Referrer-Policy` on `/share/*` | `no-referrer`                                                                                                                                                             | The token must not leak to an external host through a referer                                                                            |
 
 ### CSP: measured decision
 
@@ -613,7 +613,7 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
   maximum a player receives for another person's sheet; a full sheet answers
   `403 summary_only`;
 - headers are `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow,
-  noarchive` and `Referrer-Policy: no-referrer`. The public payload endpoint is
+noarchive` and `Referrer-Policy: no-referrer`. The public payload endpoint is
   rate limited per IP (120 requests/minute), and its `ETag` is computed over
   the response body, so polling gets `304` without a body;
 - the invalidation stream `GET /api/display/<token>/events` uses the same
@@ -653,15 +653,15 @@ plus `GET /api/display/<token>`. The link is a bearer credential, so:
 
 Secrets and where they live:
 
-| Secret | Location | Rotate by |
-| --- | --- | --- |
-| Session signing key | `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` | Replace the value/file and restart: every cookie and every `sessions.json` record becomes unusable (users sign in again) |
-| TOTP key | `DCS_TOTP_KEY` or `<data-dir>/.totp-key` | Restore the same key from its backup to keep TOTP; replacing it makes existing TOTP secrets and backup codes unusable (affected users recover by phrase or an administrator reset, which disable TOTP) |
-| Account passwords | `users/<uid>/user.json` (`passwordHash`) | `PUT /api/auth/profile` (current password required), recovery flow, or the administrator |
-| Recovery phrases | `users/<uid>/user.json` (`recoveryPhrase`) | Profile/phrase endpoints (current password required) or the recovery flow (both rotate the hash and revoke other sessions) |
-| Recovery tokens | `<data-dir>/tokens.json` | `recover/update` burns the used token; `revokeRecoveryTokensForUser` / password reset kills the rest; deleting the file is always safe |
-| Sessions | `<data-dir>/sessions.json` | Logout (`{ "all": true }`), password/phrase change, admin password change; deleting the file logs everyone out |
-| Share links | `<data-dir>/shares.json` (hashes only) | `DELETE /api/characters/{id}/share` (owner), deleting the sheet/account, or deleting the file revokes every link |
+| Secret              | Location                                             | Rotate by                                                                                                                                                                                              |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Session signing key | `DCS_SESSION_SECRET` or `<data-dir>/.session-secret` | Replace the value/file and restart: every cookie and every `sessions.json` record becomes unusable (users sign in again)                                                                               |
+| TOTP key            | `DCS_TOTP_KEY` or `<data-dir>/.totp-key`             | Restore the same key from its backup to keep TOTP; replacing it makes existing TOTP secrets and backup codes unusable (affected users recover by phrase or an administrator reset, which disable TOTP) |
+| Account passwords   | `users/<uid>/user.json` (`passwordHash`)             | `PUT /api/auth/profile` (current password required), recovery flow, or the administrator                                                                                                               |
+| Recovery phrases    | `users/<uid>/user.json` (`recoveryPhrase`)           | Profile/phrase endpoints (current password required) or the recovery flow (both rotate the hash and revoke other sessions)                                                                             |
+| Recovery tokens     | `<data-dir>/tokens.json`                             | `recover/update` burns the used token; `revokeRecoveryTokensForUser` / password reset kills the rest; deleting the file is always safe                                                                 |
+| Sessions            | `<data-dir>/sessions.json`                           | Logout (`{ "all": true }`), password/phrase change, admin password change; deleting the file logs everyone out                                                                                         |
+| Share links         | `<data-dir>/shares.json` (hashes only)               | `DELETE /api/characters/{id}/share` (owner), deleting the sheet/account, or deleting the file revokes every link                                                                                       |
 
 If an account may be compromised:
 
@@ -711,7 +711,7 @@ upgrade.
   repository's `scripts/dcs-backup.sh` copy the whole directory. See
   [lan.md](lan.md) for the LAN backup procedure and the warnings.
 - The Windows tray/desktop agent (`dcs-tray.exe`, `launcher.mjs
-  --desktop-agent`) stops the server before a backup, keeps the archive in the
+--desktop-agent`) stops the server before a backup, keeps the archive in the
   backup folder, and updates only `launcher.json` (port, version, backup
   timestamps — no credentials). Restore moves the current data directory to
   `.before-restore-*` and keeps it; the first-run password is read from
@@ -727,7 +727,7 @@ upgrade.
   manually if they are no longer needed.
 - Uninstalling keeps the data and backup directories by default. Deleting
   them requires an explicit interactive choice in `dcs-tray.exe
-  --uninstall-data`; a final backup can be written to a user-chosen folder
+--uninstall-data`; a final backup can be written to a user-chosen folder
   (default `Documents\Digital Character Sheets Backups`, rotation off) before
   the deletion, and a failed backup cancels the data deletion. `/S` never
   deletes data or backups. The helper removes only the configured data/backup

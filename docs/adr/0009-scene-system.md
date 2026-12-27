@@ -65,23 +65,23 @@ either source, or the display contract leaks back into the table.
    no `node:fs` in the engine.
 6. **One render model, two renderers (amendment, D61).** The TV screen may draw
    the active scene isometrically through `DioramaSvg` (`src/lib/scene/diorama.ts`
-   + `src/components/scene/diorama-svg.tsx`). It consumes the *same*
-   `SceneRenderModel` from the allowlist adapter; there is no third input
-   adapter and no `SceneRecord` access on the TV. `SceneSvg` remains the renderer
-   for the editor, gallery and players' viewer, so their flat geometry does not
-   change; the player's presentation is aligned with the TV in item 7. The TV
-   at ≥1300 px defaults to the diorama,
-   offers a 30° skew through the optional `SceneSvg view="skew"` (the same flat
-   renderer under `SKEW_MATRIX`, no extruded walls) and a flat map as fallback
-   (D62); the GM can push any of the three from the run screen for the run
-   session (`view` in the payload/ETag, in-memory override); tablet/phone stay
-   flat (D12). The
-   render model, display payload and scene schema v5 are unchanged; walls get a
-   constant one-cell height (no `height` field). Hidden tokens are filtered by
-   the allowlist server-side and the diorama also skips `visible:false` tokens,
-   so they cannot appear in its DOM or frame. Projection is memoized with the
-   scene reference and `DioramaSvg` is `React.memo`, so a 304 poll pulse does
-   not rebuild it.
+   - `src/components/scene/diorama-svg.tsx`). It consumes the _same_
+     `SceneRenderModel` from the allowlist adapter; there is no third input
+     adapter and no `SceneRecord` access on the TV. `SceneSvg` remains the renderer
+     for the editor, gallery and players' viewer, so their flat geometry does not
+     change; the player's presentation is aligned with the TV in item 7. The TV
+     at ≥1300 px defaults to the diorama,
+     offers a 30° skew through the optional `SceneSvg view="skew"` (the same flat
+     renderer under `SKEW_MATRIX`, no extruded walls) and a flat map as fallback
+     (D62); the GM can push any of the three from the run screen for the run
+     session (`view` in the payload/ETag, in-memory override); tablet/phone stay
+     flat (D12). The
+     render model, display payload and scene schema v5 are unchanged; walls get a
+     constant one-cell height (no `height` field). Hidden tokens are filtered by
+     the allowlist server-side and the diorama also skips `visible:false` tokens,
+     so they cannot appear in its DOM or frame. Projection is memoized with the
+     scene reference and `DioramaSvg` is `React.memo`, so a 304 poll pulse does
+     not rebuild it.
 7. **Hardening without schema change (amendment, D64).** `showHp` gates the HP
    ring in both adapters and renderers; zero/NaN ratios draw only the track.
    The players' viewer receives the allowlist render model, so PC colour and HP
@@ -182,7 +182,7 @@ either source, or the display contract leaks back into the table.
 
 14. **Scene v7: arcs, cubic path contours and the L/A/C core (amendment,
     D74a).** `path` becomes `{ fillRule: 'evenodd', contours: [{ closed,
-    start, segments: L|C|A[] }], width? }` and a parametric `arc` (`cx`, `cy`,
+start, segments: L|C|A[] }], width? }` and a parametric `arc` (`cx`, `cy`,
     `rx`, `ry`, `start`/`end` in degrees, `closed`, optional open `width`) is
     added. `arc` and v7 `path` are exact off-grid geometry: endpoints inside
     the grid, `C` control points within ±2·max(cols, rows), and the full
@@ -191,7 +191,7 @@ either source, or the display contract leaks back into the table.
     32 contours per path and a 600-point scene budget of anchors + 2×A (C
     controls are not counted; a closing endpoint equal to `start` is not
     counted twice), `arc` = 1. A reusable L/A/C core (`src/lib/scene/ops/
-    curve/`) provides analytic L×L/L×A/L×C and numeric A×A/A×C/C×C
+curve/`) provides analytic L×L/L×A/L×C and numeric A×A/A×C/C×C
     intersections, type-preserving splits, flattening/length inverse, analytic
     point-in-region/areas, boundary classification, loop assembly/nesting,
     `booleanCurved` and `splitRegionByLine`. The knife harnesses it: Split
@@ -207,7 +207,6 @@ either source, or the display contract leaks back into the table.
     (imports 5.0–5.5; arc/v7 path never snapped), API 1.12.0 and OpenAPI v7.
     Affine `matrix` of groups/paths/arcs is D74c (v8); vertex editing and
     nested groups remain out of scope.
-
 
 15. **Exact CSG for Boolean (amendment, D74b).** Merge/Subtract no longer use
     `polygon-clipping` or flattening: `ops/csg` builds N closed operands as
@@ -241,8 +240,6 @@ either source, or the display contract leaks back into the table.
     separate matrix, and `numeric` remains a guarded branch. Schema/API/
     portable/`data:upgrade` are unchanged (v7/1.12.0/5.5/7). Window on cubic
     fills still temporarily flattens them (D13) until an exact replacement.
-
-
 
 16. **Scene v8: affine `matrix`, world geometry and editor transforms, CSG/knife in world
     (amendment, D74c/D75).** A shape or `label` may carry an optional `matrix`
@@ -313,10 +310,9 @@ either source, or the display contract leaks back into the table.
     `ops/edit.ts` (1 176) / `knife-curves` (797) / `knife-fills` (796) are at
     their ceilings. `polygon-clipping` remains only for the knife.
 
-
 17. **Surface textures in scene v9: procedural SVG patterns over the world grid
     (amendment, D76).** A scene carries the required `texture: 'off' | 'soft' |
-    'strong'`; new, migrated and imported old scenes get `off`, and the author
+'strong'`; new, migrated and imported old scenes get `off`, and the author
     enables Soft or Strong in the Scene properties panel. Why a scene field with
     procedural patterns rather than raster tiles/biomes, SVG filters, a
     per-device switch or auto-texturing from the background: rasters bring
@@ -364,7 +360,6 @@ either source, or the display contract leaks back into the table.
     helper or overview textures; `surface-texture.ts` 687/800 and
     `scene-svg-texture.test.ts` 398/400; a flat map declares a `-tex-wall` hatch
     even with no closed walls.
-
 
 18. **Soft upgrade of scene drafts and end-to-end resize/knife scenarios
     (amendment, D77).** An unsaved scene draft lives in `sessionStorage`
@@ -474,7 +469,7 @@ either source, or the display contract leaks back into the table.
     confirmed scene, and unmount ignores late replies. Why: without
     serialization an older response or error could revert the highlight to a
     scene the GM had already left. **E-15:** `SCENE_SAVE_WAIT_TIMEOUT_MS =
-    12_000` caps `waitForSaveToSettle` on both Done paths; on timeout the
+12_000` caps `waitForSaveToSettle` on both Done paths; on timeout the
     editor stays open, `scenes.saveTimeout` is toasted, the draft is written
     to sessionStorage, the PATCH is neither cancelled nor duplicated, and a
     late result is handled normally. Why: a stuck request must not hold
@@ -631,7 +626,7 @@ either source, or the display contract leaks back into the table.
     panel shows «В эфире»/Live, its back button is `ChevronLeft` (16 px,
     `aria-hidden`) plus «К сценам»/Back to scenes (`scene-editor-back` kept, no
     raw `←`), and GM-RUN keeps one header badge (`● В эфире: name` / `○ Не в
-    эфире`) while both scene lists show a green dot for the live scene and a
+эфире`) while both scene lists show a green dot for the live scene and a
     highlight + `aria-current` for the currently opened one, with no text
     badge. i18n: new `scenes.onAir`, `onAirNamed`, `onAirScene`,
     `notOnAir`, `showOnAir`, `showOnAirNamed`, `activeOnAirNamed`,
@@ -712,7 +707,7 @@ either source, or the display contract leaks back into the table.
     and idempotency of D78 are unchanged.
     **Budgets.** `texturePatterns.prefix` was a dead option (the defs
     component builds the ids), so it is removed: `texturePatterns(texture,
-    options)`, `surface-texture.ts` 688 → 687/800, `scene-texture-defs.tsx`
+options)`, `surface-texture.ts` 688 → 687/800, `scene-texture-defs.tsx`
     passes no `prefix`, `surface-texture.test.ts` is updated. `-tex-wall`
     does not exist in `tests/support/scene-arena.ts` (the arena walls are open
     polylines); `wallHatchPattern` is not dead code — closed flat walls are
@@ -898,7 +893,7 @@ either source, or the display contract leaks back into the table.
     link), copies **no portals**, starts with `visibleToPlayers: false` and is
     placed into the same location/chapter by the UI. `clipboard.ts` (394)
     copies the selection to JSON `{kind:"dcs-scene-clipboard",version:1,
-    primitives,tokens}` in z-order (system clipboard plus an in-memory
+primitives,tokens}` in z-order (system clipboard plus an in-memory
     fallback; Ctrl/Cmd+C/V), pastes at the z-end with new ids and remapped
     flat groups, strips `memberId`/`characterId` when `sameTable` is
     false/unknown or on a PC sheet conflict, shifts then clamps into the
@@ -958,7 +953,7 @@ either source, or the display contract leaks back into the table.
     registry, nesting or group object: membership is the field on each
     participant. The same `groupId` may not be shared by primitives and
     tokens — the strict scene parse and the merged PATCH scene answer `400
-    invalid_payload` with `groupId cannot be shared by primitives and tokens`;
+invalid_payload` with `groupId cannot be shared by primitives and tokens`;
     an invalid token group id is `400` `token.groupId is invalid`. A singleton
     token group is syntactically valid (ops clean it); the 300/64/600 limits
     are unchanged, and `matrix`/`texture` stay forbidden on tokens. The
@@ -1065,7 +1060,7 @@ either source, or the display contract leaks back into the table.
     stay removed; no other schema item is added.
     **Model and validation.** Every width-capable shape accepts a finite
     `width` in `0.1…2`; out-of-range or wrong-type values answer `400
-    invalid_payload` with `…width must be 0.1…2`, and the 300/64/600 limits,
+invalid_payload` with `…width must be 0.1…2`, and the 300/64/600 limits,
     the 0.5 local grid, `matrix`/`texture` rules and the label schema are
     unchanged (a `label` never stores `width`). Strict v11 accepts `width` on
     the new shapes, while strict v10/v9/… and the lazy upgrades v5–v10 reject
@@ -1079,7 +1074,7 @@ either source, or the display contract leaks back into the table.
     8→11 (`texture: 'off'`) accordingly, 7→11 adds no matrix, 6→11 converts
     the v6 path and 5/4/1–3 chain to 11; a v10 scene carrying `width` on
     `rect`/`ellipse`/`polygon`/closed `arc` is an error (`width у rect
-    допустим только с v11`), v11 is a no-op validated for `texture`,
+допустим только с v11`), v11 is a no-op validated for `texture`,
     matrix/world bounds, portals, homogeneous flat groups and `width` 0.1–2,
     and v12+ is a newer-version error. The report's scene details gain
     `strokeWidths` (the number of primitives with an explicit `width` in the
@@ -1106,7 +1101,7 @@ either source, or the display contract leaks back into the table.
     scaled by a `matrix`), and `surfaceStyle` gives the flat stroke/dash and
     the diorama wall prisms the same thickness from `width`. The rule for
     whether a thickness is visible is `surfaceStyle(primitive).strokeWidth !==
-    undefined`: `width` shows on `wall`/`door`, on `hazard`/`dash` contours and
+undefined`: `width` shows on `wall`/`door`, on `hazard`/`dash` contours and
     on open `polyline`/arc/path, while a plain closed fill stores it without a
     visual effect. A door without `width` keeps 0.2 and every default keeps
     0.24, so the TV, player and the existing baselines do not change at

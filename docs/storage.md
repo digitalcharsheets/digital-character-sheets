@@ -24,7 +24,7 @@ re-implement temp-file-and-rename or bypass the cache invalidation.
 - **One process per data directory.** Locks and the read cache are coordinated
   inside one Node process; a second process on the same directory would write
   from stale snapshots. Startup takes an instance lock and refuses to run when
-  another live process holds the directory (see *One process per data dir*).
+  another live process holds the directory (see _One process per data dir_).
 - **One atomic JSON writer.** `writeJsonAtomic` is the only way to replace a
   JSON file; it writes a temp file next to the target, fsyncs it, renames it,
   fsyncs the directory (best effort), drops the read-cache entry and copies the
@@ -42,7 +42,7 @@ re-implement temp-file-and-rename or bypass the cache invalidation.
   `writeTextAtomic`.
 - **Domain code owns the record.** `characters` owns the sheet files and the
   change history, `parties` owns tables, documents and scenes, `identity` owns
-  profiles and sessions, `mail` owns its outbox. Storage owns only *how* the
+  profiles and sessions, `mail` owns its outbox. Storage owns only _how_ the
   bytes reach the disk.
 
 ## Layout
@@ -69,11 +69,11 @@ src/lib/storage/
 
 ## Public entries
 
-| Entry | For | Contains |
-| --- | --- | --- |
-| `@/lib/storage` | server code | `data-dir`, atomic writes (JSON and text), append/secrets/move/copy helpers, locks, read cache, path safety, instance lock, backup manifest |
-| `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet, `If-Match` parser/formatter and revision helpers |
-| `@/lib/storage/client` | client components | the save queue and `createSaveController` (`queue`, `autosave`, `manual` policies); no React contexts, no `node:*` |
+| Entry                  | For                    | Contains                                                                                                                                    |
+| ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@/lib/storage`        | server code            | `data-dir`, atomic writes (JSON and text), append/secrets/move/copy helpers, locks, read cache, path safety, instance lock, backup manifest |
+| `@/lib/storage/shared` | server and client code | entity ids, Crockford alphabet, `If-Match` parser/formatter and revision helpers                                                            |
+| `@/lib/storage/client` | client components      | the save queue and `createSaveController` (`queue`, `autosave`, `manual` policies); no React contexts, no `node:*`                          |
 
 Deep imports from another system fail `npm run systems:check`. A module of
 storage imports its siblings relatively; consumers import an entry.
@@ -139,7 +139,7 @@ Every overwriting write follows the same steps:
    fail a write that already happened.
 4. Drop the read-cache entry for that path.
 5. Optionally copy the previous version to `<file>.bak` before the rename
-   (one copy per file, see *Backups*).
+   (one copy per file, see _Backups_).
 
 `rename` failing with `EXDEV` (exotic mounts) degrades to a direct write: the
 data is kept, atomicity is lost. The helper logs nothing for that case; it is
@@ -278,18 +278,18 @@ only stops a second instance from corrupting one directory by accident.
 
 ## Who saves what
 
-| Owner | Files | Lock | Audit/history |
-| --- | --- | --- | --- |
-| characters | `users/<uid>/characters/<id>.json`, `archive/`, `trash/`, `history/<id>.jsonl` | `withSheetLock('sheet:<uid>/<id>')` | history JSONL, `.bak` |
-| characters (share) | `shares.json` | `withDataLock` | `.bak` (one copy, hashes only) |
-| parties | `parties/<id>/party.json`, `notes.json`, `shared.json`, `journal.json`, `invites.json` | `withSheetLock('party:<id>')` / `withSheetLock('party-docs:<id>:<kind>')` | `rev`/`grantsRev` per record or document, `.bak` |
-| parties (scenes) | `parties/<id>/scenes/<sceneId>.json` | `withSheetLock('party:<id>')` with `keepRevision` | per-scene `rev`, `.bak` |
-| identity | `users/<uid>/user.json`, `sessions.json`, `tokens.json`, `email-tokens.json`, `index/*.json`, `security/*.json` | `withDataLock` for multi-file changes | `.bak` on the profile and login index; other indexes are derived |
-| mail | `mail/<state>/**`, `mail/events.jsonl`, dev `mail/preview/<id>.eml` | `withDataLock` / per-file | — (no `.bak`; `events.jsonl` is append-only, the preview uses `writeTextAtomic`) |
-| compliance | `consents.jsonl` | append + `withDataLock` for compaction | append-only |
-| admin/ops | `settings/game-catalog.json`, `site-settings.json` | `withDataLock` | — (no `.bak`; both are runtime switches) |
-| kernel (trash) | `.trash/**`, `.quarantine/**` | with the triggering operation | — (moves use `movePath`; quarantine copies use `copyPath`) |
-| kernel (rate limit) | `.state/rate-limit.json` | no global lock (debounced snapshot) | — |
+| Owner               | Files                                                                                                           | Lock                                                                      | Audit/history                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| characters          | `users/<uid>/characters/<id>.json`, `archive/`, `trash/`, `history/<id>.jsonl`                                  | `withSheetLock('sheet:<uid>/<id>')`                                       | history JSONL, `.bak`                                                            |
+| characters (share)  | `shares.json`                                                                                                   | `withDataLock`                                                            | `.bak` (one copy, hashes only)                                                   |
+| parties             | `parties/<id>/party.json`, `notes.json`, `shared.json`, `journal.json`, `invites.json`                          | `withSheetLock('party:<id>')` / `withSheetLock('party-docs:<id>:<kind>')` | `rev`/`grantsRev` per record or document, `.bak`                                 |
+| parties (scenes)    | `parties/<id>/scenes/<sceneId>.json`                                                                            | `withSheetLock('party:<id>')` with `keepRevision`                         | per-scene `rev`, `.bak`                                                          |
+| identity            | `users/<uid>/user.json`, `sessions.json`, `tokens.json`, `email-tokens.json`, `index/*.json`, `security/*.json` | `withDataLock` for multi-file changes                                     | `.bak` on the profile and login index; other indexes are derived                 |
+| mail                | `mail/<state>/**`, `mail/events.jsonl`, dev `mail/preview/<id>.eml`                                             | `withDataLock` / per-file                                                 | — (no `.bak`; `events.jsonl` is append-only, the preview uses `writeTextAtomic`) |
+| compliance          | `consents.jsonl`                                                                                                | append + `withDataLock` for compaction                                    | append-only                                                                      |
+| admin/ops           | `settings/game-catalog.json`, `site-settings.json`                                                              | `withDataLock`                                                            | — (no `.bak`; both are runtime switches)                                         |
+| kernel (trash)      | `.trash/**`, `.quarantine/**`                                                                                   | with the triggering operation                                             | — (moves use `movePath`; quarantine copies use `copyPath`)                       |
+| kernel (rate limit) | `.state/rate-limit.json`                                                                                        | no global lock (debounced snapshot)                                       | —                                                                                |
 
 The full on-disk layout and every record schema live in
 [data-storage.md](data-storage.md).

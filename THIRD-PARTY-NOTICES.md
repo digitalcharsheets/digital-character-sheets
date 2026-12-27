@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 937.
+Всего пакетов: 943.
 
 ## Сводка
 
@@ -17,17 +17,17 @@ Digital Character Sheets распространяется по лицензии 
 | (MIT AND Zlib) | 1 |
 | (WTFPL OR MIT) | 1 |
 | 0BSD | 1 |
-| Apache-2.0 | 46 |
+| Apache-2.0 | 47 |
 | Apache-2.0 AND LGPL-3.0-or-later | 3 |
 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | 1 |
-| BlueOak-1.0.0 | 3 |
+| BlueOak-1.0.0 | 7 |
 | BSD-2-Clause | 10 |
 | BSD-3-Clause | 7 |
 | CC-BY-4.0 | 1 |
 | CC0-1.0 | 2 |
 | ISC | 30 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 801 |
+| MIT | 802 |
 | MIT-0 | 4 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -372,6 +372,7 @@ Digital Character Sheets распространяется по лицензии 
 | assertion-error | 2.0.1 | MIT | development |
 | ast-types-flow | 0.0.8 | MIT | development |
 | astring | 1.9.0 | MIT | production |
+| async | 3.2.6 | MIT | development |
 | async-function | 1.0.0 | MIT | development |
 | asynckit | 0.4.0 | MIT | development |
 | autocannon | 9.0.0 | MIT | development |
@@ -407,6 +408,7 @@ Digital Character Sheets распространяется по лицензии 
 | character-entities-legacy | 3.0.0 | MIT | production |
 | character-parser | 2.2.0 | MIT | development |
 | character-reference-invalid | 2.0.1 | MIT | production |
+| clang-format | 1.8.0 | Apache-2.0 | development |
 | class-variance-authority | 0.7.1 | Apache-2.0 | production |
 | cli-table3 | 0.6.5 | MIT | development |
 | client-only | 0.0.1 | MIT | production |
@@ -537,6 +539,7 @@ Digital Character Sheets распространяется по лицензии 
 | get-symbol-description | 1.1.0 | MIT | development |
 | get-tsconfig | 4.14.3 | MIT | development |
 | github-slugger | 2.0.0 | ISC | production |
+| glob | 14.0.4 | BlueOak-1.0.0 | development |
 | glob-parent | 5.1.2 | ISC | development |
 | glob-parent | 6.0.2 | ISC | development |
 | globals | 14.0.0 | MIT | development |
@@ -663,6 +666,7 @@ Digital Character Sheets распространяется по лицензии 
 | longest-streak | 3.1.0 | MIT | production |
 | loose-envify | 1.4.0 | MIT | development |
 | lru-cache | 11.6.0 | BlueOak-1.0.0 | development |
+| lru-cache | 11.6.8 | BlueOak-1.0.0 | development |
 | lru-cache | 5.1.1 | ISC | development |
 | lucide-react | 1.86.0 | ISC | production |
 | lz-string | 1.5.0 | MIT | development |
@@ -735,6 +739,7 @@ Digital Character Sheets распространяется по лицензии 
 | minimatch | 11.0.19 | BlueOak-1.0.0 | development |
 | minimatch | 3.1.5 | ISC | development |
 | minimist | 1.2.8 | MIT | development |
+| minipass | 7.1.3 | BlueOak-1.0.0 | development |
 | ms | 2.1.3 | MIT | production |
 | nanoid | 3.3.20 | MIT | production |
 | napi-postinstall | 0.3.8 | MIT | development |
@@ -777,6 +782,7 @@ Digital Character Sheets распространяется по лицензии 
 | path-exists | 4.0.0 | MIT | development |
 | path-key | 3.1.1 | MIT | development |
 | path-parse | 1.0.7 | MIT | development |
+| path-scurry | 3.0.3 | BlueOak-1.0.0 | development |
 | picocolors | 1.1.1 | ISC | production |
 | picomatch | 2.3.2 | MIT | development |
 | picomatch | 4.0.7 | MIT | production |

@@ -17,23 +17,23 @@ is in [architecture.md](architecture.md); this page says what the folders mean.
 
 ## The systems
 
-| System | Responsibility | Current entry points | May depend on | Status |
-| --- | --- | --- | --- | --- |
-| **storage** | Data directory layout, atomic JSON/text writes, append/secret/move/copy helpers, locks, read cache, path safety, entity ids, one-process guard, backup manifest | `@/lib/storage` (`index.ts`), `@/lib/storage/shared`, `src/lib/storage/*` | none | enforced |
-| **kernel** | Trash, config, ids, routes, API helpers, security foundations, in-process change events, i18n | `src/lib/{trash,config,ids,routes,utils,env,session,user-schema,user-role}.ts`, `src/lib/events.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/` | storage, plugin contract modules | enforced |
-| **ui-kit** | Shared UI primitives (Radix/shadcn), size pairs, kit registry | `@/components/ui/*`, `src/components/ui/kit.registry.ts` | kernel | documented |
-| **games** | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json` | plugin API only | documented (plugin gates) |
-| **characters** | Character sheets: storage, schema/versioning, revisions, history, shares, trash and the portable character shape | `@/lib/characters` (`index.ts`, client-safe `shared.ts`), `src/context/character-context.tsx` + `src/context/characters/`, `src/components/sheets/` | storage, kernel, ui-kit, games (contract) | enforced |
-| **parties** | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence | `@/lib/parties` (`index.ts`, client-safe `shared.ts`), `/api/parties/**`, `src/components/parties/*` | storage, kernel, scene, characters, games (contract), ui-kit | enforced |
-| **scene** | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts` | storage, kernel, ui-kit | enforced |
-| **display** | The public TV screen: link policy, payload allowlist, invalidation stream, rate limits, screen UI | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>`, `/api/display/<token>/events` | storage, kernel, scene, parties (read-only), games (contract), ui-kit | enforced |
-| **identity/auth** | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations | `@/lib/identity` (`src/lib/identity/index.ts`), `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**` | storage, kernel, mail, characters, parties, compliance | enforced |
-| **admin/ops** | Admin panel and API: users, roles, site settings, games catalog, mail status | `@/lib/admin` (`src/lib/admin/index.ts`), `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**` | storage, kernel, identity, mail, characters, parties, games (contract), ui-kit | enforced |
-| **mail** | Optional email channel: queue, campaigns, letters, bounce/consent rules | `@/lib/mail` (`src/lib/mail/index.ts`), `/api/auth/email*`, `/api/admin/mail/**` | storage, kernel | enforced |
-| **compliance** | Privacy/terms texts, consent gate, privacy versions, legal scan tooling | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md) | storage, kernel | documented |
-| **transfer** | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export | `@/lib/transfer` (`src/lib/transfer/index.ts`, client-safe `shared.ts`), `src/lib/portable-table.ts`, `src/lib/export-*.ts`, `src/components/transfer/`, `/api/export*`, `/api/import` | storage, kernel, characters, parties, scene, games (contract), ui-kit | enforced |
-| **api-contract** | OpenAPI document, API pages, Scalar docs, docs map generator | `src/lib/openapi/` (`index.ts` + domains `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/` | kernel, games (contract) | enforced |
-| **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh` | — | documented |
+| System               | Responsibility                                                                                                                                                  | Current entry points                                                                                                                                                                   | May depend on                                                                  | Status                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------- |
+| **storage**          | Data directory layout, atomic JSON/text writes, append/secret/move/copy helpers, locks, read cache, path safety, entity ids, one-process guard, backup manifest | `@/lib/storage` (`index.ts`), `@/lib/storage/shared`, `src/lib/storage/*`                                                                                                              | none                                                                           | enforced                  |
+| **kernel**           | Trash, config, ids, routes, API helpers, security foundations, in-process change events, i18n                                                                   | `src/lib/{trash,config,ids,routes,utils,env,session,user-schema,user-role}.ts`, `src/lib/events.ts`, `src/lib/api/`, `src/lib/security/`, `src/lib/i18n/`                              | storage, plugin contract modules                                               | enforced                  |
+| **ui-kit**           | Shared UI primitives (Radix/shadcn), size pairs, kit registry                                                                                                   | `@/components/ui/*`, `src/components/ui/kit.registry.ts`                                                                                                                               | kernel                                                                         | documented                |
+| **games**            | Game plugins: manifest, registry, sheet/form/sections, dictionaries, export adapters                                                                            | `src/games/plugin-api.ts`, `src/games/plugin-host.ts`, `src/games/types.ts`, `src/games/<id>/plugin.json`                                                                              | plugin API only                                                                | documented (plugin gates) |
+| **characters**       | Character sheets: storage, schema/versioning, revisions, history, shares, trash and the portable character shape                                                | `@/lib/characters` (`index.ts`, client-safe `shared.ts`), `src/context/character-context.tsx` + `src/context/characters/`, `src/components/sheets/`                                    | storage, kernel, ui-kit, games (contract)                                      | enforced                  |
+| **parties**          | Tables: membership and grants, invites, documents, journal, archive/trash, scene persistence                                                                    | `@/lib/parties` (`index.ts`, client-safe `shared.ts`), `/api/parties/**`, `src/components/parties/*`                                                                                   | storage, kernel, scene, characters, games (contract), ui-kit                   | enforced                  |
+| **scene**            | Vector scenes: document model, limits, validation, edit operations, renderer and editor panels                                                                  | `@/lib/scene` (`src/lib/scene/index.ts`), `src/components/scene/`, persistence `src/lib/parties/scenes.ts`                                                                             | storage, kernel, ui-kit                                                        | enforced                  |
+| **display**          | The public TV screen: link policy, payload allowlist, invalidation stream, rate limits, screen UI                                                               | `@/lib/display` (`src/lib/display/index.ts`), `src/components/display/`, `/display/<token>`, `/api/display/<token>`, `/api/display/<token>/events`                                     | storage, kernel, scene, parties (read-only), games (contract), ui-kit          | enforced                  |
+| **identity/auth**    | Accounts, sessions, two-step sign-in, TOTP, recovery, sudo window, reservations                                                                                 | `@/lib/identity` (`src/lib/identity/index.ts`), `src/lib/auth/`, `src/lib/{totp-service,account-reservations,email-otp-service}.ts`, `/api/auth/**`                                    | storage, kernel, mail, characters, parties, compliance                         | enforced                  |
+| **admin/ops**        | Admin panel and API: users, roles, site settings, games catalog, mail status                                                                                    | `@/lib/admin` (`src/lib/admin/index.ts`), `src/lib/admin-*.ts`, `src/components/admin/`, `/admin`, `/api/admin/**`                                                                     | storage, kernel, identity, mail, characters, parties, games (contract), ui-kit | enforced                  |
+| **mail**             | Optional email channel: queue, campaigns, letters, bounce/consent rules                                                                                         | `@/lib/mail` (`src/lib/mail/index.ts`), `/api/auth/email*`, `/api/admin/mail/**`                                                                                                       | storage, kernel                                                                | enforced                  |
+| **compliance**       | Privacy/terms texts, consent gate, privacy versions, legal scan tooling                                                                                         | `src/lib/legal/`, `scripts/legal/`, [security.md](security.md), [go-live.md](go-live.md)                                                                                               | storage, kernel                                                                | documented                |
+| **transfer**         | Portable JSON/Excel export and import, limits and error reasons, export manifest, owner-table export                                                            | `@/lib/transfer` (`src/lib/transfer/index.ts`, client-safe `shared.ts`), `src/lib/portable-table.ts`, `src/lib/export-*.ts`, `src/components/transfer/`, `/api/export*`, `/api/import` | storage, kernel, characters, parties, scene, games (contract), ui-kit          | enforced                  |
+| **api-contract**     | OpenAPI document, API pages, Scalar docs, docs map generator                                                                                                    | `src/lib/openapi/` (`index.ts` + domains `auth`, `characters`, `tables`, `scene`, `display`, `admin`, `transfer`, `common`), [api.md](api.md), `scripts/docs/`                         | kernel, games (contract)                                                       | enforced                  |
+| **engineering-meta** | Scripts, tests, pre-deploy gate, configs, generators                                                                                                            | `scripts/**`, `tests/{unit,integration,visual,support}`, `scripts/predeploy.sh`                                                                                                        | —                                                                              | documented                |
 
 `Status` — what is enforced **today**: `enforced` means a gate in
 `npm run verify` fails a violation. Eleven systems are `enforced` and checked
@@ -134,23 +134,23 @@ CODEOWNERS is deliberately not used: for two or three people a table is enough,
 and GitHub handles would only block small PRs. The **role** is the contract; the
 name is filled in as the team grows.
 
-| System | Owner (role) | Public entry |
-| --- | --- | --- |
-| storage | core maintainer (to be named) | shipped (wave 4) |
-| kernel | core maintainer (to be named) | shipped |
-| ui-kit | UI maintainer (to be named) | documented |
-| games | games maintainer (to be named) | documented (plugin gates) |
-| characters | core maintainer (to be named) | shipped (wave 3) |
-| parties | tables maintainer (to be named) | shipped (wave 2) |
-| scene | tables maintainer (to be named) | shipped (wave 2) |
-| display | tables maintainer (to be named) | shipped (wave 2) |
-| identity/auth | core maintainer (to be named) | shipped (wave 3) |
-| admin/ops | core maintainer (to be named) | shipped (wave 3) |
-| mail | core maintainer (to be named) | shipped (wave 3) |
-| compliance | product/legal owner (to be named) | documented |
-| transfer | core maintainer (to be named) | shipped (wave 3) |
-| api-contract | core maintainer (to be named) | shipped (wave 2) |
-| engineering-meta | core maintainer (to be named) | documented |
+| System           | Owner (role)                      | Public entry              |
+| ---------------- | --------------------------------- | ------------------------- |
+| storage          | core maintainer (to be named)     | shipped (wave 4)          |
+| kernel           | core maintainer (to be named)     | shipped                   |
+| ui-kit           | UI maintainer (to be named)       | documented                |
+| games            | games maintainer (to be named)    | documented (plugin gates) |
+| characters       | core maintainer (to be named)     | shipped (wave 3)          |
+| parties          | tables maintainer (to be named)   | shipped (wave 2)          |
+| scene            | tables maintainer (to be named)   | shipped (wave 2)          |
+| display          | tables maintainer (to be named)   | shipped (wave 2)          |
+| identity/auth    | core maintainer (to be named)     | shipped (wave 3)          |
+| admin/ops        | core maintainer (to be named)     | shipped (wave 3)          |
+| mail             | core maintainer (to be named)     | shipped (wave 3)          |
+| compliance       | product/legal owner (to be named) | documented                |
+| transfer         | core maintainer (to be named)     | shipped (wave 3)          |
+| api-contract     | core maintainer (to be named)     | shipped (wave 2)          |
+| engineering-meta | core maintainer (to be named)     | documented                |
 
 `Public entry` names whether the system has a public entry and `enforced`
 status; `documented` systems are covered by their own gates instead of

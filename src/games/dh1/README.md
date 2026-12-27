@@ -22,14 +22,14 @@ concept file names and the test topics, but not mechanics, dictionaries or UI
 sections. Where the rules differ, the sheet follows its own edition instead of
 sharing a switch:
 
-| Area | dh1 (1e) | dh2 (2e) |
-| --- | --- | --- |
-| Progression | career path, rank graph and `rankChoices` (fork → chosen node); `rank` and `characterClass` are derived from career and spent XP | no ranks or paths; manual XP journal |
-| Wealth | throne gelt and monthly income on the sheet; the "Collect salary" button adds the monthly income to the current capital | wealth hidden; Influence is the resource |
-| Requisition | not a rule | Influence + availability/craftsmanship target (`influence.ts`) |
-| Psychic | one discipline plus a power list (`psy.discipline`) | psyker-only psy rating (1→10, 200 × new rating), free-text disciplines/powers, elite advances |
-| Identity | `identity.gender`/`build`/`handedness`; an old `identity.playerName` is not a sheet field and is dropped from export | `gender` is shown; no player name |
-| Creation hints | world starting profile and starting packages | aptitude choices, wound/fate ranges, Influence acquisition limit |
+| Area           | dh1 (1e)                                                                                                                         | dh2 (2e)                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Progression    | career path, rank graph and `rankChoices` (fork → chosen node); `rank` and `characterClass` are derived from career and spent XP | no ranks or paths; manual XP journal                                                          |
+| Wealth         | throne gelt and monthly income on the sheet; the "Collect salary" button adds the monthly income to the current capital          | wealth hidden; Influence is the resource                                                      |
+| Requisition    | not a rule                                                                                                                       | Influence + availability/craftsmanship target (`influence.ts`)                                |
+| Psychic        | one discipline plus a power list (`psy.discipline`)                                                                              | psyker-only psy rating (1→10, 200 × new rating), free-text disciplines/powers, elite advances |
+| Identity       | `identity.gender`/`build`/`handedness`; an old `identity.playerName` is not a sheet field and is dropped from export             | `gender` is shown; no player name                                                             |
+| Creation hints | world starting profile and starting packages                                                                                     | aptitude choices, wound/fate ranges, Influence acquisition limit                              |
 
 The 2e side of each row, and the behaviour the two editions share, are
 documented in [`../dh2/README.md`](../dh2/README.md). Stored fields are listed in

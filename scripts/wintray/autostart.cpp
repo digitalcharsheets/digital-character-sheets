@@ -30,8 +30,8 @@ std::wstring AppDataDir() {
 std::wstring StartupShortcutPath() {
   const std::wstring appData = AppDataDir();
   if (appData.empty()) return std::wstring();
-  const std::wstring startup = JoinPath(
-      appData, L"Microsoft\\Windows\\Start Menu\\Programs\\Startup");
+  const std::wstring startup =
+      JoinPath(appData, L"Microsoft\\Windows\\Start Menu\\Programs\\Startup");
   return JoinPath(startup, kShortcutName);
 }
 
@@ -79,9 +79,9 @@ bool SetAutostartEnabled(bool enabled, std::wstring* error) {
   };
 
   IShellLinkW* link = nullptr;
-  HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
-                                IID_IShellLinkW,
-                                reinterpret_cast<void**>(&link));
+  HRESULT hr =
+      CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                       IID_IShellLinkW, reinterpret_cast<void**>(&link));
   if (FAILED(hr) || link == nullptr) {
     if (error != nullptr) *error = HResultText(hr);
     return finish(false);
@@ -93,7 +93,8 @@ bool SetAutostartEnabled(bool enabled, std::wstring* error) {
   link->SetDescription(L"Digital Character Sheets");
 
   IPersistFile* persist = nullptr;
-  hr = link->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&persist));
+  hr = link->QueryInterface(IID_IPersistFile,
+                            reinterpret_cast<void**>(&persist));
   if (SUCCEEDED(hr) && persist != nullptr) {
     hr = persist->Save(path.c_str(), TRUE);
     persist->Release();

@@ -27,16 +27,20 @@ blob-report
 # SVG-мастера иконок: у Prettier нет парсера SVG, формат не правим
 *.svg
 
+# генераты и vendor: их формат задаёт генератор/поставщик
+THIRD-PARTY-NOTICES.md
+docs/meta.json
+docs/*/meta.json
+docs/ui-kit.md
+vendor
+scripts/wintray/build
+
 # артефакты и данные
 package-lock.json
 tsconfig.tsbuildinfo
 data
 public/brand
 public/vendor
-
-# документация: не трогаем разметку отчётов и таблиц
-*.md
-docs
 
 # статическая доска палитры: артефакт макета, не код
 public/ui

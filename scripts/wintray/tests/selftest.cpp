@@ -61,7 +61,8 @@ void CheckJsonScalars() {
   Check(c != nullptr && c->IsNumber() && !c->isInteger && c->numberValue == 1.5,
         "json: дробное 1.5");
   const JsonValue* d = value.Find("d");
-  Check(d != nullptr && d->IsNumber() && !d->isInteger && d->numberValue == 1000.0,
+  Check(d != nullptr && d->IsNumber() && !d->isInteger &&
+            d->numberValue == 1000.0,
         "json: экспонента 1e3");
   Check(value.Find("e") != nullptr && value.Find("e")->IsBool() &&
             value.Find("e")->boolValue,
@@ -75,8 +76,8 @@ void CheckJsonScalars() {
         "json: строка x");
   Check(value.Find("missing") == nullptr, "json: отсутствующее поле — nullptr");
 
-  Check(ParseJson("{\"a\":1,\"a\":2}", value, &error) && value.Find("a") != nullptr &&
-            value.Find("a")->intValue == 2,
+  Check(ParseJson("{\"a\":1,\"a\":2}", value, &error) &&
+            value.Find("a") != nullptr && value.Find("a")->intValue == 2,
         "json: дубликат ключа — побеждает последний");
   Check(ParseJson("{\"n\":9223372036854775807}", value, &error) &&
             value.Find("n")->isInteger &&
@@ -101,9 +102,10 @@ void CheckJsonStrings() {
   JsonValue value;
   JsonParseError error;
 
-  const std::string cyrillic = "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82";
-  Check(ParseJson("\"" + cyrillic + "\"", value, &error) &&
-            value.IsString() && value.stringValue == cyrillic,
+  const std::string cyrillic =
+      "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82";
+  Check(ParseJson("\"" + cyrillic + "\"", value, &error) && value.IsString() &&
+            value.stringValue == cyrillic,
         "json: сырой UTF-8 (кириллица) сохраняется");
   Check(ParseJson("\"\\u041f\\u0440\\u0438\\u0432\\u0435\\u0442\"", value,
                   &error) &&
@@ -113,8 +115,7 @@ void CheckJsonStrings() {
             value.stringValue == "\xF0\x9F\x98\x80",
         "json: суррогатная пара -> 4-байтовый UTF-8");
   Check(ParseJson("\"a\\\"b\\\\c\\/d\\be\\ff\\ng\\rh\\ti\"", value, &error) &&
-            value.IsString() &&
-            value.stringValue == "a\"b\\c/d\be\ff\ng\rh\ti",
+            value.IsString() && value.stringValue == "a\"b\\c/d\be\ff\ng\rh\ti",
         "json: все escape-последовательности");
   Check(ParseJson("\"\\u0000\"", value, &error) && value.IsString() &&
             value.stringValue.size() == 1 && value.stringValue[0] == '\0',
@@ -153,8 +154,8 @@ void CheckJsonRejects() {
       "{\"a\":\"\xC0\x80\"}",      // overlong NUL
       "{\"a\":\"\xED\xA0\x80\"}",  // UTF-8-суррогат
       "{\"a\":\"\xFF\"}",          // недопустимый lead-байт
-      "\"abc\xC3\"",                // обрыв UTF-8
-      "{\"a\":1e999}",              // бесконечность
+      "\"abc\xC3\"",               // обрыв UTF-8
+      "{\"a\":1e999}",             // бесконечность
   };
   for (const char* text : bad) {
     JsonValue value;
@@ -186,13 +187,15 @@ void CheckJsonSerialize() {
   using namespace dcs;
   JsonValue value;
   JsonParseError error;
-  Check(ParseJson("{\"a\":1,\"s\":\"\\u041f\\u0440\\u0438\\u0432\\u0435\\u0442\","
-                  "\"b\":true,\"n\":null,\"arr\":[1,\"x\"]}",
-                  value, &error),
-        "json: объект для сериализации");
+  Check(
+      ParseJson("{\"a\":1,\"s\":\"\\u041f\\u0440\\u0438\\u0432\\u0435\\u0442\","
+                "\"b\":true,\"n\":null,\"arr\":[1,\"x\"]}",
+                value, &error),
+      "json: объект для сериализации");
   const std::string text = SerializeJson(value);
-  Check(text == "{\"a\":1,\"s\":\"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5"
-                "\xD1\x82\",\"b\":true,\"n\":null,\"arr\":[1,\"x\"]}",
+  Check(text ==
+            "{\"a\":1,\"s\":\"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5"
+            "\xD1\x82\",\"b\":true,\"n\":null,\"arr\":[1,\"x\"]}",
         "json: сериализация сохраняет UTF-8 и порядок");
   JsonValue roundtrip;
   Check(ParseJson(text, roundtrip, &error) && roundtrip.Find("a") != nullptr &&
@@ -219,12 +222,13 @@ void CheckProtocolEvents() {
   Check(ParseMessageLine(
             "{\"protocol\":1,\"event\":\"state\",\"state\":\"stopped\","
             "\"port\":0,\"version\":\"0.60.0\",\"effectiveDataDir\":"
-            "\"C:\\\\Users\\\\u\\\\AppData\\\\Local\\\\DigitalCharsheets\\\\data\","
+            "\"C:"
+            "\\\\Users\\\\u\\\\AppData\\\\Local\\\\DigitalCharsheets\\\\data\","
             "\"effectiveBackupDir\":\"C:\\\\backups\",\"settingsVersion\":1,"
             "\"firstRunSeen\":false,\"hasCredentials\":true,\"portSetting\":0}",
             message) &&
-            message.kind == MessageKind::State &&
-            message.state.hasState && message.state.state == AgentState::Stopped &&
+            message.kind == MessageKind::State && message.state.hasState &&
+            message.state.state == AgentState::Stopped &&
             message.state.hasPort && message.state.port == 0 &&
             message.state.version == "0.60.0" &&
             message.state.effectiveDataDir ==
@@ -237,10 +241,12 @@ void CheckProtocolEvents() {
 
   Check(ParseMessageLine(
             "{\"protocol\":1,\"event\":\"state\",\"state\":\"running\","
-            "\"port\":3000,\"version\":\"0.60.0\",\"url\":\"http://192.168.1.20:3000\","
+            "\"port\":3000,\"version\":\"0.60.0\",\"url\":\"http://"
+            "192.168.1.20:3000\","
             "\"connectUrl\":\"http://192.168.1.20:3000/connect\","
             "\"loopbackUrl\":\"http://127.0.0.1:3000\",\"portSetting\":0,"
-            "\"effectiveDataDir\":\"C:\\\\data\",\"effectiveBackupDir\":\"C:\\\\bk\","
+            "\"effectiveDataDir\":\"C:\\\\data\",\"effectiveBackupDir\":\"C:"
+            "\\\\bk\","
             "\"firstRunSeen\":true,\"hasCredentials\":false}",
             message) &&
             message.kind == MessageKind::State &&
@@ -253,10 +259,12 @@ void CheckProtocolEvents() {
         "proto: state running");
 
   Check(ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"state\",\"state\":\"degraded\",\"port\":3000,"
+            "{\"protocol\":1,\"event\":\"state\",\"state\":\"degraded\","
+            "\"port\":3000,"
             "\"reason\":\"data_dir\",\"message\":\"Каталог данных недоступен\","
             "\"url\":\"http://127.0.0.1:3000\",\"version\":\"0.60.0\","
-            "\"effectiveDataDir\":\"C:\\\\data\",\"effectiveBackupDir\":\"C:\\\\bk\","
+            "\"effectiveDataDir\":\"C:\\\\data\",\"effectiveBackupDir\":\"C:"
+            "\\\\bk\","
             "\"firstRunSeen\":false,\"hasCredentials\":false}",
             message) &&
             message.kind == MessageKind::State &&
@@ -268,7 +276,8 @@ void CheckProtocolEvents() {
 
   Check(ParseMessageLine(
             "{\"protocol\":1,\"event\":\"state\",\"state\":\"error\","
-            "\"code\":\"server_exited\",\"message\":\"Сервер завершился (код 1)\","
+            "\"code\":\"server_exited\",\"message\":\"Сервер завершился (код "
+            "1)\","
             "\"exitCode\":1,\"version\":\"0.60.0\",\"port\":0,"
             "\"effectiveDataDir\":\"\",\"effectiveBackupDir\":\"\","
             "\"firstRunSeen\":false,\"hasCredentials\":false}",
@@ -297,82 +306,83 @@ void CheckProtocolEvents() {
             message.operation.IsTerminal() &&
             message.operation.path == "C:\\bk\\a.tar.gz",
         "proto: operation done с path");
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"restore\","
-            "\"phase\":\"failed\",\"code\":\"restore_failed\",\"message\":\"x\"}",
-            message) &&
-            message.operation.IsTerminal() &&
-            message.operation.code == "restore_failed",
-        "proto: operation failed с code");
+  Check(
+      ParseMessageLine(
+          "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"restore\","
+          "\"phase\":\"failed\",\"code\":\"restore_failed\",\"message\":\"x\"}",
+          message) &&
+          message.operation.IsTerminal() &&
+          message.operation.code == "restore_failed",
+      "proto: operation failed с code");
   // moveData/recovery: фазы rollback/cleanupPending + remainingOldPaths.
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
-            "\"phase\":\"done\",\"recovery\":true,\"action\":\"cleanup_pending\","
-            "\"cleanupPending\":true,\"remainingOldPaths\":[\"C:/old/data\","
-            "\"C:/old/backups\"],\"activeDataDir\":\"C:/new/data\","
-            "\"restarted\":true,\"state\":\"running\"}",
-            message) &&
-            message.kind == MessageKind::Operation &&
-            message.operation.IsTerminal() &&
-            message.operation.hasRecovery && message.operation.recovery &&
-            message.operation.hasAction &&
-            message.operation.action == "cleanup_pending" &&
-            message.operation.hasCleanupPending &&
-            message.operation.cleanupPending &&
-            message.operation.remainingOldPaths.size() == 2 &&
-            message.operation.remainingOldPaths[0] == "C:/old/data" &&
-            message.operation.remainingOldPaths[1] == "C:/old/backups" &&
-            message.operation.hasActiveDataDir &&
-            message.operation.activeDataDir == "C:/new/data" &&
-            message.operation.hasRestarted && message.operation.restarted &&
-            message.operation.hasState && message.operation.state == "running",
-        "proto: operation moveData recovery cleanupPending");
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
-            "\"phase\":\"rollback\",\"result\":\"rolled_back\","
-            "\"recovery\":true,\"message\":\"ok\"}",
-            message) &&
-            message.kind == MessageKind::Operation &&
-            message.operation.phase == "rollback" &&
-            message.operation.hasResult &&
-            message.operation.result == "rolled_back" &&
-            !message.operation.IsTerminal(),
-        "proto: operation moveData rollback");
+  Check(
+      ParseMessageLine(
+          "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
+          "\"phase\":\"done\",\"recovery\":true,\"action\":\"cleanup_pending\","
+          "\"cleanupPending\":true,\"remainingOldPaths\":[\"C:/old/data\","
+          "\"C:/old/backups\"],\"activeDataDir\":\"C:/new/data\","
+          "\"restarted\":true,\"state\":\"running\"}",
+          message) &&
+          message.kind == MessageKind::Operation &&
+          message.operation.IsTerminal() && message.operation.hasRecovery &&
+          message.operation.recovery && message.operation.hasAction &&
+          message.operation.action == "cleanup_pending" &&
+          message.operation.hasCleanupPending &&
+          message.operation.cleanupPending &&
+          message.operation.remainingOldPaths.size() == 2 &&
+          message.operation.remainingOldPaths[0] == "C:/old/data" &&
+          message.operation.remainingOldPaths[1] == "C:/old/backups" &&
+          message.operation.hasActiveDataDir &&
+          message.operation.activeDataDir == "C:/new/data" &&
+          message.operation.hasRestarted && message.operation.restarted &&
+          message.operation.hasState && message.operation.state == "running",
+      "proto: operation moveData recovery cleanupPending");
+  Check(
+      ParseMessageLine(
+          "{\"protocol\":1,\"event\":\"operation\",\"operation\":\"moveData\","
+          "\"phase\":\"rollback\",\"result\":\"rolled_back\","
+          "\"recovery\":true,\"message\":\"ok\"}",
+          message) &&
+          message.kind == MessageKind::Operation &&
+          message.operation.phase == "rollback" &&
+          message.operation.hasResult &&
+          message.operation.result == "rolled_back" &&
+          !message.operation.IsTerminal(),
+      "proto: operation moveData rollback");
   {
     SettingsInfo settings;
     Check(!ParseSettingsFields(dcs::JsonValue(), settings) && !settings.valid &&
-              ParseMessageLine(
-                  "{\"protocol\":1,\"id\":12,\"ok\":true,"
-                  "\"version\":\"0.60.0\",\"port\":3000,"
-                  "\"portSetting\":0,\"portMode\":\"auto\","
-                  "\"dataDir\":\"\",\"backupDir\":\"\","
-                  "\"effectiveDataDir\":\"C:\\\\data\","
-                  "\"effectiveBackupDir\":\"C:\\\\bk\","
-                  "\"language\":\"ru\","
-                  "\"firstRunSeen\":true,\"hasCredentials\":true}",
-                  message) &&
-              ParseSettingsFields(message.raw, settings) &&
-              settings.valid && settings.hasPort && settings.port == 3000 &&
+              ParseMessageLine("{\"protocol\":1,\"id\":12,\"ok\":true,"
+                               "\"version\":\"0.60.0\",\"port\":3000,"
+                               "\"portSetting\":0,\"portMode\":\"auto\","
+                               "\"dataDir\":\"\",\"backupDir\":\"\","
+                               "\"effectiveDataDir\":\"C:\\\\data\","
+                               "\"effectiveBackupDir\":\"C:\\\\bk\","
+                               "\"language\":\"ru\","
+                               "\"firstRunSeen\":true,\"hasCredentials\":true}",
+                               message) &&
+              ParseSettingsFields(message.raw, settings) && settings.valid &&
+              settings.hasPort && settings.port == 3000 &&
               settings.hasPortSetting && settings.portSetting == 0 &&
               settings.hasPortMode && settings.portMode == "auto" &&
               settings.hasDataDir && settings.dataDir.empty() &&
               settings.hasEffectiveDataDir &&
               settings.effectiveDataDir == "C:\\data" &&
               settings.hasEffectiveBackupDir &&
-              settings.effectiveBackupDir == "C:\\bk" &&
-              settings.hasLanguage && settings.language == "ru" &&
-              settings.hasFirstRunSeen && settings.firstRunSeen &&
-              settings.hasHasCredentials && settings.hasCredentials,
-        "proto: getSettings поля");
+              settings.effectiveBackupDir == "C:\\bk" && settings.hasLanguage &&
+              settings.language == "ru" && settings.hasFirstRunSeen &&
+              settings.firstRunSeen && settings.hasHasCredentials &&
+              settings.hasCredentials,
+          "proto: getSettings поля");
     // Старый агент без language: поле отсутствует, валидность сохраняется.
     SettingsInfo legacy;
-    Check(ParseMessageLine(
-              "{\"protocol\":1,\"id\":14,\"ok\":true,\"port\":3000,"
-              "\"portSetting\":0}",
-              message) &&
-              ParseSettingsFields(message.raw, legacy) && legacy.valid &&
-              !legacy.hasLanguage && legacy.language.empty(),
-          "proto: getSettings без language (старый агент)");
+    Check(
+        ParseMessageLine("{\"protocol\":1,\"id\":14,\"ok\":true,\"port\":3000,"
+                         "\"portSetting\":0}",
+                         message) &&
+            ParseSettingsFields(message.raw, legacy) && legacy.valid &&
+            !legacy.hasLanguage && legacy.language.empty(),
+        "proto: getSettings без language (старый агент)");
   }
   Check(ParseMessageLine(
             "{\"protocol\":1,\"id\":13,\"ok\":true,\"path\":\"C:/bk/a.tar.gz\","
@@ -407,30 +417,33 @@ void CheckProtocolResponses() {
 
   Check(ParseMessageLine(
             "{\"protocol\":1,\"id\":7,\"ok\":true,\"state\":\"running\","
-            "\"port\":3000,\"version\":\"0.60.0\",\"url\":\"http://127.0.0.1:3000\","
+            "\"port\":3000,\"version\":\"0.60.0\",\"url\":\"http://"
+            "127.0.0.1:3000\","
             "\"connectUrl\":\"http://127.0.0.1:3000/connect\","
             "\"loopbackUrl\":\"http://127.0.0.1:3000\"}",
             message) &&
-            message.kind == MessageKind::Response && message.hasOk && message.ok &&
-            message.IdIsInt(7) && !message.IdIsString("7") &&
+            message.kind == MessageKind::Response && message.hasOk &&
+            message.ok && message.IdIsInt(7) && !message.IdIsString("7") &&
             message.state.state == AgentState::Running &&
-            message.state.port == 3000 && message.StringField("url") ==
-                "http://127.0.0.1:3000",
+            message.state.port == 3000 &&
+            message.StringField("url") == "http://127.0.0.1:3000",
         "proto: успешный ответ start/status");
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"id\":8,\"ok\":true,\"path\":\"C:\\\\bk\\\\a.tar.gz\","
-            "\"restarted\":true,\"state\":\"running\"}",
-            message) &&
+  Check(ParseMessageLine("{\"protocol\":1,\"id\":8,\"ok\":true,\"path\":\"C:"
+                         "\\\\bk\\\\a.tar.gz\","
+                         "\"restarted\":true,\"state\":\"running\"}",
+                         message) &&
             message.kind == MessageKind::Response && message.ok &&
             message.StringField("path") == "C:\\bk\\a.tar.gz" &&
-            message.BoolField("restarted") && message.IntField("nope", 42) == 42,
+            message.BoolField("restarted") &&
+            message.IntField("nope", 42) == 42,
         "proto: дополнительные поля ответа");
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"id\":9,\"ok\":false,\"error\":{\"code\":\"port_busy\","
-            "\"message\":\"Порт 3000 занят другим процессом\"}}",
-            message) &&
-            message.kind == MessageKind::Response && message.hasOk && !message.ok &&
-            message.error.present && message.error.code == "port_busy" &&
+  Check(ParseMessageLine("{\"protocol\":1,\"id\":9,\"ok\":false,\"error\":{"
+                         "\"code\":\"port_busy\","
+                         "\"message\":\"Порт 3000 занят другим процессом\"}}",
+                         message) &&
+            message.kind == MessageKind::Response && message.hasOk &&
+            !message.ok && message.error.present &&
+            message.error.code == "port_busy" &&
             message.error.message == "Порт 3000 занят другим процессом",
         "proto: ответ ok:false с вложенным error");
   Check(ParseMessageLine(
@@ -440,15 +453,15 @@ void CheckProtocolResponses() {
             !message.idIsInt && message.IdIsString("abc") &&
             message.StringField("url") == "http://x",
         "proto: строковый id ответа");
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"id\":10,\"ok\":false,\"error\":{\"code\":\"busy\"}}",
-            message) &&
+  Check(ParseMessageLine("{\"protocol\":1,\"id\":10,\"ok\":false,\"error\":{"
+                         "\"code\":\"busy\"}}",
+                         message) &&
             message.kind == MessageKind::Response && message.error.present &&
             message.error.code == "busy" && message.error.message.empty(),
         "proto: error без message");
 
-  Check(ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"something_new\",\"x\":1}", message) &&
+  Check(ParseMessageLine("{\"protocol\":1,\"event\":\"something_new\",\"x\":1}",
+                         message) &&
             message.kind == MessageKind::Unknown,
         "proto: неизвестное событие игнорируется");
   Check(ParseMessageLine(
@@ -464,14 +477,16 @@ void CheckProtocolResponses() {
         "proto: не-JSON -> Invalid");
   Check(!ParseMessageLine("", message) && message.kind == MessageKind::Invalid,
         "proto: пустая строка -> Invalid");
-  Check(!ParseMessageLine("[1,2]", message) && message.kind == MessageKind::Invalid,
+  Check(!ParseMessageLine("[1,2]", message) &&
+            message.kind == MessageKind::Invalid,
         "proto: массив вместо объекта -> Invalid");
   Check(!ParseMessageLine("{\"protocol\":2,\"event\":\"hello\"}", message) &&
             message.kind == MessageKind::Invalid &&
             message.parseError.find("protocol") != std::string::npos,
         "proto: protocol != 1 -> Invalid");
   Check(!ParseMessageLine(
-            "{\"protocol\":1,\"event\":\"state\",\"state\":\"bogus\"}", message) &&
+            "{\"protocol\":1,\"event\":\"state\",\"state\":\"bogus\"}",
+            message) &&
             message.kind == MessageKind::Invalid,
         "proto: неизвестное state -> Invalid");
   Check(!ParseMessageLine("{\"protocol\":1,\"event\":\"state\"}", message) &&
@@ -480,9 +495,10 @@ void CheckProtocolResponses() {
   Check(ParseMessageLine("{\"protocol\":1,\"id\":1,\"ok\":true}", message) &&
             message.kind == MessageKind::Response,
         "proto: ответ без event валиден");
-  Check(!ParseMessageLine("{\"protocol\":1,\"id\":1,\"ok\":\"yes\"}", message) &&
-            message.kind == MessageKind::Invalid,
-        "proto: ok не boolean -> Invalid");
+  Check(
+      !ParseMessageLine("{\"protocol\":1,\"id\":1,\"ok\":\"yes\"}", message) &&
+          message.kind == MessageKind::Invalid,
+      "proto: ok не boolean -> Invalid");
   Check(!ParseMessageLine("{\"protocol\":1,\"id\":1.5,\"ok\":true}", message) &&
             message.kind == MessageKind::Invalid,
         "proto: дробный id -> Invalid");
@@ -502,7 +518,8 @@ void CheckProtocolResponses() {
 void CheckCommands() {
   using namespace dcs::proto;
   Command command = MakeCommand(1, "start");
-  Check(FormatCommandJson(command) == "{\"protocol\":1,\"id\":1,\"cmd\":\"start\"}",
+  Check(FormatCommandJson(command) ==
+            "{\"protocol\":1,\"id\":1,\"cmd\":\"start\"}",
         "cmd: start");
   Check(FormatCommandLine(command) ==
             "{\"protocol\":1,\"id\":1,\"cmd\":\"start\"}\n",
@@ -550,15 +567,15 @@ void CheckCommands() {
 
 void CheckStrings() {
   using namespace dcs::strings;
-  for (int i = static_cast<int>(Str::AppName);
-       i < static_cast<int>(Str::Count); ++i) {
+  for (int i = static_cast<int>(Str::AppName); i < static_cast<int>(Str::Count);
+       ++i) {
     const Str id = static_cast<Str>(i);
     const wchar_t* en = Get(id, Lang::En);
     const wchar_t* ru = Get(id, Lang::Ru);
-    Check(en != nullptr && en[0] != L'\0', "strings: EN пуст для id " +
-                                               std::to_string(i));
-    Check(ru != nullptr && ru[0] != L'\0', "strings: RU пуст для id " +
-                                               std::to_string(i));
+    Check(en != nullptr && en[0] != L'\0',
+          "strings: EN пуст для id " + std::to_string(i));
+    Check(ru != nullptr && ru[0] != L'\0',
+          "strings: RU пуст для id " + std::to_string(i));
   }
   Check(TableSize() == static_cast<size_t>(Str::Count),
         "strings: таблица содержит все id без пропусков");
@@ -572,30 +589,55 @@ void CheckStrings() {
   // Все коды из PROTOCOL.md обязаны иметь локализованный текст: иначе UI
   // покажет сырой message агента вместо понятной причины.
   const char* codes[] = {
-      "bad_json",       "bad_request",       "protocol_unsupported",
-      "unknown_command", "invalid_port",     "port_busy",
-      "port_unavailable", "data_dir_busy",   "data_dir_unwritable",
-      "start_failed",   "data_upgrade_failed", "state_write_failed",
-      "log_unwritable", "health_timeout",    "server_exited",
-      "server_not_running", "open_failed",   "no_credentials",
-      "busy",           "config_error",      "settings_corrupt",
-      "settings_unsupported", "invalid_path", "target_not_empty",
-      "not_enough_space", "move_failed",     "unsupported_entry",
-      "copy_failed",    "verify_failed",     "switch_failed",
-      "health_failed",  "delete_failed",     "backup_failed",
+      "bad_json",
+      "bad_request",
+      "protocol_unsupported",
+      "unknown_command",
+      "invalid_port",
+      "port_busy",
+      "port_unavailable",
+      "data_dir_busy",
+      "data_dir_unwritable",
+      "start_failed",
+      "data_upgrade_failed",
+      "state_write_failed",
+      "log_unwritable",
+      "health_timeout",
+      "server_exited",
+      "server_not_running",
+      "open_failed",
+      "no_credentials",
+      "busy",
+      "config_error",
+      "settings_corrupt",
+      "settings_unsupported",
+      "invalid_path",
+      "target_not_empty",
+      "not_enough_space",
+      "move_failed",
+      "unsupported_entry",
+      "copy_failed",
+      "verify_failed",
+      "switch_failed",
+      "health_failed",
+      "delete_failed",
+      "backup_failed",
       "restore_failed",
-      "stop_timeout",   "rollback_failed",   "port_not_released",
-      "not_implemented", "internal_error",
+      "stop_timeout",
+      "rollback_failed",
+      "port_not_released",
+      "not_implemented",
+      "internal_error",
   };
   for (const char* code : codes) {
     Check(ErrorCodeText(code, Lang::En) != nullptr &&
               ErrorCodeText(code, Lang::Ru) != nullptr,
           std::string("strings: нет текста для кода ") + code);
   }
-  for (const char* local : {"agent_missing", "agent_launch_failed",
-                            "agent_exited", "agent_timeout", "agent_protocol",
-                            "agent_pipe", "uninstall_helper_missing",
-                            "uninstall_helper_failed"}) {
+  for (const char* local :
+       {"agent_missing", "agent_launch_failed", "agent_exited", "agent_timeout",
+        "agent_protocol", "agent_pipe", "uninstall_helper_missing",
+        "uninstall_helper_failed"}) {
     Check(ErrorCodeText(local, Lang::En) != nullptr &&
               ErrorCodeText(local, Lang::Ru) != nullptr,
           std::string("strings: нет текста для локального кода ") + local);
@@ -603,8 +645,8 @@ void CheckStrings() {
   Check(ErrorCodeText("no_such_code", Lang::Ru) == nullptr,
         "strings: неизвестный код -> nullptr (UI возьмёт message агента)");
 
-  for (const char* reason : {"data_dir", "disk", "data_dir_and_disk",
-                             "health_unreachable"}) {
+  for (const char* reason :
+       {"data_dir", "disk", "data_dir_and_disk", "health_unreachable"}) {
     Check(DegradedReasonText(reason, Lang::En) != nullptr &&
               DegradedReasonText(reason, Lang::Ru) != nullptr,
           std::string("strings: нет текста для reason ") + reason);
@@ -616,20 +658,22 @@ void CheckStrings() {
   Check(std::wstring(Get(Str::MenuExit, Lang::En)) == L"Exit",
         "strings: EN-строка меню Exit");
   Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--shutdown") !=
-            std::wstring::npos &&
+                std::wstring::npos &&
             std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--shutdown") !=
                 std::wstring::npos,
         "strings: --help содержит --shutdown в обеих локалях");
-  Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--uninstall-data") !=
-            std::wstring::npos &&
-            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--uninstall-data") !=
-                std::wstring::npos,
-        "strings: --help содержит --uninstall-data в обеих локалях");
-  Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"UAC не показывает") !=
-            std::wstring::npos &&
-            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"does nothing") !=
-                std::wstring::npos,
-        "strings: --help описывает --remove-lan без UAC при отсутствии правила");
+  Check(
+      std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--uninstall-data") !=
+              std::wstring::npos &&
+          std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--uninstall-data") !=
+              std::wstring::npos,
+      "strings: --help содержит --uninstall-data в обеих локалях");
+  Check(
+      std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"UAC не показывает") !=
+              std::wstring::npos &&
+          std::wstring(Get(Str::CliHelp, Lang::En)).find(L"does nothing") !=
+              std::wstring::npos,
+      "strings: --help описывает --remove-lan без UAC при отсутствии правила");
 
   // rc.2: выбор языка (settings selector, --lang, ошибка invalid_language).
   {
@@ -657,16 +701,16 @@ void CheckStrings() {
             ErrorCodeText("invalid_language", Lang::Ru) != nullptr,
         "strings: нет текста для кода invalid_language");
   Check(std::wstring(Get(Str::SettingsLanguageLabel, Lang::Ru)).find(L"Язык") !=
-            std::wstring::npos &&
+                std::wstring::npos &&
             std::wstring(Get(Str::SettingsLanguageAuto, Lang::Ru))
                     .find(L"Windows") != std::wstring::npos &&
             std::wstring(Get(Str::SettingsLanguageAuto, Lang::En))
                     .find(L"Windows") != std::wstring::npos,
         "strings: подписи селектора языка EN/RU");
   Check(std::wstring(Get(Str::CliHelp, Lang::Ru)).find(L"--lang auto|en|ru") !=
-            std::wstring::npos &&
-            std::wstring(Get(Str::CliHelp, Lang::En)).find(L"--lang auto|en|ru") !=
-                std::wstring::npos,
+                std::wstring::npos &&
+            std::wstring(Get(Str::CliHelp, Lang::En))
+                    .find(L"--lang auto|en|ru") != std::wstring::npos,
         "strings: --help содержит --lang auto|en|ru в обеих локалях");
   Check(Get(Str::CliLangMissing, Lang::Ru) != nullptr &&
             Get(Str::CliLangInvalid, Lang::Ru) != nullptr &&
@@ -693,10 +737,10 @@ void CheckStrings() {
   Check(std::wstring(Get(Str::UninstallTitle, Lang::Ru)).find(L"удаление") !=
             std::wstring::npos,
         "strings: RU-заголовок удаления данных");
-  Check(std::wstring(Get(Str::UninstallFinalBackupQuestion, Lang::Ru))
-                .find(L"Digital Character Sheets Backups") !=
-            std::wstring::npos,
-        "strings: вопрос о финальном бэкапе упоминает папку по умолчанию");
+  Check(
+      std::wstring(Get(Str::UninstallFinalBackupQuestion, Lang::Ru))
+              .find(L"Digital Character Sheets Backups") != std::wstring::npos,
+      "strings: вопрос о финальном бэкапе упоминает папку по умолчанию");
   Check(std::wstring(Get(Str::UninstallNoBackupQuestion, Lang::Ru))
                 .find(L"без финальной") != std::wstring::npos,
         "strings: отдельное подтверждение удаления без бэкапа");
@@ -757,13 +801,13 @@ void ParseStdin() {
         break;
       case dcs::proto::MessageKind::State: {
         const dcs::proto::StateInfo& s = message.state;
-        std::printf("state\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-                    dcs::proto::StateName(s.state), s.port, s.version.c_str(),
-                    Sanitize(s.url).c_str(), Sanitize(s.effectiveDataDir).c_str(),
-                    Sanitize(s.code).c_str(), Sanitize(s.reason).c_str(),
-                    s.firstRunSeen ? "true" : "false",
-                    s.hasCredentials ? "true" : "false",
-                    Sanitize(s.message).c_str());
+        std::printf(
+            "state\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+            dcs::proto::StateName(s.state), s.port, s.version.c_str(),
+            Sanitize(s.url).c_str(), Sanitize(s.effectiveDataDir).c_str(),
+            Sanitize(s.code).c_str(), Sanitize(s.reason).c_str(),
+            s.firstRunSeen ? "true" : "false",
+            s.hasCredentials ? "true" : "false", Sanitize(s.message).c_str());
         break;
       }
       case dcs::proto::MessageKind::Operation:
@@ -823,6 +867,7 @@ int main(int argc, char** argv) {
     std::printf("WINTRAY SELFTEST OK (%d checks)\n", gChecks);
     return 0;
   }
-  std::printf("WINTRAY SELFTEST FAILED (%d of %d checks)\n", gFailures, gChecks);
+  std::printf("WINTRAY SELFTEST FAILED (%d of %d checks)\n", gFailures,
+              gChecks);
   return 1;
 }

@@ -91,21 +91,21 @@ npm run plugins:scaffold -- mygame            # folder + rename + plugins:genera
 npm run plugins:scaffold -- mygame --game myFamily --order 60 --title "My Game"
 ```
 
-| Where | Fixture value | Becomes |
-| --- | --- | --- |
-| Folder | `tests/fixtures/example-plugin/` | `src/games/<id>/` (the name must equal `plugin.json#id`) |
-| `plugin.json#id`, module `id`, draft `systemId` | `example` | `<id>` (one constant, not three literals) |
-| `plugin.json#gameId`, `game.id`, module `gameId` | `exampleGame` | the family id (`<id>Game` for a new family) |
-| `plugin.json#game.name` / `game.description` | `Example Game` | your family text, both `en` and `ru` |
-| `plugin.json#order`, `game.order` | `90` | unique across plugins (the generator rejects a duplicate) |
-| `plugin.json#defaultStatus` | `hidden` | `published`, `test` or `hidden` |
-| `plugin.json#version` | `0.2.0` | `0.1.0` for a new plugin |
-| `entry.module` and the export in `index.ts` | `index.ts#exampleModule` | `index.ts#<id>Module` |
-| `nameKey`, `descriptionKey` | `example.name` | `<id>.name` |
-| Dictionary keys and every `t('…')` | `example.*` | `<id>.*` (full namespace, no bare keys) |
-| `shortCode` | `example` | `<id>` (unique, lowercase) |
-| `author`, `tags` | `tests`, `example` | yours |
-| `schemaVersion` + `schema-version.ts` + `migrations` | `2`, `[]` | your baseline version with an empty chain; a future chain starts at `schemaVersion` minus its step count |
+| Where                                                | Fixture value                    | Becomes                                                                                                  |
+| ---------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Folder                                               | `tests/fixtures/example-plugin/` | `src/games/<id>/` (the name must equal `plugin.json#id`)                                                 |
+| `plugin.json#id`, module `id`, draft `systemId`      | `example`                        | `<id>` (one constant, not three literals)                                                                |
+| `plugin.json#gameId`, `game.id`, module `gameId`     | `exampleGame`                    | the family id (`<id>Game` for a new family)                                                              |
+| `plugin.json#game.name` / `game.description`         | `Example Game`                   | your family text, both `en` and `ru`                                                                     |
+| `plugin.json#order`, `game.order`                    | `90`                             | unique across plugins (the generator rejects a duplicate)                                                |
+| `plugin.json#defaultStatus`                          | `hidden`                         | `published`, `test` or `hidden`                                                                          |
+| `plugin.json#version`                                | `0.2.0`                          | `0.1.0` for a new plugin                                                                                 |
+| `entry.module` and the export in `index.ts`          | `index.ts#exampleModule`         | `index.ts#<id>Module`                                                                                    |
+| `nameKey`, `descriptionKey`                          | `example.name`                   | `<id>.name`                                                                                              |
+| Dictionary keys and every `t('…')`                   | `example.*`                      | `<id>.*` (full namespace, no bare keys)                                                                  |
+| `shortCode`                                          | `example`                        | `<id>` (unique, lowercase)                                                                               |
+| `author`, `tags`                                     | `tests`, `example`               | yours                                                                                                    |
+| `schemaVersion` + `schema-version.ts` + `migrations` | `2`, `[]`                        | your baseline version with an empty chain; a future chain starts at `schemaVersion` minus its step count |
 
 After renaming run `npm run plugins:generate`, `npm run plugins:check` and
 `npm run verify`; the fixture gate (`tests/unit/plugin-template.test.ts`) does
@@ -172,20 +172,20 @@ enforces this and the `legacy` allowlist is now **empty** (see
 `@/games/plugin-host` (`'use client'`) is the only allowed way to reach host
 state from a plugin component:
 
-| Export | Purpose |
-| --- | --- |
-| `useCharacterContext()` | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …). `editMode`/`setEditMode` are the sheet-wide edit switch: `editMode` defaults to `false` (view), is always `false` for a guest share (`readOnly: true`, no-op setter), and the toggle is hidden when the header is read-only (guest or a disabled plugin); the mode is not remembered between visits, and `hasUnsavedChanges` is driven by the save registry, not by sections |
-| `useSectionDraft({ source, syncKey, save, syncOnSource?, autoSaveMs? })` | section draft with autosave and registration in the sheet registry: syncs from a stable `source` while clean, resets when `syncKey` (the sheet id) changes, saves after a pause (`autoSaveMs`, default `700` ms; `0` leaves only `flush` and focusout), returns `{ draft, setDraft, setPatch, dirty, flush, reset }`; `save` returning `false` keeps the draft dirty, `flush()` sends it now and returns that result, `reset()` returns to the last `source` |
-| `useSectionSave(active, save)` | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true (for example several drafts combined into one patch); the callback always sees the latest closure |
-| `useSheetSaveRegistry()` | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `saveAll()` runs registered saves in mount order and stops on `false`; `discardAll()` resets every draft; `hasDirty()` is true when at least one draft is unsent; requires `SheetSaveRegistryProvider` and throws without it |
-| `SheetSaveRegistryProvider` | the host provider around a sheet (`CharacterProvider` for the owner, `SharedCharacterProvider` for a guest; also passed `onDirtyChange` for `hasUnsavedChanges`); listens to document `focusout` and flushes dirty drafts, and suspends autosave while the exit dialog is open |
-| `useTranslation()` | `t(key, vars?)` for the current language (always full `ns.key`; keys are plugin-owned and untyped on purpose, literal keys are checked by `translations.test.ts`; `vars` interpolates `{name}`/`{count}`) |
-| `useToast()` | host toasts |
-| `NarrativeSheet` | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet (a modal editor, outside the sheet edit mode) |
-| `useSheetCollapse(blockId, defaultOpen?)` | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount |
-| `ConditionsList` | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; **Add** works in view (the click enters edit mode and creates a draft row) as well as in edit mode; reordering is available only in edit mode (rows are static in view); guest shares get no drag handles or Add; labels come from the plugin dictionary, the shapes live in the edition types |
-| `ExperienceLogSheet` | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind` and `direction`), deletion is delegated to the plugin callback; `direction` (`award`/`spend`) adds the soft status tint and the signed amount, rows without it stay neutral |
-| `SortableRows`, `SortableRow`, `SortableItem`, `SortableDropZone` | host drag-and-drop wrappers for sheet rows (sensors, keyboard, announcements, grip handle); the plugin owns the row markup and the array it reorders. The grip is shown only in `editMode` (never in view or a guest share); host-side modal editors that stay editable outside the sheet switch opt in internally (the quest journal) |
+| Export                                                                   | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useCharacterContext()`                                                  | read/update sheets (`getCharacter`, `updateCharacter`, `addCharacter`, `deleteCharacter`, `hideNotes`, `shareAccess`, `isCompactView`, `isPhoneView`, `toast`, …). `editMode`/`setEditMode` are the sheet-wide edit switch: `editMode` defaults to `false` (view), is always `false` for a guest share (`readOnly: true`, no-op setter), and the toggle is hidden when the header is read-only (guest or a disabled plugin); the mode is not remembered between visits, and `hasUnsavedChanges` is driven by the save registry, not by sections |
+| `useSectionDraft({ source, syncKey, save, syncOnSource?, autoSaveMs? })` | section draft with autosave and registration in the sheet registry: syncs from a stable `source` while clean, resets when `syncKey` (the sheet id) changes, saves after a pause (`autoSaveMs`, default `700` ms; `0` leaves only `flush` and focusout), returns `{ draft, setDraft, setPatch, dirty, flush, reset }`; `save` returning `false` keeps the draft dirty, `flush()` sends it now and returns that result, `reset()` returns to the last `source`                                                                                    |
+| `useSectionSave(active, save)`                                           | registers an aggregate or special-case save callback in the sheet's `saveAll` while `active` is true (for example several drafts combined into one patch); the callback always sees the latest closure                                                                                                                                                                                                                                                                                                                                          |
+| `useSheetSaveRegistry()`                                                 | the sheet's registry `{ register, saveAll, discardAll, hasDirty }`; `register(key, { save, discard?, isDirty? })` keeps mount order; `saveAll()` runs registered saves in mount order and stops on `false`; `discardAll()` resets every draft; `hasDirty()` is true when at least one draft is unsent; requires `SheetSaveRegistryProvider` and throws without it                                                                                                                                                                               |
+| `SheetSaveRegistryProvider`                                              | the host provider around a sheet (`CharacterProvider` for the owner, `SharedCharacterProvider` for a guest; also passed `onDirtyChange` for `hasUnsavedChanges`); listens to document `focusout` and flushes dirty drafts, and suspends autosave while the exit dialog is open                                                                                                                                                                                                                                                                  |
+| `useTranslation()`                                                       | `t(key, vars?)` for the current language (always full `ns.key`; keys are plugin-owned and untyped on purpose, literal keys are checked by `translations.test.ts`; `vars` interpolates `{name}`/`{count}`)                                                                                                                                                                                                                                                                                                                                       |
+| `useToast()`                                                             | host toasts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `NarrativeSheet`                                                         | right-hand Sheet for `notes`/`backstory`: markdown view, smart mode (empty opens in edit), Edit/Save/Cancel inside the Sheet (a modal editor, outside the sheet edit mode)                                                                                                                                                                                                                                                                                                                                                                      |
+| `useSheetCollapse(blockId, defaultOpen?)`                                | open/closed preference of a sheet block, remembered in `localStorage` (`sheet-collapse:v1:<blockId>`); the first frame is expanded, the stored value is applied after mount                                                                                                                                                                                                                                                                                                                                                                     |
+| `ConditionsList`                                                         | structured conditions list (kind/name/severity/effect/notes/source) with add/remove; **Add** works in view (the click enters edit mode and creates a draft row) as well as in edit mode; reordering is available only in edit mode (rows are static in view); guest shares get no drag handles or Add; labels come from the plugin dictionary, the shapes live in the edition types                                                                                                                                                             |
+| `ExperienceLogSheet`                                                     | right-hand XP journal Sheet: rows are prepared by the plugin adapter (`label/cost/createdAt`, optional `kind` and `direction`), deletion is delegated to the plugin callback; `direction` (`award`/`spend`) adds the soft status tint and the signed amount, rows without it stay neutral                                                                                                                                                                                                                                                       |
+| `SortableRows`, `SortableRow`, `SortableItem`, `SortableDropZone`        | host drag-and-drop wrappers for sheet rows (sensors, keyboard, announcements, grip handle); the plugin owns the row markup and the array it reorders. The grip is shown only in `editMode` (never in view or a guest share); host-side modal editors that stay editable outside the sheet switch opt in internally (the quest journal)                                                                                                                                                                                                          |
 
 `shareAccess` is `undefined` on the owner's sheet. On `/share/<token>` it is a
 `{ notes, sheetNotes, backstory, quests }` object; the server has already
@@ -275,26 +275,22 @@ Saving rules:
 #### Example section
 
 ```tsx
-'use client';
+"use client";
 
-import * as React from 'react';
+import * as React from "react";
 
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   useCharacterContext,
   useSectionDraft,
   useTranslation,
-} from '@/games/plugin-host';
+} from "@/games/plugin-host";
 
-import { SectionCard } from '../kit';
-import type { MyItem, MySheetCharacter } from '../types';
+import { SectionCard } from "../kit";
+import type { MyItem, MySheetCharacter } from "../types";
 
-export function ItemsSection({
-  character,
-}: {
-  character: MySheetCharacter;
-}) {
+export function ItemsSection({ character }: { character: MySheetCharacter }) {
   const { updateCharacter, editMode, setEditMode, readOnly } =
     useCharacterContext();
   const { t } = useTranslation();
@@ -303,7 +299,7 @@ export function ItemsSection({
     syncKey: character.id,
     save: (items) => {
       // An untouched Add row is not a sheet item.
-      const meaningful = items.filter((item) => item.name.trim() !== '');
+      const meaningful = items.filter((item) => item.name.trim() !== "");
       if (sameItems(meaningful, character.items)) return;
       updateCharacter(character.id, { items: meaningful });
     },
@@ -313,7 +309,7 @@ export function ItemsSection({
     if (!editMode) setEditMode(true);
     setDraft((current) => [
       ...current,
-      { id: newId(), name: '', qty: 1 } satisfies MyItem,
+      { id: newId(), name: "", qty: 1 } satisfies MyItem,
     ]);
     // The row is empty: flush filters it and clears dirty instead of
     // leaving an unsaved draft behind.
@@ -322,11 +318,11 @@ export function ItemsSection({
 
   const rows = editMode ? draft : character.items;
   return (
-    <SectionCard title={t('mygame.items')} testId="mygame-items">
+    <SectionCard title={t("mygame.items")} testId="mygame-items">
       {rows.map((item) => (
         <div key={item.id} className="grid gap-2 sm:grid-cols-3">
           <Input
-            aria-label={t('common.name')}
+            aria-label={t("common.name")}
             value={item.name}
             readOnly={!editMode}
             onChange={(event) =>
@@ -343,7 +339,7 @@ export function ItemsSection({
       ))}
       {!readOnly && (
         <Button variant="outline" onClick={addRow}>
-          {t('mygame.addItem')}
+          {t("mygame.addItem")}
         </Button>
       )}
     </SectionCard>
@@ -366,30 +362,31 @@ reference implementation):
   `sheet.tsx` and `kit/*`:
 
   ```ts
-  const allFiles = [...sectionFiles().map(read), read('sheet.tsx')];
-  it('does not contain the removed per-block API', () => {
+  const allFiles = [...sectionFiles().map(read), read("sheet.tsx")];
+  it("does not contain the removed per-block API", () => {
     for (const text of allFiles) {
       expect(text).not.toMatch(/\bEditSaveBar\b/);
       expect(text).not.toMatch(/\buseSheetSave\b/); // 2.0 uses useSheetSaveRegistry
-      expect(text).not.toContain('showEditButtons');
-      expect(text).not.toContain('onEditingChange');
-      expect(text).not.toContain('setHasUnsavedChanges');
+      expect(text).not.toContain("showEditButtons");
+      expect(text).not.toContain("onEditingChange");
+      expect(text).not.toContain("setHasUnsavedChanges");
       expect(text).not.toMatch(/\bis[A-Z]\w*Editing\b/);
-      expect(text).not.toContain('edit-button');
-      expect(text).not.toContain('save-button');
+      expect(text).not.toContain("edit-button");
+      expect(text).not.toContain("save-button");
     }
   });
-  it('editable sections read editMode and the sheet saves through the registry', () => {
+  it("editable sections read editMode and the sheet saves through the registry", () => {
     for (const name of editableSections) {
-      expect(read(`sections/${name}`), name).toContain('editMode');
+      expect(read(`sections/${name}`), name).toContain("editMode");
     }
-    expect(read('sheet.tsx')).toContain('useSheetSaveRegistry');
-    expect(read('sheet.tsx')).toContain('saveAll()');
+    expect(read("sheet.tsx")).toContain("useSheetSaveRegistry");
+    expect(read("sheet.tsx")).toContain("saveAll()");
   });
   ```
 
   It also asserts that Add buttons are hidden only by `readOnly` (not by
   `editMode`) and that modal editors stay outside the rule.
+
 - `tests/unit/sdk-render.test.ts` — a behavioural test on jsdom + RTL
   (`// @vitest-environment jsdom`): mount the section under the real
   `CharacterContext`, `SheetSaveRegistryProvider` and `LanguageProvider`, then
@@ -400,27 +397,29 @@ reference implementation):
 
   ```ts
   // @vitest-environment jsdom
-  import { act, cleanup, renderHook } from '@testing-library/react';
-  import { afterEach, describe, expect, it, vi } from 'vitest';
-  import { useSectionDraft } from '@/hooks/use-section-draft';
-  import { registryWrapper } from '@tests/support/sdk-dom';
+  import { act, cleanup, renderHook } from "@testing-library/react";
+  import { afterEach, describe, expect, it, vi } from "vitest";
+
+  import { useSectionDraft } from "@/hooks/use-section-draft";
+
+  import { registryWrapper } from "@tests/support/sdk-dom";
 
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
   });
 
-  it('saves after the pause and clears dirty', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  it("saves after the pause and clears dirty", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const save = vi.fn();
     const { result } = renderHook(
-      () => useSectionDraft({ source: 'a', syncKey: 's1', save }),
+      () => useSectionDraft({ source: "a", syncKey: "s1", save }),
       { wrapper: registryWrapper() },
     );
-    act(() => result.current.setDraft('b'));
+    act(() => result.current.setDraft("b"));
     expect(result.current.dirty).toBe(true);
     act(() => vi.advanceTimersByTime(700));
-    expect(save).toHaveBeenCalledWith('b');
+    expect(save).toHaveBeenCalledWith("b");
     expect(result.current.dirty).toBe(false);
   });
   ```
@@ -443,7 +442,10 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
   "version": "1.0.0",
   "order": 20,
   "defaultStatus": "published",
-  "name": { "en": "Dark Heresy — 1st Edition", "ru": "Dark Heresy — 1-я редакция" },
+  "name": {
+    "en": "Dark Heresy — 1st Edition",
+    "ru": "Dark Heresy — 1-я редакция"
+  },
   "description": { "en": "…", "ru": "…" },
   "tags": ["d100", "grimdark"],
   "author": "Digital Character Sheets",
@@ -457,11 +459,28 @@ Validated by `scripts/plugins/generate.mjs` (Ajv) on every generation/verify.
   },
   "dependencies": { "host": "^2.0.0", "plugins": {} },
   "entry": { "module": "index.ts#dh1Module" },
-  "sheet": { "mode": "custom", "client": "sheet.tsx", "createForm": "create-form.tsx" },
+  "sheet": {
+    "mode": "custom",
+    "client": "sheet.tsx",
+    "createForm": "create-form.tsx"
+  },
   "i18n": { "en": "i18n/en.json", "ru": "i18n/ru.json" },
   "demo": { "entry": "index.ts#createDemo" },
-  "export": { "json": "index.ts#toPortableJson", "excel": "index.ts#buildExcelSections" },
-  "ui": { "slots": ["HeaderActions", "HeaderSubtitle", "CompactNav", "BulkEditor", "CardSummary", "HouseRulesDialog"], "entry": "ui.ts" },
+  "export": {
+    "json": "index.ts#toPortableJson",
+    "excel": "index.ts#buildExcelSections"
+  },
+  "ui": {
+    "slots": [
+      "HeaderActions",
+      "HeaderSubtitle",
+      "CompactNav",
+      "BulkEditor",
+      "CardSummary",
+      "HouseRulesDialog"
+    ],
+    "entry": "ui.ts"
+  },
   "derive": { "entry": "index.ts#deriveCharacter" },
   "derived": ["skills[].training.skilled", "skills[].training.plus10"],
   "migrations": [],
@@ -587,7 +606,7 @@ Rules:
   1.9) names the vital the host treats as health: the public screen draws its
   HP bar and token ring from it (`hp` for D&D, `wounds` for Dark Heresy). For the subtitle use
   `subtitleParts` (SDK 1.8) — an array of translatable facts
-  (`{ labelKey?, valueKey?, value? }`) joined with ` · ` by the host, e.g.
+  (`{ labelKey?, valueKey?, value? }`) joined with `·` by the host, e.g.
   `Адептус Механикус · Мудрец`; the older `subtitleKey`/`subtitleValues` pair
   stays for plain templates. Labels are keys of the plugin dictionary; the
   host translates them with `tUnsafe`. `title` on a condition is free text for
@@ -611,18 +630,18 @@ Rules:
 The host renders a slot when it is present and a neutral fallback otherwise, so
 no branching on a game name is needed in the core (D11).
 
-| Slot | Shape | Host place |
-| --- | --- | --- |
-| `HeaderActions` | component `{ character, isCompactView, isPhoneView }` | sheet header |
-| `HeaderSubtitle` | `(character, t) => string` | header subtitle |
-| `CompactNav` | `(character) => { id, labelKey, icon }[]` | mobile sidebar |
-| `BulkEditor` | `BulkEditorTable[]` (data, see below) | `/stats-editor` |
-| `CardSummary` | `(character, t) => { text, badgeVariant? }` | dashboard card |
-| `HouseRulesDialog` | component `{ characterId, open, onOpenChange }` | rules dialog |
+| Slot               | Shape                                                 | Host place      |
+| ------------------ | ----------------------------------------------------- | --------------- |
+| `HeaderActions`    | component `{ character, isCompactView, isPhoneView }` | sheet header    |
+| `HeaderSubtitle`   | `(character, t) => string`                            | header subtitle |
+| `CompactNav`       | `(character) => { id, labelKey, icon }[]`             | mobile sidebar  |
+| `BulkEditor`       | `BulkEditorTable[]` (data, see below)                 | `/stats-editor` |
+| `CardSummary`      | `(character, t) => { text, badgeVariant? }`           | dashboard card  |
+| `HouseRulesDialog` | component `{ characterId, open, onOpenChange }`       | rules dialog    |
 
 The sheet itself is loaded lazily (`components.loadSheet` = dynamic import) and
-wrapped in `Suspense` + `ErrorBoundary`: a render error shows the *sheet
-unavailable* card, while the header, dialogs and JSON export keep working. The
+wrapped in `Suspense` + `ErrorBoundary`: a render error shows the _sheet
+unavailable_ card, while the header, dialogs and JSON export keep working. The
 sheet receives `ref: SheetHandle` and must implement `saveAll()` as a flush of
 its save registry: `saveAll: () => registry.saveAll()`. The host calls it before
 modal editors (Notes, Journal), before guarded navigation (History, Share), and
@@ -636,13 +655,24 @@ and save buttons:
 ```ts
 interface BulkEditorTable<T> {
   id: string;
-  tab: { id, labelKey, order, showCount?, saveAllLabelKey, saveAllDoneKey, emptyKey? };
-  order: number;                 // card order inside the tab
-  titleKey: string; descriptionKey: string;
-  editionNameKey?: string;       // «Dark Heresy · 1st Edition (3)»
-  minWidth: number; gridTemplate?: string; gap?: 1 | 2;
+  tab: {
+    id;
+    labelKey;
+    order;
+    showCount?;
+    saveAllLabelKey;
+    saveAllDoneKey;
+    emptyKey?;
+  };
+  order: number; // card order inside the tab
+  titleKey: string;
+  descriptionKey: string;
+  editionNameKey?: string; // «Dark Heresy · 1st Edition (3)»
+  minWidth: number;
+  gridTemplate?: string;
+  gap?: 1 | 2;
   saveOneKey: string;
-  columns: { key, labelKey, type?, min?, max?, value(character) }[];
+  columns: { key; labelKey; type?; min?; max?; value(character) }[];
   apply(character, values): Partial<T>;
 }
 ```
@@ -656,29 +686,30 @@ across columns for the save patch — the host never inspects game mechanics.
 `ref` to `SheetHandle`:
 
 ```tsx
-export const MySheet = React.forwardRef<SheetHandle, GameSheetProps<MyCharacter>>(
-  ({ character, isCompactView, isPhoneView, activeCompactSection }, ref) => {
-    // The sheet's saveAll is a flush of the registry: sections register their
-    // drafts and aggregates there; the host calls it on exits and modal opens.
-    const registry = useSheetSaveRegistry();
-    React.useImperativeHandle(ref, () => ({
-      saveAll: () => registry.saveAll(),
-    }));
+export const MySheet = React.forwardRef<
+  SheetHandle,
+  GameSheetProps<MyCharacter>
+>(({ character, isCompactView, isPhoneView, activeCompactSection }, ref) => {
+  // The sheet's saveAll is a flush of the registry: sections register their
+  // drafts and aggregates there; the host calls it on exits and modal opens.
+  const registry = useSheetSaveRegistry();
+  React.useImperativeHandle(ref, () => ({
+    saveAll: () => registry.saveAll(),
+  }));
 
-    // `isCompactView` — one column toggled from the header: panels stack,
-    // type and spacing stay normal. `isPhoneView` — the phone presentation:
-    // rail, one section per screen, pinned bands. Hide sibling sections only
-    // by `isPhoneView`; hiding by `isCompactView` would hide half the sheet in
-    // the tablet/desktop compact view.
-    return (
-      <div className={isCompactView ? 'is-compact' : undefined}>
-        <div hidden={isPhoneView && activeCompactSection !== 'info-section'}>
-          <InfoSection character={character} />
-        </div>
+  // `isCompactView` — one column toggled from the header: panels stack,
+  // type and spacing stay normal. `isPhoneView` — the phone presentation:
+  // rail, one section per screen, pinned bands. Hide sibling sections only
+  // by `isPhoneView`; hiding by `isCompactView` would hide half the sheet in
+  // the tablet/desktop compact view.
+  return (
+    <div className={isCompactView ? "is-compact" : undefined}>
+      <div hidden={isPhoneView && activeCompactSection !== "info-section"}>
+        <InfoSection character={character} />
       </div>
-    );
-  },
-);
+    </div>
+  );
+});
 ```
 
 Sections (`sections/*.tsx`) and accordions are ordinary React; use the host UI
@@ -818,39 +849,39 @@ npm run plugins:conformance
 `tests/unit/plugin-conformance.test.ts`. The contract is split across several
 host suites, and each line below names the file that actually checks it:
 
-| Check | Where |
-| --- | --- |
-| Generated `registry.generated.ts`, `i18n.generated.ts`, `games.generated.ts` match the manifests byte-for-byte | `npm run plugins:check` (`generate.mjs --check`) after generation; the unit suite re-renders `registry.generated.ts` |
-| Generator output is prettier-clean for any plugin id | `tests/unit/plugins-generator.test.ts` |
-| Manifest ↔ module: id/gameId/shortCode/order/defaultStatus/schemaVersion, entry points as real named exports, baseline chain semantics | `tests/unit/plugins-registry.test.ts`, `tests/unit/plugin-conformance.test.ts` |
-| Defaults and demo pass the module's zod schema; en/ru dictionaries have the same keys; declared UI slots are implemented and non-empty; out-of-range data is rejected (negative TCK); portable JSON round-trip | `tests/unit/plugin-conformance.test.ts` |
-| UI slots are exactly the declared set (no extras), load lazily, `CompactNav` items carry `icon` and full i18n keys | `tests/unit/plugin-slots.test.ts` |
-| Every plugin declares `BulkEditor`; the `stats` tab comes first; table ids are unique and prefixed with the plugin id; every label key exists in both languages; the save patch does not mutate the sheet | `tests/unit/bulk-editor.test.ts` |
-| A copy of the reference fixture under another id passes the folder, collection, registry and module contract (the "folder + manifest is enough" promise) | `tests/unit/plugin-template.test.ts` |
-| The reference fixture itself implements the module contract | `tests/unit/example-plugin.test.ts` |
-| Manifest examples in `docs/plugin-sdk.md` and `docs/game-modules.md` are schema-valid and follow the baseline chain rule | `tests/unit/docs-manifest-examples.test.ts` |
-| The public surface is frozen: runtime/type exports of `plugin-host`/`plugin-api`/`types`, key interface members (`CharacterContextType`, `SectionDraft`, `SectionDraftOptions`, `SheetSaveRegistry`), `PLUGIN_API_VERSION`, schema and boundaries hashes | `tests/unit/plugin-sdk-surface.test.ts` + `tests/unit/fixtures/plugin-sdk-surface.json` |
-| Section SDK conformance per edition: no removed per-block API, sections read `editMode`, Add is gated only by `readOnly`, the sheet saves through the registry, modal editors are exempt | `src/games/<id>/tests/unit/section-sdk.test.ts` |
-| Behaviour of the SDK hooks/components: autosave pause, `flush`/`reset`, `save → false`, focusout, `saveAll` order and stop-on-false, `discardAll`, `hasDirty`, provider throw, `editMode` defaults/readOnly, exit dialog Save/Discard/Stay | `tests/unit/sdk-use-section-draft.test.ts`, `sdk-use-section-save.test.ts`, `sdk-registry-provider.test.ts`, `sdk-section-draft-focusout.test.ts`, `sdk-edit-mode.test.ts`, `sdk-character-context.test.ts`; render checks per edition in `src/games/<id>/tests/unit/sdk-render.test.ts` |
+| Check                                                                                                                                                                                                                                                    | Where                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated `registry.generated.ts`, `i18n.generated.ts`, `games.generated.ts` match the manifests byte-for-byte                                                                                                                                           | `npm run plugins:check` (`generate.mjs --check`) after generation; the unit suite re-renders `registry.generated.ts`                                                                                                                                                                     |
+| Generator output is prettier-clean for any plugin id                                                                                                                                                                                                     | `tests/unit/plugins-generator.test.ts`                                                                                                                                                                                                                                                   |
+| Manifest ↔ module: id/gameId/shortCode/order/defaultStatus/schemaVersion, entry points as real named exports, baseline chain semantics                                                                                                                   | `tests/unit/plugins-registry.test.ts`, `tests/unit/plugin-conformance.test.ts`                                                                                                                                                                                                           |
+| Defaults and demo pass the module's zod schema; en/ru dictionaries have the same keys; declared UI slots are implemented and non-empty; out-of-range data is rejected (negative TCK); portable JSON round-trip                                           | `tests/unit/plugin-conformance.test.ts`                                                                                                                                                                                                                                                  |
+| UI slots are exactly the declared set (no extras), load lazily, `CompactNav` items carry `icon` and full i18n keys                                                                                                                                       | `tests/unit/plugin-slots.test.ts`                                                                                                                                                                                                                                                        |
+| Every plugin declares `BulkEditor`; the `stats` tab comes first; table ids are unique and prefixed with the plugin id; every label key exists in both languages; the save patch does not mutate the sheet                                                | `tests/unit/bulk-editor.test.ts`                                                                                                                                                                                                                                                         |
+| A copy of the reference fixture under another id passes the folder, collection, registry and module contract (the "folder + manifest is enough" promise)                                                                                                 | `tests/unit/plugin-template.test.ts`                                                                                                                                                                                                                                                     |
+| The reference fixture itself implements the module contract                                                                                                                                                                                              | `tests/unit/example-plugin.test.ts`                                                                                                                                                                                                                                                      |
+| Manifest examples in `docs/plugin-sdk.md` and `docs/game-modules.md` are schema-valid and follow the baseline chain rule                                                                                                                                 | `tests/unit/docs-manifest-examples.test.ts`                                                                                                                                                                                                                                              |
+| The public surface is frozen: runtime/type exports of `plugin-host`/`plugin-api`/`types`, key interface members (`CharacterContextType`, `SectionDraft`, `SectionDraftOptions`, `SheetSaveRegistry`), `PLUGIN_API_VERSION`, schema and boundaries hashes | `tests/unit/plugin-sdk-surface.test.ts` + `tests/unit/fixtures/plugin-sdk-surface.json`                                                                                                                                                                                                  |
+| Section SDK conformance per edition: no removed per-block API, sections read `editMode`, Add is gated only by `readOnly`, the sheet saves through the registry, modal editors are exempt                                                                 | `src/games/<id>/tests/unit/section-sdk.test.ts`                                                                                                                                                                                                                                          |
+| Behaviour of the SDK hooks/components: autosave pause, `flush`/`reset`, `save → false`, focusout, `saveAll` order and stop-on-false, `discardAll`, `hasDirty`, provider throw, `editMode` defaults/readOnly, exit dialog Save/Discard/Stay               | `tests/unit/sdk-use-section-draft.test.ts`, `sdk-use-section-save.test.ts`, `sdk-registry-provider.test.ts`, `sdk-section-draft-focusout.test.ts`, `sdk-edit-mode.test.ts`, `sdk-character-context.test.ts`; render checks per edition in `src/games/<id>/tests/unit/sdk-render.test.ts` |
 
 ### Public surface snapshot
 
 `tests/unit/plugin-sdk-surface.test.ts` compares the live contract with the
 committed snapshot [`tests/unit/fixtures/plugin-sdk-surface.json`](../tests/unit/fixtures/plugin-sdk-surface.json):
 
-| Frozen item | Snapshot key | Count / value |
-| --- | --- | --- |
-| Runtime exports of `@/games/plugin-host` | `hostRuntime` | 15 |
-| Runtime exports of `@/games/plugin-api` | `apiRuntime` | 12 |
-| Export names of `plugin-host.ts` (values + types) | `hostExports` | 20 |
-| Export names of `plugin-api.ts` (values + types) | `apiExports` | 54 |
-| Export names of `types.ts` | `typesExports` | 48 |
-| Export names of `plugin-api.constants.mjs` | `constantsExports` | 5 |
-| `CharacterContextType` fields | `contextFields` | 35 |
-| `SectionDraft` / `SectionDraftOptions` / `SheetSaveRegistry` members | `sectionDraftFields` / `sectionDraftOptions` / `registryMethods` | 6 / 5 / 4 |
-| `PLUGIN_API_VERSION` | assertion | `2.0.0` |
-| SHA-256 of `src/games/plugin.schema.json` | `schemaSha256` | `229cb42a804240f777832a715ed2a3d08c86cda4a3b25f8052607893383c1520` |
-| SHA-256 of `scripts/plugins/boundaries.json` | `boundariesSha256` | `8e6e741ee51149807980ec77b273ad7591e8e35da8f879e39d2810f08a5ddf76` |
+| Frozen item                                                          | Snapshot key                                                     | Count / value                                                      |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Runtime exports of `@/games/plugin-host`                             | `hostRuntime`                                                    | 15                                                                 |
+| Runtime exports of `@/games/plugin-api`                              | `apiRuntime`                                                     | 12                                                                 |
+| Export names of `plugin-host.ts` (values + types)                    | `hostExports`                                                    | 20                                                                 |
+| Export names of `plugin-api.ts` (values + types)                     | `apiExports`                                                     | 54                                                                 |
+| Export names of `types.ts`                                           | `typesExports`                                                   | 48                                                                 |
+| Export names of `plugin-api.constants.mjs`                           | `constantsExports`                                               | 5                                                                  |
+| `CharacterContextType` fields                                        | `contextFields`                                                  | 35                                                                 |
+| `SectionDraft` / `SectionDraftOptions` / `SheetSaveRegistry` members | `sectionDraftFields` / `sectionDraftOptions` / `registryMethods` | 6 / 5 / 4                                                          |
+| `PLUGIN_API_VERSION`                                                 | assertion                                                        | `2.0.0`                                                            |
+| SHA-256 of `src/games/plugin.schema.json`                            | `schemaSha256`                                                   | `229cb42a804240f777832a715ed2a3d08c86cda4a3b25f8052607893383c1520` |
+| SHA-256 of `scripts/plugins/boundaries.json`                         | `boundariesSha256`                                               | `8e6e741ee51149807980ec77b273ad7591e8e35da8f879e39d2810f08a5ddf76` |
 
 The test also asserts that removed 2.0 names (`EditSaveBar`, `useSheetSave`,
 `showEditButtons`, `setShowEditButtons`, `setHasUnsavedChanges`) did not come
@@ -894,24 +925,24 @@ The generator prints Russian diagnostics (repository convention; the code, test
 names and tool messages are Russian, these pages are English). The most common
 ones:
 
-| Message | Cause | Fix |
-| --- | --- | --- |
-| `id "x" не совпадает с именем папки "y"` | The folder name and `plugin.json#id` differ | Rename the folder or the manifest `id`; they are one `systemId` |
-| `i18n: нужна хотя бы одна из локалей en или ru (SDK 1.3)` | The `i18n` map declares only extra locales | Declare `en` and/or `ru`; extra locales are allowed on top |
-| `manifestVersion 2: хост понимает 3` | The manifest still declares the 1.x format | Set `manifestVersion: 3`; see [Migration from 1.x to 2.0](#migration-from-1x-to-20) |
-| `pluginApi ^1.0.0: хост предоставляет 2.0.0` | The declared range does not include the host's Plugin API | Use `^2.0.0` (or another supported 2.x form); update `dependencies.host` as well |
-| `Неподдерживаемый диапазон pluginApi: "…"` | An unsupported range form | Use `*`, `2.0.0`, `^2.0.0`, `~2.0.0` or `>=2.0.0`; `^0.x` is rejected |
-| `migrations: N шагов не помещаются в schemaVersion M — первый шаг должен начинаться с версии >= 1` | A non-empty chain is longer than the declared version | A baseline has `migrations: []`; a future chain starts at a version >= 1, so either drop the steps or raise `schemaVersion` |
-| `migrations: ожидался шаг с N, найден с M` | A gap in a non-empty chain | The chain starts at `schemaVersion` minus the step count; the first `from` is that baseline |
-| `migrations: шаг N должен вести в N+1, а не в M` | A jump (`4 → 6`) | Split the step; each one moves exactly one version |
-| `migrations: цепочка заканчивается на N, а schemaVersion = M` | The chain and the manifest disagree | The last `to` must equal `schemaVersion` |
-| `migrations: ...` on a plugin with `migrations: []` | — | An empty chain is the normal 2.0 baseline and never triggers these errors; only a non-empty chain is validated |
-| `дублирующийся id` / `дублирующийся order` | Two plugins share an id or the display order | Make `order` unique across plugins |
-| `блок game отличается` | Editions of one `gameId` declare different `game` blocks | Copy the same `id/order/name/description` into every edition |
-| `<field>: файл не найден (path#export)` | An entry point points at a missing file | Fix the path; it must stay inside the plugin folder |
-| `entry.module должен содержать имя экспорта` | `entry.module` is a bare file | Write `index.ts#<id>Module` |
-| `✗ src/games/registry.generated.ts устарел` | A manifest changed without regeneration | Run `npm run plugins:generate`; the files are generated on `npm ci`, `predev`, `prebuild`, `pretest` and are not tracked in git |
-| `prettier --check` warns about a generated file | A generator bug, not a formatting nit | Do not hand-format: fix `renderRegistry` and add the case to `plugins-generator.test.ts` |
+| Message                                                                                            | Cause                                                     | Fix                                                                                                                             |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `id "x" не совпадает с именем папки "y"`                                                           | The folder name and `plugin.json#id` differ               | Rename the folder or the manifest `id`; they are one `systemId`                                                                 |
+| `i18n: нужна хотя бы одна из локалей en или ru (SDK 1.3)`                                          | The `i18n` map declares only extra locales                | Declare `en` and/or `ru`; extra locales are allowed on top                                                                      |
+| `manifestVersion 2: хост понимает 3`                                                               | The manifest still declares the 1.x format                | Set `manifestVersion: 3`; see [Migration from 1.x to 2.0](#migration-from-1x-to-20)                                             |
+| `pluginApi ^1.0.0: хост предоставляет 2.0.0`                                                       | The declared range does not include the host's Plugin API | Use `^2.0.0` (or another supported 2.x form); update `dependencies.host` as well                                                |
+| `Неподдерживаемый диапазон pluginApi: "…"`                                                         | An unsupported range form                                 | Use `*`, `2.0.0`, `^2.0.0`, `~2.0.0` or `>=2.0.0`; `^0.x` is rejected                                                           |
+| `migrations: N шагов не помещаются в schemaVersion M — первый шаг должен начинаться с версии >= 1` | A non-empty chain is longer than the declared version     | A baseline has `migrations: []`; a future chain starts at a version >= 1, so either drop the steps or raise `schemaVersion`     |
+| `migrations: ожидался шаг с N, найден с M`                                                         | A gap in a non-empty chain                                | The chain starts at `schemaVersion` minus the step count; the first `from` is that baseline                                     |
+| `migrations: шаг N должен вести в N+1, а не в M`                                                   | A jump (`4 → 6`)                                          | Split the step; each one moves exactly one version                                                                              |
+| `migrations: цепочка заканчивается на N, а schemaVersion = M`                                      | The chain and the manifest disagree                       | The last `to` must equal `schemaVersion`                                                                                        |
+| `migrations: ...` on a plugin with `migrations: []`                                                | —                                                         | An empty chain is the normal 2.0 baseline and never triggers these errors; only a non-empty chain is validated                  |
+| `дублирующийся id` / `дублирующийся order`                                                         | Two plugins share an id or the display order              | Make `order` unique across plugins                                                                                              |
+| `блок game отличается`                                                                             | Editions of one `gameId` declare different `game` blocks  | Copy the same `id/order/name/description` into every edition                                                                    |
+| `<field>: файл не найден (path#export)`                                                            | An entry point points at a missing file                   | Fix the path; it must stay inside the plugin folder                                                                             |
+| `entry.module должен содержать имя экспорта`                                                       | `entry.module` is a bare file                             | Write `index.ts#<id>Module`                                                                                                     |
+| `✗ src/games/registry.generated.ts устарел`                                                        | A manifest changed without regeneration                   | Run `npm run plugins:generate`; the files are generated on `npm ci`, `predev`, `prebuild`, `pretest` and are not tracked in git |
+| `prettier --check` warns about a generated file                                                    | A generator bug, not a formatting nit                     | Do not hand-format: fix `renderRegistry` and add the case to `plugins-generator.test.ts`                                        |
 
 ## Theming (`ui.theme`)
 
@@ -946,8 +977,8 @@ core. It is data in the manifest, not code and not selectors:
   plugin (DH1, DH2, D&D and sandbox all pass).
 - `tokens.light`, `tokens.dark` and `tokens.warm` are independent: the host
   renders `[data-system="<id>"]` for the light set, `html.dark
-  [data-system="<id>"]` for the dark one and `html.warm
-  [data-system="<id>"]` for the warm one (`src/lib/game-theme.ts`). A missing
+[data-system="<id>"]` for the dark one and `html.warm
+[data-system="<id>"]` for the warm one (`src/lib/game-theme.ts`). A missing
   set or token keeps the host value in that mode. `warm` is optional: without
   it the light set keeps applying in the warm mode, so old manifests do not
   change. Declare all three if the sheet should look themed everywhere.
@@ -975,14 +1006,14 @@ the files load with the sheet chunk, not with every page:
 ```css
 /* src/games/<id>/sheet.module.css */
 @font-face {
-  font-family: '<PluginFont>';
-  src: url('./assets/<font>-latin.woff2') format('woff2');
+  font-family: "<PluginFont>";
+  src: url("./assets/<font>-latin.woff2") format("woff2");
   font-weight: 600;
   font-display: swap;
 }
 @font-face {
-  font-family: '<PluginFont>';
-  src: url('./assets/<font>-cyrillic.woff2') format('woff2');
+  font-family: "<PluginFont>";
+  src: url("./assets/<font>-cyrillic.woff2") format("woff2");
   font-weight: 600;
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
@@ -991,9 +1022,9 @@ the files load with the sheet chunk, not with every page:
 
 ```ts
 // src/games/<id>/fonts.ts
-import type { PluginFont } from '@/games/plugin-api';
+import type { PluginFont } from "@/games/plugin-api";
 
-export const pluginFont: PluginFont = { className: '<id>-theme-font' };
+export const pluginFont: PluginFont = { className: "<id>-theme-font" };
 ```
 
 - The class must be non-empty: the host marks the wrapper with
@@ -1020,13 +1051,13 @@ and that the schema token list matches the types.
 
 There are five separate axes; a bump on one does not move the others.
 
-| Axis | Where it lives | Current value | When it changes |
-| --- | --- | --- | --- |
-| App | `package.json#version` | `0.60.0` | Owner's release rules in [development.md](development.md#versions-and-changelog) |
-| Plugin API | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs`; `plugin.json#pluginApi` declares a range | `2.0.0` / `^2.0.0` | Additive export → minor; deprecation warns ≥ 1 minor; removal/rename → major (D56) |
-| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json` | `3` | A breaking manifest schema change increments the integer |
-| Sheet format | `plugin.json#schemaVersion` + `schema-version.ts` | baseline `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox) | Only when the stored shape changes; `migrations: []` means the new version is the new baseline |
-| Plugin | `plugin.json#version` | each plugin's own semver | Any change inside `src/games/<id>/`; one minor per release |
+| Axis            | Where it lives                                                                                         | Current value                                              | When it changes                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| App             | `package.json#version`                                                                                 | `0.60.0`                                                   | Owner's release rules in [development.md](development.md#versions-and-changelog)               |
+| Plugin API      | `PLUGIN_API_VERSION` in `src/games/plugin-api.constants.mjs`; `plugin.json#pluginApi` declares a range | `2.0.0` / `^2.0.0`                                         | Additive export → minor; deprecation warns ≥ 1 minor; removal/rename → major (D56)             |
+| Manifest format | `PLUGIN_MANIFEST_VERSION` + `plugin.schema.json`                                                       | `3`                                                        | A breaking manifest schema change increments the integer                                       |
+| Sheet format    | `plugin.json#schemaVersion` + `schema-version.ts`                                                      | baseline `4` (dnd5e), `11` (dh1), `9` (dh2), `5` (sandbox) | Only when the stored shape changes; `migrations: []` means the new version is the new baseline |
+| Plugin          | `plugin.json#version`                                                                                  | each plugin's own semver                                   | Any change inside `src/games/<id>/`; one minor per release                                     |
 
 - `pluginApi` accepts only these range forms: `*`, exact `2.0.0`, `^2.0.0`,
   `~2.0.0`, `>=2.0.0`. Anything else (`>2.0.0`, `<2.0.0`, `<=3.0.0`, `=2.0.0`,
@@ -1071,21 +1102,21 @@ There are five separate axes; a bump on one does not move the others.
 The 2.0 wave replaced per-block editing and the 1.x legacy data surface. Only
 the current contract is accepted; nothing below keeps a compatibility shim.
 
-| 1.x | 2.0 | What to do |
-| --- | --- | --- |
-| `manifestVersion: 2`, `pluginApi: ^1.0.0` | `manifestVersion: 3`, `pluginApi: ^2.0.0` | Update both the manifest and `dependencies.host` |
-| `plugin.json#aliases`, `gameSystem`/`edition` resolver | `systemId` is the only discriminant | Drop `aliases` and the legacy fields; old sheets are converted by `data:upgrade` |
-| `migrations: [{from: 1, to: 2, …}, …]` to the old schema | `migrations: []` at the baseline; `schemaVersion` is the baseline minimum | Delete the old chain and set `schemaVersion` to the new baseline; the offline script converts old files |
-| `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport`, `LegacyImportContext` | removed | Remove the legacy-import entry and context; `normalize` handles the current sheet and import shape only |
-| `showEditButtons` / `setShowEditButtons` | `editMode` / `setEditMode` | Read `editMode` from `useCharacterContext()`; the default is `false`; a guest share is always `readOnly: true` with `editMode: false` |
-| `EditSaveBar` / `EditSaveBarProps` | removed; one host toggle + `SheetUnsavedDialog` | Delete per-block edit/save bars; sections read `editMode` and save through the draft hooks |
-| `useSheetSave` | `useSectionSave(active, save)` for aggregates; `useSectionDraft` for a single draft | Move each draft to `useSectionDraft`; keep an aggregate callback only where one patch combines several drafts |
-| `useSectionDraft`: `saving`, `autoRegister` options/fields | `{source, syncKey, save, syncOnSource?, autoSaveMs?}` → `{draft, setDraft, setPatch, dirty, flush, reset}` | Registration is automatic; `autoSaveMs` defaults to `700`; `save` returning `false` keeps dirty |
-| `useSheetSaveRegistry`: old `{register, saveAll}` | `{register, saveAll, discardAll, hasDirty}` | `SheetHandle.saveAll()` calls `saveAll()`; `discardAll()` resets drafts and empty Add rows; `hasDirty()` drives the exit dialog |
-| `onEditingChange`, `setHasUnsavedChanges`, local `is*Editing` | `editMode` + registry `hasDirty` | Delete the local edit flags and callbacks; `hasUnsavedChanges` is derived from the registry |
-| section-local `SectionHandle` / `EditSaveButton` | removed (section 1.15 already dropped them) | The sheet holds the only `SheetHandle`; sections hold no ref |
-| `ConditionsList` add only in block edit | Add works in view and edit (hidden for `readOnly`) | Keep the plugin dictionary labels; the host component owns Add/Remove |
-| legacy sheet fields (`gameSystem`, DH1 `advancedPath`/`alternatePath`, `migratedFrom*`, `originalFirebaseId`, `email`, …) | removed from types, schemas, export and portable JSON | Move data into the baseline shape (`rankChoices` for DH1); export is `5.0` only |
+| 1.x                                                                                                                       | 2.0                                                                                                        | What to do                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifestVersion: 2`, `pluginApi: ^1.0.0`                                                                                 | `manifestVersion: 3`, `pluginApi: ^2.0.0`                                                                  | Update both the manifest and `dependencies.host`                                                                                      |
+| `plugin.json#aliases`, `gameSystem`/`edition` resolver                                                                    | `systemId` is the only discriminant                                                                        | Drop `aliases` and the legacy fields; old sheets are converted by `data:upgrade`                                                      |
+| `migrations: [{from: 1, to: 2, …}, …]` to the old schema                                                                  | `migrations: []` at the baseline; `schemaVersion` is the baseline minimum                                  | Delete the old chain and set `schemaVersion` to the new baseline; the offline script converts old files                               |
+| `matchesLegacyImport` / `legacyImportName` / `convertLegacyImport`, `LegacyImportContext`                                 | removed                                                                                                    | Remove the legacy-import entry and context; `normalize` handles the current sheet and import shape only                               |
+| `showEditButtons` / `setShowEditButtons`                                                                                  | `editMode` / `setEditMode`                                                                                 | Read `editMode` from `useCharacterContext()`; the default is `false`; a guest share is always `readOnly: true` with `editMode: false` |
+| `EditSaveBar` / `EditSaveBarProps`                                                                                        | removed; one host toggle + `SheetUnsavedDialog`                                                            | Delete per-block edit/save bars; sections read `editMode` and save through the draft hooks                                            |
+| `useSheetSave`                                                                                                            | `useSectionSave(active, save)` for aggregates; `useSectionDraft` for a single draft                        | Move each draft to `useSectionDraft`; keep an aggregate callback only where one patch combines several drafts                         |
+| `useSectionDraft`: `saving`, `autoRegister` options/fields                                                                | `{source, syncKey, save, syncOnSource?, autoSaveMs?}` → `{draft, setDraft, setPatch, dirty, flush, reset}` | Registration is automatic; `autoSaveMs` defaults to `700`; `save` returning `false` keeps dirty                                       |
+| `useSheetSaveRegistry`: old `{register, saveAll}`                                                                         | `{register, saveAll, discardAll, hasDirty}`                                                                | `SheetHandle.saveAll()` calls `saveAll()`; `discardAll()` resets drafts and empty Add rows; `hasDirty()` drives the exit dialog       |
+| `onEditingChange`, `setHasUnsavedChanges`, local `is*Editing`                                                             | `editMode` + registry `hasDirty`                                                                           | Delete the local edit flags and callbacks; `hasUnsavedChanges` is derived from the registry                                           |
+| section-local `SectionHandle` / `EditSaveButton`                                                                          | removed (section 1.15 already dropped them)                                                                | The sheet holds the only `SheetHandle`; sections hold no ref                                                                          |
+| `ConditionsList` add only in block edit                                                                                   | Add works in view and edit (hidden for `readOnly`)                                                         | Keep the plugin dictionary labels; the host component owns Add/Remove                                                                 |
+| legacy sheet fields (`gameSystem`, DH1 `advancedPath`/`alternatePath`, `migratedFrom*`, `originalFirebaseId`, `email`, …) | removed from types, schemas, export and portable JSON                                                      | Move data into the baseline shape (`rankChoices` for DH1); export is `5.0` only                                                       |
 
 Steps for a plugin author:
 

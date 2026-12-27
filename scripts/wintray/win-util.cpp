@@ -17,7 +17,8 @@ bool IsSeparator(wchar_t c) { return c == L'\\' || c == L'/'; }
 
 void StripTrailingSeparators(std::wstring& path) {
   while (path.size() > 1 && IsSeparator(path.back())) {
-    if (path.size() == 3 && path[1] == L':') break;  // корень диска, например C:
+    if (path.size() == 3 && path[1] == L':')
+      break;  // корень диска, например C:
     path.pop_back();
   }
 }
@@ -34,10 +35,10 @@ void RotateIfLarge(const std::wstring& path, unsigned long long limitBytes) {
 }
 
 bool AppendUtf8Line(const std::wstring& path, const std::string& line) {
-  HANDLE file = CreateFileW(
-      path.c_str(), FILE_APPEND_DATA | SYNCHRONIZE,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  HANDLE file =
+      CreateFileW(path.c_str(), FILE_APPEND_DATA | SYNCHRONIZE,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                  nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (file == INVALID_HANDLE_VALUE) return false;
   DWORD written = 0;
   const BOOL ok = WriteFile(file, line.data(), static_cast<DWORD>(line.size()),
@@ -61,16 +62,16 @@ std::wstring Widen(const std::string& utf8) {
   }
   if (length <= 0) return std::wstring();
   std::wstring result(static_cast<size_t>(length), L'\0');
-  MultiByteToWideChar(CP_UTF8, flags, utf8.data(), static_cast<int>(utf8.size()),
-                      &result[0], length);
+  MultiByteToWideChar(CP_UTF8, flags, utf8.data(),
+                      static_cast<int>(utf8.size()), &result[0], length);
   return result;
 }
 
 std::string Narrow(const std::wstring& wide) {
   if (wide.empty()) return std::string();
-  const int length =
-      WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
-                          nullptr, 0, nullptr, nullptr);
+  const int length = WideCharToMultiByte(CP_UTF8, 0, wide.data(),
+                                         static_cast<int>(wide.size()), nullptr,
+                                         0, nullptr, nullptr);
   if (length <= 0) return std::string();
   std::string result(static_cast<size_t>(length), '\0');
   WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
@@ -81,8 +82,8 @@ std::string Narrow(const std::wstring& wide) {
 std::wstring ExePath() {
   std::wstring buffer(512, L'\0');
   for (;;) {
-    const DWORD written =
-        GetModuleFileNameW(nullptr, &buffer[0], static_cast<DWORD>(buffer.size()));
+    const DWORD written = GetModuleFileNameW(nullptr, &buffer[0],
+                                             static_cast<DWORD>(buffer.size()));
     if (written == 0) return std::wstring();
     if (written < buffer.size() - 1) {
       buffer.resize(written);
@@ -153,13 +154,15 @@ bool EnsureDir(const std::wstring& path) {
 std::wstring LocalAppDataDir() {
   std::wstring base;
   wchar_t buffer[32768];
-  const DWORD length =
-      GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0])));
+  const DWORD length = GetEnvironmentVariableW(
+      L"LOCALAPPDATA", buffer,
+      static_cast<DWORD>(sizeof(buffer) / sizeof(buffer[0])));
   if (length > 0 && length < sizeof(buffer) / sizeof(buffer[0])) {
     base.assign(buffer, length);
   } else {
     wchar_t folder[MAX_PATH] = {0};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE,
+    if (SUCCEEDED(SHGetFolderPathW(nullptr,
+                                   CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE,
                                    nullptr, 0, folder))) {
       base = folder;
     }
@@ -188,7 +191,8 @@ std::wstring AgentLogPath() {
 void LogTray(const std::wstring& message) {
   const std::wstring path = TrayLogPath();
   // Каталог берём от фактического пути журнала: при --tray-log из
-  // изолированного окружения не создаём реальный %LOCALAPPDATA%\DigitalCharsheets.
+  // изолированного окружения не создаём реальный
+  // %LOCALAPPDATA%\DigitalCharsheets.
   if (!EnsureDir(DirName(path))) return;
   RotateIfLarge(path, 1024ull * 1024ull);
   const std::string line =
@@ -208,9 +212,8 @@ std::wstring WinErrorText(DWORD code) {
     text.assign(buffer, length);
     LocalFree(buffer);
   }
-  while (!text.empty() &&
-         (text.back() == L'\r' || text.back() == L'\n' || text.back() == L' ' ||
-          text.back() == L'.')) {
+  while (!text.empty() && (text.back() == L'\r' || text.back() == L'\n' ||
+                           text.back() == L' ' || text.back() == L'.')) {
     text.pop_back();
   }
   if (text.empty()) {
@@ -361,16 +364,17 @@ std::vector<std::wstring> FindAppDirProcesses(const std::wstring& appDir) {
     if (isAncestor) continue;
     const std::wstring& name = proc.name;
     std::wstring lower = name;
-    std::transform(lower.begin(), lower.end(), lower.begin(),
-                   [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](wchar_t c) {
+      return static_cast<wchar_t>(std::towlower(c));
+    });
     // Сам трей и установщик/деинсталлятор законно живут в appDir; их
     // наличие не означает старую консольную версию.
     if (lower == L"dcs-tray.exe" || lower == L"setup.exe" ||
         lower == L"uninstall.exe") {
       continue;
     }
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
-                                 proc.pid);
+    HANDLE process =
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, proc.pid);
     if (process == nullptr) continue;
     wchar_t image[32768];
     DWORD imageSize = static_cast<DWORD>(sizeof(image) / sizeof(image[0]));

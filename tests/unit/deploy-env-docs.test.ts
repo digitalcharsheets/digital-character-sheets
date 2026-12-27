@@ -39,7 +39,7 @@ function section(heading: string): string {
 
 /** Имена `DCS_*` из строк таблицы `| \`DCS_…\` | … |`. */
 function tableDcsNames(text: string): string[] {
-  return [...text.matchAll(/^\| `(DCS_[A-Z0-9_]+)` \|/gm)]
+  return [...text.matchAll(/^\|\s*`(DCS_[A-Z0-9_]+)`\s*\|/gm)]
     .map((match) => match[1])
     .sort();
 }

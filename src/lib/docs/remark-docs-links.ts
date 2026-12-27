@@ -71,7 +71,9 @@ function resolveDocsHref(
 
   const article = relative.slice(0, -'.md'.length).split(path.sep).join('/');
   const url =
-    article === 'README' ? '/docs' : `/docs/${article.replace(/\/README$/, '')}`;
+    article === 'README'
+      ? '/docs'
+      : `/docs/${article.replace(/\/README$/, '')}`;
   return { kind: 'docs', url: anchor ? `${url}#${anchor}` : url };
 }
 

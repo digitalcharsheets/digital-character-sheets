@@ -10,8 +10,9 @@
 #                    CRLF в рабочем дереве `git status` не видит (git
 #                    нормализует при чтении), но GitHub Desktop показывает на
 #                    нём жёлтую плашку; Prettier такие файлы не переписывает
-#    3/9 формат    — prettier --check .: стиль и порядок импортов
-#                    (аналог `black --check` / `isort --check`)
+#    3/9 формат    — prettier --check . и clang-format --dry-run --Werror:
+#                    стиль, Markdown и порядок импортов (аналог
+#                    `black --check` / `isort --check`)
 #    4/9 линт      — eslint .: hooks, async, React/Next-правила
 #                    (next/core-web-vitals + next/typescript), границы
 #                    импортов плагинов (check-boundaries.mjs), чистота ядра и
@@ -214,19 +215,20 @@ ok "lockfile в синхроне"
 # `git status` CRLF не показывает: git нормализует содержимое при чтении, а
 # checkout на Windows оставляет файлы с CRLF — GitHub Desktop рисует на них
 # жёлтую плашку «Git is configured to convert them to LF». `npm run format`
-# такие файлы не лечит: у `.nvmrc` и `*.sh` нет парсера Prettier, а `*.md` в
-# `.prettierignore`, поэтому проверка отдельная и блокирующая.
+# такие файлы не лечит: у `.nvmrc` и `*.sh` нет парсера Prettier, поэтому
+# проверка отдельная и блокирующая.
 step "2/9 переводы строк (scripts/check-eol.mjs)"
 node scripts/check-eol.mjs \
   || die "Переводы строк не LF (см. вывод выше). Рабочее дерево: npm run eol:fix; индекс: git add --renormalize . и коммит"
 ok "переводы строк LF"
 
 # ── 3. формат ───────────────────────────────────────────────────────────────
-# Аналог `black --check`: стиль и порядок импортов не должны «уплывать» между
-# прогонами. Падает быстро (< 5 c) и не требует сети.
+# Аналог `black --check`: стиль, Markdown и порядок импортов не должны
+# «уплывать» между прогонами. Падает быстро (< 5 c) и не требует сети.
 [ -x ./node_modules/.bin/prettier ] || die "Нет prettier в node_modules. Установите dev-зависимости: npm ci"
-step "3/9 формат (prettier --check .)"
+step "3/9 формат (prettier --check . + clang-format)"
 "$PRETTIER" --check . || die "Формат нарушен. Запустите: npm run format (или npm run format:check — посмотреть список)"
+node scripts/quality/format-wintray.mjs --check || die "Формат C++ нарушен. Запустите: npm run format:cpp (или npm run format)"
 ok "формат соблюдён"
 
 # ── 4. линт ─────────────────────────────────────────────────────────────────

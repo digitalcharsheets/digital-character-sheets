@@ -69,17 +69,17 @@ its id to the group flag; a plugin renders it only in edit mode.
 Folder ownership and the system boundaries are in [systems.md](systems.md):
 a "thing" below names the code that owns a mechanic, not a system.
 
-| Thing | Owner | Where |
-|---|---|---|
-| Sheet layout and responsive rules | the edition | `src/games/<id>/sheet.module.css` |
-| Palette and accents of the sheet page | the edition, as data | `plugin.json#ui.theme` (host renders scoped CSS variables) |
-| Plugin font | the edition, lazily | `plugin.json#ui.theme.font` → `generatedFontLoaders` |
-| Mechanics that look alike (DH stats, skill training) | each edition separately | `src/games/dh1/…`, `src/games/dh2/…` (parity test) |
-| Data pack generation (dh2 reference) | the edition | `src/games/dh2/scripts/generate.mjs` |
-| Game-agnostic kernel (base fields, quests, Excel writer, import review store, array move) | the core | `src/games/shared/` |
-| Drag-and-drop row wrapper (sensors, keyboard, announcements, handle) | the core, exposed via the plugin host | `src/components/sheets/sortable-rows.tsx` |
-| Sheet edit mode, section drafts and the save registry | the core, exposed via the plugin host | `src/context/characters/context.ts` (`editMode`/`setEditMode`), `src/hooks/use-section-draft.ts`, `src/components/sheets/sheet-save-registry.tsx`, `src/components/sheets/sheet-edit-mode.tsx` |
-| Theme rendering, gates, registry | the core | `src/lib/game-theme.ts`, `scripts/plugins/*` |
+| Thing                                                                                     | Owner                                 | Where                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sheet layout and responsive rules                                                         | the edition                           | `src/games/<id>/sheet.module.css`                                                                                                                                                              |
+| Palette and accents of the sheet page                                                     | the edition, as data                  | `plugin.json#ui.theme` (host renders scoped CSS variables)                                                                                                                                     |
+| Plugin font                                                                               | the edition, lazily                   | `plugin.json#ui.theme.font` → `generatedFontLoaders`                                                                                                                                           |
+| Mechanics that look alike (DH stats, skill training)                                      | each edition separately               | `src/games/dh1/…`, `src/games/dh2/…` (parity test)                                                                                                                                             |
+| Data pack generation (dh2 reference)                                                      | the edition                           | `src/games/dh2/scripts/generate.mjs`                                                                                                                                                           |
+| Game-agnostic kernel (base fields, quests, Excel writer, import review store, array move) | the core                              | `src/games/shared/`                                                                                                                                                                            |
+| Drag-and-drop row wrapper (sensors, keyboard, announcements, handle)                      | the core, exposed via the plugin host | `src/components/sheets/sortable-rows.tsx`                                                                                                                                                      |
+| Sheet edit mode, section drafts and the save registry                                     | the core, exposed via the plugin host | `src/context/characters/context.ts` (`editMode`/`setEditMode`), `src/hooks/use-section-draft.ts`, `src/components/sheets/sheet-save-registry.tsx`, `src/components/sheets/sheet-edit-mode.tsx` |
+| Theme rendering, gates, registry                                                          | the core                              | `src/lib/game-theme.ts`, `scripts/plugins/*`                                                                                                                                                   |
 
 The original prototype was scaffolded in Firebase Studio; the current version is
 a Next.js App Router rewrite finished with Qwen assistance. The old Firebase
@@ -89,15 +89,15 @@ formats have a new baseline ([data-storage.md](data-storage.md#data-baseline),
 
 ## Stack
 
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js 16 (App Router, route handlers, Turbopack in dev) |
-| UI | React 19, TypeScript, Tailwind CSS 4, Radix/shadcn components |
-| State | React contexts (`LocalAuthProvider`, `CharacterProvider`) + a small save queue |
-| Storage | Node `fs` + JSON files under a data directory; no DB |
-| Auth | Signed HttpOnly session cookie (`Secure` + `__Host-` in public production, dropped in LAN mode); per-user `user.json` |
-| API docs | OpenAPI 3.1 + Scalar at `/api/docs`; engineering docs at `/docs` |
-| Tests | Vitest, HTTP smoke script, Playwright visual regression |
+| Layer     | Choice                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------- |
+| Framework | Next.js 16 (App Router, route handlers, Turbopack in dev)                                                             |
+| UI        | React 19, TypeScript, Tailwind CSS 4, Radix/shadcn components                                                         |
+| State     | React contexts (`LocalAuthProvider`, `CharacterProvider`) + a small save queue                                        |
+| Storage   | Node `fs` + JSON files under a data directory; no DB                                                                  |
+| Auth      | Signed HttpOnly session cookie (`Secure` + `__Host-` in public production, dropped in LAN mode); per-user `user.json` |
+| API docs  | OpenAPI 3.1 + Scalar at `/api/docs`; engineering docs at `/docs`                                                      |
+| Tests     | Vitest, HTTP smoke script, Playwright visual regression                                                               |
 
 ## Application layout
 
@@ -144,30 +144,30 @@ owners.
 
 ### Pages
 
-| Path | What |
-| --- | --- |
-| `/` | Dashboard for a signed-in user; public presentation for a guest when `showcase.presentation=true`, otherwise `/login` |
-| `/character/<id>` | One character sheet (id is the file name, `[A-Za-z0-9_-]{1,64}`) |
-| `/share/<token>` | Public read-only sheet from a bearer share link; no session, `noindex`/`no-store` |
-| `/character/<id>/history` | Owner-only change history for one sheet |
-| `/new`, `/new/manual` | Creation wizard (game → edition → plugin form); `/new/manual` is an alias that renders `/new`; a guest needs `showcase.demo=true`, otherwise `/login` |
-| `/tables` | Table list (active by default, `?archived=1` is the read-only archive view) |
-| `/tables/new` | Game → edition → details; the edition is fixed on creation |
-| `/tables/[id]` | Table screen, role-aware (overview, roster, docs, journal, scenes, members, settings) |
-| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant |
-| `/join/<code>` | Invite confirmation; membership is created only by `POST`, `GET` is a read-only preview |
-| `/archive` | Archive page: Characters → Tables → Trash (`?tab=`) |
-| `/display/<token>` | Public read-only table screen for a TV/tablet (bearer token, no sign-in); an unavailable link shows the kiosk screen with a Home link |
-| `/settings` | Profile, sessions («sign out everywhere»), account deletion |
-| `/login` | Sign in, registration and the two-step recovery |
-| `/connect` | LAN/private connection page: RFC1918/link-local addresses, QR on the LAN URL, text link and steps. Available only with `DCS_LAN=1` or the private preset; public HTTPS returns 404. No auth, `noindex`/`no-store`; core-only dictionary, stays reachable during maintenance (`MAINTENANCE_OPEN_PATHS`). Optional `DCS_CONNECT_URL` overrides the computed addresses and is the LAN link origin; `PublicInstanceConfig.links.origin` carries the server origin for invite/display/share links. |
-| `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
-| `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
-| `/showcase` | Public presentation for any visitor when `showcase.presentation=true`, otherwise `/` |
-| `/demo` | Interactive demo with a live sheet; available when `showcase.demo=true`, otherwise `/` |
-| `/stats-editor` | Bulk stats editor |
-| `/docs`, `/docs/<slug>` | Engineering documentation rendered from `docs/*.md` (public), with a **Back to Dashboard** link to `/` in the Fumadocs shell |
-| `/error/<code>` | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404. Error screens are never a Back target |
+| Path                                              | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                               | Dashboard for a signed-in user; public presentation for a guest when `showcase.presentation=true`, otherwise `/login`                                                                                                                                                                                                                                                                                                                                                                         |
+| `/character/<id>`                                 | One character sheet (id is the file name, `[A-Za-z0-9_-]{1,64}`)                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/share/<token>`                                  | Public read-only sheet from a bearer share link; no session, `noindex`/`no-store`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/character/<id>/history`                         | Owner-only change history for one sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/new`, `/new/manual`                             | Creation wizard (game → edition → plugin form); `/new/manual` is an alias that renders `/new`; a guest needs `showcase.demo=true`, otherwise `/login`                                                                                                                                                                                                                                                                                                                                         |
+| `/tables`                                         | Table list (active by default, `?archived=1` is the read-only archive view)                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/tables/new`                                     | Game → edition → details; the edition is fixed on creation                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `/tables/[id]`                                    | Table screen, role-aware (overview, roster, docs, journal, scenes, members, settings)                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/join/<code>`                                    | Invite confirmation; membership is created only by `POST`, `GET` is a read-only preview                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/archive`                                        | Archive page: Characters → Tables → Trash (`?tab=`)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `/display/<token>`                                | Public read-only table screen for a TV/tablet (bearer token, no sign-in); an unavailable link shows the kiosk screen with a Home link                                                                                                                                                                                                                                                                                                                                                         |
+| `/settings`                                       | Profile, sessions («sign out everywhere»), account deletion                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `/login`                                          | Sign in, registration and the two-step recovery                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `/connect`                                        | LAN/private connection page: RFC1918/link-local addresses, QR on the LAN URL, text link and steps. Available only with `DCS_LAN=1` or the private preset; public HTTPS returns 404. No auth, `noindex`/`no-store`; core-only dictionary, stays reachable during maintenance (`MAINTENANCE_OPEN_PATHS`). Optional `DCS_CONNECT_URL` overrides the computed addresses and is the LAN link origin; `PublicInstanceConfig.links.origin` carries the server origin for invite/display/share links. |
+| `/admin`                                          | Administrator panel (HTML shell; data via `/api/admin/*`)                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `/maintenance`                                    | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen.                                                                                                                                                                                                                                                                                                         |
+| `/showcase`                                       | Public presentation for any visitor when `showcase.presentation=true`, otherwise `/`                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `/demo`                                           | Interactive demo with a live sheet; available when `showcase.demo=true`, otherwise `/`                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `/stats-editor`                                   | Bulk stats editor                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/docs`, `/docs/<slug>`                           | Engineering documentation rendered from `docs/*.md` (public), with a **Back to Dashboard** link to `/` in the Fumadocs shell                                                                                                                                                                                                                                                                                                                                                                  |
+| `/error/<code>`                                   | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404. Error screens are never a Back target                                                                                                                                                                                                                                                                                                                 |
 
 Sheet URLs are built by `characterPath()` in
 [`src/lib/routes.ts`](../src/lib/routes.ts); share URLs use `sharePath()`, table
@@ -268,14 +268,14 @@ content and footer share that container, so on 1440 they start at x=144, on
 
 Content widths are tokens, not page-local `max-w-*` values:
 
-| Token | Width | Pages |
-| --- | --- | --- |
-| `--content-auth` | 448 | `/login`, `/reset-password`, `/verify-email`, `/join/<code>` |
-| `--content-compact` | 512 | `/error/[code]`, 404 |
-| `--content-narrow` | 672 | `/settings` |
-| `--content-reading` | 768 | `/about`, `/privacy`, `/terms`; the article of the legal pages |
-| `--content-wide` | 896 | `/new`, `/tables/new`, `/archive` |
-| `--content-standard` | 1152 | `/`, `/demo`, `/tables`, `/tables/<id>`, `/admin`, `/admin/mail`, `/stats-editor` |
+| Token                | Width | Pages                                                                             |
+| -------------------- | ----- | --------------------------------------------------------------------------------- |
+| `--content-auth`     | 448   | `/login`, `/reset-password`, `/verify-email`, `/join/<code>`                      |
+| `--content-compact`  | 512   | `/error/[code]`, 404                                                              |
+| `--content-narrow`   | 672   | `/settings`                                                                       |
+| `--content-reading`  | 768   | `/about`, `/privacy`, `/terms`; the article of the legal pages                    |
+| `--content-wide`     | 896   | `/new`, `/tables/new`, `/archive`                                                 |
+| `--content-standard` | 1152  | `/`, `/demo`, `/tables`, `/tables/<id>`, `/admin`, `/admin/mail`, `/stats-editor` |
 
 A narrow column is centered inside the shell (D20); `standard` matches the
 shell edge. `/privacy` and `/terms` keep a 768px article and put the sticky
@@ -512,11 +512,11 @@ Settings live in three layers, each with one owner and one way to change it.
 New settings go into the layer that matches how they are changed; a fourth
 "just in case" env variable for a live toggle is not added.
 
-| Layer | Source | Read by | Changes | Validation and unknown names |
-| --- | --- | --- | --- | --- |
-| Environment | `DCS_*` in the process environment; [`.env.example`](../.env.example) is the reference | [`src/lib/env.ts`](../src/lib/env.ts) and the consumer modules | restart / redeploy | `runtimeEnvSchema` parsed by `validateRuntimeEnv()` when `next.config.ts` loads and again from `src/instrumentation-node.ts`; a bad form stops the start (`EnvConfigError`); unknown `DCS_*` names log `env.unknown_dcs` |
-| Instance config | `dcs.config.json` (or the file from `DCS_CONFIG_PATH`), plus inline `DCS_CONFIG` JSON over it | [`src/lib/config.ts`](../src/lib/config.ts); cached once per process | restart | zod `instanceConfigSchema`; merge order built-in defaults → file → `DCS_CONFIG`; unknown keys on every level log `config.unknown_keys`; an invalid file or value stops the start |
-| Site settings | `<data-dir>/site-settings.json` | [`src/lib/site-settings.ts`](../src/lib/site-settings.ts), one-second cache | immediately, from `/admin` | zod `siteSettingsSchema`; a missing or corrupt file falls back to defaults |
+| Layer           | Source                                                                                        | Read by                                                                     | Changes                    | Validation and unknown names                                                                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Environment     | `DCS_*` in the process environment; [`.env.example`](../.env.example) is the reference        | [`src/lib/env.ts`](../src/lib/env.ts) and the consumer modules              | restart / redeploy         | `runtimeEnvSchema` parsed by `validateRuntimeEnv()` when `next.config.ts` loads and again from `src/instrumentation-node.ts`; a bad form stops the start (`EnvConfigError`); unknown `DCS_*` names log `env.unknown_dcs` |
+| Instance config | `dcs.config.json` (or the file from `DCS_CONFIG_PATH`), plus inline `DCS_CONFIG` JSON over it | [`src/lib/config.ts`](../src/lib/config.ts); cached once per process        | restart                    | zod `instanceConfigSchema`; merge order built-in defaults → file → `DCS_CONFIG`; unknown keys on every level log `config.unknown_keys`; an invalid file or value stops the start                                         |
+| Site settings   | `<data-dir>/site-settings.json`                                                               | [`src/lib/site-settings.ts`](../src/lib/site-settings.ts), one-second cache | immediately, from `/admin` | zod `siteSettingsSchema`; a missing or corrupt file falls back to defaults                                                                                                                                               |
 
 - **Environment** (`src/lib/env.ts`) holds deployment knobs and secrets that
   belong to the process: paths (`DCS_DATA_DIR`), keys (`DCS_SESSION_SECRET`,
@@ -718,13 +718,13 @@ logged and reported, while preflight failures always stop the process.
 Every status the UI can explain has one screen and one source of truth
 (`src/lib/error-pages.ts`: the code list and the actions).
 
-| Surface | Status | What it shows |
-| --- | --- | --- |
-| `src/app/not-found.tsx` | 404 | unknown route and `notFound()`; branded `not-found-page`, not Next's English default |
-| `src/app/error.tsx` | 500 / 503 | segment render error; a chunk-load failure becomes 503 (the build changed) and offers reload, not retry |
-| `src/app/global-error.tsx` | 500 | root layout failed; no providers or Tailwind, inline styles and the same dictionaries |
-| `src/app/error/<code>/page.tsx` | 400/401/403/409/413/429/500/503 | linkable informational page; `/error/404` deliberately calls `notFound()` |
-| `UnavailableState`, `SheetErrorBoundary` | context-specific | inline cards inside a working page (load failed, plugin render failed); core table and GM-RUN screens use `AppFrame width="standard"` (`layout="shell"`, header/content/footer share the 1152 shell), while sheet and share errors keep `width="full"` |
+| Surface                                  | Status                          | What it shows                                                                                                                                                                                                                                          |
+| ---------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/app/not-found.tsx`                  | 404                             | unknown route and `notFound()`; branded `not-found-page`, not Next's English default                                                                                                                                                                   |
+| `src/app/error.tsx`                      | 500 / 503                       | segment render error; a chunk-load failure becomes 503 (the build changed) and offers reload, not retry                                                                                                                                                |
+| `src/app/global-error.tsx`               | 500                             | root layout failed; no providers or Tailwind, inline styles and the same dictionaries                                                                                                                                                                  |
+| `src/app/error/<code>/page.tsx`          | 400/401/403/409/413/429/500/503 | linkable informational page; `/error/404` deliberately calls `notFound()`                                                                                                                                                                              |
+| `UnavailableState`, `SheetErrorBoundary` | context-specific                | inline cards inside a working page (load failed, plugin render failed); core table and GM-RUN screens use `AppFrame width="standard"` (`layout="shell"`, header/content/footer share the 1152 shell), while sheet and share errors keep `width="full"` |
 
 Titles and hints live under `error.<code>.*` in both site languages; the screen
 never renders a raw status or an i18n key. The `Retry` action re-renders the

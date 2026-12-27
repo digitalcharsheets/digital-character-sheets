@@ -24,14 +24,14 @@ second maintainer is added to CODEOWNERS and this page.
 CODEOWNERS is the source of truth for review requests; this table explains the
 areas behind it.
 
-| Area | Paths | Owner | Notes |
-| --- | --- | --- | --- |
-| Everything else | `*` | `@thfree` | Default owner for any path not listed below |
-| Release pipeline, keys, deploy | `.github/`, `keys/`, `scripts/release/`, `scripts/release.mjs`, `scripts/deploy/`, `deploy/` | `@thfree` | Tags, signing, release archives, nginx units |
-| Legal, licensing, content | `LICENSE`, `NOTICE`, `CONTENT-POLICY.md`, `SECURITY.md`, `src/lib/legal/`, `docs/legal/`, `docs/operator-kit/` | `@thfree` (with `@OtherSelf` informed) | Authorship and content boundaries; see [NOTICE](../NOTICE) |
-| Documentation, changelog, process | `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`, `scripts/changelog.mjs` | `@thfree` | Documentation gates run in `npm run verify` |
-| Game plugins | `src/games/` | `@thfree` | A plugin's own README and CHANGELOG travel with it |
-| Core, API, storage, UI, tests | `src/`, `tests/` | `@thfree` | The remaining systems |
+| Area                              | Paths                                                                                                          | Owner                                  | Notes                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Everything else                   | `*`                                                                                                            | `@thfree`                              | Default owner for any path not listed below                |
+| Release pipeline, keys, deploy    | `.github/`, `keys/`, `scripts/release/`, `scripts/release.mjs`, `scripts/deploy/`, `deploy/`                   | `@thfree`                              | Tags, signing, release archives, nginx units               |
+| Legal, licensing, content         | `LICENSE`, `NOTICE`, `CONTENT-POLICY.md`, `SECURITY.md`, `src/lib/legal/`, `docs/legal/`, `docs/operator-kit/` | `@thfree` (with `@OtherSelf` informed) | Authorship and content boundaries; see [NOTICE](../NOTICE) |
+| Documentation, changelog, process | `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`, `scripts/changelog.mjs`                               | `@thfree`                              | Documentation gates run in `npm run verify`                |
+| Game plugins                      | `src/games/`                                                                                                   | `@thfree`                              | A plugin's own README and CHANGELOG travel with it         |
+| Core, API, storage, UI, tests     | `src/`, `tests/`                                                                                               | `@thfree`                              | The remaining systems                                      |
 
 If you open a pull request that touches several areas, the maintainer is the
 single reviewer for all of them; CODEOWNERS only makes the responsibility
@@ -91,6 +91,7 @@ assumes the branch rules above and the version rules in
    Edit the draft: English prose, player/operator-facing, links and context
    that a commit subject does not carry; game-specific details stay in the
    plugin changelog. Insert it into `CHANGELOG.md` above `## [Unreleased]`.
+
 4. Bump the app version with `npm version X.Y.Z-rc.N --no-git-tag-version`
    (updates `package.json` and `package-lock.json`). If a plugin changed, bump
    its `plugin.json#version` and add its dated plugin changelog section in the
@@ -131,7 +132,7 @@ assumes the branch rules above and the version rules in
    `DCS_SIGN_CMD` optionally signs it, otherwise SmartScreen asks once), signs
    `SHA256SUMS`, publishes the GitHub Release and marks it Latest. Verify the
    run, all eight assets (seven base assets plus the installer), `sha256sum -c
-   SHA256SUMS` and the signature as described in
+SHA256SUMS` and the signature as described in
    [deployment.md](deployment.md#release-archive). On Windows, check the
    installer smoke job `smoke-installer` in the portable workflow or run the
    manual checks in [lan.md](lan.md#windows-installer-l2-0570).

@@ -291,6 +291,7 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
   const web = budgets.web;
   const lines = [];
   lines.push('<!-- PERF_BUDGETS:START -->');
+  lines.push('');
   lines.push(
     `_Сгенерировано из \`perf/budgets.json\` (v${budgets.version}, стенд \`${budgets.stand}\`, обновлён ${budgets.updatedAt}). Не редактировать вручную: \`node scripts/perf/render-docs.mjs\`._`,
   );
@@ -299,6 +300,7 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
     `**Web / \`@perf\`** (baseline ${web.baselineAt}; ${web.source}; допуск +${Math.round((budgets.policy.tolerance ?? 0.1) * 100)} %).`,
   );
   lines.push('');
+  lines.push('<!-- prettier-ignore -->');
   lines.push('| Маршрут / метрика | Baseline | Бюджет |');
   lines.push('| --- | --- | --- |');
   for (const [route, entry] of Object.entries(web.routes)) {
@@ -337,6 +339,7 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
     `**Нагрузка \`test:load\`** (baseline ${budgets.load.baselineAt}; ${budgets.load.source}; профиль ${budgets.load.profile.vus} VU × ${budgets.load.profile.sheets} листов, ${budgets.load.profile.durationSec} с, warmup ${budgets.load.profile.warmupSec} с).`,
   );
   lines.push('');
+  lines.push('<!-- prettier-ignore -->');
   lines.push('| Сценарий | RPS ≥ | p95 ≤ | loop p99 ≤ |');
   lines.push('| --- | --- | --- | --- |');
   for (const [scenario, limits] of Object.entries(budgets.load.thresholds)) {
@@ -349,6 +352,7 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
     `**Bench** (Vitest bench; baseline ${budgets.bench.baselineAt}; ${budgets.bench.source}; warn ниже ${Math.round(budgets.bench.warnRatio * 100)} %, fail ниже ${Math.round(budgets.bench.failRatio * 100)} % от baseline).`,
   );
   lines.push('');
+  lines.push('<!-- prettier-ignore -->');
   lines.push('| Бенчмарк | Baseline, Hz | Warn < | Fail < |');
   lines.push('| --- | --- | --- | --- |');
   for (const entry of budgets.bench.entries) {

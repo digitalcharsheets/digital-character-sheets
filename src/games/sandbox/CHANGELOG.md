@@ -28,7 +28,7 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 - Empty item names, empty purchase labels and duplicate ids in
   `items`/`purchases`/`conditions` are rejected on save (`400
-  invalid_invariant`); legacy sheets with a violation remain editable when
+invalid_invariant`); legacy sheets with a violation remain editable when
   another field changes. This uses the host `validate` hook (Plugin SDK 1.5).
 
 ### Changed
@@ -42,7 +42,6 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 
 - In guest shares and party read-only views, the notes tabs and Journal stay
   usable while editing controls remain blocked.
-
 
 ## [1.17.0] - 2026-12-17
 

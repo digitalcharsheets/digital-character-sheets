@@ -17,8 +17,9 @@ bool WriteAll(HANDLE handle, const char* data, size_t size) {
   size_t offset = 0;
   while (offset < size) {
     DWORD written = 0;
-    const DWORD chunk = static_cast<DWORD>(
-        (size - offset) > kAgentLogMaxWrite ? kAgentLogMaxWrite : (size - offset));
+    const DWORD chunk = static_cast<DWORD>((size - offset) > kAgentLogMaxWrite
+                                               ? kAgentLogMaxWrite
+                                               : (size - offset));
     if (!WriteFile(handle, data + offset, chunk, &written, nullptr) ||
         written == 0) {
       return false;
@@ -45,9 +46,7 @@ AgentPaths AgentPaths::Resolve(const std::wstring& appDir) {
   return paths;
 }
 
-AgentProcess::AgentProcess() {
-  InitializeCriticalSection(&queueLock_);
-}
+AgentProcess::AgentProcess() { InitializeCriticalSection(&queueLock_); }
 
 AgentProcess::~AgentProcess() {
   Cleanup();
@@ -99,18 +98,18 @@ bool AgentProcess::Start(const AgentPaths& paths, HWND notifyWnd,
   SECURITY_ATTRIBUTES inheritable{};
   inheritable.nLength = sizeof(inheritable);
   inheritable.bInheritHandle = TRUE;
-  HANDLE logHandle = CreateFileW(
-      logPath.c_str(), FILE_APPEND_DATA | SYNCHRONIZE,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &inheritable,
-      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  HANDLE logHandle =
+      CreateFileW(logPath.c_str(), FILE_APPEND_DATA | SYNCHRONIZE,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                  &inheritable, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (logHandle == INVALID_HANDLE_VALUE) {
     return fail(AgentLaunchStatus::LogFailed, GetLastError(), logPath);
   }
-  const std::string header =
-      "\r\n=== " + Narrow(TimestampNow()) + " dcs-tray " +
-      Narrow(DCS_VERSION_WSTRING) + ": запуск агента (" +
-      Narrow(paths.nodePath) + " " + Narrow(paths.launcherPath) +
-      " --desktop-agent) ===\r\n";
+  const std::string header = "\r\n=== " + Narrow(TimestampNow()) +
+                             " dcs-tray " + Narrow(DCS_VERSION_WSTRING) +
+                             ": запуск агента (" + Narrow(paths.nodePath) +
+                             " " + Narrow(paths.launcherPath) +
+                             " --desktop-agent) ===\r\n";
   WriteAll(logHandle, header.data(), header.size());
 
   HANDLE stdinRead = nullptr;
@@ -170,15 +169,14 @@ bool AgentProcess::Start(const AgentPaths& paths, HWND notifyWnd,
   std::vector<unsigned char> attributeBuffer(attributeSize);
   auto* attributeList =
       reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeBuffer.data());
-  bool attributeInitialized =
-      InitializeProcThreadAttributeList(attributeList, 1, 0, &attributeSize) != FALSE;
+  bool attributeInitialized = InitializeProcThreadAttributeList(
+                                  attributeList, 1, 0, &attributeSize) != FALSE;
   HANDLE inheritHandles[3] = {stdinRead, stdoutWrite, logHandle};
   bool attributeReady =
       attributeInitialized &&
-      UpdateProcThreadAttribute(attributeList, 0,
-                                PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                                inheritHandles, sizeof(inheritHandles),
-                                nullptr, nullptr) != FALSE;
+      UpdateProcThreadAttribute(
+          attributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritHandles,
+          sizeof(inheritHandles), nullptr, nullptr) != FALSE;
   if (!attributeReady) {
     const DWORD code = GetLastError();
     if (attributeInitialized) DeleteProcThreadAttributeList(attributeList);
@@ -224,7 +222,8 @@ bool AgentProcess::Start(const AgentPaths& paths, HWND notifyWnd,
   if (!AssignProcessToJobObject(job, process)) {
     const DWORD code = GetLastError();
     cleanupLocal();
-    return fail(AgentLaunchStatus::JobFailed, code, L"AssignProcessToJobObject");
+    return fail(AgentLaunchStatus::JobFailed, code,
+                L"AssignProcessToJobObject");
   }
   if (ResumeThread(thread) == static_cast<DWORD>(-1)) {
     const DWORD code = GetLastError();
@@ -247,8 +246,8 @@ bool AgentProcess::Start(const AgentPaths& paths, HWND notifyWnd,
     queue_.clear();
     LeaveCriticalSection(&queueLock_);
   }
-  readerThread_ = CreateThread(nullptr, 0, &AgentProcess::ReaderProc, this, 0,
-                               nullptr);
+  readerThread_ =
+      CreateThread(nullptr, 0, &AgentProcess::ReaderProc, this, 0, nullptr);
   if (readerThread_ == nullptr) {
     const DWORD code = GetLastError();
     // Start уже завладел хэндлами; Cleanup завершит процесс и закроет job.
@@ -354,7 +353,8 @@ bool AgentProcess::SendLine(const std::string& line) {
 void AgentProcess::CloseStdin() { SafeClose(stdinWrite_); }
 
 bool AgentProcess::IsRunning() const {
-  return process_ != nullptr && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
+  return process_ != nullptr &&
+         WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
 }
 
 DWORD AgentProcess::ExitCode() const {
@@ -392,7 +392,8 @@ void AgentProcess::JoinReader() {
     wait = WaitForSingleObject(readerThread_, 3000);
   }
   if (wait == WAIT_TIMEOUT) {
-    LogTray(L"поток чтения stdout агента не завершился; принудительное завершение");
+    LogTray(
+        L"поток чтения stdout агента не завершился; принудительное завершение");
     TerminateThread(readerThread_, 1);
     WaitForSingleObject(readerThread_, 1000);
   }

@@ -140,11 +140,11 @@ npm run data:upgrade -- --data-dir /var/lib/dcs --apply   # checkout
 node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply  # archive
 ```
 
-  `--apply` takes the same full tar backup outside the data directory before
-  writing, and a live `.instance.lock` makes it refuse. For a checkout,
-  `bash scripts/dcs-prod.sh deploy --backup` takes an operator backup, pulls and
-  builds while the old server runs, and restarts the service; the automatic
-  conversion then runs on start.
+`--apply` takes the same full tar backup outside the data directory before
+writing, and a live `.instance.lock` makes it refuse. For a checkout,
+`bash scripts/dcs-prod.sh deploy --backup` takes an operator backup, pulls and
+builds while the old server runs, and restarts the service; the automatic
+conversion then runs on start.
 
 ## Updating from a release archive
 
@@ -154,7 +154,7 @@ operator. To move a public instance to a new release:
 
 1. Back up the data directory with the archive's `node ops/dcs-backup.mjs`
    (for example `DCS_DATA_DIR=/var/lib/dcs node ops/dcs-backup.mjs --out
-   /var/backups/dcs --keep 14`), and keep the current archive folder for
+/var/backups/dcs --keep 14`), and keep the current archive folder for
    rollback.
 2. Verify the downloaded files before unpacking: `sha256sum -c SHA256SUMS` (or
    the OS equivalent) and, when `SHA256SUMS.sig` is shipped, the SSH signature

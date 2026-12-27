@@ -52,7 +52,7 @@ Please report suspected vulnerabilities **privately**:
   the impact you expect, and whether the issue is reproducible on a clean
   installation.
 
-If you cannot use email, open a GitHub *security advisory* for the repository
+If you cannot use email, open a GitHub _security advisory_ for the repository
 instead of a public issue.
 
 Please give us a reasonable window to fix the issue before public disclosure.
@@ -60,12 +60,12 @@ We will coordinate the disclosure date with you.
 
 ## What to expect
 
-| Stage | Target |
-| --- | --- |
-| Acknowledgement of the report | within 3 working days |
-| Initial triage and severity | within 7 working days |
-| Fix or mitigation plan for High/Critical | within 30 days |
-| Credit in the release notes | on request |
+| Stage                                    | Target                |
+| ---------------------------------------- | --------------------- |
+| Acknowledgement of the report            | within 3 working days |
+| Initial triage and severity              | within 7 working days |
+| Fix or mitigation plan for High/Critical | within 30 days        |
+| Credit in the release notes              | on request            |
 
 These are targets, not a contractual SLA: the project is maintained by a small
 team.

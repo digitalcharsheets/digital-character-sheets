@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 
-import { DocsBody, DocsPage } from 'fumadocs-ui/page';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
+import { DocsBody, DocsPage } from 'fumadocs-ui/page';
 
 import { docsSource } from '@/lib/docs/source';
 

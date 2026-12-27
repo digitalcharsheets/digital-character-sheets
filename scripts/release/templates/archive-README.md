@@ -62,17 +62,17 @@ L1: распакуйте свой комплект — `dcs-<version>-win-x64.zi
 
 ## Куда смотреть
 
-| Файл | Зачем |
-| --- | --- |
-| [RUNNING.md](RUNNING.md) | Полный операторский гайд: запуск, остановка, systemd, здоровье и логи, обновление и откат, бэкап и восстановление, LAN и firewall, troubleshooting. |
-| [docs/lan.md](docs/lan.md) | LAN-режим: подготовка, порт и firewall, смена IP, ограничения HTTP, приватный пресет, почта. |
-| [docs/deployment.md](docs/deployment.md) | Публичный HTTPS-деплой: обратный прокси, nginx, переменные окружения, data-dir, upgrades. |
-| [dcs.config.example.json](dcs.config.example.json) | Публичный шаблон конфига: политика включена, условия выключены. |
-| [dcs.config.private.example.json](dcs.config.private.example.json) | Приватный LAN-пресет: политика и условия выключены, почта выключена. |
-| [CHANGELOG.md](CHANGELOG.md) | Что изменилось в версии. |
-| [LICENSE](LICENSE), [NOTICE](NOTICE) | Лицензия MIT и границы использования; сторонние компоненты — в `THIRD-PARTY-NOTICES.md` и [licenses/README.md](licenses/README.md). |
-| [keys/README.md](keys/README.md) | Ключ подписи релиза и проверка `SHA256SUMS.sig`. |
-| [licenses/README.md](licenses/README.md) | Комплект лицензий поставленных пакетов, шрифтов и вендоренных ассетов. |
+| Файл                                                               | Зачем                                                                                                                                               |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RUNNING.md](RUNNING.md)                                           | Полный операторский гайд: запуск, остановка, systemd, здоровье и логи, обновление и откат, бэкап и восстановление, LAN и firewall, troubleshooting. |
+| [docs/lan.md](docs/lan.md)                                         | LAN-режим: подготовка, порт и firewall, смена IP, ограничения HTTP, приватный пресет, почта.                                                        |
+| [docs/deployment.md](docs/deployment.md)                           | Публичный HTTPS-деплой: обратный прокси, nginx, переменные окружения, data-dir, upgrades.                                                           |
+| [dcs.config.example.json](dcs.config.example.json)                 | Публичный шаблон конфига: политика включена, условия выключены.                                                                                     |
+| [dcs.config.private.example.json](dcs.config.private.example.json) | Приватный LAN-пресет: политика и условия выключены, почта выключена.                                                                                |
+| [CHANGELOG.md](CHANGELOG.md)                                       | Что изменилось в версии.                                                                                                                            |
+| [LICENSE](LICENSE), [NOTICE](NOTICE)                               | Лицензия MIT и границы использования; сторонние компоненты — в `THIRD-PARTY-NOTICES.md` и [licenses/README.md](licenses/README.md).                 |
+| [keys/README.md](keys/README.md)                                   | Ключ подписи релиза и проверка `SHA256SUMS.sig`.                                                                                                    |
+| [licenses/README.md](licenses/README.md)                           | Комплект лицензий поставленных пакетов, шрифтов и вендоренных ассетов.                                                                              |
 
 Переменные окружения описаны в `RUNNING.md` и `.env.example` (это шаблон:
 `HOSTNAME` и `PORT` задайте в окружении процесса, остальные `DCS_*` можно

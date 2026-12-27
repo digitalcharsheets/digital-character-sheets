@@ -11,8 +11,8 @@
  *  «This file uses 'CRLF' line endings, but Git is configured to convert them
  *  to 'LF' the next time the file is checked out», и файл выглядит
  *  «изменённым без диффа». Prettier этого не лечит: у `.nvmrc`,
- *  `.gitattributes` и `*.sh` нет парсера, а `*.md` в `.prettierignore`, —
- *  поэтому `npm run format` такие файлы не перезаписывает.
+ *  `.gitattributes` и `*.sh` нет парсера, — поэтому `npm run format` такие
+ *  файлы не перезаписывает.
  *
  *  Поэтому проверка отдельная, по данным `git ls-files --eol`:
  *

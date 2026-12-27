@@ -35,17 +35,17 @@ different silhouette. `public/brand/icon.svg` is the core master;
 
 ## Sizes and why there are several masters
 
-| Master | Renders | Why a separate file |
-| --- | --- | --- |
-| `assets/brand/icon.svg` | `favicon.ico` 32/48/64/128/256, `public/favicon-default.png` 32, `public/brand-mark.svg` | the normal drawing, 24-512 px; the 256 frame is what a Windows desktop shortcut uses instead of an upscaled 48 |
-| `assets/brand/icon-16.svg` | frame 16 of `favicon.ico` | at 16 px a halved 32 px master turns into a smear: the micro master drops the corner cut, enlarges the portrait and thickens every shape |
-| `assets/brand/icon-app.svg` | `app/apple-icon.png` 180, `public/icons/icon-192.png`, `icon-512.png` | installation needs an opaque full-bleed square: the launcher rounds it, and a file that ships its own rounded corners shows a border |
-| `assets/brand/icon-maskable.svg` | `public/icons/maskable-512.png` | Android crops to a circle; the mark stays inside the 80 % safe circle so nothing important is lost |
-| `assets/brand/og.svg` | `app/opengraph-image.png` (1200×630) | link previews; no text, because the title and description come from metadata and are shown next to the image |
-| `assets/brand/icon-mono.svg` | `public/icons/monochrome-512.png`, `public/brand/mask-icon.svg` | Android 13+ tints themed icons itself, Safari masks a pinned tab; both need one silhouette with a transparent background |
-| `assets/brand/shortcut-new.svg`, `shortcut-archive.svg` | `public/icons/shortcut-*-96.png` | the long-press menu on the app icon; 96 px is what Android asks for |
-| `assets/brand/mark-paper.svg` | `public/splash/<w>x<h>.png` (12 sizes) | iOS launch screens: the mark centered on the tile colour, generated per device size |
-| `assets/brand/lockup.svg`, `lockup-inverse.svg` | `public/brand/lockup*.svg` | mark plus the name for README, docs and emails; text stays text (`font-family` falls back to `system-ui`), so it copies as is |
+| Master                                                  | Renders                                                                                  | Why a separate file                                                                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `assets/brand/icon.svg`                                 | `favicon.ico` 32/48/64/128/256, `public/favicon-default.png` 32, `public/brand-mark.svg` | the normal drawing, 24-512 px; the 256 frame is what a Windows desktop shortcut uses instead of an upscaled 48                           |
+| `assets/brand/icon-16.svg`                              | frame 16 of `favicon.ico`                                                                | at 16 px a halved 32 px master turns into a smear: the micro master drops the corner cut, enlarges the portrait and thickens every shape |
+| `assets/brand/icon-app.svg`                             | `app/apple-icon.png` 180, `public/icons/icon-192.png`, `icon-512.png`                    | installation needs an opaque full-bleed square: the launcher rounds it, and a file that ships its own rounded corners shows a border     |
+| `assets/brand/icon-maskable.svg`                        | `public/icons/maskable-512.png`                                                          | Android crops to a circle; the mark stays inside the 80 % safe circle so nothing important is lost                                       |
+| `assets/brand/og.svg`                                   | `app/opengraph-image.png` (1200×630)                                                     | link previews; no text, because the title and description come from metadata and are shown next to the image                             |
+| `assets/brand/icon-mono.svg`                            | `public/icons/monochrome-512.png`, `public/brand/mask-icon.svg`                          | Android 13+ tints themed icons itself, Safari masks a pinned tab; both need one silhouette with a transparent background                 |
+| `assets/brand/shortcut-new.svg`, `shortcut-archive.svg` | `public/icons/shortcut-*-96.png`                                                         | the long-press menu on the app icon; 96 px is what Android asks for                                                                      |
+| `assets/brand/mark-paper.svg`                           | `public/splash/<w>x<h>.png` (12 sizes)                                                   | iOS launch screens: the mark centered on the tile colour, generated per device size                                                      |
+| `assets/brand/lockup.svg`, `lockup-inverse.svg`         | `public/brand/lockup*.svg`                                                               | mark plus the name for README, docs and emails; text stays text (`font-family` falls back to `system-ui`), so it copies as is            |
 
 Every generated file is committed: a clone builds without rendering anything,
 and `npm run icons:check` (a step of `verify`) fails when a raster lags behind

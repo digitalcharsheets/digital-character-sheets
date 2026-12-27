@@ -13,7 +13,6 @@
  * Карта обязана покрывать все страницы: файл без строки в карте — ошибка
  * (иначе новая статья молча выпадет из навигации), строка без файла — тоже.
  */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +41,8 @@ const FOLDER_TITLES = new Map([
 const API_LINK = 'external:[API reference](/api/docs)';
 
 /** Строка карты: `| [file](path) | description |`. */
-const MAP_ROW = /^\| \[(?<label>[^\]]+)\]\((?<path>[^)]+)\) \| (?<description>.+) \|$/;
+const MAP_ROW =
+  /^\|\s*\[(?<label>[^\]]+)\]\((?<path>[^)]+)\)\s*\|\s*(?<description>.+?)\s*\|$/;
 
 /**
  * Разбирает карту документации.
@@ -110,7 +110,9 @@ export function validateMap(docsDir, rows) {
 
   for (const row of rows) {
     if (listed.has(row.path)) {
-      errors.push(`docs/README.md: страница ${row.path} указана в карте дважды`);
+      errors.push(
+        `docs/README.md: страница ${row.path} указана в карте дважды`,
+      );
     }
     listed.add(row.path);
     if (!known.has(row.path)) {
@@ -164,7 +166,8 @@ export function buildMeta(rows) {
 
   for (const [folder, pages] of folders) {
     const title =
-      FOLDER_TITLES.get(folder) ?? folder.charAt(0).toUpperCase() + folder.slice(1);
+      FOLDER_TITLES.get(folder) ??
+      folder.charAt(0).toUpperCase() + folder.slice(1);
     files.set(`${folder}/meta.json`, { title, pages });
   }
 
@@ -226,14 +229,18 @@ export function run(appDir, { check }) {
   const drift = [];
   for (const [relative, content] of files) {
     const target = path.join(docsDir, relative);
-    const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+    const current = fs.existsSync(target)
+      ? fs.readFileSync(target, 'utf8')
+      : null;
     if (current === content) continue;
     if (check) {
       drift.push(`docs/${relative}`);
     } else {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, content);
-      console.log(`✓ docs/${relative}: ${current === null ? 'создан' : 'обновлён'}`);
+      console.log(
+        `✓ docs/${relative}: ${current === null ? 'создан' : 'обновлён'}`,
+      );
     }
   }
 
@@ -261,7 +268,8 @@ export function run(appDir, { check }) {
 }
 
 const invokedDirectly =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (invokedDirectly) {
   const check = process.argv.includes('--check');

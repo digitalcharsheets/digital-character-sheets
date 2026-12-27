@@ -26,8 +26,8 @@ runtime + `dcs-tray.exe`). Пользователь скачивает один 
   или `dcs-tray.exe --allow-lan`. Добавляет входящее правило брандмауэра
   только для частной сети:
   `netsh advfirewall firewall add rule name="Digital Character Sheets (LAN)"
-  dir=in action=allow program="%~dp0runtime\node.exe" profile=private
-  enable=yes`; перед этим удаляет одноимённое старое правило, чтобы повторный
+dir=in action=allow program="%~dp0runtime\node.exe" profile=private
+enable=yes`; перед этим удаляет одноимённое старое правило, чтобы повторный
   запуск был идемпотентным. Запущенный без прав помощник сам перезапускается
   через `powershell Start-Process -Verb RunAs` — UAC появляется только в этот
   момент. Без помощника Windows спросит про сеть при первом запуске сервера.
@@ -49,6 +49,7 @@ runtime + `dcs-tray.exe`). Пользователь скачивает один 
   оставляют временный каталог с манифестом и печатают лог `makensis`.
   Helper трея берётся из комплекта (`<kit-dir>/dcs-tray.exe`); его можно
   переопределить `trayHelperPath` в API сборщика.
+
 - **`installer-smoke.ps1`** — Windows-smoke установщика (только встроенный
   PowerShell, без npm): чистая установка `/S`, ярлыки и Startup, старая
   консольная версия, обновление поверх остановленного и запущенного трея,
@@ -64,12 +65,12 @@ runtime + `dcs-tray.exe`). Пользователь скачивает один 
 `dcs-tray.exe` в обычном режиме — трей поднимает сервер и открывает браузер).
 На странице компонентов:
 
-| Компонент | По умолчанию | Что делает |
-| --- | --- | --- |
+| Компонент                  | По умолчанию               | Что делает                                                                                                                                                                         |
+| -------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Digital Character Sheets` | включён, только для чтения | payload, `lan-access.cmd`, скрытый манифест установки, `uninstall.exe`, записи HKCU, ярлык «Пуск» → `dcs-tray.exe`; останавливает запущенное приложение и безопасно заменяет файлы |
-| `Ярлык на рабочем столе` | **включён** | `%USERPROFILE%\Desktop\Digital Character Sheets.lnk` → `dcs-tray.exe` |
-| `Автозапуск при входе` | **выключен** | ярлык в `Startup` → `dcs-tray.exe --background` (трей в фоне, без браузера) |
-| `Доступ из локальной сети` | **выключен** | `dcs-tray.exe --allow-lan --app-dir "$INSTDIR"`: один UAC, правило private для `runtime\node.exe`; отмена UAC/ошибка — сообщение, установка продолжается |
+| `Ярлык на рабочем столе`   | **включён**                | `%USERPROFILE%\Desktop\Digital Character Sheets.lnk` → `dcs-tray.exe`                                                                                                              |
+| `Автозапуск при входе`     | **выключен**               | ярлык в `Startup` → `dcs-tray.exe --background` (трей в фоне, без браузера)                                                                                                        |
+| `Доступ из локальной сети` | **выключен**               | `dcs-tray.exe --allow-lan --app-dir "$INSTDIR"`: один UAC, правило private для `runtime\node.exe`; отмена UAC/ошибка — сообщение, установка продолжается                           |
 
 - **Пуск:** всегда создаётся папка `Digital Character Sheets` с одним ярлыком
   приложения (`dcs-tray.exe`). Старый LAN-ярлык («Allow LAN access» /
@@ -111,12 +112,12 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
 используется — у старой версии может не быть `--report-running` и даже самого
 `dcs-tray.exe`):
 
-| Код | Значение | Что делает установщик |
-| --- | --- | --- |
-| `0` | приложение не запущено | заменяет файлы; в `/S` приложение не стартует |
-| `4` | трей был запущен и штатно остановлен | заменяет файлы и запускает трей в фоне (`--background`, без браузера в `/S`) |
-| `2` | найдены процессы старой консольной версии из папки app (`runtime\node.exe`) | сообщение и **Abort до удаления/замены файлов**; процессы не убиваются |
-| `1` | таймаут/ошибка helper | сообщение и **Abort до изменения файлов** |
+| Код | Значение                                                                    | Что делает установщик                                                        |
+| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `0` | приложение не запущено                                                      | заменяет файлы; в `/S` приложение не стартует                                |
+| `4` | трей был запущен и штатно остановлен                                        | заменяет файлы и запускает трей в фоне (`--background`, без браузера в `/S`) |
+| `2` | найдены процессы старой консольной версии из папки app (`runtime\node.exe`) | сообщение и **Abort до удаления/замены файлов**; процессы не убиваются       |
+| `1` | таймаут/ошибка helper                                                       | сообщение и **Abort до изменения файлов**                                    |
 
 Порядок и откат:
 
@@ -238,7 +239,7 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
 Порядок интерактивного удаления:
 
 1. **Остановка.** Установленный `dcs-tray.exe --shutdown --report-running
-   --app-dir "$INSTDIR"` останавливает трей и сервер. Старая консольная версия
+--app-dir "$INSTDIR"` останавливает трей и сервер. Старая консольная версия
    (код 2) или неостановленный трей/таймаут (код 1) — сообщение и Abort **до**
    удаления файлов. Код 0 (не запущено) и 4 (трей остановлен) — продолжаем.
 2. **Решение по данным** (до удаления файлов app; только интерактивно).
@@ -254,9 +255,9 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
    сообщение и Abort (файлы app не тронуты). Сам helper удаляет только
    подтверждённые `data/`, portable `app\data` и `backups/` через
    `desktop-uninstall.mjs` (безопасные пути, финальный бэкап `dcs-backup-*.tar.gz`
-   + `.sha256` до удаления). Если данных/бэкапов нет — helper выходит 0 без
-   диалогов. Старые установки без `desktop-uninstall.mjs` пропускают этот шаг
-   (данные остаются).
+   - `.sha256` до удаления). Если данных/бэкапов нет — helper выходит 0 без
+     диалогов. Старые установки без `desktop-uninstall.mjs` пропускают этот шаг
+     (данные остаются).
 3. **Удаление app и записей.** Удаляется каталог приложения (дефолтный — всё,
    кроме `data/`; кастомный — файлы из манифеста, а без манифеста — известные
    имена payload; чужие файлы и `data/` остаются), ярлыки «Пуск»/рабочий
@@ -267,7 +268,7 @@ dcs-tray.exe --shutdown --report-running --app-dir "$INSTDIR"
    не удалены helper'ом по выбору.
 4. **Правило брандмауэра** — best-effort, после удаления app. В интерактивном
    режиме helper из `$PLUGINSDIR` (`dcs-tray.exe --remove-lan --app-dir
-   "$INSTDIR"`): если правила нет — 0 без UAC; если есть — UAC-подтверждение;
+"$INSTDIR"`): если правила нет — 0 без UAC; если есть — UAC-подтверждение;
    отмена UAC (2) или ошибка — сообщение, удаление продолжается. В `/S` helper
    не вызывается (UAC не показываем): выполняется только старый unelevated
    `netsh advfirewall firewall delete rule ...`; без прав правило может
@@ -365,7 +366,7 @@ integrity — `SHA256SUMS` и SSH-подпись `SHA256SUMS.sig`, а не OS-п
    занятый `app.staging` → код 2 до касания app; имитация обрыва (`app.old` с
    portable data + неполный `app`) → старый app восстановлен и обновлён.
 7. **Удаление данных (`--uninstall-data`, test-hook env)**: `desktop-uninstall.mjs
-   --inspect` (per-user + portable data), затем напрямую
+--inspect` (per-user + portable data), затем напрямую
    `dcs-tray.exe --uninstall-data` с `DCS_TRAY_TEST_HOOK=1` и
    `DCS_TRAY_TEST_UNINSTALL_CHOICES`: `cancel` (2, ничего не удалено), `keep`
    (0, всё цело), `delete-backups` (бэкапы удалены, data цел), `delete-data`
@@ -388,12 +389,12 @@ integrity — `SHA256SUMS` и SSH-подпись `SHA256SUMS.sig`, а не OS-п
    перезаписывается; чистая `/S` с `1033` → `en`; обновление без
    `desktop.json` его не создаёт; `/S`-удаление сохраняет data/portable/backups
    и чистит HKCU (включая `InstallerLanguage`). Плюс `--lang`: `--shutdown
-   --report-running --lang en` в D, `--uninstall-data ... --lang en|ru` в H,
+--report-running --lang en` в D, `--uninstall-data ... --lang en|ru` в H,
    `--remove-lan ... --lang en` в H8.
 10. **Уборка** в `finally`: остановка процессов из app, удаление
-   `%LOCALAPPDATA%\DigitalCharsheets`, ярлыков и HKCU-записей. Флаги
-   `-KeepInstall`/`-KeepOnFailure` оставляют следы для разбора,
-   `-SkipKitSmoke` пропускает kit-smoke (ручной прогон).
+    `%LOCALAPPDATA%\DigitalCharsheets`, ярлыков и HKCU-записей. Флаги
+    `-KeepInstall`/`-KeepOnFailure` оставляют следы для разбора,
+    `-SkipKitSmoke` пропускает kit-smoke (ручной прогон).
 
 Таймауты: job — 30 минут, шаг сценария — 25; установка/обновление — до 10
 минут каждое, деинсталляция — до 5, health — до 90 с. Проверить без релиза:
@@ -426,7 +427,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\dcs-win11-stand\inst
   файлов, откат и восстановление после обрыва, кастомная папка (манифест,
   чужие файлы), сохранение выборов по ярлыкам, `/S` и `/SD IDOK`.
 - `tests/unit/l2-installer-uninstall.test.ts` — этап 10: `--shutdown
-  --report-running` (0/4/2/1), интерактивный `--uninstall-data` (0/2/1,
+--report-running` (0/4/2/1), интерактивный `--uninstall-data` (0/2/1,
   только не в `/S`, до удаления файлов), LAN через `$PLUGINSDIR --remove-lan`
   (best-effort, UAC cancel/ошибка не Abort), `/S` без helper'а и UAC,
   удаление `desktop.json`/`data-move.json`, сохранность `data/`/`backups/`/

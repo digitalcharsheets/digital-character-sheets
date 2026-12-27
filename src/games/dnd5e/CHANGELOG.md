@@ -110,7 +110,6 @@ baseline, and old sheets are converted by the host's `data:upgrade`.
 - Visual baselines for the shell, RU tables, phone and tablet frames were
   re-shot; the admin-created shell no longer duplicates a table heading.
 
-
 ## [1.29.0] - 2026-12-20
 
 ### Changed

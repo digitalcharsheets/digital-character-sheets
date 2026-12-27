@@ -192,7 +192,8 @@ struct Message {
 };
 
 // Разобрать строку NDJSON от агента. Ошибки не бросают исключений: kind ==
-// Invalid и parseError. Пустая строка — Invalid (читатель NDJSON её пропускает).
+// Invalid и parseError. Пустая строка — Invalid (читатель NDJSON её
+// пропускает).
 bool ParseMessageLine(const std::string& line, Message& out);
 
 // Разобрать поля getSettings/setPort (version/port/portSetting/portMode/

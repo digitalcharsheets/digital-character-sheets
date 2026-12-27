@@ -91,9 +91,10 @@ class TrayApp {
   void CheckExitDeadlines(ULONGLONG now);
 
   // Команды агенту.
-  long long SendCommand(const std::string& cmd, PendingKind kind,
-                        ULONGLONG timeoutMs, bool autoStart, bool userInitiated,
-                        const std::vector<std::pair<std::string, JsonValue>>& fields = {});
+  long long SendCommand(
+      const std::string& cmd, PendingKind kind, ULONGLONG timeoutMs,
+      bool autoStart, bool userInitiated,
+      const std::vector<std::pair<std::string, JsonValue>>& fields = {});
   void SendStart(bool open, bool autoStart, bool userInitiated);
   void SendRestart(bool autoStart, bool userInitiated);
   void SendOpenTarget(const std::string& target, bool autoStart,
@@ -149,7 +150,9 @@ class TrayApp {
   bool RemovePendingById(long long id, Pending* out);
   void RemovePendingByKind(PendingKind kind);
   bool AnyPending() const { return !pending_.empty(); }
-  bool IsBusy() const { return !pending_.empty() || operationActive_ || exiting_; }
+  bool IsBusy() const {
+    return !pending_.empty() || operationActive_ || exiting_;
+  }
   bool CanOpen() const;
   bool CanStart() const;
   bool CanStop() const;

@@ -157,8 +157,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     } else if (arg == L"--lang") {
       if (i + 1 >= args.size()) {
         return dcs::cli::RunUsageError(
-            dcs::strings::Get(dcs::strings::Str::CliLangMissing,
-                              currentLang()),
+            dcs::strings::Get(dcs::strings::Str::CliLangMissing, currentLang()),
             currentLang());
       }
       const std::wstring value = args[++i];
@@ -253,17 +252,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     case Mode::Shutdown:
       return dcs::cli::RunShutdownCommand(targetDir, reportRunning, lang);
     case Mode::AllowLan:
-      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir,
-                                     false, lang);
+      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir, false,
+                                     lang);
     case Mode::RemoveLan:
       return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir,
                                      false, lang);
     case Mode::AllowLanElevated:
-      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir,
-                                     true, lang);
+      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Allow, targetDir, true,
+                                     lang);
     case Mode::RemoveLanElevated:
-      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir,
-                                     true, lang);
+      return dcs::cli::RunLanCommand(dcs::cli::LanMode::Remove, targetDir, true,
+                                     lang);
     case Mode::UninstallData:
       return dcs::uninstall::RunUninstallData(targetDir, lang);
     case Mode::Help:

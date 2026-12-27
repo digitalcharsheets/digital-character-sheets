@@ -14,8 +14,8 @@ bool IsBlank(const std::string& text) {
   return true;
 }
 
-bool ReadStringField(const JsonValue& object, const char* key,
-                     std::string& out, bool& present) {
+bool ReadStringField(const JsonValue& object, const char* key, std::string& out,
+                     bool& present) {
   const JsonValue* value = object.Find(key);
   if (value == nullptr || !value->IsString()) return false;
   out = value->stringValue;
@@ -145,8 +145,7 @@ bool ParseSettingsFields(const JsonValue& object, SettingsInfo& out) {
   ReadStringField(object, "effectiveBackupDir", out.effectiveBackupDir,
                   out.hasEffectiveBackupDir);
   ReadStringField(object, "language", out.language, out.hasLanguage);
-  ReadBoolField(object, "firstRunSeen", out.firstRunSeen,
-                out.hasFirstRunSeen);
+  ReadBoolField(object, "firstRunSeen", out.firstRunSeen, out.hasFirstRunSeen);
   ReadBoolField(object, "hasCredentials", out.hasCredentials,
                 out.hasHasCredentials);
   return true;
@@ -262,8 +261,7 @@ bool ParseMessageLine(const std::string& line, Message& out) {
       out.kind = MessageKind::Hello;
       bool ignored = false;
       ReadStringField(root, "agent", out.hello.agent, ignored);
-      ReadStringField(root, "version", out.hello.version,
-                      out.hello.hasVersion);
+      ReadStringField(root, "version", out.hello.version, out.hello.hasVersion);
       ReadIntField(root, "pid", out.hello.pid, out.hello.hasPid);
       return true;
     }
@@ -272,9 +270,9 @@ bool ParseMessageLine(const std::string& line, Message& out) {
       const bool stateOk = ParseStateFields(root, out.state, &stateError);
       if (!stateOk || !out.state.hasState) {
         out.kind = MessageKind::Invalid;
-        out.parseError =
-            stateError.empty() ? "событие state без корректного state"
-                               : stateError;
+        out.parseError = stateError.empty()
+                             ? "событие state без корректного state"
+                             : stateError;
         return false;
       }
       out.kind = MessageKind::State;
@@ -308,7 +306,8 @@ bool ParseMessageLine(const std::string& line, Message& out) {
       if (const JsonValue* paths = root.Find("remainingOldPaths")) {
         if (paths->IsArray()) {
           for (const JsonValue& item : paths->arrayValue) {
-            if (item.IsString()) out.operation.remainingOldPaths.push_back(item.stringValue);
+            if (item.IsString())
+              out.operation.remainingOldPaths.push_back(item.stringValue);
           }
         }
       }
