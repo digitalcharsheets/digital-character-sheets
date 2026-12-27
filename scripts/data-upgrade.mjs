@@ -11,7 +11,7 @@
  *                            plaintext recovery-фраза → scrypt)
  *    листы          3/10/8/4 → 4/11/9/5 (legacy-поля, DH1 rankChoices,
  *                            .bak, rev+1, маркер migration в history)
- *    сцены          1/2/3/4/5/6/7/8/9/10 → 11 (v1 — замороженный
+ *    сцены          1/2/3/4/5/6/7/8/9/10/11 → 12 (v1 — замороженный
  *                            migratePrimitiveV1; v3 `folder` → глава
  *                            `chapterId`, `folder` удаляется; v4 → 11:
  *                            `rev+1`, `updatedAt`, порталы не добавляются;
@@ -32,8 +32,10 @@
  *                            v11 — no-op с валидацией v11: `texture`
  *                            off|soft|strong, `matrix`, мировые границы
  *                            холста, однородные группы примитивов/токенов и
- *                            `width` 0.1…2 у всех фигур)
- *    party.json     1/2/3 → 4 (v1: удалить initiative и очистить
+ *                            `width` 0.1…2 у всех фигур); v11 → 12:
+ *                            замкнутым стенам явный `wallMode` по
+ *                            эвристике; v12 — no-op с валидацией v12)
+ *    party.json     1/2/3/4 → 5 (v1: удалить initiative и очистить
  *                            не-производные invite/display по re-деривации;
  *                            главы строятся из папок сцен, `locations: []`;
  *                            v3: локации получают холст `cols/rows` по bbox
@@ -43,9 +45,9 @@
  *
  *  Стол и его сцены планируются вместе: главы из `folder` получают
  *  детерминированные id (`ch_` + SHA-256(partyId + "\\0" + folder)), а
- *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v4
+ *  `party.json` пишется раньше сцен. Поэтому повтор после сбоя видит party v5
  *  и добирает сцены по именам глав, не создавая дублей. Более новые версии
- *  (сцена > 11, стол > 4) не трогаются. Сцены v5/v6/v7/v8/v9/v10/v11 с
+ *  (сцена > 12, стол > 5) не трогаются. Сцены v5/v6/v7/v8/v9/v10/v11/v12 с
  *  порталами проверяются кросс-файлово: цель существует, не сама сцена и
  *  лежит в той же локации.
  *
@@ -88,14 +90,16 @@ const PROFILE_TARGET_VERSION = 9;
  * `path`-контурами L/C/A и `fillRule: 'evenodd'`; v8 — аффинная `matrix?` на
  * фигурах и метках; v9 — фактура сцены `texture` (`off`/`soft`/`strong`);
  * v10 — плоские однородные группы `groupId` у примитивов и токенов (без
- * смешения); v11 — цель: `width` 0.1…2 у rect/ellipse/polygon/замкнутой arc
- * (раньше он был только у polyline, открытой arc и path). Шаг 6→7
+ * смешения); v11 — `width` 0.1…2 у rect/ellipse/polygon/замкнутой arc
+ * (раньше он был только у polyline, открытой arc и path); v12 — режим
+ * замкнутой стены `wallMode: 'line' | 'area'` (цель). Шаг 6→7
  * конвертирует только `path`; шаг 5→6 новых полей не добавляет и лишь
  * поднимает версию; шаг 7→8 добавляет только версию (`matrix` не
  * появляется); шаг 8→9 добавляет `texture: 'off'` (старые данные фактуры не
  * знали); шаг 9→10 тождественный (`v: 10`, поля как есть; у v9
  * `token.groupId` не существовало); шаг 10→11 тождественный (`v: 11`;
- * `width` у новых фигур в v10 не существовал). У v8–v11 с `matrix`
+ * `width` у новых фигур в v10 не существовал); шаг 11→12 добавляет `wallMode`
+ * замкнутым стенам по эвристике v11-формы. У v8–v11 с `matrix`
  * проверяется ещё и мировой AABB образа в холсте (у метки — якорь), допуск
  * 1e-4. У v9–v11 `texture` обязательна и проверяется по enum; у v8 поля
  * `texture` нет — запись с ним отвергается, а не теряет выбор молча. У v10
@@ -470,7 +474,7 @@ class CliError extends Error {}
 class UpgradeError extends Error {}
 
 function usage() {
-  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48–0.54 → baseline: сцены v11, столы v4)
+  return `data:upgrade — офлайн-перевод данных Digital Character Sheets (0.48–0.54 → baseline: сцены v12, столы v5)
 
 Использование:
   node ops/data-upgrade.mjs [флаги]      # в распакованном архиве
@@ -504,7 +508,7 @@ DCS_BACKUP_DIR, DCS_AUTO_UPGRADE=0.
     passwordHash и scrypt-фразы не трогаются; updatedAt;
   • листы 3/10/8/4 → 4/11/9/5: удаление legacy-полей, DH1 advancedPath/
     alternatePath → rankChoices, rev+1, .bak, маркер migration в history;
-  • сцены 1/2/3/4/5/6/7/8/9/10 → 11: v1 — замороженный migratePrimitiveV1; v3
+  • сцены 1/2/3/4/5/6/7/8/9/10/11 → 12: v1 — замороженный migratePrimitiveV1; v3
     folder → глава chapterId (folder удаляется); v4 → 11: rev+1, updatedAt,
     родитель сохраняется, порталы не появляются; v5 → 11: rev+1, updatedAt,
     родитель и порталы сохраняются, path/groupId не добавляются; v6 → 11:
@@ -518,19 +522,21 @@ DCS_BACKUP_DIR, DCS_AUTO_UPGRADE=0.
     off|soft|strong, matrix, группы примитивов; token.groupId запрещён),
     rev+1, updatedAt; v10 → 11: тождественно (texture, matrix, группы
     примитивов и токенов; width у rect/ellipse/polygon/замкнутой arc
-    запрещён), rev+1, updatedAt; v11 — no-op (texture, arc, path-контуры,
-    width 0.1…2 у всех фигур, groupId примитивов и токенов, однородность
-    групп, matrix и мировые границы холста проверяются);
-  • столы 1/2/3 → 4: v1 — удаление initiative и очистка не-производных
+    запрещён), rev+1, updatedAt; v11 → 12: замкнутым стенам wallMode по
+    эвристике v11-формы; v12 — no-op (texture, arc, path-контуры, width
+    0.1…2 у всех фигур, groupId примитивов и токенов, однородность групп,
+    matrix, мировые границы холста и wallMode проверяются);
+  • столы 1/2/3/4 → 5: v1 — удаление initiative и очистка не-производных
     invite/display; v1/v2 — главы из папок сцен (порядок сцен — sceneOrder,
     затем createdAt/id), locations: []; v3 — локации получают холст
     cols/rows по bbox размещённых сцен (max(48,bbox)×max(32,bbox), пустая —
-    48×32; bbox > 480 — fail-closed); rev+1, updatedAt; v4 — no-op;
+    48×32; bbox > 480 — fail-closed); rev+1, updatedAt; v4 — no-op; v5 —
+    no-op;
   • .trash-тени — те же правила; meta.json не трогается;
   • docs/named invites/shares.json v1 — только проверка, файлы не меняются.
   • порядок записи: party.json раньше сцен; повторный запуск идемпотентен и
     после сбоя добирает сцены по именам уже созданных глав; сцены
-    v5/v6/v7/v8/v9/v10/v11 с порталами проверяются кросс-файлово (цель
+    v5/v6/v7/v8/v9/v10/v11/v12 с порталами проверяются кросс-файлово (цель
     существует и в той же локации).
 
 Не трогаются (строки отчёта): *.bak, history/ (кроме маркера), .quarantine/,
