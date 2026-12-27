@@ -147,6 +147,16 @@ export const instanceConfigSchema = z
         allowedOrigins: z.array(z.string()).default([]),
       })
       .default(() => ({ allowedOrigins: [] })),
+    // Публичная витрина и демо-доступ — свойство инстанса, а не живой
+    // тумблер: значения читаются один раз на процесс вместе с конфигом.
+    showcase: z
+      .object({
+        /** Показывать публичную презентацию на `/` и `/showcase`. */
+        presentation: z.boolean().default(false),
+        /** Разрешить `/demo` и гостевой `/new`. */
+        demo: z.boolean().default(false),
+      })
+      .default(() => ({ presentation: false, demo: false })),
     mail: mailSchema,
   })
   .superRefine((config, ctx) => {
@@ -182,6 +192,7 @@ const DEFAULTS: InstanceConfig = {
   },
   hosting: { provider: '', country: 'RU' },
   dev: { allowedOrigins: [] },
+  showcase: { presentation: false, demo: false },
   mail: {
     enabled: false,
     transport: 'smtp',

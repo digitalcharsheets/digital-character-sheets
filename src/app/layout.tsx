@@ -296,6 +296,7 @@ export default async function RootLayout({
       env и `dcs.config.json`.
     */
     connect: { enabled: connectEnabled },
+    showcase: instanceConfig.showcase,
     links: { origin: linkOrigin },
   };
 

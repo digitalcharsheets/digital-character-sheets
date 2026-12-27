@@ -32,6 +32,7 @@ describe('dcs.config.example.json', () => {
     expect(parsed.data.mail.transport).toBe('smtp');
     expect(parsed.data.mail.smtp.port).toBe(587);
     expect(parsed.data.mail.smtp.password).toBe('');
+    expect(parsed.data.showcase).toEqual({ presentation: false, demo: false });
   });
 
   it('не содержит реквизитов и адресов конкретного инстанса', () => {

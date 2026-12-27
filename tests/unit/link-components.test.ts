@@ -80,6 +80,7 @@ function config(origin: string): PublicInstanceConfig {
     access: { loginRestrictedToStaff: false },
     ageMinimum: 16,
     connect: { enabled: true },
+    showcase: { presentation: false, demo: false },
     links: { origin },
   };
 }

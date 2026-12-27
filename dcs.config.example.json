@@ -26,6 +26,10 @@
   "dev": {
     "allowedOrigins": ["localhost", "127.0.0.1"]
   },
+  "showcase": {
+    "presentation": false,
+    "demo": false
+  },
   "mail": {
     "enabled": false,
     "transport": "smtp",

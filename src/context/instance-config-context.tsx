@@ -25,6 +25,12 @@ export interface PublicInstanceConfig {
    */
   connect: { enabled: boolean };
   /**
+   * Публичные переключатели витрины и демо из `dcs.config.json`. Нужны
+   * клиентским CTA и ссылкам; серверный доступ к маршрутам всё равно
+   * проверяет `proxy.ts`.
+   */
+  showcase: { presentation: boolean; demo: boolean };
+  /**
    * Origin для ссылок приглашений, экрана и шаринга. Сервер считает его из
    * LAN-адреса/`DCS_CONNECT_URL`/`DCS_PUBLIC_URL`/заголовков запроса, чтобы
    * в LAN-режиме ссылка не уходила на `localhost`. Пустая строка — запасной
@@ -40,6 +46,7 @@ const FALLBACK: PublicInstanceConfig = {
   access: { loginRestrictedToStaff: false },
   ageMinimum: 16,
   connect: { enabled: false },
+  showcase: { presentation: false, demo: false },
   links: { origin: '' },
 };
 

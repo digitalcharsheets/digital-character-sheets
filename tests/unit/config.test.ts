@@ -42,6 +42,28 @@ describe('instance config', () => {
     expect(config.legal.terms.enabled).toBe(false);
     expect(config.legal.ageMinimum).toBe(16);
     expect(config.dev.allowedOrigins).toEqual([]);
+    expect(config.showcase).toEqual({ presentation: false, demo: false });
+  });
+
+  it('блок showcase собирается из файла и DCS_CONFIG', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ showcase: { presentation: true } }),
+    );
+    process.env.DCS_CONFIG = JSON.stringify({ showcase: { demo: true } });
+
+    expect(loadInstanceConfig().showcase).toEqual({
+      presentation: true,
+      demo: true,
+    });
+  });
+
+  it('неверный тип showcase — исключение с именем поля', () => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ showcase: { presentation: 'yes' } }),
+    );
+    expect(() => loadInstanceConfig()).toThrow(/showcase\.presentation/);
   });
 
   it('путь берётся из DCS_CONFIG_PATH', () => {

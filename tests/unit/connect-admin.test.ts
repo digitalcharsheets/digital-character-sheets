@@ -73,6 +73,7 @@ function config(connectEnabled: boolean): PublicInstanceConfig {
     access: { loginRestrictedToStaff: false },
     ageMinimum: 16,
     connect: { enabled: connectEnabled },
+    showcase: { presentation: false, demo: false },
     links: { origin: '' },
   };
 }
