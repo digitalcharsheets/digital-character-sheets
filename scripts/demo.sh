@@ -124,7 +124,7 @@ mkdir -p "$DATA_DIR"
 
 # Условия включены, как в визуальном контуре: регистрация и согласия
 # проверяются на реальном роуте, а не на выключенной странице.
-DEMO_CONFIG='{"legal":{"terms":{"enabled":true}}}'
+DEMO_CONFIG='{"legal":{"terms":{"enabled":true}},"showcase":{"presentation":true,"demo":true}}'
 
 step "временный сервер на $BASE_URL"
 DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$DEMO_CONFIG" DCS_COOKIE_INSECURE=1 \

@@ -158,8 +158,10 @@ is not part of `npm test`, `npm run verify` or CI.
 
 Requirements: system `ffmpeg`/`ffprobe` (verified with 5.1.9) and the
 Playwright Chromium build used by the visual suite. The temporary server
-listens on plain HTTP loopback and sets `DCS_COOKIE_INSECURE=1`; the deployed
-application is unchanged. The dev stand is for manual review only: recording
+listens on plain HTTP loopback and sets `DCS_COOKIE_INSECURE=1`; its config
+also enables both `showcase` flags so `/demo` and guest `/new` are reachable,
+while the deployed defaults stay off. The deployed application is otherwise
+unchanged. The dev stand is for manual review only: recording
 uses a local build of the current HEAD.
 
 | Output | Location |

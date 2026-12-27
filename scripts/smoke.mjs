@@ -331,20 +331,49 @@ await check('GET /login → 200 (HTML)', async () => {
   return `${Math.round(res.text.length / 1024)} КБ`;
 });
 
-await check('GET / → 200', async () => {
+await check('GET / → 307 (витрина выключена)', async () => {
   const res = await request('/');
-  assertStatus(res, 200, 'GET /');
-  return `${Math.round(res.text.length / 1024)} КБ`;
+  assertStatus(res, 307, 'GET /');
+  assert(
+    res.headers.get('location')?.endsWith('/login'),
+    'GET /: не уводит на /login',
+  );
 });
 
-await check('GET /new → 200', async () => {
+await check('GET /showcase → 307 (витрина выключена)', async () => {
+  const res = await request('/showcase');
+  assertStatus(res, 307, 'GET /showcase');
+  assert(
+    res.headers.get('location')?.endsWith('/'),
+    'GET /showcase: не уводит на /',
+  );
+});
+
+await check('GET /demo → 307 (демо выключено)', async () => {
+  const res = await request('/demo');
+  assertStatus(res, 307, 'GET /demo');
+  assert(
+    res.headers.get('location')?.endsWith('/'),
+    'GET /demo: не уводит на /',
+  );
+});
+
+await check('GET /new → 307 (демо выключено)', async () => {
   const res = await request('/new');
-  assertStatus(res, 200, 'GET /new');
+  assertStatus(res, 307, 'GET /new');
+  assert(
+    res.headers.get('location')?.endsWith('/login'),
+    'GET /new: не уводит на /login',
+  );
 });
 
-await check('GET /new/manual → 200', async () => {
+await check('GET /new/manual → 307 (демо выключено)', async () => {
   const res = await request('/new/manual');
-  assertStatus(res, 200, 'GET /new/manual');
+  assertStatus(res, 307, 'GET /new/manual');
+  assert(
+    res.headers.get('location')?.endsWith('/login'),
+    'GET /new/manual: не уводит на /login',
+  );
 });
 
 await check('GET /about → 200 (страница о проекте)', async () => {
@@ -601,10 +630,10 @@ await check('GET /api/version → 200 (JSON, без сессии)', async () => 
 // сторож должен видеть пересборку, поэтому равенства больше нет: проверяем
 // каждый по своему источнику.
 await check(
-  'GET / → buildId из BUILD_ID, статика подписана deploymentId',
+  'GET /login → buildId из BUILD_ID, статика подписана deploymentId',
   async () => {
-    const html = await request('/', { auth: false });
-    assertStatus(html, 200, 'GET / (dpl)');
+    const html = await request('/login', { auth: false });
+    assertStatus(html, 200, 'GET /login (dpl)');
 
     const version = assertJson(
       await request('/api/version', { auth: false }),

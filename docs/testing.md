@@ -807,7 +807,7 @@ plugin keeps its own inside the plugin folder, next to the spec:
 
 - Projects: `desktop` (1440×900) and `mobile` (Pixel 7); host `tablet`
   (1024×768) only for `tests/visual/tablet.spec.ts`, which covers dashboard,
-  settings, new, admin, archive, connect and the guest share link. The same file has a
+  showcase, demo, settings, new, admin, archive, connect and the guest share link. The same file has a
   768×1024 portrait block (`dashboard`, `settings`, `new`, `admin`, `archive`,
   `share`) because the narrow tablet reflows those screens; portrait PNGs use
   the `*-portrait-*` suffix so they do not collide with the landscape set.
@@ -888,7 +888,7 @@ The core shell is part of the screenshots, not just of the CSS:
   234 px cells); the phone and `md+` geometry is pinned by `pages.spec.ts` and
   `mid-band.spec.ts`.
 - Every core page has exactly one `h1` in `PageHeader`; screenshots cover
-  `/login`, `/demo`, `/privacy`, `/terms`, `/about`, `/new`, `/archive`,
+  `/login`, `/showcase`, `/demo`, `/privacy`, `/terms`, `/about`, `/new`, `/archive`,
   `/settings`, `/stats-editor`, `/admin`, `/admin/users`, `/admin/manage`, `/admin/mail`,
   `/reset-password`, `/verify-email`, errors and 404. The legal pages keep
   their text/version SHA.
@@ -930,8 +930,9 @@ theme × language × mode × viewport cross-product:
   and tablet views stay in their own specs. The dense view is asserted, not only
   photographed: the tablet scenarios check that the rail is absent, the grid
   keeps its tablet columns and the pinned phone bands are not rendered.
-- `/` and `/demo`, `/new` and `/new/manual` are checked by assertions but
-  share one baseline pair instead of duplicating identical PNGs.
+- `/` (guest presentation), `/showcase`, `/demo` and `/new` have their own
+  scenarios and baselines; `/new/manual` is checked by an assertion and shares
+  the `/new` baseline.
 - Tests that only make sense in one project are tagged `@desktop`/`@mobile`;
   `playwright.config.ts` filters them with `grepInvert`, so there are no
   skipped duplicates in the report.
@@ -1286,7 +1287,7 @@ when no component code changed. When a docs edit changes the map or the
 
 | Spec | Covers |
 | --- | --- |
-| `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, `/demo`, settings, creation wizard, import dialog and the post-import creation review; phone dashboard windows (one column, compact 64–120 px table action tiles without descriptions, 234 px table card, compact character card, 641–767 included), `md+` 2/3 columns with equal 234 px cells, and the access panel in flow on `/settings` and `/admin` (scrolled out of the viewport, not `sticky`) |
+| `pages.spec.ts` | Login (sign-in, registration, recovery), dashboard, guest presentation, `/showcase`, `/demo`, settings, creation wizard, import dialog and the post-import creation review; phone dashboard windows (one column, compact 64–120 px table action tiles without descriptions, 234 px table card, compact character card, 641–767 included), `md+` 2/3 columns with equal 234 px cells, and the access panel in flow on `/settings` and `/admin` (scrolled out of the viewport, not `sticky`) |
 | `tables.spec.ts` | `/tables` list (en/ru/empty), the creation wizard (steps replace one history entry, the header arrow is hidden on steps, the created screen's arrow leads to the origin or `/tables`), invite code/QR, `/join` confirmation and a real join; the GM table (overview, roster search, notes, journal, read-only sheet) and the player table; Back from a table opened on the dashboard returns to the dashboard, the **Characters** tab and a Scenes layer are restored after returning from a sheet (header arrow and browser Back), and a cold table entry leads to `/tables`; the owner table-export dialog and the **Backup All** download (5.0 envelope with owner tables); axe on the table screen |
 | `sheet-tables.spec.ts` | "Tables (N)" in the sheet header: owner-only table list, multi-table warning and links back to the tables |
 | `reset-password.spec.ts` | `/reset-password`: the unavailable-email state and the request form (mail status mocked) that follows the sign-in layout |
@@ -1306,7 +1307,7 @@ when no component code changed. When a docs edit changes the map or the
 | `robustness.spec.ts` | Load failures: not-found and retry screens |
 | `i18n-raw.spec.ts` | No raw translation keys in the rendered UI |
 | `language.spec.ts` | First-frame language: server-rendered `lang`/strings for cookie and `Accept-Language`, switch without reload, profile save |
-| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, tables, settings, new, admin, archive, share, connect |
+| `tablet.spec.ts` | Tablet 1024×768 screens, landscape and portrait: dashboard, showcase, demo, tables, settings, new, admin, archive, share, connect |
 | `a11y.spec.ts` | axe gate on the key host screens (including `/connect`), the D&D 5e and both Dark Heresy sheets in view and edit modes (desktop and mobile; zero unnamed icon buttons), plus the Russian locale, the dark/warm dashboard and 12 dark/warm runs of `/terms`, `/privacy`, `/login`, `/reset-password` and both wizard done-steps (`@fast`; the themed block is `@desktop`); fails on `serious`/`critical` |
 | `layout-width.spec.ts` | Content cap (1760px, centered) and the character card grid: five columns at 1760+, four at 1440, three at 1024, two at 768, one at 393 (the **My tables** grid is covered by `pages.spec.ts` and `mid-band.spec.ts`) |
 | `mid-band.spec.ts` | The 641–767 phone band: dashboard cards use the phone layout (actions row `space-between`, 8 px gap, no overflow) and **My tables** is one column with compact action tiles (64–120 px, descriptions hidden) at 641 and 767 with baselines `dashboard-641-en.png` and `dashboard-767-en.png`; 390 stays on the phone layout; from 768 the tables grid is two columns (three at 1024) with 234 px cells where cards and tiles are equal, and the regular card renders without `compact-mobile-card` |
@@ -1617,8 +1618,8 @@ on that origin.
 
 What the scenario covers:
 
-- guest `/` — `private-instance-notice` is visible, the footer has no links to
-  `/privacy` or `/terms`;
+- guest `/` redirects to `/login` because the public presentation is off by
+  default; the sign-in footer has no links to `/privacy` or `/terms`;
 - registration through the `/login` UI without a consent checkbox; a fresh
   account, no `/privacy` link in the form, and the browser cookie jar shows
   `dcs_session` without `Secure` or `__Host-` (`HttpOnly`, `SameSite=Lax`),

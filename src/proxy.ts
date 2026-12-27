@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { getInstanceConfig } from '@/lib/config';
 import { createRequestId } from '@/lib/log';
 import { csrfOriginRejected } from '@/lib/security/csrf';
 import {
@@ -63,6 +64,9 @@ async function handleRequest(
 
   const maintenance = await maintenanceResponse(request, requestId);
   if (maintenance) return maintenance;
+
+  const showcase = await showcaseResponse(request);
+  if (showcase) return showcase;
 
   const displayLimited = displayPageRateLimit(request);
   if (displayLimited) return displayLimited;
@@ -139,6 +143,47 @@ function guardCsrf(request: NextRequest): NextResponse | null {
     },
     { status: 403, headers: { 'Cache-Control': 'no-store' } },
   );
+}
+
+/**
+ * Витрина и демо выключены по умолчанию. Витрина: аноним на `/` уходит на
+ * вход, явный `/showcase` — на `/`; вошедший на `/` продолжает видеть
+ * дашборд. Демо: `/demo` — на `/`, а гостевые `/new` — на вход. Ссылки на
+ * `/share`, `/display` и `/connect` эти флаги не затрагивают.
+ */
+async function showcaseResponse(
+  request: NextRequest,
+): Promise<NextResponse | null> {
+  const { presentation, demo } = getInstanceConfig().showcase;
+  const { pathname } = request.nextUrl;
+
+  if (!presentation) {
+    if (pathname === '/showcase' || pathname === '/showcase/') {
+      return redirectNoStore(request, '/');
+    }
+    if (pathname === '/') {
+      const uid = await getSessionUid(request);
+      if (!uid) return redirectNoStore(request, '/login');
+    }
+  }
+
+  if (!demo) {
+    if (pathname === '/demo' || pathname === '/demo/') {
+      return redirectNoStore(request, '/');
+    }
+    if (pathname === '/new' || pathname.startsWith('/new/')) {
+      const uid = await getSessionUid(request);
+      if (!uid) return redirectNoStore(request, '/login');
+    }
+  }
+
+  return null;
+}
+
+function redirectNoStore(request: NextRequest, pathname: string): NextResponse {
+  const response = NextResponse.redirect(new URL(pathname, request.url));
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 /**

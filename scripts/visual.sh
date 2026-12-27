@@ -193,7 +193,7 @@ LAN_SERVER_LOG=""
 # условия выключены и /terms отдаёт 404 — axe-гейт снимал бы страницу ошибки
 # вместо соглашения. Включаем их только для временного сервера прогона, не
 # трогая локальный dcs.config.json.
-VISUAL_CONFIG='{"legal":{"terms":{"enabled":true}}}'
+VISUAL_CONFIG='{"instance":{"publicName":"Digital Character Sheets","publicUrl":""},"legal":{"terms":{"enabled":true}},"showcase":{"presentation":true,"demo":true}}'
 SERVER_PID=""
 
 kill_lan_server() {

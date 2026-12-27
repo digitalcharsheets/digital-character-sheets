@@ -837,18 +837,14 @@ async function run() {
 
     await goto(gmPage, `${baseUrl}/`, 'гостевая главная');
     assertLanOrigin(gmPage, 'гостевая главная');
-    const guestNotice = gmPage.getByTestId('private-instance-notice');
-    await waitVisible(guestNotice, 'private-instance-notice на / (гость)');
-    const guestNoticeText = normalizeText(await guestNotice.innerText());
-    if (
-      !/private instance/i.test(guestNoticeText) ||
-      !/trusted local network/i.test(guestNoticeText)
-    ) {
-      fail('private-instance-notice на / (гость) не содержит ожидаемый текст');
+    // showcase.presentation по умолчанию выключен: гость не видит дашборд,
+    // поэтому проверяем редирект на вход и чистый футер без legal-ссылок.
+    if (new URL(gmPage.url()).pathname !== '/login') {
+      fail('гостевая / должна вести на /login при выключенной витрине');
     }
-    await assertNoPrivacyLinks(gmPage, 'футер на / (гость)');
+    await assertNoPrivacyLinks(gmPage, 'футер на /login (гость)');
     ok(
-      'гостевая / по LAN-IP: private-instance-notice виден, ссылок Privacy/Terms в футере нет',
+      'гостевая / по LAN-IP ведёт на /login; ссылок Privacy/Terms в футере нет',
     );
 
     // ── 2. Регистрация через UI без consent ────────────────────────────────

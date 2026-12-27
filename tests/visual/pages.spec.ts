@@ -708,16 +708,21 @@ test.describe('общие страницы', () => {
     },
   );
 
-  test('dashboard — гостевая демо-страница (en)', async ({ page, context }) => {
+  test('dashboard — гостевая витрина (en)', async ({ page, context }) => {
     await prepare(context, { authenticated: false });
     await openApp(page, '/');
 
-    // Для гостя главная — это демо-лендинг (DemoLandingView в app/page.tsx).
+    // Для гостя главная — презентация; интерактивное демо живёт на /demo.
     await expect(
-      page.getByRole('heading', { name: 'Try Before You Commit' }),
+      page.getByRole('heading', {
+        name: 'Digital Character Sheets',
+        level: 1,
+      }),
     ).toBeVisible();
+    await expect(page.getByText('Self-hosted · open source')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Features' })).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Dungeons & Dragons · 5th Edition' }),
+      page.getByRole('link', { name: 'Open demo' }).first(),
     ).toBeVisible();
     await expect(
       page
@@ -728,16 +733,23 @@ test.describe('общие страницы', () => {
     await screenshotPage(page, 'dashboard-guest-en.png');
   });
 
-  test('dashboard — гостевая демо-страница (ru)', async ({ page, context }) => {
+  test('dashboard — гостевая витрина (ru)', async ({ page, context }) => {
     await prepare(context, { authenticated: false, language: 'ru' });
     await openApp(page, '/');
 
-    // Гостевая главная переведена: лендинг и кнопка входа по-русски.
+    // Витрина переведена: заголовок, слоган и CTA — по-русски.
     await expect(
-      page.getByRole('heading', { name: 'Попробуйте без регистрации' }),
+      page.getByRole('heading', {
+        name: 'Digital Character Sheets',
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText('Свой сервер · открытый код')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Возможности' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Dungeons & Dragons · 5-я редакция' }),
+      page.getByRole('link', { name: 'Открыть демо' }).first(),
     ).toBeVisible();
     await expect(
       page
@@ -746,6 +758,27 @@ test.describe('общие страницы', () => {
     ).toBeVisible();
 
     await screenshotPage(page, 'dashboard-guest-ru.png');
+  });
+
+  test('showcase — явный адрес витрины для вошедшего (en)', async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { theme: 'light' });
+    await openApp(page, '/showcase');
+
+    await expect(
+      page.getByRole('heading', {
+        name: 'Digital Character Sheets',
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Features' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Back to Dashboard' }).first(),
+    ).toBeVisible();
+
+    await screenshotPage(page, 'showcase-en.png');
   });
 
   /**
@@ -1266,9 +1299,9 @@ test.describe('общие страницы', () => {
 /**
  * Демо-лендинг и профиль пользователя.
  *
- * Гостевая главная и /demo используют общий компонент DemoLanding. Базовый
- * лендинг снимается один раз — на гостевой главной (dashboard-guest); превью
- * конкретных редакций живут в их плагинах (`demo.visual.spec.ts`).
+ * Гостевая главная теперь показывает презентацию (`dashboard-guest`), а
+ * `/demo` — интерактивное демо с живым листом. Базовый кадр демо снимается
+ * здесь; превью конкретных редакций живут в плагинах (`demo.visual.spec.ts`).
  */
 test.describe('демо и настройки профиля', () => {
   test('demo — лендинг (en)', async ({ page, context }) => {
@@ -1279,6 +1312,14 @@ test.describe('демо и настройки профиля', () => {
       page.getByRole('heading', { name: 'Try Before You Commit' }),
     ).toBeVisible();
     await expect(page.getByText('Create Your Own Character')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Try it live' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'More than character sheets' }),
+    ).toBeVisible();
+
+    await screenshotPage(page, 'demo-en.png');
   });
 
   test('demo — превью персонажей (ru)', async ({ page, context }) => {
@@ -1289,6 +1330,14 @@ test.describe('демо и настройки профиля', () => {
       page.getByRole('heading', { name: 'Попробуйте без регистрации' }),
     ).toBeVisible();
     await expect(page.getByText('Создайте своего персонажа')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Попробуйте вживую' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Не только листы персонажа' }),
+    ).toBeVisible();
+
+    await screenshotPage(page, 'demo-ru.png');
   });
 
   test(

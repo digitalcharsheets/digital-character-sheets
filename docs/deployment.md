@@ -500,6 +500,7 @@ is visible to the process environment.
     },
     "ageMinimum": 16
   },
+  "showcase": { "presentation": false, "demo": false },
   "hosting": { "provider": "", "country": "RU" },
   "dev": { "allowedOrigins": ["localhost", "127.0.0.1", "dcs.example.org"] },
   "mail": {
@@ -519,6 +520,8 @@ is visible to the process environment.
   }
 }
 ```
+
+`showcase` controls two independent public surfaces. `presentation` serves the product presentation at `/` for a guest and at `/showcase` for any visitor; `demo` keeps `/demo` and guest creation (`/new`, `/new/manual`) available. Both are false by default, so an existing installation without the block only serves the sign-in page to a guest. A public demo host must set both to true before release, otherwise the README `/demo` link will redirect to `/`. The values are read once per process; changing them needs a restart, and there is no runtime toggle or separate env variable (`DCS_CONFIG` is the same config file overlay). `/share`, `/display`, `/connect` and the API are not affected by these flags. The presentation is a product overview with its own media; `/demo` is the interactive sheet demo.
 
 `mail` is the instance-level mail channel. It is off by default, and a config
 without the block also means «off»; the values are read once per process, so
@@ -1275,7 +1278,7 @@ differently (`LANDMARK: HTML_MUST_REVALIDATE`):
 - `GET /api/characters` and `GET /api/characters/<id>` carry their own `ETag`
   and `private, no-cache`, so the browser revalidates them instead of
   re-downloading;
-- everything else, including prerendered HTML (`/`, `/login`, `/demo`), other
+- everything else, including prerendered HTML (`/`, `/showcase`, `/login`, `/demo`), other
   API routes and `/share/*`, is served as `no-store`.
 
 The HTML must not be cached. It references the hashed chunks above, and a

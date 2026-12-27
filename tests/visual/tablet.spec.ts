@@ -150,6 +150,46 @@ test.describe('планшет 1024x768', () => {
     await screenshotPage(page, 'dashboard-ru.png');
   });
 
+  test(
+    'showcase — гостевая витрина',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { authenticated: false, theme: 'light' });
+      await openApp(page, '/showcase');
+      await expect(
+        page.getByRole('heading', {
+          name: 'Digital Character Sheets',
+          level: 1,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText('Self-hosted · open source')).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Features' }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectNoRawI18nKeys(page, 'showcase');
+      await screenshotPage(page, 'showcase-en.png');
+    },
+  );
+
+  test(
+    'demo — расширенный лендинг',
+    { tag: '@fast' },
+    async ({ page, context }) => {
+      await prepare(context, { authenticated: false, theme: 'light' });
+      await openApp(page, '/demo');
+      await expect(
+        page.getByRole('heading', { name: 'Try Before You Commit' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'More than character sheets' }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectNoRawI18nKeys(page, 'demo');
+      await screenshotPage(page, 'demo-en.png');
+    },
+  );
+
   test('tables — en', { tag: '@fast' }, async ({ page, context }) => {
     await prepare(context);
     await openTables(page);

@@ -13,6 +13,7 @@ import { enScenesG5 } from './translations/scenes-g5.en';
 import { enScenes } from './translations/scenes.en';
 import { enSettings } from './translations/settings.en';
 import { enShell } from './translations/shell.en';
+import { enShowcase } from './translations/showcase.en';
 import { enTables } from './translations/tables.en';
 import { enTransfer } from './translations/transfer.en';
 
@@ -23,6 +24,7 @@ export const enTranslations = {
   ...enDashboard,
   ...enHistory,
   ...enShell,
+  ...enShowcase,
   ...enAuth,
   ...enTables,
   ...enScenes,

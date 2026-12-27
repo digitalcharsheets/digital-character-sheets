@@ -131,6 +131,14 @@ export const enShell = {
   'demo.modeHint':
     'You are viewing a preview of {name}. Changes made here are temporary until you create an account.',
   'demo.createAccountToSave': 'Create Account to Save',
+  'demo.eyebrow': 'Live demo',
+  'demo.liveTitle': 'Try it live',
+  'demo.liveLead':
+    'Pick an edition to open a live sheet, or start a new character from scratch.',
+  'demo.moreTitle': 'More than character sheets',
+  'demo.moreLead':
+    'Tables, scenes, a shared TV screen and read-only links are part of the same campaign.',
+  'demo.saveTitle': 'Keep your sheets',
   'narrative.empty': 'Nothing here yet. Use Edit to write it.',
   'narrative.preview': 'Preview',
   'boot.title': 'Opening your sheets',

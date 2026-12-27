@@ -9,6 +9,9 @@ import { Sparkles, Sword, UserPlus } from 'lucide-react';
 import { GameThemeScope } from '@/components/layout/game-theme-scope';
 import { PageHeader } from '@/components/layout/page-header';
 import { CharacterSheet } from '@/components/sheets/character-sheet';
+import { ShowcaseCapabilities } from '@/components/showcase/showcase-capabilities';
+import { ShowcaseClosing } from '@/components/showcase/showcase-closing';
+import { ShowcaseMedia } from '@/components/showcase/showcase-media';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -28,9 +31,8 @@ import { type Character } from '@/lib/types';
 
 /**
  * ─── LANDMARK: DEMO_LANDING ────────────────────────────────────────────────
- * Общий демо-лендинг: гостевая главная («/») и отдельный маршрут «/demo».
- * Тексты берутся из словарей (en/ru), отличаются только ссылкой «Начать
- * создание персонажа».
+ * Демо-страница `/demo`: интерактивный выбор редакции и предпросмотр листа,
+ * затем обзор остальных возможностей. Тексты берутся из словарей (en/ru).
  */
 
 interface DemoLandingProps {
@@ -147,55 +149,62 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
       {/* LANDMARK: DEMO_HERO */}
       <PageHeader
         center
+        eyebrow={t('demo.eyebrow')}
         title={t('demo.heroTitle')}
         description={t('demo.heroSubtitle')}
       />
 
       {/* LANDMARK: DEMO_ACTION_CARDS */}
-      <div className="mb-12 grid gap-6 md:grid-cols-2">
-        <Card className="hover:border-primary/50 transition-colors">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="text-primary-soft-foreground h-5 w-5" />
-              {t('demo.createCardTitle')}
-            </CardTitle>
-            <CardDescription>{t('demo.createCardDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full">
-              <Link href={createHref}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                {t('demo.createCardAction')}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:border-primary/50 transition-colors">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sword className="text-primary-soft-foreground h-5 w-5" />
-              {t('demo.exploreCardTitle')}
-            </CardTitle>
-            <CardDescription>{t('demo.exploreCardDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {demos.map((demo) => (
-              <Button
-                key={demo.id}
-                variant={previewId === demo.id ? 'default' : 'outline'}
-                // Подпись редакции в RU длиннее карточки: с `whitespace-nowrap`
-                // из базового класса кнопка задавала min-content грида и
-                // выталкивала карточку за край main на 412 px.
-                className="h-auto w-full justify-start py-2 text-left whitespace-normal"
-                onClick={() => setPreviewId(demo.id)}
-              >
-                {demo.label}
+      <section className="mb-12">
+        <h2 className="text-lg font-semibold">{t('demo.liveTitle')}</h2>
+        <p className="text-muted-foreground mt-1 mb-4 text-sm">
+          {t('demo.liveLead')}
+        </p>
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card className="hover:border-primary/50 transition-colors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="text-primary-soft-foreground h-5 w-5" />
+                {t('demo.createCardTitle')}
+              </CardTitle>
+              <CardDescription>{t('demo.createCardDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild className="w-full">
+                <Link href={createHref}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {t('demo.createCardAction')}
+                </Link>
               </Button>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+
+          <Card className="hover:border-primary/50 transition-colors">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sword className="text-primary-soft-foreground h-5 w-5" />
+                {t('demo.exploreCardTitle')}
+              </CardTitle>
+              <CardDescription>{t('demo.exploreCardDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {demos.map((demo) => (
+                <Button
+                  key={demo.id}
+                  variant={previewId === demo.id ? 'default' : 'outline'}
+                  // Подпись редакции в RU длиннее карточки: с `whitespace-nowrap`
+                  // из базового класса кнопка задавала min-content грида и
+                  // выталкивала карточку за край main на 412 px.
+                  className="h-auto w-full justify-start py-2 text-left whitespace-normal"
+                  onClick={() => setPreviewId(demo.id)}
+                >
+                  {demo.label}
+                </Button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
 
       {/* LANDMARK: DEMO_SHEET_PREVIEW */}
       {activeCharacter && (
@@ -232,6 +241,23 @@ export function DemoLanding({ createHref = '/new' }: DemoLandingProps) {
           </GameThemeScope>
         </div>
       )}
+
+      {/* LANDMARK: DEMO_MORE */}
+      <section className="mt-12 mb-12">
+        <h2 className="text-lg font-semibold">{t('demo.moreTitle')}</h2>
+        <p className="text-muted-foreground mt-1 mb-4 text-sm">
+          {t('demo.moreLead')}
+        </p>
+        <ShowcaseCapabilities />
+      </section>
+
+      {/* LANDMARK: DEMO_MEDIA */}
+      <div className="mb-12">
+        <ShowcaseMedia />
+      </div>
+
+      {/* LANDMARK: DEMO_CLOSING */}
+      <ShowcaseClosing mode="demo" />
     </>
   );
 }

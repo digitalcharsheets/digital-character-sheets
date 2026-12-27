@@ -46,9 +46,7 @@ function dictionaryFiles(): string[] {
     fs.existsSync(file),
   );
 }
-
 const TRANSLATION_FILES = dictionaryFiles();
-
 function sourceFiles(dir: string): string[] {
   return fs
     .readdirSync(dir, { recursive: true, encoding: 'utf8' })
@@ -138,6 +136,7 @@ const CORE_NAMESPACES = [
   'admin',
   'settings',
   'demo',
+  'showcase',
   'io',
   'games',
   'share',
@@ -189,6 +188,7 @@ const SAME_VALUE_ALLOWED = new Set([
   'games.generated.dnd.name',
   'games.generated.darkHeresy.name',
   'admin.siteTitlePlaceholder',
+  'showcase.productName',
   'dh1.excel.plus10',
   'dh1.excel.plus20',
   'dh2.excel.plus10',

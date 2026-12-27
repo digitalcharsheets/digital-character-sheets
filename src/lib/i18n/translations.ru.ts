@@ -13,6 +13,7 @@ import { ruScenesG5 } from './translations/scenes-g5.ru';
 import { ruScenes } from './translations/scenes.ru';
 import { ruSettings } from './translations/settings.ru';
 import { ruShell } from './translations/shell.ru';
+import { ruShowcase } from './translations/showcase.ru';
 import { ruTables } from './translations/tables.ru';
 import { ruTransfer } from './translations/transfer.ru';
 
@@ -23,6 +24,7 @@ export const ruTranslations = {
   ...ruDashboard,
   ...ruHistory,
   ...ruShell,
+  ...ruShowcase,
   ...ruAuth,
   ...ruTables,
   ...ruScenes,

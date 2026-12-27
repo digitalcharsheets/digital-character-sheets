@@ -194,6 +194,7 @@ export async function startPerfServer({
       tempConfigFile,
       JSON.stringify({
         legal: { privacy: { enabled: false }, terms: { enabled: false } },
+        showcase: { presentation: true, demo: true },
       }),
     );
     configPath = tempConfigFile;

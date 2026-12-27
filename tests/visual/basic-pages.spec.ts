@@ -102,19 +102,22 @@ test.describe('гостевая шапка (главная и /login)', () => {
     const themeBoxBefore = await themeToggle.boundingBox();
     expect(themeBoxBefore, 'кнопка темы должна быть видна').not.toBeNull();
 
-    // Язык переводит подпись кнопки входа и сам демо-лендинг.
+    // Язык переводит подпись кнопки входа и саму витрину.
     await header.getByRole('button', { name: 'EN', exact: true }).click();
     await expect(
       header.getByRole('link', { name: 'Вход / Регистрация' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Попробуйте без регистрации' }),
+      page.getByRole('heading', {
+        name: 'Digital Character Sheets',
+        level: 1,
+      }),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Начать создание персонажа' }),
+      page.getByRole('link', { name: 'Открыть демо' }).first(),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Dungeons & Dragons · 5-я редакция' }),
+      page.getByRole('heading', { name: 'Возможности' }),
     ).toBeVisible();
 
     const themeBoxAfter = await themeToggle.boundingBox();
@@ -126,14 +129,14 @@ test.describe('гостевая шапка (главная и /login)', () => {
 
     // Тема переключается через то же меню, что и в приложении.
     await header.getByRole('button', { name: /переключить тему/i }).click();
-    await page.getByRole('menuitem', { name: 'Темная' }).click();
+    await page.getByRole('menuitem', { name: 'Темная', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
     await expectNoHorizontalOverflow(page);
   });
 
   test(
-    'гостевая главная и /demo: контент скроллится на мобильном',
+    'гостевая витрина и /demo: контент скроллится на мобильном',
     { tag: '@mobile' },
     async ({ page, context }) => {
       await prepare(context, { authenticated: false });

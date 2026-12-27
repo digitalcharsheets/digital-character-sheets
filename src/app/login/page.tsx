@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { ArrowLeft } from 'lucide-react';
 
 import { LoginBrandHeader } from '@/components/identity/login/login-brand-header';
@@ -156,6 +158,25 @@ export default function LoginPage() {
               </p>
             </CardContent>
           </Card>
+
+          {/*
+            Демо доступно без аккаунта. Показываем ход к нему только когда
+            витрина на главной выключена: при включённой витрине её CTA уже
+            ведёт в демо, и вторая ссылка конкурировала бы с формой входа.
+          */}
+          {page.mode === 'login' &&
+            page.instance.showcase.demo &&
+            !page.instance.showcase.presentation && (
+              <p className="mt-4 text-center">
+                <Link
+                  href="/demo"
+                  data-testid="login-demo-link"
+                  className="text-primary-soft-foreground text-sm font-medium underline-offset-4 hover:underline"
+                >
+                  {page.t('showcase.openDemo')}
+                </Link>
+              </p>
+            )}
         </div>
       </div>
     </AppFrame>

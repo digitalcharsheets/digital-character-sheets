@@ -51,6 +51,9 @@ test.describe('profile menu', () => {
       menu.getByRole('menuitem', { name: 'Display Settings' }),
     ).toBeVisible();
     await expect(
+      menu.getByRole('menuitem', { name: 'Presentation' }),
+    ).toBeVisible();
+    await expect(
       menu.getByRole('menuitem', { name: 'Settings', exact: true }),
     ).toBeVisible();
     await expect(
@@ -66,6 +69,15 @@ test.describe('profile menu', () => {
     await expect(menu.getByText(/v\d+\.\d+\.\d+/)).toHaveCount(0);
 
     await screenshotPage(page, 'profile-menu-en.png');
+
+    await menu.getByRole('menuitem', { name: 'Presentation' }).click();
+    await expect(page).toHaveURL(/\/showcase$/);
+    await expect(
+      page.getByRole('heading', {
+        name: 'Digital Character Sheets',
+        level: 1,
+      }),
+    ).toBeVisible();
   });
 
   test(
@@ -224,6 +236,9 @@ test.describe('profile menu', () => {
     await expect(menu.getByText('visual-tests', { exact: true })).toBeVisible();
     await expect(
       menu.getByRole('menuitem', { name: 'Настройки отображения' }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole('menuitem', { name: 'Презентация' }),
     ).toBeVisible();
     await expect(
       menu.getByRole('menuitem', { name: 'Настройки', exact: true }),

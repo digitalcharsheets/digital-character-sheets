@@ -146,11 +146,11 @@ owners.
 
 | Path | What |
 | --- | --- |
-| `/` | Dashboard for a signed-in user, demo landing for a guest |
+| `/` | Dashboard for a signed-in user; public presentation for a guest when `showcase.presentation=true`, otherwise `/login` |
 | `/character/<id>` | One character sheet (id is the file name, `[A-Za-z0-9_-]{1,64}`) |
 | `/share/<token>` | Public read-only sheet from a bearer share link; no session, `noindex`/`no-store` |
 | `/character/<id>/history` | Owner-only change history for one sheet |
-| `/new`, `/new/manual` | Creation wizard (game → edition → plugin form); `/new/manual` is an alias that renders `/new` |
+| `/new`, `/new/manual` | Creation wizard (game → edition → plugin form); `/new/manual` is an alias that renders `/new`; a guest needs `showcase.demo=true`, otherwise `/login` |
 | `/tables` | Table list (active by default, `?archived=1` is the read-only archive view) |
 | `/tables/new` | Game → edition → details; the edition is fixed on creation |
 | `/tables/[id]` | Table screen, role-aware (overview, roster, docs, journal, scenes, members, settings) |
@@ -163,7 +163,8 @@ owners.
 | `/connect` | LAN/private connection page: RFC1918/link-local addresses, QR on the LAN URL, text link and steps. Available only with `DCS_LAN=1` or the private preset; public HTTPS returns 404. No auth, `noindex`/`no-store`; core-only dictionary, stays reachable during maintenance (`MAINTENANCE_OPEN_PATHS`). Optional `DCS_CONNECT_URL` overrides the computed addresses and is the LAN link origin; `PublicInstanceConfig.links.origin` carries the server origin for invite/display/share links. |
 | `/admin` | Administrator panel (HTML shell; data via `/api/admin/*`) |
 | `/maintenance` | Maintenance screen: probes `/api/health` on load, every 10 s and on return, and goes back to `/` when the site answers `200`; a `503` without `reason: maintenance` keeps the screen. |
-| `/demo` | Demo landing, always the guest view |
+| `/showcase` | Public presentation for any visitor when `showcase.presentation=true`, otherwise `/` |
+| `/demo` | Interactive demo with a live sheet; available when `showcase.demo=true`, otherwise `/` |
 | `/stats-editor` | Bulk stats editor |
 | `/docs`, `/docs/<slug>` | Engineering documentation rendered from `docs/*.md` (public), with a **Back to Dashboard** link to `/` in the Fumadocs shell |
 | `/error/<code>` | Informational page for a supported HTTP status (`400`, `401`, `403`, `409`, `413`, `429`, `500`, `503`); an unknown code is a real 404. Error screens are never a Back target |

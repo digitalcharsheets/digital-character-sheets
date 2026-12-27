@@ -8,6 +8,7 @@ import { Crown, Info, Link2, UserRound } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
 import { newTablePath } from '@/lib/routes';
 
@@ -29,6 +30,7 @@ export function WelcomeTracks({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  const instance = useInstanceConfig();
   const [joinOpen, setJoinOpen] = useState(false);
 
   return (
@@ -51,11 +53,13 @@ export function WelcomeTracks({
                   {t('dashboard.welcomeGmCreate')}
                 </Link>
               </Button>
-              <Button variant="outline" asChild onClick={onDismiss}>
-                <Link href="/demo" data-testid="welcome-gm-example">
-                  {t('dashboard.welcomeGmExample')}
-                </Link>
-              </Button>
+              {instance.showcase.demo && (
+                <Button variant="outline" asChild onClick={onDismiss}>
+                  <Link href="/demo" data-testid="welcome-gm-example">
+                    {t('dashboard.welcomeGmExample')}
+                  </Link>
+                </Button>
+              )}
             </div>
           </article>
 

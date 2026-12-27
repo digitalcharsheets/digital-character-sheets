@@ -110,6 +110,7 @@ const PAGE_PREFIXES = [
   'scene-editor',
   'display',
   'dashboard',
+  'showcase',
   'settings',
   'login',
   'demo',
@@ -262,7 +263,7 @@ describe('визуальные тесты: имена эталонов', () => {
 const HOST_REQUIRED_LANGS: Record<string, Array<Language>> = {
   login: ['en', 'ru'],
   dashboard: ['en', 'ru'],
-  // `/` и `/demo` — один DemoLanding; лендинг снимается как dashboard-guest.
+  // Гостевая `/` — презентация; она снимается как dashboard-guest.
   settings: ['en', 'ru'],
   new: ['en', 'ru'],
   'stats-editor': ['en', 'ru'],

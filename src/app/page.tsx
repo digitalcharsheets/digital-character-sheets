@@ -24,7 +24,6 @@ import { Archive, PlusCircle, Scroll } from 'lucide-react';
 
 import { SortableCharacterCard } from '@/components/characters/sortable-character-card';
 import { CreateCardTile } from '@/components/create-card-tile';
-import { DemoLandingView } from '@/components/demo-landing-view';
 import { DynamicFavicon } from '@/components/dynamic-favicon';
 import { ImportCharacterDialog } from '@/components/import-character-dialog';
 import { AppFrame } from '@/components/layout/app-frame';
@@ -34,6 +33,7 @@ import { PageLoader } from '@/components/loader';
 import { DashboardTables } from '@/components/parties/dashboard-tables';
 import { buildReorderAnnouncements } from '@/components/parties/reorder-announcements';
 import { WelcomeTracks } from '@/components/parties/welcome-tracks';
+import { ShowcaseLandingView } from '@/components/showcase/showcase-landing-view';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -169,9 +169,9 @@ export default function DashboardPage() {
     return <PageLoader />;
   }
 
-  // LANDMARK: UNREGISTERED_DEMO_VIEW_REDIRECT
+  // LANDMARK: UNREGISTERED_SHOWCASE_VIEW
   if (!user) {
-    return <DemoLandingView />;
+    return <ShowcaseLandingView />;
   }
 
   // Первый вход показываем только пустому аккаунту и только когда список

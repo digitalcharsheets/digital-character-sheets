@@ -5,10 +5,9 @@ import { AppFrame } from '@/components/layout/app-frame';
 import { PrivateInstanceNotice } from '@/components/layout/private-instance-notice';
 
 /**
- * ─── LANDMARK: SHARED_DEMO_LANDING_VIEW ────────────────────────────────────
- * Гостевая главная («/» без сессии) и маршрут «/demo» показывают один и тот
- * же экран: общая шапка + демо-лендинг. Ссылка «создать персонажа» ведёт на
- * `/new`; отдельные маршруты для гостя и демо не нужны.
+ * ─── LANDMARK: DEMO_LANDING_VIEW ───────────────────────────────────────────
+ * Маршрут «/demo»: общая шапка + демо-лендинг. Ссылка «создать персонажа»
+ * ведёт на `/new`.
  *
  * Высота и скролл устроены как на остальных страницах приложения: корневой
  * layout держит html/body в 100dvh с overflow: hidden, поэтому документ сам

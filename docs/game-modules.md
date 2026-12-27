@@ -518,10 +518,12 @@ guarded with `it.runIf(hasPlugin(id))` or it moves into the plugin.
 - [`src/games/types.ts`](../src/games/types.ts),
   [`src/games/registry.ts`](../src/games/registry.ts)
 
-## Demo landing
+## Demo page
 
-The guest landing (`/` without a session and `/demo`) lists published editions
-that carry the demo flag. The flag lives in `game-catalog.json`
+The demo page (`/demo`) lists published editions that carry the demo flag.
+The public presentation (`/` for a guest and `/showcase`) never lists editions;
+it speaks about supported systems generically and is controlled by
+`showcase.presentation`. The demo flag lives in `game-catalog.json`
 (`plugins.<id>.demo`), defaults to `published` so existing installations keep
 their demo list, and is toggled by an admin in **/admin → Games & editions**
 (`showOnDemo` in the admin API). At most `DEMO_MAX` (3) editions are shown, in

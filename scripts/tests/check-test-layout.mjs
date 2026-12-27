@@ -114,12 +114,6 @@ const GAME_MENTION_ALLOWANCE = {
       'host-сценарий вкладок заметок: временный лист создаётся через API, правила редакции не проверяются',
     removeBy: 'остаётся: host-сценарий',
   },
-  'tests/visual/basic-pages.spec.ts': {
-    max: 3,
-    reason:
-      'host-страница на поставляемом наборе (D13/D24): снимается страница, лист — фикстура',
-    removeBy: 'остаётся: host-страница',
-  },
   'tests/visual/creation.spec.ts': {
     max: 3,
     reason:

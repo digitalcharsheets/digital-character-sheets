@@ -64,7 +64,7 @@ describe('proxy: режим обслуживания', () => {
   });
 
   it('выключен — пропускает страницы', async () => {
-    const response = await proxy(request('/'));
+    const response = await proxy(request('/about'));
     expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 

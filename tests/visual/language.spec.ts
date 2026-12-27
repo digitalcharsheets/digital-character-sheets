@@ -80,7 +80,9 @@ test.describe('язык первого кадра', () => {
         () => (window as unknown as Record<string, unknown>).__dcsNoReload,
       ),
     ).toBe(true);
-    await expect(page.getByText(RU_DEMO_TITLE)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Возможности' }),
+    ).toBeVisible();
 
     const cookies = await context.cookies(servedUrl());
     expect(

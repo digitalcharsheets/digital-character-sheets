@@ -83,6 +83,8 @@ const PAGES: {
   account: 'worker' | 'admin' | 'guest';
 }[] = [
   { name: 'dashboard', path: '/', account: 'worker' },
+  { name: 'showcase', path: '/', account: 'guest' },
+  { name: 'showcase-explicit', path: '/showcase', account: 'guest' },
   { name: 'demo', path: '/demo', account: 'guest' },
   { name: 'login', path: '/login', account: 'guest' },
   { name: 'connect', path: '/connect', account: 'guest' },
