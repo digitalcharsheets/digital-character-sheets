@@ -57,6 +57,7 @@ describe('Window стен под matrix: проёмы по мировой дли
         const primitive = ellipsePrimitive({
           matrix,
           role: 'wall',
+          wallMode: 'line',
           label: 'Стена-круг',
           opacity: 0.8,
           dash: true,
@@ -114,6 +115,7 @@ describe('Window стен под matrix: проёмы по мировой дли
       const primitive = ellipsePrimitive({
         matrix,
         role: 'wall',
+        wallMode: 'line',
         label: 'Эллипс-стена',
       });
       const center = worldPoint(matrix, 8, 8);
@@ -159,6 +161,7 @@ describe('Window стен под matrix: проёмы по мировой дли
     const primitive = rectPrimitive({
       matrix: ROTATE_90,
       role: 'wall',
+      wallMode: 'line',
       label: 'Стена',
       opacity: 0.8,
       dash: true,
@@ -214,7 +217,7 @@ describe('Window стен под matrix: проёмы по мировой дли
   });
 
   it('cubic-стена под поворотом: C сохраняются, проём 2 клетки по мировой длине', () => {
-    const primitive = cubicSquarePath(ROTATE_30, 'wall');
+    const primitive = cubicSquarePath(ROTATE_30, 'wall', { wallMode: 'line' });
     const center = worldPoint(ROTATE_30, 8, 8);
     const a = point(5, center.y);
     const b = point(18, center.y);
@@ -251,6 +254,7 @@ describe('Window стен под matrix: проёмы по мировой дли
     const primitive = arcPrimitive({
       matrix: REFLECT_X,
       closed: true,
+      wallMode: 'line',
       label: 'Дуга-стена',
       width: 0.5,
       opacity: 0.9,

@@ -130,6 +130,9 @@ function worldPathFromContours(
     id: primitive.id,
     ...styleFields(primitive),
     ...(primitive.label === undefined ? {} : { label: primitive.label }),
+    ...(primitive.wallMode === undefined
+      ? {}
+      : { wallMode: primitive.wallMode }),
     kind: 'path',
     fillRule: 'evenodd',
     contours,

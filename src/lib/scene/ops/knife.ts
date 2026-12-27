@@ -7,6 +7,7 @@ import type {
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
+import { normalizeWallMode, resolveWallMode } from '../wall-mode';
 import { activeSceneMatrix } from '../world-geometry';
 import { pruneSingletonGroups } from './group-membership';
 import {
@@ -126,6 +127,11 @@ function isClosedFigure(primitive: SceneShapePrimitive): boolean {
     );
   }
   return false;
+}
+
+/** Замкнутая area-стена: нож обрабатывает её как заливку, а не контур. */
+function isAreaWall(primitive: SceneShapePrimitive): boolean {
+  return resolveWallMode(primitive) === 'area';
 }
 
 /**
@@ -306,8 +312,9 @@ function cutPrimitive(
   const source = worldKnifeOperand(primitive);
   const transformed = source !== primitive;
   const wall = source.role === 'wall';
+  const areaWall = wall && resolveWallMode(source) === 'area';
   if (mode === 'window') {
-    if (wall) {
+    if (wall && !areaWall) {
       if (isCurvePrimitive(source)) {
         return windowCurveWallPrimitive(source, a, b, windowSize, scene.grid);
       }
@@ -315,7 +322,7 @@ function cutPrimitive(
         windowWallPrimitive(source, a, b, windowSize, scene.grid),
       );
     }
-    if (!isWindowFill(source)) return null;
+    if (!areaWall && !isWindowFill(source)) return null;
     // Мировая заливка (в том числе с C) вычитается точным ядром: мир уже
     // identity-`path`, поэтому C/A сохраняются, а не уплотняются как у v7.
     if (transformed) {
@@ -323,7 +330,7 @@ function cutPrimitive(
     }
     return windowFillPrimitive(source, a, b, windowSize, scene.grid);
   }
-  if (wall) {
+  if (wall && !areaWall) {
     if (isCurvePrimitive(source)) {
       return splitCurveWallPrimitive(source, a, b, scene.grid);
     }
@@ -393,6 +400,13 @@ export function splitClosedPrimitivesByLine(
       return geometryFailure(scene);
     }
     if (created && created.length > 0) {
+      if (resolveWallMode(primitive) === 'area') {
+        created = created.map((item) =>
+          item.kind === 'label'
+            ? item
+            : normalizeWallMode({ ...item, wallMode: 'area' as const }),
+        );
+      }
       replacements.set(primitive.id, created);
       if (activeSceneMatrix(primitive)) cutMatrix = true;
     }
@@ -470,7 +484,11 @@ export function knifePrimitiveIdsCrossedBySegment(
     for (const primitive of scene.primitives) {
       if (primitive.kind === 'label') continue;
       if (isWallPrimitive(primitive)) {
-        if (wallCrossedSafely(primitive, a, b)) ids.push(primitive.id);
+        if (resolveWallMode(primitive) === 'area') {
+          if (fillCrossedSafely(primitive, a, b)) ids.push(primitive.id);
+        } else if (wallCrossedSafely(primitive, a, b)) {
+          ids.push(primitive.id);
+        }
         continue;
       }
       if (isWindowFill(primitive) && fillCrossedSafely(primitive, a, b)) {

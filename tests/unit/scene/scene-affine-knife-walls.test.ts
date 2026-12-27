@@ -75,6 +75,7 @@ describe('Split стен под matrix: открытые мировые част
       const primitive = ellipsePrimitive({
         matrix,
         role: 'wall',
+        wallMode: 'line',
         label: 'Стена-круг',
         opacity: 0.8,
         dash: true,
@@ -126,6 +127,7 @@ describe('Split стен под matrix: открытые мировые част
       const primitive = ellipsePrimitive({
         matrix,
         role: 'wall',
+        wallMode: 'line',
         label: 'Стена-круг',
         opacity: 0.8,
         dash: true,
@@ -157,6 +159,7 @@ describe('Split стен под matrix: открытые мировые част
       const primitive = rectPrimitive({
         matrix,
         role: 'wall',
+        wallMode: 'line',
         label: 'Стена',
         opacity: 0.8,
         dash: true,
@@ -191,6 +194,7 @@ describe('Split стен под matrix: открытые мировые част
     const primitive = polygonPrimitive({
       matrix: REFLECT_DIAG,
       role: 'wall',
+      wallMode: 'line',
       label: 'Стена-полигон',
     });
     const a = point(4, 0);
@@ -294,6 +298,7 @@ describe('Split стен под matrix: открытые мировые част
       const primitive = arcPrimitive({
         matrix,
         closed: true,
+        wallMode: 'line',
         label: 'Дуга-стена',
         width: 0.5,
       });
@@ -333,6 +338,7 @@ describe('Split стен под matrix: открытые мировые част
       const circle = {
         ...circlePath('sp_0000000012', 8, 8, 3, {
           role: 'wall',
+          wallMode: 'line',
           label: 'Круг',
         }),
         matrix,
@@ -356,7 +362,7 @@ describe('Split стен под matrix: открытые мировые част
       expect(paths.filter((part) => part.label === 'Круг')).toHaveLength(1);
     }
 
-    const cubic = cubicSquarePath(ROTATE_30, 'wall');
+    const cubic = cubicSquarePath(ROTATE_30, 'wall', { wallMode: 'line' });
     const center = worldPoint(ROTATE_30, 8, 8);
     const [a, b] = vertical(center);
     const result = runKnife(cubic, a, b);

@@ -76,6 +76,7 @@ import {
   OpacityField,
   ROLE_LABELS,
   SceneWallModeField,
+  selectionBooleanHint,
   shapePointCount,
   StrokeWidthField,
   visibleStrokeWidth,
@@ -139,6 +140,7 @@ export function ScenePropertiesPanel({
   const selectedPrimitive =
     selectedPrimitives.length === 1 ? selectedPrimitives[0] : null;
   const multipleSelected = selectionCount(selection) > 1;
+  const booleanHint = selectionBooleanHint(selectedPrimitives);
   // Полный состав одной группы: подсказываем, как выбрать отдельный элемент.
   const groupId = selectedGroupId(scene, selection);
   const tokenGroup = selectedTokenGroup(scene, selection);
@@ -531,9 +533,7 @@ export function ScenePropertiesPanel({
             </Button>
           </div>
           {selectedPrimitives.length > 1 && !canBoolean ? (
-            <p className="text-muted-foreground text-xs">
-              {t('scenes.booleanHint')}
-            </p>
+            <p className="text-muted-foreground text-xs">{t(booleanHint)}</p>
           ) : null}
         </div>
       ) : null}

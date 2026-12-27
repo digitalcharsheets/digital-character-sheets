@@ -12,12 +12,14 @@ import type { BooleanFailureReason } from '@/lib/scene';
 type BooleanToastKey =
   | 'scenes.booleanFailed'
   | 'scenes.booleanFailedGeometry'
-  | 'scenes.booleanFailedLimit';
+  | 'scenes.booleanFailedLimit'
+  | 'scenes.booleanFailedLineWall';
 
 export function booleanFailureToastKey(
   reason: BooleanFailureReason,
 ): BooleanToastKey {
   if (reason === 'limit') return 'scenes.booleanFailedLimit';
+  if (reason === 'line_wall') return 'scenes.booleanFailedLineWall';
   if (reason === 'degenerate' || reason === 'numeric') {
     return 'scenes.booleanFailedGeometry';
   }

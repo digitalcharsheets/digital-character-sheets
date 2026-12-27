@@ -93,7 +93,7 @@ describe('window: arc-стены и path-стены с A', () => {
     const closed = arcPrimitive(
       'sp_0000000012',
       { cx: 8, cy: 8, rx: 3, ry: 3, start: 180, end: 360 },
-      { closed: true, label: 'Свод' },
+      { closed: true, wallMode: 'line', label: 'Свод' },
     );
     const result = windowWall(closed, point(8, 4), point(8, 7), 2)!;
     const parts = createdPaths(result);

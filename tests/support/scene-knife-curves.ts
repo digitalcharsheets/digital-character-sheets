@@ -209,7 +209,12 @@ export function circlePath(
         ],
       },
     ],
-    extra,
+    {
+      ...(extra.role === 'wall' && extra.wallMode === undefined
+        ? { wallMode: 'line' as const }
+        : {}),
+      ...extra,
+    },
   );
 }
 
@@ -407,6 +412,7 @@ export function expectBoundsClose(
 /** Эллипс-стена (8,8) r=3 с подписью/стилем (Split/Window стен). */
 export const KNIFE_WALL_ELLIPSE: SceneShapePrimitive = {
   ...makeEllipse(GRID, point(5, 5), point(11, 11), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000001',
   label: 'Башня',
   opacity: 0.8,
@@ -417,6 +423,7 @@ export const KNIFE_WALL_ELLIPSE: SceneShapePrimitive = {
 /** Прямоугольная стена [2,10]×[2,10] с подписью/стилем. */
 export const KNIFE_WALL_RECT: SceneShapePrimitive = {
   ...makeRect(GRID, point(2, 2), point(10, 10), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000002',
   label: 'Комната',
   opacity: 0.6,
@@ -457,6 +464,7 @@ export const KNIFE_FLOOR_RECT: SceneShapePrimitive = {
 /** Старые формы для таргетинга: стена [10,14]×[2,8]. */
 export const KNIFE_OLD_WALL_RECT: SceneShapePrimitive = {
   ...makeRect(GRID, point(10, 2), point(14, 8), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000012',
 };
 
@@ -475,6 +483,7 @@ export const KNIFE_OPEN_DECOR: SceneShapePrimitive = {
 /** Старые формы для таргетинга: эллипс-стена [16,22]×[2,8]. */
 export const KNIFE_OLD_WALL_ELLIPSE: SceneShapePrimitive = {
   ...makeEllipse(GRID, point(16, 2), point(22, 8), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000015',
 };
 
@@ -485,6 +494,7 @@ export const KNIFE_OLD_WALL_CLOSED_PATH: ScenePathPrimitive = {
     [point(16, 10), point(20, 10), point(20, 14), point(16, 14)],
     { role: 'wall', closed: true },
   ),
+  wallMode: 'line',
   id: 'sp_0000000016',
 };
 

@@ -3,6 +3,7 @@ import type {
   ScenePrimitive,
   ScenePrimitiveRole,
   SceneShapePrimitive,
+  SceneWallMode,
 } from '../../model';
 import type { CurveBounds, CurveComponent, CurveRegion } from '../curve';
 
@@ -79,6 +80,7 @@ export interface CsgStyle {
   dash?: boolean;
   dashSpacing?: number;
   groupId?: string;
+  wallMode?: SceneWallMode;
 }
 
 /** Контекст маппинга: сетка и остаток лимитов сцены под результат. */

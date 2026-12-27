@@ -67,7 +67,7 @@ describe('targeting: замкнутые дуги и path (Split)', () => {
     const wall = arcPrimitive(
       'sp_0000000010',
       { cx: 8, cy: 8, rx: 3, ry: 3, start: 180, end: 360 },
-      { closed: true, role: 'wall' },
+      { closed: true, role: 'wall', wallMode: 'line' },
     );
     // y=7 пересекает дугу дважды.
     expect(crossed(sceneWith(wall), point(4, 7), point(12, 7))).toEqual([
@@ -171,7 +171,7 @@ describe('targeting: Window — стены по контуру, заливки �
     const wall = arcPrimitive(
       'sp_0000000020',
       { cx: 8, cy: 8, rx: 3, ry: 3, start: 180, end: 360 },
-      { closed: true, role: 'wall' },
+      { closed: true, role: 'wall', wallMode: 'line' },
     );
     expect(
       crossed(sceneWith(wall), point(8, 0), point(8, 7), 'window'),

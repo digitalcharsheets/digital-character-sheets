@@ -123,7 +123,7 @@ describe('split: дуги-стены (arc)', () => {
     const closed = arcPrimitive(
       'sp_0000000012',
       { cx: 8, cy: 8, rx: 3, ry: 3, start: 180, end: 360 },
-      { closed: true, label: 'Свод' },
+      { closed: true, wallMode: 'line', label: 'Свод' },
     );
     const result = splitWall(closed, point(4, 6), point(12, 6))!;
     const created = createdShapes(result);
@@ -153,7 +153,7 @@ describe('split: дуги-стены (arc)', () => {
     const closed = arcPrimitive(
       'sp_0000000013',
       { cx: 8, cy: 8, rx: 3, ry: 3, start: 180, end: 360 },
-      { closed: true },
+      { closed: true, wallMode: 'line' },
     );
     const result = splitWall(closed, point(8, 0), point(8, 16))!;
     const parts = createdPaths(result);
@@ -326,6 +326,7 @@ describe('split: closed arc (дуга + хорда)', () => {
       ...DOME,
       id: 'sp_0000000029',
       role: WALL,
+      wallMode: 'line' as const,
       label: 'Свод',
     };
     const result = splitWall(wallArc, point(8, 0), point(8, 16))!;

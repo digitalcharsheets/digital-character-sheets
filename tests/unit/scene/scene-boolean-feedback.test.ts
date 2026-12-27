@@ -73,6 +73,9 @@ describe('причина отказа → ключ тоста', () => {
       'scenes.booleanFailedGeometry',
     );
     expect(booleanFailureToastKey('limit')).toBe('scenes.booleanFailedLimit');
+    expect(booleanFailureToastKey('line_wall')).toBe(
+      'scenes.booleanFailedLineWall',
+    );
   });
 
   it('computeBooleanResult возвращает null на невалидных операндах', () => {

@@ -34,10 +34,12 @@ const WALL = 'wall' as const;
 
 const SMALL_RECT: SceneShapePrimitive = {
   ...makeRect(GRID, point(2, 2), point(3, 3), WALL)!,
+  wallMode: 'line' as const,
   id: 'sp_0000000012',
 };
 const SMALL_WALL_ELLIPSE: SceneShapePrimitive = {
   ...makeEllipse(GRID, point(7, 7), point(9, 9), WALL)!,
+  wallMode: 'line' as const,
   id: 'sp_0000000013',
 };
 const FLOOR_RECT: SceneShapePrimitive = {
@@ -88,6 +90,7 @@ describe('window: размеры и границы (windowSize 0.5…5, по у�
     const gapFor = (windowSize: number): number => {
       const ellipse = {
         ...makeEllipse(GRID, point(5, 5), point(11, 11), WALL)!,
+        wallMode: 'line' as const,
         id: 'sp_0000000020',
       };
       const result = splitClosedPrimitivesByLine(

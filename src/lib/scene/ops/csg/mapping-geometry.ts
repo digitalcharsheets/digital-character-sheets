@@ -5,6 +5,7 @@ import type {
   ScenePoint,
   ScenePrimitiveRole,
   SceneShapePrimitive,
+  SceneWallMode,
 } from '../../model';
 import {
   arcsShareEllipse,
@@ -54,6 +55,7 @@ export interface PrimitiveStyle {
   dash?: boolean;
   dashSpacing?: number;
   groupId?: string;
+  wallMode?: SceneWallMode;
 }
 
 export interface PreparedComponent {

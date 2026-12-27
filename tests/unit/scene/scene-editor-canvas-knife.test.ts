@@ -39,6 +39,7 @@ const RECT_A = {
 };
 const RECT_B = {
   ...makeRect(TEST_SCENE_GRID, { x: 8, y: 2 }, { x: 12, y: 6 }, 'wall')!,
+  wallMode: 'line' as const,
   id: 'sp_BBBBBBBBBB',
 };
 const GUARD = {
@@ -51,6 +52,7 @@ const CIRCLE_FILL = {
 };
 const CIRCLE_WALL = {
   ...makeEllipse(TEST_SCENE_GRID, { x: 5, y: 5 }, { x: 11, y: 11 }, 'wall')!,
+  wallMode: 'line' as const,
   id: 'sp_WWWWWWWWWA',
 };
 

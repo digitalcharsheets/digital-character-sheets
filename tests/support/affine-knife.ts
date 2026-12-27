@@ -145,6 +145,7 @@ export function cubicSquarePath(
     dashSpacing: 3,
     groupId: 'grp_0000000004',
     ...(matrix === undefined ? {} : { matrix }),
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     contours: [{ closed: true, start: { x: 8, y: 4 }, segments }],
     ...overrides,
   };

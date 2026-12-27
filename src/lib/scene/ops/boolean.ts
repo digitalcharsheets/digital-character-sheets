@@ -1,6 +1,7 @@
 import { countScenePoints, SCENE_LIMITS } from '../limits';
 import type { ScenePrimitive, SceneRecord } from '../model';
 import { parseSceneValue } from '../validation';
+import { resolveWallMode } from '../wall-mode';
 import {
   booleanComponents,
   mapCsgComponents,
@@ -39,7 +40,7 @@ export { isClosedPrimitive };
 export type BooleanOperationKind = CsgKind;
 
 /** Причина отказа rich-API; совпадает с кодами CSG-ядра. */
-export type BooleanFailureReason = CsgFailureReason;
+export type BooleanFailureReason = CsgFailureReason | 'line_wall';
 
 export interface BooleanOperationRequest {
   kind: BooleanOperationKind;
@@ -68,6 +69,9 @@ function styleOf(primitive: ScenePrimitive): CsgStyle {
       ? {}
       : { dashSpacing: primitive.dashSpacing }),
     ...(primitive.groupId === undefined ? {} : { groupId: primitive.groupId }),
+    ...(resolveWallMode(primitive) === 'area'
+      ? { wallMode: 'area' as const }
+      : {}),
   };
 }
 
@@ -100,6 +104,9 @@ function plan(
   );
   if (operands.length !== unique.length) return null;
   if (!operands.every(isClosedPrimitive)) return null;
+  if (operands.some((primitive) => resolveWallMode(primitive) === 'line')) {
+    return null;
+  }
   const base =
     kind === 'merge' || baseId === undefined
       ? operands[0]
@@ -205,6 +212,12 @@ export function booleanOperation(
   request: BooleanOperationRequest,
 ): BooleanOperationResult {
   const { kind, ids, baseId } = request;
+  const requested = scene.primitives.filter((primitive) =>
+    ids.includes(primitive.id),
+  );
+  if (requested.some((primitive) => resolveWallMode(primitive) === 'line')) {
+    return { ok: false, reason: 'line_wall' };
+  }
   const prepared = plan(scene, kind, ids, baseId);
   if (!prepared) return { ok: false, reason: 'invalid_operands' };
   const ordered =
@@ -268,5 +281,8 @@ export function canBoolean(scene: SceneRecord, ids: string[]): boolean {
     ids.includes(primitive.id),
   );
   if (operands.length < 2) return false;
-  return operands.every(isClosedPrimitive);
+  return operands.every(
+    (primitive) =>
+      isClosedPrimitive(primitive) && resolveWallMode(primitive) !== 'line',
+  );
 }

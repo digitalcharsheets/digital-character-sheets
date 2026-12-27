@@ -147,6 +147,7 @@ describe('window: круглая стена (ellipse) → открытая arc �
     // Малая круглая стена r=1: хорда y=8.5 пересекает окружность на 30° и 150°.
     const small: SceneShapePrimitive = {
       ...makeEllipse(GRID, point(7, 7), point(9, 9), WALL)!,
+      wallMode: 'line',
       id: 'sp_0000000021',
     };
     const half = 1.5;

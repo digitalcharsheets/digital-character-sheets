@@ -168,6 +168,7 @@ const FLOOR_RECT: SceneShapePrimitive = {
 };
 const WALL_RECT: SceneShapePrimitive = {
   ...makeRect(GRID, point(10, 2), point(14, 8), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000012',
 };
 const OPEN_WALL: SceneShapePrimitive = {
@@ -180,6 +181,7 @@ const OPEN_DECOR: SceneShapePrimitive = {
 };
 const WALL_ELLIPSE: SceneShapePrimitive = {
   ...makeEllipse(GRID, point(16, 2), point(22, 8), 'wall')!,
+  wallMode: 'line',
   id: 'sp_0000000015',
 };
 const WALL_CLOSED_PATH: ScenePathPrimitive = {
@@ -188,6 +190,7 @@ const WALL_CLOSED_PATH: ScenePathPrimitive = {
     [point(16, 10), point(20, 10), point(20, 14), point(16, 14)],
     { role: 'wall', closed: true },
   ),
+  wallMode: 'line',
   id: 'sp_0000000016',
 };
 

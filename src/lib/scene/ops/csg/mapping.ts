@@ -95,6 +95,7 @@ export function csgStyleFields(
       ? {}
       : { dashSpacing: style.dashSpacing }),
     ...(style.groupId === undefined ? {} : { groupId: style.groupId }),
+    ...(style.wallMode === undefined ? {} : { wallMode: style.wallMode }),
   };
 }
 

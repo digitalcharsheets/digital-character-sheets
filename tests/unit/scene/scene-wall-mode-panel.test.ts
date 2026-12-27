@@ -155,3 +155,22 @@ describe('ScenePropertiesPanel: режим стены', () => {
     expect(screen.queryByTestId('scene-wall-mode')).toBeNull();
   });
 });
+
+describe('Boolean: line-стена', () => {
+  it('в смешанном выборе Boolean недоступен и показана причина', () => {
+    const wall = wallRect('line', 'sp_wm_boolean_line');
+    const floor = makeRect(GRID, { x: 2, y: 8 }, { x: 6, y: 12 }, 'floor')!;
+    render(
+      createElement(
+        ScenePropertiesPanel,
+        panelProps({
+          targetScene: shapeScene([wall, floor]),
+          value: selection(wall.id, floor.id),
+        }),
+      ),
+    );
+    expect(screen.queryByTestId('boolean-controls')).toBeNull();
+    expect(screen.getByText('scenes.booleanLineWallHint')).toBeInTheDocument();
+    expect(screen.queryByText('scenes.booleanHint')).toBeNull();
+  });
+});

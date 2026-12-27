@@ -20,6 +20,7 @@ import {
   type SceneRecord,
   type SceneSelection,
   type SceneShapePrimitive,
+  type SceneWallMode,
   type SplitClosedPrimitivesResult,
 } from '@/lib/scene';
 
@@ -131,6 +132,7 @@ export interface StyleOptions {
   dash?: boolean;
   dashSpacing?: number;
   groupId?: string;
+  wallMode?: SceneWallMode;
 }
 
 function styleFields(style: StyleOptions): {
@@ -151,6 +153,7 @@ function styleFields(style: StyleOptions): {
       ? {}
       : { dashSpacing: style.dashSpacing }),
     ...(style.groupId === undefined ? {} : { groupId: style.groupId }),
+    ...(style.wallMode === undefined ? {} : { wallMode: style.wallMode }),
   };
 }
 
@@ -469,7 +472,14 @@ export function wallCircle(
     id,
     matrix,
     { cx: 8, cy: 8, rx: 3, ry: 3 },
-    { role: 'wall', opacity: 0.8, label: 'Башня', dash: true, dashSpacing: 2 },
+    {
+      role: 'wall',
+      wallMode: 'line',
+      opacity: 0.8,
+      label: 'Башня',
+      dash: true,
+      dashSpacing: 2,
+    },
   );
 }
 
@@ -484,6 +494,7 @@ export function wallEllipse(
     { cx: 8, cy: 8, rx: 4, ry: 2 },
     {
       role: 'wall',
+      wallMode: 'line',
       opacity: 0.8,
       label: 'Эллипс-стена',
       dash: true,
@@ -513,6 +524,7 @@ export function wallRect(
     { x: 4, y: 5, w: 8, h: 6 },
     {
       role: 'wall',
+      wallMode: 'line',
       opacity: 0.6,
       label: 'Комната',
       dash: true,
@@ -529,7 +541,7 @@ export function wallCirclePath(
   return circlePathShape(
     id,
     matrix,
-    { role: 'wall', label: 'Кольцо-стена' },
+    { role: 'wall', wallMode: 'line', label: 'Кольцо-стена' },
     { radius: 3, width: 0.4 },
   );
 }
@@ -539,7 +551,12 @@ export function wallCubic(
   id: string,
   matrix?: SceneMatrix,
 ): SceneShapePrimitive {
-  return cubicBlobShape(id, matrix, { role: 'wall', label: 'Свод' }, 0.4);
+  return cubicBlobShape(
+    id,
+    matrix,
+    { role: 'wall', wallMode: 'line', label: 'Свод' },
+    0.4,
+  );
 }
 
 /** Круг-заливка r=3 (озеро) со стилем, подписью и группой. */

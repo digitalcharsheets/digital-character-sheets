@@ -345,6 +345,28 @@ export function SceneWallModeField({
   );
 }
 
+/** Есть ли в выделении замкнутая line-стена (Boolean её не использует). */
+export function selectionHasLineWall(
+  primitives: readonly ScenePrimitive[],
+): boolean {
+  return primitives.some(
+    (primitive) =>
+      primitive.kind !== 'label' &&
+      primitive.role === 'wall' &&
+      isClosedPrimitive(primitive) &&
+      resolveWallMode(primitive) === 'line',
+  );
+}
+
+/** Ключ подсказки Boolean: отдельная причина, если выбрана line-стена. */
+export function selectionBooleanHint(
+  primitives: readonly ScenePrimitive[],
+): 'scenes.booleanLineWallHint' | 'scenes.booleanHint' {
+  return selectionHasLineWall(primitives)
+    ? 'scenes.booleanLineWallHint'
+    : 'scenes.booleanHint';
+}
+
 export function shapePointCount(primitive: ScenePrimitive): number | null {
   if (primitive.kind === 'polygon' || primitive.kind === 'polyline') {
     return primitive.points.length;

@@ -41,6 +41,7 @@ const WALL_CLOSED_PATH: ScenePathPrimitive = {
     label: 'Стена',
     opacity: 0.7,
   }),
+  wallMode: 'line',
   id: 'sp_0000000003',
 };
 const WALL_OPEN_POLYLINE: SceneShapePrimitive = {

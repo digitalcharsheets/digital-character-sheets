@@ -58,6 +58,7 @@ function operands(size: number, role: 'water' | 'wall'): ScenePrimitive[] {
       rx: 2,
       ry: 1.5,
       role,
+      ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
       matrix: rotationAbout(30, cx, 8),
     }),
   );

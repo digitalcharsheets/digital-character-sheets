@@ -56,6 +56,7 @@ const WALL_CLOSED_PATH: ScenePathPrimitive = {
     closed: true,
     label: 'Стена',
   }),
+  wallMode: 'line',
   id: 'sp_0000000004',
 };
 const WALL_OPEN_PATH: ScenePathPrimitive = {

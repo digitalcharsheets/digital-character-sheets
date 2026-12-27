@@ -8,7 +8,9 @@ export const enScenes = {
   'scenes.playerEmptyHint':
     'Scenes appear here when the GM marks them as visible to players.',
   'scenes.booleanFailed':
-    'Nothing to combine: select at least two closed shapes (rectangle, ellipse, arc, polygon, path or a closed wall).',
+    'Nothing to combine: select at least two closed shapes (rectangle, ellipse, arc, polygon, path or a closed area wall). Line walls are not used.',
+  'scenes.booleanFailedLineWall':
+    'Line walls do not participate in Boolean operations. Switch them to Area or exclude them from the selection.',
   'scenes.booleanFailedGeometry':
     'Could not build an exact result: the shapes touch or overlap ambiguously. Adjust them and run the operation again.',
   'scenes.booleanFailedLimit':
@@ -17,7 +19,9 @@ export const enScenes = {
   'scenes.merge': 'Merge',
   'scenes.subtract': 'Subtract',
   'scenes.booleanHint':
-    'Merge unites the selected closed shapes; Subtract cuts the others out of the chosen base. Inner holes are kept.',
+    'Merge unites the selected closed shapes; Subtract cuts the others out of the chosen base. Inner holes are kept. Line walls are not used.',
+  'scenes.booleanLineWallHint':
+    'Line walls are excluded from Boolean operations. Switch them to Area or remove them from the selection.',
   'scenes.booleanBase': 'Subtract from:',
   'scenes.booleanBaseHint':
     'Subtracted from the chosen base; the other selected shapes are cut out. Inner holes are kept.',
