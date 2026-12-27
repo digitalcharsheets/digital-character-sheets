@@ -10,6 +10,7 @@ import {
   SCENE_TEMPLATE_IDS,
   SCENE_TEMPLATES,
   SceneTemplateError,
+  type ScenePrimitive,
   type SceneRecord,
   type SceneTemplate,
 } from '@/lib/scene';
@@ -138,7 +139,7 @@ describe('встроенные шаблоны сцены', () => {
       ),
     ).toBe(true);
     expect(room?.primitives.filter((p) => p.groupId !== undefined).length).toBe(
-      6,
+      7,
     );
 
     const corridor = getSceneTemplate('corridor');
@@ -154,6 +155,34 @@ describe('встроенные шаблоны сцены', () => {
           primitive.kind !== 'label' && primitive.role === 'hazard',
       ),
     ).toBe(true);
+  });
+
+  it('room/corridor: дверные проёмы не перекрыты area-стенами', () => {
+    for (const id of ['room', 'corridor'] as const) {
+      const template = getSceneTemplate(id);
+      if (!template) throw new Error(`${id} template missing`);
+      const rects = template.primitives.filter(
+        (primitive): primitive is Extract<ScenePrimitive, { kind: 'rect' }> =>
+          primitive.kind === 'rect',
+      );
+      const walls = rects.filter((primitive) => primitive.role === 'wall');
+      const doors = rects.filter((primitive) => primitive.role === 'door');
+      expect(doors.length, `${id}: двери`).toBeGreaterThan(0);
+      for (const door of doors) {
+        for (const wall of walls) {
+          const overlapX =
+            Math.min(door.x + door.w, wall.x + wall.w) -
+            Math.max(door.x, wall.x);
+          const overlapY =
+            Math.min(door.y + door.h, wall.y + wall.h) -
+            Math.max(door.y, wall.y);
+          expect(
+            overlapX > 0.001 && overlapY > 0.001,
+            `${id}: дверь ${door.id} перекрыта стеной ${wall.id}`,
+          ).toBe(false);
+        }
+      }
+    }
   });
 
   it('«Арена» — враг 2×2 с HP, «Лагерь» — бумага и два NPC с HP', () => {
@@ -208,8 +237,8 @@ describe('instantiateSceneTemplate', () => {
       }
       return [...counts.values()].sort((a, b) => a - b);
     };
-    expect(groupSizes(first)).toEqual([2, 4]);
-    expect(groupSizes(second)).toEqual([2, 4]);
+    expect(groupSizes(first)).toEqual([2, 5]);
+    expect(groupSizes(second)).toEqual([2, 5]);
     const firstGroups = new Set(
       first.primitives.map((p) => p.groupId).filter(Boolean),
     );
