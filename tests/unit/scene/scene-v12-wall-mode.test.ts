@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   addVertexAt,
   duplicatePrimitives,
+  makeEllipse,
+  makePath,
+  makePolygon,
+  makePolyline,
+  makeRect,
   normalizeSceneRecord,
   parseSceneValue,
   resolveWallMode,
@@ -60,7 +65,6 @@ describe('v12: wallMode', () => {
     expect(parsed.v).toBe(SCENE_SCHEMA_VERSION);
     expect(parsed.primitives[0]).toMatchObject({ wallMode: 'area' });
   });
-
   it('явный режим сохраняется', () => {
     const parsed = parseSceneValue(
       rawScene([rect({ wallMode: 'line' })]),
@@ -69,7 +73,6 @@ describe('v12: wallMode', () => {
     );
     expect(parsed.primitives[0]).toMatchObject({ wallMode: 'line' });
   });
-
   it('открытая стена и не-стена не хранят режим', () => {
     const open = {
       id: 'sp_0000000003',
@@ -357,5 +360,41 @@ describe('редактор: режим стены', () => {
     const copy = duplicatePrimitives(source, [wall.id]).scene;
     expect(copy.primitives).toHaveLength(2);
     expect(copy.primitives[1]).toMatchObject({ wallMode: 'area' });
+  });
+});
+describe('v12: новые замкнутые стены редактора', () => {
+  it('фабрики rect/ellipse/polygon/path дают area, открытая polyline — без режима', () => {
+    const grid = { cols: 24, rows: 16, unit: 'ft' as const, size: 5 };
+    const rect = makeRect(grid, { x: 1, y: 1 }, { x: 5, y: 4 }, 'wall')!;
+    const ellipse = makeEllipse(grid, { x: 1, y: 5 }, { x: 4, y: 8 }, 'wall')!;
+    const polygon = makePolygon(
+      [
+        { x: 6, y: 1 },
+        { x: 10, y: 1 },
+        { x: 8, y: 4 },
+      ],
+      'wall',
+    );
+    const closedPath = makePath(
+      grid,
+      [
+        { x: 11, y: 1 },
+        { x: 14, y: 1 },
+        { x: 14, y: 4 },
+        { x: 11, y: 4 },
+      ],
+      { role: 'wall', closed: true },
+    );
+    const open = makePolyline(
+      [
+        { x: 1, y: 10 },
+        { x: 5, y: 10 },
+      ],
+      'wall',
+    );
+    for (const shape of [rect, ellipse, polygon, closedPath]) {
+      expect(resolveWallMode(shape), shape.kind).toBe('area');
+    }
+    expect(resolveWallMode(open)).toBeUndefined();
   });
 });
