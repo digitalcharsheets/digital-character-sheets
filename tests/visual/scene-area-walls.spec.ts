@@ -5,31 +5,48 @@ import { getSceneTemplate } from '@/lib/scene';
 import { screenshotPage } from './helpers';
 import {
   openScratchDisplay,
+  openScratchEditor,
   openScratchViewer,
   seedScratchScene,
 } from './scene-scratch-helpers';
 
 /**
- * Area-стены в диораме на реальных пресетах `room`/`arena`: просмотр и ТВ.
- * GM-RUN в этот этап остаётся flat (area-заливка flat — этап 3). Старые
- * line-эталоны (arena, viewer) не меняются.
+ * Area-стены на реальных пресетах `room`/`arena`: редактор, flat/skew,
+ * диорама, GM-RUN и ТВ. Старые line-эталоны (arena, viewer) не меняются.
  */
 test.describe('area-стены: room и arena', () => {
   test(
-    'desktop: диорама и ТВ для room и arena',
+    'desktop: редактор, flat/skew, диорама, GM-RUN и ТВ для room и arena',
     { tag: ['@desktop'] },
     async ({ page, context }) => {
-      for (const { templateId, sceneName, viewer, tv } of [
+      for (const {
+        templateId,
+        sceneName,
+        editor,
+        flat,
+        skew,
+        diorama,
+        gmRun,
+        tv,
+      } of [
         {
           templateId: 'room',
           sceneName: 'Area room',
-          viewer: 'area-room-diorama-desktop-en.png',
+          editor: 'area-room-editor-desktop-en.png',
+          flat: 'area-room-flat-desktop-en.png',
+          skew: 'area-room-skew-desktop-en.png',
+          diorama: 'area-room-diorama-desktop-en.png',
+          gmRun: 'area-room-gm-run-desktop-en.png',
           tv: 'area-room-tv-en.png',
         },
         {
           templateId: 'arena',
           sceneName: 'Area arena',
-          viewer: 'area-arena-diorama-desktop-en.png',
+          editor: 'area-arena-editor-desktop-en.png',
+          flat: 'area-arena-flat-desktop-en.png',
+          skew: 'area-arena-skew-desktop-en.png',
+          diorama: 'area-arena-diorama-desktop-en.png',
+          gmRun: 'area-arena-gm-run-desktop-en.png',
           tv: 'area-arena-tv-en.png',
         },
       ] as const) {
@@ -47,12 +64,32 @@ test.describe('area-стены: room и arena', () => {
           },
         });
 
+        await openScratchEditor(page, context, scratch.partyId, sceneName);
+        await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+        await screenshotPage(page, editor, { maskAvatar: false });
+
         await openScratchViewer(page, context, scratch.partyId, sceneName);
+        await page.getByTestId('scene-view-flat').click();
+        await expect(
+          page.getByTestId('scene-viewer').getByTestId('display-scene'),
+        ).toHaveAttribute('data-view', 'flat');
+        await expect(page.getByTestId('scene-canvas')).toBeVisible();
+        await screenshotPage(page, flat, { maskAvatar: false });
+        await page.getByTestId('scene-view-skew').click();
+        await expect(
+          page.getByTestId('scene-viewer').getByTestId('display-scene'),
+        ).toHaveAttribute('data-view', 'skew');
+        await screenshotPage(page, skew, { maskAvatar: false });
         await page.getByTestId('scene-view-diorama').click();
         await expect(page.getByTestId('diorama-svg')).toBeVisible();
-        await screenshotPage(page, viewer, {
+        await screenshotPage(page, diorama, {
           maskAvatar: false,
         });
+
+        await page.getByTestId('scene-viewer-run').click();
+        await expect(page.getByTestId('gm-run')).toBeVisible();
+        await expect(page.getByTestId('gm-run-map')).toBeVisible();
+        await screenshotPage(page, gmRun, { maskAvatar: false });
 
         await openScratchDisplay(page, context, scratch.token);
         await page.getByTestId('display-view-diorama').click();
