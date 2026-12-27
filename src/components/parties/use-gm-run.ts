@@ -9,7 +9,10 @@ import type {
   SceneView,
 } from '@/components/scene/scene-editor-types';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
-import { useSceneSession } from '@/components/scene/use-scene-session';
+import {
+  useSceneSession,
+  type SceneSession,
+} from '@/components/scene/use-scene-session';
 import { useTranslation } from '@/context/language-context';
 import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
@@ -107,6 +110,35 @@ export function useGmRun({
 }): GmRunController {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const handleActiveError = useCallback(() => {
+    toast({ variant: 'destructive', title: t('scenes.runActivateError') });
+  }, [t, toast]);
+  const session = useSceneSession({
+    partyId,
+    mode: 'run',
+    readOnly,
+    initialSceneId,
+    onActiveError: handleActiveError,
+  });
+  return useGmRunWithSession(session, { partyId, readOnly });
+}
+
+/**
+ * Ведение на уже созданном сеансе — для мастерской, где сеанс общий с
+ * редактированием. Автономный `useGmRun` выше создаёт сеанс сам.
+ */
+export function useGmRunWithSession(
+  session: SceneSession,
+  {
+    partyId,
+    readOnly,
+  }: {
+    partyId: string;
+    readOnly: boolean;
+  },
+): GmRunController {
+  const { t } = useTranslation();
+  const { toast } = useToast();
   const router = useRouter();
   const { navigateBackTo } = useBackNavigation();
 
@@ -119,19 +151,8 @@ export function useGmRun({
     setUndoStack([]);
     setRedoStack([]);
   }, []);
-  const handleActiveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.runActivateError') });
-  }, [t, toast]);
-
-  const session = useSceneSession({
-    partyId,
-    mode: 'run',
-    readOnly,
-    initialSceneId,
-    onActiveError: handleActiveError,
-    onSceneSwitch: clearForSceneSwitch,
-  });
   const {
+    setSceneSwitch,
     list,
     listError,
     loadList,
@@ -161,6 +182,11 @@ export function useGmRun({
     applyScene,
     loadScene,
   } = session;
+
+  useEffect(() => {
+    setSceneSwitch(clearForSceneSwitch);
+    return () => setSceneSwitch(undefined);
+  }, [clearForSceneSwitch, setSceneSwitch]);
 
   // Текущая сцена — часть адреса. `?scene=` больше не одноразовый и не
   // включает эфир: он задаёт место, а ТВ меняется только тумблером. После

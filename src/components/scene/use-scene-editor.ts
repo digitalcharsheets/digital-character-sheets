@@ -11,7 +11,10 @@ import {
 import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
 import { useSceneClipboard } from '@/components/scene/use-scene-clipboard';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
-import { useSceneSession } from '@/components/scene/use-scene-session';
+import {
+  useSceneSession,
+  type SceneSession,
+} from '@/components/scene/use-scene-session';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
@@ -42,10 +45,44 @@ import { useSceneShortcuts } from './use-scene-shortcuts';
 export function useSceneEditorController({
   partyId,
   archived,
+  initialSceneId = null,
 }: {
   partyId: string;
   archived: boolean;
+  /** Сцена из URL мастерской; в старой вкладке обычно null. */
+  initialSceneId?: string | null;
 }) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { isSmallScreen } = useViewportFlags();
+  const readOnly = archived || isSmallScreen;
+  const handleActiveError = useCallback(() => {
+    toast({ variant: 'destructive', title: t('scenes.saveError') });
+  }, [t, toast]);
+  const session = useSceneSession({
+    partyId,
+    mode: 'edit',
+    readOnly,
+    initialSceneId,
+    onActiveError: handleActiveError,
+  });
+  return useSceneEditorControllerWithSession(session, { partyId, archived });
+}
+
+/**
+ * Редактор на уже созданном сеансе — для мастерской, где сеанс общий с
+ * ведением. Автономный `useSceneEditorController` создаёт сеанс сам.
+ */
+export function useSceneEditorControllerWithSession(
+  session: SceneSession,
+  {
+    partyId,
+    archived,
+  }: {
+    partyId: string;
+    archived: boolean;
+  },
+) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const { isSmallScreen, isTabletScreen } = useViewportFlags();
@@ -87,17 +124,7 @@ export function useSceneEditorController({
     applyStacks([], []);
     setSelection(null);
   }, [applyStacks]);
-  const handleActiveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.saveError') });
-  }, [t, toast]);
-
-  const session = useSceneSession({
-    partyId,
-    mode: 'edit',
-    readOnly,
-    onActiveError: handleActiveError,
-    onSceneSwitch: clearForSceneSwitch,
-  });
+  const { setSceneSwitch, ...rest } = session;
   const {
     list,
     setList,
@@ -129,8 +156,13 @@ export function useSceneEditorController({
     conflictRemote,
     setConflictRemote,
     applyScene,
-  } = session;
+  } = rest;
   const resetSceneSave = saveController.reset;
+
+  useEffect(() => {
+    setSceneSwitch(clearForSceneSwitch);
+    return () => setSceneSwitch(undefined);
+  }, [clearForSceneSwitch, setSceneSwitch]);
 
   const [tool, setTool] = useState<SceneTool>('select');
   const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');

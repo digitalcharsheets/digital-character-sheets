@@ -69,6 +69,8 @@ export interface SceneSession {
   reorderScenes: (ids: string[]) => Promise<void>;
   roster: SceneRosterEntry[];
   memberColors: Record<string, string>;
+  /** Режим регистрирует сброс undo/выделения при смене документа. */
+  setSceneSwitch: (handler: (() => void) | undefined) => void;
   /** Текущая сцена мастера (не обязательно активная на ТВ). */
   sceneId: string | null;
   setSceneId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -146,6 +148,9 @@ export function useSceneSession({
   const loadRequestRef = useRef(0);
   const activeErrorRef = useRef(onActiveError);
   const sceneSwitchRef = useRef(onSceneSwitch);
+  const setSceneSwitch = useCallback((handler: (() => void) | undefined) => {
+    sceneSwitchRef.current = handler;
+  }, []);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
@@ -421,6 +426,7 @@ export function useSceneSession({
     reorderScenes,
     roster,
     memberColors,
+    setSceneSwitch,
     sceneId: selectedId,
     setSceneId: setSelectedId,
     sceneIdRef,
