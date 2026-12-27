@@ -364,11 +364,17 @@ test('02-scene — GM builds a location and a scene', async ({ browser }) => {
     await locationCard.getByTestId('location-preview').click();
     const viewer = page.getByTestId('location-viewer');
     await expect(viewer).toBeVisible();
-    const sceneTile = viewer.getByRole('button', {
-      name: /^Scene “Hall of the Drowned” at 0,0/,
-    });
-    await expect(sceneTile).toBeVisible({ timeout: 15_000 });
-    await sceneTile.click();
+    const viewerFrame = viewer.getByTestId('location-viewer-frame');
+    await expect(viewerFrame).toBeVisible({ timeout: 15_000 });
+    const frameBox = await viewerFrame.boundingBox();
+    if (!frameBox) {
+      throw new Error('02-scene: рамка карты локации не найдена');
+    }
+    // Композитная карта: Hall of the Drowned занимает область (0,0).
+    await page.mouse.click(
+      frameBox.x + frameBox.width * 0.25,
+      frameBox.y + frameBox.height * 0.3,
+    );
     const sceneViewer = page.getByTestId('scene-viewer');
     await expect(sceneViewer).toBeVisible();
     await expect(sceneViewer.getByText('Drowned guard').first()).toBeVisible({
