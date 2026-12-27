@@ -28,6 +28,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.63.0-rc.2] - 2026-12-27
+
 ### Added
 
 - **Public presentation and opt-in demo access.** `dcs.config.json` gains a top-level `showcase` block with `presentation` and `demo`, both false by default. With `presentation=true`, a guest on `/` sees a product presentation, `/showcase` serves the same presentation to any visitor by direct URL; `/` for a signed-in user remains the dashboard. With `demo=true`, `/demo` and guest character creation (`/new`, `/new/manual`) stay available; with `demo=false` they redirect to `/` and `/login`. The login page links to `/demo` only when demo is on and presentation is off, and the empty dashboard's welcome link is rendered only when demo is on. `/share`, `/display`, `/connect` and the API are unaffected. The presentation uses real stills from the refreshed demo recording, keeps its game-independent copy generic, and does not import the game registry or a character sheet. `/demo` keeps the live character-sheet preview and adds capability cards, the refreshed GIF and a closing CTA. The README demo GIF, poster and `docs/media/demo.json` were re-recorded on 0.63 with the existing demo pipeline. Existing installations without the `showcase` block get both flags off and need to opt in explicitly.
