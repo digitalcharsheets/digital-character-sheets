@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
 
 import { useInstanceConfig } from '@/context/instance-config-context';
 import { useTranslation } from '@/context/language-context';
@@ -18,13 +17,24 @@ import { phrasePolicyError } from '@/lib/security/phrase-policy';
 
 import type { AuthFailure, AuthMode, TwoFactorState } from './types';
 
+/*
+  Гостевой `/` при выключенной витрине отвечает 307 на `/login`. Клиентский
+  роутер мог успеть сделать prefetch `/` до входа и закэшировать этот редирект;
+  тогда `router.push('/')` после установки cookie оставил бы пользователя на
+  форме входа. Полная навигация перечитывает свежую сессию и гарантирует
+  дашборд; гостевой черновик, который превращает CharacterProvider, сюда не
+  попадает — его ветка возвращается раньше.
+*/
+function continueAfterAuth(path: string): void {
+  if (typeof window !== 'undefined') window.location.assign(path);
+}
+
 /**
  * Состояние и обработчики страницы входа. Разметка вынесена в секции, а
  * переходы между шагами (пароль → второй фактор, восстановление в два шага)
  * остаются здесь одним автоматом, чтобы условия не разъезжались по файлам.
  */
 export function useLoginPage() {
-  const router = useRouter();
   const { login, register, accountExists, restoreSession } = useLocalAuth();
   const [consent, setConsent] = useState(false);
   const { language, setLanguage, t } = useTranslation();
@@ -147,7 +157,7 @@ export function useLoginPage() {
     // Вернуться туда, откуда человека выкинуло: ссылку на лист он открывал
     // осознанно, и главная вместо неё выглядит как потеря.
     if (returnTo) {
-      router.push(returnTo);
+      continueAfterAuth(returnTo);
       return;
     }
 
@@ -155,9 +165,9 @@ export function useLoginPage() {
     // автоматически (CharacterProvider оставит его плашкой на дашборде),
     // поэтому здесь обычный переход на главную.
     if (result.isNewUser || !result.user?.hasRecoveryPhrase) {
-      router.push('/?setup_phrase=true');
+      continueAfterAuth('/?setup_phrase=true');
     } else {
-      router.push('/');
+      continueAfterAuth('/');
     }
   };
 
@@ -504,7 +514,7 @@ export function useLoginPage() {
       // Фраза задана при регистрации — модалка setup_phrase не нужна.
       // Со ссылкой на чужой лист вернём туда: страница сама объяснит, что
       // листа нет в этом аккаунте.
-      router.push(returnTo ?? '/');
+      continueAfterAuth(returnTo ?? '/');
     } else {
       setError(mapRegisterError(result));
       setIsLoading(false);

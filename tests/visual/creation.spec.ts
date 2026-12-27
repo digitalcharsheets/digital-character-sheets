@@ -321,7 +321,8 @@ test.describe('регистрация: вход и переход на глав�
     await expect(page).toHaveURL((url) => url.pathname === '/', {
       timeout: 30_000,
     });
-    await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
+    // Новый пустой аккаунт по контракту стартует с экрана первого входа.
+    await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
 
     // Вход действительно выполнен: та же cookie-сессия отдаёт профиль, а в
     // шапке нет гостевой кнопки «Login / Register».
