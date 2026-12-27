@@ -1443,12 +1443,12 @@ converted data, so treat this as a one-way baseline change.
    `matrix`, optional token `groupId` and, on every location, a boolean
    `visibleToPlayers` (since 5.2 a table carries scene portals, since 5.3 the
    location canvas, since 5.6 the matrix, since 5.7 the texture, since 5.8
-   token groups, since 5.9 `width` on every shape and since 5.10 location
-   visibility). Import accepts 5.0–5.11; a 5.11/5.10 location without
+   token groups, since 5.9 `width` on every shape, since 5.10 location
+   visibility and since 5.11 `wallMode`). Import accepts 5.0–5.11; a 5.11/5.10 location without
    `visibleToPlayers`, a 5.7–5.10 scene without `texture`, an invalid `width`
    in 5.9/5.10, a `width` on `rect`/`ellipse`/`polygon`/closed `arc` in a
    5.0–5.8 file and a token `groupId` in a 5.0–5.7 file are `invalid_table`;
-   5.9 and older locations import hidden, a 5.6/5.7 scene becomes v11 with
+   5.9 and older locations import hidden, a 5.6/5.7 scene becomes v12 with
    `texture: 'off'` (5.6), and a 5.8/5.9 scene becomes v12 with its groups,
    matrix and texture.
 3. Start the current build and check `/api/version`, `/api/health` and the
