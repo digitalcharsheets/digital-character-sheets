@@ -95,7 +95,7 @@ function setup(
   const stub = createLibraryStub(server);
   const list = actionList(server);
   const openSceneEditor = vi.fn();
-  const loadList = vi.fn(async () => undefined);
+  const loadList = vi.fn(async () => null);
   const { result } = renderHook(
     () =>
       useSceneSceneActions({

@@ -263,6 +263,31 @@ describe('активная сцена: desired-state и гонки', () => {
     expect(screen(result)).toEqual({ active: SCENE_C_ID, rev: 12 });
   });
 
+  it('showActive сообщает результат цели: успех true, вытеснение false', async () => {
+    const { result, pending } = await setupActive();
+    let superseded: boolean | undefined;
+    let current: boolean | undefined;
+    act(() => {
+      void result.current.showActive(SCENE_B_ID).then((ok) => {
+        superseded = ok;
+      });
+    });
+    await settle();
+    act(() => {
+      void result.current.showActive(SCENE_C_ID).then((ok) => {
+        current = ok;
+      });
+    });
+    await settle();
+    await vi.waitFor(() => expect(superseded).toBe(false));
+
+    // B ещё в полёте, но C уже вытеснила его: после ответа B уходит C.
+    await answer(pending[0], SCENE_B_ID, 10);
+    expect(current).toBeUndefined();
+    await answer(pending[1], SCENE_C_ID, 11);
+    await vi.waitFor(() => expect(current).toBe(true));
+  });
+
   it('размонтирование во время запроса: поздний ответ не шлёт новый PUT и не тостит', async () => {
     const { result, pending, activeCalls, unmount } = await setupActive();
     click(result, SCENE_B_ID);

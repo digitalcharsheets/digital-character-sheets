@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  useSceneSession,
+  type SceneSessionMode,
+} from '@/components/scene/use-scene-session';
+
+import { makeTestScene } from '@tests/support/scene-fixtures';
+
+/**
+ * ─── LANDMARK: SCENE SESSION HANDOVER ────────────────────────────────────
+ * Один сеанс держит список, ростер, сцену, камеру и сохранение. Смена режима
+ * пересоздаёт только контроллер сохранения: список/ростер/сцену заново не
+ * грузим, камера остаётся общей.
+ */
+
+const PARTY = 'p_AAAAAAAAAA';
+const { fetchSceneList, fetchRoster, fetchSceneRecord, setActiveSceneRequest } =
+  vi.hoisted(() => ({
+    fetchSceneList: vi.fn(),
+    fetchRoster: vi.fn(),
+    fetchSceneRecord: vi.fn(),
+    setActiveSceneRequest: vi.fn(),
+  }));
+
+vi.mock('@/components/scene/scene-client', () => ({
+  fetchSceneList,
+  fetchRoster,
+  fetchSceneRecord,
+  reorderScenesRequest: vi.fn(),
+  setActiveSceneRequest,
+}));
+vi.mock('@/context/language-context', () => ({
+  useTranslation: () => ({ language: 'en', t: (key: string) => key }),
+}));
+vi.mock('@/hooks/use-toast', () => ({
+  useToast: () => ({ toast: vi.fn(), dismiss: vi.fn() }),
+}));
+
+const SCENE = makeTestScene({ id: 'sc_AAAAAAAAAA', name: 'A' });
+const LIST = {
+  scenes: [
+    {
+      id: SCENE.id,
+      name: SCENE.name,
+      createdAt: SCENE.createdAt,
+      updatedAt: SCENE.updatedAt,
+    },
+  ],
+  chapters: [],
+  locations: [],
+  activeSceneId: SCENE.id,
+  scenesRev: 1,
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  fetchSceneList.mockReset().mockResolvedValue(LIST);
+  fetchRoster.mockReset().mockResolvedValue([]);
+  fetchSceneRecord.mockReset().mockResolvedValue(SCENE);
+  setActiveSceneRequest.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+describe('useSceneSession: смена режима без повторной загрузки', () => {
+  it('не перечитывает список/ростер/сцену и сохраняет камеру', async () => {
+    const onActiveError = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ mode }: { mode: SceneSessionMode }) =>
+        useSceneSession({
+          partyId: PARTY,
+          mode,
+          readOnly: false,
+          onActiveError,
+        }),
+      { initialProps: { mode: 'edit' as SceneSessionMode } },
+    );
+
+    await waitFor(() => expect(result.current.list).not.toBeNull());
+    await waitFor(() => expect(result.current.scene?.id).toBe(SCENE.id));
+    expect(fetchSceneList).toHaveBeenCalledTimes(1);
+    expect(fetchRoster).toHaveBeenCalledTimes(1);
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
+
+    const camera = { zoom: 1.5, panX: 12, panY: -8 };
+    act(() => {
+      result.current.applyView(camera);
+    });
+    expect(result.current.view).toEqual(camera);
+
+    rerender({ mode: 'run' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+
+    expect(result.current.list).not.toBeNull();
+    expect(result.current.scene?.id).toBe(SCENE.id);
+    expect(result.current.view).toEqual(camera);
+    expect(fetchSceneList).toHaveBeenCalledTimes(1);
+    expect(fetchRoster).toHaveBeenCalledTimes(1);
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
+    expect(setActiveSceneRequest).not.toHaveBeenCalled();
+    expect(onActiveError).not.toHaveBeenCalled();
+
+    const patchBodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        patchBodies.push(JSON.parse(String(init?.body ?? '{}')));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            scene: { ...SCENE, name: 'Changed in run', rev: 2 },
+          }),
+        };
+      }),
+    );
+    act(() => {
+      result.current.markDirty({ ...SCENE, name: 'Changed in run' });
+    });
+    let saved = false;
+    await act(async () => {
+      saved = await result.current.saveNow();
+    });
+    expect(saved).toBe(true);
+    expect(patchBodies).toHaveLength(1);
+    expect(Object.keys(patchBodies[0] as Record<string, unknown>)).toEqual([
+      'tokens',
+    ]);
+  });
+});

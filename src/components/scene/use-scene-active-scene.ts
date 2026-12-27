@@ -41,6 +41,11 @@ interface ConfirmedActiveState {
   scenesRev: number;
 }
 
+interface ActiveWaiter {
+  target: string | null;
+  resolve: (ok: boolean) => void;
+}
+
 interface ActiveSwitchState {
   /** Последнее состояние, подтверждённое сервером (или загруженным списком). */
   confirmed: ConfirmedActiveState;
@@ -49,6 +54,20 @@ interface ActiveSwitchState {
   inFlight: { target: string | null; requestId: number } | null;
   requestId: number;
   unmounted: boolean;
+  /** Ожидающие результата конкретной цели; при смене цели старые получают `false`. */
+  waiters: ActiveWaiter[];
+}
+
+/** Ответить ожидающим выбранной цели и убрать их из очереди. */
+function settleWaiters(
+  state: ActiveSwitchState,
+  target: string | null,
+  ok: boolean,
+): void {
+  const waiting = state.waiters.filter((item) => item.target === target);
+  if (waiting.length === 0) return;
+  state.waiters = state.waiters.filter((item) => item.target !== target);
+  for (const item of waiting) item.resolve(ok);
 }
 
 export function useSceneActiveScene({
@@ -57,7 +76,8 @@ export function useSceneActiveScene({
   setList,
   onError,
 }: UseSceneActiveSceneOptions): {
-  showActive: (sceneId: string | null) => void;
+  /** Показать/снять сцену; промис сообщает, подтвердил ли сервер именно эту цель. */
+  showActive: (sceneId: string | null) => Promise<boolean>;
 } {
   const stateRef = useRef<ActiveSwitchState | null>(null);
   if (stateRef.current === null) {
@@ -70,6 +90,7 @@ export function useSceneActiveScene({
       inFlight: null,
       requestId: 0,
       unmounted: false,
+      waiters: [],
     };
   }
   const listActive = list?.activeSceneId ?? null;
@@ -91,7 +112,11 @@ export function useSceneActiveScene({
     const state = stateRef.current;
     if (state) state.unmounted = false;
     return () => {
-      if (state) state.unmounted = true;
+      if (!state) return;
+      state.unmounted = true;
+      const waiting = state.waiters;
+      state.waiters = [];
+      for (const item of waiting) item.resolve(false);
     };
   }, []);
 
@@ -118,6 +143,7 @@ export function useSceneActiveScene({
             ? { ...current, activeSceneId: state.confirmed.activeSceneId }
             : current,
         );
+        settleWaiters(state, target, true);
         return;
       }
       const requestId = state.requestId + 1;
@@ -142,6 +168,7 @@ export function useSceneActiveScene({
                 }
               : current,
           );
+          settleWaiters(state, target, true);
           return;
         }
         // За время запроса выбрали другую сцену: её оптимистичная подсветка
@@ -167,6 +194,7 @@ export function useSceneActiveScene({
             ? { ...current, activeSceneId: state.confirmed.activeSceneId }
             : current,
         );
+        settleWaiters(state, target, false);
         onError();
         return;
       }
@@ -174,9 +202,9 @@ export function useSceneActiveScene({
   }, [onError, partyId, setList]);
 
   const showActive = useCallback(
-    (sceneId: string | null) => {
+    (sceneId: string | null): Promise<boolean> => {
       const state = stateRef.current;
-      if (!state || state.unmounted || !ready) return;
+      if (!state || state.unmounted || !ready) return Promise.resolve(false);
       // Уже показана (подтверждена или оптимистично выбрана) — дубль не шлём.
       // Сравниваем с желаемой, а не с `list`: в одном тике до перерисовки
       // список ещё старый, и клик «C, затем обратно B» потерялся бы.
@@ -184,12 +212,30 @@ export function useSceneActiveScene({
         state.desired !== undefined
           ? state.desired
           : state.confirmed.activeSceneId;
-      if (shown === sceneId) return;
+      if (shown === sceneId) {
+        if (state.desired === undefined) return Promise.resolve(true);
+        return new Promise((resolve) => {
+          state.waiters.push({ target: sceneId, resolve });
+        });
+      }
+      // Новая цель вытесняет прежнюю: её ожидающие получают false, иначе
+      // портал мог бы увести на сцену, которую уже отменили следующим кликом.
+      const superseded = state.waiters.filter(
+        (item) => item.target !== sceneId,
+      );
+      if (superseded.length > 0) {
+        state.waiters = state.waiters.filter((item) => item.target === sceneId);
+        for (const item of superseded) item.resolve(false);
+      }
+      const result = new Promise<boolean>((resolve) => {
+        state.waiters.push({ target: sceneId, resolve });
+      });
       state.desired = sceneId;
       setList((current) =>
         current ? { ...current, activeSceneId: sceneId } : current,
       );
       if (state.inFlight === null) void pump();
+      return result;
     },
     [pump, ready, setList],
   );

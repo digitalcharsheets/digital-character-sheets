@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
@@ -16,19 +16,41 @@ import type { SceneRosterEntry } from './scene-roster';
 
 export type { SceneListData } from './scene-client';
 
+export interface UseSceneDataOptions {
+  /** Какую сцену выбрать, если текущая выбранная отсутствует в новом списке. */
+  initialScene?: 'remembered' | 'active';
+  /** Помнить последнюю выбранную сцену в localStorage. Ведению это не нужно. */
+  remember?: boolean;
+}
+
 /**
  * ─── LANDMARK: SCENE DATA ─────────────────────────────────────────────────
- * Загрузка списка сцен, порядка и ростера для редактора: сетевые запросы и
+ * Загрузка списка сцен, порядка и ростера для мастерской: сетевые запросы и
  * список/выбранная сцена. Сцена-документ, история и UI остаются у
- * контроллера редактора; хук отвечает только за список и ростер.
+ * контроллера сеанса; хук отвечает только за список и ростер.
+ *
+ * Редактор помнит последнюю сцену (`remembered`), ведение открывает активную
+ * сцену стола (`active`) и не пишет localStorage: у мастера и у ТВ разные
+ * понятия «текущая» и «в эфире».
  */
-export function useSceneData(partyId: string) {
+export function useSceneData(
+  partyId: string,
+  { initialScene = 'remembered', remember = true }: UseSceneDataOptions = {},
+) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const [list, setList] = useState<SceneListData | null>(null);
   const [listError, setListError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [roster, setRoster] = useState<SceneRosterEntry[]>([]);
+  // Опции выбора сцены читаются в момент прихода списка. Смена режима не
+  // должна пересоздавать `applyList` и заново грузить список/ростер.
+  const initialSceneRef = useRef(initialScene);
+  const rememberRef = useRef(remember);
+  useEffect(() => {
+    initialSceneRef.current = initialScene;
+    rememberRef.current = remember;
+  }, [initialScene, remember]);
   const memberColors = useMemo(
     () =>
       Object.fromEntries(
@@ -44,11 +66,22 @@ export function useSceneData(partyId: string) {
         if (current && next.scenes.some((item) => item.id === current)) {
           return current;
         }
+        if (
+          initialSceneRef.current === 'active' &&
+          next.activeSceneId &&
+          next.scenes.some((item) => item.id === next.activeSceneId)
+        ) {
+          return next.activeSceneId;
+        }
         let remembered: string | null = null;
-        try {
-          remembered = window.localStorage.getItem(`dcs:last-scene:${partyId}`);
-        } catch {
-          remembered = null;
+        if (rememberRef.current) {
+          try {
+            remembered = window.localStorage.getItem(
+              `dcs:last-scene:${partyId}`,
+            );
+          } catch {
+            remembered = null;
+          }
         }
         if (remembered && next.scenes.some((item) => item.id === remembered)) {
           return remembered;
@@ -60,21 +93,25 @@ export function useSceneData(partyId: string) {
   );
 
   // Мастер возвращается к последней сцене, с которой работал, а не к первой.
+  // Ведению запоминать нечего: его текущая сцена приходит из списка/URL.
   useEffect(() => {
-    if (!selectedId) return;
+    if (!remember || !selectedId) return;
     try {
       window.localStorage.setItem(`dcs:last-scene:${partyId}`, selectedId);
     } catch {
       // Приватный режим без localStorage: просто остаёмся на активной сцене.
     }
-  }, [partyId, selectedId]);
+  }, [partyId, remember, selectedId]);
 
-  const loadList = useCallback(async () => {
+  const loadList = useCallback(async (): Promise<SceneListData | null> => {
     try {
-      applyList(await fetchSceneList(partyId));
+      const next = await fetchSceneList(partyId);
+      applyList(next);
       setListError(false);
+      return next;
     } catch {
       setListError(true);
+      return null;
     }
   }, [applyList, partyId]);
 

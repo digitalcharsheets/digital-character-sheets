@@ -107,7 +107,7 @@ function setup(
   });
   const list = actionList(server);
   const openSceneEditor = vi.fn();
-  const loadList = vi.fn(async () => undefined);
+  const loadList = vi.fn(async () => null);
   const createContext = options.createContext ?? CHAPTER;
   const { result } = renderHook(
     () =>

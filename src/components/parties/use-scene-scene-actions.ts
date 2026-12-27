@@ -73,7 +73,7 @@ export interface SceneActionsDeps {
     'refresh' | 'placeScene' | 'currentLocation'
   >;
   openSceneEditor: (id: string) => void;
-  loadList: () => Promise<void>;
+  loadList: () => Promise<SceneListData | null>;
 }
 
 function templateErrorNotice(error: unknown): {

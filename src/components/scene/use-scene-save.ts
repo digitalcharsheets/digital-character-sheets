@@ -95,6 +95,12 @@ export interface UseSceneSaveOptions {
   saveBody?: (scene: SceneRecord) => unknown;
   /** Писать ли черновик в `sessionStorage`; у ведения он свой и не нужен. */
   persistDraft?: boolean;
+  /**
+   * Политика сохранения (режим мастерской). Смена ключа пересоздаёт
+   * контроллер после того, как вызывающий дождётся PATCH; документ и `rev`
+   * при этом не теряются — новый контроллер стартует с текущей сцены.
+   */
+  policyKey?: string;
 }
 
 /** Статус контроллера — статус экрана: конфликт показывается как «грязно». */
@@ -173,6 +179,7 @@ export function useSceneSave({
   autosaveMs,
   saveBody,
   persistDraft = true,
+  policyKey = 'default',
 }: UseSceneSaveOptions): SceneSaveController {
   const saveBodyFn = saveBody ?? sceneSaveBody;
   const [status, setStatus] = useState<SceneSaveStatus>('clean');
@@ -180,6 +187,7 @@ export function useSceneSave({
   const controllerRef = useRef<{
     partyId: string;
     readOnly: boolean;
+    policyKey: string;
     controller: SaveController<SceneRecord>;
   } | null>(null);
   /** id сцены, для которой открыт контроллер: смена id = новый документ. */
@@ -194,7 +202,8 @@ export function useSceneSave({
   if (
     !controllerRef.current ||
     controllerRef.current.partyId !== partyId ||
-    controllerRef.current.readOnly !== readOnly
+    controllerRef.current.readOnly !== readOnly ||
+    controllerRef.current.policyKey !== policyKey
   ) {
     controllerRef.current?.controller.destroy();
     // Черновик читаем через ref: ссылка на создаваемый `controller` внутри
@@ -292,7 +301,7 @@ export function useSceneSave({
         }) as SaveAdapter<SceneRecord>['save'],
       },
     });
-    controllerRef.current = { partyId, readOnly, controller };
+    controllerRef.current = { partyId, readOnly, policyKey, controller };
     sceneIdRef.current = scene?.id ?? null;
   }
   const controller = controllerRef.current.controller;

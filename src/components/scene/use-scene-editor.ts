@@ -4,26 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
 import {
-  restoreSceneDraft,
-  sceneDraftToastKey,
-} from '@/components/scene/scene-draft-upgrade';
-import {
-  SCENE_VIEW_DEFAULT,
   type ScenePanelTab,
   type SceneSelection,
   type SceneTool,
-  type SceneView,
 } from '@/components/scene/scene-editor-types';
-import { applySavedSceneToList } from '@/components/scene/scene-list-update';
-import {
-  sceneSaveErrorKey,
-  type SceneSaveErrorInfo,
-} from '@/components/scene/scene-save-errors';
 import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
-import { useSceneCamera } from '@/components/scene/use-scene-camera';
 import { useSceneClipboard } from '@/components/scene/use-scene-clipboard';
-import { useSceneSave } from '@/components/scene/use-scene-save';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
+import { useSceneSession } from '@/components/scene/use-scene-session';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
@@ -41,11 +29,8 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
-import { deleteSceneRequest, fetchSceneRecord } from './scene-client';
-import { useSceneActiveScene } from './use-scene-active-scene';
-import { useSceneData } from './use-scene-data';
+import { deleteSceneRequest } from './scene-client';
 import { useSceneShortcuts } from './use-scene-shortcuts';
-import { useSceneViews } from './use-scene-views';
 
 /**
  * ─── LANDMARK: SCENE EDITOR CONTROLLER ───────────────────────────────────
@@ -77,49 +62,17 @@ export function useSceneEditorController({
   const focusSceneIdRef = useRef<string | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
 
-  const {
-    list,
-    setList,
-    listError,
-    setListError,
-    selectedId,
-    setSelectedId,
-    roster,
-    setRoster,
-    memberColors,
-    applyList,
-    loadList,
-    reorderScenes,
-  } = useSceneData(partyId);
-
-  const [scene, setScene] = useState<SceneRecord | null>(null);
-  const [sceneLoading, setSceneLoading] = useState(false);
-  const [tool, setTool] = useState<SceneTool>('select');
-  const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
-  const toolOptions = useSceneToolOptions();
-  const { views, restoreView, saveView, forgetView } = useSceneViews(partyId);
   const [selection, setSelection] = useState<SceneSelection>(null);
-  const [conflictRemote, setConflictRemote] = useState<SceneRecord | null>(
-    null,
-  );
   const [undo, setUndo] = useState<SceneRecord[]>([]);
   const [redo, setRedo] = useState<SceneRecord[]>([]);
   /**
-   * Актуальные сцена и стеки для обработчиков и побочных эффектов. Мутации
-   * меняют их синхронно вместе с state: побочные эффекты (push в undo,
-   * markDirty, setScene) нельзя держать внутри setState-апдейтеров — в
-   * StrictMode/concurrent апдейтер выполняется дважды и плодит дубли.
+   * Стеки для обработчиков и побочных эффектов. Мутации меняют их синхронно
+   * вместе с state: побочные эффекты (push в undo, markDirty) нельзя держать
+   * внутри setState-апдейтеров — в StrictMode/concurrent апдейтер выполняется
+   * дважды и плодит дубли.
    */
-  const sceneRef = useRef<SceneRecord | null>(null);
   const undoRef = useRef<SceneRecord[]>([]);
   const redoRef = useRef<SceneRecord[]>([]);
-  /** Номер последней загрузки сцены: устаревший ответ не перезаписывает новый. */
-  const loadRequestRef = useRef(0);
-
-  const applyScene = useCallback((next: SceneRecord | null) => {
-    sceneRef.current = next;
-    setScene(next);
-  }, []);
 
   const applyStacks = useCallback(
     (nextUndo: SceneRecord[], nextRedo: SceneRecord[]) => {
@@ -130,64 +83,58 @@ export function useSceneEditorController({
     },
     [],
   );
-
-  const handleSaved = useCallback(
-    (saved: SceneRecord, normalized?: boolean) => {
-      setConflictRemote(null);
-      const current = sceneRef.current;
-      if (current && current.id === saved.id) {
-        // Если правок в полёте не было, берём ответ сервера целиком: он
-        // нормализован (trim текстов и т.п.), иначе клиент и список разошлись бы.
-        applyScene(
-          normalized
-            ? saved
-            : { ...current, rev: saved.rev, updatedAt: saved.updatedAt },
-        );
-      }
-      setList((current) =>
-        current ? applySavedSceneToList(current, saved) : current,
-      );
-    },
-    [applyScene, setList],
-  );
-
-  const handleConflict = useCallback((remote: SceneRecord) => {
-    setConflictRemote(remote);
-  }, []);
-
-  const handleSaveError = useCallback(
-    (info?: SceneSaveErrorInfo) => {
-      toast({ variant: 'destructive', title: t(sceneSaveErrorKey(info)) });
-    },
-    [t, toast],
-  );
-
-  // Ожидание PATCH ограничено по времени: зависший запрос не должен держать
-  // «Готово»/Esc; черновик к этому моменту уже отдан в sessionStorage.
-  const handleSaveTimeout = useCallback(() => {
-    toast({ title: t('scenes.saveTimeout') });
+  const clearForSceneSwitch = useCallback(() => {
+    applyStacks([], []);
+    setSelection(null);
+  }, [applyStacks]);
+  const handleActiveError = useCallback(() => {
+    toast({ variant: 'destructive', title: t('scenes.saveError') });
   }, [t, toast]);
 
-  const saveController = useSceneSave({
+  const session = useSceneSession({
     partyId,
-    scene,
+    mode: 'edit',
     readOnly,
-    onSaved: handleSaved,
-    onConflict: handleConflict,
-    onError: handleSaveError,
-    onTimeout: handleSaveTimeout,
+    onActiveError: handleActiveError,
+    onSceneSwitch: clearForSceneSwitch,
   });
-  // Стабильные методы контроллера: сам объект статуса пересоздаётся при
-  // каждом изменении, поэтому им нельзя быть зависимостью загрузки сцены —
-  // иначе `loadScene` в эффекте зацикливал бы GET.
   const {
+    list,
+    setList,
+    listError,
+    applyList,
+    loadList,
+    reorderScenes,
+    roster,
+    memberColors,
+    sceneId: selectedId,
+    setSceneId: setSelectedId,
+    scene,
+    sceneRef,
+    sceneLoading,
+    loadScene,
+    showActive,
+    views,
+    view,
+    applyView,
+    forgetView,
+    zoomBy,
+    zoomTo,
+    resetView,
+    saveController,
     markDirty,
-    reset: resetSceneSave,
     saveNow,
-    dirty: saveDirty,
-    saving: saveSaving,
+    flushSave,
     stashDraft,
-  } = saveController;
+    conflictRemote,
+    setConflictRemote,
+    applyScene,
+  } = session;
+  const resetSceneSave = saveController.reset;
+
+  const [tool, setTool] = useState<SceneTool>('select');
+  const [activeRole, setActiveRole] = useState<ScenePrimitiveRole>('floor');
+  const toolOptions = useSceneToolOptions();
 
   const openPanel = useCallback(
     (tab: ScenePanelTab, focusSelector?: string) => {
@@ -223,74 +170,6 @@ export function useSceneEditorController({
     [applyScene, applyStacks, stashDraft],
   );
 
-  const loadScene = useCallback(
-    async (sceneId: string) => {
-      const requestId = loadRequestRef.current + 1;
-      loadRequestRef.current = requestId;
-      setSceneLoading(true);
-      // Переход на другую сцену: старый документ и выделение сбрасываем до
-      // ответа, чтобы при ошибке загрузки не остался чужой канвас.
-      if (sceneRef.current && sceneRef.current.id !== sceneId) {
-        stashDraft();
-        applyScene(null);
-        applyStacks([], []);
-        setSelection(null);
-      }
-      try {
-        const record = await fetchSceneRecord(partyId, sceneId);
-        // Пока грузились, выбрали другую сцену/перезагрузили эту: поздний
-        // ответ не должен перезаписывать актуальный документ.
-        if (loadRequestRef.current !== requestId) return;
-        if (!record) {
-          await loadList();
-          if (loadRequestRef.current !== requestId) return;
-          applyScene(null);
-          resetSceneSave(null);
-          applyStacks([], []);
-          setSelection(null);
-          return;
-        }
-        // Камеру восстанавливаем до показа сцены: иначе канвас смонтировался
-        // бы с дефолтным видом и мог зафиксировать его до прихода сохранённого.
-        restoreView(record.id);
-        applyScene(record);
-        resetSceneSave(record);
-        // Черновик, отданный sessionStorage при размонтировании редактора
-        // (переход на другую вкладку стола), поднимаем до текущей схемы и
-        // применяем, только если он относится к той же ревизии серверной сцены.
-        const draft = restoreSceneDraft(partyId, sceneId, record);
-        if (draft.status === 'restored') {
-          applyScene(draft.scene);
-          markDirty(draft.scene);
-        } else if (draft.status === 'outdated') {
-          clearSceneDraft(partyId, sceneId);
-        }
-        const draftToast = sceneDraftToastKey(draft.status);
-        if (draftToast) toast({ title: t(draftToast) });
-        setConflictRemote(null);
-        applyStacks([], []);
-        setSelection(null);
-      } catch {
-        if (loadRequestRef.current !== requestId) return;
-        toast({ variant: 'destructive', title: t('scenes.loadError') });
-      } finally {
-        if (loadRequestRef.current === requestId) setSceneLoading(false);
-      }
-    },
-    [
-      applyScene,
-      applyStacks,
-      loadList,
-      markDirty,
-      partyId,
-      resetSceneSave,
-      restoreView,
-      stashDraft,
-      t,
-      toast,
-    ],
-  );
-
   const openViewer = useCallback(
     (id: string) => {
       clearSceneForSwitch(id);
@@ -322,10 +201,7 @@ export function useSceneEditorController({
     // Во время saving `dirty` уже false, но PATCH ещё в полёте: «Готово»/Esc
     // обязаны дождаться его (и досылки правок, пришедших в полёте), иначе
     // галерея получит старую rev, а ошибка сохранения потеряется.
-    if (!readOnly && (saveDirty || saveSaving)) {
-      const saved = await saveNow();
-      if (!saved) return;
-    }
+    if (!(await flushSave())) return;
     // Сохранение сцены двигает `scenesRev`, а библиотека и обзор шлют его в
     // `If-Match` следующей мутации раскладки. Перечитываем список до
     // возврата, иначе первое же перетаскивание получило бы `rev_mismatch`.
@@ -344,7 +220,7 @@ export function useSceneEditorController({
             );
       (card ?? focusBeforeEditor.current)?.focus();
     }, 0);
-  }, [loadList, readOnly, saveDirty, saveNow, saveSaving]);
+  }, [flushSave, loadList]);
 
   // Полноэкранный редактор: блокируем прокрутку страницы и закрываем по Esc
   // с тем же сохранением, что и кнопка «Готово».
@@ -421,22 +297,6 @@ export function useSceneEditorController({
     root.addEventListener('keydown', onKeyDown);
     return () => root.removeEventListener('keydown', onKeyDown);
   }, [editorOpen]);
-
-  useEffect(() => {
-    if (!selectedId) {
-      // Незавершённая загрузка больше не актуальна.
-      loadRequestRef.current += 1;
-      applyScene(null);
-      return;
-    }
-    if (sceneRef.current && sceneRef.current.id !== selectedId) {
-      applyScene(null);
-      applyStacks([], []);
-      setSelection(null);
-    }
-    const kickoff = window.setTimeout(() => void loadScene(selectedId), 0);
-    return () => window.clearTimeout(kickoff);
-  }, [applyScene, applyStacks, loadScene, selectedId]);
 
   const mutate = useCallback(
     (next: SceneRecord) => {
@@ -629,37 +489,8 @@ export function useSceneEditorController({
     }
   };
 
-  const handleActiveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.saveError') });
-  }, [t, toast]);
-
-  // Desired-state переключения активной сцены: последний выбор выигрывает,
-  // один запрос в полёте, откат — к подтверждённой сцене, а не к прежнему
-  // оптимистичному значению.
-  const { showActive } = useSceneActiveScene({
-    partyId,
-    list,
-    setList,
-    onError: handleActiveError,
-  });
-
   const active = scene ? list?.activeSceneId === scene.id : false;
   const overLimits = scene ? !sceneWithinLimits(scene) : false;
-  const view = scene
-    ? (views[scene.id] ?? SCENE_VIEW_DEFAULT)
-    : SCENE_VIEW_DEFAULT;
-
-  const applyView = useCallback(
-    (next: SceneView) => {
-      if (!scene) return;
-      saveView(scene.id, next);
-    },
-    [saveView, scene],
-  );
-
-  // Масштаб/панорама — в отдельном хуке: контроллер держит только `view` и
-  // `applyView`, а пресеты «Руки» и «Вписать» не раздувают его бюджет строк.
-  const { zoomBy, zoomTo, resetView } = useSceneCamera({ view, applyView });
 
   return {
     t,
@@ -670,11 +501,9 @@ export function useSceneEditorController({
     list,
     setList,
     listError,
-    setListError,
     selectedId,
     setSelectedId,
     roster,
-    setRoster,
     memberColors,
     applyList,
     loadList,

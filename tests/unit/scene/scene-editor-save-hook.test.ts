@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { saveSceneDraft } from '@/components/scene/scene-draft-storage';
 import { useSceneSave } from '@/components/scene/use-scene-save';
-import { makeRect } from '@/lib/scene';
+import { makeRect, type SceneRecord } from '@/lib/scene';
 
 import {
   deferred,
@@ -280,5 +280,77 @@ describe('useSceneSave: дедлайн ожидания PATCH', () => {
     expect(onError).toHaveBeenCalledTimes(1);
     expect(result.current.status).toBe('error');
     expect(patchCalls).toHaveLength(1);
+  });
+});
+
+describe('useSceneSave: safe handover политики', () => {
+  it('смена policyKey пересоздаёт контроллер и применяет новое тело PATCH', async () => {
+    const { patchCalls } = mockApi();
+    const original = makeTestScene({ id: SCENE_A_ID, name: 'A' });
+    const onSaved = vi.fn();
+    const onConflict = vi.fn();
+    const onError = vi.fn();
+    type SaveBody = (scene: SceneRecord) => unknown;
+    const { result, rerender } = renderHook(
+      ({
+        policyKey,
+        scene,
+        saveBody,
+      }: {
+        policyKey: string;
+        scene: SceneRecord;
+        saveBody?: SaveBody;
+      }) =>
+        useSceneSave({
+          partyId: PARTY,
+          scene,
+          readOnly: false,
+          policyKey,
+          saveBody,
+          persistDraft: false,
+          autosaveMs: 600_000,
+          onSaved,
+          onConflict,
+          onError,
+        }),
+      {
+        initialProps: {
+          policyKey: 'edit',
+          scene: original,
+          saveBody: undefined as SaveBody | undefined,
+        },
+      },
+    );
+
+    act(() => {
+      result.current.markDirty({ ...original, name: 'Edited' });
+    });
+    let saved = false;
+    await act(async () => {
+      saved = await result.current.saveNow();
+    });
+    expect(saved).toBe(true);
+    expect(patchCalls).toHaveLength(1);
+    expect(patchCalls[0].body).toMatchObject({ name: 'Edited' });
+
+    const serverScene = getServer().scenes[SCENE_A_ID];
+    rerender({
+      policyKey: 'run',
+      scene: serverScene,
+      saveBody: (data: SceneRecord) => ({ tokens: data.tokens }),
+    });
+    act(() => {
+      result.current.markDirty({
+        ...serverScene,
+        name: 'Run must not send the title',
+      });
+    });
+    await act(async () => {
+      saved = await result.current.saveNow();
+    });
+    expect(saved).toBe(true);
+    expect(patchCalls).toHaveLength(2);
+    expect(Object.keys(patchCalls[1].body)).toEqual(['tokens']);
+    expect(patchCalls[1].body.name).toBeUndefined();
   });
 });
