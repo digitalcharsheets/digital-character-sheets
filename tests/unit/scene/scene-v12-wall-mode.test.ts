@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addVertexAt,
+  duplicatePrimitives,
   normalizeSceneRecord,
   parseSceneValue,
   resolveWallMode,
   SCENE_SCHEMA_VERSION,
+  updateShapeGeometry,
+  updateShapeRole,
+  updateWallMode,
   upgradeSceneV11,
+  type ScenePrimitive,
 } from '@/lib/scene';
 
 import { testArc, testPath } from '@tests/support/curve-validation-shapes';
@@ -251,5 +257,105 @@ describe('resolveWallMode', () => {
         h: 4,
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('редактор: режим стены', () => {
+  function sceneWith(primitives: unknown[]) {
+    return makeTestScene({ primitives: primitives as ScenePrimitive[] });
+  }
+
+  it('updateWallMode меняет одну и несколько стен, игнорирует открытые/не-стены', () => {
+    const first = rect({ wallMode: 'line', id: 'sp_wm_first' });
+    const second = polygon({ wallMode: 'line', id: 'sp_wm_second' });
+    const open = {
+      id: 'sp_wm_open',
+      kind: 'polyline',
+      role: 'wall',
+      opacity: 1,
+      points: [
+        { x: 1, y: 1 },
+        { x: 4, y: 1 },
+      ],
+    };
+    const floor = rect({ role: 'floor', id: 'sp_wm_floor' });
+    const source = sceneWith([first, second, open, floor]);
+    const put = (next: ReturnType<typeof updateWallMode>, ids: string[]) =>
+      next.primitives
+        .filter((primitive) => ids.includes(primitive.id))
+        .map((primitive) =>
+          'wallMode' in primitive ? primitive.wallMode : null,
+        );
+
+    const area = updateWallMode(source, first.id, 'area');
+    expect(put(area, [first.id])).toEqual(['area']);
+    const both = updateWallMode(
+      updateWallMode(source, [first.id, second.id], 'area'),
+      [first.id, second.id],
+      'line',
+    );
+    expect(put(both, [first.id, second.id])).toEqual(['line', 'line']);
+    expect(updateWallMode(source, open.id, 'area')).toBe(source);
+    expect(updateWallMode(source, floor.id, 'area')).toBe(source);
+    expect(updateWallMode(source, first.id, 'line')).toBe(source);
+  });
+
+  it('updateShapeRole: закрытая стена получает area, уход с wall снимает поле, открытая не хранит', () => {
+    const floor = rect({ role: 'floor', id: 'sp_wm_role' });
+    const base = sceneWith([floor]);
+    const asWall = updateShapeRole(base, floor.id, 'wall').primitives[0];
+    expect(asWall).toMatchObject({ role: 'wall', wallMode: 'area' });
+    const lineWall = updateShapeRole(
+      sceneWith([rect({ role: 'wall', wallMode: 'line', id: 'sp_wm_line' })]),
+      'sp_wm_line',
+      'wall',
+    ).primitives[0];
+    expect(lineWall).toMatchObject({ role: 'wall', wallMode: 'line' });
+    const back = updateShapeRole(
+      updateShapeRole(base, floor.id, 'wall'),
+      floor.id,
+      'floor',
+    ).primitives[0];
+    expect('wallMode' in back).toBe(false);
+
+    const open = {
+      id: 'sp_wm_open_role',
+      kind: 'polyline',
+      role: 'floor',
+      opacity: 1,
+      points: [
+        { x: 1, y: 1 },
+        { x: 4, y: 1 },
+      ],
+    };
+    const openScene = sceneWith([open]);
+    expect(
+      'wallMode' in updateShapeRole(openScene, open.id, 'wall').primitives[0],
+    ).toBe(false);
+  });
+
+  it('geometry и vertex-edit сохраняют/нормализуют режим', () => {
+    const area = rect({ wallMode: 'area', id: 'sp_wm_geom' });
+    const geometric = updateShapeGeometry(sceneWith([area]), area.id, {
+      w: 5,
+    }).primitives[0];
+    expect(geometric).toMatchObject({ wallMode: 'area', w: 5 });
+
+    const stale = testPath({
+      id: 'sp_wm_stale',
+      role: 'wall',
+      wallMode: 'area',
+    });
+    const source = sceneWith([stale]);
+    const edited = addVertexAt(source, stale.id, { x: 2.5, y: 1.5 });
+    expect(edited.primitives[0]).not.toHaveProperty('wallMode');
+  });
+
+  it('duplicate сохраняет режим; невалидные комбинации не появляются', () => {
+    const wall = rect({ wallMode: 'area', id: 'sp_wm_dup' });
+    const source = sceneWith([wall]);
+    const copy = duplicatePrimitives(source, [wall.id]).scene;
+    expect(copy.primitives).toHaveLength(2);
+    expect(copy.primitives[1]).toMatchObject({ wallMode: 'area' });
   });
 });

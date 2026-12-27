@@ -12,6 +12,7 @@ import type {
   SceneRecord,
   SceneShapePrimitive,
 } from '../model';
+import { normalizeWallMode } from '../wall-mode';
 import {
   activeSceneMatrix,
   clampMatrixPrimitiveToGrid,
@@ -667,7 +668,9 @@ export function updateShapeRole(
   role: ScenePrimitiveRole,
 ): SceneRecord {
   return updatePrimitiveById(scene, id, (primitive) =>
-    primitive.kind === 'label' ? primitive : { ...primitive, role },
+    primitive.kind === 'label'
+      ? primitive
+      : normalizeWallMode({ ...primitive, role }),
   );
 }
 
@@ -728,7 +731,7 @@ export function updateShapeGeometry(
     );
     return updatePrimitiveById(scene, id, (item) =>
       item.kind === 'rect'
-        ? {
+        ? normalizeWallMode({
             ...item,
             x,
             y,
@@ -742,7 +745,7 @@ export function updateShapeGeometry(
               SCENE_SNAP,
               scene.grid.rows - y,
             ),
-          }
+          })
         : item,
     );
   }
@@ -759,13 +762,13 @@ export function updateShapeGeometry(
     );
     return updatePrimitiveById(scene, id, (item) =>
       item.kind === 'ellipse'
-        ? {
+        ? normalizeWallMode({
             ...item,
             rx,
             ry,
             cx: clamp(snapCell(patch.cx ?? item.cx), rx, scene.grid.cols - rx),
             cy: clamp(snapCell(patch.cy ?? item.cy), ry, scene.grid.rows - ry),
-          }
+          })
         : item,
     );
   }

@@ -37,6 +37,7 @@ export * from './ops/curve';
 export * from './ops/edit';
 export * from './ops/tokens';
 export { updatePolylineWidth } from './ops/stroke-width';
+export { updateWallMode } from './ops/wall-mode';
 export * from './ops/transform';
 export * from './ops/path';
 export * from './ops/duplicate';

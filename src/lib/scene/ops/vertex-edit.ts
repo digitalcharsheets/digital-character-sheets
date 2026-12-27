@@ -6,6 +6,7 @@ import type {
   SceneRecord,
 } from '../model';
 import { applyMatrix, invertMatrix, SCENE_MATRIX_LIMITS } from '../transform';
+import { normalizeWallMode } from '../wall-mode';
 import {
   activeSceneMatrix,
   primitiveWorldCanvasBounds,
@@ -565,7 +566,11 @@ function replacePrimitive(
   return {
     ...scene,
     primitives: scene.primitives.map((item) =>
-      item.id === primitiveId ? primitive : item,
+      item.id === primitiveId
+        ? primitive.kind === 'label'
+          ? primitive
+          : normalizeWallMode(primitive)
+        : item,
     ),
   };
 }

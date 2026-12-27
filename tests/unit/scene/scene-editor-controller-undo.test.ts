@@ -11,6 +11,7 @@ import {
   nudgeVertexHandle,
   parseSceneValue,
   setPathArcFlags,
+  updateWallMode,
   type ScenePrimitive,
 } from '@/lib/scene';
 
@@ -373,4 +374,27 @@ describe('vertex editing: один шаг undo на действие', () => {
       arcPrimitive({ id: 'sp_ARC0000001' }),
     );
   }
+});
+
+describe('StrictMode: undo/redo режима стены', () => {
+  it('смена wallMode входит в undo/redo одним шагом', async () => {
+    mockApi();
+    const { result } = await renderController();
+    const wall = {
+      ...makeRect(TEST_SCENE_GRID, { x: 2, y: 2 }, { x: 4, y: 4 }, 'wall')!,
+      wallMode: 'line' as const,
+    };
+    const withWall = addPrimitive(getServer().scenes[SCENE_A_ID], wall);
+    const area = updateWallMode(withWall, wall.id, 'area');
+    act(() => result.current.mutate(withWall));
+    act(() => result.current.mutate(area));
+    act(() => result.current.undoEdit());
+    expect(result.current.scene?.primitives[0]).toMatchObject({
+      wallMode: 'line',
+    });
+    act(() => result.current.redoEdit());
+    expect(result.current.scene?.primitives[0]).toMatchObject({
+      wallMode: 'area',
+    });
+  });
 });

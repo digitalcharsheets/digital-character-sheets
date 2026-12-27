@@ -124,6 +124,7 @@ function closedPath(
 ): ScenePathPrimitive {
   return lPath([[point(14, 8), point(19, 8), point(19, 12), point(14, 12)]], {
     role,
+    ...(role === 'wall' ? { wallMode: 'line' as const } : {}),
     ...(width === undefined ? {} : { width }),
   });
 }

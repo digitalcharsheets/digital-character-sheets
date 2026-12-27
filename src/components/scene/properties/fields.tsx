@@ -10,14 +10,18 @@ import { useTranslation } from '@/context/language-context';
 import {
   clampSceneToGrid,
   countPrimitivePoints,
+  isClosedPrimitive,
+  resolveWallMode,
   SCENE_CELL_PX,
   SCENE_LIMITS,
   surfaceStyle,
+  updateWallMode,
   type ScenePrimitive,
   type ScenePrimitiveRole,
   type SceneRecord,
   type SceneShapePrimitive,
   type SceneTokenKind,
+  type SceneWallMode,
 } from '@/lib/scene';
 
 /**
@@ -188,10 +192,9 @@ type StrokeWidthPrimitive = SceneShapePrimitive;
 export function editableStrokeWidth(
   primitive: ScenePrimitive,
 ): primitive is StrokeWidthPrimitive {
-  return (
-    primitive.kind !== 'label' &&
-    surfaceStyle(primitive).strokeWidth !== undefined
-  );
+  if (primitive.kind === 'label') return false;
+  if (resolveWallMode(primitive) === 'area') return false;
+  return surfaceStyle(primitive).strokeWidth !== undefined;
 }
 
 /**
@@ -240,6 +243,108 @@ export function StrokeWidthField({
 }
 
 /** Счётчик вершин для инспектора: `null` — у фигуры его не показываем. */
+const WALL_MODE_LABELS: Record<
+  SceneWallMode,
+  'scenes.wallModeLine' | 'scenes.wallModeArea'
+> = {
+  line: 'scenes.wallModeLine',
+  area: 'scenes.wallModeArea',
+};
+
+/**
+ * Сегментированный выбор режима замкнутой стены. `mode === null` — в
+ * выделении есть стены обоих режимов: ни одна кнопка не нажата, показана
+ * подсказка mixed-state.
+ */
+export function WallModeField({
+  mode,
+  readOnly,
+  onChange,
+}: {
+  mode: SceneWallMode | null;
+  readOnly: boolean;
+  onChange: (mode: SceneWallMode) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1" data-testid="scene-wall-mode">
+      <Label>{t('scenes.wallMode')}</Label>
+      <div
+        role="group"
+        aria-label={t('scenes.wallMode')}
+        className="flex flex-wrap gap-1"
+      >
+        {(['line', 'area'] as const).map((item) => (
+          <Button
+            key={item}
+            type="button"
+            size="sm"
+            variant={mode === item ? 'default' : 'outline'}
+            aria-pressed={mode === item}
+            disabled={readOnly}
+            data-testid={`scene-wall-mode-${item}`}
+            onClick={() => onChange(item)}
+          >
+            {t(WALL_MODE_LABELS[item])}
+          </Button>
+        ))}
+      </div>
+      {mode === null ? (
+        <p
+          className="text-muted-foreground text-xs"
+          data-testid="scene-wall-mode-mixed"
+        >
+          {t('scenes.wallModeMixed')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Блок режима для текущего выделения: сам находит замкнутые стены, считает
+ * mixed-state и применяет смену через core-op. Пустое выделение/стены без
+ * замкнутых фигур не рисует ничего.
+ */
+export function SceneWallModeField({
+  scene,
+  primitives,
+  readOnly,
+  onChange,
+}: {
+  scene: SceneRecord;
+  primitives: readonly ScenePrimitive[];
+  readOnly: boolean;
+  onChange: (scene: SceneRecord) => void;
+}) {
+  const targets = primitives.filter(
+    (primitive) =>
+      primitive.kind !== 'label' &&
+      primitive.role === 'wall' &&
+      isClosedPrimitive(primitive),
+  );
+  if (targets.length === 0) return null;
+  const modes = new Set(
+    targets.map((primitive) => resolveWallMode(primitive) ?? 'area'),
+  );
+  const mode = modes.size === 1 ? ([...modes][0] as SceneWallMode) : null;
+  return (
+    <WallModeField
+      mode={mode}
+      readOnly={readOnly}
+      onChange={(next) =>
+        onChange(
+          updateWallMode(
+            scene,
+            targets.map((primitive) => primitive.id),
+            next,
+          ),
+        )
+      }
+    />
+  );
+}
+
 export function shapePointCount(primitive: ScenePrimitive): number | null {
   if (primitive.kind === 'polygon' || primitive.kind === 'polyline') {
     return primitive.points.length;

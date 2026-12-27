@@ -75,6 +75,7 @@ import {
   LayerMoveButtons,
   OpacityField,
   ROLE_LABELS,
+  SceneWallModeField,
   shapePointCount,
   StrokeWidthField,
   visibleStrokeWidth,
@@ -382,6 +383,12 @@ export function ScenePropertiesPanel({
                   ))}
                 </div>
               </div>
+              <SceneWallModeField
+                scene={scene}
+                primitives={selectedPrimitives}
+                readOnly={readOnly}
+                onChange={onSceneChange}
+              />
               <div className="flex flex-wrap gap-1.5">
                 <LayerMoveButtons
                   readOnly={readOnly}
@@ -609,6 +616,13 @@ export function ScenePropertiesPanel({
                   </SelectContent>
                 </Select>
               </div>
+
+              <SceneWallModeField
+                scene={scene}
+                primitives={selectedPrimitives}
+                readOnly={readOnly}
+                onChange={onSceneChange}
+              />
 
               <div className="space-y-1">
                 <Label htmlFor="primitive-label">

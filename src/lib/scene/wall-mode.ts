@@ -42,3 +42,23 @@ export function resolveWallMode(
   }
   return primitive.wallMode ?? 'area';
 }
+
+/**
+ * Нормализовать поле режима у фигуры после смены роли/геометрии: у
+ * замкнутой стены поле есть (отсутствие — v12-дефолт `area`), у открытой
+ * стены и у не-стены — отсутствует. Сами `line`/`area` не переписывает.
+ */
+export function normalizeWallMode(
+  primitive: SceneShapePrimitive,
+): SceneShapePrimitive {
+  const closedWall =
+    primitive.role === 'wall' && isClosedShapePrimitive(primitive);
+  if (closedWall) {
+    return primitive.wallMode === undefined
+      ? { ...primitive, wallMode: 'area' }
+      : primitive;
+  }
+  if (primitive.wallMode === undefined) return primitive;
+  const { wallMode: _wallMode, ...rest } = primitive;
+  return rest;
+}
