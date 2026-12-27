@@ -90,6 +90,34 @@ describe('нож: area-стена как площадь', () => {
     expect(parts.every((part) => !('wallMode' in part))).toBe(true);
   });
 
+  it('стиль area-части сохраняет label/группу/пунктир/прозрачность', () => {
+    const styled = {
+      ...rectWall('sp_AREA000005', 2, 2, 8, 8, 'area'),
+      label: 'Стена',
+      groupId: 'grp_0000000001',
+      dash: true,
+      dashSpacing: 2,
+      opacity: 0.6,
+    };
+    const result = splitClosedPrimitivesByLine(
+      sceneWith([styled]),
+      [styled.id],
+      point(0, 6),
+      point(12, 6),
+    )!;
+    const parts = created(result.scene, result.createdIds);
+    expect(parts).toHaveLength(2);
+    for (const part of parts) {
+      expect(part.kind !== 'label' && part.opacity).toBe(0.6);
+      expect(part.kind !== 'label' && part.groupId).toBe('grp_0000000001');
+      expect(part.kind !== 'label' && part.dash).toBe(true);
+      expect(part.kind !== 'label' && part.dashSpacing).toBe(2);
+    }
+    expect(
+      parts.filter((part) => part.kind !== 'label' && part.label),
+    ).toHaveLength(1);
+  });
+
   it('Window area-стены вырезает полосу, не превращая площадь в контур', () => {
     const result = splitClosedPrimitivesByLine(
       sceneWith([area]),
