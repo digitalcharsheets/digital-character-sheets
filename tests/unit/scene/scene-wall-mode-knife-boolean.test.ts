@@ -13,6 +13,7 @@ import {
   type SceneRecord,
 } from '@/lib/scene';
 
+import { rectPrimitive } from '@tests/support/scene-affine-fixtures';
 import {
   TEST_SCENE_GRID as GRID,
   makeTestScene,
@@ -163,6 +164,31 @@ describe('нож: area-стена как площадь', () => {
     expect(
       created(ellipseSplit.scene, ellipseSplit.createdIds).every(
         (part) => 'wallMode' in part && part.wallMode === 'area',
+      ),
+    ).toBe(true);
+  });
+
+  it('area-стена с matrix режется через мировой fill-путь и сохраняет area', () => {
+    const moved = rectPrimitive({
+      id: 'sp_AREA000006',
+      role: 'wall',
+      wallMode: 'area',
+      matrix: [1, 0, 0, 1, 2, 1],
+    });
+    const result = splitClosedPrimitivesByLine(
+      sceneWith([moved]),
+      [moved.id],
+      point(0, 6.5),
+      point(24, 6.5),
+    )!;
+    const parts = created(result.scene, result.createdIds);
+    expect(parts.length).toBeGreaterThan(0);
+    expect(
+      parts.every(
+        (part) =>
+          isClosedPrimitive(part) &&
+          'wallMode' in part &&
+          part.wallMode === 'area',
       ),
     ).toBe(true);
   });
