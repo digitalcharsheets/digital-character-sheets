@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -56,6 +56,7 @@ export function GmScenesLauncher({
   const [viewerSceneId, setViewerSceneId] = useState<string | null>(null);
   const [viewerScene, setViewerScene] = useState<SceneRecord | null>(null);
   const [viewerLocationId, setViewerLocationId] = useState<string | null>(null);
+  const [focusLocationId, setFocusLocationId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!viewerSceneId) return;
@@ -69,14 +70,25 @@ export function GmScenesLauncher({
   }, [partyId, viewerSceneId]);
 
   const openSceneViewer = (sceneId: string) => {
-    setViewerLocationId(null);
     setViewerScene(null);
     setViewerSceneId(sceneId);
   };
+  const restoreLocationFocusRef = useRef(false);
   const closeSceneViewer = () => {
+    if (viewerLocationId) restoreLocationFocusRef.current = true;
     setViewerSceneId(null);
     setViewerScene(null);
   };
+  useEffect(() => {
+    if (viewerSceneId || !restoreLocationFocusRef.current) return;
+    restoreLocationFocusRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>('[data-testid="location-viewer-frame"]')
+        ?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [viewerSceneId]);
   const openLocationViewer = (locationId: string) => {
     closeSceneViewer();
     setViewerLocationId(locationId);
@@ -151,7 +163,11 @@ export function GmScenesLauncher({
           chapter={library.activeChapter}
           readOnly
           library={library}
-          onBack={() => library.closeLocation()}
+          onBack={() => {
+            const id = library.currentLocation?.id ?? null;
+            library.closeLocation();
+            setFocusLocationId(id);
+          }}
           onOpenEditor={(sceneId) =>
             router.push(`${workspacePath}?mode=edit&scene=${sceneId}`)
           }
@@ -169,6 +185,8 @@ export function GmScenesLauncher({
           onOpenEditor={(sceneId) =>
             router.push(`${workspacePath}?mode=edit&scene=${sceneId}`)
           }
+          focusLocationId={focusLocationId}
+          onFocusHandled={() => setFocusLocationId(null)}
           onActivateScene={() => undefined}
           onDeleteScene={() => undefined}
           onCreateScene={() => undefined}
@@ -182,7 +200,6 @@ export function GmScenesLauncher({
           scenes={list.scenes}
           activeSceneId={list.activeSceneId}
           onOpenScene={(sceneId) => {
-            setViewerLocationId(null);
             openSceneViewer(sceneId);
           }}
           onOpenOverview={() => {

@@ -33,11 +33,41 @@ export async function openScenesTab(
   await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
 }
 
-/**
- * Открыть полноэкранный редактор: карандаш на карточке сцены.
- * Галерея — единственный режим вкладки, поэтому тесты редактора должны
- * пройти этот путь, а не ждать канвас сразу.
- */
+/** Вкладка Scenes мастера в новом лаунчере (read-only обзор стола). */
+export async function openScenesLauncherTab(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+): Promise<void> {
+  await prepare(context, { account: 'display', language: 'en' });
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await expect(page.getByTestId('gm-scenes-launcher')).toBeVisible();
+  await expect(page.getByTestId('scenes-library').first()).toBeVisible();
+}
+
+/** Лаунчер на временном scratch-столе мастера. */
+export async function openScratchLauncherTab(
+  page: Page,
+  partyId: string,
+): Promise<void> {
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await expect(page.getByTestId('gm-scenes-launcher')).toBeVisible();
+  await expect(page.getByTestId('scenes-library').first()).toBeVisible();
+}
+
+/** Открыть полноэкранный редактор: исторический вход через галерею. Теперь
+ * сцена открывается в /gm?mode=edit; выбор — первый id из списка API. */
+/** Открыть сцену в мастерской по известному id (без подготовки аккаунта). */
+export async function openSceneEditorById(
+  page: Page,
+  partyId: string,
+  sceneId: string,
+): Promise<void> {
+  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${sceneId}`);
+  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+}
+
 export async function openSceneEditorTab(
   page: Page,
   context: BrowserContext,
@@ -51,9 +81,7 @@ export async function openSceneEditorTab(
   };
   const sceneId = body.scenes?.[0]?.id;
   expect(sceneId, 'в столе есть сцена для редактора').toBeTruthy();
-  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${sceneId}`);
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await openSceneEditorById(page, partyId, sceneId!);
 }
 
 /**
@@ -75,9 +103,7 @@ export async function openSceneEditorFromGallery(
   };
   const scene = body.scenes?.find((item) => item.name === name);
   expect(scene, `сцена «${name}» в списке`).toBeTruthy();
-  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${scene!.id}`);
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await openSceneEditorById(page, partyId, scene!.id);
 }
 
 /**
@@ -510,9 +536,9 @@ export async function openScratchScenesTab(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
-  await expect(page.getByTestId('scene-editor')).toBeVisible();
-  await expect(page.getByTestId('scenes-library')).toBeVisible();
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await expect(page.getByTestId('gm-scenes-launcher')).toBeVisible();
+  await expect(page.getByTestId('scenes-library').first()).toBeVisible();
 }
 
 /** Открыть обзор локации из библиотеки по её названию. */

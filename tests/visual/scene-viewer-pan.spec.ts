@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import { openScratchLauncherTab, seedScratchParty } from './editor-helpers';
 import { expectNoHorizontalOverflow } from './helpers';
 
 /**
@@ -90,7 +90,7 @@ test.describe('просмотр сцены: панорама перетаски�
       );
       expect(patch.status(), 'PATCH токена сцены').toBe(200);
 
-      await openScratchScenesTab(page, partyId);
+      await openScratchLauncherTab(page, partyId);
       const card = page
         .getByTestId('scene-gallery-card')
         .filter({ hasText: SCENE_NAME });

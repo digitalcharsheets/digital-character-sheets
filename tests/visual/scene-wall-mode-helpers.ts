@@ -2,10 +2,7 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 import type { ScenePatch } from '@/lib/scene';
 
-import {
-  openSceneEditorFromGallery,
-  openScratchScenesTab,
-} from './editor-helpers';
+import { openSceneEditorById } from './editor-helpers';
 import { prepare, screenshotPage } from './helpers';
 import { seedScratchScene } from './scene-scratch-helpers';
 
@@ -89,10 +86,7 @@ export async function checkWallModeInspector(
     patch: PATCH,
   });
   await prepare(context, { authenticated: false, language: 'en', theme });
-  await openScratchScenesTab(page, scratch.partyId);
-  await page.getByTestId('scene-gallery-edit').first().click();
-  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-  await expect(page.getByTestId('scene-canvas')).toBeVisible();
+  await openSceneEditorById(page, scratch.partyId, scratch.sceneId);
 
   await selectWall(page, LINE_ID);
   await expect(page.getByTestId('scene-wall-mode-line')).toHaveAttribute(

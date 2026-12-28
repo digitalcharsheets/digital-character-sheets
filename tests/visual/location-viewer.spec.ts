@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blockingViolations } from './axe';
 import {
   expectMapPreviewsReady,
-  openScenesTab,
+  openScenesLauncherTab,
   openScratchScenesTab,
   seedCryptParty,
 } from './editor-helpers';
@@ -53,7 +53,7 @@ test.describe('просмотр локации', () => {
     async ({ page, context }) => {
       const display = getDisplayParty();
       test.skip(!display, 'нет демо-стола (нужен data-dir)');
-      await openScenesTab(page, context, display!.id);
+      await openScenesLauncherTab(page, context, display!.id);
       await expectMapPreviewsReady(page, 3);
 
       const card = page
@@ -279,7 +279,7 @@ test.describe('просмотр локации', () => {
     async ({ page, context }) => {
       const display = getDisplayParty();
       test.skip(!display, 'нет демо-стола (нужен data-dir)');
-      await openScenesTab(page, context, display!.id);
+      await openScenesLauncherTab(page, context, display!.id);
       const card = page
         .getByTestId('location-card')
         .filter({ hasText: 'Flooded crypt' })

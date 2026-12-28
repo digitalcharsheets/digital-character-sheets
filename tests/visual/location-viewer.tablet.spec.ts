@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openScenesTab } from './editor-helpers';
+import { openScenesLauncherTab } from './editor-helpers';
 import { expectNoHorizontalOverflow, getDisplayParty } from './helpers';
 
 /**
@@ -17,7 +17,7 @@ test.describe('просмотр локации (планшет)', () => {
   }) => {
     const display = getDisplayParty();
     test.skip(!display, 'нет демо-стола (нужен data-dir)');
-    await openScenesTab(page, context, display!.id);
+    await openScenesLauncherTab(page, context, display!.id);
 
     const card = page
       .getByTestId('location-card')
