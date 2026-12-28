@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { runSceneList } from './gm-run-helpers';
-import { getRunParty, openApp, prepare } from './helpers';
+import { getRunParty, openApp, prepare, screenshotPage } from './helpers';
 
 /**
  * ─── LANDMARK: GM WORKSPACE MODES ─────────────────────────────────────────
@@ -45,6 +45,9 @@ test.describe('мастерская: режимы', () => {
       expect(await page.getByTestId('gm-run-scene-name').innerText()).toBe(
         sceneName,
       );
+      await screenshotPage(page, 'gm-workspace-edit-desktop-en.png', {
+        maskAvatar: false,
+      });
       expect(
         await page.evaluate(
           () =>
@@ -140,6 +143,9 @@ test.describe('мастерская: режимы', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('location'))
         .not.toBeNull();
+      await screenshotPage(page, 'gm-workspace-location-desktop-en.png', {
+        maskAvatar: false,
+      });
       await page.reload();
       await expect(page.getByTestId('location-overview')).toBeVisible();
       await page
