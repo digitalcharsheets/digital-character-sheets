@@ -23,8 +23,7 @@ import {
   texturePatch,
 } from '../support/scene-texture';
 import {
-  openLocationOverview,
-  openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedScratchParty,
 } from './editor-helpers';
 import { openApp, prepare } from './helpers';
@@ -258,8 +257,7 @@ export async function openTextureOverview(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  await openLocationOverview(page, TEXTURE_LOCATION_NAME);
+  await openWorkspaceLocationOverview(page, partyId, TEXTURE_LOCATION_NAME);
 }
 
 /**
@@ -284,8 +282,7 @@ export async function openTextureEditor(
 
 /** Закрыть редактор кнопкой «Готово» и дождаться обзора локации. */
 export async function closeTextureEditor(page: Page): Promise<void> {
-  await page.getByTestId('scene-editor-done').click();
-  await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
+  await page.getByTestId('gm-workspace-done').click();
   await expect(page.getByTestId('location-overview')).toBeVisible();
 }
 
@@ -394,34 +391,6 @@ export async function refreshTextureDisplay(
   await openApp(page, `/display/${token}`);
   await expect(page.getByTestId('display-screen')).toBeVisible();
   await expectDisplayLive(page);
-}
-
-/**
- * Read-only просмотрщик сцены локации: карточка локации → просмотр
- * локации → плитка showcase → SceneViewer поверх.
- */
-export async function openTextureViewer(
-  page: Page,
-  partyId: string,
-  sceneId: string,
-): Promise<void> {
-  // Сцена лежит в локации: глубокий deep link открывает обзор локации и
-  // SceneViewer поверх него (тот же путь, что F5/ссылка из истории), без
-  // клика по плитке: композитной карты плиток у обзора нет.
-  const listResponse = await page.request.get(`/api/parties/${partyId}/scenes`);
-  expect(listResponse.status(), 'список сцен и локаций').toBe(200);
-  const list = (await listResponse.json()) as {
-    locations: Array<{ id: string }>;
-  };
-  const locationId = list.locations[0]?.id;
-  expect(locationId, 'локация сцены существует').toBeTruthy();
-  await openApp(
-    page,
-    `/tables/${partyId}?tab=scenes&legacy=1&location=${locationId}&locationView=1&sceneView=${sceneId}`,
-  );
-  await expect(page.getByTestId('location-viewer')).toBeVisible();
-  await expect(page.getByTestId('scene-viewer')).toBeVisible();
-  await expect(await activeCanvas(page)).toBeVisible();
 }
 
 /**

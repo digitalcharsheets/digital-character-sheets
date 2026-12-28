@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 import {
   expectPanelOpenToolbarUsable,
   openSceneEditorTab,
-  openScenesTab,
   sceneCanvasTools,
 } from './editor-helpers';
 import {
@@ -26,14 +25,9 @@ test.describe('редактор сцен (планшет)', () => {
     const display = getDisplayParty();
     test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
-    // Планшет — полный редактор: сначала библиотека с локацией и одиночной
-    // сценой, затем тот же полноэкранный редактор без бокового инспектора.
-    await openScenesTab(page, context, display!.id);
-    await expect(page.getByTestId('location-card')).toHaveCount(1);
-    // Две карточки: одиночная сцена главы и сцена «Без главы».
-    await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
-    await expectNoHorizontalOverflow(page);
-    await page.getByTestId('scene-gallery-edit').first().click();
+    // Планшет — полный редактор: сцены полосой сверху, инспектор скрыт до
+    // кнопки Properties.
+    await openSceneEditorTab(page, context, display!.id);
     await expect(page.getByTestId('scene-canvas')).toBeVisible();
     // На планшете нет Ctrl+S: статус-бар не обещает клавиатурный шорткат.
     const statusBar = page.getByTestId('scene-status-bar');

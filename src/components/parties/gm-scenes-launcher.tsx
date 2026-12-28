@@ -217,6 +217,17 @@ export function GmScenesLauncher({
           occlusionMode={occlusionMode}
           onClose={closeSceneViewer}
           onToggleOcclusion={toggleOcclusion}
+          onRun={
+            archived
+              ? undefined
+              : () => {
+                  const id = viewerScene.id;
+                  closeSceneViewer();
+                  router.push(
+                    `${workspacePath}?scene=${encodeURIComponent(id)}`,
+                  );
+                }
+          }
           onEdit={
             archived
               ? undefined

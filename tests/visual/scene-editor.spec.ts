@@ -6,11 +6,10 @@ import {
 } from '../support/visual-seed-scenes';
 import { blockingViolations } from './axe';
 import {
-  expectDisplayLibrary,
   expectPanelOpenToolbarUsable,
+  openFirstSceneEditor,
+  openSceneEditorById,
   openSceneEditorTab,
-  openScenesTab,
-  openScratchScenesTab,
   sceneCanvasTools,
   seedScratchParty,
 } from './editor-helpers';
@@ -18,16 +17,14 @@ import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   getDisplayParty,
-  openApp,
   prepare,
   screenshotPage,
 } from './helpers';
 
 /**
- * Редактор сцен (вкладка `?tab=scenes&legacy=1` стола мастера): список, канвас,
- * инспектор и блок дисплейной ссылки. Аккаунт `visual-display` свой, поэтому
- * снимок не зависит от воркерских столов; на телефоне редактор только
- * читает.
+ * Редактор сцен в мастерской `/gm?mode=edit`: канвас, инспектор и инструменты.
+ * Аккаунт `visual-display` свой, поэтому снимок не зависит от воркерских
+ * столов.
  */
 test.describe('редактор сцен', () => {
   test(
@@ -37,98 +34,11 @@ test.describe('редактор сцен', () => {
       const display = getDisplayParty();
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
-      await openScenesTab(page, context, display!.id);
-      // Библиотека: глава, локация с мозаикой сцен, одиночная сцена и
-      // «Без главы» для сцены без родителя. Плоской галереи и папок нет.
-      await expectDisplayLibrary(page);
-      await expect(page.getByTestId('display-link-box')).toContainText(
-        'The link is active.',
-      );
-      await expectNoRawI18nKeys(page, 'библиотека сцен (en)');
-      await expectNoHorizontalOverflow(page);
-      expect(
-        await blockingViolations(page),
-        'библиотека сцен: axe serious/critical',
-      ).toEqual([]);
-      await screenshotPage(page, 'scenes-gallery-desktop-en.png', {
-        mask: [page.getByTestId('display-link-url')],
-        maskColor: '#e2e2e6',
-      });
-
-      // Просмотр: карточка открывает сцену на весь экран без инструментов.
-      await page.getByTestId('scene-gallery-open').first().click();
-      await expect(page.getByTestId('scene-viewer')).toBeVisible();
-      await expect(
-        page.getByRole('switch', { name: 'Initiative' }),
-      ).toHaveCount(0);
-      expect(
-        await blockingViolations(page),
-        'просмотр сцены: axe serious/critical',
-      ).toEqual([]);
-      await screenshotPage(page, 'scene-viewer-desktop-en.png', {
-        maskAvatar: false,
-        maxDiffPixelRatio: 0.02,
-      });
-      // Колесо мыши в просмотре зумит карту, не прокручивая страницу.
-      const viewerCanvas = await page.getByTestId('scene-canvas').boundingBox();
-      expect(viewerCanvas).not.toBeNull();
-      await page.mouse.move(
-        viewerCanvas!.x + viewerCanvas!.width / 2,
-        viewerCanvas!.y + viewerCanvas!.height / 2,
-      );
-      await page.mouse.wheel(0, -120);
-      await expect(page.getByText('115%')).toBeVisible();
-      await page.getByRole('button', { name: 'Fit to view' }).click();
-      await expect(page.getByText('100%')).toBeVisible();
-      await page.getByTestId('scene-viewer-close').click();
-      await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
-
-      // Кружок активации у активной сцены — зелёный тумблер: клик снимает
-      // сцену с эфира; удаление спрятано за подтверждением, отмена ничего не
-      // удаляет.
-      const activate = page.getByTestId('scene-gallery-activate').first();
-      await expect(activate).toHaveAttribute('aria-pressed', 'true');
-      await expect(activate).toBeEnabled();
-      await expect(activate).toHaveAttribute('aria-label', /off air$/);
-      await expect(page.getByTestId('scene-gallery-activate')).toHaveCount(2);
-      await page.getByTestId('scene-gallery-menu').first().click();
-      await page.getByTestId('scene-gallery-delete').first().click();
-      await expect(page.getByRole('alertdialog')).toContainText(
-        'Delete the scene',
-      );
-      await page.getByRole('button', { name: 'Cancel' }).click();
-      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
-
-      // Плитка создания в стиле дашборда открывает диалог с именем и
-      // контекстом выбранной главы: новая сцена станет одиночной в ней.
-      await page.getByTestId('scene-create-tile').click();
-      const createDialog = page.getByRole('dialog');
-      await expect(createDialog).toContainText('New scene');
-      await expect(createDialog).toContainText(
-        'The scene joins “Chapter 1” as a standalone scene.',
-      );
-      await expect(createDialog.getByLabel('Scene name')).toBeVisible();
-      await createDialog.getByRole('button', { name: 'Cancel' }).click();
-
-      // Редактирование: карандаш на карточке открывает тот же полноэкранный
-      // редактор без отдельного режима.
-      await expect(page.getByTestId('scene-gallery-edit')).toHaveCount(2);
-      await page.getByTestId('scene-gallery-edit').first().click();
-      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      await openSceneEditorTab(page, context, display!.id);
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
       // На десктопе статус-бар подсказывает Ctrl+S.
       await expect(page.getByTestId('scene-status-bar')).toContainText(
         'Ctrl+S',
-      );
-      // Возврат — единая иконка ChevronLeft, как в обзоре локации; сырой
-      // стрелки в кнопке нет.
-      const back = page.getByTestId('scene-editor-back');
-      await expect(back).toBeVisible();
-      await expect(back).toContainText('Back to scenes');
-      await expect(back).not.toContainText('←');
-      await expect(back.locator('svg.lucide-chevron-left')).toHaveAttribute(
-        'aria-hidden',
-        'true',
       );
       // Тулбар: секции инструментов и динамическая вторая строка. В «Выборе»
       // это действия выделения, а не поверхности.
@@ -278,23 +188,6 @@ test.describe('редактор сцен', () => {
         'true',
       );
       await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-
-      // «Готово» сохраняет черновик и возвращает в галерею.
-      await page.getByTestId('scene-editor-done').click();
-      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
-      await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
-      await expect(
-        page.getByTestId('scene-gallery-open').first(),
-      ).toBeFocused();
-
-      // Без выделения и активного инструмента Esc закрывает сцену:
-      // открываем редактор карандашом, а не просмотр карточки.
-      await page.getByTestId('scene-gallery-edit').first().click();
-      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-      // После предыдущего выбора первый Esc снимает его, второй закрывает.
-      await page.keyboard.press('Escape');
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
     },
   );
 
@@ -848,9 +741,7 @@ test.describe('редактор сцен', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await prepare(context, { account: 'display', language: 'ru' });
-      await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
-      await expect(page.getByTestId('scene-editor')).toBeVisible();
-      await page.getByTestId('scene-gallery-edit').first().click();
+      await openFirstSceneEditor(page, display!.id);
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
 
       const tokenBox = await page
@@ -891,9 +782,7 @@ test.describe('редактор сцен', () => {
         test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
         await prepare(context, { account: 'display', language: 'en', theme });
-        await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
-        await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
-        await page.getByTestId('scene-gallery-edit').first().click();
+        await openFirstSceneEditor(page, display!.id);
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
         await expect(page.getByTestId('scene-canvas')).toBeVisible();
         // Бейдж «Saved» в тёмной теме — мягкий primary-foreground, а не
@@ -908,42 +797,6 @@ test.describe('редактор сцен', () => {
       },
     );
   }
-
-  test(
-    'phone: редактор только читает',
-    { tag: ['@mobile'] },
-    async ({ page, context }) => {
-      const display = getDisplayParty();
-      test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
-
-      await openScenesTab(page, context, display!.id);
-      await expect(
-        page.getByText('Editing scenes and locations is available on desktop', {
-          exact: false,
-        }),
-      ).toBeVisible();
-      await expect(page.getByTestId('scene-gallery-edit')).toHaveCount(0);
-      await expect(page.getByTestId('scene-create-tile')).toHaveCount(0);
-      await expect(page.getByTestId('location-create-tile')).toHaveCount(0);
-      await expect(page.getByTestId('location-menu')).toHaveCount(0);
-      await expect(page.getByTestId('chapter-create')).toHaveCount(0);
-      // Библиотека на телефоне остаётся читаемой: глава, локация и
-      // одиночная сцена видны, но действий правки нет.
-      await expect(page.getByTestId('location-card')).toHaveCount(1);
-      await expect(page.getByTestId('scene-gallery-card')).toHaveCount(2);
-      await page.getByTestId('location-card').scrollIntoViewIfNeeded();
-      await expect(
-        page
-          .getByTestId('location-card')
-          .locator('[data-preview-state="ready"]'),
-      ).toHaveCount(3);
-      await expectNoHorizontalOverflow(page);
-      await screenshotPage(page, 'scenes-gallery-mobile-en.png', {
-        mask: [page.getByTestId('display-link-url')],
-        maskColor: '#e2e2e6',
-      });
-    },
-  );
 });
 
 /**
@@ -965,9 +818,11 @@ test.describe('кривая, нож и группы', () => {
           { name: 'Curve group', chapter: 0, grid: { cols: 24, rows: 16 } },
         ],
       });
-      await openScratchScenesTab(page, scratch.partyId);
-      await page.getByTestId('scene-gallery-edit').first().click();
-      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      await openSceneEditorById(
+        page,
+        scratch.partyId,
+        scratch.sceneIds['Curve group'],
+      );
       const canvas = page.getByTestId('scene-canvas');
       await expect(canvas).toBeVisible();
       const box = await canvas.boundingBox();

@@ -34,7 +34,6 @@ import {
   expectTransformHandles,
   openTransformDisplay,
   openTransformEditor,
-  openTransformViewer,
   portalMarkerBox,
   primitiveMatrix,
   readTransformFields,
@@ -543,47 +542,6 @@ test.describe('аффинная трансформация сцены', () => {
         'ТВ диорама: axe serious/critical',
       ).toEqual([]);
       await screenshotPage(page, 'scene-transform-tv-diorama-en.png');
-    },
-  );
-
-  test(
-    'phone: просмотрщик «Transform result» — read-only, без ручек и полей',
-    { tag: ['@mobile'] },
-    async ({ page, context }) => {
-      const { partyId, resultId } = await seedTransformScenes(page, context);
-      await openTransformViewer(page, partyId, resultId);
-
-      const viewer = page.getByTestId('scene-viewer');
-      await expect(viewer).toBeVisible();
-      await expect(viewer).toContainText('Transform result');
-      await expectTransformCanvas(page, {
-        readOnly: true,
-        groupMatrix: TRANSFORM_RESULT_MATRICES.group,
-      });
-      // Read-only просмотр: ни ручек, ни рамки, ни панели «Трансформация».
-      await expect(page.getByTestId('scene-resize-handle')).toHaveCount(0);
-      await expect(page.getByTestId('scene-rotate-handle')).toHaveCount(0);
-      await expect(page.getByTestId('scene-transform-overlay')).toHaveCount(0);
-      await expect(page.getByTestId('scene-transform-panel')).toHaveCount(0);
-      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
-      await expectTokenLabelsReadable(page);
-      await expectSceneLabelsInsideCanvas(page, [
-        'Tilted deck',
-        'Skewed pool',
-        'Crescent hazard',
-        'Gallery group',
-        'Identity control',
-        'Cubic + arc',
-      ]);
-      await expectNoRawI18nKeys(page, 'просмотр результата трансформации (en)');
-      await expectNoHorizontalOverflow(page);
-      expect(
-        await blockingViolations(page),
-        'просмотр результата (телефон): axe serious/critical',
-      ).toEqual([]);
-      await screenshotPage(page, 'scene-transform-mobile-en.png', {
-        maskAvatar: false,
-      });
     },
   );
 

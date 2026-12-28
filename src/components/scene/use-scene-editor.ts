@@ -11,10 +11,7 @@ import {
 import { pruneSelectionToScene } from '@/components/scene/scene-selection-prune';
 import { useSceneClipboard } from '@/components/scene/use-scene-clipboard';
 import { useSceneSelectionActions } from '@/components/scene/use-scene-selection-actions';
-import {
-  useSceneSession,
-  type SceneSession,
-} from '@/components/scene/use-scene-session';
+import type { SceneSession } from '@/components/scene/use-scene-session';
 import { useSceneToolOptions } from '@/components/scene/use-scene-tool-options';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
@@ -36,42 +33,8 @@ import { deleteSceneRequest } from './scene-client';
 import { useSceneShortcuts } from './use-scene-shortcuts';
 
 /**
- * ─── LANDMARK: SCENE EDITOR CONTROLLER ───────────────────────────────────
- * Состояние и обработчики вкладки «Сцены»: сцена и сохрание, история
- * undo/redo, выделение и инструменты, горячие клавиши (в
- * `use-scene-shortcuts`), действия карточки. Список и ростер — в
- * `use-scene-data`; JSX и панели остаются у компонента `SceneEditor`.
- */
-export function useSceneEditorController({
-  partyId,
-  archived,
-  initialSceneId = null,
-}: {
-  partyId: string;
-  archived: boolean;
-  /** Сцена из URL мастерской; в старой вкладке обычно null. */
-  initialSceneId?: string | null;
-}) {
-  const { t } = useTranslation();
-  const { toast } = useToast();
-  const { isSmallScreen } = useViewportFlags();
-  const readOnly = archived || isSmallScreen;
-  const handleActiveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.saveError') });
-  }, [t, toast]);
-  const session = useSceneSession({
-    partyId,
-    mode: 'edit',
-    readOnly,
-    initialSceneId,
-    onActiveError: handleActiveError,
-  });
-  return useSceneEditorControllerWithSession(session, { partyId, archived });
-}
-
-/**
  * Редактор на уже созданном сеансе — для мастерской, где сеанс общий с
- * ведением. Автономный `useSceneEditorController` создаёт сеанс сам.
+ * ведением. Автономного варианта в продукте больше нет: сеанс создаёт мастерская.
  */
 export function useSceneEditorControllerWithSession(
   session: SceneSession,
@@ -598,4 +561,6 @@ export function useSceneEditorControllerWithSession(
   };
 }
 
-export type SceneEditorController = ReturnType<typeof useSceneEditorController>;
+export type SceneEditorController = ReturnType<
+  typeof useSceneEditorControllerWithSession
+>;

@@ -340,8 +340,12 @@ export function GmWorkspaceEdit({
     navigateBackTo(tablePath(partyId));
   }, [navigateBackTo, partyId, session]);
 
-  const handleDone = () => {
+  const handleDone = async () => {
     if (!scene || !list) return;
+    if (!(await session.flushSave())) return;
+    // PATCH сцены мог изменить холст локации (ресайз): подтягиваем список,
+    // чтобы обзор сразу показал новую сетку, а не ждал F5.
+    await session.loadList();
     if (scene.locationId) {
       const location = list.locations.find(
         (item) => item.id === scene.locationId,

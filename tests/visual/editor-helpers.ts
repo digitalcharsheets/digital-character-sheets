@@ -15,22 +15,24 @@ import {
   signInViaUI,
 } from './helpers';
 
-/**
- * Открыть вкладку «Сцены» стола мастера из аккаунта `visual-display`.
- *
- * Сценарии снимков (desktop/mobile/tablet) отличаются только кадром и
- * проверками, поэтому вход и ожидание канваса живут здесь: три копии одного
- * и того же пути уже расходились бы при смене вкладки.
- */
-export async function openScenesTab(
+/** Редактируемый обзор локации в мастерской по имени (партия — из URL). */
+export async function openWorkspaceLocationOverview(
   page: Page,
-  context: BrowserContext,
   partyId: string,
+  name: string,
 ): Promise<void> {
-  await prepare(context, { account: 'display', language: 'en' });
-  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
-  await expect(page.getByTestId('scene-editor')).toBeVisible();
-  await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
+  const response = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(response.ok(), `список локаций для «${name}»`).toBe(true);
+  const body = (await response.json()) as {
+    locations?: Array<{ id: string; name: string }>;
+  };
+  const location = body.locations?.find((item) => item.name === name);
+  expect(location, `локация «${name}» в списке`).toBeTruthy();
+  await openApp(
+    page,
+    `/tables/${partyId}/gm?mode=edit&location=${location!.id}`,
+  );
+  await expect(page.getByTestId('location-overview')).toBeVisible();
 }
 
 /** Вкладка Scenes мастера в новом лаунчере (read-only обзор стола). */
@@ -68,12 +70,11 @@ export async function openSceneEditorById(
   await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
 
-export async function openSceneEditorTab(
+/** Открыть первую сцену стола в мастерской (после своей подготовки). */
+export async function openFirstSceneEditor(
   page: Page,
-  context: BrowserContext,
   partyId: string,
 ): Promise<void> {
-  await prepare(context, { account: 'display', language: 'en' });
   const response = await page.request.get(`/api/parties/${partyId}/scenes`);
   expect(response.ok(), 'список сцен для редактора').toBe(true);
   const body = (await response.json()) as {
@@ -82,6 +83,15 @@ export async function openSceneEditorTab(
   const sceneId = body.scenes?.[0]?.id;
   expect(sceneId, 'в столе есть сцена для редактора').toBeTruthy();
   await openSceneEditorById(page, partyId, sceneId!);
+}
+
+export async function openSceneEditorTab(
+  page: Page,
+  context: BrowserContext,
+  partyId: string,
+): Promise<void> {
+  await prepare(context, { account: 'display', language: 'en' });
+  await openFirstSceneEditor(page, partyId);
 }
 
 /**
@@ -148,7 +158,7 @@ export async function openPlayerScenesTab(
   partyId: string,
 ): Promise<void> {
   await prepare(context, { account: 'displayPlayer', language: 'en' });
-  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
+  await openApp(page, `/tables/${partyId}?tab=scenes`);
   await expect(page.getByTestId('player-scenes')).toBeVisible();
 }
 
@@ -541,7 +551,7 @@ export async function openScratchScenesTab(
   await expect(page.getByTestId('scenes-library').first()).toBeVisible();
 }
 
-/** Открыть обзор локации из библиотеки по её названию. */
+/** Открыть обзор локации из библиотеки по её названию. */ /** Открыть обзор локации из библиотеки по её названию. */
 export async function openLocationOverview(
   page: Page,
   name: string,

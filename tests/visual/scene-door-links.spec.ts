@@ -6,6 +6,7 @@ import {
   expectNoToasts,
   expectToast,
   openLocationOverview,
+  openScenesLauncherTab,
   reloadApp,
   trackRuntimeErrors,
 } from './editor-helpers';
@@ -13,8 +14,6 @@ import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
   getDisplayParty,
-  openApp,
-  prepare,
   screenshotPage,
 } from './helpers';
 import { openLocationPanel } from './location-label-helpers';
@@ -144,8 +143,7 @@ test.describe('авто-связь соседних дверей', () => {
     async ({ page, context }) => {
       const display = getDisplayParty();
       test.skip(!display, 'нет демо-стола (нужен data-dir)');
-      await prepare(context, { account: 'display', language: 'en' });
-      await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
+      await openScenesLauncherTab(page, context, display!.id);
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 3);
       await expect(page.getByTestId('location-link-doors')).toHaveCount(0);

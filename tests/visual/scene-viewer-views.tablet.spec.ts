@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import {
+  openSceneEditorById,
+  openScratchLauncherTab,
+  seedScratchParty,
+} from './editor-helpers';
 import { openApp } from './helpers';
 
 /**
@@ -23,7 +27,7 @@ test.describe('просмотр и ведение (планшет)', () => {
       ],
     });
     const partyId = scratch.partyId;
-    await openScratchScenesTab(page, partyId);
+    await openScratchLauncherTab(page, partyId);
     await page
       .getByTestId('scene-gallery-card')
       .filter({ hasText: 'Tablet scene' })
@@ -50,17 +54,12 @@ test.describe('просмотр и ведение (планшет)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('scene-viewer')).toHaveCount(0);
 
-    // Редактор: кнопка Run в шапке (без текста на планшете), переход в ведение.
-    await page
-      .getByTestId('scene-gallery-card')
-      .filter({ hasText: 'Tablet scene' })
-      .getByTestId('scene-gallery-edit')
-      .click();
+    // Редактор: кнопка Run в шапке, переход в ведение.
+    await openSceneEditorById(page, partyId, scratch.sceneIds['Tablet scene']);
     const overlay = page.getByTestId('scene-editor-overlay');
     await expect(overlay).toBeVisible();
-    const run = overlay.getByTestId('scene-editor-run');
+    const run = page.getByTestId('gm-workspace-mode-run');
     await expect(run).toBeVisible();
-    await expect(run).toHaveAttribute('aria-label', 'Run game: Tablet scene');
     await run.click();
     await expect(page.getByTestId('gm-run')).toBeVisible();
     await expect(page.getByTestId('gm-run-scene-name')).toHaveText(

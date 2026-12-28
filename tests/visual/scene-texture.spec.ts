@@ -17,7 +17,6 @@ import {
   openTextureDisplay,
   openTextureEditor,
   openTextureSettings,
-  openTextureViewer,
   patchTexture,
   patternMarkup,
   readTextureScene,
@@ -345,42 +344,6 @@ test.describe('фактуры поверхностей сцены', () => {
         'экран игрока Strong (телефон): axe serious/critical',
       ).toEqual([]);
       await screenshotPage(page, 'scene-texture-display-mobile-en.png');
-    },
-  );
-
-  test(
-    'phone: read-only просмотр showcase — Strong на канвасе',
-    { tag: ['@mobile'] },
-    async ({ page, context }) => {
-      const scratch = await seedTextureScenes(page, context);
-      await patchTexture(
-        page,
-        scratch.partyId,
-        scratch.showcaseId,
-        'strong',
-        scratch.neighborId,
-      );
-      await openTextureViewer(page, scratch.partyId, scratch.showcaseId);
-
-      const viewer = page.getByTestId('scene-viewer');
-      await expect(viewer).toBeVisible();
-      await expect(viewer).toContainText(TEXTURE_EXPECTED.sceneName);
-      // Просмотрщик мастера: скрытый токен виден, порталов и ручек нет.
-      const root = await expectEditorTextureCanvas(page, 'strong', {
-        readOnly: true,
-      });
-      await expectTextureTokenLabelsReadable(page, root);
-      // Порталы локации под просмотром не считаются: у самой сцены их нет.
-      await expect(viewer.getByTestId('scene-portal-marker')).toHaveCount(0);
-      await expectNoRawI18nKeys(page, 'просмотр фактур (телефон, en)');
-      await expectNoHorizontalOverflow(page);
-      expect(
-        await blockingViolations(page),
-        'просмотр фактур (телефон): axe serious/critical',
-      ).toEqual([]);
-      await screenshotPage(page, 'scene-texture-viewer-mobile-en.png', {
-        maskAvatar: false,
-      });
     },
   );
 });

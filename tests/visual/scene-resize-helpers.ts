@@ -26,8 +26,7 @@ import { blockingViolations } from './axe';
 import {
   expectMapPreviewsReady,
   expectNoToasts,
-  openLocationOverview,
-  openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedScratchParty,
 } from './editor-helpers';
 import { expectNoHorizontalOverflow, expectNoRawI18nKeys } from './helpers';
@@ -340,8 +339,11 @@ export async function openResizeOverview(
   scratch: ResizeScratch,
   want: ResizeLayoutWant,
 ): Promise<void> {
-  await openScratchScenesTab(page, scratch.partyId);
-  await openLocationOverview(page, RESIZE_LOCATION_NAME);
+  await openWorkspaceLocationOverview(
+    page,
+    scratch.partyId,
+    RESIZE_LOCATION_NAME,
+  );
   await expectResizeOverview(page, scratch, want);
 }
 
@@ -398,7 +400,7 @@ export async function applyResizeInEditor(
         .url()
         .endsWith(`/api/parties/${scratch.partyId}/scenes/${scratch.aId}`),
   );
-  await page.getByTestId('scene-editor-done').click();
+  await page.getByTestId('gm-workspace-done').click();
   const patchResponse = await patchResponsePromise;
   expect(patchResponse.status(), 'PATCH ресайза сцены').toBe(200);
   const patchBody = patchResponse.request().postDataJSON() as {
@@ -413,7 +415,6 @@ export async function applyResizeInEditor(
   expect(patchResult.scene?.grid, 'ответ PATCH с новой сеткой A').toMatchObject(
     RESIZE_GRID_A_AFTER,
   );
-  await expect(overlay).toHaveCount(0);
   await expect(page.getByTestId('location-overview')).toBeVisible();
 }
 
@@ -430,10 +431,6 @@ export async function expectResizeAfterSave(
   await expectResizeOverview(page, scratch, RESIZE_LAYOUT_AFTER);
   await expectResizeSavedLayout(page, scratch);
   await expectNoToasts(page);
-  await expect(
-    page.getByTestId('scene-save-state'),
-    'оверлей закрыт — бейджа сохранения нет',
-  ).toHaveCount(0);
   expect(
     new URL(page.url()).searchParams.get('location'),
     'обзор локации остаётся в адресе',

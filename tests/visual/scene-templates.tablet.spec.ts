@@ -56,6 +56,7 @@ test.describe('шаблоны сцены (планшет)', () => {
       texture: 'soft',
     });
     await closeEditor(page);
+    await openScratchScenesTab(page, partyId);
     await expect(
       page
         .getByTestId('scene-gallery-card')

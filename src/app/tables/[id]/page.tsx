@@ -78,11 +78,9 @@ export default function TablePage() {
   );
   useActiveTabUrlSync(page.tab, activeTab, Boolean(detail.data));
   const detailRole = detail.data?.party.role;
-  // Старые глубокие ссылки вкладки «Сцены» переводятся в мастерскую. Явный
-  // legacy-режим остаётся только переходным тестовым мостиком и в плане
-  // удаляется вместе со старым редактором.
+  // Старые глубокие ссылки вкладки «Сцены» переводятся в мастерскую.
   useEffect(() => {
-    if (detailRole !== 'gm' || searchParams.get('legacy') === '1') return;
+    if (detailRole !== 'gm') return;
     if (searchParams.get('tab') !== 'scenes') return;
     const scene = searchParams.get('scene');
     const chapter = searchParams.get('chapter');

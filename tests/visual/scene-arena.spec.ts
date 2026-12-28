@@ -6,7 +6,11 @@ import {
   ARENA_SCENE_NAME,
 } from '../support/scene-arena';
 import { blockingViolations } from './axe';
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import {
+  openSceneEditorById,
+  openScratchLauncherTab,
+  seedScratchParty,
+} from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -349,27 +353,11 @@ test.describe('сложная арена «Sunken arena»', () => {
         language: 'en',
         theme: 'light',
       });
-      await openScratchScenesTab(page, partyId);
+      await openScratchLauncherTab(page, partyId);
       const card = page
         .getByTestId('scene-gallery-card')
         .filter({ hasText: ARENA_EXPECTED.sceneName });
       await expect(card, 'карточка арены в галерее').toHaveCount(1);
-      await expect(page.getByTestId('library-on-tv')).toContainText(
-        `Live: ${ARENA_EXPECTED.sceneName}`,
-      );
-      await expect(
-        card.getByTestId('scene-gallery-activate'),
-        'арена активна на ТВ',
-      ).toHaveAttribute('aria-pressed', 'true');
-      // Активная сцена теперь снимается с эфира тем же кружком (тумблер).
-      await expect(card.getByTestId('scene-gallery-activate')).toBeEnabled();
-      await expect(card.getByTestId('scene-gallery-activate')).toHaveAttribute(
-        'aria-label',
-        `Take scene “${ARENA_EXPECTED.sceneName}” off air`,
-      );
-      await expect(page.getByTestId('display-link-box')).toContainText(
-        'The link is active.',
-      );
 
       // GM-превью показывает всю сцену, включая скрытого врага; после
       // интеграции — с маркером и HP из manualVitals.
@@ -393,13 +381,10 @@ test.describe('сложная арена «Sunken arena»', () => {
         await blockingViolations(page),
         'галерея арены: axe serious/critical',
       ).toEqual([]);
-      await screenshotPage(page, 'scene-arena-gallery-desktop-en.png', {
-        mask: [page.getByTestId('display-link-url')],
-        maskColor: '#e2e2e6',
-      });
+      await screenshotPage(page, 'scene-arena-gallery-desktop-en.png');
 
       // Редактор: все 9 токенов, включая скрытого; панель — «Properties».
-      await card.getByTestId('scene-gallery-edit').click();
+      await openSceneEditorById(page, partyId, sceneId);
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText(ARENA_EXPECTED.sceneName);

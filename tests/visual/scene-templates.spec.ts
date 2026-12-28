@@ -181,8 +181,6 @@ test.describe('шаблоны и дубликат сцены (G5.3)', () => {
       expect(wide?.scenes.map((entry) => entry.sceneId)).toContain(camp?.id);
       await closeEditor(page);
       await expect(page.getByTestId('location-overview')).toBeVisible();
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
 
       // Маленький холст: встроенные шаблоны недоступны, «Пустая» и 16×12 — да.
       await openG5Location(page, partyId, 'Tiny room');
@@ -199,8 +197,6 @@ test.describe('шаблоны и дубликат сцены (G5.3)', () => {
         'true',
       );
       await dialog.getByRole('button', { name: 'Cancel' }).click();
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
 
       // «Сохранить как шаблон» из редактора: имя/описание и тост.
       await openG5Editor(page, partyId);
@@ -278,6 +274,7 @@ test.describe('шаблоны и дубликат сцены (G5.3)', () => {
         'Hidden scout',
       ]);
       await closeEditor(page);
+      await openScratchScenesTab(page, partyId);
       const copyCard = page
         .getByTestId('scene-gallery-card')
         .filter({ hasText: 'Layers workshop (copy)' });
@@ -314,8 +311,6 @@ test.describe('шаблоны и дубликат сцены (G5.3)', () => {
       );
       const wideCopyRecord = await readSceneRecord(page, partyId, wideCopy!.id);
       expect(wideCopyRecord.portals).toBeUndefined();
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
     },
   );
 });

@@ -3,15 +3,10 @@ import { expect, test } from '@playwright/test';
 import { blockingViolations } from './axe';
 import {
   expectMapPreviewsReady,
-  openLocationOverview,
-  openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedCryptParty,
 } from './editor-helpers';
-import {
-  expectNoHorizontalOverflow,
-  expectNoRawI18nKeys,
-  screenshotPage,
-} from './helpers';
+import { expectNoHorizontalOverflow, screenshotPage } from './helpers';
 import {
   expectLayoutTogglePrimary,
   expectLocationListsReadable,
@@ -82,27 +77,8 @@ test.describe('библиотека и обзор локации (планшет
         label: 'Back to the hall',
       },
     ]);
-    await openScratchScenesTab(page, scratch.partyId);
-
-    // Библиотека: глава, локация с двумя превью и одиночная сцена.
-    await expect(page.getByTestId('location-card')).toHaveCount(1);
-    await expect(page.getByTestId('scene-gallery-card')).toHaveCount(1);
-    await expect(page.getByTestId('chapter-create')).toBeVisible();
-    await expect(page.getByTestId('location-create-tile')).toBeVisible();
-    await expectMapPreviewsReady(page, 2);
-    await expectNoRawI18nKeys(page, 'библиотека (планшет)');
-    await expectNoHorizontalOverflow(page);
-    expect(
-      await blockingViolations(page),
-      'библиотека (планшет): axe serious/critical',
-    ).toEqual([]);
-    await expectLocationListsReadable(page, {
-      chapterMeta: 'Locations: 1 · standalone: 1',
-    });
-    await screenshotPage(page, 'locations-library-tablet-en.png');
-
     // Обзор: карта и список рядом, действия полного редактора доступны.
-    await openLocationOverview(page, 'Flooded crypt');
+    await openWorkspaceLocationOverview(page, scratch.partyId, 'Flooded crypt');
     await expectMapPreviewsReady(page, 2);
     await expect(page.getByTestId('location-map')).toHaveAttribute(
       'data-cols',
@@ -185,8 +161,5 @@ test.describe('библиотека и обзор локации (планшет
     await expect(eastRow.getByTestId('location-scene-position')).toHaveText(
       'x 17 · y 0',
     );
-    await page.getByTestId('location-back').click();
-    await expect(page.getByTestId('scenes-library')).toBeVisible();
-    await expect(page.getByTestId('location-open-button')).toBeFocused();
   });
 });

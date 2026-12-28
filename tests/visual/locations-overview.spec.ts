@@ -1,10 +1,15 @@
-import { expect, test, type Locator } from '@playwright/test';
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 
 import { blockingViolations } from './axe';
 import {
   expectMapPreviewsReady,
-  openLocationOverview,
-  openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedCryptParty,
   seedScratchParty,
 } from './editor-helpers';
@@ -25,17 +30,31 @@ import {
  * наложения, авто-раскладка, добавление/подстройка/перенос сцен, пресеты
  * создания и переходы. Все мутации — на временном столе, демо-стол не трогаем.
  */
+async function openCryptOverview(
+  page: Page,
+  context: BrowserContext,
+): Promise<{
+  scratch: Awaited<ReturnType<typeof seedCryptParty>>;
+  hallId: string;
+  eastId: string;
+}> {
+  const scratch = await seedCryptParty(page, context);
+  const hallId = scratch.sceneIds.Hall;
+  const eastId = scratch.sceneIds['East chamber'];
+  await openWorkspaceLocationOverview(page, scratch.partyId, 'Flooded crypt');
+  await expectMapPreviewsReady(page, 2);
+  return { scratch, hallId, eastId };
+}
+
 test.describe('обзор локации', () => {
   test(
     'desktop: выбор, Show на ТВ, X/Y, магнит, зум и авто-раскладка',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
-      const scratch = await seedCryptParty(page, context);
-      const hallId = scratch.sceneIds.Hall;
-      const eastId = scratch.sceneIds['East chamber'];
-      await openScratchScenesTab(page, scratch.partyId);
-      await openLocationOverview(page, 'Flooded crypt');
-      await expectMapPreviewsReady(page, 2);
+      const { scratch, hallId, eastId } = await openCryptOverview(
+        page,
+        context,
+      );
 
       const map = page.getByTestId('location-map');
       await expect(map).toHaveAttribute('data-cols', '48');
@@ -124,13 +143,11 @@ test.describe('обзор локации', () => {
         'true',
       );
 
-      // Активная сцена отражена в библиотеке одним индикатором у счётчика.
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await expect(page.getByTestId('library-on-tv')).toContainText(
-        'Live: Hall',
+      await openWorkspaceLocationOverview(
+        page,
+        scratch.partyId,
+        'Flooded crypt',
       );
-      await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 2);
 
       // Режим расстановки: одна primary на полосу действий, подсказка,
@@ -295,8 +312,11 @@ test.describe('обзор локации', () => {
       const campId = scratch.sceneIds.Camp;
       const hallId = scratch.sceneIds.Hall;
       const upperId = scratch.locationIds[1];
-      await openScratchScenesTab(page, scratch.partyId);
-      await openLocationOverview(page, 'Flooded crypt');
+      await openWorkspaceLocationOverview(
+        page,
+        scratch.partyId,
+        'Flooded crypt',
+      );
       await expectMapPreviewsReady(page, 2);
       const row = (id: string) =>
         page.locator(
@@ -356,12 +376,7 @@ test.describe('обзор локации', () => {
       await placeDialog.getByTestId('place-scene-confirm').click();
       await expect(placeDialog).toHaveCount(0);
       await expect(row(bridgeId)).toHaveCount(0);
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await expect(
-        page.getByTestId('location-card').filter({ hasText: 'Upper hall' }),
-      ).toContainText('Scenes: 1');
-      await openLocationOverview(page, 'Upper hall');
+      await openWorkspaceLocationOverview(page, scratch.partyId, 'Upper hall');
       await expect(row(bridgeId)).toContainText('x 0 · y 0');
 
       // Встречный перенос в занятую клетку 0,0 блокируется с именем сцены.
@@ -396,8 +411,7 @@ test.describe('обзор локации', () => {
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Storeroom');
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
-      await page.getByTestId('scene-editor-done').click();
-      await expect(overlay).toHaveCount(0);
+      await page.getByTestId('gm-workspace-done').click();
       await expect(page.getByTestId('location-overview')).toBeVisible();
       const storeroomRow = page
         .getByTestId('location-scene-row')
@@ -443,8 +457,7 @@ test.describe('обзор локации', () => {
       await expect(page.locator('#scene-cols')).toBeEnabled();
       await expectNoRawI18nKeys(page, 'обзор и редактор (en)');
       await expectNoHorizontalOverflow(page);
-      await page.getByTestId('scene-editor-done').click();
-      await expect(overlay).toHaveCount(0);
+      await page.getByTestId('gm-workspace-done').click();
       await expect(page.getByTestId('location-overview')).toBeVisible();
     },
   );
@@ -471,8 +484,7 @@ test.describe('обзор локации', () => {
           },
         ],
       });
-      await openScratchScenesTab(page, scratch.partyId);
-      await openLocationOverview(page, 'Packed hall');
+      await openWorkspaceLocationOverview(page, scratch.partyId, 'Packed hall');
       await expect(page.getByTestId('location-map')).toHaveAttribute(
         'data-cols',
         '72',
@@ -555,8 +567,7 @@ test.describe('обзор локации', () => {
         );
       };
 
-      await openScratchScenesTab(page, scratch.partyId);
-      await openLocationOverview(page, 'Small hall');
+      await openWorkspaceLocationOverview(page, scratch.partyId, 'Small hall');
       await expectMapPreviewsReady(page, 5);
       const before = await listJson();
       const beforeSmall = placementsOf(before, 'Small hall');
@@ -584,9 +595,7 @@ test.describe('обзор локации', () => {
       expect(placementsOf(after, 'Small hall')).toEqual(beforeSmall);
 
       await page.getByTestId('location-edit-layout').click();
-      await page.getByTestId('location-back').click();
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await openLocationOverview(page, 'Large hall');
+      await openWorkspaceLocationOverview(page, scratch.partyId, 'Large hall');
       await expectMapPreviewsReady(page, 5);
       await page.getByTestId('location-edit-layout').click();
       await page.getByTestId('location-auto-grid').click();
@@ -647,12 +656,10 @@ test.describe('обзор локации', () => {
     'desktop: переходы — стрелки, список, добавление, правка и удаление',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
-      const scratch = await seedCryptParty(page, context);
-      const hallId = scratch.sceneIds.Hall;
-      const eastId = scratch.sceneIds['East chamber'];
-      await openScratchScenesTab(page, scratch.partyId);
-      await openLocationOverview(page, 'Flooded crypt');
-      await expectMapPreviewsReady(page, 2);
+      const { scratch, hallId, eastId } = await openCryptOverview(
+        page,
+        context,
+      );
       // Список переходов живёт во вкладке «Переходы»; карта и её стрелки
       // видны с любой вкладки.
       await openLocationPanel(page, 'portals');

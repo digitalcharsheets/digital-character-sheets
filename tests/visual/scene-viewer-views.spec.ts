@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { blockingViolations } from './axe';
-import { openScratchScenesTab, seedScratchParty } from './editor-helpers';
+import { openSceneEditorById, seedScratchParty } from './editor-helpers';
 import {
   expectNoHorizontalOverflow,
   expectNoRawI18nKeys,
@@ -185,9 +185,14 @@ test.describe('просмотр сцены и вход в ведение', () =>
       );
 
       // Выбор вида и рентгена — в localStorage устройства; после F5
-      // просмотр открывается тем же видом (диорама, X-ray выключен).
-      // Адрес просмотра переживает перезагрузку, поэтому он открыт сразу.
+      // просмотр снова открывается тем же видом (диорама, X-ray выключен).
       await page.reload();
+      await expect(page.getByTestId('gm-scenes-launcher')).toBeVisible();
+      await page
+        .getByTestId('scene-gallery-card')
+        .filter({ hasText: 'Viewer views scene' })
+        .getByTestId('scene-gallery-open')
+        .click();
       await expect(page.getByTestId('scene-viewer')).toBeVisible();
       await expect(page.getByTestId('diorama-svg')).toHaveAttribute(
         'data-occlusion-mode',
@@ -297,17 +302,13 @@ test.describe('просмотр сцены и вход в ведение', () =>
 
       // «Вести игру» из редактора с несохранённой правкой: имя меняется и
       // сразу нажимается Run — правка обязана сохраниться до перехода.
-      await openScratchScenesTab(page, partyId);
-      const card = page
-        .getByTestId('scene-gallery-card')
-        .filter({ hasText: 'Deep link alpha' });
-      await card.getByTestId('scene-gallery-edit').click();
+      await openSceneEditorById(page, partyId, alphaId);
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();
-      await expect(overlay.getByTestId('scene-editor-run')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-mode-run')).toBeVisible();
       await overlay.getByRole('tab', { name: 'Scene' }).click();
       await page.locator('#scene-name').fill('Deep link alpha edited');
-      await overlay.getByTestId('scene-editor-run').click();
+      await page.getByTestId('gm-workspace-mode-run').click();
       await expect(page.getByTestId('gm-run')).toBeVisible();
       await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Deep link alpha edited',

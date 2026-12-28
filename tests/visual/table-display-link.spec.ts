@@ -142,7 +142,7 @@ test.describe('«Экран стола» на всех вкладках', () => 
 
       // Возврат на «Сцены»: отозванная ссылка не воскресает, блок на месте.
       await page.getByTestId('tab-scenes').click();
-      await expect(page.getByTestId('scene-editor')).toBeVisible();
+      await expect(page.getByTestId('gm-scenes-launcher')).toBeVisible();
       await expect(box).toHaveAttribute('data-state', 'none');
       await expect(page.getByTestId('display-link-url')).toHaveCount(0);
       await expect(

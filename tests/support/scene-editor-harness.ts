@@ -1,9 +1,13 @@
-import { createElement, StrictMode, type ReactNode } from 'react';
+import { createElement, StrictMode, useCallback, type ReactNode } from 'react';
 
 import { renderHook, waitFor } from '@testing-library/react';
 import { expect, vi } from 'vitest';
 
-import { useSceneEditorController } from '@/components/scene/use-scene-editor';
+import { useSceneEditorControllerWithSession } from '@/components/scene/use-scene-editor';
+import { useSceneSession } from '@/components/scene/use-scene-session';
+import { useTranslation } from '@/context/language-context';
+import { useToast } from '@/hooks/use-toast';
+import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import {
   addPrimitive,
   makePolygon,
@@ -241,7 +245,38 @@ function wrapper({ children }: { children: ReactNode }) {
   return createElement(StrictMode, null, children);
 }
 
-/** Отрисовать контроллер в StrictMode и дождаться загрузки списка и сцены A. */
+/**
+ * Тестовый автономный контроллер редактора: до удаления старой вкладки он
+ * жил в проде; теперь сеанс создаёт мастерская, а юнит-тестам нужен вход.
+ */
+function useSceneEditorController({
+  partyId,
+  archived,
+}: {
+  partyId: string;
+  archived: boolean;
+}) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { isSmallScreen } = useViewportFlags();
+  const readOnly = archived || isSmallScreen;
+  const onActiveError = useCallback(
+    () => toast({ variant: 'destructive', title: t('scenes.saveError') }),
+    [t, toast],
+  );
+  const session = useSceneSession({
+    partyId,
+    mode: 'edit',
+    readOnly,
+    initialSceneId: null,
+    onActiveError,
+  });
+  return useSceneEditorControllerWithSession(session, { partyId, archived });
+}
+
+/**
+ * Отрисовать контроллер в StrictMode и дождаться загрузки списка и сцены A.
+ */
 export async function renderController() {
   const rendered = renderHook(
     () => useSceneEditorController({ partyId: PARTY, archived: false }),

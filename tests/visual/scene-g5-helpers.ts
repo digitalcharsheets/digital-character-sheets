@@ -10,11 +10,12 @@ import {
   g5UserTemplate,
 } from '../support/scene-g5-fixtures';
 import {
-  openLocationOverview,
   openSceneEditorFromGallery,
   openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedScratchParty,
 } from './editor-helpers';
+import { openApp } from './helpers';
 
 /**
  * ─── LANDMARK: G5 VISUAL HELPERS ──────────────────────────────────────────
@@ -131,8 +132,7 @@ export async function openG5Location(
   partyId: string,
   name: string,
 ): Promise<void> {
-  await openScratchScenesTab(page, partyId);
-  await openLocationOverview(page, name);
+  await openWorkspaceLocationOverview(page, partyId, name);
 }
 
 export function editorOverlay(page: Page) {
@@ -151,10 +151,10 @@ export async function openEditorTab(
   );
 }
 
-/** Закрыть редактор кнопкой «Done» (с сохранением черновика). */
+/** Готово: мастерская возвращает обзор локации или снимает выбор сцены. */
 export async function closeEditor(page: Page): Promise<void> {
-  await editorOverlay(page).getByTestId('scene-editor-done').click();
-  await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
+  await editorOverlay(page).getByTestId('gm-workspace-done').click();
+  await expect(page.getByTestId('gm-workspace-done')).toHaveCount(0);
 }
 
 export function layerRow(page: Page, key: string) {
@@ -223,11 +223,23 @@ export async function openCreateDialog(
   page: Page,
   from: 'library' | 'location',
 ): Promise<void> {
+  if (from === 'location') {
+    await page.getByTestId('location-new-scene').click();
+    await expect(page.getByTestId('scene-create-dialog')).toBeVisible();
+    return;
+  }
+  if ((await page.getByTestId('gm-workspace-edit').count()) === 0) {
+    const partyId =
+      new URL(page.url()).pathname.split('/').filter(Boolean)[1] ?? '';
+    await openApp(page, `/tables/${partyId}/gm?mode=edit`);
+    await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+  }
   await page
-    .getByTestId(
-      from === 'library' ? 'scene-create-tile' : 'location-new-scene',
-    )
-    .click();
+    .getByTestId('gm-run-scene-chapter-toggle')
+    .first()
+    .click({ button: 'right' });
+  await expect(page.getByTestId('gm-workspace-tree-menu')).toBeVisible();
+  await page.getByTestId('gm-workspace-tree-menu-new-scene').click();
   await expect(page.getByTestId('scene-create-dialog')).toBeVisible();
 }
 

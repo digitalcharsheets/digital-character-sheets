@@ -209,7 +209,6 @@ test.describe('панель слоёв сцены (G5.1)', () => {
 
       await expectNoHorizontalOverflow(page);
       await closeEditor(page);
-      await expect(editorOverlay(page)).toHaveCount(0);
     },
   );
 

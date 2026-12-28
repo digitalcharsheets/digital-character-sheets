@@ -16,8 +16,7 @@ import {
 } from '../support/scene-door-links';
 import {
   expectMapPreviewsReady,
-  openLocationOverview,
-  openScratchScenesTab,
+  openWorkspaceLocationOverview,
   seedScratchParty,
 } from './editor-helpers';
 import { openLocationPanel } from './location-label-helpers';
@@ -140,8 +139,11 @@ export async function openDoorLinksOverview(
   page: Page,
   scratch: DoorLinksScratch,
 ): Promise<void> {
-  await openScratchScenesTab(page, scratch.partyId);
-  await openLocationOverview(page, DOOR_LINKS_LOCATION_NAME);
+  await openWorkspaceLocationOverview(
+    page,
+    scratch.partyId,
+    DOOR_LINKS_LOCATION_NAME,
+  );
   await expectMapPreviewsReady(page, 3);
 }
 

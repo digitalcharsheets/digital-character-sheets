@@ -769,7 +769,6 @@ test.describe('экран ведения', () => {
       test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
       const partyId = run!.id;
       await prepare(context, { account: 'run', language: 'en' });
-      await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
       const list = await runSceneList(page, partyId);
       const hallId = list.scenes.find(
         (s) => s.name === 'Hall of the drowned',
@@ -831,10 +830,7 @@ test.describe('экран ведения', () => {
       expect(reset.ok(), 'сброс сцены перед снимком редактора').toBe(true);
 
       // Глубокий вход `?scene=` сразу открывает редактор нужной сцены.
-      await openApp(
-        page,
-        `/tables/${partyId}?tab=scenes&legacy=1&scene=${hallId}`,
-      );
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hallId}`);
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Hall of the drowned');
@@ -922,10 +918,7 @@ test.describe('экран ведения', () => {
       );
 
       // Сцена без локации: секция «Переходы» недоступна, добавления нет.
-      await openApp(
-        page,
-        `/tables/${partyId}?tab=scenes&legacy=1&scene=${campId}`,
-      );
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${campId}`);
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Camp by the river');
       await overlay.getByRole('tab', { name: 'Scene' }).click();
@@ -1245,184 +1238,6 @@ test.describe('экран ведения', () => {
     },
   );
 
-  test(
-    'слой сцены восстанавливается после листа',
-    { tag: ['@fast', '@desktop'] },
-    async ({ page, context }) => {
-      const run = getRunParty();
-      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
-      const tablePathname = `/tables/${run!.id}`;
-
-      // Стол ведения — единственный посеянный с PC-токеном в сцене: только у
-      // него из редактора сцены есть «Открыть лист» в инспекторе токена.
-      await prepare(context, { account: 'run', language: 'en' });
-      await openApp(page, `${tablePathname}?tab=scenes&legacy=1`);
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-
-      // Открываем локацию: URL фиксирует слой (`chapter` + `location`).
-      const locationCard = page
-        .getByTestId('location-card')
-        .filter({ hasText: 'Flooded crypt' })
-        .first();
-      await locationCard.getByTestId('location-open-button').click();
-      await expect(page.getByTestId('location-overview')).toBeVisible();
-      const overviewUrl = page.url();
-
-      // Редактор сцены поверх обзора — не место: адрес слоя и параметры не
-      // меняются, `scene=` не появляется.
-      const sceneRow = page
-        .getByTestId('location-scene-row')
-        .filter({ hasText: 'Hall of the drowned' })
-        .first();
-      await sceneRow.getByTestId('location-scene-edit').click();
-      const overlay = page.getByTestId('scene-editor-overlay');
-      await expect(overlay).toBeVisible();
-      expect(new URL(page.url()).searchParams.get('scene')).toBeNull();
-      expect(page.url()).toBe(overviewUrl);
-
-      // Выбираем PC-токен и открываем его read-only лист.
-      const token = overlay.locator('[data-token-label="Mira Voss"]').first();
-      await expect(token).toBeVisible();
-      const box = await token.boundingBox();
-      expect(box, 'токен PC виден в редакторе').not.toBeNull();
-      await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
-      await expect(overlay.getByText('Selected token')).toBeVisible();
-      await overlay.getByRole('link', { name: 'Open sheet' }).click();
-      await page.waitForURL(/\/tables\/[^/]+\/character\/[^/]+\/[^/]+/);
-
-      // Back ведёт на слой, с которого открыли лист: локация и глава на месте,
-      // параметра редактора нет.
-      const back = page.getByRole('link', { name: 'Back', exact: true });
-      const expectedBack = `${new URL(overviewUrl).pathname}${new URL(overviewUrl).search}`;
-      await expect(back).toHaveAttribute('href', expectedBack);
-      await back.click();
-      await expect(page).toHaveURL(overviewUrl);
-      await expect(page.getByTestId('location-overview')).toBeVisible();
-      expect(new URL(page.url()).searchParams.get('location')).not.toBeNull();
-      expect(new URL(page.url()).searchParams.get('scene')).toBeNull();
-      // Редактор живёт вне истории: возврат восстанавливает слой, а не
-      // локальный оверлей (для мастера это `?tab=scenes&legacy=1&location=...`).
-      await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
-    },
-  );
-  test(
-    'desktop: Back возвращает стол с той же вкладкой и слоем, холодный вход — в обзор',
-    { tag: ['@fast', '@desktop'] },
-    async ({ page, context }) => {
-      const run = getRunParty();
-      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
-      const partyId = run!.id;
-      const tablePathname = `/tables/${partyId}`;
-
-      // Ведение открыто со вкладки «Персонажи»: Back возвращает её, а не
-      // вкладку «Сцены» и не список столов.
-      await prepare(context, { account: 'run', language: 'en' });
-      await openApp(page, `${tablePathname}?tab=characters`);
-      await expect(page.getByTestId('tab-characters')).toHaveAttribute(
-        'data-state',
-        'active',
-      );
-      await page.getByTestId('table-run').click();
-      await expect(page.getByTestId('gm-run')).toBeVisible();
-      await expect(page).toHaveURL(
-        (url) =>
-          url.pathname === `/tables/${partyId}/gm` &&
-          url.searchParams.get('scene') !== null,
-      );
-      await page.getByTestId('gm-run-back').click();
-      await expect(page).toHaveURL(
-        (url) =>
-          url.pathname === tablePathname &&
-          url.searchParams.get('tab') === 'characters',
-      );
-      await expect(page.getByTestId('tab-characters')).toHaveAttribute(
-        'data-state',
-        'active',
-      );
-      await expect(page.getByTestId('gm-run')).toHaveCount(0);
-      // После возврата стрелка стола ведёт к родителю `/tables` (холодный
-      // вход), а не «вперёд» обратно в ведение.
-      await expect(
-        page.getByRole('link', { name: 'Back', exact: true }),
-      ).toHaveAttribute('href', '/tables');
-
-      // Браузерная «назад» ведёт туда же, куда кнопка ведения.
-      await page.getByTestId('table-run').click();
-      await expect(page.getByTestId('gm-run')).toBeVisible();
-      await page.goBack();
-      await expect(page).toHaveURL(
-        (url) =>
-          url.pathname === tablePathname &&
-          url.searchParams.get('tab') === 'characters',
-      );
-      await expect(page.getByTestId('tab-characters')).toHaveAttribute(
-        'data-state',
-        'active',
-      );
-
-      // Слой сцены: «Вести игру» из редактора кладёт `?scene=`, который
-      // остаётся постоянной частью адреса; Back возвращает слой под
-      // редактором (обзор локации), а стрелка стола на нём ведёт в
-      // библиотеку, не «вперёд» в ведение.
-      await openApp(page, `${tablePathname}?tab=scenes&legacy=1`);
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('chapter') !== null)
-        .toBe(true);
-      const libraryUrl = page.url();
-      await page
-        .getByTestId('location-card')
-        .filter({ hasText: 'Flooded crypt' })
-        .first()
-        .getByTestId('location-open-button')
-        .click();
-      await expect(page.getByTestId('location-overview')).toBeVisible();
-      const overviewUrl = page.url();
-      await page
-        .getByTestId('location-scene-row')
-        .filter({ hasText: 'Hall of the drowned' })
-        .first()
-        .getByTestId('location-scene-edit')
-        .click();
-      const overlay = page.getByTestId('scene-editor-overlay');
-      await expect(overlay).toBeVisible();
-      await overlay.getByTestId('scene-editor-run').click();
-      await expect(page.getByTestId('gm-run')).toBeVisible();
-      // `?scene=` остаётся в адресе: это место, а не одноразовый вход.
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('scene'))
-        .not.toBeNull();
-      await expect(page).toHaveURL(
-        (url) =>
-          url.pathname === `/tables/${partyId}/gm` &&
-          url.searchParams.get('scene') !== null,
-      );
-      await page.getByTestId('gm-run-back').click();
-      await expect(page).toHaveURL(overviewUrl);
-      await expect(page.getByTestId('location-overview')).toBeVisible();
-      const expectedLibraryHref = `${new URL(libraryUrl).pathname}${new URL(libraryUrl).search}`;
-      await expect(
-        page.getByRole('link', { name: 'Back', exact: true }),
-      ).toHaveAttribute('href', expectedLibraryHref);
-
-      // Холодный вход в ведение: предыдущего места нет — Back заменяет запись
-      // на обзор стола; стрелка стола ведёт к родителю `/tables`, а не в run.
-      await openApp(page, `${tablePathname}/gm`);
-      await expect(page.getByTestId('gm-run')).toBeVisible();
-      await page.getByTestId('gm-run-back').click();
-      await expect(page).toHaveURL(new RegExp(`${tablePathname}$`));
-      await expect(
-        page.getByRole('heading', { name: 'The Sunken Vault', level: 1 }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('link', { name: 'Back', exact: true }),
-      ).toHaveAttribute('href', '/tables');
-      await expect(page.getByTestId('gm-run')).toHaveCount(0);
-    },
-  );
-});
-
-test.describe('экран ведения (телефон)', () => {
   test(
     'phone: только чтение — без drag, правок, добавления и перехода',
     { tag: ['@mobile'] },
