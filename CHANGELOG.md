@@ -27,6 +27,12 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.63.0-rc.4] - 2026-12-28
+
+### Fixed
+
+- **Installer integration test is independent of the 7-Zip version.** The L2 `makensis` test no longer requires 7-Zip < 26 to list the NSIS-generated `uninstall.exe`; `WriteUninstaller` is asserted by the installer template tests, and the installed uninstaller remains covered by the Windows installer smoke. This restores CI now that `nsis` is installed for the static NSIS check. The release candidate otherwise matches 0.63.0-rc.3.
+
 ## [0.63.0-rc.3] - 2026-12-28
 
 ### Changed
