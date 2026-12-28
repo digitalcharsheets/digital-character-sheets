@@ -4,8 +4,9 @@ import { createElement } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GmRunScreen } from '@/components/parties/gm-run-screen';
+import { GmRunWorkspaceWithSession } from '@/components/parties/gm-run-screen';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
+import type { SceneSession } from '@/components/scene/use-scene-session';
 import type { SceneRecord, SceneToken } from '@/lib/scene';
 
 /**
@@ -171,7 +172,7 @@ vi.mock('@/components/scene/use-occlusion-mode', () => ({
 }));
 
 vi.mock('@/components/parties/use-gm-run', () => ({
-  useGmRun: () => controller,
+  useGmRunWithSession: () => controller,
 }));
 
 vi.mock('@/components/parties/gm-run-header', () => ({
@@ -204,9 +205,17 @@ function readonlyRow(label: string): HTMLElement {
   return row;
 }
 
+const SESSION = {} as SceneSession;
+
 describe('GmRunScreen: живые HP в телефонном списке токенов', () => {
   it('связанный PC получает HP листа, ручные и showHp:false — по правилам', () => {
-    render(createElement(GmRunScreen, { tableId: 'p_AAAAAAAAAA' }));
+    render(
+      createElement(GmRunWorkspaceWithSession, {
+        session: SESSION,
+        partyId: 'p_AAAAAAAAAA',
+        readOnly: true,
+      }),
+    );
     expect(screen.getByTestId('gm-run-readonly-tokens')).toBeTruthy();
 
     const mira = readonlyRow('Mira Voss');
@@ -238,7 +247,13 @@ describe('GmRunScreen: живые HP в телефонном списке ток
       ),
     };
     try {
-      render(createElement(GmRunScreen, { tableId: 'p_AAAAAAAAAA' }));
+      render(
+        createElement(GmRunWorkspaceWithSession, {
+          session: SESSION,
+          partyId: 'p_AAAAAAAAAA',
+          readOnly: true,
+        }),
+      );
       const mira = readonlyRow('Mira Voss');
       expect(
         mira.querySelector('[data-testid="gm-run-readonly-group"]')

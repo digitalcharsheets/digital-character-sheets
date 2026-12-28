@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 import { AlertTriangle, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 
-import { PageLoader } from '@/components/loader';
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import type { SceneListData } from '@/components/scene/scene-client';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
@@ -15,22 +13,13 @@ import {
   sceneMemberVitalsFromRoster,
 } from '@/components/scene/scene-member-vitals';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
-import type { PartyDetailResponse } from '@/components/tables/data/use-table-data';
-import { useTableResource } from '@/components/tables/data/use-table-resource';
+import type { SceneSession } from '@/components/scene/use-scene-session';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { UnavailableState } from '@/components/unavailable-state';
 import { useTranslation } from '@/context/language-context';
-import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
-import {
-  currentPathname,
-  loginPath,
-  tablePath,
-  tablesPath,
-} from '@/lib/routes';
 import {
   tokenGroupMembers,
   type SceneRecord,
@@ -45,7 +34,7 @@ import { GmRunScenes } from './gm-run-scenes';
 import { GmRunTokenPanel } from './gm-run-token-panel';
 import { tokenDotColor } from './gm-run-tokens';
 import { SceneConflictDialog } from './scene-conflict-dialog';
-import { useGmRun } from './use-gm-run';
+import { useGmRunWithSession, type GmRunController } from './use-gm-run';
 import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
 
 /** Запоминаем выбор панели на планшете между заходами в ведение. */
@@ -74,7 +63,7 @@ const KIND_LABEL: Record<
 };
 
 /** «Локация · Глава» для шапки; у одиночной сцены — только глава. */
-function sceneContext(
+export function sceneContext(
   list: SceneListData | null,
   scene: SceneRecord | null,
 ): string {
@@ -94,104 +83,6 @@ function sceneContext(
  * проверены сервером (членство — 404, чужой стол — 403), поэтому клиент лишь
  * показывает понятное состояние, а не угадывает доступ.
  */
-export function GmRunScreen({
-  tableId,
-  initialSceneId = null,
-}: {
-  tableId: string;
-  /** Сцена из `?scene=`: открыть её без автоматического эфира. */
-  initialSceneId?: string | null;
-}) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const { user, isUserLoading } = useLocalAuth();
-  const userId = user?.uid ?? null;
-
-  useEffect(() => {
-    if (!isUserLoading && !userId) {
-      router.replace(loginPath(currentPathname()));
-    }
-  }, [isUserLoading, router, userId]);
-
-  const detail = useTableResource<PartyDetailResponse>(
-    `/api/parties/${encodeURIComponent(tableId)}`,
-    Boolean(userId) && Boolean(tableId),
-    0,
-  );
-
-  const loading =
-    isUserLoading ||
-    !userId ||
-    (!detail.data &&
-      detail.status !== 'not_found' &&
-      detail.status !== 'failed' &&
-      detail.status !== 'forbidden');
-
-  if (loading) return <PageLoader variant="tables" />;
-
-  if (detail.notFound) {
-    return (
-      <UnavailableState
-        testId="gm-run-not-found"
-        layout="shell"
-        title={t('tables.notFoundTitle')}
-        description={t('tables.notFoundDesc')}
-        backHref={tablesPath()}
-        backLabel={t('tables.backToTables')}
-      />
-    );
-  }
-
-  if (detail.status === 'forbidden' || detail.data?.party.role !== 'gm') {
-    return (
-      <UnavailableState
-        testId="gm-run-forbidden"
-        layout="shell"
-        title={t('scenes.runForbiddenTitle')}
-        description={t('scenes.runForbiddenDesc')}
-        backHref={tablePath(tableId)}
-        backLabel={t('scenes.runBackToTable')}
-      />
-    );
-  }
-
-  if (detail.status === 'failed' || !detail.data) {
-    return (
-      <UnavailableState
-        testId="gm-run-load-error"
-        layout="shell"
-        title={t('common.loadErrorTitle')}
-        description={t('tables.loadError')}
-        actionLabel={t('common.retry')}
-        onAction={detail.reload}
-        backHref={tablePath(tableId)}
-        backLabel={t('scenes.runBackToTable')}
-      />
-    );
-  }
-
-  if (detail.data.party.archivedAt) {
-    return (
-      <UnavailableState
-        testId="gm-run-archived"
-        layout="shell"
-        title={t('scenes.runArchivedTitle')}
-        description={t('scenes.runArchivedDesc')}
-        backHref={tablePath(tableId)}
-        backLabel={t('scenes.runBackToTable')}
-      />
-    );
-  }
-
-  return (
-    <GmRunWorkspace
-      partyId={detail.data.party.id}
-      initialSceneId={initialSceneId}
-    />
-  );
-}
-
-/** Карточка состояния внутри экрана: пусто, ошибка, отказ без сцены. */
 function RunNotice({
   testId,
   icon,
@@ -227,20 +118,45 @@ function RunNotice({
   );
 }
 
-function GmRunWorkspace({
+export function GmRunWorkspaceWithSession({
+  session,
   partyId,
-  initialSceneId,
+  readOnly,
+  onModeChange,
 }: {
+  session: SceneSession;
   partyId: string;
-  initialSceneId: string | null;
+  readOnly: boolean;
+  onModeChange?: (mode: 'run' | 'edit') => void;
+}) {
+  const run = useGmRunWithSession(session, { partyId, readOnly });
+  return (
+    <GmRunWorkspaceView
+      run={run}
+      partyId={partyId}
+      readOnly={readOnly}
+      mode="run"
+      onModeChange={onModeChange}
+    />
+  );
+}
+
+function GmRunWorkspaceView({
+  run,
+  partyId,
+  readOnly,
+  mode = 'run',
+  onModeChange,
+}: {
+  run: GmRunController;
+  partyId: string;
+  readOnly: boolean;
+  mode?: 'run' | 'edit';
+  onModeChange?: (mode: 'run' | 'edit') => void;
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
-  const { isSmallScreen, isTabletScreen } = useViewportFlags();
-  // Телефон — только просмотр: без drag, правок, добавления и
-  // переключения сцен. Планшет и десктоп — полный экран ведения.
-  const readOnly = isSmallScreen;
-  const run = useGmRun({ partyId, readOnly, initialSceneId });
+  const { isTabletScreen } = useViewportFlags();
   // Живые HP связанных листов для карты, списка и панели: ростер уже
   // загружен контроллером, отдельных запросов на рендер нет.
   const memberVitals = useMemo(
@@ -407,6 +323,8 @@ function GmRunWorkspace({
         onTogglePanel={isTabletScreen && !readOnly ? togglePanel : undefined}
         activeSceneId={run.activeSceneId}
         onToggleActive={() => void run.toggleCurrentActive()}
+        mode={mode}
+        onModeChange={onModeChange}
       />
 
       {body ? (

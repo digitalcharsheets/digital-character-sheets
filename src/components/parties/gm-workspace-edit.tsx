@@ -1,0 +1,314 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { SceneCanvas } from '@/components/scene/scene-canvas';
+import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
+import { SceneExportDialog } from '@/components/scene/scene-export-dialog';
+import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
+import { SceneSaveTemplateDialog } from '@/components/scene/scene-save-template-dialog';
+import { SceneToolbar } from '@/components/scene/scene-toolbar';
+import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
+import { useSceneEditorControllerWithSession } from '@/components/scene/use-scene-editor';
+import type { SceneSession } from '@/components/scene/use-scene-session';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/context/language-context';
+import { useBackNavigation } from '@/hooks/use-smart-back';
+import { useToast } from '@/hooks/use-toast';
+import { tablePath } from '@/lib/routes';
+import {
+  canBoolean,
+  primitiveIdsOf,
+  SCENE_LIMITS,
+  scenePointCount,
+} from '@/lib/scene';
+import { cn } from '@/lib/utils';
+
+import { GmRunHeader } from './gm-run-header';
+import { GmRunScenes } from './gm-run-scenes';
+import { sceneContext } from './gm-run-screen';
+import { LocationOverview } from './location-overview';
+import { SceneCreateDialog } from './scene-create-dialog';
+import { SceneEditorPane } from './scene-editor-pane';
+import { SceneInspector } from './scene-inspector';
+import { useSceneLibrary } from './use-scene-library';
+import { useSceneSceneActions } from './use-scene-scene-actions';
+import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
+
+const PANEL_TABS = [
+  ['properties', 'scenes.panelProperties'],
+  ['layers', 'scenes.panelLayers'],
+  ['scene', 'scenes.panelScene'],
+  ['initiative', 'scenes.panelInitiative'],
+] as const;
+
+/**
+ * ─── LANDMARK: WORKSPACE EDIT MODE ────────────────────────────────────────
+ * Редактирование внутри мастерской: тот же сеанс и дерево, что у ведения,
+ * но без портала и собственной полноэкранной шапки. Тулбар, канвас,
+ * инспектор и диалоги берутся из контроллера редактора; общая шапка
+ * переключает режим только после flushSave.
+ */
+export function GmWorkspaceEdit({
+  session,
+  partyId,
+  onModeChange,
+}: {
+  session: SceneSession;
+  partyId: string;
+  onModeChange: (mode: 'run' | 'edit') => void;
+}) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const { navigateBackTo } = useBackNavigation();
+  const controller = useSceneEditorControllerWithSession(session, {
+    partyId,
+    archived: false,
+  });
+  const {
+    list,
+    setList,
+    applyList,
+    reorderScenes,
+    loadList,
+    roster,
+    memberColors,
+    selectedId,
+    setSelectedId,
+    scene,
+    sceneLoading,
+    readOnly,
+    isTabletScreen,
+    loadScene,
+    showActive,
+    conflictRemote,
+    setConflictRemote,
+    saveController,
+    saveNow,
+    setEditorOpen,
+    createOpen,
+    setCreateOpen,
+    panelOpen,
+    setPanelOpen,
+    openPanel,
+    mutate,
+    undoEdit,
+    redoEdit,
+    undo,
+    redo,
+    selection,
+    setSelection,
+    tool,
+    setTool,
+    activeRole,
+    setActiveRole,
+    labelSize,
+    setLabelSize,
+    labelOpacity,
+    setLabelOpacity,
+    tokenKind,
+    setTokenKind,
+    tokenSize,
+    setTokenSize,
+    curveClosed,
+    setCurveClosed,
+    knifeMode,
+    setKnifeMode,
+    knifeWindowSize,
+    setKnifeWindowSize,
+    applyKnife,
+    applyBoolean,
+    canSelectAll,
+    canInvertSelection,
+    selectAll,
+    invertSelection,
+    clearSelection,
+    groupSelection,
+    ungroupSelection,
+    canGroup,
+    canUngroup,
+    deleteSelection,
+    applySelectionRole,
+    moveSelectionLayer,
+    deleteScene,
+    duplicateSelection,
+    copySelection,
+    pasteClipboard,
+    view,
+    applyView,
+    zoomBy,
+    zoomTo,
+    resetView,
+    overLimits,
+  } = controller;
+
+  const library = useSceneLibrary({
+    partyId,
+    readOnly,
+    list,
+    setList,
+    applyList,
+    reorderScenes,
+  });
+  const openEditor = useCallback(
+    (sceneId: string) => {
+      library.closeLocation();
+      setSelectedId(sceneId);
+    },
+    [library, setSelectedId],
+  );
+  const { createScene, duplicateScene } = useSceneSceneActions({
+    partyId,
+    readOnly,
+    list,
+    createContext: library.createContext,
+    library,
+    openSceneEditor: openEditor,
+    loadList,
+  });
+  const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
+  const tv = useTvViewOverride(partyId, true);
+
+  useEffect(() => {
+    setEditorOpen(true);
+  }, [setEditorOpen]);
+
+  const handleTvViewChange = (value: TvViewSetting) => {
+    const next = value === 'auto' ? null : value;
+    void tv.pushTvView(next).then((ok) => {
+      toast(
+        ok
+          ? { title: t('scenes.runTvViewSaved') }
+          : { variant: 'destructive', title: t('scenes.runTvViewFailed') },
+      );
+    });
+  };
+
+  const goBack = useCallback(async () => {
+    if (!(await session.flushSave())) return;
+    navigateBackTo(tablePath(partyId));
+  }, [navigateBackTo, partyId, session]);
+
+  const context = sceneContext(list, scene);
+  const currentLocation = library.currentLocation;
+  const createContext = library.createContext;
+  const createChapterName =
+    createContext.kind === 'none' ? undefined : createContext.chapterName;
+  const createLocationName =
+    createContext.kind === 'location' ? createContext.locationName : undefined;
+  const createCanvas =
+    createContext.kind === 'location' && currentLocation
+      ? { cols: currentLocation.cols, rows: currentLocation.rows }
+      : undefined;
+
+  if (!list) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <div className="flex-1 p-3">
+          <Skeleton className="h-full w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  const createDialog = readOnly ? null : (
+    <SceneCreateDialog
+      open={createOpen}
+      onOpenChange={setCreateOpen}
+      onCreate={createScene}
+      partyId={partyId}
+      chapterName={createChapterName}
+      locationName={createLocationName}
+      canvas={createCanvas}
+    />
+  );
+
+  const active = Boolean(scene && list.activeSceneId === scene.id);
+
+  return (
+    <SceneMemberColorsProvider roster={roster}>
+      <div
+        data-testid="gm-workspace-edit"
+        className="bg-muted/30 flex h-dvh flex-col overflow-hidden"
+      >
+        <GmRunHeader
+          partyId={partyId}
+          scene={scene}
+          context={context}
+          readOnly={readOnly}
+          saving={saveController.saving}
+          dirty={saveController.dirty}
+          saveStatus={saveController.status}
+          canUndo={undo.length > 0}
+          canRedo={redo.length > 0}
+          onUndo={undoEdit}
+          onRedo={redoEdit}
+          onSaveNow={() => void saveNow()}
+          onBack={() => void goBack()}
+          tvView={tv.tvView ?? 'auto'}
+          tvViewBusy={tv.tvViewBusy}
+          onTvViewChange={handleTvViewChange}
+          occlusionMode={occlusionMode}
+          onToggleOcclusion={toggleOcclusion}
+          panelOpen={isTabletScreen ? panelOpen : undefined}
+          onTogglePanel={
+            isTabletScreen
+              ? () => setPanelOpen((current) => !current)
+              : undefined
+          }
+          panelLabel={t('scenes.panelProperties')}
+          panelPanelTestId="scene-editor-properties-toggle"
+          panelControlsId="scene-properties-panel"
+          activeSceneId={session.activeSceneId}
+          onToggleActive={() =>
+            void showActive(active ? null : (scene?.id ?? null))
+          }
+          mode="edit"
+          onModeChange={onModeChange}
+        />
+
+        <div className="flex min-h-0 flex-1">
+          <GmRunScenes
+            list={list}
+            variant="sidebar"
+            currentSceneId={selectedId}
+            activeSceneId={list.activeSceneId}
+            onOpen={openEditor}
+            onOpenLocation={(locationId) => {
+              library.selectLocation(locationId);
+            }}
+          />
+
+          <main className="bg-muted/30 flex min-h-0 min-w-0 flex-1 flex-col">
+            {currentLocation ? (
+              <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                <LocationOverview
+                  partyId={partyId}
+                  list={list}
+                  location={currentLocation}
+                  chapter={library.activeChapter}
+                  readOnly={readOnly}
+                  library={library}
+                  onBack={() => library.closeLocation()}
+                  onOpenEditor={openEditor}
+                  onShowActive={(id) => void showActive(id)}
+                  onCreateScene={() => setCreateOpen(true)}
+                />
+              </div>
+            ) : (
+              <SceneEditorPane
+                partyId={partyId}
+                controller={controller}
+                occlusionMode={occlusionMode}
+                onDuplicateScene={(id) => void duplicateScene(id)}
+              />
+            )}
+          </main>
+        </div>
+
+        {createDialog}
+      </div>
+    </SceneMemberColorsProvider>
+  );
+}

@@ -597,3 +597,5 @@ export function useSceneEditorControllerWithSession(
     resetView,
   };
 }
+
+export type SceneEditorController = ReturnType<typeof useSceneEditorController>;

@@ -274,14 +274,19 @@ test.describe('экран ведения (планшет)', () => {
       ),
     ).toEqual([...CORRIDOR_EXPECTED.tokenLabels]);
 
-    // «Редактировать сцену» открывает overlay редактора на текущей сцене.
-    await page.getByTestId('gm-run-edit-scene').click();
-    const overlay = page.getByTestId('scene-editor-overlay');
-    await expect(overlay).toBeVisible();
-    await expect(overlay).toContainText('Collapsed corridor');
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get('tab'))
-      .toBe('scenes');
+    // Переключатель ведёт в редактирование мастерской на той же сцене,
+    // без overlay и без смены вкладки.
+    await page.getByTestId('gm-workspace-mode-edit').click();
+    await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+    await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+      'Collapsed corridor',
+    );
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === `/tables/${partyId}/gm` &&
+        url.searchParams.get('mode') === 'edit' &&
+        url.searchParams.get('scene') === corridorId,
+    );
     await expectNoHorizontalOverflow(page);
   });
 });

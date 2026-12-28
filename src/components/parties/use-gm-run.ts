@@ -9,10 +9,7 @@ import type {
   SceneView,
 } from '@/components/scene/scene-editor-types';
 import type { SceneRosterEntry } from '@/components/scene/scene-roster';
-import {
-  useSceneSession,
-  type SceneSession,
-} from '@/components/scene/use-scene-session';
+import type { SceneSession } from '@/components/scene/use-scene-session';
 import { useTranslation } from '@/context/language-context';
 import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
@@ -97,35 +94,8 @@ export interface GmRunController {
   goBack: () => Promise<void>;
 }
 
-export function useGmRun({
-  partyId,
-  readOnly,
-  initialSceneId = null,
-}: {
-  partyId: string;
-  /** Телефон: экран только для просмотра, запись выключена. */
-  readOnly: boolean;
-  /** Сцена из URL: открыть её, не меняя эфир. */
-  initialSceneId?: string | null;
-}): GmRunController {
-  const { t } = useTranslation();
-  const { toast } = useToast();
-  const handleActiveError = useCallback(() => {
-    toast({ variant: 'destructive', title: t('scenes.runActivateError') });
-  }, [t, toast]);
-  const session = useSceneSession({
-    partyId,
-    mode: 'run',
-    readOnly,
-    initialSceneId,
-    onActiveError: handleActiveError,
-  });
-  return useGmRunWithSession(session, { partyId, readOnly });
-}
-
 /**
- * Ведение на уже созданном сеансе — для мастерской, где сеанс общий с
- * редактированием. Автономный `useGmRun` выше создаёт сеанс сам.
+ * Ведение на сеансе мастерской (общий сеанс с редактированием).
  */
 export function useGmRunWithSession(
   session: SceneSession,

@@ -31,6 +31,7 @@ interface RunSceneLeaf {
   label: string;
   kind: 'location' | 'standalone' | 'loose';
   chapterId: string | null;
+  locationId?: string;
   scenes: SceneSummaryView[];
 }
 
@@ -74,6 +75,7 @@ function buildRunSceneTree(
         label: location.name,
         kind: 'location',
         chapterId: chapter.id,
+        locationId: location.id,
         scenes,
       });
     }
@@ -144,12 +146,15 @@ export function GmRunScenes({
   activeSceneId,
   variant,
   onOpen,
+  onOpenLocation,
 }: {
   list: SceneListData;
   currentSceneId: string | null;
   activeSceneId: string | null;
   variant: 'sidebar' | 'strip';
   onOpen: (sceneId: string) => void;
+  /** Редактирование: клик по группе-локации открывает её обзор. */
+  onOpenLocation?: (locationId: string) => void;
 }) {
   const { t } = useTranslation();
   const tree = useMemo(
@@ -184,6 +189,12 @@ export function GmRunScenes({
       else next.add(key);
       return next;
     });
+  const openLeaf = (leaf: RunSceneLeaf) => {
+    toggle(leaf.key);
+    if (leaf.kind === 'location' && leaf.locationId) {
+      onOpenLocation?.(leaf.locationId);
+    }
+  };
   const loose = tree.loose;
   const hasActive = (leaf: RunSceneLeaf) =>
     leaf.scenes.some((scene) => scene.id === activeSceneId);
@@ -303,7 +314,7 @@ export function GmRunScenes({
                           data-testid="gm-run-scene-group-toggle"
                           aria-expanded={leafOpen}
                           aria-controls={domId('group', leaf.key)}
-                          onClick={() => toggle(leaf.key)}
+                          onClick={() => openLeaf(leaf)}
                           className="focus-visible:ring-ring flex min-h-9 items-center gap-1 rounded-full border border-dashed px-2 text-xs focus-visible:ring-2 focus-visible:outline-none"
                         >
                           {leafOpen ? (
@@ -439,7 +450,7 @@ export function GmRunScenes({
                           data-testid="gm-run-scene-group-toggle"
                           aria-expanded={leafOpen}
                           aria-controls={domId('group', leaf.key)}
-                          onClick={() => toggle(leaf.key)}
+                          onClick={() => openLeaf(leaf)}
                           className="focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
                         >
                           {leafOpen ? (

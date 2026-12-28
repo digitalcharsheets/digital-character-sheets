@@ -2,10 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  useSceneSession,
-  type SceneSessionMode,
-} from '@/components/scene/use-scene-session';
+import { useSceneSession } from '@/components/scene/use-scene-session';
 
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
@@ -73,14 +70,14 @@ describe('useSceneSession: смена режима без повторной з�
   it('не перечитывает список/ростер/сцену и сохраняет камеру', async () => {
     const onActiveError = vi.fn();
     const { result, rerender } = renderHook(
-      ({ mode }: { mode: SceneSessionMode }) =>
+      ({ mode }: { mode: 'edit' | 'run' }) =>
         useSceneSession({
           partyId: PARTY,
           mode,
           readOnly: false,
           onActiveError,
         }),
-      { initialProps: { mode: 'edit' as SceneSessionMode } },
+      { initialProps: { mode: 'edit' as 'edit' | 'run' } },
     );
 
     await waitFor(() => expect(result.current.list).not.toBeNull());

@@ -56,6 +56,8 @@ export function GmRunHeader({
   onSaveNow,
   onEditScene,
   onBack,
+  mode = 'run',
+  onModeChange,
   tvView,
   tvViewBusy,
   onTvViewChange,
@@ -63,6 +65,9 @@ export function GmRunHeader({
   onToggleOcclusion,
   panelOpen,
   onTogglePanel,
+  panelLabel,
+  panelPanelTestId,
+  panelControlsId,
   activeSceneId,
   onToggleActive,
 }: {
@@ -79,7 +84,7 @@ export function GmRunHeader({
   onUndo: () => void;
   onRedo: () => void;
   onSaveNow: () => void;
-  onEditScene: () => void;
+  onEditScene?: () => void;
   onBack: () => void;
   tvView: TvViewSetting;
   tvViewBusy: boolean;
@@ -94,6 +99,13 @@ export function GmRunHeader({
   activeSceneId?: string | null;
   /** Клик по бейджу: включить текущую сцену в эфир или снять её. */
   onToggleActive?: () => void;
+  /** Режим мастерской; при `onModeChange` в шапке появляется переключатель. */
+  mode?: 'run' | 'edit';
+  onModeChange?: (mode: 'run' | 'edit') => void;
+  /** Подпись/идентификаторы панели для режима редактирования. */
+  panelLabel?: string;
+  panelPanelTestId?: string;
+  panelControlsId?: string;
 }) {
   const { t } = useTranslation();
   const showSaveState = Boolean(scene) && !readOnly;
@@ -122,7 +134,7 @@ export function GmRunHeader({
           data-testid="gm-run-title"
           className="shrink-0 text-sm font-semibold"
         >
-          {t('scenes.runTitle')}
+          {mode === 'edit' ? t('scenes.runEditScene') : t('scenes.runTitle')}
         </h1>
         <span aria-hidden className="text-muted-foreground">
           ·
@@ -149,6 +161,29 @@ export function GmRunHeader({
           ) : null}
         </div>
       </div>
+
+      {onModeChange && !readOnly ? (
+        <div
+          role="group"
+          aria-label={t('scenes.title')}
+          className="border-border bg-muted/40 inline-flex shrink-0 items-center rounded-md border p-0.5"
+        >
+          {(['run', 'edit'] as const).map((value) => (
+            <Button
+              key={value}
+              type="button"
+              size="sm"
+              variant={mode === value ? 'secondary' : 'ghost'}
+              aria-pressed={mode === value}
+              onClick={() => onModeChange(value)}
+              data-testid={`gm-workspace-mode-${value}`}
+              className="px-2 text-xs"
+            >
+              {t(value === 'edit' ? 'scenes.runEditScene' : 'scenes.runTitle')}
+            </Button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="flex shrink-0 items-center gap-1.5">
         {scene && !readOnly ? (
@@ -290,20 +325,20 @@ export function GmRunHeader({
             size="sm"
             onClick={onTogglePanel}
             aria-expanded={panelOpen ?? false}
-            aria-controls="gm-run-token-panel"
-            aria-label={t('scenes.runPanelToggle')}
-            title={t('scenes.runPanelToggle')}
-            data-testid="gm-run-panel-toggle"
+            aria-controls={panelControlsId ?? 'gm-run-token-panel'}
+            aria-label={panelLabel ?? t('scenes.runPanelToggle')}
+            title={panelLabel ?? t('scenes.runPanelToggle')}
+            data-testid={panelPanelTestId ?? 'gm-run-panel-toggle'}
             className="shrink-0"
           >
             <PanelRight aria-hidden />
             <span className="hidden xl:inline">
-              {t('scenes.runPanelToggle')}
+              {panelLabel ?? t('scenes.runPanelToggle')}
             </span>
           </Button>
         ) : null}
 
-        {scene && !readOnly ? (
+        {scene && !readOnly && onEditScene && !onModeChange ? (
           <Button
             type="button"
             variant="outline"

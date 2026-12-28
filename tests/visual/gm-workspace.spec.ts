@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+
+import { getRunParty, openApp, prepare } from './helpers';
+
+/**
+ * ─── LANDMARK: GM WORKSPACE MODES ─────────────────────────────────────────
+ * Один маршрут `/gm`, один сеанс: переключатель ведёт в редактирование и
+ * обратно без перезагрузки, сцена и камера сохраняются, `mode` живёт в URL.
+ * Телефонный экран остаётся ведением без переключателя.
+ */
+test.describe('мастерская: режимы', () => {
+  test(
+    'desktop: ведение ↔ редактирование без перезагрузки, F5 сохраняет режим',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      const partyId = run!.id;
+      await prepare(context, { account: 'run', language: 'en' });
+      await openApp(page, `/tables/${partyId}/gm`);
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-mode-run')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const sceneName = await page.getByTestId('gm-run-scene-name').innerText();
+
+      await page.evaluate(() => {
+        (
+          window as unknown as { __workspaceNoReload?: boolean }
+        ).__workspaceNoReload = true;
+      });
+      await page.getByTestId('gm-workspace-mode-edit').click();
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBe('edit');
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('scene'))
+        .not.toBeNull();
+      expect(await page.getByTestId('gm-run-scene-name').innerText()).toBe(
+        sceneName,
+      );
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as { __workspaceNoReload?: boolean })
+              .__workspaceNoReload,
+        ),
+      ).toBe(true);
+
+      await page.reload();
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(sceneName);
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBe('edit');
+
+      await page.evaluate(() => {
+        (
+          window as unknown as { __workspaceNoReload2?: boolean }
+        ).__workspaceNoReload2 = true;
+      });
+      await page.getByTestId('gm-workspace-mode-run').click();
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBeNull();
+      expect(
+        await page.evaluate(
+          () =>
+            (window as unknown as { __workspaceNoReload2?: boolean })
+              .__workspaceNoReload2,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  test(
+    'desktop: локация в дереве открывает обзор, сцена возвращает редактор',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      const partyId = run!.id;
+      await prepare(context, { account: 'run', language: 'en' });
+      await openApp(page, `/tables/${partyId}/gm?mode=edit`);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
+        'Hall of the drowned',
+      );
+      await page
+        .getByTestId('gm-run-scene-group-toggle')
+        .filter({ hasText: 'Flooded crypt' })
+        .first()
+        .click();
+      await expect(page.getByTestId('location-overview')).toBeVisible();
+      // Клик по группе уже свёл её; раскрываем снова, чтобы выбрать сцену.
+      await page
+        .getByTestId('gm-run-scene-group-toggle')
+        .filter({ hasText: 'Flooded crypt' })
+        .first()
+        .click();
+      await page
+        .getByTestId('gm-run-scene-item')
+        .filter({ hasText: 'Hall of the drowned' })
+        .first()
+        .click();
+      await expect(page.getByTestId('location-overview')).toHaveCount(0);
+      await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+    },
+  );
+});
+
+test.describe('мастерская: телефон', () => {
+  test(
+    'phone: нет переключателя редактирования',
+    { tag: ['@fast', '@mobile'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      await prepare(context, { account: 'run', language: 'en' });
+      await openApp(page, `/tables/${run!.id}/gm`);
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-mode-edit')).toHaveCount(0);
+      await expect(page.getByTestId('gm-workspace-mode-run')).toHaveCount(0);
+    },
+  );
+});

@@ -744,19 +744,20 @@ test.describe('экран ведения', () => {
       const after = await fetchRunScene(page, partyId, hallId);
       expect(JSON.stringify(after.primitives)).toBe(beforePrimitives);
 
-      // «Редактировать сцену» ведёт в overlay редактора на нужной сцене через
-      // `?tab=scenes&scene=<id>`; параметр `scene` после открытия убирается.
-      await page.getByTestId('gm-run-edit-scene').click();
-      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
-      await expect(page.getByTestId('scene-editor-overlay')).toContainText(
+      // Переключатель ведёт в редактирование мастерской без перезагрузки:
+      // `mode=edit` и сцена остаются в адресе, сцена та же.
+      await page.getByTestId('gm-workspace-mode-edit').click();
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
+      await expect(page.getByTestId('gm-run-scene-name')).toHaveText(
         'Hall of the drowned',
       );
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('tab'))
-        .toBe('scenes');
-      await expect
-        .poll(() => new URL(page.url()).searchParams.get('scene'))
-        .toBeNull();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === `/tables/${partyId}/gm` &&
+          url.searchParams.get('mode') === 'edit' &&
+          url.searchParams.get('scene') === hallId,
+      );
     },
   );
 

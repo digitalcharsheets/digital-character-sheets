@@ -32,7 +32,7 @@ import { useSceneData } from './use-scene-data';
 import { useSceneSave } from './use-scene-save';
 import { useSceneViews } from './use-scene-views';
 
-export type SceneSessionMode = 'edit' | 'run';
+type SceneSessionMode = 'edit' | 'run';
 
 export interface UseSceneSessionOptions {
   partyId: string;

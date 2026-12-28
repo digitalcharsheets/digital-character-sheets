@@ -1,22 +1,33 @@
 // src/app/tables/[id]/gm/page.tsx
-import { GmRunScreen } from '@/components/parties/gm-run-screen';
+import { GmWorkspaceScreen } from '@/components/parties/gm-workspace';
 
 /**
  * ─── LANDMARK: GM WORKSPACE PAGE (/tables/[id]/gm) ───────────────────────
- * Канонический адрес мастерской. Сцена из `?scene=` передаётся оболочке как
- * начальная, но эфир ею не переключается: `?scene=` задаёт место, а не
- * действие. Проверку ГМ/стола/архива/сеанса и сам экран пока держит оболочка
- * `GmRunScreen` (этап 2); режим редактирования подключается на этапе 3.
+ * Канонический адрес мастерской. Сцена из `?scene=` и режим из `?mode=`
+ * передаются оболочке как начальные: `?scene=` задаёт место, а не действие,
+ * поэтому эфир не переключается. Проверка ГМ/стола/архива/сеанса — в
+ * `GmWorkspaceScreen`; один сценный сеанс обслуживает ведение и
+ * редактирование без перезагрузки.
  */
 export default async function TableGmPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ scene?: string | string[] }>;
+  searchParams: Promise<{
+    scene?: string | string[];
+    mode?: string | string[];
+  }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const scene = Array.isArray(query.scene) ? query.scene[0] : query.scene;
-  return <GmRunScreen tableId={id} initialSceneId={scene ?? null} />;
+  const mode = Array.isArray(query.mode) ? query.mode[0] : query.mode;
+  return (
+    <GmWorkspaceScreen
+      tableId={id}
+      initialSceneId={scene ?? null}
+      initialMode={mode === 'edit' ? 'edit' : 'run'}
+    />
+  );
 }
