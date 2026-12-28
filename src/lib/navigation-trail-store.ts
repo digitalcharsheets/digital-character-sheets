@@ -67,8 +67,22 @@ function currentHrefFromWindow(): string | null {
   return normalizePlace(window.location.href, origin());
 }
 
+let notificationQueued = false;
+
+/**
+ * `history.pushState/replaceState` Next вызывает из `useInsertionEffect`
+ * (`HistoryUpdater`). Синхронный вызов подписчиков `useSyncExternalStore`
+ * планировал бы обновление React внутри insertion effect, и React пишет
+ * «useInsertionEffect must not schedule updates». Снимок обновляем сразу,
+ * а уведомление — микрозадачей, уже вне commit-фазы.
+ */
 function notify(): void {
-  for (const listener of listeners) listener();
+  if (notificationQueued) return;
+  notificationQueued = true;
+  queueMicrotask(() => {
+    notificationQueued = false;
+    for (const listener of listeners) listener();
+  });
 }
 
 export function subscribeToTrail(listener: () => void): () => void {

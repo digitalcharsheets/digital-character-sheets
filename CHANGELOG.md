@@ -27,6 +27,10 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Fixed
+
+- **Navigation trail no longer schedules React updates from history insertion effects.** Next's router writes `history.pushState`/`replaceState` inside `useInsertionEffect`; the trail store now updates its snapshot synchronously but notifies `useSyncExternalStore` subscribers in a microtask, avoiding React's development error `useInsertionEffect must not schedule updates` during navigation.
+
 ## [0.63.0-rc.4] - 2026-12-28
 
 ### Fixed
