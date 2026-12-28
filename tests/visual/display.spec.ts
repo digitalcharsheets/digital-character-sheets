@@ -655,6 +655,37 @@ test.describe('экран игроков', () => {
   );
 
   test(
+    'ТВ: аудит 360, 768 и 1024 — плоская карта без overflow',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const display = getDisplayParty();
+      test.skip(!display, 'нет посеянной дисплейной ссылки (нужен data-dir)');
+      await prepare(context, {
+        authenticated: false,
+        language: 'en',
+        theme: 'dark',
+      });
+      for (const [width, height] of [
+        [360, 800],
+        [768, 1024],
+        [1024, 768],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await openApp(page, `/display/${display!.token}`);
+        await expect(page.getByTestId('display-screen')).toBeVisible();
+        await expect(page.getByTestId('display-brand')).toBeVisible();
+        await expect(page.getByTestId('display-scene-title')).toContainText(
+          'Bridge over the canyon',
+        );
+        await expect(page.getByTestId('display-status')).toBeVisible();
+        await expect(page.getByTestId('display-scene')).toBeVisible();
+        await expect(page.getByTestId('display-view-group')).toHaveCount(0);
+        await expectNoHorizontalOverflow(page);
+      }
+    },
+  );
+
+  test(
     'ТВ: язык, темы и полный экран выровнены по 32×32',
     { tag: ['@desktop'] },
     async ({ page, context }) => {

@@ -59,15 +59,15 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   schema upgrades; in the location overview **Link doors** creates mutual
   transitions between neighbouring scenes with doors on their shared side
   without touching manual ones (and finishes the missing reverse side if an
-  earlier run was interrupted), and the Scenes tab remembers browser
-  Back/Forward and scroll position across chapters, locations and scene views.
+  earlier run was interrupted). The GM workspace keeps mode, scene, location and
+  chapter in the URL, and old Scenes-tab links redirect to it.
   The GM previews and the run screen show live HP from linked character
   sheets. On a TV the scene has three presentations — an
   isometric SVG diorama with extruded walls and token standees with HP/turn
   rings (default), a flat map and a 30° skew; the TV chooses manually, and the
   GM can push the view from the run screen at any time (`As on TV` returns
-  control to the TV). Tablets and phones stay flat (the phone editor is
-  read-only). Saved token moves glide on the TV (180–320 ms, label and leader
+  control to the TV). Tablets and phones stay flat; editing is available on tablet and
+  desktop, while a phone is run-only (direct edit mode shows an explanation). Saved token moves glide on the TV (180–320 ms, label and leader
   included), while the editor, previews, GM run and reduced-motion keep the
   still frame. The TV follows the table through an SSE invalidation stream and re-reads its payload only when something changes; a 2.5 s polling fallback remains for proxies or networks where the stream is unavailable. Viewing surfaces frame the map by its occupied content: the TV
   fits it into its 4:3 frame, and the read-only scene viewer and every GM/player
@@ -76,8 +76,7 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   the run screen keep the full grid. The Scenes library, location overview, run
   screen, scene editor and read-only location viewer share one **Live /
   «В эфире»** status for the scene on the display, the TV corner follows one
-  control standard, and the scene editor's back button uses the same
-  `ChevronLeft` icon as the location overview. The editor now has vertex
+  control standard, The editor now has vertex
   handles for polygons, lines, Bézier paths and arcs (drag, add, delete,
   `largeArc`/`sweep` flags, keyboard nudge, one undo per gesture, correct
   under rotated/scaled objects), a **Layers** tab with group blocks, tokens and
