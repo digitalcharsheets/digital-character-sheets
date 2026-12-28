@@ -89,7 +89,7 @@ docs/game-modules.md.
 
 Обязательно: `npm run verify` → `scripts/predeploy.sh`:
 lockfile (`npm ci --dry-run`) → переводы строк (LF в индексе и рабочем дереве) →
-format → lint (+ границы и реестр плагинов) → typecheck → unit → build → smoke
+format (Prettier, clang-format, NSIS, PowerShell) → lint (ESLint, ShellCheck, PowerShell, makensis, windres, systemd-analyze, границы и реестр плагинов) → typecheck → unit → build → smoke
 на временном data-dir. Флаги скрипта —
 `npm run verify -- --skip-build --skip-smoke` для быстрой перепроверки.
 
@@ -185,8 +185,9 @@ format → lint (+ границы и реестр плагинов) → typechec
   читает `git ls-files --eol` и падает на CRLF в индексе и в рабочем дереве.
   Рабочее дерево лечится `npm run eol:fix` (его же первым шагом делает
   `npm run format`), индекс — `git add --renormalize .` и коммит. Prettier
-  такие файлы не переписывает: у `.nvmrc`, `.gitattributes` и `*.sh` нет
-  парсера.
+  не переписывает служебные `.nvmrc`/`.gitattributes`/`.gitignore`/
+  `.prettierignore`/`.editorconfig`, поэтому их переводы строк проверяет
+  отдельный шаг.
 - Фантомные «изменения» в Windows-клоне проверяй через `git diff`: если
   отличие только в режиме/EOL — это шум checkout, лечится `git checkout -- .`
   (CRLF-вариант — `npm run eol:fix`).

@@ -18,7 +18,7 @@ dcs_remote_cmd() {
   fi
   file="$app_dir/.dcs-remote"
   [ -s "$file" ] || return 1
-  line="$(grep -m1 -v -E '^[[:space:]]*(#|$)' "$file" 2>/dev/null || true)"
+  line="$(grep -m1 -v -E '^[[:space:]]*(#|$)' "$file" 2> /dev/null || true)"
   [ -n "$line" ] || return 1
   printf '%s\n' "$line" | sed -e 's/[[:space:]]*$//'
 }

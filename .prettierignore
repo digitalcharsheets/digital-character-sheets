@@ -20,9 +20,22 @@ blob-report
 .playwright-browsers
 .npm-cache
 
-# без парсера: prettier падает, если указать файл явно, и молча пропускает его
-# при обходе каталога — переводы строк здесь сторожит `npm run eol:check`
+# служебные ignore/editor-файлы: колонки и пробелы вокруг `=` здесь важнее
+# форматтера; переводы строк сторожит `npm run eol:check`
+.gitattributes
+.gitignore
+.prettierignore
+.editorconfig
 .nvmrc
+
+# форматируются своими скриптами/инструментами, а не Prettier (см. docs/development.md)
+*.ps1
+*.psm1
+*.psd1
+*.nsi
+*.rc
+*.cmd
+*.bat
 
 # SVG-мастера иконок: у Prettier нет парсера SVG, формат не правим
 *.svg

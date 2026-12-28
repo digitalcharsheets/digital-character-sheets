@@ -22,9 +22,12 @@ PUB="$ROOT/keys/release-signing.pub"
 ALLOWED="$ROOT/keys/allowed_signers"
 IDENTITY="${DCS_RELEASE_SIGNER:-release@digitalcharsheets}"
 
-die() { printf 'release-key: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'release-key: %s\n' "$*" >&2
+  exit 1
+}
 
-command -v ssh-keygen >/dev/null 2>&1 || die "нет ssh-keygen (OpenSSH)"
+command -v ssh-keygen > /dev/null 2>&1 || die "нет ssh-keygen (OpenSSH)"
 [ ! -e "$KEY" ] || die "ключ уже существует: $KEY (ротацию делайте вручную)"
 mkdir -p "$SECRETS" "$ROOT/keys"
 chmod 700 "$SECRETS"
@@ -34,7 +37,7 @@ printf 'release-key: создаю %s; ssh-keygen спросит пароль\n' 
 ssh-keygen -t ed25519 -C "$IDENTITY" -f "$KEY"
 chmod 600 "$KEY"
 cp "$KEY.pub" "$PUB"
-printf '%s %s\n' "$IDENTITY" "$(cat "$PUB")" >"$ALLOWED"
+printf '%s %s\n' "$IDENTITY" "$(cat "$PUB")" > "$ALLOWED"
 
 printf '\nrelease-key: готово\n'
 printf '  fingerprint: %s\n' "$(ssh-keygen -lf "$PUB" | awk '{print $2}')"

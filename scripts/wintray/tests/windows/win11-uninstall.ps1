@@ -57,7 +57,8 @@ function Read-JsonText([string]$Text) {
 function New-Fixture {
     if (Test-Path -LiteralPath $script:DataDir) { Remove-Item -LiteralPath $script:DataDir -Recurse -Force }
     if (Test-Path -LiteralPath $script:BackupDir) { Remove-Item -LiteralPath $script:BackupDir -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path (Join-Path $script:DataDir 'characters'), (Join-Path $script:DataDir 'logs'), $script:BackupDir | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $script:DataDir 'characters'), (Join-Path $script:DataDir 'logs'), $script:BackupDir |
+        Out-Null
     Set-Content -LiteralPath (Join-Path $script:DataDir 'profile.json') -Value '{"fixture":"uninstall"}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $script:DataDir 'characters\hero.json') -Value '{"name":"hero"}' -Encoding ASCII
     Set-Content -LiteralPath (Join-Path $script:DataDir 'logs\server.log') -Value 'fixture log' -Encoding ASCII
@@ -121,7 +122,9 @@ function Show-UninstallDiagnostics {
     }
     Write-Output '### дерево WorkRoot'
     if (Test-Path -LiteralPath $script:WorkRoot) {
-        Get-ChildItem -LiteralPath $script:WorkRoot -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 60 | ForEach-Object { Write-Output ('  ' + $_.FullName) }
+        Get-ChildItem -LiteralPath $script:WorkRoot -Recurse -Force -ErrorAction SilentlyContinue |
+            Select-Object -First 60 |
+            ForEach-Object { Write-Output ('  ' + $_.FullName) }
     }
 }
 

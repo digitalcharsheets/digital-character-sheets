@@ -22,7 +22,7 @@ BACKUP=""
 PORT="${DCS_RESTORE_PORT:-}"
 
 usage() {
-  cat <<EOF
+  cat << EOF
 ${C_BOLD}dcs-restore-test.sh${C_RESET} — восстановление архива во временный data-dir
 
 Использование:
@@ -40,14 +40,21 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -b|--backup)
-      BACKUP="${2:?--backup требует значение}"; shift 2 ;;
-    -p|--port)
-      PORT="${2:?--port требует значение}"; shift 2 ;;
-    -h|--help)
-      usage; exit 0 ;;
+    -b | --backup)
+      BACKUP="${2:?--backup требует значение}"
+      shift 2
+      ;;
+    -p | --port)
+      PORT="${2:?--port требует значение}"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *)
-      die "Неизвестный аргумент: $1 (см. --help)" ;;
+      die "Неизвестный аргумент: $1 (см. --help)"
+      ;;
   esac
 done
 
@@ -70,8 +77,8 @@ SERVER_PID=""
 
 cleanup() {
   if [ -n "$SERVER_PID" ]; then
-    kill -- -"$SERVER_PID" 2>/dev/null || true
-    wait "$SERVER_PID" 2>/dev/null || true
+    kill -- -"$SERVER_PID" 2> /dev/null || true
+    wait "$SERVER_PID" 2> /dev/null || true
   fi
   rm -rf "$RESTORE_DIR" "$LOG"
 }
@@ -79,7 +86,7 @@ trap cleanup EXIT
 
 step "распаковываю $BACKUP"
 tar -xzf "$BACKUP" -C "$RESTORE_DIR"
-tar -tzf "$BACKUP" >/dev/null || die "архив не читается"
+tar -tzf "$BACKUP" > /dev/null || die "архив не читается"
 
 USERS=0
 SHEETS=0
@@ -99,7 +106,7 @@ ok "распаковано: пользователей $USERS, листов $SHE
 # иначе дожил бы до первого открытия стола. Проверка дешёвая и fail-closed.
 if [ "$PARTY_FILES" -gt 0 ]; then
   step "проверяю party.json в восстановленных столах"
-  node - "$RESTORE_DIR" <<'NODE' || die "party.json в архиве не читается или небезопасен"
+  node - "$RESTORE_DIR" << 'NODE' || die "party.json в архиве не читается или небезопасен"
 const fs = require('fs');
 const path = require('path');
 const root = path.join(process.argv[2], 'parties');
@@ -133,12 +140,12 @@ setsid env -u DCS_CONFIG -u DCS_CONFIG_PATH \
   DCS_SESSION_SECRET="restore-test-$(date -u +%s)-0123456789abcdef" \
   HOSTNAME=127.0.0.1 \
   PORT="$PORT" \
-  npm start -- -H 127.0.0.1 -p "$PORT" >"$LOG" 2>&1 &
+  npm start -- -H 127.0.0.1 -p "$PORT" > "$LOG" 2>&1 &
 SERVER_PID=$!
 
 HEALTH=""
 for _ in $(seq 1 30); do
-  if HEALTH="$(curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" 2>/dev/null)"; then
+  if HEALTH="$(curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" 2> /dev/null)"; then
     break
   fi
   sleep 1

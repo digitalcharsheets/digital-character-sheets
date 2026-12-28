@@ -108,7 +108,7 @@ delete-backups` с финальным архивом в выбранной па�
 
 ```bash
 # из корня DigitalCharsheets
-node scripts/wintray/build-wintray.mjs                 # если ещё не собран PE
+node scripts/wintray/build-wintray.mjs # если ещё не собран PE
 node scripts/wintray/tests/windows/prepare-fake-kit.mjs
 ```
 
@@ -203,18 +203,21 @@ $W exec -t 300 --file scripts/wintray/tests/windows/win11-language-real.ps1
 
 # LAN cancel (UAC «Нет»):
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 2 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
-sleep 4; $W shot scripts/wintray/build/win11-smoke/evidence/lan-cancel-uac.png
+sleep 4
+$W shot scripts/wintray/build/win11-smoke/evidence/lan-cancel-uac.png
 $W click 824 596
 $W exec -t 120 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase finish -ExpectedExit 2
 
 # LAN allow (UAC «Да»), ожидается 0 и правило:
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase prepare -ExpectedExit 0 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
-sleep 4; $W click 629 596
+sleep 4
+$W click 629 596
 $W exec -t 120 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action allow -Phase finish -ExpectedExit 0
 
 # LAN remove (UAC «Да»), ожидается 0 и правило отсутствует:
 $W exec -t 90 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action remove -Phase prepare -ExpectedExit 0 -KitZip '%TEMP%\dcs-win11-stand\fake-kit.zip'
-sleep 4; $W click 629 596
+sleep 4
+$W click 629 596
 $W exec -t 120 --file scripts/wintray/tests/windows/win11-lan.ps1 -Action remove -Phase finish -ExpectedExit 0
 
 $W exec -t 60 --file scripts/wintray/tests/windows/win11-lan.ps1 -Phase cleanup

@@ -32,7 +32,7 @@ ASSEMBLE=1
 PLAY_ARGS=()
 
 usage() {
-  cat <<'USAGE'
+  cat << 'USAGE'
 scripts/demo.sh — демо-запись DigitalCharsheets
 
 Флаги:
@@ -53,11 +53,17 @@ while [ $# -gt 0 ]; do
     --no-assemble) ASSEMBLE=0 ;;
     --grep)
       shift
-      [ -n "${1:-}" ] || { echo "--grep требует шаблон" >&2; exit 2; }
+      [ -n "${1:-}" ] || {
+        echo "--grep требует шаблон" >&2
+        exit 2
+      }
       PLAY_ARGS+=("--grep" "$1")
       ASSEMBLE=0
       ;;
-    -h|--help) usage; exit 0 ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) PLAY_ARGS+=("$1") ;;
   esac
   shift
@@ -102,7 +108,7 @@ trap cleanup EXIT
 
 printf '%s%s%s\n' "$C_BOLD" "DigitalCharsheets — демо-запись" "$C_RESET"
 dim "каталог проекта: $APP_DIR"
-dim "node $(node -v), ffmpeg $(ffmpeg -version 2>/dev/null | head -n 1 | cut -d' ' -f3)"
+dim "node $(node -v), ffmpeg $(ffmpeg -version 2> /dev/null | head -n 1 | cut -d' ' -f3)"
 
 rm -rf "$ARTIFACTS"
 mkdir -p "$ARTIFACTS"
@@ -129,7 +135,7 @@ DEMO_CONFIG='{"legal":{"terms":{"enabled":true}},"showcase":{"presentation":true
 step "временный сервер на $BASE_URL"
 DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$DEMO_CONFIG" DCS_COOKIE_INSECURE=1 \
   NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
-  ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" >"$SERVER_LOG" 2>&1 &
+  ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" > "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 
 if ! wait_for_http "$BASE_URL/login" 60; then

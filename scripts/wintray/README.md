@@ -158,7 +158,7 @@ Release-интеграция (вне этого каталога, делает l
 `src/app/favicon.ico`. Перерисовать иконки после смены бейджей/мастеров:
 
 ```bash
-node scripts/wintray/assets/make-icons.mjs   # devDependency sharp, из корня репозитория
+node scripts/wintray/assets/make-icons.mjs # devDependency sharp, из корня репозитория
 ```
 
 Смысл состояния передаётся формой бейджа и текстом (tooltip/меню/строка

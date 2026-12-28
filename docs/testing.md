@@ -1412,8 +1412,8 @@ need the real browser.
 
 1. lockfile check (`npm ci --dry-run`);
 2. line endings: LF in the index and the working tree (`npm run eol:check`);
-3. Prettier and clang-format checks;
-4. ESLint, plugin boundaries, core purity and reverse imports; the systems gate
+3. Prettier (scripts/configs/Markdown), clang-format, NSIS and PowerShell format checks;
+4. ESLint, ShellCheck, PowerShell static rules, `makensis`/`windres`/`systemd-analyze` syntax checks, plugin boundaries, core purity and reverse imports; the systems gate
    (`npm run systems:check` — imports between all fifteen systems, cycles
    and file budgets; eleven systems are enforced today: storage, kernel, scene,
    display, parties, characters, identity, admin, mail, transfer, api-contract;
@@ -1571,9 +1571,9 @@ the test needs network access, and it creates a temporary character. Credentials
 come from the environment and are never committed:
 
 ```bash
-DCS_STAND_URL=https://<host> \
-DCS_STAND_LOGIN=<login> \
-DCS_STAND_PASSWORD=<password> \
+DCS_STAND_URL=https:// < host > \
+DCS_STAND_LOGIN= < login > \
+DCS_STAND_PASSWORD= < password > \
 npm run test:stand
 ```
 
@@ -1592,9 +1592,9 @@ CI runners have no private LAN interface and the check needs a fresh production
 build, a real RFC1918 address and Chromium:
 
 ```bash
-npm run build            # .next/BUILD_ID must be newer than the sources
-npm run test:lan         # start a throwaway server, run the browser scenario
-npm run test:lan -- --keep   # keep the temporary data dir and server log
+npm run build              # .next/BUILD_ID must be newer than the sources
+npm run test:lan           # start a throwaway server, run the browser scenario
+npm run test:lan -- --keep # keep the temporary data dir and server log
 ```
 
 The script starts `node scripts/start.mjs -H 0.0.0.0 -p <port>` with
@@ -2111,7 +2111,7 @@ nodejs.org into `.cache/runtime` (or `RUNTIME_CACHE`) and verified against
 
 ```bash
 npm run release -- --kits
-ls -lh dist/   # dcs-<version>-{win-x64,mac-arm64,linux-x64}.* + L0 + SHA256SUMS
+ls -lh dist/ # dcs-<version>-{win-x64,mac-arm64,linux-x64}.* + L0 + SHA256SUMS
 ```
 
 Unpack a kit outside the checkout and run the checkout's smoke through the
@@ -2120,7 +2120,7 @@ kit's runtime:
 ```bash
 # Linux example
 mkdir -p /tmp/dcs-kit
-tar -xzf dist/dcs-<version>-linux-x64.tar.gz -C /tmp/dcs-kit
+tar -xzf dist/dcs- -C /tmp/dcs-kit < version > -linux-x64.tar.gz
 app="/tmp/dcs-kit/dcs-<version>-linux-x64"
 "$app/runtime/node" scripts/kit-smoke.mjs --app-dir "$app" --node "$app/runtime/node"
 ```
@@ -2147,7 +2147,7 @@ npm run bench                 # microbenchmarks (vitest bench)
 npm run test:race -- --assert # HTTP correctness races, exit 1 on failure
 npm run test:load -- --vus 50 --sheets 10 --duration 10 --warmup 3
 npm run test:load -- ... --assert
-npm run test:perf             # Playwright @perf: web-vitals, chunk budget, Excel worker
+npm run test:perf # Playwright @perf: web-vitals, chunk budget, Excel worker
 ```
 
 ### Budgets and thresholds (single source)

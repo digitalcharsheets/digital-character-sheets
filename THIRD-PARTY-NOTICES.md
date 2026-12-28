@@ -8,7 +8,7 @@ Digital Character Sheets распространяется по лицензии 
 Полные тексты лицензий лежат в самих пакетах
 (`node_modules/<пакет>/LICENSE*`).
 
-Всего пакетов: 943.
+Всего пакетов: 956.
 
 ## Сводка
 
@@ -27,7 +27,7 @@ Digital Character Sheets распространяется по лицензии 
 | CC0-1.0 | 2 |
 | ISC | 30 |
 | LGPL-3.0-or-later | 10 |
-| MIT | 802 |
+| MIT | 815 |
 | MIT-0 | 4 |
 | MPL-2.0 | 14 |
 | Python-2.0 | 1 |
@@ -161,6 +161,8 @@ Digital Character Sheets распространяется по лицензии 
 | @nodelib/fs.stat | 2.0.5 | MIT | development |
 | @nodelib/fs.walk | 1.2.8 | MIT | development |
 | @nolyfill/is-core-module | 1.0.39 | MIT | development |
+| @nsis/dent | 0.17.1 | MIT | development |
+| @nsis/parser | 0.2.0 | MIT | development |
 | @oxc-parser/binding-android-arm-eabi | 0.161.0 | MIT | development, optional |
 | @oxc-parser/binding-android-arm64 | 0.161.0 | MIT | development, optional |
 | @oxc-parser/binding-darwin-arm64 | 0.161.0 | MIT | development, optional |
@@ -244,6 +246,11 @@ Digital Character Sheets распространяется по лицензии 
 | @radix-ui/react-use-size | 1.1.5 | MIT | production |
 | @radix-ui/react-visually-hidden | 1.2.13 | MIT | production |
 | @radix-ui/rect | 1.1.3 | MIT | production |
+| @reteps/dockerfmt | 0.5.4 | MIT | development |
+| @reteps/dockerfmt-darwin-arm64 | 0.5.4 | MIT | development, optional |
+| @reteps/dockerfmt-darwin-x64 | 0.5.4 | MIT | development, optional |
+| @reteps/dockerfmt-linux-arm64 | 0.5.4 | MIT | development, optional |
+| @reteps/dockerfmt-linux-x64 | 0.5.4 | MIT | development, optional |
 | @rolldown/binding-android-arm-eabi | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-android-arm64 | 1.2.18 | MIT | production, optional |
 | @rolldown/binding-darwin-arm64 | 1.2.18 | MIT | production, optional |
@@ -482,6 +489,7 @@ Digital Character Sheets распространяется по лицензии 
 | eslint-module-utils | 2.14.0 | MIT | development |
 | eslint-plugin-import | 2.32.0 | MIT | development |
 | eslint-plugin-jsx-a11y | 6.10.2 | MIT | development |
+| eslint-plugin-powershell | 0.1.1 | MIT | development |
 | eslint-plugin-react | 7.37.5 | MIT | development |
 | eslint-plugin-react-hooks | 7.1.1 | MIT | development |
 | eslint-scope | 8.4.0 | BSD-2-Clause | development |
@@ -794,6 +802,9 @@ Digital Character Sheets распространяется по лицензии 
 | postcss | 8.5.34 | MIT | production |
 | prelude-ls | 1.2.1 | MIT | development |
 | prettier | 3.10.1 | MIT | development |
+| prettier-plugin-ini | 1.3.0 | MIT | development |
+| prettier-plugin-nginx | 2.0.0 | MIT | development |
+| prettier-plugin-sh | 0.20.2 | MIT | development |
 | prettier-plugin-tailwindcss | 0.8.1 | MIT | development |
 | pretty-bytes | 5.6.0 | MIT | development |
 | pretty-format | 27.5.1 | MIT | development |
@@ -816,6 +827,7 @@ Digital Character Sheets распространяется по лицензии 
 | pump | 3.0.4 | MIT | development |
 | punycode | 2.3.1 | MIT | development |
 | punycode.js | 2.3.1 | MIT | development |
+| pwsh-formatter | 0.2.0 | MIT | development |
 | queue-microtask | 1.2.3 | MIT | development |
 | react | 19.3.1 | MIT | production |
 | react-dom | 19.3.1 | MIT | production |
@@ -866,6 +878,7 @@ Digital Character Sheets распространяется по лицензии 
 | set-function-length | 1.2.2 | MIT | development |
 | set-function-name | 2.0.2 | MIT | development |
 | set-proto | 1.0.0 | MIT | development |
+| sh-syntax | 0.7.0 | MIT | development |
 | sharp | 0.35.6 | Apache-2.0 | production |
 | shebang-command | 2.0.0 | MIT | development |
 | shebang-regex | 3.0.0 | MIT | development |

@@ -166,8 +166,8 @@ if ($expectedVersion -eq $setupFile.BaseName) {
 function Get-AppProcesses {
     $prefix = $app.TrimEnd('\') + '\'
     return @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-        $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
-    })
+            $_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
+        })
 }
 
 function Wait-Until {
@@ -214,8 +214,8 @@ function Read-Shortcut([string]$Path) {
         $shell = New-Object -ComObject WScript.Shell
         $link = $shell.CreateShortcut($Path)
         return [pscustomobject]@{
-            TargetPath = [string]$link.TargetPath
-            Arguments = [string]$link.Arguments
+            TargetPath       = [string]$link.TargetPath
+            Arguments        = [string]$link.Arguments
             WorkingDirectory = [string]$link.WorkingDirectory
         }
     } catch {
@@ -255,11 +255,11 @@ function Get-TrayTree {
             $_.Name -ine 'dcs-tray.exe' -and $_.Name -ine 'node.exe'
         })
     return [pscustomobject]@{
-        Tray = $tray.Count
-        Agents = $agents.Count
+        Tray    = $tray.Count
+        Agents  = $agents.Count
         Servers = $servers.Count
-        Others = $others.Count
-        Items = $procs
+        Others  = $others.Count
+        Items   = $procs
     }
 }
 
@@ -525,7 +525,8 @@ function Write-DesktopConfig([int]$Port) {
 
 function Set-InstallerLanguage([int]$Lang) {
     if (-not (Test-Path -LiteralPath $appKey)) { New-Item -Path $appKey -Force | Out-Null }
-    New-ItemProperty -LiteralPath $appKey -Name 'InstallerLanguage' -Value ([string]$Lang) -PropertyType String -Force | Out-Null
+    New-ItemProperty -LiteralPath $appKey -Name 'InstallerLanguage' -Value ([string]$Lang) -PropertyType String -Force |
+        Out-Null
 }
 
 function Read-DesktopRaw {
@@ -631,7 +632,9 @@ function Run-KitSmoke {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $nodeExe $kitSmoke --app-dir $app --node $nodeExe 2>&1 | Tee-Object -FilePath $logFile | ForEach-Object { Write-Host $_ }
+        & $nodeExe $kitSmoke --app-dir $app --node $nodeExe 2>&1 |
+            Tee-Object -FilePath $logFile |
+            ForEach-Object { Write-Host $_ }
         $code = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previous

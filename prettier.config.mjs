@@ -16,11 +16,18 @@ const config = {
 
   // YAML-frontmatter документации исторически в двойных кавычках: это не
   // JS-стиль, а данные для fumadocs; не переписываем его ради singleQuote.
-  overrides: [{ files: '*.md', options: { singleQuote: false } }],
+  overrides: [
+    { files: '*.md', options: { singleQuote: false } },
+    { files: ['*.service', '*.timer'], options: { parser: 'ini' } },
+  ],
 
   plugins: [
     // «isort»-часть: сортировка и группировка импортов. Должен быть первым.
     '@ianvs/prettier-plugin-sort-imports',
+    // Скрипты и конфиги: shell, systemd/INI, nginx.
+    'prettier-plugin-sh',
+    'prettier-plugin-ini',
+    'prettier-plugin-nginx',
     // Сортировка Tailwind-классов в className. Должен быть последним.
     'prettier-plugin-tailwindcss',
   ],

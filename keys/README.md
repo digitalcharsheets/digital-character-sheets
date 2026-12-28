@@ -28,8 +28,8 @@ key out of git.
 
 ```bash
 DCS_RELEASE_SIGNING_KEY=../.secrets/dcs-release-signing \
-DCS_RELEASE_SIGNER=release@digitalcharsheets \
-npm run release
+  DCS_RELEASE_SIGNER=release@digitalcharsheets \
+  npm run release
 ```
 
 `npm run release` writes `SHA256SUMS.sig` next to `SHA256SUMS` (and verifies it
@@ -37,8 +37,8 @@ against `keys/allowed_signers`). Sign the tag with the same key:
 
 ```bash
 git -c gpg.format=ssh \
-    -c user.signingkey=../.secrets/dcs-release-signing \
-    tag -s v0.33.0 -m "0.33.0"
+  -c user.signingkey=../.secrets/dcs-release-signing \
+  tag -s v0.33.0 -m "0.33.0"
 ```
 
 ## CI release workflow

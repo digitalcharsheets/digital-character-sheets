@@ -45,12 +45,13 @@ function Wait-Until {
         [int]$IntervalMs = 150,
         [string]$What = 'условие'
     )
+    Write-Verbose "Wait-Until: $What"
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
         try {
             if (& $Condition) { return $true }
         } catch {
-            # файл мог ещё не дописаться
+        # файл мог ещё не дописаться
         }
         Start-Sleep -Milliseconds $IntervalMs
     }
@@ -160,7 +161,8 @@ function Show-Diagnostics {
         if ([string]::IsNullOrWhiteSpace($file)) { continue }
         Write-Output ('### ' + $file)
         if (Test-Path -LiteralPath $file) {
-            Get-Content -Encoding UTF8 -LiteralPath $file -Tail 30 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_ }
+            Get-Content -Encoding UTF8 -LiteralPath $file -Tail 30 -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Output $_ }
         } else {
             Write-Output '(нет файла)'
         }

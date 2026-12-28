@@ -48,6 +48,7 @@ RESET_DATA=0
 ASSUME_YES=0
 NO_UPDATE=0
 COMMAND=""
+# shellcheck disable=SC2034 # ORIG_ARGS читает scripts/lib/self-copy.sh
 ORIG_ARGS=("$@")
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -55,7 +56,7 @@ source "${DCS_LIB_DIR:-$SCRIPT_DIR}/lib/common.sh"
 source "${DCS_LIB_DIR:-$SCRIPT_DIR}/lib/self-copy.sh"
 
 usage() {
-  cat <<EOF
+  cat << EOF
 ${C_BOLD}dcs-dev.sh${C_RESET} — дев-сервер Digital Character Sheets в screen
 
 ${C_BOLD}Использование:${C_RESET}
@@ -105,7 +106,7 @@ EOF
 
 # ── утилиты ─────────────────────────────────────────────────────────────────
 port_busy() {
-  (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1
+  (exec 3<> "/dev/tcp/127.0.0.1/$1") > /dev/null 2>&1
 }
 
 http_ok() {
@@ -113,7 +114,7 @@ http_ok() {
   if have curl; then
     code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$url" || true)
     case "$code" in
-      2??|3??) return 0 ;;
+      2?? | 3??) return 0 ;;
       *) return 1 ;;
     esac
   fi
@@ -125,7 +126,7 @@ session_running() {
   # Через `| grep -q` под pipefail screen получал SIGPIPE (141) и сессия
   # ложно считалась мёртвой; поэтому сначала забираем вывод, потом сверяем.
   local out
-  out=$(screen -ls 2>/dev/null || true)
+  out=$(screen -ls 2> /dev/null || true)
   [[ $out =~ [0-9]+[.]${SESSION}[[:space:]] ]]
 }
 
@@ -133,19 +134,19 @@ session_running() {
 # не зависит от netns/ss/lsof, не задевает чужие приложения — сверяем cwd).
 kill_next_in_dir() {
   local p cwd pids=""
-  for p in $(pgrep -f "next" 2>/dev/null || true); do
+  for p in $(pgrep -f "next" 2> /dev/null || true); do
     [ "$p" = "$$" ] && continue
-    cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || true)
+    cwd=$(readlink "/proc/$p/cwd" 2> /dev/null || true)
     case "$cwd" in
-      "$APP_DIR"|"$APP_DIR"/*) pids="$pids $p" ;;
+      "$APP_DIR" | "$APP_DIR"/*) pids="$pids $p" ;;
     esac
   done
   [ -n "$pids" ] || return 1
   # shellcheck disable=SC2086
-  kill $pids 2>/dev/null || true
+  kill $pids 2> /dev/null || true
   sleep 0.5
   # shellcheck disable=SC2086
-  kill -9 $pids 2>/dev/null || true
+  kill -9 $pids 2> /dev/null || true
   return 0
 }
 
@@ -153,22 +154,22 @@ kill_by_port() {
   local port="$1"
   if have ss; then
     local pid
-    pid=$(ss -ltnpH "sport = :$port" 2>/dev/null | sed -n 's/.*pid=\([0-9]\+\).*/\1/p' | head -n1)
-    [ -n "$pid" ] && kill "$pid" 2>/dev/null && return 0
+    pid=$(ss -ltnpH "sport = :$port" 2> /dev/null | sed -n 's/.*pid=\([0-9]\+\).*/\1/p' | head -n1)
+    [ -n "$pid" ] && kill "$pid" 2> /dev/null && return 0
   fi
   if have lsof; then
     local pid
-    pid=$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | head -n1)
-    [ -n "$pid" ] && kill "$pid" 2>/dev/null && return 0
+    pid=$(lsof -ti "tcp:$port" -sTCP:LISTEN 2> /dev/null | head -n1)
+    [ -n "$pid" ] && kill "$pid" 2> /dev/null && return 0
   fi
   if have fuser; then
-    fuser -k "$port/tcp" 2>/dev/null && return 0
+    fuser -k "$port/tcp" 2> /dev/null && return 0
   fi
   # Последний шанс №1: процессы next именно из нашего каталога (путь в cmdline).
   # Никаких «широких» pkill-паттернов вроде "next dev -p $port": такой шаблон
   # может совпасть с чужим shell/скриптом и убить не то.
-  pkill -f "$APP_DIR/node_modules/next/dist/bin/next dev" 2>/dev/null && return 0
-  pkill -f "$APP_DIR/node_modules/.bin/next dev" 2>/dev/null && return 0
+  pkill -f "$APP_DIR/node_modules/next/dist/bin/next dev" 2> /dev/null && return 0
+  pkill -f "$APP_DIR/node_modules/.bin/next dev" 2> /dev/null && return 0
 
   # Последний шанс №2: процессы next, у которых cwd внутри каталога приложения
   # (работает и в контейнерах без ss/lsof/fuser и с отдельным netns).
@@ -177,8 +178,7 @@ kill_by_port() {
 }
 
 wait_port_free() {
-  local i
-  for i in $(seq 1 20); do
+  for _ in $(seq 1 20); do
     port_busy "$PORT" || return 0
     sleep 0.5
   done
@@ -188,7 +188,7 @@ wait_port_free() {
 rotate_log() {
   if [ -f "$LOG_FILE" ]; then
     local size
-    size=$(wc -c <"$LOG_FILE" | tr -d ' ')
+    size=$(wc -c < "$LOG_FILE" | tr -d ' ')
     if [ "${size:-0}" -gt 10485760 ]; then
       mv -f "$LOG_FILE" "$LOG_FILE.1"
       dim "лог был больше 10 МБ, старый сохранён как $LOG_FILE.1"
@@ -205,7 +205,7 @@ confirm() {
   local answer=""
   read -r answer || true
   case "$answer" in
-    y|Y|yes|YES) return 0 ;;
+    y | Y | yes | YES) return 0 ;;
     *) die "Отменено." ;;
   esac
 }
@@ -214,7 +214,7 @@ confirm() {
 ensure_repo() {
   if [ -d "$APP_DIR/.git" ]; then
     local remote
-    remote=$(git -C "$APP_DIR" remote get-url origin 2>/dev/null || echo "")
+    remote=$(git -C "$APP_DIR" remote get-url origin 2> /dev/null || echo "")
     if [ "$remote" != "$REPO_URL" ]; then
       warn "в $APP_DIR другой origin: ${remote:-нет}"
       warn "переключаю origin на $REPO_URL"
@@ -226,16 +226,16 @@ ensure_repo() {
     fi
     return 0
   fi
-  if [ -e "$APP_DIR" ] && [ -n "$(ls -A "$APP_DIR" 2>/dev/null || true)" ]; then
+  if [ -e "$APP_DIR" ] && [ -n "$(ls -A "$APP_DIR" 2> /dev/null || true)" ]; then
     die "$APP_DIR существует, но это не git-репозиторий. Уберите каталог или укажите другой --dir."
   fi
   step "Клонирую $REPO_URL (ветка $BRANCH) в $APP_DIR"
   mkdir -p "$(dirname "$APP_DIR")" "$APP_DIR"
   # --no-single-branch: shallow-клон иначе тянет только одну ветку, и потом
   # нельзя переключиться на другую (origin/<branch> не существует).
-  if ! git clone --branch "$BRANCH" --depth 1 --no-single-branch "$REPO_URL" "$APP_DIR" >/dev/null 2>&1; then
+  if ! git clone --branch "$BRANCH" --depth 1 --no-single-branch "$REPO_URL" "$APP_DIR" > /dev/null 2>&1; then
     local available
-    available=$(git ls-remote --heads "$REPO_URL" 2>/dev/null | sed 's#.*refs/heads/#  #' | sort | head -20)
+    available=$(git ls-remote --heads "$REPO_URL" 2> /dev/null | sed 's#.*refs/heads/#  #' | sort | head -20)
     die "не удалось склонировать ветку '$BRANCH' из $REPO_URL${available:+.
 
 Доступные ветки:
@@ -245,7 +245,10 @@ $available}"
 }
 
 update_code() {
-  [ "$NO_UPDATE" -eq 1 ] && { dim "--no-update: код не обновляю"; return 0; }
+  [ "$NO_UPDATE" -eq 1 ] && {
+    dim "--no-update: код не обновляю"
+    return 0
+  }
 
   local old new
   old=$(git -C "$APP_DIR" rev-parse HEAD)
@@ -254,10 +257,10 @@ update_code() {
   # Явный refspec: работает и для single-branch/shallow-клонов, где
   # remote.origin.fetch настроен только на исходную ветку.
   if ! git -C "$APP_DIR" fetch --prune --depth 1 origin \
-      "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >/dev/null 2>&1; then
-    if [ -z "$(git -C "$APP_DIR" ls-remote --heads origin "$BRANCH" 2>/dev/null)" ]; then
+    "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" > /dev/null 2>&1; then
+    if [ -z "$(git -C "$APP_DIR" ls-remote --heads origin "$BRANCH" 2> /dev/null)" ]; then
       local available
-      available=$(git -C "$APP_DIR" ls-remote --heads origin 2>/dev/null | sed 's#.*refs/heads/#  #' | sort | head -20)
+      available=$(git -C "$APP_DIR" ls-remote --heads origin 2> /dev/null | sed 's#.*refs/heads/#  #' | sort | head -20)
       die "ветки '$BRANCH' нет в $REPO_URL${available:+.
 
 Доступные ветки:
@@ -288,13 +291,16 @@ $available}"
 }
 
 deps_hash() {
-  { cat "$APP_DIR/package.json" 2>/dev/null; cat "$APP_DIR/package-lock.json" 2>/dev/null; } | sha256sum | cut -d' ' -f1
+  {
+    cat "$APP_DIR/package.json" 2> /dev/null
+    cat "$APP_DIR/package-lock.json" 2> /dev/null
+  } | sha256sum | cut -d' ' -f1
 }
 
 install_deps() {
   local want current=""
   want=$(deps_hash)
-  [ -f "$STAMP_FILE" ] && current=$(cat "$STAMP_FILE" 2>/dev/null || echo "")
+  [ -f "$STAMP_FILE" ] && current=$(cat "$STAMP_FILE" 2> /dev/null || echo "")
 
   if [ "$FORCE_INSTALL" -eq 0 ] && [ -d "$APP_DIR/node_modules" ] && [ "$want" = "$current" ]; then
     ok "зависимости уже актуальны, npm ci пропускаю (форсировать: -f)"
@@ -306,8 +312,8 @@ install_deps() {
   [ -n "$NPM_CACHE" ] && npm_args+=(--cache "$NPM_CACHE")
   install_log="$LOG_DIR/$SESSION.npm-install.log"
   if ! (cd "$APP_DIR" && npm "${npm_args[@]}" 2>&1 | tee "$install_log"); then
-    if grep -qE "can only install packages when your package.json and package-lock.json|Missing: .* from lock file" "$install_log" 2>/dev/null; then
-      warn "package.json и package-lock.json рассинхронизированы (npm $(npm -v 2>/dev/null), node $(node -v 2>/dev/null))"
+    if grep -qE "can only install packages when your package.json and package-lock.json|Missing: .* from lock file" "$install_log" 2> /dev/null; then
+      warn "package.json и package-lock.json рассинхронизированы (npm $(npm -v 2> /dev/null), node $(node -v 2> /dev/null))"
       warn "Обычно это значит, что lock собран другим мажором npm, чем на стенде."
       die "исправление в репозитории:
   npm install --package-lock-only --no-audit --no-fund   # и закоммитить package-lock.json
@@ -316,27 +322,27 @@ install_deps() {
   cd $APP_DIR && npm install --no-audit --no-fund
 Лог: $install_log"
     fi
-    if grep -q "EACCES" "$install_log" 2>/dev/null; then
+    if grep -q "EACCES" "$install_log" 2> /dev/null; then
       die "npm ci упал на правах кэша. Запустите: DCS_NPM_CACHE=/opt/dcs-npm-cache bash scripts/dcs-dev.sh deploy
 Лог: $install_log"
     fi
     die "npm ci упал (см. вывод выше). Лог: $install_log"
   fi
-  echo "$want" >"$STAMP_FILE"
+  echo "$want" > "$STAMP_FILE"
   ok "зависимости установлены"
 }
 
 # ── данные ──────────────────────────────────────────────────────────────────
 ensure_log_dir() {
-  mkdir -p "$LOG_DIR" 2>/dev/null || die "не могу создать $LOG_DIR (запустите через sudo?)"
+  mkdir -p "$LOG_DIR" 2> /dev/null || die "не могу создать $LOG_DIR (запустите через sudo?)"
 }
 
 take_lock() {
   have flock || return 0
-  exec 9>"$LOCK_FILE" || die "не могу открыть $LOCK_FILE"
+  exec 9> "$LOCK_FILE" || die "не могу открыть $LOCK_FILE"
   if ! flock -n 9; then
     local holder=""
-    have fuser && holder=$(fuser "$LOCK_FILE" 2>/dev/null | tr -s ' ' | sed 's/^ //')
+    have fuser && holder=$(fuser "$LOCK_FILE" 2> /dev/null | tr -s ' ' | sed 's/^ //')
     die "уже выполняется другой запуск${holder:+ (pid $holder)}. Лог: $LOG_FILE. Если процесс завис — bash scripts/dcs-dev.sh stop, затем повторите."
   fi
 }
@@ -346,7 +352,7 @@ wipe_data() {
   [ "$DATA_DIR" = "$APP_DIR/data" ] || die "Небезопасный путь данных: '$DATA_DIR'"
 
   local users=0
-  [ -d "$DATA_DIR" ] && users=$(find "$DATA_DIR/users" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
+  [ -d "$DATA_DIR" ] && users=$(find "$DATA_DIR/users" -mindepth 1 -maxdepth 1 -type d 2> /dev/null | wc -l | tr -d ' ')
 
   warn "Будут удалены ВСЕ данные приложения: $DATA_DIR (сейчас аккаунтов: ${users})"
   confirm
@@ -355,7 +361,7 @@ wipe_data() {
   rm -rf -- "$DATA_DIR"
   mkdir -p "$DATA_DIR"
   # Hello.txt отслеживается git'ом — вернём, чтобы дерево осталось чистым
-  git -C "$APP_DIR" checkout -q -- data/Hello.txt 2>/dev/null || true
+  git -C "$APP_DIR" checkout -q -- data/Hello.txt 2> /dev/null || true
   ok "данные удалены, каталог $DATA_DIR пуст"
 }
 
@@ -363,15 +369,14 @@ wipe_data() {
 stop_server() {
   if session_running; then
     step "Останавливаю screen-сессию $SESSION"
-    screen -S "$SESSION" -X quit >/dev/null 2>&1 || true
-    local i
-    for i in $(seq 1 20); do
+    screen -S "$SESSION" -X quit > /dev/null 2>&1 || true
+    for _ in $(seq 1 20); do
       session_running || break
       sleep 0.5
     done
     session_running && {
       warn "сессия не закрылась, снимаю принудительно"
-      screen -S "$SESSION" -X kill >/dev/null 2>&1 || true
+      screen -S "$SESSION" -X kill > /dev/null 2>&1 || true
       sleep 1
     }
     ok "сессия остановлена"
@@ -424,8 +429,8 @@ start_server() {
   rotate_log
   {
     printf '\n===== %s | %s | port %s | %s =====\n' \
-      "$(date -Is)" "$SESSION" "$PORT" "$(git -C "$APP_DIR" log -1 --format='%h %s' 2>/dev/null || echo 'no-git')"
-  } >>"$LOG_FILE"
+      "$(date -Is)" "$SESSION" "$PORT" "$(git -C "$APP_DIR" log -1 --format='%h %s' 2> /dev/null || echo 'no-git')"
+  } >> "$LOG_FILE"
 
   step "Запускаю npm run dev на $HOST:$PORT в screen-сессии $SESSION"
   # 9>&- — не наследовать fd блокировки: иначе долгоживущая сессия будет
@@ -445,7 +450,7 @@ start_server() {
     warn "  DCS_SCREENDIR=/tmp/screen-dcs; (2) в контейнере запрещены pty (/dev/ptmx) —"
     warn "  screen там работать не будет, запускайте стенд вручную (npm run dev) или через systemd"
     warn "лог: $LOG_FILE"
-    tail -n 20 "$LOG_FILE" 2>/dev/null || true
+    tail -n 20 "$LOG_FILE" 2> /dev/null || true
     die "сессия screen не запущена"
   fi
 
@@ -458,7 +463,7 @@ start_server() {
     fi
     if ! session_running; then
       warn "сессия screen завершилась, последние строки лога:"
-      tail -n 40 "$LOG_FILE" 2>/dev/null || true
+      tail -n 40 "$LOG_FILE" 2> /dev/null || true
       die "дев-сервер не поднялся (см. лог: $LOG_FILE)"
     fi
     sleep 2
@@ -533,14 +538,14 @@ cmd_test() {
   [ -d "$APP_DIR/node_modules" ] || die "Нет $APP_DIR/node_modules — сначала: bash scripts/dcs-dev.sh deploy"
 
   step "юнит-тесты в $APP_DIR"
-  ( cd "$APP_DIR" && npm run -s test ) \
+  (cd "$APP_DIR" && npm run -s test) \
     || die "Юнит-тесты упали. Полный вывод: cd $APP_DIR && npm test"
   ok "юнит-тесты пройдены"
 
   if http_ok "$PORT"; then
     step "smoke по запущенному стенду (http://127.0.0.1:$PORT)"
     # --data-dir: проверяем файлы на диске и удаляем тестовый аккаунт после прогона
-    ( cd "$APP_DIR" && node scripts/smoke.mjs -u "http://127.0.0.1:$PORT" --data-dir "$DATA_DIR" ) \
+    (cd "$APP_DIR" && node scripts/smoke.mjs -u "http://127.0.0.1:$PORT" --data-dir "$DATA_DIR") \
       || die "Smoke-тест упал (лог стенда: $LOG_FILE)"
     ok "smoke пройден, тестовые данные удалены из $DATA_DIR"
   else
@@ -586,8 +591,8 @@ cmd_status() {
 
   if [ -d "$DATA_DIR" ]; then
     local users size
-    users=$(find "$DATA_DIR/users" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
-    size=$(du -sh "$DATA_DIR" 2>/dev/null | cut -f1)
+    users=$(find "$DATA_DIR/users" -mindepth 1 -maxdepth 1 -type d 2> /dev/null | wc -l | tr -d ' ')
+    size=$(du -sh "$DATA_DIR" 2> /dev/null | cut -f1)
     printf '%sДанные:%s     %s (аккаунтов: %s, %s)\n' "$C_BOLD" "$C_RESET" "$DATA_DIR" "$users" "$size"
   else
     printf '%sДанные:%s     каталога нет\n' "$C_BOLD" "$C_RESET"
@@ -596,7 +601,7 @@ cmd_status() {
   if [ -f "$LOG_FILE" ]; then
     echo
     dim "── последние строки лога ──"
-    tail -n 12 "$LOG_FILE" 2>/dev/null || true
+    tail -n 12 "$LOG_FILE" 2> /dev/null || true
   fi
 }
 
@@ -631,8 +636,8 @@ print_summary() {
   echo
   printf '%s══ Готово ══%s\n' "$C_BOLD" "$C_RESET"
   printf '  Каталог : %s\n' "$APP_DIR"
-  printf '  Ветка   : %s\n' "$(git -C "$APP_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo n/a)"
-  printf '  Код     : %s\n' "$(git -C "$APP_DIR" log -1 --format='%h %s' 2>/dev/null || echo n/a)"
+  printf '  Ветка   : %s\n' "$(git -C "$APP_DIR" rev-parse --abbrev-ref HEAD 2> /dev/null || echo n/a)"
+  printf '  Код     : %s\n' "$(git -C "$APP_DIR" log -1 --format='%h %s' 2> /dev/null || echo n/a)"
   printf '  URL     : %shttp://<ip-сервера>:%s%s\n' "$C_BOLD" "$PORT" "$C_RESET"
   printf '  Локально: http://127.0.0.1:%s/login\n' "$PORT"
   printf '  Screen  : %s\n' "$SESSION"
@@ -648,24 +653,57 @@ print_summary() {
 # ── разбор аргументов ───────────────────────────────────────────────────────
 while [ $# -gt 0 ]; do
   case "$1" in
-    deploy|update|up|start|restart|stop|status|logs|attach|reset-data|test|check|verify|help)
-      COMMAND="$1"; shift ;;
-    -p|--port)    PORT="${2:?--port требует значение}"; shift 2 ;;
-    -d|--dir)     APP_DIR="${2:?--dir требует значение}"; shift 2 ;;
-    -s|--session) SESSION="${2:?--session требует значение}"; shift 2 ;;
-    -b|--branch)  BRANCH="${2:?--branch требует значение}"; shift 2 ;;
-    --no-update)  NO_UPDATE=1; shift ;;
-    -f|--force-install) FORCE_INSTALL=1; shift ;;
-    -r|--reset-data)    RESET_DATA=1; shift ;;
-    -y|--yes)     ASSUME_YES=1; shift ;;
-    -h|--help)    usage; exit 0 ;;
-    [0-9]*)       LOG_LINES="$1"; shift ;;   # bash scripts/dcs-dev.sh logs 500
+    deploy | update | up | start | restart | stop | status | logs | attach | reset-data | test | check | verify | help)
+      COMMAND="$1"
+      shift
+      ;;
+    -p | --port)
+      PORT="${2:?--port требует значение}"
+      shift 2
+      ;;
+    -d | --dir)
+      APP_DIR="${2:?--dir требует значение}"
+      shift 2
+      ;;
+    -s | --session)
+      SESSION="${2:?--session требует значение}"
+      shift 2
+      ;;
+    -b | --branch)
+      BRANCH="${2:?--branch требует значение}"
+      shift 2
+      ;;
+    --no-update)
+      NO_UPDATE=1
+      shift
+      ;;
+    -f | --force-install)
+      FORCE_INSTALL=1
+      shift
+      ;;
+    -r | --reset-data)
+      RESET_DATA=1
+      shift
+      ;;
+    -y | --yes)
+      ASSUME_YES=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    [0-9]*)
+      LOG_LINES="$1"
+      shift
+      ;; # bash scripts/dcs-dev.sh logs 500
     *)
       if [ -z "$COMMAND" ]; then
         die "Неизвестная команда: $1 (список команд: --help)"
       else
         die "Неизвестный аргумент: $1 (см. --help)"
-      fi ;;
+      fi
+      ;;
   esac
 done
 
@@ -682,7 +720,7 @@ APP_DIR="${APP_DIR%/}"
 # В контейнерах /run/screen часто недоступен — даём свой каталог сокетов.
 if [ -n "$SCREENDIR_OVERRIDE" ]; then
   export SCREENDIR="${SCREENDIR_OVERRIDE%/}"
-  mkdir -p "$SCREENDIR" 2>/dev/null && chmod 700 "$SCREENDIR" 2>/dev/null || true
+  mkdir -p "$SCREENDIR" 2> /dev/null && chmod 700 "$SCREENDIR" 2> /dev/null || true
 fi
 
 LOG_FILE="$LOG_DIR/$SESSION.log"
@@ -691,16 +729,16 @@ STAMP_FILE="$LOG_DIR/$SESSION.npm-lock.sha256"
 DATA_DIR="$APP_DIR/data"
 
 case "$COMMAND" in
-  deploy)  cmd_deploy ;;
-  update|up) cmd_deploy ;;
-  start)   cmd_start ;;
+  deploy) cmd_deploy ;;
+  update | up) cmd_deploy ;;
+  start) cmd_start ;;
   restart) cmd_restart ;;
-  stop)    cmd_stop ;;
-  status)  cmd_status ;;
-  logs)    cmd_logs "${LOG_LINES:-200}" ;;
-  attach)  cmd_attach ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  logs) cmd_logs "${LOG_LINES:-200}" ;;
+  attach) cmd_attach ;;
   reset-data) cmd_reset_data ;;
-  test|check|verify) cmd_test ;;
-  help)    usage ;;
-  *)       die "Неизвестная команда: $COMMAND (см. --help)" ;;
+  test | check | verify) cmd_test ;;
+  help) usage ;;
+  *) die "Неизвестная команда: $COMMAND (см. --help)" ;;
 esac

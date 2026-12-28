@@ -106,6 +106,7 @@ function Find-TopDialog([int]$ProcessId, [int]$MustHaveControl = 0, [int]$Button
 }
 
 function Wait-TopDialog([int]$ProcessId, [int]$MustHaveControl = 0, [int]$ButtonId = 0, [int]$ExcludeControl = 0, [string]$TitleContains = '', [int]$TimeoutSec = 20, [string]$What = 'диалог') {
+    Write-Verbose "Wait-TopDialog: $What"
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
         $dialog = Find-TopDialog -ProcessId $ProcessId -MustHaveControl $MustHaveControl -ButtonId $ButtonId -ExcludeControl $ExcludeControl -TitleContains $TitleContains
@@ -158,7 +159,8 @@ function Show-SettingsDiagnostics {
         if ([string]::IsNullOrWhiteSpace($file)) { continue }
         Write-Output ('### ' + $file)
         if (Test-Path -LiteralPath $file) {
-            Get-Content -Encoding UTF8 -LiteralPath $file -Tail 40 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_ }
+            Get-Content -Encoding UTF8 -LiteralPath $file -Tail 40 -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Output $_ }
         } else {
             Write-Output '(нет файла)'
         }
@@ -251,12 +253,12 @@ try {
         $title = [DcsTrayTest]::WindowText($settings)
         Check ($title -match 'Digital Character Sheets') 'заголовок окна параметров содержит имя продукта' ("title=" + $title)
         Check (([DcsTrayTest]::GetDlgItem($settings, $script:IdSetAuto) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetFixed) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetPortEdit) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetApply) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetMove) -ne [IntPtr]::Zero)) 'в окне есть порт/применить/перенос' ''
+            ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetFixed) -ne [IntPtr]::Zero) -and
+            ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetPortEdit) -ne [IntPtr]::Zero) -and
+            ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetApply) -ne [IntPtr]::Zero) -and
+            ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetMove) -ne [IntPtr]::Zero)) 'в окне есть порт/применить/перенос' ''
         Check (([DcsTrayTest]::GetDlgItem($settings, $script:IdSetLanguage) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetLanguageLabel) -ne [IntPtr]::Zero)) 'в окне есть селектор языка (rc.2)' ''
+            ([DcsTrayTest]::GetDlgItem($settings, $script:IdSetLanguageLabel) -ne [IntPtr]::Zero)) 'в окне есть селектор языка (rc.2)' ''
         $currentText = Get-DialogText $settings $script:IdSetCurrent
         Check ($currentText -match '31103') 'текущий порт 31103 показан в окне' ("current=" + $currentText)
         $dataText = Get-DialogText $settings $script:IdSetDataDir

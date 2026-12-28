@@ -10,18 +10,21 @@
 #                    CRLF в рабочем дереве `git status` не видит (git
 #                    нормализует при чтении), но GitHub Desktop показывает на
 #                    нём жёлтую плашку; Prettier такие файлы не переписывает
-#    3/9 формат    — prettier --check . и clang-format --dry-run --Werror:
-#                    стиль, Markdown и порядок импортов (аналог
-#                    `black --check` / `isort --check`)
+#    3/9 формат    — prettier --check . (TS/JS/JSON/CSS/HTML/YAML/Markdown, shell,
+#                    nginx, INI/systemd), clang-format (C++), @nsis/dent (NSIS)
+#                    и pwsh-formatter (PowerShell): стиль, порядок импортов и
+#                    нормализация без изменения семантики
 #    4/9 линт      — eslint .: hooks, async, React/Next-правила
 #                    (next/core-web-vitals + next/typescript), границы
 #                    импортов плагинов (check-boundaries.mjs), чистота ядра и
 #                    импорты ядра (check-core-purity.mjs, check-core-imports.mjs),
-#                    генерация реестра/словарей из манифестов
-#                    (registry.generated.ts и др. в git не хранятся), сверка
-#                    docs/meta.json с картой docs/README.md (meta.mjs --check),
-#                    сверка CHANGELOG.md (changelog.mjs --check) и стандарт
-#                    раскладки плагинов (check-layout.mjs)
+#                    ShellCheck для .sh (если установлен), PowerShell-правила
+#                    высокого риска, makensis для NSIS, windres для .rc (если
+#                    есть MinGW), systemd-analyze для unit-файлов, генерация реестра/словарей
+#                    из манифестов (registry.generated.ts и др. в git не
+#                    хранятся), сверка docs/meta.json с картой docs/README.md
+#                    (meta.mjs --check), сверка CHANGELOG.md (changelog.mjs
+#                    --check) и стандарт раскладки плагинов (check-layout.mjs)
 #    5/9 typecheck — tsc --noEmit отдельным шагом: падение видно до сборки и не
 #                    тонет в выводе next build
 #    6/9 мёртвый код — scripts/quality/check-dead-code.mjs: экспорты без ссылок
@@ -81,7 +84,7 @@ VERIFY_LOG_DIR="${DCS_VERIFY_LOG_DIR:-$APP_DIR/test-results/verify}"
 mkdir -p "$VERIFY_LOG_DIR"
 VERIFY_LOG="$VERIFY_LOG_DIR/verify-$(date +%Y%m%dT%H%M%S).log"
 # Оставляем 10 последних прогонов.
-ls -1t "$VERIFY_LOG_DIR"/verify-*.log 2>/dev/null | tail -n +11 | xargs -r rm -f || true
+ls -1t "$VERIFY_LOG_DIR"/verify-*.log 2> /dev/null | tail -n +11 | xargs -r rm -f || true
 exec > >(tee -a "$VERIFY_LOG") 2>&1
 echo "лог verify: $VERIFY_LOG"
 
@@ -97,7 +100,7 @@ source "$APP_DIR/scripts/lib/common.sh"
 source "$APP_DIR/scripts/lib/wait-http.sh"
 
 usage() {
-  cat <<EOF
+  cat << EOF
 ${C_BOLD}predeploy.sh${C_RESET} — проверки перед деплоем DigitalCharsheets
 
 ${C_BOLD}Использование:${C_RESET}
@@ -122,12 +125,23 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-build) SKIP_BUILD=1 ;;
-    --skip-unit)  SKIP_UNIT=1 ;;
+    --skip-unit) SKIP_UNIT=1 ;;
     --skip-smoke) SKIP_SMOKE=1 ;;
-    --keep)       KEEP=1 ;;
-    --base-url)   shift; BASE_URL="${1:-}"; [ -n "$BASE_URL" ] || die "--base-url требует URL" ;;
-    -p|--port)    shift; PORT="${1:-}"; [ -n "$PORT" ] || die "-p требует номер порта" ;;
-    -h|--help)    usage; exit 0 ;;
+    --keep) KEEP=1 ;;
+    --base-url)
+      shift
+      BASE_URL="${1:-}"
+      [ -n "$BASE_URL" ] || die "--base-url требует URL"
+      ;;
+    -p | --port)
+      shift
+      PORT="${1:-}"
+      [ -n "$PORT" ] || die "-p требует номер порта"
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "Неизвестный флаг: $1 (см. --help)" ;;
   esac
   shift
@@ -135,7 +149,7 @@ done
 
 # ── утилиты ─────────────────────────────────────────────────────────────────
 have node || die "Не найден node. Нужен Node.js 22.12+ (проверено на 24)."
-have npm  || die "Не найден npm."
+have npm || die "Не найден npm."
 
 bin() {
   # Локальный бинарник из node_modules, без npx и сетевых запросов.
@@ -192,7 +206,7 @@ if [ -n "$BASE_URL" ]; then
   step "smoke: $BASE_URL"
   node scripts/smoke.mjs --base-url "$BASE_URL" || die "Smoke-тест не пройден: $BASE_URL"
   ok "smoke-тест пройден"
-  printf '\n%s%s%s\n' "$C_GREEN" "$C_BOLD" "Сервер $BASE_URL отвечает корректно." "$C_RESET"
+  printf '\n%s%s%s%s\n' "$C_GREEN" "$C_BOLD" "Сервер $BASE_URL отвечает корректно." "$C_RESET"
   exit 0
 fi
 
@@ -202,7 +216,7 @@ fi
 step "1/9 lockfile (npm ci --dry-run, npm $(npm -v))"
 NPM_CI_LOG="$(mktemp "${TMPDIR:-/tmp}/dcs-predeploy-npmci-XXXXXX")"
 [ "$KEEP" -eq 1 ] || TMP_DIRS+=("$NPM_CI_LOG")
-if ! npm ci --dry-run --no-audit --no-fund >"$NPM_CI_LOG" 2>&1; then
+if ! npm ci --dry-run --no-audit --no-fund > "$NPM_CI_LOG" 2>&1; then
   tail -n 20 "$NPM_CI_LOG"
   die "package.json и package-lock.json рассинхронизированы (npm $(npm -v)).
 Похоже, lock собран другой мажорной версией npm. Исправление:
@@ -215,8 +229,8 @@ ok "lockfile в синхроне"
 # `git status` CRLF не показывает: git нормализует содержимое при чтении, а
 # checkout на Windows оставляет файлы с CRLF — GitHub Desktop рисует на них
 # жёлтую плашку «Git is configured to convert them to LF». `npm run format`
-# такие файлы не лечит: у `.nvmrc` и `*.sh` нет парсера Prettier, поэтому
-# проверка отдельная и блокирующая.
+# такие файлы не лечит: служебные `.nvmrc`/`.gitattributes`/`.editorconfig`
+# исключены из Prettier, поэтому проверка отдельная и блокирующая.
 step "2/9 переводы строк (scripts/check-eol.mjs)"
 node scripts/check-eol.mjs \
   || die "Переводы строк не LF (см. вывод выше). Рабочее дерево: npm run eol:fix; индекс: git add --renormalize . и коммит"
@@ -226,17 +240,24 @@ ok "переводы строк LF"
 # Аналог `black --check`: стиль, Markdown и порядок импортов не должны
 # «уплывать» между прогонами. Падает быстро (< 5 c) и не требует сети.
 [ -x ./node_modules/.bin/prettier ] || die "Нет prettier в node_modules. Установите dev-зависимости: npm ci"
-step "3/9 формат (prettier --check . + clang-format)"
+step "3/9 формат (prettier + clang-format + NSIS + PowerShell)"
 "$PRETTIER" --check . || die "Формат нарушен. Запустите: npm run format (или npm run format:check — посмотреть список)"
 node scripts/quality/format-wintray.mjs --check || die "Формат C++ нарушен. Запустите: npm run format:cpp (или npm run format)"
+node scripts/quality/format-nsis.mjs --check || die "Формат NSIS нарушен. Запустите: npm run format:nsis (или npm run format)"
+node scripts/quality/format-pwsh.mjs --check || die "Формат PowerShell нарушен. Запустите: npm run format:pwsh (или npm run format)"
 ok "формат соблюдён"
 
 # ── 4. линт ─────────────────────────────────────────────────────────────────
 # Ошибки ESLint — блокер. Предупреждения (известные exhaustive-deps и
 # неиспользуемые переменные) печатаются, но деплой не останавливают.
 [ -x ./node_modules/.bin/eslint ] || die "Нет eslint в node_modules. Установите dev-зависимости: npm ci"
-step "4/9 линт (eslint .)"
+step "4/9 линт (eslint . + shellcheck + PowerShell + native units)"
 "$ESLINT" . || die "ESLint нашёл ошибки (см. вывод выше)"
+node scripts/quality/lint-shell.mjs || die "ShellCheck нашёл замечания"
+node scripts/quality/lint-pwsh.mjs || die "PowerShell-линтер нашёл замечания"
+node scripts/quality/check-nsis.mjs || die "makensis не принял NSIS-скрипт"
+node scripts/quality/check-wintray-rc.mjs || die "windres не принял .rc"
+node scripts/quality/check-systemd-units.mjs || die "systemd-analyze не принял unit-файлы"
 ok "линт без ошибок"
 
 # Границы импортов плагинов: ESLint их не видит, ему не важен путь модуля.
@@ -270,7 +291,7 @@ ok "ядро импортирует только контракт игр"
 step "4/9 границы систем (scripts/systems/check.mjs)"
 node scripts/systems/check.mjs \
   || die "Нарушены границы систем или бюджеты файлов (см. вывод; правила — scripts/systems/systems.json, долг — allowlist.json)"
-node scripts/systems/check.mjs --json >/dev/null \
+node scripts/systems/check.mjs --json > /dev/null \
   || die "systems:check --json упал: JSON-режим для CI должен работать"
 ok "границы систем и бюджеты файлов соблюдены"
 
@@ -355,7 +376,7 @@ ok "лицензии зависимостей в политике"
 # В чистом клоне (CI) без них tsc не видит импорты `.png`; typegen дешёвый и
 # не запускает сборку.
 step "5/9 next typegen (next-env.d.ts)"
-./node_modules/.bin/next typegen >/dev/null \
+./node_modules/.bin/next typegen > /dev/null \
   || die "next typegen упал: tsc не увидит типы Next"
 ok "типы Next сгенерированы"
 
@@ -417,15 +438,15 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
   BUILD_LOG="$(mktemp "${TMPDIR:-/tmp}/dcs-predeploy-build-XXXXXX")"
   [ "$KEEP" -eq 1 ] || TMP_DIRS+=("$BUILD_LOG")
 
-  if NODE_ENV=production npm run build >"$BUILD_LOG" 2>&1; then
+  if NODE_ENV=production npm run build > "$BUILD_LOG" 2>&1; then
     tail -n 5 "$BUILD_LOG"
     ok "сборка прошла, .next/BUILD_ID обновлён"
   elif grep -q "EXDEV" "$BUILD_LOG"; then
     warn "next build упал на EXDEV (ФС не умеет rename между каталогами) — повторяю с обходом"
     dim "  scripts/lib/fs-rename-fallback.cjs подменяет только rename с ошибкой EXDEV"
     if NODE_ENV=production \
-       NODE_OPTIONS="--require $APP_DIR/scripts/lib/fs-rename-fallback.cjs" \
-       npm run build >>"$BUILD_LOG" 2>&1; then
+      NODE_OPTIONS="--require $APP_DIR/scripts/lib/fs-rename-fallback.cjs" \
+      npm run build >> "$BUILD_LOG" 2>&1; then
       ok "сборка прошла (с обходом EXDEV — это не влияет на рантайм)"
     else
       printf '\n%s── последние строки сборки ──%s\n' "$C_DIM" "$C_RESET" >&2
@@ -439,7 +460,7 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
   fi
 else
   [ -f .next/BUILD_ID ] || die "Нет .next/BUILD_ID, а сборка пропущена. Запустите npm run build или уберите --skip-build"
-  warn "8/9 сборка пропущена (--skip-build), используем .next от $(date -r .next/BUILD_ID '+%Y-%m-%d %H:%M' 2>/dev/null || echo 'неизвестно когда')"
+  warn "8/9 сборка пропущена (--skip-build), используем .next от $(date -r .next/BUILD_ID '+%Y-%m-%d %H:%M' 2> /dev/null || echo 'неизвестно когда')"
 fi
 
 # Контракт EXDEV-обхода (§5.2): next build обязан оставить страницы ошибок на
@@ -479,7 +500,7 @@ else
   dim "временный каталог данных: $TMP_DATA"
   dim "порт: $PORT, лог: $SERVER_LOG"
 
-  DCS_DATA_DIR="$TMP_DATA" PORT="$PORT" "$NEXT" start -H 127.0.0.1 -p "$PORT" >"$SERVER_LOG" 2>&1 &
+  env DCS_DATA_DIR="$TMP_DATA" PORT="$PORT" "$NEXT" start -H 127.0.0.1 -p "$PORT" > "$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
 
   if ! wait_for_http "http://127.0.0.1:$PORT/login" 90; then
@@ -495,5 +516,5 @@ else
   ok "smoke-тест пройден"
 fi
 
-printf '\n%s%s%s\n' "$C_GREEN" "$C_BOLD" "Всё зелёное — можно деплоить." "$C_RESET"
+printf '\n%s%s%s%s\n' "$C_GREEN" "$C_BOLD" "Всё зелёное — можно деплоить." "$C_RESET"
 dim "Прод-запуск: npm start (из корня проекта, каталог data/ должен быть writable)."

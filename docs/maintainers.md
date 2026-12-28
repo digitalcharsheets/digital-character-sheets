@@ -84,8 +84,8 @@ assumes the branch rules above and the version rules in
 3. Draft the root changelog section from the commits since the previous tag:
 
    ```bash
-   node scripts/changelog.mjs --from <previous-tag> --to HEAD \
-     --version X.Y.Z-rc.N --date YYYY-MM-DD
+   node scripts/changelog.mjs --from HEAD \
+     --version X.Y.Z-rc.N --date YYYY-MM-DD < previous-tag > --to
    ```
 
    Edit the draft: English prose, player/operator-facing, links and context

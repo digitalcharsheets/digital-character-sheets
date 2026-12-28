@@ -95,9 +95,16 @@ preflight. Deployment details, reverse proxy and environment variables:
 | `npm run demo`                                                                 | Record the README demo: local production server with a temporary data dir, seeded Dark Heresy 2e scenario, ffmpeg assembly of the local MP4 plus `docs/media` GIF and poster. Opt-in; see [Demo recording](#demo-recording).                                                                                                                                                                                                                                                                                                                          |
 | `npm run lint`                                                                 | ESLint (flat config, `next/core-web-vitals` + `next/typescript`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `npm run lint:fix`                                                             | Safe ESLint autofixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `npm run format`                                                               | LF normalization, then Prettier (formatting, import sorting, Tailwind classes, Markdown) and clang-format for `scripts/wintray`.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `npm run format:check`                                                         | The same check plus the line-ending check (CI/pre-commit gate).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `npm run format`                                                               | LF normalization, then Prettier (TS/JS/JSON/CSS/HTML/YAML/Markdown, shell, nginx, INI/systemd), clang-format for C++, @nsis/dent for NSIS and pwsh-formatter for PowerShell.                                                                                                                                                                                                                                                                                                                                                                          |
+| `npm run format:check`                                                         | The same checks in read-only mode plus the line-ending check (CI/pre-commit gate).                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `npm run format:cpp` / `format:cpp:check`                                      | clang-format write/check for `scripts/wintray` only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `npm run format:nsis` / `format:nsis:check`                                    | @nsis/dent write/check for `*.nsi`; placeholders `{{…}}` are round-tripped unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `npm run format:pwsh` / `format:pwsh:check`                                    | pwsh-formatter write/check for `*.ps1`/`*.psm1`/`*.psd1`; BOM is preserved.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `npm run lint:shell`                                                           | ShellCheck (`-S warning`) for `*.sh`; explicit skip if the system tool is not installed.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `npm run lint:nsis`                                                            | NSIS syntax/preprocessor check via `makensis -PPO`; explicit skip if NSIS is not installed.                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `npm run lint:pwsh`                                                            | High-signal PSScriptAnalyzer rules via `eslint-plugin-powershell` (secrets, injection, `$null` comparisons, unused parameters); style rules stay in the formatter.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `npm run lint:rc`                                                              | Syntax of `*.rc` via MinGW `windres`; explicit skip if MinGW is not installed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `npm run lint:systemd`                                                         | Syntax/semantics of `*.service`/`*.timer` via `systemd-analyze verify`; ExecStart is neutralized for the check.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `npm run eol:check`                                                            | LF in the index and the working tree; fails on CRLF (also a step of `npm run verify`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `npm run eol:fix`                                                              | Rewrite CRLF → LF in the working tree; nothing else changes (`format` runs it first).                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `npm run typecheck`                                                            | `tsc --noEmit`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -300,12 +307,12 @@ local iteration a real failure will therefore be tried three times.
 Fast paths instead of waiting for the whole gate:
 
 ```bash
-npm run test:changed                     # unit tests affected by the last edit
-npm run test:plugin -- dh1               # unit tests of one game plugin only
-npm run test:visual:plugin -- dh1 --skip-build   # its screens only
-npm run test:visual:fast -- --skip-build         # UI smoke across both layers
-npm run test:visual:changed -- --dry-run         # what the diff would run
-npm run verify -- --skip-build --skip-smoke      # quick re-check: no build, no smoke
+npm run test:changed                           # unit tests affected by the last edit
+npm run test:plugin -- dh1                     # unit tests of one game plugin only
+npm run test:visual:plugin -- dh1 --skip-build # its screens only
+npm run test:visual:fast -- --skip-build       # UI smoke across both layers
+npm run test:visual:changed -- --dry-run       # what the diff would run
+npm run verify -- --skip-build --skip-smoke    # quick re-check: no build, no smoke
 ```
 
 The full visual suite and the full `npm run verify` are release/pre-PR checks,
@@ -371,7 +378,7 @@ sudo apt-get install -y g++-mingw-w64-x86-64 nsis
 Build and check the helper alone:
 
 ```bash
-node scripts/wintray/build-wintray.mjs      # scripts/wintray/build/dcs-tray.exe
+node scripts/wintray/build-wintray.mjs # scripts/wintray/build/dcs-tray.exe
 node scripts/wintray/verify-pe.mjs scripts/wintray/build/dcs-tray.exe
 npx vitest run tests/unit/wintray-*.test.ts tests/unit/tray-smoke.test.ts
 ```
@@ -451,31 +458,59 @@ npm dependencies, dead CSS, and binary assets such as `public/*.ico`.
 The Python equivalent of `isort --profile black .; black .` here is:
 
 ```bash
-npm run format         # eol:fix + prettier --write . + clang-format -i — LF, imports, formatting
-npm run format:check   # the same checks in read-only mode — CI / pre-commit gate
-npm run lint           # eslint . — hooks, async, React/Next correctness
-npm run lint:fix       # eslint . --fix — safe autofixes only
-npm run format:cpp     # clang-format -i scripts/wintray
-npm run format:cpp:check  # clang-format --dry-run --Werror scripts/wintray
+npm run format           # eol:fix + Prettier + clang-format + NSIS + PowerShell
+npm run format:check     # the same checks in read-only mode — CI / pre-commit gate
+npm run lint             # eslint . — hooks, async, React/Next correctness
+npm run lint:fix         # eslint . --fix — safe autofixes only
+npm run format:cpp       # clang-format -i scripts/wintray
+npm run format:cpp:check # clang-format --dry-run --Werror scripts/wintray
+npm run format:nsis      # @nsis/dent scripts/l2/installer.nsi
+npm run format:pwsh      # pwsh-formatter for PowerShell scripts
+npm run lint:shell       # ShellCheck when installed
+npm run lint:nsis        # makensis -PPO when NSIS is installed
+npm run lint:pwsh        # PowerShell static rules
+npm run lint:rc          # windres syntax check when MinGW is installed
+npm run lint:systemd     # systemd-analyze verify for bundled unit files
 ```
 
 - **Prettier** — formatting (the `black` part) for TypeScript/JavaScript,
-  JSON, CSS, HTML, YAML and Markdown; config in
+  JSON, CSS, HTML, YAML, Markdown, shell (`prettier-plugin-sh`), nginx
+  (`prettier-plugin-nginx`) and INI/systemd (`prettier-plugin-ini`); config in
   [`prettier.config.mjs`](../prettier.config.mjs). Markdown uses
-  `proseWrap: preserve`, so manual paragraph wrapping stays intact.
+  `proseWrap: preserve`, so manual paragraph wrapping stays intact. Shell,
+  nginx and systemd snippets inside Markdown are formatted by the same plugins.
 - **clang-format** — formatting for the C++17 tray (include order is not
-  sorted: Windows headers depend on it)
-  (`scripts/wintray/**/*.{cpp,h}`); config in
-  [`.clang-format`](../.clang-format); package `clang-format` is a dev
+  sorted: Windows headers depend on it) (`scripts/wintray/**/*.{cpp,h}`);
+  config in [`.clang-format`](../.clang-format); the package is a dev
   dependency so `npm ci` makes the check reproducible.
+- **@nsis/dent** — NSIS formatter for `scripts/l2/installer.nsi`; the
+  `{{…}}` placeholders that `build-windows-installer.mjs` substitutes later
+  are preserved by `scripts/quality/format-nsis.mjs`.
+- **pwsh-formatter** — PowerShell formatter (4-space indent, cuddled
+  `else`/`catch`, one-line blocks kept) for `scripts/**/*.ps1`; BOM is
+  preserved, which Windows PowerShell 5.1 needs for the Cyrillic smoke files.
+- **ShellCheck**, **eslint-plugin-powershell**, **makensis**, **windres** and
+  **systemd-analyze** — the static layer: ShellCheck warnings/errors for
+  `*.sh`, high-risk PSScriptAnalyzer rules for PowerShell, NSIS
+  preprocessing, resource syntax for `*.rc` and unit-file verification for
+  `*.service`/`*.timer`. ShellCheck, makensis, windres and systemd-analyze
+  are system tools: `npm run verify` runs them when installed (CI installs
+  ShellCheck, MinGW and NSIS) and prints an explicit skip otherwise. On
+  Debian/Ubuntu install them with
+  `sudo apt-get install -y shellcheck nsis g++-mingw-w64-x86-64`;
+  `systemd-analyze` comes with systemd.
 - **`@ianvs/prettier-plugin-sort-imports`** — the `isort` part: groups imports
   as builtin → `react`/`next` → third-party → `@/…` → relative, and sorts them.
 - **`prettier-plugin-tailwindcss`** — sorts Tailwind classes inside `className`.
 - `.prettierignore` keeps `.next`, `node_modules`, Playwright reports, `data/`,
   `public/`, `vendor/`, generated `THIRD-PARTY-NOTICES.md`, generated
-  `docs/**/meta.json` and `docs/ui-kit.md`, and `scripts/wintray/build` out of the run, plus parser-less dotfiles such as
-  `.nvmrc`: Prettier cannot format them, so their line endings are covered by
-  `npm run eol:check` instead.
+  `docs/**/meta.json` and `docs/ui-kit.md`, `scripts/wintray/build` and the
+  hand-aligned service files (`.gitattributes`, `.gitignore`,
+  `.prettierignore`, `.editorconfig`, `.nvmrc`). Their line endings are covered
+  by `npm run eol:check`.
+- `.rc` and `.cmd`/`.bat` have no canonical formatter: `.rc` is syntax-checked
+  with `windres`, batch files remain covered by line endings and their Windows
+  smoke runs.
 - **ESLint** (flat config, `next/core-web-vitals` + `next/typescript`) — the part
   neither Prettier nor `tsc` covers: `react-hooks/exhaustive-deps`, async
   handlers in `onClick`/`onSubmit`, a11y and Next-specific rules. Errors block
@@ -510,9 +545,10 @@ time the file is checked out". `npm run eol:check` (a step of `npm run verify`)
 reads `git ls-files --eol` and fails when a tracked text file has CRLF in the
 index or in the working tree, or when a text file has no `eol=lf` rule.
 `npm run eol:fix` rewrites the working tree CRLF → LF (every other byte stays as
-it was), and `npm run format` runs it first. Prettier cannot do this job for
-`.nvmrc`, `.gitattributes` and `*.sh` (no parser), so `npm run format` silently
-skips those files; their line endings still matter.
+it was), and `npm run format` runs it first. The hand-aligned service files
+(`.nvmrc`, `.gitattributes`, `.gitignore`, `.prettierignore`, `.editorconfig`)
+are excluded from Prettier, so their line endings still matter and are covered
+here.
 
 The repository does **not** track the executable bit: every file is `100644`,
 and scripts are started through their npm wrapper or explicitly

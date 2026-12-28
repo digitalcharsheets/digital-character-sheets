@@ -70,7 +70,7 @@ source "$APP_DIR/scripts/lib/common.sh"
 source "$APP_DIR/scripts/lib/wait-http.sh"
 
 usage() {
-  cat <<EOF
+  cat << EOF
 ${C_BOLD}visual.sh${C_RESET} — визуальные тесты DigitalCharsheets (Playwright)
 
 ${C_BOLD}Использование:${C_RESET}
@@ -139,18 +139,36 @@ EOF
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-build) BUILD=0 ;;
-    --build)      BUILD=1 ;;
-    --keep)       KEEP=1 ;;
+    --build) BUILD=1 ;;
+    --keep) KEEP=1 ;;
     --insecure-cookies) INSECURE_COOKIES=1 ;;
-    --base-url)   shift; BASE_URL="${1:-}"; [ -n "$BASE_URL" ] || die "--base-url требует URL" ;;
-    -p|--port)    shift; PORT="${1:-}"; [ -n "$PORT" ] || die "-p требует номер порта" ;;
-    --update)     PLAY_ARGS+=("--update-snapshots") ;;
+    --base-url)
+      shift
+      BASE_URL="${1:-}"
+      [ -n "$BASE_URL" ] || die "--base-url требует URL"
+      ;;
+    -p | --port)
+      shift
+      PORT="${1:-}"
+      [ -n "$PORT" ] || die "-p требует номер порта"
+      ;;
+    --update) PLAY_ARGS+=("--update-snapshots") ;;
     --update-snapshots) PLAY_ARGS+=("--update-snapshots") ;;
-    --grep)       shift; [ -n "${1:-}" ] || die "--grep требует шаблон"; PLAY_ARGS+=("--grep" "$1") ;;
-    --list)       LIST=1; PLAY_ARGS+=("--list") ;;
-    --headed)     PLAY_ARGS+=("--headed") ;;
-    -h|--help)    usage; exit 0 ;;
-    *)            PLAY_ARGS+=("$1") ;;
+    --grep)
+      shift
+      [ -n "${1:-}" ] || die "--grep требует шаблон"
+      PLAY_ARGS+=("--grep" "$1")
+      ;;
+    --list)
+      LIST=1
+      PLAY_ARGS+=("--list")
+      ;;
+    --headed) PLAY_ARGS+=("--headed") ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) PLAY_ARGS+=("$1") ;;
   esac
   shift
 done
@@ -163,7 +181,7 @@ if [ "$INSECURE_COOKIES" -eq 1 ]; then
 fi
 
 have node || die "Не найден node. Нужен Node.js 22.12+."
-have npm  || die "Не найден npm."
+have npm || die "Не найден npm."
 [ -d node_modules ] || die "Нет node_modules. Сначала: npm ci"
 [ -x ./node_modules/.bin/playwright ] || die "Нет Playwright. Установите: npm i -D @playwright/test && npx playwright install chromium"
 
@@ -197,13 +215,13 @@ VISUAL_CONFIG='{"instance":{"publicName":"Digital Character Sheets","publicUrl":
 SERVER_PID=""
 
 kill_lan_server() {
-  if [ -n "${LAN_SERVER_PID:-}" ] && kill -0 "$LAN_SERVER_PID" 2>/dev/null; then
-    kill "$LAN_SERVER_PID" 2>/dev/null || true
+  if [ -n "${LAN_SERVER_PID:-}" ] && kill -0 "$LAN_SERVER_PID" 2> /dev/null; then
+    kill "$LAN_SERVER_PID" 2> /dev/null || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-      kill -0 "$LAN_SERVER_PID" 2>/dev/null || break
+      kill -0 "$LAN_SERVER_PID" 2> /dev/null || break
       sleep 0.3
     done
-    kill -9 "$LAN_SERVER_PID" 2>/dev/null || true
+    kill -9 "$LAN_SERVER_PID" 2> /dev/null || true
   fi
 }
 
@@ -225,7 +243,7 @@ trap cleanup EXIT
 
 printf '%s%s%s\n' "$C_BOLD" "DigitalCharsheets — визуальные тесты" "$C_RESET"
 dim "каталог проекта: $APP_DIR"
-dim "node $(node -v), playwright $(./node_modules/.bin/playwright --version 2>/dev/null || echo '?')"
+dim "node $(node -v), playwright $(./node_modules/.bin/playwright --version 2> /dev/null || echo '?')"
 
 # Внешний сервер (`--base-url`): LAN-сервер не наш, его можно только задать
 # через DCS_VISUAL_LAN_BASE_URL; в обычном режиме поднимаем свой.
@@ -266,7 +284,7 @@ else
 
   # --skip-build безопасен только для .next с тем же deploymentId: иначе
   # динамические страницы молча не гидрируются (см. комментарий выше).
-  if ! grep -q 'dpl=0000000' .next/server/app/connect/page_client-reference-manifest.js 2>/dev/null; then
+  if ! grep -q 'dpl=0000000' .next/server/app/connect/page_client-reference-manifest.js 2> /dev/null; then
     die "сборка .next не помечена dpl=0000000 — пересоберите без --skip-build (visual.sh задаёт DCS_GIT_COMMIT=0000000 для build и start)"
   fi
 
@@ -287,9 +305,9 @@ else
   # разные, поэтому для эталонов фиксируем один URL (override
   # DCS_CONNECT_URL — штатный способ задать адрес вручную).
   DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
-  DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
+    DCS_DATA_DIR="$DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
-    ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" >"$SERVER_LOG" 2>&1 &
+    ./node_modules/.bin/next start -H 127.0.0.1 -p "$PORT" > "$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
 
   if ! wait_for_http "$BASE_URL/login" 60; then
@@ -321,10 +339,10 @@ else
   LAN_BASE_URL="http://127.0.0.1:$LAN_PORT"
   step "2b/3 LAN-сервер для /connect (DCS_LAN=1) на $LAN_BASE_URL"
   DCS_LAN=1 \
-  DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
-  DCS_DATA_DIR="$LAN_DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
+    DCS_CONNECT_URL="${DCS_CONNECT_URL:-http://192.168.1.20:3000}" \
+    DCS_DATA_DIR="$LAN_DATA_DIR" DCS_CONFIG="$VISUAL_CONFIG" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 \
-    ./node_modules/.bin/next start -H 127.0.0.1 -p "$LAN_PORT" >"$LAN_SERVER_LOG" 2>&1 &
+    ./node_modules/.bin/next start -H 127.0.0.1 -p "$LAN_PORT" > "$LAN_SERVER_LOG" 2>&1 &
   LAN_SERVER_PID=$!
   if ! wait_for_http "$LAN_BASE_URL/connect" 60; then
     warn "LAN-сервер не поднялся, лог:"
@@ -366,4 +384,4 @@ if [ "$PLAY_CODE" -ne 0 ]; then
   exit "$PLAY_CODE"
 fi
 
-printf '\n%s%s%s\n' "$C_GREEN" "$C_BOLD" "Визуальные тесты пройдены: эталоны совпали." "$C_RESET"
+printf '\n%s%s%s%s\n' "$C_GREEN" "$C_BOLD" "Визуальные тесты пройдены: эталоны совпали." "$C_RESET"

@@ -16,49 +16,49 @@
 ; shortcut runs dcs-tray.exe --background.
 ;
 ; Language rules (0.60.0-rc.2):
-;   * every interactive install starts with the standard NSIS language dialog
-;     (English / Русский), even when a language was saved before; the saved
-;     value HKCU\${APP_KEY}\InstallerLanguage is the pre-selected default and
-;     is written back after the dialog. Cancel exits before any file or
-;     setting changes. `/S` never shows the dialog and uses the saved language
-;     or the Windows UI language; `$LANGUAGE` 1049 means Russian, anything
-;     else English;
-;   * the uninstaller remembers the installer language (MUI_UNGETLANGUAGE):
-;     a saved value is used without a dialog, without one the dialog is shown
-;     interactively (or the system language is used in /S). Cancel exits
-;     without changes;
-;   * every helper call receives `--lang en|ru` derived from `$LANGUAGE`
-;     (`$DCS_LANG`): shutdown, allow-lan, uninstall-data and remove-lan;
-;   * on a clean install (no manifest, dcs-tray.exe or launcher.mjs in
-;     $INSTDIR) and only when %LOCALAPPDATA%\DigitalCharsheets\desktop.json
-;     does not exist yet, setup atomically (tmp + rename) seeds the tray UI
-;     language as `{"version":1,"language":"en"|"ru"}`. Updates and an existing
-;     desktop.json are never touched (the user's choice wins); a seeding error
-;     is reported in the details and never fails the installation. The tray
-;     reads desktop.json.language; `--lang` overrides it for one helper call.
+; * every interactive install starts with the standard NSIS language dialog
+; (English / Русский), even when a language was saved before; the saved
+; value HKCU\${APP_KEY}\InstallerLanguage is the pre-selected default and
+; is written back after the dialog. Cancel exits before any file or
+; setting changes. `/S` never shows the dialog and uses the saved language
+; or the Windows UI language; `$LANGUAGE` 1049 means Russian, anything
+; else English;
+; * the uninstaller remembers the installer language (MUI_UNGETLANGUAGE):
+; a saved value is used without a dialog, without one the dialog is shown
+; interactively (or the system language is used in /S). Cancel exits
+; without changes;
+; * every helper call receives `--lang en|ru` derived from `$LANGUAGE`
+; (`$DCS_LANG`): shutdown, allow-lan, uninstall-data and remove-lan;
+; * on a clean install (no manifest, dcs-tray.exe or launcher.mjs in
+; $INSTDIR) and only when %LOCALAPPDATA%\DigitalCharsheets\desktop.json
+; does not exist yet, setup atomically (tmp + rename) seeds the tray UI
+; language as `{"version":1,"language":"en"|"ru"}`. Updates and an existing
+; desktop.json are never touched (the user's choice wins); a seeding error
+; is reported in the details and never fails the installation. The tray
+; reads desktop.json.language; `--lang` overrides it for one helper call.
 ;
 ; Update rules:
-;   * before any file is touched, the new helper extracted to $PLUGINSDIR runs
-;     `--shutdown --report-running --app-dir $INSTDIR`: 0 — nothing was running,
-;     4 — the tray was stopped and is started again in the background after the
-;     update, 2 — old console processes from the folder were found (nothing is
-;     killed; the update is aborted before removing files), 1 — timeout/error
-;     (also aborted before removing files);
-;   * default app folder — the new payload and manifest are unpacked into
-;     app.staging next to the app, the old app is renamed to app.old, staging
-;     becomes app, portable data/ from app.old moves into the new app, the
-;     required files are checked and only then is app.old removed. Any failure
-;     restores app.old (and its data/) and aborts the installation; a locked
-;     file never leaves the app half replaced;
-;   * custom app folder — the new payload is unpacked into .dcs-staging inside
-;     the folder and checked, then only the files listed in the install
-;     manifest of the previous setup are removed and the staged files are
-;     moved into place; foreign files and data/ are kept. A failure restores
-;     the previous manifest so the next run can finish the cleanup and aborts;
-;   * the desktop/autostart checkbox state on an update follows the actual
-;     .lnk files, so an update never silently turns them off (or back on);
-;   * desktop.json, the per-user data folder and backups/ live outside the app
-;     folder and are never created, overwritten or removed by setup.
+; * before any file is touched, the new helper extracted to $PLUGINSDIR runs
+; `--shutdown --report-running --app-dir $INSTDIR`: 0 — nothing was running,
+; 4 — the tray was stopped and is started again in the background after the
+; update, 2 — old console processes from the folder were found (nothing is
+; killed; the update is aborted before removing files), 1 — timeout/error
+; (also aborted before removing files);
+; * default app folder — the new payload and manifest are unpacked into
+; app.staging next to the app, the old app is renamed to app.old, staging
+; becomes app, portable data/ from app.old moves into the new app, the
+; required files are checked and only then is app.old removed. Any failure
+; restores app.old (and its data/) and aborts the installation; a locked
+; file never leaves the app half replaced;
+; * custom app folder — the new payload is unpacked into .dcs-staging inside
+; the folder and checked, then only the files listed in the install
+; manifest of the previous setup are removed and the staged files are
+; moved into place; foreign files and data/ are kept. A failure restores
+; the previous manifest so the next run can finish the cleanup and aborts;
+; * the desktop/autostart checkbox state on an update follows the actual
+; .lnk files, so an update never silently turns them off (or back on);
+; * desktop.json, the per-user data folder and backups/ live outside the app
+; folder and are never created, overwritten or removed by setup.
 ; Uninstall rules: the installed helper stops the tray/server first
 ; (`--shutdown --report-running`: 2 — old console processes, 1 — timeout/error;
 ; both abort before any file is removed). In the interactive uninstaller the
@@ -309,8 +309,10 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
 !macro DCS_NORMALIZE_DIR DIR
   ${Do}
     StrCpy $R8 ${DIR} 1 -1
+
     ${If} $R8 == "\"
       StrLen $R9 ${DIR}
+
       ${If} $R9 > 3
         StrCpy ${DIR} ${DIR} -1
       ${Else}
@@ -360,6 +362,7 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
 ; folder must abort before shortcuts and registry entries disappear.
 !macro DCS_FIND_LEFT DIR OUTVAR
   StrCpy ${OUTVAR} ""
+
   ${If} ${FileExists} "${DIR}\${TRAY_EXE}"
     StrCpy ${OUTVAR} "${TRAY_EXE}"
   ${ElseIf} ${FileExists} "${DIR}\launcher.mjs"
@@ -400,33 +403,43 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
 !macro DCS_REMOVE_MANIFESTED MANIFEST
   ClearErrors
   FileOpen $R9 "${MANIFEST}" r
+
   ${IfNot} ${Errors}
     ${Do}
       FileRead $R9 $R8
+
       ${If} ${Errors}
         ${ExitDo}
       ${EndIf}
+
       StrCpy $R7 $R8 2
+
       ${If} $R7 == "F|"
         StrCpy $R6 $R8 "" 2
         Delete "$INSTDIR\$R6"
       ${EndIf}
     ${Loop}
+
     FileClose $R9
     ClearErrors
     FileOpen $R9 "${MANIFEST}" r
+
     ${IfNot} ${Errors}
       ${Do}
         FileRead $R9 $R8
+
         ${If} ${Errors}
           ${ExitDo}
         ${EndIf}
+
         StrCpy $R7 $R8 2
+
         ${If} $R7 == "D|"
           StrCpy $R6 $R8 "" 2
           RMDir "$INSTDIR\$R6"
         ${EndIf}
       ${Loop}
+
       FileClose $R9
     ${EndIf}
   ${EndIf}
@@ -441,44 +454,55 @@ LangString StrUninstLanFailed 1049 "Правило брандмауэра не �
   StrCpy ${OUTVAR} ""
   ClearErrors
   FileOpen $R9 "${MANIFEST}" r
+
   ${If} ${Errors}
     StrCpy ${OUTVAR} "${MANIFEST}"
   ${Else}
     ${Do}
       FileRead $R9 $R8
+
       ${If} ${Errors}
         ${ExitDo}
       ${EndIf}
+
       StrCpy $R7 $R8 2
+
       ${If} $R7 == "D|"
         StrCpy $R6 $R8 "" 2
         CreateDirectory "${DST_DIR}\$R6"
       ${EndIf}
     ${Loop}
+
     FileClose $R9
     ClearErrors
     FileOpen $R9 "${MANIFEST}" r
+
     ${If} ${Errors}
       StrCpy ${OUTVAR} "${MANIFEST}"
     ${Else}
       ${Do}
         FileRead $R9 $R8
+
         ${If} ${Errors}
           ${ExitDo}
         ${EndIf}
+
         StrCpy $R7 $R8 2
+
         ${If} $R7 == "F|"
           StrCpy $R6 $R8 "" 2
           IfFileExists "${DST_DIR}\$R6" 0 +2
-            Delete "${DST_DIR}\$R6"
+          Delete "${DST_DIR}\$R6"
           ClearErrors
           Rename "${SRC_DIR}\$R6" "${DST_DIR}\$R6"
+
           ${If} ${Errors}
             StrCpy ${OUTVAR} "$R6"
             ${ExitDo}
           ${EndIf}
         ${EndIf}
       ${Loop}
+
       FileClose $R9
     ${EndIf}
   ${EndIf}
@@ -504,6 +528,7 @@ Section "$(SecApp)" SecApp
   ; Staging/rollback folders live next to the app; a drive root has no safe
   ; place for them and would turn the cleanup into a whole-volume operation.
   StrLen $R0 $INSTDIR
+
   ${If} $R0 <= 3
     MessageBox MB_ICONSTOP|MB_OK "$(StrInstallRootRejected)" /SD IDOK
     Abort
@@ -514,6 +539,7 @@ Section "$(SecApp)" SecApp
   ; not used, so an empty folder with a stale InstallDir is still a clean
   ; install. Seeding the tray language happens only when this is 0.
   StrCpy $DCS_IS_UPDATE 0
+
   ${If} ${FileExists} "$INSTDIR\${MANIFEST_NAME}"
   ${OrIf} ${FileExists} "$INSTDIR\${TRAY_EXE}"
   ${OrIf} ${FileExists} "$INSTDIR\launcher.mjs"
@@ -539,6 +565,7 @@ Section "$(SecApp)" SecApp
   ClearErrors
   ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
   IfErrors dcs_shutdown_failed
+
   ${If} $R0 == 4
     StrCpy $DCS_WAS_RUNNING 1
     DetailPrint "The running application was stopped; it will be started again in the background after the update"
@@ -548,10 +575,13 @@ Section "$(SecApp)" SecApp
   ${ElseIf} $R0 != 0
     Goto dcs_shutdown_failed
   ${EndIf}
+
   Goto dcs_after_shutdown
+
   dcs_shutdown_failed:
-    MessageBox MB_ICONSTOP|MB_OK "$(StrShutdownFailed)" /SD IDOK
-    Abort
+  MessageBox MB_ICONSTOP|MB_OK "$(StrShutdownFailed)" /SD IDOK
+  Abort
+
   dcs_after_shutdown:
 
   StrCpy $R1 "${APP_TARGET}"
@@ -560,215 +590,240 @@ Section "$(SecApp)" SecApp
 
   ; ── Default folder: staging + rename + rollback ──────────────────────────
   dcs_default_dir:
-    ; Recover from an interrupted update: app.old with no usable app means the
-    ; old app was moved aside but the swap did not finish. If both folders have
-    ; an app and only app.old has data/, the data was not moved yet — prefer the
-    ; old app instead of deleting the only copy of portable data. A stale
-    ; app.old without data/ is removed.
-    IfFileExists "$DCS_OLD\launcher.mjs" 0 dcs_default_no_recovery
-      IfFileExists "$INSTDIR\launcher.mjs" dcs_default_both_apps dcs_default_restore
-    dcs_default_both_apps:
-      IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_stale_old
-        IfFileExists "$INSTDIR\data\*.*" dcs_default_stale_old dcs_default_restore
-    dcs_default_stale_old:
-      RMDir /r "$DCS_OLD"
-      Goto dcs_default_no_recovery
-    dcs_default_restore:
-      DetailPrint "Restoring the previous application left by an interrupted update"
-      RMDir /r "$DCS_STAGING"
-      IfFileExists "$INSTDIR\*.*" 0 dcs_default_restore_rename
-        ClearErrors
-        Rename "$INSTDIR" "$DCS_STAGING"
-        IfErrors dcs_default_restore_delete_new
-        Goto dcs_default_restore_rename
-      dcs_default_restore_delete_new:
-        RMDir /r "$INSTDIR"
-      dcs_default_restore_rename:
-      ClearErrors
-      Rename "$DCS_OLD" "$INSTDIR"
-      IfErrors dcs_default_recovery_failed
-      RMDir /r "$DCS_STAGING"
-      Goto dcs_default_no_recovery
-    dcs_default_recovery_failed:
-      RMDir /r "$DCS_STAGING"
-      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
-      Abort
-    dcs_default_no_recovery:
-    ; Clean a stale staging folder or old app; if either cannot be removed, do
-    ; not touch the current app — the next rename would fail halfway anyway.
+  ; Recover from an interrupted update: app.old with no usable app means the
+  ; old app was moved aside but the swap did not finish. If both folders have
+  ; an app and only app.old has data/, the data was not moved yet — prefer the
+  ; old app instead of deleting the only copy of portable data. A stale
+  ; app.old without data/ is removed.
+  IfFileExists "$DCS_OLD\launcher.mjs" 0 dcs_default_no_recovery
+  IfFileExists "$INSTDIR\launcher.mjs" dcs_default_both_apps dcs_default_restore
+
+  dcs_default_both_apps:
+  IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_stale_old
+  IfFileExists "$INSTDIR\data\*.*" dcs_default_stale_old dcs_default_restore
+
+  dcs_default_stale_old:
+  RMDir /r "$DCS_OLD"
+  Goto dcs_default_no_recovery
+
+  dcs_default_restore:
+  DetailPrint "Restoring the previous application left by an interrupted update"
+  RMDir /r "$DCS_STAGING"
+  IfFileExists "$INSTDIR\*.*" 0 dcs_default_restore_rename
+  ClearErrors
+  Rename "$INSTDIR" "$DCS_STAGING"
+  IfErrors dcs_default_restore_delete_new
+  Goto dcs_default_restore_rename
+
+  dcs_default_restore_delete_new:
+  RMDir /r "$INSTDIR"
+
+  dcs_default_restore_rename:
+  ClearErrors
+  Rename "$DCS_OLD" "$INSTDIR"
+  IfErrors dcs_default_recovery_failed
+  RMDir /r "$DCS_STAGING"
+  Goto dcs_default_no_recovery
+
+  dcs_default_recovery_failed:
+  RMDir /r "$DCS_STAGING"
+  MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
+  Abort
+
+  dcs_default_no_recovery:
+  ; Clean a stale staging folder or old app; if either cannot be removed, do
+  ; not touch the current app — the next rename would fail halfway anyway.
+  RMDir /r "$DCS_STAGING"
+  IfFileExists "$DCS_OLD\*.*" 0 dcs_default_stale_ok
+  RMDir /r "$DCS_OLD"
+
+  dcs_default_stale_ok:
+  IfFileExists "$DCS_STAGING\*.*" dcs_default_busy
+  IfFileExists "$DCS_OLD\*.*" dcs_default_busy
+
+  DetailPrint "Unpacking the new application into $DCS_STAGING"
+  CreateDirectory "$DCS_STAGING"
+  SetOutPath "$DCS_STAGING"
+  File /r "${PAYLOAD_GLOB}"
+  File "${LAN_HELPER}"
+  File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
+  SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
+  WriteUninstaller "$DCS_STAGING\uninstall.exe"
+  ; Leave staging before checking/renaming it: a process cannot rename or
+  ; remove its own current directory on Windows.
+  SetOutPath "$TEMP"
+  !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
+
+  ${If} $R5 != ""
     RMDir /r "$DCS_STAGING"
-    IfFileExists "$DCS_OLD\*.*" 0 dcs_default_stale_ok
-      RMDir /r "$DCS_OLD"
-    dcs_default_stale_ok:
-    IfFileExists "$DCS_STAGING\*.*" dcs_default_busy
-    IfFileExists "$DCS_OLD\*.*" dcs_default_busy
+    MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
+    Abort
+  ${EndIf}
 
-    DetailPrint "Unpacking the new application into $DCS_STAGING"
-    CreateDirectory "$DCS_STAGING"
-    SetOutPath "$DCS_STAGING"
-    File /r "${PAYLOAD_GLOB}"
-    File "${LAN_HELPER}"
-    File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
-    SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
-    WriteUninstaller "$DCS_STAGING\uninstall.exe"
-    ; Leave staging before checking/renaming it: a process cannot rename or
-    ; remove its own current directory on Windows.
-    SetOutPath "$TEMP"
-    !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
-    ${If} $R5 != ""
-      RMDir /r "$DCS_STAGING"
-      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
-      Abort
-    ${EndIf}
+  ; Move the current app aside, then put the verified staging copy in place.
+  ; Both steps use Rename on the same volume, so the app folder is never
+  ; left as a mix of old and new files.
+  IfFileExists "$INSTDIR\*.*" 0 dcs_default_swap
+  ClearErrors
+  Rename "$INSTDIR" "$DCS_OLD"
+  IfErrors dcs_default_rename_old_failed
 
-    ; Move the current app aside, then put the verified staging copy in place.
-    ; Both steps use Rename on the same volume, so the app folder is never
-    ; left as a mix of old and new files.
-    IfFileExists "$INSTDIR\*.*" 0 dcs_default_swap
-      ClearErrors
-      Rename "$INSTDIR" "$DCS_OLD"
-      IfErrors dcs_default_rename_old_failed
-    dcs_default_swap:
-    ClearErrors
-    Rename "$DCS_STAGING" "$INSTDIR"
-    IfErrors dcs_default_rename_new_failed
+  dcs_default_swap:
+  ClearErrors
+  Rename "$DCS_STAGING" "$INSTDIR"
+  IfErrors dcs_default_rename_new_failed
 
-    ; The installed folder must pass the same check as the staging copy.
-    !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
-    ${If} $R5 != ""
-      Goto dcs_default_rollback
-    ${EndIf}
+  ; The installed folder must pass the same check as the staging copy.
+  !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
 
-    ; Portable data/ inside the old app moves into the new app. The per-user
-    ; data folder outside the app is never touched by the installer.
-    IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_swapped
-      DetailPrint "Moving data/ from the previous application into the new one"
-      ClearErrors
-      Rename "$DCS_OLD\data" "$INSTDIR\data"
-      IfErrors dcs_default_rollback
-    dcs_default_swapped:
-    ; Best effort: a locked leftover in app.old must not fail a working install.
-    RMDir /r "$DCS_OLD"
-    Goto dcs_entries
+  ${If} $R5 != ""
+    Goto dcs_default_rollback
+  ${EndIf}
 
-    dcs_default_rename_old_failed:
-      ; The app is still untouched at $INSTDIR.
-      RMDir /r "$DCS_STAGING"
-      Goto dcs_fail_untouched
+  ; Portable data/ inside the old app moves into the new app. The per-user
+  ; data folder outside the app is never touched by the installer.
+  IfFileExists "$DCS_OLD\data\*.*" 0 dcs_default_swapped
+  DetailPrint "Moving data/ from the previous application into the new one"
+  ClearErrors
+  Rename "$DCS_OLD\data" "$INSTDIR\data"
+  IfErrors dcs_default_rollback
 
-    dcs_default_rename_new_failed:
-      ; The app is in app.old (if any) and staging still holds the new copy.
-      RMDir /r "$DCS_STAGING"
-      Goto dcs_restore_old_only
+  dcs_default_swapped:
+  ; Best effort: a locked leftover in app.old must not fail a working install.
+  RMDir /r "$DCS_OLD"
+  Goto dcs_entries
 
-    dcs_default_rollback:
-      ; The new app is at $INSTDIR and data/ was not moved (or its move failed,
-      ; so it is still inside app.old). Move the new app out of the way first.
-      ClearErrors
-      Rename "$INSTDIR" "$DCS_STAGING"
-      IfErrors dcs_default_rollback_delete
-      Goto dcs_restore_old_only
-    dcs_default_rollback_delete:
-      RMDir /r "$INSTDIR"
-      IfFileExists "$INSTDIR\*.*" dcs_fail_keep_old
-      Goto dcs_restore_old_only
+  dcs_default_rename_old_failed:
+  ; The app is still untouched at $INSTDIR.
+  RMDir /r "$DCS_STAGING"
+  Goto dcs_fail_untouched
 
-    dcs_restore_old_only:
-      IfFileExists "$DCS_OLD\*.*" 0 dcs_fail_no_old
-        ClearErrors
-        Rename "$DCS_OLD" "$INSTDIR"
-        IfErrors dcs_fail_keep_old
-        RMDir /r "$DCS_STAGING"
-        Goto dcs_fail_rolled_back
-      RMDir /r "$DCS_STAGING"
-      Goto dcs_fail_no_old
+  dcs_default_rename_new_failed:
+  ; The app is in app.old (if any) and staging still holds the new copy.
+  RMDir /r "$DCS_STAGING"
+  Goto dcs_restore_old_only
 
-    dcs_default_busy:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
-      Abort
-    dcs_fail_untouched:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrSwapFailed)" /SD IDOK
-      Abort
-    dcs_fail_rolled_back:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateRolledBack)" /SD IDOK
-      Abort
-    dcs_fail_no_old:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrInstallFailed)" /SD IDOK
-      Abort
-    dcs_fail_keep_old:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
-      Abort
+  dcs_default_rollback:
+  ; The new app is at $INSTDIR and data/ was not moved (or its move failed,
+  ; so it is still inside app.old). Move the new app out of the way first.
+  ClearErrors
+  Rename "$INSTDIR" "$DCS_STAGING"
+  IfErrors dcs_default_rollback_delete
+  Goto dcs_restore_old_only
+
+  dcs_default_rollback_delete:
+  RMDir /r "$INSTDIR"
+  IfFileExists "$INSTDIR\*.*" dcs_fail_keep_old
+  Goto dcs_restore_old_only
+
+  dcs_restore_old_only:
+  IfFileExists "$DCS_OLD\*.*" 0 dcs_fail_no_old
+  ClearErrors
+  Rename "$DCS_OLD" "$INSTDIR"
+  IfErrors dcs_fail_keep_old
+  RMDir /r "$DCS_STAGING"
+  Goto dcs_fail_rolled_back
+  RMDir /r "$DCS_STAGING"
+  Goto dcs_fail_no_old
+
+  dcs_default_busy:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
+  Abort
+
+  dcs_fail_untouched:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrSwapFailed)" /SD IDOK
+  Abort
+
+  dcs_fail_rolled_back:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateRolledBack)" /SD IDOK
+  Abort
+
+  dcs_fail_no_old:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrInstallFailed)" /SD IDOK
+  Abort
+
+  dcs_fail_keep_old:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrUpdateKeepOld)$\r$\n$\r$\n$DCS_OLD" /SD IDOK
+  Abort
 
   ; ── Custom folder: manifest-based replacement, foreign files and data/ kept ─
   dcs_custom_dir:
-    StrCpy $DCS_STAGING "$INSTDIR\.dcs-staging"
+  StrCpy $DCS_STAGING "$INSTDIR\.dcs-staging"
+  RMDir /r "$DCS_STAGING"
+  IfFileExists "$DCS_STAGING\*.*" dcs_custom_busy
+
+  DetailPrint "Unpacking the new application into $DCS_STAGING"
+  CreateDirectory "$DCS_STAGING"
+  SetOutPath "$DCS_STAGING"
+  File /r "${PAYLOAD_GLOB}"
+  File "${LAN_HELPER}"
+  File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
+  SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
+  WriteUninstaller "$DCS_STAGING\uninstall.exe"
+  ; Leave staging before moving/removing it (see the default-folder branch).
+  SetOutPath "$TEMP"
+  !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
+
+  ${If} $R5 != ""
     RMDir /r "$DCS_STAGING"
-    IfFileExists "$DCS_STAGING\*.*" dcs_custom_busy
+    MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
+    Abort
+  ${EndIf}
 
-    DetailPrint "Unpacking the new application into $DCS_STAGING"
-    CreateDirectory "$DCS_STAGING"
-    SetOutPath "$DCS_STAGING"
-    File /r "${PAYLOAD_GLOB}"
-    File "${LAN_HELPER}"
-    File /oname=${MANIFEST_NAME} "${MANIFEST_FILE}"
-    SetFileAttributes "$DCS_STAGING\${MANIFEST_NAME}" HIDDEN
-    WriteUninstaller "$DCS_STAGING\uninstall.exe"
-    ; Leave staging before moving/removing it (see the default-folder branch).
-    SetOutPath "$TEMP"
-    !insertmacro DCS_CHECK_REQUIRED $DCS_STAGING $R5
-    ${If} $R5 != ""
-      RMDir /r "$DCS_STAGING"
-      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingInvalid)$\r$\n$\r$\n$R5" /SD IDOK
-      Abort
-    ${EndIf}
+  ; Move the previous manifest aside so the files it lists can be removed and
+  ; the manifest itself can be restored for a retry if the swap fails.
+  IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_copy
+  ClearErrors
+  Rename "$INSTDIR\${MANIFEST_NAME}" "$DCS_STAGING\old-manifest.txt"
+  IfErrors dcs_custom_manifest_busy
+  !insertmacro DCS_REMOVE_MANIFESTED "$DCS_STAGING\old-manifest.txt"
 
-    ; Move the previous manifest aside so the files it lists can be removed and
-    ; the manifest itself can be restored for a retry if the swap fails.
-    IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_copy
-      ClearErrors
-      Rename "$INSTDIR\${MANIFEST_NAME}" "$DCS_STAGING\old-manifest.txt"
-      IfErrors dcs_custom_manifest_busy
-      !insertmacro DCS_REMOVE_MANIFESTED "$DCS_STAGING\old-manifest.txt"
+  dcs_custom_copy:
+  !insertmacro DCS_MOVE_MANIFESTED "$DCS_STAGING\${MANIFEST_NAME}" $DCS_STAGING $INSTDIR $R5
 
-    dcs_custom_copy:
-    !insertmacro DCS_MOVE_MANIFESTED "$DCS_STAGING\${MANIFEST_NAME}" $DCS_STAGING $INSTDIR $R5
-    ${If} $R5 != ""
-      Goto dcs_custom_move_failed
-    ${EndIf}
-    ClearErrors
-    Rename "$DCS_STAGING\${MANIFEST_NAME}" "$INSTDIR\${MANIFEST_NAME}"
-    IfErrors dcs_custom_move_failed
-    SetFileAttributes "$INSTDIR\${MANIFEST_NAME}" HIDDEN
-    Delete "$INSTDIR\uninstall.exe"
-    ClearErrors
-    Rename "$DCS_STAGING\uninstall.exe" "$INSTDIR\uninstall.exe"
-    IfErrors dcs_custom_move_failed
-    !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
-    ${If} $R5 != ""
-      Goto dcs_custom_move_failed
-    ${EndIf}
-    RMDir /r "$DCS_STAGING"
-    DetailPrint "Installed into the custom folder $INSTDIR (foreign files and data/ are kept)"
-    Goto dcs_entries
+  ${If} $R5 != ""
+    Goto dcs_custom_move_failed
+  ${EndIf}
 
-    dcs_custom_move_failed:
-      ; Restore the previous manifest (if any) so the next setup run can finish
-      ; the replacement; foreign files and data/ were never touched.
-      Delete "$INSTDIR\${MANIFEST_NAME}"
-      IfFileExists "$DCS_STAGING\old-manifest.txt" 0 dcs_custom_no_restore
-        ClearErrors
-        Rename "$DCS_STAGING\old-manifest.txt" "$INSTDIR\${MANIFEST_NAME}"
-      dcs_custom_no_restore:
-      RMDir /r "$DCS_STAGING"
-      MessageBox MB_ICONSTOP|MB_OK "$(StrCustomFailed)$\r$\n$\r$\n$R5" /SD IDOK
-      Abort
-    dcs_custom_manifest_busy:
-      RMDir /r "$DCS_STAGING"
-      MessageBox MB_ICONSTOP|MB_OK "$(StrCustomManifestBusy)" /SD IDOK
-      Abort
-    dcs_custom_busy:
-      MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
-      Abort
+  ClearErrors
+  Rename "$DCS_STAGING\${MANIFEST_NAME}" "$INSTDIR\${MANIFEST_NAME}"
+  IfErrors dcs_custom_move_failed
+  SetFileAttributes "$INSTDIR\${MANIFEST_NAME}" HIDDEN
+  Delete "$INSTDIR\uninstall.exe"
+  ClearErrors
+  Rename "$DCS_STAGING\uninstall.exe" "$INSTDIR\uninstall.exe"
+  IfErrors dcs_custom_move_failed
+  !insertmacro DCS_CHECK_REQUIRED $INSTDIR $R5
+
+  ${If} $R5 != ""
+    Goto dcs_custom_move_failed
+  ${EndIf}
+
+  RMDir /r "$DCS_STAGING"
+  DetailPrint "Installed into the custom folder $INSTDIR (foreign files and data/ are kept)"
+  Goto dcs_entries
+
+  dcs_custom_move_failed:
+  ; Restore the previous manifest (if any) so the next setup run can finish
+  ; the replacement; foreign files and data/ were never touched.
+  Delete "$INSTDIR\${MANIFEST_NAME}"
+  IfFileExists "$DCS_STAGING\old-manifest.txt" 0 dcs_custom_no_restore
+  ClearErrors
+  Rename "$DCS_STAGING\old-manifest.txt" "$INSTDIR\${MANIFEST_NAME}"
+
+  dcs_custom_no_restore:
+  RMDir /r "$DCS_STAGING"
+  MessageBox MB_ICONSTOP|MB_OK "$(StrCustomFailed)$\r$\n$\r$\n$R5" /SD IDOK
+  Abort
+
+  dcs_custom_manifest_busy:
+  RMDir /r "$DCS_STAGING"
+  MessageBox MB_ICONSTOP|MB_OK "$(StrCustomManifestBusy)" /SD IDOK
+  Abort
+
+  dcs_custom_busy:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrStagingBusy)" /SD IDOK
+  Abort
 
   ; ── Shared registry entries and Start Menu shortcut ───────────────────────
   dcs_entries:
@@ -797,6 +852,7 @@ Section "$(SecApp)" SecApp
   CreateDirectory "$LOCALAPPDATA\DigitalCharsheets"
   Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp"
   FileOpen $R9 "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp" w
+
   ${If} $R9 == ""
     DetailPrint "Could not seed the tray language (desktop.json was not created); the tray will follow the Windows language."
   ${Else}
@@ -804,6 +860,7 @@ Section "$(SecApp)" SecApp
     FileClose $R9
     ClearErrors
     Rename "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp" "$LOCALAPPDATA\DigitalCharsheets\desktop.json"
+
     ${If} ${Errors}
       Delete "$LOCALAPPDATA\DigitalCharsheets\desktop.json.dcs-setup.tmp"
       DetailPrint "Could not seed the tray language (desktop.json was not created); the tray will follow the Windows language."
@@ -811,6 +868,7 @@ Section "$(SecApp)" SecApp
       DetailPrint "Tray interface language seeded: $DCS_LANG (desktop.json created on this clean install)"
     ${EndIf}
   ${EndIf}
+
   dcs_seed_done:
 
   ; Start Menu: a per-user folder with the application shortcut to the tray.
@@ -826,14 +884,18 @@ Section "$(SecApp)" SecApp
   ; remove the old link so the checkbox reflects the real state.
   SectionGetFlags ${SEC_DESKTOP} $R0
   IntOp $R0 $R0 & ${SF_SELECTED}
+
   ${If} $R0 == 0
     Delete "$DESKTOP\${APP_NAME}.lnk"
   ${EndIf}
+
   SectionGetFlags ${SEC_AUTOSTART} $R0
   IntOp $R0 $R0 & ${SF_SELECTED}
+
   ${If} $R0 == 0
     Delete "$SMSTARTUP\${APP_NAME}.lnk"
   ${EndIf}
+
   SetOutPath "$INSTDIR"
 
   ; An update over a running app stopped it before replacing files; bring the
@@ -869,6 +931,7 @@ Section /o "$(SecLan)" SecLan
   ClearErrors
   ExecWait '"$INSTDIR\${TRAY_EXE}" --allow-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
   IfErrors dcs_lan_error
+
   ${If} $R0 == 0
     DetailPrint "Firewall rule added for $INSTDIR\runtime\node.exe"
   ${ElseIf} $R0 == 2
@@ -878,9 +941,12 @@ Section /o "$(SecLan)" SecLan
   ${Else}
     MessageBox MB_ICONSTOP|MB_OK "$(StrLanFailed)" /SD IDOK
   ${EndIf}
+
   Goto dcs_lan_done
+
   dcs_lan_error:
-    MessageBox MB_ICONSTOP|MB_OK "$(StrLanFailed)" /SD IDOK
+  MessageBox MB_ICONSTOP|MB_OK "$(StrLanFailed)" /SD IDOK
+
   dcs_lan_done:
 SectionEnd
 
@@ -900,10 +966,13 @@ Function .onInit
   !insertmacro MUI_LANGDLL_DISPLAY
   !insertmacro MUI_LANGDLL_SAVELANGUAGE
   StrCpy $DCS_LANG "en"
+
   ${If} $LANGUAGE == ${LANG_RU}
     StrCpy $DCS_LANG "ru"
   ${EndIf}
+
   SetShellVarContext current
+
   ; $LOCALAPPDATA is only the current user's folder after the context switch;
   ; the default must be resolved here, not in the compile-time InstallDir
   ; attribute (otherwise a silent/admin run can resolve it before the switch).
@@ -911,28 +980,36 @@ Function .onInit
   ${If} $INSTDIR == ""
     StrCpy $INSTDIR "${APP_TARGET}"
   ${EndIf}
+
   IntOp $0 ${SF_SELECTED} | ${SF_RO}
   SectionSetFlags ${SEC_APP} $0
 
   StrCpy $R0 0
   ReadRegStr $R1 HKCU "${APP_KEY}" "InstallDir"
+
   ${If} $R1 != ""
     StrCpy $R0 1
   ${EndIf}
+
   IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 +2
-    StrCpy $R0 1
+  StrCpy $R0 1
+
   ${If} $R0 == 1
     IfFileExists "$DESKTOP\${APP_NAME}.lnk" 0 dcs_init_desktop_off
-      !insertmacro SelectSection ${SEC_DESKTOP}
-      Goto dcs_init_autostart
+    !insertmacro SelectSection ${SEC_DESKTOP}
+    Goto dcs_init_autostart
+
     dcs_init_desktop_off:
-      !insertmacro UnselectSection ${SEC_DESKTOP}
+    !insertmacro UnselectSection ${SEC_DESKTOP}
+
     dcs_init_autostart:
     IfFileExists "$SMSTARTUP\${APP_NAME}.lnk" 0 dcs_init_autostart_off
-      !insertmacro SelectSection ${SEC_AUTOSTART}
-      Goto dcs_init_shortcuts_done
+    !insertmacro SelectSection ${SEC_AUTOSTART}
+    Goto dcs_init_shortcuts_done
+
     dcs_init_autostart_off:
-      !insertmacro UnselectSection ${SEC_AUTOSTART}
+    !insertmacro UnselectSection ${SEC_AUTOSTART}
+
     dcs_init_shortcuts_done:
   ${EndIf}
 FunctionEnd
@@ -947,10 +1024,10 @@ Function RunApp
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "$(DescApp)"
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "$(DescDesktop)"
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecAutoStart} "$(DescAutoStart)"
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecLan} "$(DescLan)"
+!insertmacro MUI_DESCRIPTION_TEXT ${SecApp} "$(DescApp)"
+!insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "$(DescDesktop)"
+!insertmacro MUI_DESCRIPTION_TEXT ${SecAutoStart} "$(DescAutoStart)"
+!insertmacro MUI_DESCRIPTION_TEXT ${SecLan} "$(DescLan)"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ─── Uninstaller ───────────────────────────────────────────────────────────
@@ -963,6 +1040,7 @@ Function un.onInit
   SetShellVarContext current
   !insertmacro MUI_UNGETLANGUAGE
   StrCpy $DCS_LANG "en"
+
   ${If} $LANGUAGE == ${LANG_RU}
     StrCpy $DCS_LANG "ru"
   ${EndIf}
@@ -984,24 +1062,28 @@ Section "Uninstall"
   ; (1/timeout) aborts before anything is removed. Installations without
   ; dcs-tray.exe (pre-tray versions) keep the previous best-effort removal.
   IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_stopped
-    StrCpy $R0 1
-    ClearErrors
-    ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
-    IfErrors dcs_un_shutdown_failed
-    ${If} $R0 == 2
-      MessageBox MB_ICONSTOP|MB_OK "$(StrUninstOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
-      Abort
-    ${ElseIf} $R0 == 0
-      DetailPrint "The application was not running"
-    ${ElseIf} $R0 == 4
-      DetailPrint "The running application was stopped"
-    ${Else}
-      Goto dcs_un_shutdown_failed
-    ${EndIf}
-    Goto dcs_un_stopped
-  dcs_un_shutdown_failed:
-    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstShutdownFailed)" /SD IDOK
+  StrCpy $R0 1
+  ClearErrors
+  ExecWait '"$INSTDIR\${TRAY_EXE}" --shutdown --report-running --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
+  IfErrors dcs_un_shutdown_failed
+
+  ${If} $R0 == 2
+    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstOldConsole)$\r$\n$\r$\n$INSTDIR" /SD IDOK
     Abort
+  ${ElseIf} $R0 == 0
+    DetailPrint "The application was not running"
+  ${ElseIf} $R0 == 4
+    DetailPrint "The running application was stopped"
+  ${Else}
+    Goto dcs_un_shutdown_failed
+  ${EndIf}
+
+  Goto dcs_un_stopped
+
+  dcs_un_shutdown_failed:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrUninstShutdownFailed)" /SD IDOK
+  Abort
+
   dcs_un_stopped:
 
   ; Interactive uninstall asks about user data and backups before any app file
@@ -1015,23 +1097,27 @@ Section "Uninstall"
   IfFileExists "$INSTDIR\${TRAY_EXE}" 0 dcs_un_skip_data
   IfFileExists "$INSTDIR\desktop-uninstall.mjs" 0 dcs_un_skip_data
   IfFileExists "$INSTDIR\runtime\node.exe" 0 dcs_un_skip_data
-    DetailPrint "Asking about user data and backups (--uninstall-data)"
-    StrCpy $R0 1
-    ClearErrors
-    ExecWait '"$INSTDIR\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
-    IfErrors dcs_un_data_failed
-    ${If} $R0 == 0
-      DetailPrint "The data/backups decision was applied"
-    ${ElseIf} $R0 == 2
-      MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstDataCancelled)" /SD IDOK
-      Abort
-    ${Else}
-      Goto dcs_un_data_failed
-    ${EndIf}
-    Goto dcs_un_skip_data
-  dcs_un_data_failed:
-    MessageBox MB_ICONSTOP|MB_OK "$(StrUninstDataFailed)" /SD IDOK
+  DetailPrint "Asking about user data and backups (--uninstall-data)"
+  StrCpy $R0 1
+  ClearErrors
+  ExecWait '"$INSTDIR\${TRAY_EXE}" --uninstall-data --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
+  IfErrors dcs_un_data_failed
+
+  ${If} $R0 == 0
+    DetailPrint "The data/backups decision was applied"
+  ${ElseIf} $R0 == 2
+    MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstDataCancelled)" /SD IDOK
     Abort
+  ${Else}
+    Goto dcs_un_data_failed
+  ${EndIf}
+
+  Goto dcs_un_skip_data
+
+  dcs_un_data_failed:
+  MessageBox MB_ICONSTOP|MB_OK "$(StrUninstDataFailed)" /SD IDOK
+  Abort
+
   dcs_un_skip_data:
 
   ; Remove the application first, so a failure caused by the running app
@@ -1043,53 +1129,58 @@ Section "Uninstall"
   StrCmp $R0 $R1 dcs_un_default dcs_un_custom
 
   dcs_un_default:
-    ; Default app folder: remove everything except data/ (a --portable run
-    ; may keep data inside the folder; user data must survive uninstall).
-    DetailPrint "Removing the application from $INSTDIR (data/ is kept)"
-    ; Hidden manifest is not matched by the wildcard loop below; delete it
-    ; explicitly so RMDir can remove the empty app folder.
-    Delete "$INSTDIR\${MANIFEST_NAME}"
-    FindFirst $0 $1 "$INSTDIR\*"
-    dcs_un_loop:
-      StrCmp $1 "" dcs_un_done
-      StrCmp $1 "." dcs_un_next
-      StrCmp $1 ".." dcs_un_next
-      StrCmp $1 "data" dcs_un_next
-      Delete "$INSTDIR\$1"
-      RMDir /r "$INSTDIR\$1"
-      dcs_un_next:
-      FindNext $0 $1
-      Goto dcs_un_loop
-    dcs_un_done:
-    FindClose $0
-    RMDir "$INSTDIR"
-    ; A staging/old sibling from an interrupted update is not user data; only
-    ; the staging copy is safe to remove here (app.old may still hold data).
-    RMDir /r "$INSTDIR.staging"
-    Goto dcs_un_check
+  ; Default app folder: remove everything except data/ (a --portable run
+  ; may keep data inside the folder; user data must survive uninstall).
+  DetailPrint "Removing the application from $INSTDIR (data/ is kept)"
+  ; Hidden manifest is not matched by the wildcard loop below; delete it
+  ; explicitly so RMDir can remove the empty app folder.
+  Delete "$INSTDIR\${MANIFEST_NAME}"
+  FindFirst $0 $1 "$INSTDIR\*"
+
+  dcs_un_loop:
+  StrCmp $1 "" dcs_un_done
+  StrCmp $1 "." dcs_un_next
+  StrCmp $1 ".." dcs_un_next
+  StrCmp $1 "data" dcs_un_next
+  Delete "$INSTDIR\$1"
+  RMDir /r "$INSTDIR\$1"
+
+  dcs_un_next:
+  FindNext $0 $1
+  Goto dcs_un_loop
+
+  dcs_un_done:
+  FindClose $0
+  RMDir "$INSTDIR"
+  ; A staging/old sibling from an interrupted update is not user data; only
+  ; the staging copy is safe to remove here (app.old may still hold data).
+  RMDir /r "$INSTDIR.staging"
+  Goto dcs_un_check
 
   dcs_un_custom:
-    ; Custom folder: remove only our files (manifest), keep foreign files and
-    ; data/. If the manifest is gone, delete the known payload entries only.
-    DetailPrint "Removing ${APP_NAME} from the custom folder $INSTDIR (data/ and foreign files are kept)"
-    RMDir /r "$INSTDIR\.dcs-staging"
-    IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_fallback
-      !insertmacro DCS_REMOVE_MANIFESTED "$INSTDIR\${MANIFEST_NAME}"
-      Delete "$INSTDIR\uninstall.exe"
-      Delete "$INSTDIR\${MANIFEST_NAME}"
-      RMDir "$INSTDIR"
-      Goto dcs_un_check
-    dcs_custom_fallback:
+  ; Custom folder: remove only our files (manifest), keep foreign files and
+  ; data/. If the manifest is gone, delete the known payload entries only.
+  DetailPrint "Removing ${APP_NAME} from the custom folder $INSTDIR (data/ and foreign files are kept)"
+  RMDir /r "$INSTDIR\.dcs-staging"
+  IfFileExists "$INSTDIR\${MANIFEST_NAME}" 0 dcs_custom_fallback
+  !insertmacro DCS_REMOVE_MANIFESTED "$INSTDIR\${MANIFEST_NAME}"
+  Delete "$INSTDIR\uninstall.exe"
+  Delete "$INSTDIR\${MANIFEST_NAME}"
+  RMDir "$INSTDIR"
+  Goto dcs_un_check
+
+  dcs_custom_fallback:
 {{CUSTOM_UNINSTALL_FALLBACK}}
-      Delete "$INSTDIR\uninstall.exe"
-      Delete "$INSTDIR\${MANIFEST_NAME}"
-      RMDir "$INSTDIR"
+  Delete "$INSTDIR\uninstall.exe"
+  Delete "$INSTDIR\${MANIFEST_NAME}"
+  RMDir "$INSTDIR"
 
   dcs_un_check:
   ; If any of our files is still present (locked by a running program or
   ; antivirus), stop before removing shortcuts and registry entries: the
   ; uninstaller and the Apps & Features entry stay available for a retry.
   !insertmacro DCS_FIND_LEFT $INSTDIR $R5
+
   ${If} $R5 != ""
     MessageBox MB_ICONSTOP|MB_OK "$(StrUninstFilesBusy)$\r$\n$\r$\n$R5" /SD IDOK
     Abort
@@ -1124,22 +1215,25 @@ Section "Uninstall"
   ; netsh fallback runs; without administrator rights the rule stays in place.
   IfSilent dcs_un_fw_legacy
   IfFileExists "$PLUGINSDIR\${TRAY_EXE}" 0 dcs_un_fw_legacy
-    StrCpy $R0 1
-    ClearErrors
-    ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
-    IfErrors dcs_un_fw_helper_failed
-    ${If} $R0 == 0
-      DetailPrint "Firewall rule removed or was not present"
-      Goto dcs_un_fw_done
-    ${ElseIf} $R0 == 2
-      MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanCancelled)" /SD IDOK
-      Goto dcs_un_fw_done
-    ${Else}
-      Goto dcs_un_fw_helper_failed
-    ${EndIf}
-  dcs_un_fw_helper_failed:
-    MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanFailed)" /SD IDOK
+  StrCpy $R0 1
+  ClearErrors
+  ExecWait '"$PLUGINSDIR\${TRAY_EXE}" --remove-lan --app-dir "$INSTDIR" --lang $DCS_LANG' $R0
+  IfErrors dcs_un_fw_helper_failed
+
+  ${If} $R0 == 0
+    DetailPrint "Firewall rule removed or was not present"
     Goto dcs_un_fw_done
+  ${ElseIf} $R0 == 2
+    MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanCancelled)" /SD IDOK
+    Goto dcs_un_fw_done
+  ${Else}
+    Goto dcs_un_fw_helper_failed
+  ${EndIf}
+
+  dcs_un_fw_helper_failed:
+  MessageBox MB_ICONINFORMATION|MB_OK "$(StrUninstLanFailed)" /SD IDOK
+  Goto dcs_un_fw_done
+
   dcs_un_fw_legacy:
   ; Remove the firewall rule if the LAN helper added one. Best effort and
   ; without UAC: an unelevated netsh fails and the rule stays; the user can
@@ -1147,6 +1241,7 @@ Section "Uninstall"
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${RULE_NAME}"'
   Pop $0
   StrCmp $0 "0" dcs_un_fw_done
-    DetailPrint "Firewall rule not removed (netsh exit code $0): administrator rights are required; remove it manually in Windows Security if it exists."
+  DetailPrint "Firewall rule not removed (netsh exit code $0): administrator rights are required; remove it manually in Windows Security if it exists."
+
   dcs_un_fw_done:
 SectionEnd

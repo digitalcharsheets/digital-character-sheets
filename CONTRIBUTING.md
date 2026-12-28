@@ -99,7 +99,7 @@ Run the same gate as CI:
 npm run verify
 ```
 
-It covers the lockfile, line endings, Prettier, clang-format, ESLint and plugin boundaries,
+It covers the lockfile, line endings, Prettier, clang-format, NSIS/PowerShell formatters, ShellCheck, ESLint and plugin boundaries,
 TypeScript, dead code, unit tests, the production build and smoke tests. For
 docs-only changes, `npm run verify -- --skip-build --skip-smoke` is enough;
 still run `npm run format:check`.
@@ -110,7 +110,7 @@ before/after screenshots. New visual baselines are produced with
 
 ## Code rules
 
-- Follow the existing style; Prettier and ESLint are the source of truth for TS/JS/Markdown, clang-format for `scripts/wintray`.
+- Follow the existing style; Prettier and ESLint are the source of truth for TS/JS/Markdown plus shell/nginx/systemd configs, clang-format for `scripts/wintray`, `@nsis/dent` for NSIS, and `pwsh-formatter` for PowerShell.
 - Do not add runtime dependencies without discussing them first.
 - Core stays game-agnostic: game-specific logic lives in `src/games/<id>/`.
 - User-facing strings go through both dictionaries; see [docs/i18n.md](docs/i18n.md).

@@ -65,13 +65,13 @@ the maintainer's step.
    metadata (`game.*`) comes from the manifest, not from these dictionaries.
 7. **Generate and check**:
    ```bash
-   npm run plugins:generate     # registry/i18n/games.generated.ts
-   npm run plugins:check        # manifests ↔ registry
-   npm run plugins:boundaries   # import rules
-   npm run plugins:conformance  # plugin contract (unit set)
-   npm run test:plugin -- mygame # edition unit tests, section-sdk and sdk-render
+   npm run plugins:generate             # registry/i18n/games.generated.ts
+   npm run plugins:check                # manifests ↔ registry
+   npm run plugins:boundaries           # import rules
+   npm run plugins:conformance          # plugin contract (unit set)
+   npm run test:plugin -- mygame        # edition unit tests, section-sdk and sdk-render
    npm run test:visual:plugin -- mygame # affected visual spec and baselines
-   npm run verify               # everything together, before the PR
+   npm run verify                       # everything together, before the PR
    ```
    The plugin appears in `/new`, `/demo`, `/admin` (per catalog/F) and its
    sheets open via `/api/...` and `/<characterId>`.
@@ -87,7 +87,7 @@ replacements (the same `scripts/plugins/rename-plugin.mjs` drives the
 `plugin-template` gate), so a manual copy has a checklist instead of a guess.
 
 ```bash
-npm run plugins:scaffold -- mygame            # folder + rename + plugins:generate
+npm run plugins:scaffold -- mygame # folder + rename + plugins:generate
 npm run plugins:scaffold -- mygame --game myFamily --order 60 --title "My Game"
 ```
 

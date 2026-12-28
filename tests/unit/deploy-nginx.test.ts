@@ -32,10 +32,15 @@ const DEV = read('deploy/nginx/dcs-dev.conf');
 const DEPLOYMENT = read('docs/deployment.md');
 const GO_LIVE = read('docs/go-live.md');
 
+/** Сравниваем директивы по смыслу: Prettier-nginx выравнивает параметры пробелами. */
+function normalizeLine(line: string): string {
+  return line.trim().replace(/\s+/g, ' ');
+}
+
 function directiveLines(text: string): string[] {
   return text
     .split('\n')
-    .map((line) => line.trim())
+    .map(normalizeLine)
     .filter((line) => line && !line.startsWith('#'));
 }
 
@@ -49,16 +54,16 @@ function serverBlocks(text: string): string[] {
   let current: string[] | null = null;
   let depth = 0;
   for (const line of lines) {
-    const trimmed = line.trim();
-    if (!current && /^server\s*\{$/.test(trimmed)) {
-      current = [line];
+    const normalized = normalizeLine(line);
+    if (!current && /^server\s*\{$/.test(normalized)) {
+      current = [normalized];
       depth = 1;
       continue;
     }
     if (!current) continue;
-    current.push(line);
-    depth += (trimmed.match(/\{/g) ?? []).length;
-    depth -= (trimmed.match(/\}/g) ?? []).length;
+    current.push(normalized);
+    depth += (normalized.match(/\{/g) ?? []).length;
+    depth -= (normalized.match(/\}/g) ?? []).length;
     if (depth === 0) {
       blocks.push(current.join('\n'));
       current = null;
@@ -95,7 +100,7 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
     expect(PROD).not.toContain('dcs.thfree.space');
     expect(PROD).not.toContain('dcs-dev.thfree.space');
     expect(PROD_LINES).toContain(
-      'return 301 https://dcsheets.space$request_uri;',
+      normalizeLine('return 301 https://dcsheets.space$request_uri;'),
     );
     expect(PROD_LINES).toContain('listen 443 ssl;');
     expect(PROD_LINES).toContain('http2 on;');
@@ -119,7 +124,7 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
       'proxy_send_timeout 3600s;',
       'proxy_read_timeout 3600s;',
     ]) {
-      expect(PROD_LINES, line).toContain(line);
+      expect(PROD_LINES, line).toContain(normalizeLine(line));
     }
     // Только перезапись: append дал бы клиенту выбирать свой rate-limit bucket.
     expect(PROD_LINES.join('\n')).not.toContain('$proxy_add_x_forwarded_for');
@@ -140,7 +145,7 @@ describe('deploy/nginx/dcs.conf: production HTTPS', () => {
       'client_body_timeout   20s;',
       'client_max_body_size  21m;',
     ]) {
-      expect(PROD_LINES, line).toContain(line);
+      expect(PROD_LINES, line).toContain(normalizeLine(line));
     }
     // 21m > 20 MiB (EXPORT_BACKUP_IMPORT_MAX_BYTES): приложение успевает
     // ответить своим JSON 413 на превышение лимита импорта.
@@ -185,7 +190,7 @@ describe('deploy/nginx/dcs-dev.conf: стенд HTTP', () => {
       'client_body_timeout   20s;',
       'client_max_body_size  21m;',
     ]) {
-      expect(DEV_LINES, line).toContain(line);
+      expect(DEV_LINES, line).toContain(normalizeLine(line));
     }
     expect(DEV_LINES.join('\n')).not.toContain('listen 443');
     expect(DEV_LINES.join('\n')).not.toContain('ssl_certificate');
@@ -251,7 +256,7 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
       'http2 on;',
       'nginx 1.25.1+',
     ]) {
-      expect(DEPLOYMENT, token).toContain(token);
+      expect(DEPLOYMENT.replace(/[ \t]+/g, ' '), token).toContain(token);
     }
     expect(DEPLOYMENT).not.toContain('dcs.thfree.space');
     expect(DEPLOYMENT).not.toContain('dcs-dev.thfree.space');
@@ -267,7 +272,7 @@ describe('docs и deploy/nginx: ссылки и синхронность вст�
       'DCS_LAN=1',
       'curl -N',
     ]) {
-      expect(DEPLOYMENT, token).toContain(token);
+      expect(DEPLOYMENT.replace(/[ \t]+/g, ' '), token).toContain(token);
     }
   });
 });

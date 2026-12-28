@@ -173,15 +173,15 @@ try {
         return $false
     } -TimeoutSec 25 -IntervalMs 200 -What 'диалог первого входа'
     $dialog = $script:Dialog
-    if ($dialog -eq $null) { $dialog = [IntPtr]::Zero }
+    if ($null -eq $dialog) { $dialog = [IntPtr]::Zero }
     Check $dialogUp 'трей сам показал диалог первого входа после running' ''
     if ($dialog -ne [IntPtr]::Zero) {
         $title = [DcsTrayTest]::WindowText($dialog)
         Check ($title -match 'Digital Character Sheets') 'заголовок диалога содержит имя продукта' ("title=" + $title)
         Check (([DcsTrayTest]::GetDlgItem($dialog, $script:IdCopy) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($dialog, $script:IdOpen) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($dialog, $script:IdAutostart) -ne [IntPtr]::Zero) -and
-               ([DcsTrayTest]::GetDlgItem($dialog, $script:IdClose) -ne [IntPtr]::Zero)) 'в диалоге есть кнопки/чекбокс/закрытие' ''
+            ([DcsTrayTest]::GetDlgItem($dialog, $script:IdOpen) -ne [IntPtr]::Zero) -and
+            ([DcsTrayTest]::GetDlgItem($dialog, $script:IdAutostart) -ne [IntPtr]::Zero) -and
+            ([DcsTrayTest]::GetDlgItem($dialog, $script:IdClose) -ne [IntPtr]::Zero)) 'в диалоге есть кнопки/чекбокс/закрытие' ''
         Check ((Get-DialogChecked $dialog $script:IdAutostart) -eq 0) 'чекбокс автозапуска изначально выключен (ярлыка нет)' ''
         Check (-not (Test-Path -LiteralPath $script:ShortcutPath)) 'Startup-ярлыка до выбора нет' ''
     }

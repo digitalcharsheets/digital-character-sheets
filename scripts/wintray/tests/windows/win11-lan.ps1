@@ -234,7 +234,8 @@ Set-Content -LiteralPath $ExitFile -Value $code -Encoding ASCII
             $file = Join-Path $script:WorkRoot $name
             if (Test-Path -LiteralPath $file) {
                 Write-Output ('### ' + $file)
-                Get-Content -Encoding UTF8 -LiteralPath $file -Tail 20 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_ }
+                Get-Content -Encoding UTF8 -LiteralPath $file -Tail 20 -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Output $_ }
             }
         }
     }

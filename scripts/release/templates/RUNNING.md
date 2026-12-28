@@ -623,7 +623,7 @@ curl -fsS http://127.0.0.1:3000/api/version
    # ufw (Linux) — подсеть своей LAN, здесь 192.168.1.0/24
    sudo ufw allow from 192.168.1.0/24 to any port 3000 proto tcp
    sudo ufw status
-
+   
    # firewalld (Linux)
    sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="192.168.1.0/24" port port="3000" protocol="tcp" accept'
    sudo firewall-cmd --reload
@@ -932,9 +932,9 @@ SHA-256 и `tar -tzf`, переносит текущий каталог в
 процесс на порту и либо остановите его, либо смените `PORT`:
 
 ```bash
-ss -ltnp 'sport = :3000'                         # Linux
-lsof -nP -iTCP:3000 -sTCP:LISTEN                 # Linux/macOS
-netstat -ano | findstr :3000                     # Windows (cmd)
+ss -ltnp 'sport = :3000'         # Linux
+lsof -nP -iTCP:3000 -sTCP:LISTEN # Linux/macOS
+netstat -ano | findstr :3000     # Windows (cmd)
 ```
 
 Смена порта: `PORT` в `.env.local`/unit/export → перезапуск → обновите

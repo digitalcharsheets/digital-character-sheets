@@ -11,8 +11,8 @@ guard_self_copy() {
 
   local self_path self_dir app_real tmp rc
   self_path="${BASH_SOURCE[1]}"
-  self_dir=$(cd "$(dirname "$self_path")" 2>/dev/null && pwd -P) || return 0
-  app_real=$(cd "$APP_DIR" 2>/dev/null && pwd -P) || return 0
+  self_dir=$(cd "$(dirname "$self_path")" 2> /dev/null && pwd -P) || return 0
+  app_real=$(cd "$APP_DIR" 2> /dev/null && pwd -P) || return 0
   [ -n "$app_real" ] || return 0
   case "$self_dir/" in
     "$app_real"/*) ;;

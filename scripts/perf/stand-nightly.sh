@@ -28,8 +28,8 @@ exec > >(tee -a "$LOG") 2>&1
 
 echo "== ночной test:load $STAMP =="
 echo "приложение: $APP_DIR"
-echo "коммит: $(git rev-parse HEAD 2>/dev/null || echo нет)"
-echo "версия: $(node -p "require('./package.json').version" 2>/dev/null || echo '?')"
+echo "коммит: $(git rev-parse HEAD 2> /dev/null || echo нет)"
+echo "версия: $(node -p "require('./package.json').version" 2> /dev/null || echo '?')"
 
 BUILD="${DCS_PERF_NIGHTLY_BUILD:-1}"
 if [ "$BUILD" != "0" ]; then
@@ -62,23 +62,23 @@ set -e
 {
   echo "# Ночной test:load $STAMP"
   echo
-  echo "- Приложение: \`$APP_DIR\`; коммит \`$(git rev-parse HEAD 2>/dev/null || echo нет)\`; BUILD_ID \`$(cat .next/BUILD_ID 2>/dev/null || echo нет)\`"
+  echo "- Приложение: \`$APP_DIR\`; коммит \`$(git rev-parse HEAD 2> /dev/null || echo нет)\`; BUILD_ID \`$(cat .next/BUILD_ID 2> /dev/null || echo нет)\`"
   echo "- Хост: \`$(hostname)\`; Node $(node -v)"
   echo "- Малый прогон (все сценарии, 1 прогон): exit $SMALL_EXIT"
   echo "- Большой лист (share-page, 3 прогона, медиана): exit $BIG_EXIT"
   echo
   echo "## Малый прогон (все сценарии)"
   echo
-  cat "$SMALL_DIR/summary.md" 2>/dev/null || echo "summary.md не создан"
+  cat "$SMALL_DIR/summary.md" 2> /dev/null || echo "summary.md не создан"
   echo
   echo "## Большой лист (share-page, 3 прогона, медиана)"
   echo
-  cat "$BIG_DIR/summary.md" 2>/dev/null || echo "summary.md не создан"
+  cat "$BIG_DIR/summary.md" 2> /dev/null || echo "summary.md не создан"
 } > "$RUN_DIR/summary.md"
 
 # Retention: ночные артефакты храним 30 дней; ручной архив не трогаем.
 find "$NIGHTLY_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +30 \
-  ! -path "$RUN_DIR" -exec rm -rf {} + 2>/dev/null || true
+  ! -path "$RUN_DIR" -exec rm -rf {} + 2> /dev/null || true
 
 echo "== итог =="
 echo "малый: exit $SMALL_EXIT; большой лист: exit $BIG_EXIT"

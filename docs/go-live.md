@@ -137,7 +137,7 @@ node ops/data-upgrade.mjs --data-dir /var/lib/dcs --dry-run
 
 ```bash
 npm run data:upgrade -- --data-dir /var/lib/dcs --apply   # checkout
-node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply  # archive
+node ops/data-upgrade.mjs --data-dir /var/lib/dcs --apply # archive
 ```
 
 `--apply` takes the same full tar backup outside the data directory before

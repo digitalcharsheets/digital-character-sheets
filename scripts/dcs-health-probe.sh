@@ -41,7 +41,7 @@ STATE_FILE="${DCS_PROBE_STATE_FILE:-}"
 ALERT_WEBHOOK="${DCS_ALERT_WEBHOOK:-}"
 
 usage() {
-  cat <<'EOF'
+  cat << 'EOF'
 dcs-health-probe.sh — внешний пробник /api/health (curl + node, без jq)
 
 Использование:
@@ -90,7 +90,7 @@ sanitize_url() {
 }
 
 need() {
-  command -v "$1" >/dev/null 2>&1 || fail_config "не найдено: $1${2:+ ($2)}"
+  command -v "$1" > /dev/null 2>&1 || fail_config "не найдено: $1${2:+ ($2)}"
 }
 
 # ── аргументы ───────────────────────────────────────────────────────────────
@@ -131,14 +131,14 @@ esac
 case "$TIMEOUT" in
   '' | *[!0-9]*) fail_config "DCS_HEALTH_TIMEOUT: ожидается целое число секунд" ;;
 esac
-[ "$TIMEOUT" -ge 1 ] && [ "$TIMEOUT" -le 300 ] ||
-  fail_config "DCS_HEALTH_TIMEOUT: допустимо 1..300 секунд"
+[ "$TIMEOUT" -ge 1 ] && [ "$TIMEOUT" -le 300 ] \
+  || fail_config "DCS_HEALTH_TIMEOUT: допустимо 1..300 секунд"
 
 case "$THRESHOLD" in
   '' | *[!0-9]*) fail_config "DCS_HEALTH_FAILURE_THRESHOLD: ожидается целое число" ;;
 esac
-[ "$THRESHOLD" -ge 1 ] && [ "$THRESHOLD" -le 10000 ] ||
-  fail_config "DCS_HEALTH_FAILURE_THRESHOLD: допустимо 1..10000"
+[ "$THRESHOLD" -ge 1 ] && [ "$THRESHOLD" -le 10000 ] \
+  || fail_config "DCS_HEALTH_FAILURE_THRESHOLD: допустимо 1..10000"
 
 if [ -z "$STATE_FILE" ]; then
   STATE_DIR="${XDG_STATE_HOME:-${HOME:-/tmp}/.local/state}/dcs-health-probe"
@@ -157,7 +157,7 @@ SAFE_URL="$(sanitize_url "$URL")"
 read_failures() {
   local value=""
   if [ -r "$STATE_FILE" ]; then
-    IFS= read -r value <"$STATE_FILE" || true
+    IFS= read -r value < "$STATE_FILE" || true
   fi
   # Только короткое десятичное число: мусор, ведущие нули (bash принял бы их
   # за восьмеричную запись) и переполнение считаем «неудач не было».
@@ -171,29 +171,29 @@ read_failures() {
 write_state() {
   local value="$1" dir tmp
   dir="$(dirname "$STATE_FILE")"
-  if ! mkdir -p "$dir" 2>/dev/null; then
+  if ! mkdir -p "$dir" 2> /dev/null; then
     err "не удалось создать каталог состояния: $dir"
     return 1
   fi
   tmp="${STATE_FILE}.tmp.$$"
-  if ! printf '%s\n' "$value" >"$tmp" 2>/dev/null; then
-    rm -f "$tmp" 2>/dev/null || true
+  if ! printf '%s\n' "$value" > "$tmp" 2> /dev/null; then
+    rm -f "$tmp" 2> /dev/null || true
     err "не удалось записать состояние: $STATE_FILE"
     return 1
   fi
-  if ! mv -f "$tmp" "$STATE_FILE" 2>/dev/null; then
-    rm -f "$tmp" 2>/dev/null || true
+  if ! mv -f "$tmp" "$STATE_FILE" 2> /dev/null; then
+    rm -f "$tmp" 2> /dev/null || true
     err "не удалось обновить состояние: $STATE_FILE"
     return 1
   fi
 }
 
 # ── запрос и разбор ответа ──────────────────────────────────────────────────
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dcs-health-probe.XXXXXX")" ||
-  fail_config "не удалось создать временный каталог"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dcs-health-probe.XXXXXX")" \
+  || fail_config "не удалось создать временный каталог"
 BODY_FILE="$TMP_DIR/body.json"
 cleanup() {
-  rm -rf "$TMP_DIR" 2>/dev/null || true
+  rm -rf "$TMP_DIR" 2> /dev/null || true
 }
 trap cleanup EXIT
 
@@ -201,7 +201,7 @@ http_code="000"
 curl_rc=0
 http_code="$(curl -sS --max-time "$TIMEOUT" --max-filesize 262144 \
   -H 'Accept: application/json' -o "$BODY_FILE" -w '%{http_code}' \
-  "$URL" 2>/dev/null)" || curl_rc=$?
+  "$URL" 2> /dev/null)" || curl_rc=$?
 case "$http_code" in
   [0-9][0-9][0-9]) ;;
   *) http_code="000" ;;
@@ -215,7 +215,8 @@ detail="$default_detail"
 parse_rc=2
 if [ "$curl_rc" -eq 0 ] && [ -s "$BODY_FILE" ]; then
   parse_rc=0
-  detail="$(node - "$BODY_FILE" <<'NODE'
+  detail="$(
+    node - "$BODY_FILE" << 'NODE'
 const fs = require('node:fs');
 const file = process.argv[2];
 const text = (value) =>
@@ -259,7 +260,7 @@ if (data.status === 'ok' && checks.dataDir === 'ok' && checks.disk !== 'low')
   process.exit(0);
 process.exit(1);
 NODE
-)" || parse_rc=$?
+  )" || parse_rc=$?
 fi
 
 # Успех — только HTTP 200 + status="ok" + checks.dataDir="ok". Низкое место
@@ -307,7 +308,7 @@ process.stdout.write(
 ' "$SAFE_URL" "$http_code" "$detail" "$failures" "$THRESHOLD")" || return 1
   curl -fsS --max-time "$TIMEOUT" -X POST \
     -H 'Content-Type: application/json' --data "$payload" \
-    -o /dev/null "$ALERT_WEBHOOK" 2>/dev/null || rc=$?
+    -o /dev/null "$ALERT_WEBHOOK" 2> /dev/null || rc=$?
   [ "$rc" -eq 0 ]
 }
 

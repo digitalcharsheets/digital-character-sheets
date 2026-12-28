@@ -646,7 +646,7 @@ The application version is `version` from the root `package.json`. Bump it and
 rebuild:
 
 ```bash
-npm version patch --no-git-tag-version   # updates package.json + package-lock.json
+npm version patch --no-git-tag-version # updates package.json + package-lock.json
 npm run build
 ```
 
@@ -721,7 +721,7 @@ bash scripts/dcs-health-probe.sh
 bash scripts/dcs-health-probe.sh --url http://127.0.0.1:3001/api/health
 # One-shot with a webhook and a temporary state file:
 DCS_ALERT_WEBHOOK=https://alerts.example/hook \
-DCS_PROBE_STATE_FILE=/tmp/dcs-probe-failures \
+  DCS_PROBE_STATE_FILE=/tmp/dcs-probe-failures \
   bash scripts/dcs-health-probe.sh
 ```
 
@@ -769,9 +769,9 @@ the server once a minute, with the failure counter in
 
 ```bash
 sudo install -m 0644 scripts/deploy/dcs-health-probe.service /etc/systemd/system/
-sudo install -m 0644 scripts/deploy/dcs-health-probe.timer   /etc/systemd/system/
+sudo install -m 0644 scripts/deploy/dcs-health-probe.timer /etc/systemd/system/
 sudo install -d /etc/dcs
-sudoedit /etc/dcs/health-probe.env     # optional: DCS_HEALTH_URL, DCS_ALERT_WEBHOOK
+sudoedit /etc/dcs/health-probe.env # optional: DCS_HEALTH_URL, DCS_ALERT_WEBHOOK
 sudo systemctl daemon-reload
 sudo systemctl enable --now dcs-health-probe.timer
 systemctl list-timers 'dcs-health-probe*'
@@ -811,8 +811,8 @@ does not see individual failed requests. For those use the existing logs:
   nginx sees the edge. Example filter for a journald reader:
 
   ```bash
-  journalctl -u dcs-prod -o cat --since '5 minutes ago' |
-    grep -E '"event":"http\.request".*"status":5[0-9][0-9]'
+  journalctl -u dcs-prod -o cat --since '5 minutes ago' \
+    | grep -E '"event":"http\.request".*"status":5[0-9][0-9]'
   ```
 
 - **Uptime and restarts.** `/api/health` returns the process `uptime`; the
@@ -1093,35 +1093,35 @@ excerpt from `deploy/nginx/dcs.conf`:
 
 ```nginx
 map $http_upgrade $connection_upgrade {
-    default upgrade;
-    ''      close;
+  default upgrade;
+  ''      close;
 }
 
 location / {
-    proxy_pass http://127.0.0.1:3000;
+  proxy_pass            http://127.0.0.1:3000;
 
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $connection_upgrade;
+  proxy_http_version    1.1;
+  proxy_set_header      Upgrade $http_upgrade;
+  proxy_set_header      Connection $connection_upgrade;
 
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    # Overwrite, not append: the application trusts the last X-Forwarded-For
-    # hop, so a client-supplied value must not survive. `$proxy_add_x_forwarded_for`
-    # appends the client header and would let it choose its own rate-limit bucket.
-    proxy_set_header X-Forwarded-For $remote_addr;
-    # Overwrite the client-supplied value too: the app falls back to
-    # X-Forwarded-Host before Host when building its own origin links.
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header      Host $host;
+  proxy_set_header      X-Real-IP $remote_addr;
+  # Overwrite, not append: the application trusts the last X-Forwarded-For
+  # hop, so a client-supplied value must not survive. `$proxy_add_x_forwarded_for`
+  # appends the client header and would let it choose its own rate-limit bucket.
+  proxy_set_header      X-Forwarded-For $remote_addr;
+  # Overwrite the client-supplied value too: the app falls back to
+  # X-Forwarded-Host before Host when building its own origin links.
+  proxy_set_header      X-Forwarded-Host $host;
+  proxy_set_header      X-Forwarded-Proto $scheme;
 
-    # TV SSE stream: do not buffer the upstream response. The app also sends
-    # X-Accel-Buffering: no and a 20 s heartbeat; proxy_read_timeout is above it.
-    proxy_buffering off;
+  # TV SSE stream: do not buffer the upstream response. The app also sends
+  # X-Accel-Buffering: no and a 20 s heartbeat; proxy_read_timeout is above it.
+  proxy_buffering       off;
 
-    proxy_connect_timeout 10s;
-    proxy_send_timeout 3600s;
-    proxy_read_timeout 3600s;
+  proxy_connect_timeout 10s;
+  proxy_send_timeout    3600s;
+  proxy_read_timeout    3600s;
 }
 ```
 
@@ -1151,21 +1151,21 @@ Tune the rate to your traffic:
 limit_req_zone $binary_remote_addr zone=dcs_auth:10m rate=20r/m;
 
 location ~ ^/api/auth(?:/(?:register|recover(?:/.*)?|pre-consent|exists))?$ {
-    limit_req zone=dcs_auth burst=5 nodelay;
-    limit_req_status 429;
+  limit_req             zone=dcs_auth burst=5 nodelay;
+  limit_req_status      429;
 
-    proxy_pass http://127.0.0.1:3000;
-    proxy_http_version 1.1;
+  proxy_pass            http://127.0.0.1:3000;
+  proxy_http_version    1.1;
 
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header      Host $host;
+  proxy_set_header      X-Real-IP $remote_addr;
+  proxy_set_header      X-Forwarded-For $remote_addr;
+  proxy_set_header      X-Forwarded-Host $host;
+  proxy_set_header      X-Forwarded-Proto $scheme;
 
-    proxy_connect_timeout 10s;
-    proxy_send_timeout 3600s;
-    proxy_read_timeout 3600s;
+  proxy_connect_timeout 10s;
+  proxy_send_timeout    3600s;
+  proxy_read_timeout    3600s;
 }
 ```
 
@@ -1348,7 +1348,7 @@ and when `DCS_AUTO_UPGRADE=0` is set.
    # archive
    node ops/data-upgrade.mjs --dry-run
    node ops/data-upgrade.mjs --apply
-
+   
    # repository checkout (from the repository)
    npm run data:upgrade -- --dry-run
    npm run data:upgrade -- --apply

@@ -26,7 +26,7 @@ OUT_DIR="${DCS_BACKUP_DIR:-./backups}"
 KEEP="${DCS_BACKUP_KEEP:-7}"
 
 usage() {
-  cat <<EOF
+  cat << EOF
 ${C_BOLD}dcs-backup.sh${C_RESET} — архив data-dir с ротацией
 
 Использование:
@@ -48,16 +48,25 @@ EOF
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    -d|--data-dir)
-      DATA_DIR="${2:?--data-dir требует значение}"; shift 2 ;;
-    -o|--out-dir)
-      OUT_DIR="${2:?--out-dir требует значение}"; shift 2 ;;
-    -k|--keep)
-      KEEP="${2:?--keep требует значение}"; shift 2 ;;
-    -h|--help)
-      usage; exit 0 ;;
+    -d | --data-dir)
+      DATA_DIR="${2:?--data-dir требует значение}"
+      shift 2
+      ;;
+    -o | --out-dir)
+      OUT_DIR="${2:?--out-dir требует значение}"
+      shift 2
+      ;;
+    -k | --keep)
+      KEEP="${2:?--keep требует значение}"
+      shift 2
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *)
-      die "Неизвестный аргумент: $1 (см. --help)" ;;
+      die "Неизвестный аргумент: $1 (см. --help)"
+      ;;
   esac
 done
 
@@ -70,7 +79,7 @@ need sha256sum "coreutils"
 DATA_DIR="$(cd "$DATA_DIR" && pwd -P)"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
-chmod 700 "$OUT_DIR" 2>/dev/null || true
+chmod 700 "$OUT_DIR" 2> /dev/null || true
 
 case "$OUT_DIR/" in
   "$DATA_DIR/"*) die "каталог архивов не должен лежать внутри data-dir" ;;
@@ -78,10 +87,10 @@ esac
 
 LOCK="$OUT_DIR/.dcs-backup.lock"
 TMP=""
-mkdir "$LOCK" 2>/dev/null || die "бэкап уже идёт: $LOCK"
+mkdir "$LOCK" 2> /dev/null || die "бэкап уже идёт: $LOCK"
 cleanup() {
   [ -z "$TMP" ] || rm -f "$TMP"
-  rmdir "$LOCK" 2>/dev/null || true
+  rmdir "$LOCK" 2> /dev/null || true
 }
 trap cleanup EXIT
 
@@ -91,12 +100,12 @@ TMP="$ARCHIVE.partial"
 
 step "архивирую $DATA_DIR"
 tar -czf "$TMP" -C "$DATA_DIR" .
-tar -tzf "$TMP" >/dev/null || die "архив не читается: $TMP"
+tar -tzf "$TMP" > /dev/null || die "архив не читается: $TMP"
 mv "$TMP" "$ARCHIVE"
 TMP=""
 chmod 600 "$ARCHIVE"
 
-( cd "$OUT_DIR" && sha256sum "$(basename "$ARCHIVE")" >"$(basename "$ARCHIVE").sha256" )
+(cd "$OUT_DIR" && sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
 chmod 600 "$ARCHIVE.sha256"
 
 USERS=0

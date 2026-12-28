@@ -103,8 +103,8 @@ To start with the private preset (recommended for a home table), point
 
 ```bash
 DCS_DATA_DIR="$HOME/dcs-data" \
-DCS_CONFIG_PATH="$PWD/dcs.config.private.example.json" \
-DCS_LAN=1 HOSTNAME=0.0.0.0 node start.js
+  DCS_CONFIG_PATH="$PWD/dcs.config.private.example.json" \
+  DCS_LAN=1 HOSTNAME=0.0.0.0 node start.js
 ```
 
 On Windows, set the same variables with `set DCS_DATA_DIR=C:\dcs-data`,
@@ -218,7 +218,7 @@ installer; LAN access is no longer a separate Start Menu entry:
 
 ```powershell
 # What dcs-tray.exe --allow-lan (and the fallback lan-access.cmd) runs elevated:
-netsh advfirewall firewall add rule name="Digital Character Sheets (LAN)" dir=in action=allow program="<app>\runtime\node.exe" profile=private enable=yes
+netsh advfirewall firewall add rule name= "Digital Character Sheets (LAN)" dir=in action=allow program= "<app>\runtime\node.exe" profile=private enable=yes
 ```
 
 You can also create a rule manually from an elevated PowerShell:
@@ -393,7 +393,7 @@ of this release.
 `GET /api/health` is unauthenticated, returns no paths and is not cached:
 
 ```bash
-curl -fsS http://<ip>:3000/api/health
+curl -fsS http:// < ip > :3000/api/health
 ```
 
 - `200` with `{"status":"ok", ...}` means the process is up, the data
@@ -409,7 +409,7 @@ curl -fsS http://<ip>:3000/api/health
 `GET /api/version` returns the app version, commit/build metadata and `buildId`:
 
 ```bash
-curl -fsS http://<ip>:3000/api/version
+curl -fsS http:// < ip > :3000/api/version
 ```
 
 After an update, check that `version`, `commit`/`commitShort` and `buildId`
