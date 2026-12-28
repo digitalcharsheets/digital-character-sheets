@@ -62,12 +62,14 @@ async function openEditorFromGallery(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
-  await page
-    .getByTestId('scene-gallery-card')
-    .filter({ hasText: 'Save check' })
-    .getByTestId('scene-gallery-edit')
-    .click();
+  const response = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(response.ok(), 'список сцен для сохранения').toBe(true);
+  const body = (await response.json()) as {
+    scenes?: Array<{ id: string; name: string }>;
+  };
+  const scene = body.scenes?.find((item) => item.name === 'Save check');
+  expect(scene, 'сцена «Save check» в списке').toBeTruthy();
+  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${scene!.id}`);
   const overlay = page.getByTestId('scene-editor-overlay');
   await expect(overlay).toBeVisible();
   await expect(overlay).toContainText('Save check');

@@ -231,6 +231,19 @@ export function GmRunHeader({
           </span>
         ) : null}
 
+        {mode === 'edit' && !readOnly ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onSaveNow}
+            data-testid="scene-editor-save"
+            className="px-2 text-xs"
+          >
+            {t('common.save')}
+          </Button>
+        ) : null}
+
         {showSaveState ? (
           saveError ? (
             <Button
@@ -238,7 +251,9 @@ export function GmRunHeader({
               variant="outline"
               size="sm"
               onClick={onSaveNow}
-              data-testid="gm-run-save-state"
+              data-testid={
+                mode === 'edit' ? 'scene-save-state' : 'gm-run-save-state'
+              }
               data-state="error"
               title={t('scenes.retry')}
               className="text-destructive-soft-foreground border-destructive/40 px-2 text-xs"
@@ -247,8 +262,16 @@ export function GmRunHeader({
             </Button>
           ) : (
             <span
-              data-testid="gm-run-save-state"
-              data-state={saving || dirty ? 'saving' : 'saved'}
+              data-testid={
+                mode === 'edit' ? 'scene-save-state' : 'gm-run-save-state'
+              }
+              data-state={
+                saveStatus === 'dirty'
+                  ? 'dirty'
+                  : saving || saveStatus === 'saving'
+                    ? 'saving'
+                    : 'saved'
+              }
               className={cn(
                 'text-11px hidden rounded-full px-2 py-1 font-semibold sm:inline-flex',
                 saving || dirty
@@ -256,7 +279,11 @@ export function GmRunHeader({
                   : 'bg-primary-soft text-primary-soft-foreground',
               )}
             >
-              {saving || dirty ? t('scenes.saving') : t('scenes.saved')}
+              {saveStatus === 'dirty'
+                ? t('scenes.dirty')
+                : saving || saveStatus === 'saving'
+                  ? t('scenes.saving')
+                  : t('scenes.saved')}
             </span>
           )
         ) : null}

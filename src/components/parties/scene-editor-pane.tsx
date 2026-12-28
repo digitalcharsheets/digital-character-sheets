@@ -42,11 +42,13 @@ export function SceneEditorPane({
   controller,
   occlusionMode,
   onDuplicateScene,
+  hideHistory = false,
 }: {
   partyId: string;
   controller: SceneEditorController;
   occlusionMode: OcclusionMode;
   onDuplicateScene: (sceneId: string) => void;
+  hideHistory?: boolean;
 }) {
   const { t } = useTranslation();
   const [exportOpen, setExportOpen] = useState(false);
@@ -160,6 +162,7 @@ export function SceneEditorPane({
             canRedo={redo.length > 0}
             onUndo={undoEdit}
             onRedo={redoEdit}
+            hideHistory={hideHistory}
             zoom={view.zoom}
             onZoomIn={() => zoomBy(1.25)}
             onZoomOut={() => zoomBy(1 / 1.25)}

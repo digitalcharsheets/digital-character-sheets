@@ -419,143 +419,148 @@ export function GmWorkspaceEdit({
 
   return (
     <SceneMemberColorsProvider roster={roster}>
-      <div
-        data-testid="gm-workspace-edit"
-        className="bg-muted/30 flex h-dvh flex-col overflow-hidden"
-      >
-        <GmRunHeader
-          partyId={partyId}
-          scene={scene}
-          context={context}
-          readOnly={readOnly}
-          saving={saveController.saving}
-          dirty={saveController.dirty}
-          saveStatus={saveController.status}
-          canUndo={undo.length > 0}
-          canRedo={redo.length > 0}
-          onUndo={undoEdit}
-          onRedo={redoEdit}
-          onSaveNow={() => void saveNow()}
-          onBack={() => void goBack()}
-          onDone={scene && !currentLocation ? handleDone : undefined}
-          tvView={tv.tvView ?? 'auto'}
-          tvViewBusy={tv.tvViewBusy}
-          onTvViewChange={handleTvViewChange}
-          occlusionMode={occlusionMode}
-          onToggleOcclusion={toggleOcclusion}
-          panelOpen={isTabletScreen ? panelOpen : undefined}
-          onTogglePanel={
-            isTabletScreen
-              ? () => setPanelOpen((current) => !current)
-              : undefined
-          }
-          panelLabel={t('scenes.panelProperties')}
-          panelPanelTestId="scene-editor-properties-toggle"
-          panelControlsId="scene-properties-panel"
-          activeSceneId={session.activeSceneId}
-          onToggleActive={
-            scene ? () => void showActive(active ? null : scene.id) : undefined
-          }
-          mode="edit"
-          onModeChange={onModeChange}
-        />
+      <div data-testid="scene-editor-overlay" className="h-dvh">
+        <div
+          data-testid="gm-workspace-edit"
+          className="bg-muted/30 flex h-dvh flex-col overflow-hidden"
+        >
+          <GmRunHeader
+            partyId={partyId}
+            scene={scene}
+            context={context}
+            readOnly={readOnly}
+            saving={saveController.saving}
+            dirty={saveController.dirty}
+            saveStatus={saveController.status}
+            canUndo={undo.length > 0}
+            canRedo={redo.length > 0}
+            onUndo={undoEdit}
+            onRedo={redoEdit}
+            onSaveNow={() => void saveNow()}
+            onBack={() => void goBack()}
+            onDone={scene && !currentLocation ? handleDone : undefined}
+            tvView={tv.tvView ?? 'auto'}
+            tvViewBusy={tv.tvViewBusy}
+            onTvViewChange={handleTvViewChange}
+            occlusionMode={occlusionMode}
+            onToggleOcclusion={toggleOcclusion}
+            panelOpen={isTabletScreen ? panelOpen : undefined}
+            onTogglePanel={
+              isTabletScreen
+                ? () => setPanelOpen((current) => !current)
+                : undefined
+            }
+            panelLabel={t('scenes.panelProperties')}
+            panelPanelTestId="scene-editor-properties-toggle"
+            panelControlsId="scene-properties-panel"
+            activeSceneId={session.activeSceneId}
+            onToggleActive={
+              scene
+                ? () => void showActive(active ? null : scene.id)
+                : undefined
+            }
+            mode="edit"
+            onModeChange={onModeChange}
+          />
 
-        {!currentLocation && scene && list.activeSceneId === scene.id ? (
-          <p
-            data-testid="gm-workspace-live-warning"
-            className="bg-warning-soft/60 text-warning-soft-foreground border-border flex-none border-b px-3 py-1 text-xs"
-          >
-            {t('scenes.workspaceLiveEditWarning')}
-          </p>
-        ) : null}
-
-        {isTabletScreen ? (
-          <GmRunScenes variant="strip" {...workspaceTreeProps} />
-        ) : null}
-
-        <div className="flex min-h-0 flex-1">
-          {!isTabletScreen ? (
-            <GmRunScenes variant="sidebar" {...workspaceTreeProps} />
+          {!currentLocation && scene && list.activeSceneId === scene.id ? (
+            <p
+              data-testid="gm-workspace-live-warning"
+              className="bg-warning-soft/60 text-warning-soft-foreground border-border flex-none border-b px-3 py-1 text-xs"
+            >
+              {t('scenes.workspaceLiveEditWarning')}
+            </p>
           ) : null}
 
-          <main className="bg-muted/30 flex min-h-0 min-w-0 flex-1 flex-col">
-            {currentLocation ? (
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                <LocationOverview
-                  partyId={partyId}
-                  list={list}
-                  location={currentLocation}
-                  chapter={library.activeChapter}
-                  readOnly={readOnly}
-                  library={library}
-                  embedded
-                  onBack={() => {
-                    library.closeLocation();
-                    replaceGmQuery({ location: null });
-                  }}
-                  onOpenEditor={openEditor}
-                  onShowActive={(id) => void showActive(id)}
-                  onCreateScene={() => setCreateOpen(true)}
-                />
-              </div>
-            ) : scene ? (
-              <SceneEditorPane
-                partyId={partyId}
-                controller={controller}
-                occlusionMode={occlusionMode}
-                onDuplicateScene={(id) => void duplicateScene(id)}
-              />
-            ) : (
-              <div
-                data-testid="gm-workspace-no-scene"
-                className="text-muted-foreground flex min-h-0 flex-1 items-center justify-center p-6 text-sm"
-              >
-                {t('scenes.workspaceNoScene')}
-              </div>
-            )}
-          </main>
-        </div>
+          {isTabletScreen ? (
+            <GmRunScenes variant="strip" {...workspaceTreeProps} />
+          ) : null}
 
-        {createDialog}
-        {treeActions.menu}
-        {treeActions.dialogs}
-        {viewerLocation ? (
-          <LocationViewer
-            partyId={partyId}
-            location={viewerLocation}
-            scenes={list.scenes}
-            activeSceneId={list.activeSceneId}
-            onOpenScene={(sceneId) => {
-              setViewerLocationId(null);
-              openSceneViewer(sceneId);
-            }}
-            onOpenOverview={() => {
-              const id = viewerLocation.id;
-              setViewerLocationId(null);
-              library.selectLocation(id);
-              replaceGmQuery({ location: id });
-            }}
-            onClose={() => setViewerLocationId(null)}
-          />
-        ) : null}
-        {viewerSceneId && viewerScene ? (
-          <SceneViewer
-            scene={viewerScene}
-            memberColors={memberColors}
-            occlusionMode={occlusionMode}
-            onClose={closeSceneViewer}
-            onToggleOcclusion={toggleOcclusion}
-            onEdit={() => {
-              const id = viewerScene.id;
-              closeSceneViewer();
-              openEditor(id);
-            }}
-            onRun={() => {
-              closeSceneViewer();
-              void onModeChange('run');
-            }}
-          />
-        ) : null}
+          <div className="flex min-h-0 flex-1">
+            {!isTabletScreen ? (
+              <GmRunScenes variant="sidebar" {...workspaceTreeProps} />
+            ) : null}
+
+            <main className="bg-muted/30 flex min-h-0 min-w-0 flex-1 flex-col">
+              {currentLocation ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3">
+                  <LocationOverview
+                    partyId={partyId}
+                    list={list}
+                    location={currentLocation}
+                    chapter={library.activeChapter}
+                    readOnly={readOnly}
+                    library={library}
+                    embedded
+                    onBack={() => {
+                      library.closeLocation();
+                      replaceGmQuery({ location: null });
+                    }}
+                    onOpenEditor={openEditor}
+                    onShowActive={(id) => void showActive(id)}
+                    onCreateScene={() => setCreateOpen(true)}
+                  />
+                </div>
+              ) : scene ? (
+                <SceneEditorPane
+                  partyId={partyId}
+                  controller={controller}
+                  occlusionMode={occlusionMode}
+                  onDuplicateScene={(id) => void duplicateScene(id)}
+                  hideHistory
+                />
+              ) : (
+                <div
+                  data-testid="gm-workspace-no-scene"
+                  className="text-muted-foreground flex min-h-0 flex-1 items-center justify-center p-6 text-sm"
+                >
+                  {t('scenes.workspaceNoScene')}
+                </div>
+              )}
+            </main>
+          </div>
+
+          {createDialog}
+          {treeActions.menu}
+          {treeActions.dialogs}
+          {viewerLocation ? (
+            <LocationViewer
+              partyId={partyId}
+              location={viewerLocation}
+              scenes={list.scenes}
+              activeSceneId={list.activeSceneId}
+              onOpenScene={(sceneId) => {
+                setViewerLocationId(null);
+                openSceneViewer(sceneId);
+              }}
+              onOpenOverview={() => {
+                const id = viewerLocation.id;
+                setViewerLocationId(null);
+                library.selectLocation(id);
+                replaceGmQuery({ location: id });
+              }}
+              onClose={() => setViewerLocationId(null)}
+            />
+          ) : null}
+          {viewerSceneId && viewerScene ? (
+            <SceneViewer
+              scene={viewerScene}
+              memberColors={memberColors}
+              occlusionMode={occlusionMode}
+              onClose={closeSceneViewer}
+              onToggleOcclusion={toggleOcclusion}
+              onEdit={() => {
+                const id = viewerScene.id;
+                closeSceneViewer();
+                openEditor(id);
+              }}
+              onRun={() => {
+                closeSceneViewer();
+                void onModeChange('run');
+              }}
+            />
+          ) : null}
+        </div>
       </div>
     </SceneMemberColorsProvider>
   );

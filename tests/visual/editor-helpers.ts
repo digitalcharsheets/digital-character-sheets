@@ -43,8 +43,16 @@ export async function openSceneEditorTab(
   context: BrowserContext,
   partyId: string,
 ): Promise<void> {
-  await openScenesTab(page, context, partyId);
-  await page.getByTestId('scene-gallery-edit').first().click();
+  await prepare(context, { account: 'display', language: 'en' });
+  const response = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(response.ok(), 'список сцен для редактора').toBe(true);
+  const body = (await response.json()) as {
+    scenes?: Array<{ id: string }>;
+  };
+  const sceneId = body.scenes?.[0]?.id;
+  expect(sceneId, 'в столе есть сцена для редактора').toBeTruthy();
+  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${sceneId}`);
+  await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
   await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }
 
@@ -57,12 +65,17 @@ export async function openSceneEditorFromGallery(
   page: Page,
   name: string,
 ): Promise<void> {
-  const card = page
-    .getByTestId('scene-gallery-card')
-    .filter({ hasText: name })
-    .first();
-  await expect(card, `карточка сцены «${name}»`).toBeVisible();
-  await card.getByTestId('scene-gallery-edit').click();
+  const pathname = new URL(page.url()).pathname;
+  const partyId = pathname.split('/').filter(Boolean)[1] ?? '';
+  expect(partyId, 'текущий стол известен').toBeTruthy();
+  const response = await page.request.get(`/api/parties/${partyId}/scenes`);
+  expect(response.ok(), `список сцен для «${name}»`).toBe(true);
+  const body = (await response.json()) as {
+    scenes?: Array<{ id: string; name: string }>;
+  };
+  const scene = body.scenes?.find((item) => item.name === name);
+  expect(scene, `сцена «${name}» в списке`).toBeTruthy();
+  await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${scene!.id}`);
   await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
   await expect(page.getByTestId('scene-canvas')).toBeVisible();
 }

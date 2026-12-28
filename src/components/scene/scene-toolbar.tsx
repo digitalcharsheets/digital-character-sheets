@@ -196,6 +196,8 @@ export interface SceneToolbarProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  /** В мастерской история живёт в общей шапке, тулбар её не дублирует. */
+  hideHistory?: boolean;
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -305,6 +307,7 @@ export function SceneToolbar({
   canRedo,
   onUndo,
   onRedo,
+  hideHistory = false,
   zoom,
   onZoomIn,
   onZoomOut,
@@ -444,33 +447,37 @@ export function SceneToolbar({
             onSelect={onToolChange}
           />
         </ToolbarSection>
-        <ToolbarSeparator />
-        <ToolbarSection id="history" label={t('scenes.toolbarHistory')}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={readOnly || !canUndo}
-            onClick={onUndo}
-            aria-label={t('scenes.undo')}
-            title={t('scenes.undo')}
-            data-testid="scene-undo"
-          >
-            <Undo2 className="h-4 w-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            disabled={readOnly || !canRedo}
-            onClick={onRedo}
-            aria-label={t('scenes.redo')}
-            title={t('scenes.redo')}
-            data-testid="scene-redo"
-          >
-            <Redo2 className="h-4 w-4" aria-hidden />
-          </Button>
-        </ToolbarSection>
+        {hideHistory ? null : (
+          <>
+            <ToolbarSeparator />
+            <ToolbarSection id="history" label={t('scenes.toolbarHistory')}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={readOnly || !canUndo}
+                onClick={onUndo}
+                aria-label={t('scenes.undo')}
+                title={t('scenes.undo')}
+                data-testid="scene-undo"
+              >
+                <Undo2 className="h-4 w-4" aria-hidden />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={readOnly || !canRedo}
+                onClick={onRedo}
+                aria-label={t('scenes.redo')}
+                title={t('scenes.redo')}
+                data-testid="scene-redo"
+              >
+                <Redo2 className="h-4 w-4" aria-hidden />
+              </Button>
+            </ToolbarSection>
+          </>
+        )}
         {readOnly ? zoomControls : null}
       </div>
 
