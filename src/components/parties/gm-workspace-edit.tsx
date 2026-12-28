@@ -397,6 +397,25 @@ export function GmWorkspaceEdit({
   );
 
   const active = Boolean(scene && list.activeSceneId === scene.id);
+  const openLocation = (locationId: string) => {
+    library.selectLocation(locationId);
+    const location = list.locations.find((item) => item.id === locationId);
+    replaceGmQuery({
+      location: locationId,
+      chapter: location?.chapterId ?? null,
+    });
+  };
+  const workspaceTreeProps = {
+    list,
+    currentSceneId: selectedId,
+    activeSceneId: list.activeSceneId,
+    onOpen: openEditor,
+    onViewScene: openSceneViewer,
+    onViewLocation: openLocationViewer,
+    onOpenNodeMenu: treeActions.openNodeMenu,
+    onCreateChapter: treeActions.onCreateChapter,
+    onOpenLocation: openLocation,
+  };
 
   return (
     <SceneMemberColorsProvider roster={roster}>
@@ -450,28 +469,14 @@ export function GmWorkspaceEdit({
           </p>
         ) : null}
 
+        {isTabletScreen ? (
+          <GmRunScenes variant="strip" {...workspaceTreeProps} />
+        ) : null}
+
         <div className="flex min-h-0 flex-1">
-          <GmRunScenes
-            list={list}
-            variant="sidebar"
-            currentSceneId={selectedId}
-            activeSceneId={list.activeSceneId}
-            onOpen={openEditor}
-            onViewScene={openSceneViewer}
-            onViewLocation={openLocationViewer}
-            onOpenNodeMenu={treeActions.openNodeMenu}
-            onCreateChapter={treeActions.onCreateChapter}
-            onOpenLocation={(locationId) => {
-              library.selectLocation(locationId);
-              const location = list.locations.find(
-                (item) => item.id === locationId,
-              );
-              replaceGmQuery({
-                location: locationId,
-                chapter: location?.chapterId ?? null,
-              });
-            }}
-          />
+          {!isTabletScreen ? (
+            <GmRunScenes variant="sidebar" {...workspaceTreeProps} />
+          ) : null}
 
           <main className="bg-muted/30 flex min-h-0 min-w-0 flex-1 flex-col">
             {currentLocation ? (

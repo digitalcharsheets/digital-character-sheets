@@ -301,4 +301,27 @@ test.describe('мастерская: телефон', () => {
       await expect(page.getByTestId('gm-workspace-mode-run')).toHaveCount(0);
     },
   );
+
+  test(
+    'phone: прямой mode=edit остаётся ведением и объясняет ограничение',
+    { tag: ['@fast', '@mobile'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      await prepare(context, { account: 'run', language: 'en' });
+      await openApp(page, `/tables/${run!.id}/gm?mode=edit`);
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-edit')).toHaveCount(0);
+      await expect(
+        page
+          .getByText(
+            'Editing scenes and locations is available on desktop and tablet. On a phone you can only view them.',
+          )
+          .first(),
+      ).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBeNull();
+    },
+  );
 });

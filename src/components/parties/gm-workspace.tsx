@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { PageLoader } from '@/components/loader';
@@ -172,12 +172,15 @@ function GmWorkspace({
     isSmallScreen ? 'run' : initialMode,
   );
 
+  const phoneEditNoticeRef = useRef(false);
   useEffect(() => {
-    if (isSmallScreen && mode === 'edit') {
-      setMode('run');
-      replaceGmQuery({ mode: null });
-    }
-  }, [isSmallScreen, mode]);
+    if (!isSmallScreen || phoneEditNoticeRef.current) return;
+    if (initialMode !== 'edit' && mode !== 'edit') return;
+    phoneEditNoticeRef.current = true;
+    setMode('run');
+    replaceGmQuery({ mode: null });
+    toast({ title: t('scenes.mobileReadOnly') });
+  }, [initialMode, isSmallScreen, mode, t, toast]);
 
   const onActiveError = useCallback(() => {
     toast({

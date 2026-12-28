@@ -2,11 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { ChevronDown, ChevronRight, Eye, Plus } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  MoreHorizontal,
+  Plus,
+} from 'lucide-react';
 
 import type { SceneListData } from '@/components/scene/scene-client';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
+import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import type { SceneSummaryView } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
@@ -176,7 +183,9 @@ export function GmRunScenes({
   onCreateChapter?: () => void;
 }) {
   const { t } = useTranslation();
+  const { isTabletScreen } = useViewportFlags();
   const canManage = Boolean(onOpenNodeMenu || onCreateChapter);
+  const showNodeMenus = Boolean(onOpenNodeMenu) && isTabletScreen;
   const tree = useMemo(
     () =>
       buildRunSceneTree(
@@ -247,6 +256,24 @@ export function GmRunScenes({
       openNodeMenuAt(node, event.currentTarget);
     };
 
+  const nodeMenuButton = (node: GmRunSceneNode) =>
+    showNodeMenus ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size={isTabletScreen ? 'icon-md' : 'icon-sm'}
+        className="shrink-0"
+        data-testid="gm-run-scene-node-menu"
+        data-node-kind={node.kind}
+        data-node-id={node.id}
+        aria-label={t('scenes.treeActions')}
+        title={t('scenes.treeActions')}
+        onClick={(event) => openNodeMenuAt(node, event.currentTarget)}
+      >
+        <MoreHorizontal aria-hidden className="h-4 w-4" />
+      </Button>
+    ) : null;
+
   const sceneButton = (
     scene: SceneSummaryView,
     groupLabel: string,
@@ -254,6 +281,7 @@ export function GmRunScenes({
   ) => {
     const active = scene.id === activeSceneId;
     const current = scene.id === currentSceneId;
+    const hasActions = Boolean(onViewScene || showNodeMenus);
     const button = (
       <button
         key={onViewScene ? undefined : scene.id}
@@ -279,8 +307,8 @@ export function GmRunScenes({
             : current
               ? 'bg-primary-soft text-primary-soft-foreground font-semibold'
               : 'hover:bg-muted',
-          !compact && !onViewScene && 'w-full',
-          !compact && onViewScene && 'min-w-0 flex-1',
+          !compact && !hasActions && 'w-full',
+          !compact && hasActions && 'min-w-0 flex-1',
         )}
       >
         <span
@@ -299,7 +327,7 @@ export function GmRunScenes({
         </span>
       </button>
     );
-    if (!onViewScene) return button;
+    if (!hasActions) return button;
     return (
       <span
         key={scene.id}
@@ -309,19 +337,22 @@ export function GmRunScenes({
         )}
       >
         {button}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0"
-          data-testid="gm-run-scene-view"
-          data-scene-id={scene.id}
-          aria-label={t('scenes.previewSceneNamed', { name: scene.name })}
-          title={t('scenes.previewSceneNamed', { name: scene.name })}
-          onClick={() => onViewScene(scene.id)}
-        >
-          <Eye aria-hidden className="h-3.5 w-3.5" />
-        </Button>
+        {onViewScene ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size={isTabletScreen ? 'icon-md' : 'icon-sm'}
+            className="shrink-0"
+            data-testid="gm-run-scene-view"
+            data-scene-id={scene.id}
+            aria-label={t('scenes.previewSceneNamed', { name: scene.name })}
+            title={t('scenes.previewSceneNamed', { name: scene.name })}
+            onClick={() => onViewScene(scene.id)}
+          >
+            <Eye aria-hidden className="h-3.5 w-3.5" />
+          </Button>
+        ) : null}
+        {nodeMenuButton({ kind: 'scene', id: scene.id })}
       </span>
     );
   };
@@ -428,6 +459,7 @@ export function GmRunScenes({
               <span className={chapterLabelClass}>{chapter.label}</span>
               {activeDot(chapterOpen, chapterHasActive(chapter))}
             </button>
+            {nodeMenuButton({ kind: 'chapter', id: chapter.id })}
             {chapterOpen ? (
               <div
                 id={domId('chapter', chapter.key)}
@@ -484,6 +516,12 @@ export function GmRunScenes({
                         {activeDot(leafOpen, hasActive(leaf))}
                       </button>
                       {locationViewButton(leaf)}
+                      {leaf.kind === 'location' && leaf.locationId
+                        ? nodeMenuButton({
+                            kind: 'location',
+                            id: leaf.locationId,
+                          })
+                        : null}
                       {leafOpen ? leafChildren(leaf) : null}
                     </div>
                   );
@@ -532,6 +570,19 @@ export function GmRunScenes({
         aria-label={t('scenes.runScenesList')}
         className="border-border bg-background flex flex-none items-center gap-2 overflow-x-auto border-b px-3 py-2"
       >
+        {onCreateChapter ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-md"
+            onClick={onCreateChapter}
+            data-testid="gm-run-scene-create-chapter"
+            aria-label={t('scenes.newChapterTitle')}
+            title={t('scenes.newChapterTitle')}
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+          </Button>
+        ) : null}
         {chapterNodes}
       </div>
     );
