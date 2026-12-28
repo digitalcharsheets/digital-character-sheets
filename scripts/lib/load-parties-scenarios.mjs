@@ -58,10 +58,11 @@ async function requestJson(
     body,
     ifMatch,
     ifNoneMatch,
+    extraHeaders,
     timeoutMs = REQUEST_TIMEOUT_MS,
   },
 ) {
-  const headers = {};
+  const headers = { ...extraHeaders };
   if (ip) headers['x-forwarded-for'] = ip;
   if (cookie) headers.cookie = cookie;
   if (ifMatch) headers['if-match'] = ifMatch;
@@ -684,6 +685,9 @@ async function patchGmScene(state, loadMetrics, gm, dataDir) {
     ip: gm.account.ip,
     method: 'PATCH',
     ifMatch: `"${gm.rev}"`,
+    // Профиль имитирует экран ведения; явный runtime-признак не обновляет
+    // `.bak` сцены, и именно это сокращение write-работы здесь измеряется.
+    extraHeaders: { 'x-dcs-scene-save': 'runtime' },
     body: {
       tokens,
       ...(gm.initiative === undefined ? {} : { initiative: gm.initiative }),

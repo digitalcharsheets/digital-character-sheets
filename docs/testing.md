@@ -2355,8 +2355,9 @@ when only party scenarios are selected.
   polls on the 4 s/10 s timers while the stream is live. No sheet writes.
 - `party-active` runs the same viewers plus 20 GMs. Each GM opens a table SSE for
   the workspace status (`party.display`) and moves a token in the active scene
-  through the runtime autosave interval; the 10 s status poll is gone. It also
-  records scene/party file rewrites, backups and server RSS.
+  through the runtime autosave interval, sending the explicit
+  `X-DCS-Scene-Save: runtime` marker like the run screen; the 10 s status poll
+  is gone. It also records scene/party file rewrites, backups and server RSS.
 
 The fixture creates 30 scenes per table and one visible active scene with
 eight linked PC tokens and initiative. Every account and TV gets its own
