@@ -27,17 +27,17 @@ invites, documents) is described in [api.md](api.md) and
 
 ## Routes
 
-| Route                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                                               | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `/tables`                                         | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states                                                                                                                                                                                                                                                                         |
-| `/tables/new`                                     | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry) |
-| `/tables/[id]`                                    | Table screen, role-aware; the header arrow returns to where the table was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `/tables/[id]/gm`                                 | GM scene workspace (`SCENEWORKSPACE`): one scene session serves **Run game** and inline editing (`?mode=edit`); the header switch waits for pending PATCH and updates the URL without reload. Persistent `?scene=` selects the current scene, edit mode adds `?location=`/`?chapter=`; F5 keeps mode and place. The same chapter/location/scene tree is used in both modes; `/tables/[id]/run` is an old alias that redirects here preserving the query. Only the GM may enter; players and outsiders get the shared forbidden state             |
-| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `/join/[code]`                                    | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`)                                                                                                                                                                                                                                                                               |
-| `/archive`                                        | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `/display/[token]`                                | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session                                                                                                   |
+| Route                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                               | "My Games": per-role table slices above characters, at most three cells per tab, first-run tracks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `/tables`                                         | Table list: active tables by default; `?archived=1` is the read-only archived list. The header has **Create table** and, when active tables exist, **Join by code**; the dashboard **My tables** card header keeps only **All tables**. Join remains in the empty states                                                                                                                                                                                                                                                                                                                           |
+| `/tables/new`                                     | Game → edition → details; the edition is fixed on creation. Steps live in the URL (`?game=…`, then `&edition=…`): reload and deep links open the same step; step transitions and in-step **Back** use `replace`, while the first step's **Back to tables** and the footer **Cancel** are back-like to `/tables`. The wizard therefore occupies one history entry and browser **Back** leaves it to the page it was opened from. The created-table screen keeps the details URL and shows the header arrow (origin, or `/tables` on a cold entry)                                                   |
+| `/tables/[id]`                                    | Table screen, role-aware; the header arrow returns to where the table was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `/tables/[id]/gm`                                 | GM scene workspace (`SCENEWORKSPACE`): one scene session serves **Run game** and inline editing (`?mode=edit`); the header switch waits for pending PATCH and updates the URL without reload. Persistent `?scene=` selects the current scene, edit mode adds `?location=`/`?chapter=`, and the read-only viewers use `?sceneView=`/`?locationView=`; F5 keeps mode and place. The same chapter/location/scene tree is used in both modes; `/tables/[id]/run` is an old alias that redirects here preserving the query. Only the GM may enter; players and outsiders get the shared forbidden state |
+| `/tables/[id]/character/[memberId]/[characterId]` | Read-only sheet through a grant; returns to the table tab it was opened from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `/join/[code]`                                    | Join confirmation: `GET ?code=` previews the table (name, description, game, edition, default access, `alreadyMember`) without mutating; membership is created only by `POST`. No header arrow; **Back to tables** returns to the previous place (cold: `/tables`)                                                                                                                                                                                                                                                                                                                                 |
+| `/archive`                                        | Archive page in the order **Characters → Tables → Trash**; `?tab=archive\|tables\|trash` selects it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `/display/[token]`                                | Public read-only screen for a TV/tablet (bearer token, no sign-in): active scene, party vitals, visible NPC/enemies and initiative; polls `/api/display/{token}` every 2.5 s with `ETag`, revokes and archives answer `404`. On a TV the scene has three views — flat map, skew and diorama (default) — and is auto-fitted to the occupied content and the 4:3 frame (D81); the GM can push a view from the run screen for the current session                                                                                                                                                     |
 
 The **Tables (N)** popover in a sheet header can also start **Join by code**:
 the code opens the same `/join/<code>` confirmation, and the sheet can be
@@ -47,45 +47,12 @@ The dashboard, `/tables`, `/tables/[id]` and `/settings` use the standard conten
 width; the creation wizard uses the wide column and the join confirmation the
 auth column ([architecture.md](architecture.md#page-shell-and-widths)).
 
-For the GM the table’s **Scenes** tab is a **library** built around chapters and
-locations. The left panel lists chapters in their manual order (drag and drop,
-or the up/down actions in the chapter menu); the selected chapter shows its
-locations as cards with a mosaic preview, and its standalone scenes as scene
-cards. Scenes without a chapter or location (for example, scenes that had no
-folder before the upgrade) appear under **No chapter**, so migration data stays
-reachable. A location has a **fixed canvas** of `cols`×`rows` cells (presets
-48×32, the default, and 72×48; the editor lets the GM enter a custom size of
-8–150 cells per side, while 8–480 stays the technical/import limit for legacy
-data and API; D71) and every scene must fit it.
-The scene editor offers size presets 24×16 (default), 24×24 and 16×12; a scene
-inside a location inherits the location’s `unit`/`size` and background. The
-Scenes tab uses one status term, **Live** (RU «В эфире»), for the scene on the
-table display: the library counter row carries the single indicator
-`● Live: name · 14 / 200` (or `● Not live · …`), scene and location cards show
-no status badge (the active card keeps its ring and the activation button its
-`aria-pressed`/title), and the old «On TV»/«On screen» wording is gone (D81). A
-location card’s image opens a full-screen read-only **location viewer** (D71):
-all its scenes are drawn as one composite map at their integer `x`/`y` cells on
-the canvas with zoom/pan, the active scene is outlined; clicking a scene tile
-opens that scene in the full-screen scene viewer on top, and «Open overview» or
-the card’s **Open** button opens the **location overview**. The viewer
-shows the location's portals read-only, and at zoom >1 the map can be panned by
-dragging anywhere, including over scene tiles (a short click still opens the
-scene); the selected chapter, overview and viewer survive a reload through URL
-parameters (D72), and the scene viewer is addressable as `sceneView=sc_…`
-(D79). Browser **Back** and **Forward** walk the Scenes layers in order
-(chapter → location overview → location viewer → scene viewer); the scroll
-position of the library and the overview comes back after Back, a new
-transition starts at the top, and F5 restores the layer from the URL. The global
-back stack treats each layer as a place: returning to the table from a sheet or
-another screen restores the Scenes tab and the layer (`tab=scenes` plus the
-`chapter`/`location`/`locationView`/`sceneView` parameters), and the header
-arrow matches browser Back. The scene editor is not part of this history:
-«Готово»/Esc close it and return to the gallery, and
-`?tab=scenes&scene=sc_…` still opens the editor once and clears the parameter
-(`?scene=` is transient and never becomes a Back target); `tab`, foreign URL
-parameters and the hash are kept, and an in-app close of an overlay does not
-leave duplicate history records.
+The GM **Scenes** tab of a table is a read-only **launcher**: chapters, locations and scenes are shown with the same cards and previews as the workspace, the header shows the active scene with its **Live** status, and the buttons **Open workspace** / **Edit scene** lead to `/gm` (`SCENEWORKSPACE`). It is not a second editor: managing chapters, locations and scenes, ordering, the active toggle and inline editing live in the workspace tree. The player's tab remains the role-filtered read-only gallery described below; the old GM library/editor and its `?legacy=1` fallback have been removed.
+
+A location has a **fixed canvas** of `cols`×`rows` cells (presets 48×32, the default, and 72×48; the editor lets the GM enter a custom size of 8–150 cells per side, while 8–480 stays the technical/import limit for legacy data and API; D71) and every scene must fit it. A scene editor offers size presets 24×16 (default), 24×24 and 16×12; a scene inside a location inherits the location’s `unit`/`size` and background. A location card's image opens the read-only **LocationViewer** (composite map, zoom/pan, scene tiles open the SceneViewer on top); **Open overview** or the card's **Open** opens the location overview in the workspace.
+
+The workspace uses one scene session for **Run game** and inline editing (`?mode=edit`); the shared header switch flushes a pending PATCH and updates the URL without reload. `mode`, `scene`, `location`, `chapter`, `sceneView` and `locationView` are the workspace URL state, so F5 keeps the mode and place. Old GM Scenes-tab `scene`, `chapter`, `location`, `locationView` and `sceneView` links redirect to `/gm`; `PlayerSceneView` is unchanged. The old Scenes-tab history stack and portal editor are gone.
+
 In the overview, clicking a tile selects a scene and **Show** makes it live on
 the existing table display; the selected-scene panel sits above two sidebar
 tabs and stays visible on both, the **Scenes in this location** tab carries the
@@ -370,10 +337,9 @@ button pan) and an inspector with per-scene initiative (enabled toggle, round,
 next/previous turn, manual values) plus manual current/max vitals for unlinked tokens (neutral “HP / Wounds” label, so
 the core stays game-agnostic). It saves with an explicit
 Save button / `Ctrl+S` plus a 60-second safety autosave and a conflict dialog on
-`409`; a scene edit never moves the party `rev`. Unsaved edits are kept when the
-GM switches scenes (a save/discard dialog appears) or leaves the Scenes tab (the
-draft is restored from `sessionStorage` when the same scene revision is opened
-again). Each scene has a
+`409`; a scene edit never moves the party `rev`. The workspace flushes pending
+edits when the GM switches modes or leaves through its header; the draft is
+restored from `sessionStorage` when the same scene revision is opened again. Each scene has a
 `visibleToPlayers` switch (default off): players get a read-only Scenes gallery
 of only the scenes the GM opened, with hidden tokens and `showHp: false`
 vitals filtered by the server — in fact player scene and location payloads
@@ -794,7 +760,7 @@ persisted inside the table (`scenes.ts`), while the scene engine itself is the
 separate `@/lib/scene` system; the table keeps the route wrapper, the active
 scene service and the player/read adapters.
 
-Client data for the Scenes tab is split by ownership:
+Client data for the Scenes surfaces is split by ownership:
 [`scene-client.ts`](../src/components/scene/scene-client.ts) covers the scene
 side (list with chapters/locations, one scene, gallery preview, roster, create,
 scene `PATCH` with `If-Match`, order, delete, active scene), while

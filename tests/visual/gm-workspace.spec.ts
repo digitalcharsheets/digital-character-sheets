@@ -2,7 +2,13 @@ import { expect, test } from '@playwright/test';
 
 import { fetchRunScene } from './gm-run-helpers';
 import { workspaceHall } from './gm-workspace-helpers';
-import { getRunParty, openApp, prepare, screenshotPage } from './helpers';
+import {
+  expectNoHorizontalOverflow,
+  getRunParty,
+  openApp,
+  prepare,
+  screenshotPage,
+} from './helpers';
 
 /**
  * ─── LANDMARK: GM WORKSPACE MODES ─────────────────────────────────────────
@@ -283,6 +289,63 @@ test.describe('мастерская: режимы', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chapter'))
         .not.toBeNull();
+    },
+  );
+});
+
+test.describe('мастерская: desktop-раскладка', () => {
+  test(
+    'desktop: дерево, канвас и инспектор на 1300 и 1920',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const { partyId, hall } = await workspaceHall(page, context);
+      for (const width of [1300, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall.id}`);
+        await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+        await expect(
+          page.locator('[data-testid="gm-run-scenes"][data-variant="sidebar"]'),
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-testid="gm-run-scenes"][data-variant="strip"]'),
+        ).toHaveCount(0);
+        await expect(page.getByTestId('scene-canvas')).toBeVisible();
+        await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        const canvas = await page.getByTestId('scene-canvas').boundingBox();
+        expect(canvas, 'канвас имеет геометрию').not.toBeNull();
+        expect(canvas!.width).toBeGreaterThan(300);
+      }
+    },
+  );
+});
+
+test.describe('мастерская: клавиатура дерева', () => {
+  test(
+    'desktop: стрелки, Home/End и Shift+F10 по дереву сцен',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const { partyId, hall } = await workspaceHall(page, context);
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall.id}`);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      const tree = page.locator(
+        '[data-testid="gm-run-scenes"][data-variant="sidebar"]',
+      );
+      const items = tree.locator(
+        '[data-testid="gm-run-scene-chapter-toggle"]:visible, [data-testid="gm-run-scene-group-toggle"]:visible, [data-testid="gm-run-scene-item"]:visible',
+      );
+      await expect(items.first()).toBeVisible();
+      await items.first().focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.nth(1)).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(items.last()).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press('Shift+F10');
+      await expect(page.getByTestId('gm-workspace-tree-menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('gm-workspace-tree-menu')).toHaveCount(0);
     },
   );
 });

@@ -168,15 +168,15 @@ party 5, export 5.11 and API 1.20.0; the scene v12 wall mode is described in
 and the `scene-stroke-width` visual scenario are described in
 [scene.md](scene.md#wall-thickness-r-11-v11-d85).
 
-Client data for the scenes tab lives in one layer:
+Client data for the scenes surfaces lives in one layer:
 [`scene-client.ts`](../../src/components/scene/scene-client.ts) (list, one
 scene, preview, roster, create, order, delete, active scene, plus chapter,
 location and placement calls) and the hooks/controllers under
-`src/components/scene/`; `scene-editor.tsx`, the library and the location
+`src/components/scene/`; `gm-workspace-edit.tsx`, the launcher and the location
 overview contain no direct `fetch`.
 
-Two Scenes-tab helper groups live in `components/parties/` next to the screen
-that uses them. [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts)
+Scene surface helpers live in `components/parties/` next to the screen that
+uses them. [`layout-door-links.ts`](../../src/lib/parties/layout-door-links.ts)
 (519) is the pure adjacent-door plan (D78, D82): one mutual portal pair per
 neighbouring scene pair with doors on the shared side, `pair` for a new pair
 and `complete` for a pair whose forward portal is already saved at the planned
@@ -186,19 +186,6 @@ door point and whose reverse side is missing, `already-linked`/`limit`/`no-door`
 (completion rows carry the `door-link-complete` badge and `data-mode="complete"`)
 and apply pairs sequentially through the existing `saveScenePortals` queue
 (fresh `If-Match`, list refresh, partial-failure retry).
-[`scene-library-history.ts`](../../src/components/parties/scene-library-history.ts)
-owns the browser history/scroll rules of the tab (D79): the `dcsScenes` marker
-in `history.state` (role, depth, base, `scrollTop`) with Next.js/foreign
-fields preserved, push/replace decisions, overlay close (`history.back()` or
-`replaceState`), `main#main-content` scroll memory keyed by canonical URL and
-depth, `sceneView` resolution and `repairSceneLibraryHistory` after an RSC
-patch; [`scene-library-url.ts`](../../src/components/parties/scene-library-url.ts)
-reads/writes the URL (`chapter`, `location`, `locationView`, `sceneView`, with
-`tab`/`scene`/hash preserved) and
-[`use-scene-library-url.ts`](../../src/components/parties/use-scene-library-url.ts)
-orchestrates `pushState`/`popstate` without touching the editor, which stays
-outside history.
-
 **Door links: completing the reverse side (D82).** If the second PATCH of a
 D78 pair fails, the first portal stays in the source scene and the pair used
 to be skipped as `already-linked` on the next run, leaving it one-way. The
@@ -227,13 +214,14 @@ placed exactly at the planned door point is indistinguishable from an automatic
 one and is completed with a reverse portal; labelled or otherwise placed
 manual portals are untouched.
 
-**Scenes-tab air status (D81).** The Scenes tab and the run/edit screens call
-the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirNamed`,
+**Scenes air status (D81).** The Scenes launcher, the workspace and the run/edit
+screens call the scene on the table display **В эфире / Live** (`scenes.onAir`, `onAirNamed`,
 `onAirScene`, `notOnAir`, `showOnAir`, `showOnAirNamed`, `activeOnAirNamed`,
 `mapTileOnAir`), while the TV header keeps `display.live` for the link/
-connection state. The library shows one indicator in the counter row
-(`● Live: name · 14 / 200` or `● Not live · …`) and removes the badges from
-scene and location cards; the location overview shows one pill in the «Scenes
+connection state. The launcher shows the active scene in its header as `Live: name` / `Not live`
+and the read-only library keeps one counter indicator, with no activation
+controls; editable activation stays in the workspace tree/header and location
+overview; the location overview shows one pill in the «Scenes
 in location» section header (the old header pill is removed); GM-RUN's header
 carries no `Live: name` / `Not live` scene badge: it shows the current scene
 name and its location/chapter context (full text in `title`, readable at
@@ -310,10 +298,11 @@ factory.
   exactly one unlabelled forward portal at the planned door point is completed
   by adding only the reverse side (the limit applies to the target scene for a
   completion and to both scenes for a new pair), and the action is
-  deterministic and idempotent (D78/D82). The Scenes tab keeps the URL as the
-  single source: user transitions push one history record, normalization and
-  overlay replacement do not, `history.state` keeps Next.js and foreign fields,
-  and the editor stays out of history (D78/D79).
+  deterministic and idempotent (D78/D82). The workspace keeps `mode`, `scene`,
+  `location`, `chapter` and viewer parameters on `/gm` as URL state; old
+  Scenes-tab layer links redirect there. The old library history stack and the
+  `SceneEditor` portal were removed with SCENEWORKSPACE (see D79 and
+  [parties.md](../parties.md)).
 - An invite is 8 Crockford characters (no I, L, O, U), stored only as
   HMAC-SHA256; the common code is derived from the party id, issue time and
   invite key, and only a code whose re-derivation matches the stored hash is
@@ -366,15 +355,13 @@ factory.
   `location-door-links-ui.test.ts` and
   `location-door-links-complete-ui.test.ts`, with
   `tests/support/door-links-fixtures.ts` and `door-links-ui-harness.ts`.
-  `tests/unit/parties/scene-library-url.test.ts`,
-  `scene-library-history.test.ts`,
   `tests/unit/api/party-if-match-lists.test.ts`,
   `tests/unit/parties-scenes-single-read.test.ts` and
-  `tests/unit/parties/location-map-overview.test.ts` cover the Scenes-tab
-  URL/history, list consistency and overview controls. Browser scenarios:
-  `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` and
-  `tests/visual/scene-history.spec.ts`, with `scene-door-links-helpers.ts` and
-  `scene-history-helpers.ts`.
+  `tests/unit/parties/location-map-overview.test.ts` cover list consistency and
+  overview controls. Browser scenarios:
+  `tests/visual/scene-door-links.spec.ts` + `.tablet.spec.ts` with
+  `scene-door-links-helpers.ts`; workspace URL/redirect scenarios live in
+  `gm-workspace.spec.ts` and `gm-scenes-launcher.spec.ts`.
 - The Scenes-tab air-status rules (D81) are covered by
   `tests/unit/parties/scenes-on-air.test.ts`, `location-on-air.test.ts`,
   `tests/unit/scene/gm-run-scenes-on-air.test.ts`, the updated
@@ -441,16 +428,16 @@ factory.
 - Scene persistence and the SVG view adapter live in `src/lib/parties` by design
   (the data owner keeps files, locks and `requireGm`), while the engine itself is
   the `src/lib/scene` system. The boundary is enforced by `systems:check`.
-- Scene UI moved out: the table keeps only the thin
-  [`scene-editor.tsx`](../../src/components/parties/scene-editor.tsx) view and
-  [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
+- Scene UI lives in the workspace: [`gm-workspace-edit.tsx`](../../src/components/parties/gm-workspace-edit.tsx)
+  composes the shared [`scene-editor-pane.tsx`](../../src/components/parties/scene-editor-pane.tsx)
+  and [`scene-inspector.tsx`](../../src/components/parties/scene-inspector.tsx)
   panel switcher (four tabs); panels, the vertex overlay, layers, export,
   templates, clipboard, token-group selection (`scene-token-group-selection.ts`)
-  and the controller live in `src/components/scene/`.
-  The door-links control/dialog and the Scenes history/URL helpers stay in
-  `components/parties/` because they belong to the location overview and the
-  tab shell; the create/duplicate flows (`use-scene-scene-actions.ts`,
-  `scene-create-dialog.tsx`) stay there because they belong to the library
+  and the controller live in `src/components/scene/`. The old `SceneEditor`
+  portal and its URL/history helpers were removed with SCENEWORKSPACE.
+  The door-links control/dialog stay in `components/parties/` because they
+  belong to the location overview; the create/duplicate flows
+  (`use-scene-scene-actions.ts`, `scene-create-dialog.tsx`) stay there too
   create dialog; `layout-door-links.ts` is a pure helper in
   `src/lib/parties/`. User templates are browser-local per table
   (`dcs:scene-templates:<partyId>`, at most 20, D83): not in the data directory,

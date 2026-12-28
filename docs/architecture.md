@@ -324,7 +324,7 @@ centralized in `navigation-trail.ts`:
   add a history step, so the arrow walks their tab history. Scenes layers push
   entries, so browser Back walks those layers, and closing an overlay does not
   leave a step (see [parties.md](parties.md)).
-- **One-shot parameters** (`?panel=notes`, `?scene=`, `?setup_phrase`) are
+- **One-shot parameters** (`?panel=notes`, `?setup_phrase`) are
   cleaned with `replaceState` and are never Back targets. Wizard steps are
   addressable in the URL, but step transitions replace the entry and the wizard
   screens hide the header arrow; `/new` removes the wizard from history on

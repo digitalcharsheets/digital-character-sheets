@@ -244,8 +244,47 @@ export function GmRunScenes({
     const rect = element.getBoundingClientRect();
     onOpenNodeMenu(node, { x: rect.left + 24, y: rect.bottom });
   };
+  const moveTreeFocus = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return false;
+    }
+    const tree = event.currentTarget.closest<HTMLElement>(
+      '[data-testid="gm-run-scenes"]',
+    );
+    if (!tree) return false;
+    const items = Array.from(
+      tree.querySelectorAll<HTMLElement>(
+        '[data-testid="gm-run-scene-chapter-toggle"], [data-testid="gm-run-scene-group-toggle"], [data-testid="gm-run-scene-item"]',
+      ),
+    ).filter((item) => item.offsetParent !== null);
+    if (items.length === 0) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = event.currentTarget as HTMLElement;
+    const index = items.indexOf(current);
+    let next = index;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowDown')
+      next = Math.min(items.length - 1, index + 1);
+    else next = Math.max(0, index - 1);
+    if (next !== index) items[next]?.focus();
+    return true;
+  };
+
+  /** Стрелки по дереву работают и у групп без своего узла (standalone). */
+  const treeKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    moveTreeFocus(event);
+  };
+
   const nodeKeyDown =
     (node: GmRunSceneNode) => (event: React.KeyboardEvent<HTMLElement>) => {
+      if (moveTreeFocus(event)) return;
       if (
         event.key !== 'ContextMenu' &&
         !(event.shiftKey && event.key === 'F10')
@@ -495,7 +534,7 @@ export function GmRunScenes({
                                 kind: 'location',
                                 id: leaf.locationId,
                               })
-                            : undefined
+                            : treeKeyDown
                         }
                         className={leafButtonClass}
                       >
