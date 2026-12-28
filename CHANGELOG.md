@@ -27,6 +27,8 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+## [0.63.0-rc.3] - 2026-12-28
+
 ### Changed
 
 - **Scene tree became the library.** In the GM workspace the edit tree now manages chapters, locations and scenes via context actions (mouse/Shift+F10, or ⋯ on touch): create/rename/delete/reorder, move scenes between chapters and locations, create from templates, duplicate, and toggle live; keyboard arrows/Home/End walk the tree. Empty chapters/locations are visible only in edit mode; the old library’s chapter/location dialogs are shared. The embedded location overview no longer repeats its own back button, title or Done in the workspace.
