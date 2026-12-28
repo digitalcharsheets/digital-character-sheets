@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  dismissWelcome,
   fetchCharacters,
   openApp,
   prepare,
@@ -63,6 +64,7 @@ test.describe('авторизация через UI', () => {
     await page.waitForURL((url) => !url.pathname.startsWith('/login'), {
       timeout: 30_000,
     });
+    await dismissWelcome(page);
 
     await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
 

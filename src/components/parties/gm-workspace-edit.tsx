@@ -448,9 +448,13 @@ export function GmWorkspaceEdit({
             onTvViewChange={handleTvViewChange}
             occlusionMode={occlusionMode}
             onToggleOcclusion={toggleOcclusion}
-            panelOpen={isTabletScreen ? panelOpen : undefined}
+            panelOpen={
+              isTabletScreen && scene && !currentLocation
+                ? panelOpen
+                : undefined
+            }
             onTogglePanel={
-              isTabletScreen
+              isTabletScreen && scene && !currentLocation
                 ? () => setPanelOpen((current) => !current)
                 : undefined
             }

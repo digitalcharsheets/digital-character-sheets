@@ -266,6 +266,14 @@ export function useSceneContextMenu({
         left: clamp(selectionBox.right - triggerSize.width, maxLeft),
         top: clamp(selectionBox.bottom + TRIGGER_ABOVE_GAP, maxTop),
       },
+      {
+        left: Math.max(8, rect.width - triggerSize.width - 8),
+        top: 8,
+      },
+      {
+        left: 8,
+        top: 8,
+      },
     ];
     const overlapArea = (candidate: { left: number; top: number }) =>
       tokenGuards.reduce((area, guard) => {

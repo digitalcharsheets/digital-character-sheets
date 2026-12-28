@@ -270,6 +270,7 @@ test.describe('login: вход, регистрация, восстановлен
     };
 
     await registerViaUI(page, account);
+    await dismissWelcome(page);
 
     await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
     const session = await page.evaluate(() =>

@@ -12,7 +12,6 @@ import {
   clearKnifeSelection,
   expectKnifeDomCounts,
   expectKnifeWindowSaved,
-  KNIFE_AFTER_WINDOW_COUNT,
   KNIFE_DOM_AFTER_SPLIT,
   KNIFE_DOM_AFTER_WINDOW,
   KNIFE_DOM_SEED,
@@ -20,7 +19,6 @@ import {
   knifeWindowArch,
   knifeWindowWall,
   openKnifeEditor,
-  openKnifeEditorFromGallery,
   readKnifeScene,
   seedKnifeParty,
   selectKnifeSplit,
@@ -94,10 +92,10 @@ test.describe('нож: круг, стена и окно (планшет)', () =>
       'нож Window (планшет): axe serious/critical',
     ).toEqual([]);
 
-    // F5: редактор закрылся, сцена сохранила дуги и части прямой.
+    // F5: мастерская сохраняет режим и сцену; правка уже на сервере.
     await reloadApp(page);
-    await expect(page.getByTestId('scenes-library')).toBeVisible();
-    await openKnifeEditorFromGallery(page, KNIFE_AFTER_WINDOW_COUNT);
+    await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+    await expect(page.getByTestId('scene-canvas')).toBeVisible();
     await expectKnifeDomCounts(page, KNIFE_DOM_AFTER_WINDOW);
     expectKnifeWindowSaved(await readKnifeScene(page, scratch));
     await expectNoToasts(page);

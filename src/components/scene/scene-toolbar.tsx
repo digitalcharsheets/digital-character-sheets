@@ -56,18 +56,11 @@ import { cn } from '@/lib/utils';
 
 /**
  * ─── LANDMARK: SCENE TOOLBAR ──────────────────────────────────────────────
- * Две строки редактора: сверху секции инструментов (взаимодействие, формы,
- * токен, история, масштаб) с разделителями, снизу — контекст выбранного
- * инструмента. Роль поверхности живёт в контексте форм, а не отдельной
- * постоянной строкой: у «Выбора» и «Рамки» там действия выделения и
- * группировка, у руки — пресеты масштаба, у кривой — поверхности и замыкание
- * контура, у ножа — режим и подсказка, у метки — размер/прозрачность новых
- * меток, у токена — вид/размер новых токенов.
+ * Две строки: сверху секции инструментов, снизу — контекст выбранного
+ * инструмента; жесты и режим конкретного инструмента живут в контексте.
  */
 
 const INTERACTION_TOOLS: readonly SceneTool[] = ['select', 'hand', 'marquee'];
-// «Нож» живёт в секции форм: это инструмент разрезания геометрии, а не
-// отдельный режим взаимодействия. Порядок: фигуры, затем кривая и нож.
 const SHAPE_TOOLS: readonly SceneTool[] = [
   'rect',
   'ellipse',
@@ -238,10 +231,12 @@ function ToolbarSeparator() {
 function ToolbarSection({
   id,
   label,
+  nowrap,
   children,
 }: {
   id: string;
   label: string;
+  nowrap?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -249,7 +244,7 @@ function ToolbarSection({
       role="group"
       aria-label={label}
       data-testid={`scene-toolbar-section-${id}`}
-      className="flex flex-wrap items-center gap-0.5"
+      className={`flex items-center gap-0.5 ${nowrap ? 'flex-nowrap' : 'flex-wrap'}`}
     >
       {children}
     </div>
@@ -358,7 +353,7 @@ export function SceneToolbar({
   const zoomControls = (
     <>
       <ToolbarSeparator />
-      <ToolbarSection id="zoom" label={t('scenes.toolbarZoom')}>
+      <ToolbarSection id="zoom" label={t('scenes.toolbarZoom')} nowrap>
         <Button
           type="button"
           variant="ghost"
@@ -486,308 +481,316 @@ export function SceneToolbar({
           role="group"
           aria-label={t(CONTEXT_LABEL[tool])}
           data-testid="scene-toolbar-context"
-          className="border-border/60 flex flex-wrap items-center gap-1 border-t pt-1"
+          className="border-border/60 flex items-center gap-1 border-t pt-1"
         >
-          {isSelectionTool ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canSelectAll}
-                data-testid="scene-select-all"
-                onClick={onSelectAll}
-              >
-                {t('scenes.selectAll')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canInvertSelection}
-                data-testid="scene-invert-selection"
-                onClick={onInvertSelection}
-              >
-                {t('scenes.invertSelection')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={selection === null}
-                data-testid="scene-clear-selection"
-                onClick={onClearSelection}
-              >
-                {t('scenes.deselect')}
-              </Button>
-              {selection === null ? null : (
+          <div className="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+            {isSelectionTool ? (
+              <>
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  data-testid="scene-delete-selection"
-                  onClick={onDeleteSelection}
+                  disabled={!canSelectAll}
+                  data-testid="scene-select-all"
+                  onClick={onSelectAll}
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                  {t('scenes.deleteSelection')}
+                  {t('scenes.selectAll')}
                 </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canGroup}
-                title={groupTitle}
-                data-testid="scene-group-selection"
-                onClick={onGroupSelection}
-              >
-                <Group className="h-3.5 w-3.5" aria-hidden />
-                {t('scenes.group')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!canUngroup}
-                title={groupTitle}
-                data-testid="scene-ungroup-selection"
-                onClick={onUngroupSelection}
-              >
-                <Ungroup className="h-3.5 w-3.5" aria-hidden />
-                {t('scenes.ungroup')}
-              </Button>
-              {mixedSelection ? (
-                <span
-                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
-                  data-testid="scene-group-mixed-hint"
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canInvertSelection}
+                  data-testid="scene-invert-selection"
+                  onClick={onInvertSelection}
                 >
-                  {t('scenes.groupMixedHint')}
-                </span>
-              ) : tokenGroup ? (
-                <span
-                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
-                  data-testid="scene-token-group-hint"
+                  {t('scenes.invertSelection')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={selection === null}
+                  data-testid="scene-clear-selection"
+                  onClick={onClearSelection}
                 >
-                  {t('scenes.tokenGroupLabel', {
-                    count: tokenGroup.members.length,
-                  })}
-                </span>
-              ) : vertexHint ? (
-                /* Длинная подсказка о ручках не помещается в строку и
+                  {t('scenes.deselect')}
+                </Button>
+                {selection === null ? null : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="scene-delete-selection"
+                    onClick={onDeleteSelection}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    {t('scenes.deleteSelection')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canGroup}
+                  title={groupTitle}
+                  data-testid="scene-group-selection"
+                  onClick={onGroupSelection}
+                >
+                  <Group className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.group')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!canUngroup}
+                  title={groupTitle}
+                  data-testid="scene-ungroup-selection"
+                  onClick={onUngroupSelection}
+                >
+                  <Ungroup className="h-3.5 w-3.5" aria-hidden />
+                  {t('scenes.ungroup')}
+                </Button>
+                {mixedSelection ? (
+                  <span
+                    className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
+                    data-testid="scene-group-mixed-hint"
+                  >
+                    {t('scenes.groupMixedHint')}
+                  </span>
+                ) : tokenGroup ? (
+                  <span
+                    className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
+                    data-testid="scene-token-group-hint"
+                  >
+                    {t('scenes.tokenGroupLabel', {
+                      count: tokenGroup.members.length,
+                    })}
+                  </span>
+                ) : vertexHint ? (
+                  /* Длинная подсказка о ручках не помещается в строку и
                    раздувала её до девяти строк; тот же текст живёт в
                    InfoTip и раскрывается по клику/Enter. */
-                <InfoTip
-                  label={t('scenes.vertexHandlesLabel')}
-                  testId="scene-vertex-hint"
-                  side="bottom"
-                  align="start"
-                >
-                  {vertexHint}
-                </InfoTip>
-              ) : null}
-            </>
-          ) : null}
-
-          {tool === 'hand' ? (
-            <>
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.handZoomPresets')}
-              </span>
-              {HAND_ZOOM_PRESETS.map((percent) => {
-                const active = Math.round(zoom * 100) === percent;
-                return (
-                  <Button
-                    key={percent}
-                    type="button"
-                    size="sm"
-                    variant={active ? 'secondary' : 'ghost'}
-                    aria-pressed={active}
-                    data-testid={`scene-hand-zoom-${percent}`}
-                    onClick={() => onZoomTo(percent)}
+                  <InfoTip
+                    label={t('scenes.vertexHandlesLabel')}
+                    testId="scene-vertex-hint"
+                    side="bottom"
+                    align="start"
                   >
-                    {t('scenes.zoomPercent', { percent })}
-                  </Button>
-                );
-              })}
-            </>
-          ) : null}
+                    {vertexHint}
+                  </InfoTip>
+                ) : null}
+              </>
+            ) : null}
 
-          {isSurfaceTool ? (
-            <>
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.roleLabel')}
-              </span>
-              {SCENE_ROLES.map((item) => {
-                const meta = ROLE_META[item];
-                const Icon = meta.icon;
-                return (
-                  <Button
-                    key={item}
-                    type="button"
-                    variant={role === item ? 'secondary' : 'ghost'}
-                    size="sm"
-                    aria-label={t(meta.label)}
-                    aria-pressed={role === item}
-                    title={t(meta.label)}
-                    data-testid={`scene-role-${item}`}
-                    onClick={() => onRoleChange(item)}
-                    className="gap-1"
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden />
-                    <span className="hidden md:inline">{t(meta.label)}</span>
-                  </Button>
-                );
-              })}
-              {tool === 'curve' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={curveClosed ? 'secondary' : 'ghost'}
-                  aria-pressed={curveClosed}
-                  data-testid="scene-curve-closed"
-                  onClick={() => onCurveClosedChange(!curveClosed)}
-                >
-                  {t('scenes.curveClosed')}
-                </Button>
-              ) : null}
-            </>
-          ) : null}
-
-          {tool === 'knife' ? (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant={knifeMode === 'split' ? 'secondary' : 'ghost'}
-                aria-pressed={knifeMode === 'split'}
-                data-testid="scene-knife-mode-split"
-                onClick={() => onKnifeModeChange('split')}
-              >
-                {t('scenes.knifeModeSplit')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={knifeMode === 'window' ? 'secondary' : 'ghost'}
-                aria-pressed={knifeMode === 'window'}
-                data-testid="scene-knife-mode-window"
-                onClick={() => onKnifeModeChange('window')}
-              >
-                {t('scenes.knifeModeWindow')}
-              </Button>
-              {knifeMode === 'window' ? (
-                <>
-                  <span
-                    className="text-muted-foreground text-11px px-1 uppercase"
-                    data-testid="scene-knife-window-size"
-                  >
-                    {t('scenes.knifeWindowSize')}
-                  </span>
-                  {KNIFE_WINDOW_SIZES.map((size) => (
+            {tool === 'hand' ? (
+              <>
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.handZoomPresets')}
+                </span>
+                {HAND_ZOOM_PRESETS.map((percent) => {
+                  const active = Math.round(zoom * 100) === percent;
+                  return (
                     <Button
-                      key={size}
+                      key={percent}
                       type="button"
                       size="sm"
-                      variant={knifeWindowSize === size ? 'secondary' : 'ghost'}
-                      aria-pressed={knifeWindowSize === size}
-                      data-testid={`scene-knife-window-${size}`}
-                      onClick={() => onKnifeWindowSizeChange(size)}
+                      variant={active ? 'secondary' : 'ghost'}
+                      aria-pressed={active}
+                      data-testid={`scene-hand-zoom-${percent}`}
+                      onClick={() => onZoomTo(percent)}
                     >
-                      {size}
+                      {t('scenes.zoomPercent', { percent })}
                     </Button>
-                  ))}
-                </>
-              ) : null}
-              {/* Подсказка занимает остаток строки и переносится по словам:
+                  );
+                })}
+              </>
+            ) : null}
+
+            {isSurfaceTool ? (
+              <>
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.roleLabel')}
+                </span>
+                {SCENE_ROLES.map((item) => {
+                  const meta = ROLE_META[item];
+                  const Icon = meta.icon;
+                  return (
+                    <Button
+                      key={item}
+                      type="button"
+                      variant={role === item ? 'secondary' : 'ghost'}
+                      size="sm"
+                      aria-label={t(meta.label)}
+                      aria-pressed={role === item}
+                      title={t(meta.label)}
+                      data-testid={`scene-role-${item}`}
+                      onClick={() => onRoleChange(item)}
+                      className="gap-1"
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                      <span className="hidden md:inline">{t(meta.label)}</span>
+                    </Button>
+                  );
+                })}
+                {tool === 'curve' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={curveClosed ? 'secondary' : 'ghost'}
+                    aria-pressed={curveClosed}
+                    data-testid="scene-curve-closed"
+                    onClick={() => onCurveClosedChange(!curveClosed)}
+                  >
+                    {t('scenes.curveClosed')}
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+
+            {tool === 'knife' ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={knifeMode === 'split' ? 'secondary' : 'ghost'}
+                  aria-pressed={knifeMode === 'split'}
+                  data-testid="scene-knife-mode-split"
+                  onClick={() => onKnifeModeChange('split')}
+                >
+                  {t('scenes.knifeModeSplit')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={knifeMode === 'window' ? 'secondary' : 'ghost'}
+                  aria-pressed={knifeMode === 'window'}
+                  data-testid="scene-knife-mode-window"
+                  onClick={() => onKnifeModeChange('window')}
+                >
+                  {t('scenes.knifeModeWindow')}
+                </Button>
+                {knifeMode === 'window' ? (
+                  <>
+                    <span
+                      className="text-muted-foreground text-11px px-1 uppercase"
+                      data-testid="scene-knife-window-size"
+                    >
+                      {t('scenes.knifeWindowSize')}
+                    </span>
+                    {KNIFE_WINDOW_SIZES.map((size) => (
+                      <Button
+                        key={size}
+                        type="button"
+                        size="sm"
+                        variant={
+                          knifeWindowSize === size ? 'secondary' : 'ghost'
+                        }
+                        aria-pressed={knifeWindowSize === size}
+                        data-testid={`scene-knife-window-${size}`}
+                        onClick={() => onKnifeWindowSizeChange(size)}
+                      >
+                        {size}
+                      </Button>
+                    ))}
+                  </>
+                ) : null}
+                {/* Подсказка занимает остаток строки и переносится по словам:
                   иначе длинный текст выталкивал бы масштаб на новую строку. */}
-              <span
-                className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
-                data-testid="scene-knife-hint"
-              >
-                {knifeMode === 'window'
-                  ? t('scenes.knifeWindowHint')
-                  : t('scenes.knifeHint')}
-              </span>
-            </>
-          ) : null}
+                <span
+                  className="text-muted-foreground text-11px min-w-0 flex-1 px-1 leading-tight"
+                  data-testid="scene-knife-hint"
+                >
+                  {knifeMode === 'window'
+                    ? t('scenes.knifeWindowHint')
+                    : t('scenes.knifeHint')}
+                </span>
+              </>
+            ) : null}
 
-          {tool === 'label' ? (
-            <>
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.labelSize')}
-              </span>
-              {LABEL_SIZES.map((item) => (
-                <Button
-                  key={item.testId}
-                  type="button"
-                  size="sm"
-                  variant={labelSize === item.value ? 'secondary' : 'ghost'}
-                  aria-pressed={labelSize === item.value}
-                  data-testid={item.testId}
-                  onClick={() => onLabelSizeChange(item.value)}
-                >
-                  {t(item.label)}
-                </Button>
-              ))}
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.opacity')}
-              </span>
-              {LABEL_OPACITIES.map((item) => (
-                <Button
-                  key={item.testId}
-                  type="button"
-                  size="sm"
-                  variant={labelOpacity === item.value ? 'secondary' : 'ghost'}
-                  aria-pressed={labelOpacity === item.value}
-                  title={t('scenes.opacityValue', {
-                    percent: Math.round(item.value * 100),
-                  })}
-                  data-testid={item.testId}
-                  onClick={() => onLabelOpacityChange(item.value)}
-                >
-                  {t(item.label)}
-                </Button>
-              ))}
-            </>
-          ) : null}
+            {tool === 'label' ? (
+              <>
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.labelSize')}
+                </span>
+                {LABEL_SIZES.map((item) => (
+                  <Button
+                    key={item.testId}
+                    type="button"
+                    size="sm"
+                    variant={labelSize === item.value ? 'secondary' : 'ghost'}
+                    aria-pressed={labelSize === item.value}
+                    data-testid={item.testId}
+                    onClick={() => onLabelSizeChange(item.value)}
+                  >
+                    {t(item.label)}
+                  </Button>
+                ))}
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.opacity')}
+                </span>
+                {LABEL_OPACITIES.map((item) => (
+                  <Button
+                    key={item.testId}
+                    type="button"
+                    size="sm"
+                    variant={
+                      labelOpacity === item.value ? 'secondary' : 'ghost'
+                    }
+                    aria-pressed={labelOpacity === item.value}
+                    title={t('scenes.opacityValue', {
+                      percent: Math.round(item.value * 100),
+                    })}
+                    data-testid={item.testId}
+                    onClick={() => onLabelOpacityChange(item.value)}
+                  >
+                    {t(item.label)}
+                  </Button>
+                ))}
+              </>
+            ) : null}
 
-          {tool === 'token' ? (
-            <>
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.tokenKind')}
-              </span>
-              {TOKEN_KINDS.map((item) => (
-                <Button
-                  key={item.testId}
-                  type="button"
-                  size="sm"
-                  variant={tokenKind === item.value ? 'secondary' : 'ghost'}
-                  aria-pressed={tokenKind === item.value}
-                  data-testid={item.testId}
-                  onClick={() => onTokenKindChange(item.value)}
-                >
-                  {t(item.label)}
-                </Button>
-              ))}
-              <span className="text-muted-foreground text-11px px-1 uppercase">
-                {t('scenes.tokenSize')}
-              </span>
-              {TOKEN_SIZES.map((item) => (
-                <Button
-                  key={item.testId}
-                  type="button"
-                  size="sm"
-                  variant={tokenSize === item.value ? 'secondary' : 'ghost'}
-                  aria-pressed={tokenSize === item.value}
-                  data-testid={item.testId}
-                  onClick={() => onTokenSizeChange(item.value)}
-                >
-                  {t(item.label)}
-                </Button>
-              ))}
-            </>
-          ) : null}
-          <div className="ml-auto flex items-center gap-1">{zoomControls}</div>
+            {tool === 'token' ? (
+              <>
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.tokenKind')}
+                </span>
+                {TOKEN_KINDS.map((item) => (
+                  <Button
+                    key={item.testId}
+                    type="button"
+                    size="sm"
+                    variant={tokenKind === item.value ? 'secondary' : 'ghost'}
+                    aria-pressed={tokenKind === item.value}
+                    data-testid={item.testId}
+                    onClick={() => onTokenKindChange(item.value)}
+                  >
+                    {t(item.label)}
+                  </Button>
+                ))}
+                <span className="text-muted-foreground text-11px px-1 uppercase">
+                  {t('scenes.tokenSize')}
+                </span>
+                {TOKEN_SIZES.map((item) => (
+                  <Button
+                    key={item.testId}
+                    type="button"
+                    size="sm"
+                    variant={tokenSize === item.value ? 'secondary' : 'ghost'}
+                    aria-pressed={tokenSize === item.value}
+                    data-testid={item.testId}
+                    onClick={() => onTokenSizeChange(item.value)}
+                  >
+                    {t(item.label)}
+                  </Button>
+                ))}
+              </>
+            ) : null}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {zoomControls}
+          </div>
         </div>
       )}
     </div>
