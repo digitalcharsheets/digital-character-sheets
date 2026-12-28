@@ -771,6 +771,16 @@ cell grid, and 1 MiB per scene file. Layout adds 50 chapters, 30 locations and
 20 scenes per location; a location canvas is `cols`×`rows` with integers 8–480
 (presets 48×32 and 72×48); chapter/location names are 80 characters.
 
+The 20 MiB party-directory limit is enforced from an in-memory per-party
+counter, not from a directory walk on every write. The counter is initialized
+by the first quota check, adjusted by each API write and removal, and
+reconciled with the disk by a recursive scan every 60 seconds and whenever a
+check comes within 90% of the limit. External files added or removed outside
+the API are therefore visible no later than the next reconciliation, while a
+hot write does not walk the directory. The check stays conservative (the new
+file is counted on top of the current contents), and the limit itself is
+unchanged.
+
 **Layout storage and invariants.** Chapters and locations live in
 `party.json`; scenes remain one file each. A scene is either a single scene in
 a chapter (`chapterId`), a scene inside a location (`locationId`, chapter via
@@ -1009,7 +1019,10 @@ lock, at most about once per second.
   a test compares it with the real call sites, so a new writer cannot skip the
   decision (26 writers, 9 of them backed up, including `shares.json`). A `.bak`
   that belongs to a sheet is removed when the sheet is archived, trashed or
-  deleted — it never outlives the file it describes.
+  deleted — it never outlives the file it describes. A scene PATCH from the GM
+  run screen may skip the previous-version copy with
+  `X-DCS-Scene-Save: runtime`; the scene file itself is still atomic and
+  durable, and an authoring PATCH without the header keeps the `.bak`.
 - **Data lock** — `withDataLock()` creates `<data-dir>/.lock` with `mkdir`
   (atomic) for operations that touch more than one file (register, rename,
   delete, admin updates). Stale locks older than 30 seconds are removed; the

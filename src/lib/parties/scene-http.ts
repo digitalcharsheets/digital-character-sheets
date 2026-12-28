@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { jsonError, NO_STORE } from '@/lib/api/respond';
+import { isRuntimeSceneSave, SCENE_SAVE_HEADER } from '@/lib/scene';
 import { readJsonObject } from '@/lib/security/payload';
 
 import {
@@ -164,19 +165,25 @@ export async function handleSceneUpdate<
     sceneId: string,
     body: Record<string, unknown>,
     rev: ExpectedRev,
+    options: { runtimeSave: boolean },
   ) => Promise<unknown>,
 ): Promise<Response> {
   return withPartyContext(request, params, async (context) => {
     const sceneId = (await params).sceneId;
     const ifMatch = parseSceneIfMatch(request);
     if (!ifMatch.ok) return ifMatch.response;
+    const runtimeSave = isRuntimeSceneSave(
+      request.headers.get(SCENE_SAVE_HEADER),
+    );
 
     const parsed = await readJsonObject(request, MAX_PARTY_BODY_BYTES);
     if (!parsed.ok) {
       return jsonError(parsed.status, parsed.error, parsed.reason);
     }
     try {
-      const scene = await update(context, sceneId, parsed.body, ifMatch.rev);
+      const scene = await update(context, sceneId, parsed.body, ifMatch.rev, {
+        runtimeSave,
+      });
       return NextResponse.json({ success: true, scene }, { headers: NO_STORE });
     } catch (error) {
       const response = sceneFailure(error);

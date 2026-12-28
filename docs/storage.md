@@ -259,7 +259,10 @@ only stops a second instance from corrupting one directory by accident.
   target, the owner and the reason, and `tests/unit/backup-policy.test.ts`
   compares the manifest with the real `{ backup: true }` call sites. A new
   writer without an entry fails the test. Secrets, append-only logs, mail and
-  sessions never get a `.bak`.
+  sessions never get a `.bak`. A scene PATCH from the GM run screen may skip
+  the previous-version copy with `X-DCS-Scene-Save: runtime`; the scene file
+  itself is still atomic and durable, while an authoring PATCH without the
+  header keeps the `.bak`.
 - **`shares.json.bak`** — the share registry is written with `{ backup: true }`:
   one copy of the previous registry, replaced on each write. Reissuing a link
   changes its token, so a mistaken overwrite must not force every guest link to

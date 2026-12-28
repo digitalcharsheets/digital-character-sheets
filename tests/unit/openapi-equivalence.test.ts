@@ -37,10 +37,10 @@ describe('openapi: документ не изменился после split п�
     const hash = documentHash(openApiDocument);
     // Хэш фиксирует текущий контракт OpenAPI (API 1.22.0: ранние ETag/304
     // для стола и документов, сцена v12, portable 5.11, party v5). Намеренное
-    // изменение спеки обновляет и хэш; health-поля кэшей и валидаторы вошли
-    // в этот контракт.
+    // изменение спеки обновляет и хэш; health-поля кэшей, валидаторы и
+    // описание runtime-заголовка сцены вошли в этот контракт.
     expect(hash).toBe(
-      '82a4746085b2f93bf099dfba9d292d7abb69037f3e3cc0b2fea9e70d6a7a32aa',
+      'f91cdedabeffa91601ac655b089bae8a8f45ea756bf1589da0d19a93a55bbd4b',
     );
   });
 });

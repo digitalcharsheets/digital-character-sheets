@@ -23,6 +23,7 @@ import {
 } from '@/lib/storage/shared';
 
 import { requireGm } from './access';
+import { measurePartyFilePair, notePartyFileWrite } from './dir-size';
 import {
   noteView,
   sessionView,
@@ -101,7 +102,6 @@ type DocKind = 'notes' | 'shared' | 'journal';
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
-
 function isValidDate(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -109,7 +109,6 @@ function isValidDate(value: unknown): value is string {
     Number.isFinite(Date.parse(value))
   );
 }
-
 function isValidDateOnly(value: unknown): value is string {
   return (
     typeof value === 'string' &&
@@ -117,7 +116,6 @@ function isValidDateOnly(value: unknown): value is string {
     Number.isFinite(Date.parse(value))
   );
 }
-
 function toIso(value: string): string {
   return new Date(value).toISOString();
 }
@@ -474,7 +472,8 @@ async function writeDocFile<T>(
       { limit: kind === 'journal' ? 'sessions' : 'documents' },
     );
   }
-  if (jsonByteLength(file) > config.maxBytes) {
+  const fileBytes = jsonByteLength(file);
+  if (fileBytes > config.maxBytes) {
     throw new PartyDocsError(
       409,
       'quota_exceeded',
@@ -482,8 +481,10 @@ async function writeDocFile<T>(
       { limit: 'bytes' },
     );
   }
-  await assertPartyDirFits(partyId, jsonByteLength(file));
+  await assertPartyDirFits(partyId, fileBytes);
+  const before = await measurePartyFilePair(filePath);
   await writeJsonAtomic(filePath, file, { backup: true });
+  notePartyFileWrite(partyId, before, { fileBytes, backup: true });
 }
 
 async function mutateDocFile<T>(

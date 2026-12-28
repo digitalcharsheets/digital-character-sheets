@@ -17,6 +17,11 @@ import {
 } from '@/lib/storage';
 import { isSceneId } from '@/lib/storage/shared';
 
+import {
+  measurePartyFilePair,
+  notePartyFileRemoval,
+  notePartyFileWrite,
+} from './dir-size';
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import { memberIdsOf } from './scenes-policy';
 import { assertPartyDirFits } from './store';
@@ -98,16 +103,27 @@ export async function listSceneFiles(
   return result;
 }
 
+export interface WriteSceneFileOptions {
+  /**
+   * Обновлять `<file>.bak` перед подменой. Явный runtime-признак ведения
+   * отключает копию: авторская версия сцены дороже промежуточного кадра боя,
+   * а основной файл всё равно пишется атомарно и с fsync.
+   */
+  backup?: boolean;
+}
+
 export async function writeSceneFile(
   partyId: string,
   record: SceneRecord,
+  options: WriteSceneFileOptions = {},
 ): Promise<void> {
   const dir = getPartyScenesDir(partyId);
   const filePath = getPartySceneFile(partyId, record.id);
   if (!dir || !filePath) {
     throw new PartySceneError(404, 'not_found', 'Party not found.');
   }
-  if (jsonByteLength(record) > SCENE_LIMITS.sceneFileBytes) {
+  const recordBytes = jsonByteLength(record);
+  if (recordBytes > SCENE_LIMITS.sceneFileBytes) {
     throw new PartySceneError(
       409,
       'quota_exceeded',
@@ -115,9 +131,16 @@ export async function writeSceneFile(
       { limit: 'bytes' },
     );
   }
-  await assertPartyDirFits(partyId, jsonByteLength(record));
+  await assertPartyDirFits(partyId, recordBytes);
+  const backup = options.backup ?? true;
+  const before = await measurePartyFilePair(filePath);
   await fs.mkdir(dir, { recursive: true });
-  await writeJsonAtomic(filePath, record, { backup: true });
+  if (backup) {
+    await writeJsonAtomic(filePath, record, { backup: true });
+  } else {
+    await writeJsonAtomic(filePath, record, { backup: false });
+  }
+  notePartyFileWrite(partyId, before, { fileBytes: recordBytes, backup });
 }
 
 export async function removeSceneFile(
@@ -126,6 +149,7 @@ export async function removeSceneFile(
 ): Promise<void> {
   const filePath = getPartySceneFile(partyId, sceneId);
   if (!filePath) return;
+  const removed = await measurePartyFilePair(filePath);
   for (const target of [filePath, `${filePath}.bak`]) {
     try {
       await fs.unlink(target);
@@ -133,6 +157,7 @@ export async function removeSceneFile(
       if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') throw error;
     }
   }
+  notePartyFileRemoval(partyId, removed);
 }
 
 export function sortByCreatedAt<T extends { createdAt: string; id: string }>(

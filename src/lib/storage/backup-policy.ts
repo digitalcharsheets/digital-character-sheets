@@ -84,7 +84,8 @@ export const BACKUP_POLICY: BackupPolicyEntry[] = [
     target: 'parties/<id>/scenes/<sceneId>.json',
     backup: true,
     owner: 'parties',
-    reason: 'сцена — рисунок мастера, пересоздать её не из чего',
+    reason:
+      'сцена — рисунок мастера, пересоздать её не из чего; runtime-сохранение ведения (X-DCS-Scene-Save: runtime) пишет файл без .bak',
   },
   {
     source: 'src/lib/character-history.ts',

@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSceneSession } from '@/components/scene/use-scene-session';
+import { SCENE_SAVE_HEADER } from '@/lib/scene';
 
 import { FakeEventSource } from '@tests/support/fake-event-source';
 import { makeTestScene } from '@tests/support/scene-fixtures';
@@ -233,5 +234,41 @@ describe('useSceneSession: live-темы сцен', () => {
     await waitFor(() => expect(result.current.scene?.name).toBe('Remote'));
     expect(fetchSceneRecord).toHaveBeenCalledTimes(2);
     expect(fetchSceneList).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useSceneSession: явный runtime-признак сохранения', () => {
+  it('в режиме ведения отправляет X-DCS-Scene-Save: runtime', async () => {
+    const headers: Headers[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        headers.push(new Headers(init?.headers));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ scene: { ...SCENE, rev: 2 } }),
+        };
+      }),
+    );
+    const { result } = renderHook(() =>
+      useSceneSession({
+        partyId: PARTY,
+        mode: 'run',
+        readOnly: false,
+        onActiveError: vi.fn(),
+      }),
+    );
+    await waitFor(() => expect(result.current.scene?.id).toBe(SCENE.id));
+    act(() => {
+      result.current.markDirty({ ...SCENE, tokens: [] });
+    });
+    let saved = false;
+    await act(async () => {
+      saved = await result.current.saveNow();
+    });
+    expect(saved).toBe(true);
+    expect(headers).toHaveLength(1);
+    expect(headers[0].get(SCENE_SAVE_HEADER)).toBe('runtime');
   });
 });

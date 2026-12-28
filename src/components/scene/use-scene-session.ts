@@ -235,6 +235,7 @@ export function useSceneSession({
     policyKey: mode,
     autosaveMs: mode === 'run' ? RUN_AUTOSAVE_MS : undefined,
     saveBody: mode === 'run' ? saveRunBody : undefined,
+    runtimeSave: mode === 'run',
     persistDraft: mode === 'edit',
     onSaved: handleSaved,
     onConflict: handleConflict,

@@ -8,6 +8,8 @@ import {
 } from '@/components/scene/scene-draft-storage';
 import {
   applySavedRevision,
+  SCENE_SAVE_HEADER,
+  SCENE_SAVE_RUNTIME,
   sceneSaveBody,
   type SceneRecord,
 } from '@/lib/scene';
@@ -93,6 +95,8 @@ export interface UseSceneSaveOptions {
    * и переходы, авторство которых остаётся в редакторе.
    */
   saveBody?: (scene: SceneRecord) => unknown;
+  /** Сохранение ведения: помечает PATCH runtime-заголовком без `.bak`. */
+  runtimeSave?: boolean;
   /** Писать ли черновик в `sessionStorage`; у ведения он свой и не нужен. */
   persistDraft?: boolean;
   /**
@@ -178,6 +182,7 @@ export function useSceneSave({
   onTimeout,
   autosaveMs,
   saveBody,
+  runtimeSave = false,
   persistDraft = true,
   policyKey = 'default',
 }: UseSceneSaveOptions): SceneSaveController {
@@ -188,6 +193,7 @@ export function useSceneSave({
     partyId: string;
     readOnly: boolean;
     policyKey: string;
+    runtimeSave: boolean;
     controller: SaveController<SceneRecord>;
   } | null>(null);
   /** id сцены, для которой открыт контроллер: смена id = новый документ. */
@@ -203,7 +209,8 @@ export function useSceneSave({
     !controllerRef.current ||
     controllerRef.current.partyId !== partyId ||
     controllerRef.current.readOnly !== readOnly ||
-    controllerRef.current.policyKey !== policyKey
+    controllerRef.current.policyKey !== policyKey ||
+    controllerRef.current.runtimeSave !== runtimeSave
   ) {
     controllerRef.current?.controller.destroy();
     // Черновик читаем через ref: ссылка на создаваемый `controller` внутри
@@ -252,6 +259,9 @@ export function useSceneSave({
               headers: {
                 'Content-Type': 'application/json',
                 'If-Match': ifMatch,
+                ...(runtimeSave
+                  ? { [SCENE_SAVE_HEADER]: SCENE_SAVE_RUNTIME }
+                  : {}),
               },
               body: JSON.stringify(saveBodyFn(data)),
               ...(keepalive ? { keepalive: true } : {}),
@@ -301,7 +311,13 @@ export function useSceneSave({
         }) as SaveAdapter<SceneRecord>['save'],
       },
     });
-    controllerRef.current = { partyId, readOnly, policyKey, controller };
+    controllerRef.current = {
+      partyId,
+      readOnly,
+      policyKey,
+      runtimeSave,
+      controller,
+    };
     sceneIdRef.current = scene?.id ?? null;
   }
   const controller = controllerRef.current.controller;

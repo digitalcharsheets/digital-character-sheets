@@ -29,8 +29,8 @@ export async function PATCH(
   return handleSceneUpdate(
     request,
     params,
-    ({ party, uid }, sceneId, body, rev) =>
-      updatePartyScene(party, uid, sceneId, body, rev),
+    ({ party, uid }, sceneId, body, rev, options) =>
+      updatePartyScene(party, uid, sceneId, body, rev, options),
   );
 }
 

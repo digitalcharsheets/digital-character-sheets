@@ -42,7 +42,6 @@ import {
   isSafeId,
   readThroughCache,
   withSheetLock,
-  writeJsonAtomic,
 } from '@/lib/storage';
 import {
   isMemberId,
@@ -74,12 +73,7 @@ import { requireGm } from './access';
  */
 
 import { revMatches, type ExpectedRev } from './if-match';
-import {
-  validateSceneLayout,
-  validateScenePortals,
-  type PartyLocationRecord,
-} from './layout';
-import { autoFitSceneResize } from './layout-resize-fit';
+import { validateScenePortals, type PartyLocationRecord } from './layout';
 import { getPartyLayout, getPartySceneSummarySnapshot } from './layout-service';
 import {
   commitLayoutChange,
@@ -87,9 +81,10 @@ import {
   readLayoutScenes,
   stripIncomingPortals,
 } from './layout-service-core';
-import { jsonByteLength, SCENE_LIMITS } from './limits';
+import { SCENE_LIMITS } from './limits';
 import { listPlayerVisibleLocations } from './player-locations';
 import type { PartyRecordV1 } from './record';
+import { validateScenePatchLayout } from './scene-layout-patch';
 import { listSceneSummaries } from './scene-summaries';
 import { sceneContentChange } from './scene-topic';
 import type { PartySceneList } from './scene-view';
@@ -384,7 +379,7 @@ export async function updatePartyScene(
   sceneId: string,
   input: unknown,
   expectedRev: ExpectedRev,
-  options: { nowMs?: number } = {},
+  options: { nowMs?: number; runtimeSave?: boolean } = {},
 ): Promise<SceneRecord> {
   assertGm(party, actorUid);
   assertWritable(party);
@@ -400,6 +395,7 @@ export async function updatePartyScene(
   }
 
   const nowMs = options.nowMs ?? Date.now();
+  const runtimeSave = options.runtimeSave === true;
   return withSceneLock(party, actorUid, async (current) => {
     const memberIds = memberIdsOf(current);
     const existing = await readSceneFile(party.id, sceneId, memberIds);
@@ -477,80 +473,25 @@ export async function updatePartyScene(
     const record = asPayload(() =>
       parseSceneValue(candidate, memberIds, true, { legacy: existing }),
     );
-    // Авто-фит меняет только `party.json` (холст и позиции) и пишется вместе
-    // со сценой: если сцена в локации сменила `grid.cols/rows`, раскладку
-    // подгоняем под новый размер, а не отвечаем `409 layout_conflict`.
+    // Раскладку читаем и проверяем только для полей, которые могут её
+    // изменить: токены и инициатива не должны обходить все сцены стола.
+    const layoutAffecting =
+      patch.grid !== undefined ||
+      patch.background !== undefined ||
+      patch.portals !== undefined;
     let fittedLocation: PartyLocationRecord | null = null;
-    if (existing.locationId !== undefined) {
+    if (layoutAffecting && existing.locationId !== undefined) {
       const layoutScenes =
         cachedLayoutScenes ?? (await getPartyLayout(current, actorUid)).scenes;
-      // Сцена в локации делит сетку/фон и клетки с соседями: PATCH не должен
-      // обойти layout-инварианты (иначе следующее чтение уйдёт в fail closed).
-      // Смена общих unit/size/фона — только через updateLocation/applyToScenes.
-      let locations = current.locations;
-      const gridResized =
-        patch.grid !== undefined &&
-        (patch.grid.cols !== existing.grid.cols ||
-          patch.grid.rows !== existing.grid.rows);
-      if (gridResized) {
-        const location = current.locations.find(
-          (item) => item.id === existing.locationId,
-        );
-        // Пропавшую локацию не чиним: ссылку уже проверил getPartyLayout,
-        // остальное поймает validateSceneLayout ниже.
-        if (location) {
-          const outcome = autoFitSceneResize({
-            location: { cols: location.cols, rows: location.rows },
-            placements: location.scenes,
-            scenes: layoutScenes,
-            resizedSceneId: record.id,
-            nextGrid: record.grid,
-          });
-          if (outcome !== null && outcome.fit === null) {
-            throw layoutConflict({
-              code: 'resize_no_space',
-              message: `Resized scene ${record.id} does not fit location ${location.id} within the auto-fit limit.`,
-              sceneId: record.id,
-              locationId: location.id,
-            });
-          }
-          if (outcome !== null && outcome.fit.changed) {
-            const nextLocation: PartyLocationRecord = {
-              ...location,
-              cols: outcome.fit.location.cols,
-              rows: outcome.fit.location.rows,
-              scenes: outcome.fit.location.placements,
-              updatedAt: record.updatedAt,
-            };
-            fittedLocation = nextLocation;
-            locations = current.locations.map((item) =>
-              item.id === nextLocation.id ? nextLocation : item,
-            );
-          }
-        }
-      }
-      const problem = validateSceneLayout({
-        chapters: current.chapters,
-        locations,
-        scenes: layoutScenes.map((scene) => {
-          const item = scene.id === record.id ? record : scene;
-          return {
-            id: item.id,
-            grid: item.grid,
-            background: item.background,
-            ...(item.chapterId === undefined
-              ? {}
-              : { chapterId: item.chapterId }),
-            ...(item.locationId === undefined
-              ? {}
-              : { locationId: item.locationId }),
-            ...(item.portals === undefined ? {} : { portals: item.portals }),
-          };
-        }),
+      fittedLocation = validateScenePatchLayout({
+        current,
+        existing,
+        record,
+        patch,
+        layoutScenes,
       });
-      if (problem) throw layoutConflict(problem);
     }
-    await writeSceneFile(party.id, record);
+    await writeSceneFile(party.id, record, { backup: !runtimeSave });
     const sceneChange = sceneContentChange(
       existing,
       record,
@@ -584,7 +525,7 @@ export async function updatePartyScene(
       // роста scenesRev оставил бы на диске новую ревизию. `party.json` при
       // сбое не менялся, поэтому холст и расстановка отката не требуют.
       try {
-        await writeSceneFile(party.id, existing);
+        await writeSceneFile(party.id, existing, { backup: !runtimeSave });
       } catch (restoreError) {
         logFailure('parties.scene.restore.failed', restoreError, {
           partyId: party.id,

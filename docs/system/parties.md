@@ -348,7 +348,11 @@ factory.
   `scenesRev`, `activeSceneId`, `sceneOrder`, `chapters` and `locations` live
   in `party.json`. Scene writes use `withSheetLock('party:<id>')` and a
   per-scene `If-Match` (D40); layout writes use the same lock and
-  `If-Match: <scenesRev>` (D24/D59).
+  `If-Match: <scenesRev>` (D24/D59). A PATCH without layout-affecting fields
+  (`grid`, `background`, `portals`) skips the layout read; a runtime save from
+  the GM run screen sends `X-DCS-Scene-Save: runtime` and does not refresh
+  `<scene>.json.bak`, while the scene file itself stays atomic and durable and
+  the header changes neither rights nor validation.
 - Layout references are validated on read and write: every `chapterId`,
   `locationId` and `sceneId` must exist, `location.scenes` must agree with
   `scene.locationId`, a scene cannot be both in a chapter and a location, a
@@ -384,7 +388,11 @@ factory.
   through `/api/parties/trash`.
 - Limits are checked before writing: 20 owned parties and 50 memberships per
   user, 50 members and 100 grants per party; document quantity and bytes count
-  together.
+  together. The party-directory byte limit uses an in-memory per-party counter
+  adjusted by writes and removals, initialized by the first check and
+  reconciled with the disk periodically (60 s) and near the limit (90%); a hot
+  write does not walk the directory, and external files are seen by the next
+  reconciliation.
 - A broken `party.json` is quarantined and the table skipped; records are
   rebuilt through an allowlist, so hand-added fields never reach a response.
 

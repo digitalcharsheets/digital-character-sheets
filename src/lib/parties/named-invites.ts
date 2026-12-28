@@ -7,6 +7,7 @@ import {
 } from '@/lib/storage';
 import { isInviteId, newInviteId } from '@/lib/storage/shared';
 
+import { measurePartyFilePair, notePartyFileWrite } from './dir-size';
 import { normalizeInviteCode } from './invite-code';
 import {
   generateInviteCode,
@@ -20,7 +21,7 @@ import {
   isInviteUses,
   isValidIsoDate,
 } from './invite-fields';
-import { PARTY_LIMITS } from './limits';
+import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyRecordV1 } from './record';
 import { listPartyRecords } from './store';
 
@@ -155,7 +156,12 @@ async function writeNamedInvites(
   const file = getPartyInvitesFile(partyId);
   if (!file) throw new Error('Invalid party id.');
   const payload: NamedInvitesFile = { v: FILE_VERSION, invites };
+  const before = await measurePartyFilePair(file);
   await writeJsonAtomic(file, payload, { backup: true });
+  notePartyFileWrite(partyId, before, {
+    fileBytes: jsonByteLength(payload),
+    backup: true,
+  });
 }
 
 export function namedInviteStatus(

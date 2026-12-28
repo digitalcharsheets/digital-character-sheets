@@ -2,6 +2,18 @@ import { formatIfMatch } from '@/lib/storage/shared';
 
 import type { SceneRecord } from './model';
 
+/**
+ * Заголовок PATCH сцены, помечающий сохранение ведения: такой кадр не
+ * обновляет `<scene>.json.bak`, но не отменяет валидацию, права, `If-Match`
+ * или квоту. Без заголовка сцена пишется как авторская, с `.bak`.
+ */
+export const SCENE_SAVE_HEADER = 'X-DCS-Scene-Save';
+export const SCENE_SAVE_RUNTIME = 'runtime';
+
+export function isRuntimeSceneSave(value: string | null | undefined): boolean {
+  return value?.trim().toLowerCase() === SCENE_SAVE_RUNTIME;
+}
+
 /** Тело PATCH сцены: все поля, которые редактор сохраняет целиком. */
 export interface SceneSaveBody {
   name: string;
