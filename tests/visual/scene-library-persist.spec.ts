@@ -140,7 +140,7 @@ test.describe('вкладка «Сцены»: навигация пережив�
       // выбирается по локации (Afterword), а не по первой главе.
       await openApp(
         page,
-        `/tables/${scratch.partyId}?tab=scenes&location=${floodedId}&locationView=1`,
+        `/tables/${scratch.partyId}?tab=scenes&legacy=1&location=${floodedId}&locationView=1`,
       );
       const viewer = page.getByTestId('location-viewer');
       const library = page.getByTestId('scenes-library');

@@ -315,7 +315,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // лишних шагов; невалидные id сняты, чужие параметры и hash целы.
       const normalizedEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&chapter=bad&location=bad&locationView=1&sceneView=sc_bad&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&chapter=bad&location=bad&locationView=1&sceneView=sc_bad&foo=bar#map`,
       );
       await expect(page.getByTestId('chapter-title')).toHaveText(PROLOGUE);
       await expectLibraryUrl(page, prologueId);
@@ -326,7 +326,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // крестиком переписывает запись (replace), а не добавляет шаг.
       const viewerEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&location=${cryptId}&locationView=1&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&location=${cryptId}&locationView=1&foo=bar#map`,
       );
       await expect(viewer).toBeVisible();
       await expect(viewer.getByTestId('location-viewer-title')).toHaveText(
@@ -350,7 +350,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // Deep link в обзор: F5 сохраняет обзор, «Назад» переписывает в библиотеку.
       const overviewEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&location=${cryptId}&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&location=${cryptId}&foo=bar#map`,
       );
       await expectOverview(page, {
         chapter: prologueId,
@@ -378,7 +378,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // Deep link в просмотр сцены без локации: достаточно главы и sceneView.
       const sceneEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&sceneView=${bridgeId}&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&sceneView=${bridgeId}&foo=bar#map`,
       );
       await expect(sceneViewer).toBeVisible();
       await expectSceneUrl(page, {
@@ -399,7 +399,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // снимает только верхний слой, крестик локации — остаток.
       const layeredEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&location=${cryptId}&locationView=1&sceneView=${hallId}&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&location=${cryptId}&locationView=1&sceneView=${hallId}&foo=bar#map`,
       );
       await expect(viewer).toBeVisible();
       await expect(sceneViewer).toBeVisible();
@@ -471,7 +471,7 @@ test.describe('вкладка «Сцены»: история, скролл и ba
       // библиотеку без шага истории.
       const editorEntry = await openDeepLink(
         page,
-        `/tables/${partyId}?tab=scenes&scene=${hallId}&foo=bar#map`,
+        `/tables/${partyId}?tab=scenes&legacy=1&scene=${hallId}&foo=bar#map`,
       );
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();

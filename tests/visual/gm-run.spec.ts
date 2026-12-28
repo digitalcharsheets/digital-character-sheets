@@ -769,7 +769,7 @@ test.describe('экран ведения', () => {
       test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
       const partyId = run!.id;
       await prepare(context, { account: 'run', language: 'en' });
-      await openApp(page, `/tables/${partyId}?tab=scenes`);
+      await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
       const list = await runSceneList(page, partyId);
       const hallId = list.scenes.find(
         (s) => s.name === 'Hall of the drowned',
@@ -831,7 +831,10 @@ test.describe('экран ведения', () => {
       expect(reset.ok(), 'сброс сцены перед снимком редактора').toBe(true);
 
       // Глубокий вход `?scene=` сразу открывает редактор нужной сцены.
-      await openApp(page, `/tables/${partyId}?tab=scenes&scene=${hallId}`);
+      await openApp(
+        page,
+        `/tables/${partyId}?tab=scenes&legacy=1&scene=${hallId}`,
+      );
       const overlay = page.getByTestId('scene-editor-overlay');
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Hall of the drowned');
@@ -919,7 +922,10 @@ test.describe('экран ведения', () => {
       );
 
       // Сцена без локации: секция «Переходы» недоступна, добавления нет.
-      await openApp(page, `/tables/${partyId}?tab=scenes&scene=${campId}`);
+      await openApp(
+        page,
+        `/tables/${partyId}?tab=scenes&legacy=1&scene=${campId}`,
+      );
       await expect(overlay).toBeVisible();
       await expect(overlay).toContainText('Camp by the river');
       await overlay.getByRole('tab', { name: 'Scene' }).click();
@@ -1250,7 +1256,7 @@ test.describe('экран ведения', () => {
       // Стол ведения — единственный посеянный с PC-токеном в сцене: только у
       // него из редактора сцены есть «Открыть лист» в инспекторе токена.
       await prepare(context, { account: 'run', language: 'en' });
-      await openApp(page, `${tablePathname}?tab=scenes`);
+      await openApp(page, `${tablePathname}?tab=scenes&legacy=1`);
       await expect(page.getByTestId('scenes-library')).toBeVisible();
 
       // Открываем локацию: URL фиксирует слой (`chapter` + `location`).
@@ -1295,7 +1301,7 @@ test.describe('экран ведения', () => {
       expect(new URL(page.url()).searchParams.get('location')).not.toBeNull();
       expect(new URL(page.url()).searchParams.get('scene')).toBeNull();
       // Редактор живёт вне истории: возврат восстанавливает слой, а не
-      // локальный оверлей (для мастера это `?tab=scenes&location=...`).
+      // локальный оверлей (для мастера это `?tab=scenes&legacy=1&location=...`).
       await expect(page.getByTestId('scene-editor-overlay')).toHaveCount(0);
     },
   );
@@ -1358,7 +1364,7 @@ test.describe('экран ведения', () => {
       // остаётся постоянной частью адреса; Back возвращает слой под
       // редактором (обзор локации), а стрелка стола на нём ведёт в
       // библиотеку, не «вперёд» в ведение.
-      await openApp(page, `${tablePathname}?tab=scenes`);
+      await openApp(page, `${tablePathname}?tab=scenes&legacy=1`);
       await expect(page.getByTestId('scenes-library')).toBeVisible();
       await expect
         .poll(() => new URL(page.url()).searchParams.get('chapter') !== null)

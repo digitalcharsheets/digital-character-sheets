@@ -190,6 +190,9 @@ export const enScenes = {
   'scenes.openSceneNamed': 'Open scene “{name}”',
   'scenes.previewSceneNamed': 'View scene “{name}”',
   'scenes.openEditor': 'Edit',
+  'scenes.openWorkspace': 'Open workspace',
+  'scenes.launcherHint':
+    'Choose a scene to view it, or open the workspace to edit.',
   'scenes.cardMeta': '{primitives} shapes · {tokens} tokens',
   'scenes.cardMetaShapes': '{primitives} shapes',
   'scenes.thumbFailed': 'Preview failed to load',

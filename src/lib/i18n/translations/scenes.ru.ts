@@ -190,6 +190,9 @@ export const ruScenes = {
   'scenes.openSceneNamed': 'Открыть сцену «{name}»',
   'scenes.previewSceneNamed': 'Просмотреть сцену «{name}»',
   'scenes.openEditor': 'Редактировать',
+  'scenes.openWorkspace': 'Открыть мастерскую',
+  'scenes.launcherHint':
+    'Выберите сцену для просмотра или откройте мастерскую для редактирования.',
   'scenes.cardMeta': '{primitives} фигур · {tokens} токенов',
   'scenes.cardMetaShapes': '{primitives} фигур',
   'scenes.thumbFailed': 'Превью не загрузилось',

@@ -62,7 +62,7 @@ async function openEditorFromGallery(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
   await page
     .getByTestId('scene-gallery-card')
     .filter({ hasText: 'Save check' })

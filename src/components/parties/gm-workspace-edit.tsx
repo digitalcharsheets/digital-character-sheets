@@ -52,12 +52,16 @@ export function GmWorkspaceEdit({
   partyId,
   initialLocationId,
   initialChapterId,
+  initialSceneViewId,
+  initialLocationViewId,
   onModeChange,
 }: {
   session: SceneSession;
   partyId: string;
   initialLocationId: string | null;
   initialChapterId: string | null;
+  initialSceneViewId: string | null;
+  initialLocationViewId: string | null;
   onModeChange: (mode: 'run' | 'edit') => void;
 }) {
   const { t } = useTranslation();
@@ -245,6 +249,24 @@ export function GmWorkspaceEdit({
     closeSceneViewer();
     setViewerLocationId(locationId);
   };
+
+  const initialViewHandledRef = useRef(false);
+  useEffect(() => {
+    if (initialViewHandledRef.current || !list) return;
+    if (initialSceneViewId) {
+      initialViewHandledRef.current = true;
+      openSceneViewer(initialSceneViewId);
+    } else if (initialLocationViewId) {
+      initialViewHandledRef.current = true;
+      openLocationViewer(initialLocationViewId);
+    }
+  }, [
+    initialLocationViewId,
+    initialSceneViewId,
+    list,
+    openLocationViewer,
+    openSceneViewer,
+  ]);
 
   const renameScene = useCallback(
     async (sceneId: string, name: string): Promise<void> => {

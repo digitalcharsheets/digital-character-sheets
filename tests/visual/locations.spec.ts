@@ -243,7 +243,7 @@ test.describe('библиотека сцен', () => {
           language: 'en',
           theme,
         });
-        await openApp(page, `/tables/${display!.id}?tab=scenes`);
+        await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
         await expect(page.getByTestId('scenes-library')).toBeVisible();
         await expectMapPreviewsReady(page, 3);
         await expectNoHorizontalOverflow(page);

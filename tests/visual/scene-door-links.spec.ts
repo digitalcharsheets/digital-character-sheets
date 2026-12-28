@@ -145,7 +145,7 @@ test.describe('авто-связь соседних дверей', () => {
       const display = getDisplayParty();
       test.skip(!display, 'нет демо-стола (нужен data-dir)');
       await prepare(context, { account: 'display', language: 'en' });
-      await openApp(page, `/tables/${display!.id}?tab=scenes`);
+      await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
       await openLocationOverview(page, 'Flooded crypt');
       await expectMapPreviewsReady(page, 3);
       await expect(page.getByTestId('location-link-doors')).toHaveCount(0);

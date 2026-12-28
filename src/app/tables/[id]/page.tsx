@@ -1,8 +1,8 @@
 // src/app/tables/[id]/page.tsx
 'use client';
 
-import { useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
 import { AppFrame } from '@/components/layout/app-frame';
 import { PageLoader } from '@/components/loader';
@@ -68,6 +68,8 @@ export default function TablePage() {
   const [npcsOpen, setNpcsOpen] = useState(false);
 
   const page = useTablePage();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { isSmallScreen } = useViewportFlags();
   const { detail, journal, roster, activeTab, reloadTableData } = useTableData(
     tableId,
@@ -75,6 +77,28 @@ export default function TablePage() {
     Boolean(page.userId),
   );
   useActiveTabUrlSync(page.tab, activeTab, Boolean(detail.data));
+  const detailRole = detail.data?.party.role;
+  // Старые глубокие ссылки вкладки «Сцены» переводятся в мастерскую. Явный
+  // legacy-режим остаётся только переходным тестовым мостиком и в плане
+  // удаляется вместе со старым редактором.
+  useEffect(() => {
+    if (detailRole !== 'gm' || searchParams.get('legacy') === '1') return;
+    if (searchParams.get('tab') !== 'scenes') return;
+    const scene = searchParams.get('scene');
+    const chapter = searchParams.get('chapter');
+    const location = searchParams.get('location');
+    const sceneView = searchParams.get('sceneView');
+    const locationView =
+      searchParams.get('locationView') === '1' ? location : null;
+    if (!scene && !chapter && !location && !sceneView && !locationView) return;
+    const next = new URLSearchParams({ mode: 'edit' });
+    if (sceneView) next.set('sceneView', sceneView);
+    if (locationView) next.set('locationView', locationView);
+    if (scene) next.set('scene', scene);
+    if (chapter) next.set('chapter', chapter);
+    if (location) next.set('location', location);
+    router.replace(`/tables/${tableId}/gm?${next.toString()}`);
+  }, [detailRole, router, searchParams, tableId]);
 
   const detailData = detail.data;
   // Загрузка — это не ошибка: без этого условия пустой ответ на первом тике

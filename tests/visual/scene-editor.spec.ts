@@ -24,7 +24,7 @@ import {
 } from './helpers';
 
 /**
- * Редактор сцен (вкладка `?tab=scenes` стола мастера): список, канвас,
+ * Редактор сцен (вкладка `?tab=scenes&legacy=1` стола мастера): список, канвас,
  * инспектор и блок дисплейной ссылки. Аккаунт `visual-display` свой, поэтому
  * снимок не зависит от воркерских столов; на телефоне редактор только
  * читает.
@@ -848,7 +848,7 @@ test.describe('редактор сцен', () => {
       test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
       await prepare(context, { account: 'display', language: 'ru' });
-      await openApp(page, `/tables/${display!.id}?tab=scenes`);
+      await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
       await expect(page.getByTestId('scene-editor')).toBeVisible();
       await page.getByTestId('scene-gallery-edit').first().click();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
@@ -891,7 +891,7 @@ test.describe('редактор сцен', () => {
         test.skip(!display, 'нет посеянной сцены (нужен data-dir)');
 
         await prepare(context, { account: 'display', language: 'en', theme });
-        await openApp(page, `/tables/${display!.id}?tab=scenes`);
+        await openApp(page, `/tables/${display!.id}?tab=scenes&legacy=1`);
         await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
         await page.getByTestId('scene-gallery-edit').first().click();
         await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();

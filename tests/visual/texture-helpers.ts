@@ -417,7 +417,7 @@ export async function openTextureViewer(
   expect(locationId, 'локация сцены существует').toBeTruthy();
   await openApp(
     page,
-    `/tables/${partyId}?tab=scenes&location=${locationId}&locationView=1&sceneView=${sceneId}`,
+    `/tables/${partyId}?tab=scenes&legacy=1&location=${locationId}&locationView=1&sceneView=${sceneId}`,
   );
   await expect(page.getByTestId('location-viewer')).toBeVisible();
   await expect(page.getByTestId('scene-viewer')).toBeVisible();

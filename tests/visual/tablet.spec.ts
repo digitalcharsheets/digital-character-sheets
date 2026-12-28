@@ -377,7 +377,7 @@ test.describe('планшет 768x1024 (портрет)', () => {
 
       for (const width of [768, 820, 834]) {
         await page.setViewportSize({ width, height: 1180 });
-        await openApp(page, `/tables/${parties!.gmId}?tab=scenes`);
+        await openApp(page, `/tables/${parties!.gmId}?tab=scenes&legacy=1`);
         await expect(
           page.getByTestId('table-run'),
           'шапка стола со действиями мастера видна',

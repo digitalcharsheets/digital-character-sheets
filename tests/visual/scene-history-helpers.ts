@@ -81,7 +81,7 @@ export async function openHistoryTab(
   partyId: string,
   suffix = '&foo=bar#map',
 ): Promise<void> {
-  await openApp(page, `/tables/${partyId}?tab=scenes${suffix}`);
+  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1${suffix}`);
   await expect(page.getByTestId('scene-editor')).toBeVisible();
   await expect(page.getByTestId('scenes-library')).toBeVisible();
 }

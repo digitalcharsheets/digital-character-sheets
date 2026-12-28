@@ -28,7 +28,7 @@ export async function openScenesTab(
   partyId: string,
 ): Promise<void> {
   await prepare(context, { account: 'display', language: 'en' });
-  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
   await expect(page.getByTestId('scene-editor')).toBeVisible();
   await expect(page.getByTestId('scenes-gallery').first()).toBeVisible();
 }
@@ -109,7 +109,7 @@ export async function openPlayerScenesTab(
   partyId: string,
 ): Promise<void> {
   await prepare(context, { account: 'displayPlayer', language: 'en' });
-  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
   await expect(page.getByTestId('player-scenes')).toBeVisible();
 }
 
@@ -497,7 +497,7 @@ export async function openScratchScenesTab(
   page: Page,
   partyId: string,
 ): Promise<void> {
-  await openApp(page, `/tables/${partyId}?tab=scenes`);
+  await openApp(page, `/tables/${partyId}?tab=scenes&legacy=1`);
   await expect(page.getByTestId('scene-editor')).toBeVisible();
   await expect(page.getByTestId('scenes-library')).toBeVisible();
 }

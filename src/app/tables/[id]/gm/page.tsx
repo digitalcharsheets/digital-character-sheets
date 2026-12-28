@@ -19,6 +19,8 @@ export default async function TableGmPage({
     mode?: string | string[];
     location?: string | string[];
     chapter?: string | string[];
+    sceneView?: string | string[];
+    locationView?: string | string[];
   }>;
 }) {
   const { id } = await params;
@@ -31,13 +33,23 @@ export default async function TableGmPage({
   const chapter = Array.isArray(query.chapter)
     ? query.chapter[0]
     : query.chapter;
+  const sceneView = Array.isArray(query.sceneView)
+    ? query.sceneView[0]
+    : query.sceneView;
+  const locationView = Array.isArray(query.locationView)
+    ? query.locationView[0]
+    : query.locationView;
   return (
     <GmWorkspaceScreen
       tableId={id}
       initialSceneId={scene ?? null}
-      initialMode={mode === 'edit' ? 'edit' : 'run'}
+      initialMode={
+        mode === 'edit' || sceneView || locationView ? 'edit' : 'run'
+      }
       initialLocationId={location ?? null}
       initialChapterId={chapter ?? null}
+      initialSceneViewId={sceneView ?? null}
+      initialLocationViewId={locationView ?? null}
     />
   );
 }
