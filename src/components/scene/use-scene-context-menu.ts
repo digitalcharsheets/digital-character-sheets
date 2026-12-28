@@ -73,6 +73,22 @@ const TOKEN_GUARD_BOTTOM = 32;
 /** Размер кнопки до первого замера: `icon-sm` (28×28). */
 const TRIGGER_FALLBACK_SIZE = { width: 28, height: 28 };
 
+/**
+ * Наблюдать размер DOM-узла: сразу измерить, затем следить за ResizeObserver.
+ * Возвращает функцию отписки, если наблюдатель доступен.
+ */
+function observeBox(
+  node: HTMLElement,
+  onBox: (box: DOMRect) => void,
+): (() => void) | undefined {
+  const measure = () => onBox(node.getBoundingClientRect());
+  measure();
+  if (typeof ResizeObserver === 'undefined') return undefined;
+  const observer = new ResizeObserver(measure);
+  observer.observe(node);
+  return () => observer.disconnect();
+}
+
 export function useSceneContextMenu({
   scene,
   selection,
@@ -104,6 +120,7 @@ export function useSceneContextMenu({
 }) {
   const [menu, setMenu] = useState<SceneMenuState | null>(null);
   const [triggerSize, setTriggerSize] = useState(TRIGGER_FALLBACK_SIZE);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
   const longPressRef = useRef<{
     timer: number;
     startX: number;
@@ -295,10 +312,12 @@ export function useSceneContextMenu({
     ];
     // Смешанный выбор плотнее обычного: свободный угол надёжнее соседней
     // позиции, которая может задеть подпись соседнего токена.
-    const candidates =
-      selection.kind === 'mixed'
-        ? [...cornerCandidates, ...nearCandidates]
-        : [...nearCandidates, ...cornerCandidates];
+    // Смешанный выбор и планшетная кнопка 40×40 плотнее: свободный угол
+    // надёжнее соседней позиции, которая может задеть подпись токена.
+    const preferCorners = selection.kind === 'mixed' || triggerSize.width >= 40;
+    const candidates = preferCorners
+      ? [...cornerCandidates, ...nearCandidates]
+      : [...nearCandidates, ...cornerCandidates];
     const overlapArea = (candidate: { left: number; top: number }) =>
       guards.reduce((area, guard) => {
         const width =
@@ -323,7 +342,23 @@ export function useSceneContextMenu({
     selection,
     tool,
     triggerSize,
+    containerSize,
   ]);
+
+  // Канвас меняет ширину после открытия панели/полосы: кнопка в углу не
+  // должна остаться в координатах старого, более широкого контейнера.
+  useLayoutEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    return observeBox(node, (box) => {
+      setContainerSize((previous) =>
+        Math.abs(previous.width - box.width) < 0.5 &&
+        Math.abs(previous.height - box.height) < 0.5
+          ? previous
+          : { width: box.width, height: box.height },
+      );
+    });
+  }, [containerRef]);
 
   // Размер кнопки зависит от полосы: на планшете оверлей редактора поднимает
   // её до 40×40. Меряем после монтирования и следим за изменением размера.
@@ -332,8 +367,7 @@ export function useSceneContextMenu({
     if (!hasTrigger) return;
     const node = triggerRef?.current;
     if (!node) return;
-    const measure = () => {
-      const box = node.getBoundingClientRect();
+    return observeBox(node, (box) => {
       if (box.width <= 0 || box.height <= 0) return;
       setTriggerSize((previous) =>
         Math.abs(previous.width - box.width) < 0.5 &&
@@ -341,12 +375,7 @@ export function useSceneContextMenu({
           ? previous
           : { width: box.width, height: box.height },
       );
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
+    });
   }, [hasTrigger, triggerRef]);
 
   useEffect(() => {
