@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSceneSession } from '@/components/scene/use-scene-session';
 
+import { FakeEventSource } from '@tests/support/fake-event-source';
 import { makeTestScene } from '@tests/support/scene-fixtures';
 
 /**
@@ -174,5 +175,63 @@ describe('useSceneSession: сцена из URL', () => {
     expect(onActiveError).not.toHaveBeenCalled();
     expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
     expect(fetchSceneRecord).toHaveBeenCalledWith(PARTY, second.id);
+  });
+});
+
+describe('useSceneSession: live-темы сцен', () => {
+  it('обновляет список по party.scenes, а сцену — по scene:<id>', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource);
+    FakeEventSource.reset();
+    const remote = makeTestScene({
+      id: SCENE.id,
+      name: 'Remote',
+      rev: 2,
+    });
+    const live = {
+      streamUrl: `/api/parties/${PARTY}/events`,
+      scenesTopic: 'party.scenes',
+      sceneTopic: (sceneId: string) => `scene:${sceneId}`,
+    };
+    const { result } = renderHook(() =>
+      useSceneSession({
+        partyId: PARTY,
+        mode: 'edit',
+        readOnly: false,
+        onActiveError: vi.fn(),
+        live,
+      }),
+    );
+    await waitFor(() => expect(result.current.scene?.id).toBe(SCENE.id));
+    expect(fetchSceneList).toHaveBeenCalledTimes(1);
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    const stream = FakeEventSource.instances[0];
+    act(() => stream.emit('ready'));
+
+    act(() =>
+      stream.emit(
+        'changed',
+        JSON.stringify({
+          topics: ['party.scenes'],
+          revisions: { 'party.scenes': 2 },
+        }),
+      ),
+    );
+    await waitFor(() => expect(fetchSceneList).toHaveBeenCalledTimes(2));
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(1);
+
+    fetchSceneRecord.mockResolvedValueOnce(remote);
+    act(() =>
+      stream.emit(
+        'changed',
+        JSON.stringify({
+          topics: [`scene:${SCENE.id}`],
+          revisions: { [`scene:${SCENE.id}`]: 2 },
+        }),
+      ),
+    );
+    await waitFor(() => expect(result.current.scene?.name).toBe('Remote'));
+    expect(fetchSceneRecord).toHaveBeenCalledTimes(2);
+    expect(fetchSceneList).toHaveBeenCalledTimes(2);
   });
 });

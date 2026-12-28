@@ -22,7 +22,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/context/language-context';
-import type { PartyMemberView, PartySessionView } from '@/lib/parties/shared';
+import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  type PartyMemberView,
+  type PartySessionView,
+} from '@/lib/parties/shared';
 import { saveManually } from '@/lib/storage/client';
 
 import { DocDeleteDialog } from './doc-delete-dialog';
@@ -74,6 +79,10 @@ export function JournalPanel({
     `/api/parties/${partyId}/journal`,
     true,
     4_000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: [PARTY_TOPICS.journal],
+    },
   );
   const [form, setForm] = useState<{ session: PartySessionView | null } | null>(
     null,

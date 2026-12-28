@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   fetchSceneRecord,
@@ -23,12 +23,13 @@ import {
 } from '@/components/scene/scene-save-errors';
 import type { SceneSaveController } from '@/components/scene/use-scene-save';
 import { useTranslation } from '@/context/language-context';
+import { usePartyLiveTopics } from '@/hooks/use-party-live';
 import { useToast } from '@/hooks/use-toast';
 import { sceneSaveBody, type SceneRecord } from '@/lib/scene';
 
 import { useSceneActiveScene } from './use-scene-active-scene';
 import { useSceneCamera } from './use-scene-camera';
-import { useSceneData } from './use-scene-data';
+import { useSceneData, type SceneLiveOptions } from './use-scene-data';
 import { useSceneSave } from './use-scene-save';
 import { useSceneViews } from './use-scene-views';
 
@@ -44,6 +45,8 @@ export interface UseSceneSessionOptions {
   onActiveError: () => void;
   /** Сбросить режимное состояние (undo, выделение) при смене документа. */
   onSceneSwitch?: () => void;
+  /** Адрес/темы потока стола; без них сцены остаются разовыми загрузками. */
+  live?: SceneLiveOptions;
 }
 
 /**
@@ -114,6 +117,7 @@ export function useSceneSession({
   initialSceneId,
   onActiveError,
   onSceneSwitch,
+  live,
 }: UseSceneSessionOptions): SceneSession {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -134,6 +138,7 @@ export function useSceneSession({
     // Ведение без сцены в URL открывает активную, а если её нет — последнюю
     // открытую мастером; запоминание нужно как fallback, но не вместо эфира.
     remember: true,
+    ...(live ? { live } : {}),
   });
 
   const [scene, setScene] = useState<SceneRecord | null>(null);
@@ -146,6 +151,7 @@ export function useSceneSession({
   const sceneIdRef = useRef<string | null>(selectedId);
   const modeRef = useRef(mode);
   const loadRequestRef = useRef(0);
+  const liveRequestRef = useRef(0);
   const activeErrorRef = useRef(onActiveError);
   const sceneSwitchRef = useRef(onSceneSwitch);
   const setSceneSwitch = useCallback((handler: (() => void) | undefined) => {
@@ -163,6 +169,7 @@ export function useSceneSession({
 
   useEffect(() => {
     sceneIdRef.current = selectedId;
+    liveRequestRef.current += 1;
   }, [selectedId]);
 
   const applyScene = useCallback((next: SceneRecord | null) => {
@@ -251,6 +258,76 @@ export function useSceneSession({
     saveStatusRef.current = saveController.status;
     saveDirtyRef.current = saveController.dirty;
   }, [saveController.dirty, saveController.status]);
+
+  const liveSceneTopic = live?.sceneTopic;
+  const selectedLiveTopics = useMemo(
+    () => (selectedId && liveSceneTopic ? [liveSceneTopic(selectedId)] : []),
+    [liveSceneTopic, selectedId],
+  );
+  const refreshSelectedScene = useCallback(
+    (change?: { revisions?: Readonly<Record<string, number>> }) => {
+      if (!live || !liveSceneTopic) return;
+      const id = selectedId;
+      const local = sceneRef.current;
+      if (!id || !local || local.id !== id) return;
+      const revision = change?.revisions?.[liveSceneTopic(id)];
+      if (revision !== undefined && revision <= local.rev) return;
+      if (saveDirtyRef.current) return;
+      if (
+        saveStatusRef.current === 'saving' ||
+        saveStatusRef.current === 'dirty' ||
+        saveStatusRef.current === 'error'
+      ) {
+        return;
+      }
+      if (conflictRemote) return;
+      const requestId = liveRequestRef.current + 1;
+      liveRequestRef.current = requestId;
+      void fetchSceneRecord(partyId, id)
+        .then((record) => {
+          if (liveRequestRef.current !== requestId) return;
+          if (sceneIdRef.current !== id) return;
+          if (!record) {
+            void loadList();
+            return;
+          }
+          if (record.rev <= (sceneRef.current?.rev ?? 0)) return;
+          if (saveDirtyRef.current) return;
+          if (
+            saveStatusRef.current === 'saving' ||
+            saveStatusRef.current === 'dirty' ||
+            saveStatusRef.current === 'error'
+          ) {
+            return;
+          }
+          if (conflictRemote) return;
+          applyScene(record);
+          resetSceneSave(record);
+          setList((next) =>
+            next ? applySavedSceneToList(next, record) : next,
+          );
+        })
+        .catch(() => undefined);
+    },
+    [
+      applyScene,
+      conflictRemote,
+      live,
+      liveSceneTopic,
+      loadList,
+      partyId,
+      resetSceneSave,
+      selectedId,
+      setList,
+    ],
+  );
+  usePartyLiveTopics({
+    enabled: Boolean(live?.streamUrl && liveSceneTopic && selectedId),
+    streamUrl: live?.streamUrl ?? null,
+    topics: selectedLiveTopics,
+    onChange: (change) => refreshSelectedScene(change),
+    onResume: () => refreshSelectedScene(),
+  });
 
   const markDirty = useCallback(
     (next: SceneRecord) => {

@@ -139,11 +139,12 @@ portals, Live badge or overview), and clicking a scene area opens that scene’s
 viewer (a scene inside an open location is readable even when its own flag is
 off). The counts and the active-scene mark come from `/scenes/visible`, which
 counts visible objects only, reports the active scene id only while that scene
-is opened to players, and includes the visible locations. Both the list and
-the opened scene are polled every 4 s with the
-visibility pause used by the rest of the table, so a scene the GM opens or
-hides during a game appears without a reload; a failed list shows a retry
-button.
+is opened to players, and includes the visible locations. The list follows the
+`party.scenes` topic and the opened scene follows `party.scenes` plus
+`scene:<id>`, using the same table stream and visibility pause as the rest of
+the table. A scene the GM opens, hides or edits during a game appears without a
+reload; the 4 s polling remains only as the fallback, and a failed list shows a
+retry button.
 
 **Scene authoring (D83).** The scene editor has four inspector tabs —
 Properties, Layers, Scene and Initiative. **Layers** lists the map’s objects
@@ -605,13 +606,18 @@ not see it yet sits above the editor, not instead of it. **Remove from table**
 in the same dialog drops the NPC from the saved list. Both roles share one
 component, so the two kinds of grant cannot drift apart.
 
-The page polls the table card, roster, document panels and journal every **4 s**
-(`use-party-polling`): only while the tab is visible, one request in flight,
-`If-None-Match` with the `ETag` (`304` costs no render), and an
-`AbortController` on unmount or tab switch. A background error never replaces
-data that is already visible; `401` sends the user to sign-in, `403`/`404` stop
-polling and show the access error. Edits use `If-Match` with the document
-revision (`428` without it, `409` on a mismatch).
+The page opens one table SSE per tab (`GET /api/parties/{id}/events`) and shares
+it between the card, roster, notes/handouts, journal, scene list, opened scene
+and display-link status. Each resource subscribes to its own topics; `changed`
+triggers a conditional GET only for the matching resources, with one request in
+flight, `If-None-Match` and the `ETag` (`304` costs no render), and an
+`AbortController` on unmount or tab switch. While the stream is live the 4 s and
+10 s polls do not run; a visible safety GET every 60 s covers a missed event.
+The stream failure falls back to the former intervals, and a hidden tab closes
+it; returning makes a snapshot GET. `429` honours `Retry-After`, `401` sends the
+user to sign-in, and `403`/`404` stop and unsubscribe, showing the access error.
+A background error never replaces data that is already visible. Edits use
+`If-Match` with the document revision (`428` without it, `409` on a mismatch).
 
 Archived tables open read-only; see [Archived tables](#archived-tables). The
 read-only sheet is shared by the table view and a guest link: editing controls

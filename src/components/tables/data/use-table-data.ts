@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  PARTY_TOPICS,
+  partyEventsPath,
   resolveTableTab,
   type PartyDetailView,
   type PartyRosterView,
@@ -50,6 +52,10 @@ export function useTableData(
     `/api/parties/${encodeURIComponent(tableId)}`,
     detailEnabled && Boolean(tableId),
     4_000,
+    {
+      streamUrl: partyEventsPath(tableId),
+      topics: [PARTY_TOPICS.meta, PARTY_TOPICS.journal],
+    },
   );
 
   const activeTab = resolveTableTab(
@@ -66,6 +72,10 @@ export function useTableData(
     `/api/parties/${tableId}/journal`,
     Boolean(tableId) && activeTab === 'overview' && canSeeJournal,
     4_000,
+    {
+      streamUrl: partyEventsPath(tableId),
+      topics: [PARTY_TOPICS.journal],
+    },
   );
 
   const roster = useTableResource<TableRosterResponse>(
@@ -73,6 +83,10 @@ export function useTableData(
     Boolean(tableId) &&
       (activeTab === 'overview' || activeTab === 'characters'),
     4_000,
+    {
+      streamUrl: partyEventsPath(tableId),
+      topics: [PARTY_TOPICS.roster],
+    },
   );
 
   const reloadTableData = () => {

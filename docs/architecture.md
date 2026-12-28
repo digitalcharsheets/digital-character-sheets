@@ -122,12 +122,12 @@ src/
                        produced from the manifests
   lib/                 Server auth/session, storage, export, OpenAPI, schema,
                        game catalog and module access
-  lib/live/            Shared server SSE transport: hubs, connections, framing,
+  lib/live/            Shared SSE transport: server hubs, client EventSource manager,
                        heartbeat and active-connection limits
   lib/parties/         Party records, access/grants, invites, documents, scenes,
                        display links and export
   instrumentation.ts   Runs startup maintenance when the server starts
-  hooks/               UI helpers (toasts, mobile, display settings, table polling)
+  hooks/               UI helpers (toasts, mobile, display settings, table live subscriptions)
 tests/
   unit/                Vitest: lib/API/storage/OpenAPI
   integration/         Vitest: mail flows through a loopback SMTP server
@@ -446,6 +446,20 @@ re-read its payload through the existing `GET`. The table adapter in
 `parties/live.ts` turns topics into per-viewer invalidations: it recomputes
 membership, grants and settings, keeps hidden scenes and NPCs out, and closes the
 stream with `gone` when access is lost. Unrelated tables receive nothing.
+
+The browser half lives in [`src/lib/live/client/`](../src/lib/live/client/index.ts):
+one `EventSource` per stream URL and tab, refcounted subscribers that own topic
+sets, `changed` routing, visibility/online close and reopen, 3 s → 30 s backoff,
+429 `Retry-After` and a terminal `gone`. It holds no React state and knows no
+party, display or resource URL. `usePartyPolling` (and `usePartyResource`/
+`useTableResource`) opts a resource into topics: while live, its 4 s/10 s timers
+issue no GETs, `changed` triggers at most one conditional GET with in-flight
+coalescing, a visible 60 s safety GET covers a missed event, and the normal
+intervals remain as fallback. `usePartyLiveTopics` does the same for scene data
+outside polling: the list uses `party.scenes`, the selected scene `scene:<id>`
+with revision and dirty-editor guards. One table tab shares the stream across
+card, roster, documents, journal, scene data and display-link status; the GM
+workspace shares it with the scene session.
 
 ## Process-local read cache
 

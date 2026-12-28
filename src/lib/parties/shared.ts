@@ -14,7 +14,13 @@ export * from './location-canvas';
 export * from './grant-presets';
 export * from './grant-selection';
 export * from './table-tab';
+export * from './topics';
 export * from './scene-view';
 export type { PartyDetailView } from './views';
 export type { PartyRecordV1 } from './record';
 export type { NamedInviteStatus, NamedInviteView } from './named-invites';
+
+/** Адрес табличного SSE-потока; форма URL живёт рядом с данными стола. */
+export function partyEventsPath(partyId: string): string {
+  return `/api/parties/${encodeURIComponent(partyId)}/events`;
+}

@@ -22,7 +22,11 @@ import { usePartyPolling } from '@/hooks/use-party-polling';
 import { useToast } from '@/hooks/use-toast';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { buildDisplayLink } from '@/lib/links/origin';
-import type { DisplayLinkState } from '@/lib/parties/shared';
+import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  type DisplayLinkState,
+} from '@/lib/parties/shared';
 import { cn } from '@/lib/utils';
 
 /**
@@ -94,6 +98,10 @@ export function DisplayLinkBox({
   // статус — ссылка уже показана, и мигать блоком из-за таймаута незачем.
   const statusPoll = usePartyPolling<{ display?: DisplayStatus }>(endpoint, {
     intervalMs: 10_000,
+    live: {
+      streamUrl: partyEventsPath(partyId),
+      topics: [PARTY_TOPICS.display],
+    },
   });
   const status = statusPoll.data?.display ?? null;
 

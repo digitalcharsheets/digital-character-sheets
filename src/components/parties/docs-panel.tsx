@@ -11,10 +11,12 @@ import { NarrativeMarkdown } from '@/components/ui/narrative-markdown';
 import { useTranslation } from '@/context/language-context';
 import { useToast } from '@/hooks/use-toast';
 import type { TranslationKey } from '@/lib/i18n';
-import type {
-  PartyDocTag,
-  PartyMemberView,
-  PartyNoteView,
+import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  type PartyDocTag,
+  type PartyMemberView,
+  type PartyNoteView,
 } from '@/lib/parties/shared';
 import { saveManually } from '@/lib/storage/client';
 
@@ -114,6 +116,10 @@ export function DocsPanel({
     `/api/parties/${partyId}/${variant}`,
     true,
     4_000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: [isNotes ? PARTY_TOPICS.notes : PARTY_TOPICS.handouts],
+    },
   );
   const [form, setForm] = useState<{ doc: PartyNoteView | null } | null>(null);
   const [viewing, setViewing] = useState<PartyNoteView | null>(null);

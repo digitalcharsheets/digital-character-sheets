@@ -8,6 +8,7 @@ import { SceneSvg } from '@/components/scene/scene-svg';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
+import { PARTY_TOPICS, partyEventsPath } from '@/lib/parties/shared';
 import {
   buildLocationCompositeRecord,
   SCENE_PALETTE,
@@ -48,6 +49,10 @@ export function PlayerLocationMapPreview({
     )}`,
     !empty,
     4000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: [PARTY_TOPICS.scenes],
+    },
   );
   const detail = resource.data?.location;
 

@@ -641,7 +641,11 @@ noarchive` and `Referrer-Policy: no-referrer`. The public payload endpoint is
   the stream with `gone`. Opening is limited to 30 streams/minute per IP+user
   and concurrent streams default to 1000 per process, 64 per IP, 8 per account
   and 24 per table (`DCS_LIVE_MAX_*`); over-limit opens answer `429` with
-  `Retry-After`. The TV and table transports share the `/api/health` counters
+  `Retry-After`. On the browser side the table tab keeps one EventSource for all
+  its resources, carries no data in the event stream, closes it when the tab is
+  hidden, reopens it on return with a snapshot GET, and falls back to the former
+  4 s/10 s polls on an error; a 429 pauses both the stream and the GET fallback
+  for `Retry-After`. The TV and table transports share the `/api/health` counters
   and limits but not credentials;
 - the page `/display/<token>` is rate limited per IP as well (30 loads/minute):
   resolving a token walks the table directory, and an anonymous flood of junk

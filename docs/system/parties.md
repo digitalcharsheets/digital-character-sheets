@@ -23,8 +23,8 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 50 files / 12 066 lines, `src/components/parties` 90
-files / 24 765 lines, and `src/app/api/parties` 42 route files / 64 handlers.
+`src/lib/parties` is 50 files / 12 072 lines, `src/components/parties` 90
+files / 24 843 lines, and `src/app/api/parties` 42 route files / 64 handlers.
 Scene templates saved by the GM with **Save as template** live only in the
 browser's `localStorage` per table (`dcs:scene-templates:<partyId>`, at most 20)
 and are not party data; copy/paste memory also stays in the browser (D83).
@@ -43,7 +43,7 @@ and are not party data; copy/paste memory also stays in the browser (D83).
 | Scene editor actions  | [`use-scene-scene-actions.ts`](../../src/components/parties/use-scene-scene-actions.ts) (495), [`scene-create-dialog.tsx`](../../src/components/parties/scene-create-dialog.tsx) (305), [`layout-client.ts`](../../src/components/parties/layout-client.ts) (767) | Create a scene from a built-in or device-local template and duplicate a scene through the ordinary `POST /scenes` + `PATCH` pair (rollback of the empty scene on a failed PATCH; location grid/background rules; duplicate without portals); `layout-client.ts` carries `SceneCreateInput.texture` and `patchSceneContentRequest`. The pure template/clipboard/duplicate/export logic lives in the `scene` system (`src/lib/scene/`) and its UI in `src/components/scene/` (D83). |
 | Lifecycle             | `manage.ts`, `sweep.ts`, `cascade.ts`, `trash.ts`                                                                                                                                                                                                                 | Details, archive/unarchive, startup sweep, account-deletion cascade, trash list/restore.                                                                                                                                                                                                                                                                                                                                                                                          |
 | Views                 | `roster.ts`, `table-tab.ts`                                                                                                                                                                                                                                       | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system.                                                                                                                                                                                                                                                                                                                                                                                   |
-| Table client          | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84)                                                                                                                                        | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal).                                                                                                                                                                                                                                                                                                          |
+| Table client          | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (30), `use-table-data.ts` (98)                                                                                                                                        | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal).                                                                                                                                                                                                                                                                                                          |
 | Table screen          | `src/app/tables/[id]/page.tsx`, [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` + section components                                                                                                                                | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections; `DisplayLinkBox` is rendered once under the tabs on every tab (D92).                                                                                                                                                                                                                                                                      |
 
 ## Event stream
@@ -66,7 +66,10 @@ deletion closes them too. `changed` carries only `topics` and optional
 `revisions`; data is fetched through the existing GETs. One hub per table owns
 one change-bus listener and heartbeat; the adapter coalesces events in a short
 window. Writes publish topics through the neutral change bus (documents, scene
-content and the party diff); there is no second read path.
+content and the party diff); there is no second read path. The browser opens one
+`EventSource` per tab through `src/lib/live/client/`, passes the resource topics
+from `topics.ts`, and falls back to the former 4 s/10 s polling if the stream is
+unavailable.
 
 ## Storage
 

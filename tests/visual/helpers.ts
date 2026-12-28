@@ -325,15 +325,30 @@ export async function dismissWelcome(page: Page): Promise<void> {
   await expect(page.getByTestId('dashboard-tables')).toBeVisible();
 }
 
+/**
+ * Страницы стола и мастерской держат `/api/parties/<id>/events`, поэтому
+ * `networkidle` для них не наступает. Остальные входы (дашборд, листы,
+ * мастер новой партии) по-прежнему ждут сеть.
+ */
+export function holdsTableLiveStream(pathOrUrl: string): boolean {
+  const pathname = pathOrUrl.startsWith('http')
+    ? new URL(pathOrUrl).pathname
+    : pathOrUrl.split('?')[0];
+  if (pathname === '/tables/new' || pathname.startsWith('/tables/new/')) {
+    return false;
+  }
+  return pathname.startsWith('/display/') || pathname.startsWith('/tables/');
+}
+
 export async function openApp(page: Page, path = '/'): Promise<void> {
   const target =
     isConnectPath(path) && connectBaseUrl()
       ? new URL(path, connectBaseUrl()!).toString()
       : path;
   await page.goto(target, { waitUntil: 'domcontentloaded' });
-  // `/display/<token>` держит живой SSE-поток: `networkidle` для него не
-  // наступает. Экран и его данные спеки ждут конкретными проверками.
-  if (!path.startsWith('/display/')) {
+  // Экран и экран стола держат живой SSE-поток: `networkidle` для них не
+  // наступает. Их данные спеки ждут конкретными проверками.
+  if (!holdsTableLiveStream(target)) {
     await page.waitForLoadState('networkidle');
   }
   await page.addStyleTag({ content: MOTION_CSS });
@@ -846,7 +861,9 @@ export async function signInViaUI(
       .catch(() => false);
 
     if (navigated) {
-      await page.waitForLoadState('networkidle');
+      if (!holdsTableLiveStream(page.url())) {
+        await page.waitForLoadState('networkidle');
+      }
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 500 * attempt));

@@ -9,6 +9,7 @@ import {
 
 import {
   firstSystemId,
+  holdsTableLiveStream,
   openApp,
   prepare,
   registerAccount,
@@ -137,7 +138,9 @@ export async function saveSceneEditor(page: Page): Promise<void> {
  */
 export async function reloadApp(page: Page): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForLoadState('networkidle');
+  if (!holdsTableLiveStream(page.url())) {
+    await page.waitForLoadState('networkidle');
+  }
   await page
     .locator('.animate-spin')
     .first()

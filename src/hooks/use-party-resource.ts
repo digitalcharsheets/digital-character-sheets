@@ -1,6 +1,10 @@
 'use client';
 
-import { usePartyPolling, type PartyPollingStatus } from './use-party-polling';
+import {
+  usePartyPolling,
+  type PartyLiveOptions,
+  type PartyPollingStatus,
+} from './use-party-polling';
 
 /**
  * ─── LANDMARK: PARTY RESOURCE ──────────────────────────────────────────────
@@ -38,10 +42,12 @@ export function usePartyResource<T>(
   url: string,
   enabled = true,
   refreshMs = 0,
+  live?: PartyLiveOptions,
 ): PartyResource<T> {
   const polling = usePartyPolling<T>(url, {
     enabled,
     intervalMs: refreshMs,
+    ...(live ? { live } : {}),
   });
 
   return {

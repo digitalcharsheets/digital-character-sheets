@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  noteLiveRateLimit,
+  parseRetryAfterMs,
+  subscribeLive,
+} from '@/lib/live/client';
 import { logFailure } from '@/lib/log';
 import { loginPath } from '@/lib/routes';
 
@@ -18,6 +23,11 @@ import { loginPath } from '@/lib/routes';
  *   • одновременно один запрос, `AbortController` на смену URL/размонтирование;
  *   • `401` — переход на вход, `403/404` — стоп и состояние ошибки, без
  *     бесконечных повторов.
+ *
+ * С опцией `live` ресурс подписывается на адресные темы общего потока стола:
+ * пока поток жив, интервальный GET не идёт, остаются только 60-секундная
+ * сверка и GET по `changed`; при обрыве возвращается прежний интервал. Поток
+ * один на URL вкладки, поэтому ресурсы делят его через `src/lib/live/client`.
  */
 
 export type PartyPollingStatus =
@@ -29,6 +39,13 @@ export type PartyPollingStatus =
   | 'unauthorized'
   | 'failed';
 
+export interface PartyLiveOptions {
+  /** Адрес табличного SSE-потока; ресурс не строит его сам. */
+  streamUrl: string;
+  /** Темы, после которых ресурс перечитывается. */
+  topics: readonly string[];
+}
+
 export interface PartyPollingOptions {
   enabled?: boolean;
   /** Интервал опроса; `0` — загрузить один раз и не опрашивать. */
@@ -37,6 +54,8 @@ export interface PartyPollingOptions {
   refreshKey?: number;
   /** Что делать при 401; по умолчанию — уйти на страницу входа. */
   onUnauthorized?: () => void;
+  /** Подписка на общий поток стола; без неё хук работает как раньше. */
+  live?: PartyLiveOptions;
 }
 
 export interface PartyPollingResult<T> {
@@ -45,6 +64,8 @@ export interface PartyPollingResult<T> {
   reload: () => void;
   setData: (updater: T | null | ((current: T | null) => T | null)) => void;
 }
+
+const SAFETY_INTERVAL_MS = 60_000;
 
 function redirectToLogin(): void {
   if (typeof window === 'undefined') return;
@@ -62,6 +83,7 @@ export function usePartyPolling<T>(
     intervalMs = 4000,
     refreshKey = 0,
     onUnauthorized,
+    live,
   } = options;
 
   const [data, setDataState] = useState<T | null>(null);
@@ -76,10 +98,33 @@ export function usePartyPolling<T>(
   const unauthorizedRef = useRef(onUnauthorized);
   const lastUrlRef = useRef<string | null>(null);
   const lastEnabledRef = useRef<boolean | null>(null);
+  const liveRef = useRef<PartyLiveOptions | null>(live ?? null);
+  const liveTopicsRef = useRef<PartyLiveOptions['topics'] | null>(
+    live?.topics ?? null,
+  );
+  const liveModeRef = useRef(false);
+  const stopLiveRef = useRef<(() => void) | null>(null);
+  const pendingRef = useRef(false);
+  const blockedUntilRef = useRef(0);
+  const blockedRetryRef = useRef<number | null>(null);
+  const requestRef = useRef<
+    (initial: boolean, reset: boolean) => Promise<void>
+  >(async () => undefined);
 
   useEffect(() => {
     unauthorizedRef.current = onUnauthorized;
   }, [onUnauthorized]);
+
+  useEffect(() => {
+    liveRef.current = live ?? null;
+    liveTopicsRef.current = live?.topics ?? null;
+  }, [live]);
+
+  const clearBlockedRetry = useCallback(() => {
+    if (blockedRetryRef.current === null) return;
+    window.clearTimeout(blockedRetryRef.current);
+    blockedRetryRef.current = null;
+  }, []);
 
   const setData = useCallback(
     (updater: T | null | ((current: T | null) => T | null)): void => {
@@ -99,6 +144,7 @@ export function usePartyPolling<T>(
     async (initial: boolean, reset: boolean): Promise<void> => {
       if (!url || stoppedRef.current) return;
       if (!initial && document.visibilityState !== 'visible') return;
+      if (Date.now() < blockedUntilRef.current) return;
       if (inFlightRef.current) return;
 
       // Сброс и «загрузка» живут здесь, а не прямо в эффекте: React-правило
@@ -129,18 +175,42 @@ export function usePartyPolling<T>(
         }
         if (response.status === 401) {
           stoppedRef.current = true;
+          pendingRef.current = false;
+          stopLiveRef.current?.();
           setStatus('unauthorized');
           (unauthorizedRef.current ?? redirectToLogin)();
           return;
         }
         if (response.status === 403) {
           stoppedRef.current = true;
+          pendingRef.current = false;
+          stopLiveRef.current?.();
           setStatus('forbidden');
           return;
         }
         if (response.status === 404) {
           stoppedRef.current = true;
+          pendingRef.current = false;
+          stopLiveRef.current?.();
           setStatus('not_found');
+          return;
+        }
+        if (response.status === 429) {
+          const retry = parseRetryAfterMs(
+            response.headers.get('retry-after'),
+            Math.max(intervalMs, 3_000),
+          );
+          blockedUntilRef.current = Date.now() + retry;
+          clearBlockedRetry();
+          blockedRetryRef.current = window.setTimeout(() => {
+            blockedRetryRef.current = null;
+            if (document.visibilityState === 'visible') {
+              void requestRef.current(false, false);
+            }
+          }, retry);
+          const liveOptions = liveRef.current;
+          if (liveOptions) noteLiveRateLimit(liveOptions.streamUrl, retry);
+          if (dataRef.current === null) setStatus('failed');
           return;
         }
         if (!response.ok) throw new Error(`party_poll_${response.status}`);
@@ -158,10 +228,67 @@ export function usePartyPolling<T>(
       } finally {
         inFlightRef.current = false;
         if (abortRef.current === controller) abortRef.current = null;
+        if (pendingRef.current) {
+          pendingRef.current = false;
+          if (
+            !stoppedRef.current &&
+            document.visibilityState === 'visible' &&
+            Date.now() >= blockedUntilRef.current
+          ) {
+            void requestRef.current(false, false);
+          }
+        }
       }
     },
-    [url],
+    [url, intervalMs, clearBlockedRetry],
   );
+
+  useEffect(() => {
+    requestRef.current = request;
+  }, [request]);
+
+  const triggerLive = useCallback(() => {
+    if (!url || stoppedRef.current) return;
+    if (inFlightRef.current) {
+      pendingRef.current = true;
+      return;
+    }
+    void requestRef.current(false, false);
+  }, [url]);
+
+  const liveStreamUrl = live?.streamUrl ?? null;
+  const liveTopics = live?.topics;
+  const liveTopicsKey = liveTopics ? [...liveTopics].sort().join('\u0000') : '';
+  const hasLive = Boolean(liveStreamUrl && liveTopics && liveTopics.length > 0);
+
+  useEffect(() => {
+    const topics = liveTopicsRef.current;
+    if (!enabled || !url || !liveStreamUrl || !topics || !hasLive) {
+      liveModeRef.current = false;
+      stopLiveRef.current?.();
+      stopLiveRef.current = null;
+      return;
+    }
+    const handle = subscribeLive(liveStreamUrl, {
+      topics,
+      onChange: () => triggerLive(),
+      onStatus: (next, info) => {
+        liveModeRef.current = next === 'live';
+        if ((next === 'live' && info.reconnected) || next === 'gone') {
+          triggerLive();
+        }
+      },
+    });
+    stopLiveRef.current = handle.unsubscribe;
+    liveModeRef.current = handle.status === 'live';
+    return () => {
+      liveModeRef.current = false;
+      if (stopLiveRef.current === handle.unsubscribe) {
+        stopLiveRef.current = null;
+      }
+      handle.unsubscribe();
+    };
+  }, [enabled, url, liveStreamUrl, liveTopicsKey, hasLive, triggerLive]);
 
   useEffect(() => {
     if (!enabled || !url) {
@@ -175,19 +302,36 @@ export function usePartyPolling<T>(
       lastUrlRef.current === url && lastEnabledRef.current === enabled;
     lastUrlRef.current = url;
     lastEnabledRef.current = enabled;
+    if (!sameTarget) {
+      blockedUntilRef.current = 0;
+      pendingRef.current = false;
+      clearBlockedRetry();
+    }
     stoppedRef.current = false;
     void request(true, !sameTarget);
 
     const timer =
       intervalMs > 0
         ? window.setInterval(() => {
-            if (document.visibilityState === 'visible')
+            if (
+              document.visibilityState === 'visible' &&
+              !liveModeRef.current
+            ) {
               void request(false, false);
+            }
           }, intervalMs)
         : null;
+    const safety = hasLive
+      ? window.setInterval(() => {
+          if (document.visibilityState === 'visible' && liveModeRef.current) {
+            void request(false, false);
+          }
+        }, SAFETY_INTERVAL_MS)
+      : null;
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         abortRef.current?.abort();
+        pendingRef.current = false;
         return;
       }
       void request(false, false);
@@ -195,12 +339,24 @@ export function usePartyPolling<T>(
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       if (timer !== null) window.clearInterval(timer);
+      if (safety !== null) window.clearInterval(safety);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       abortRef.current?.abort();
       abortRef.current = null;
       inFlightRef.current = false;
+      pendingRef.current = false;
+      clearBlockedRetry();
     };
-  }, [url, enabled, intervalMs, refreshKey, reloadToken, request]);
+  }, [
+    url,
+    enabled,
+    intervalMs,
+    refreshKey,
+    reloadToken,
+    hasLive,
+    request,
+    clearBlockedRetry,
+  ]);
 
   const reload = useCallback(() => {
     stoppedRef.current = false;

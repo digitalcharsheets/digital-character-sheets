@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  sceneTopic,
   toPlayerSceneRecord,
   type DisplaySceneView,
 } from '@/lib/parties/shared';
@@ -61,6 +64,10 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
     `/api/parties/${partyId}/scenes/visible`,
     true,
     4000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: [PARTY_TOPICS.scenes],
+    },
   );
   const scenes = list.data?.scenes ?? null;
   const locations = list.data?.locations ?? [];
@@ -71,6 +78,12 @@ export function PlayerSceneView({ partyId }: { partyId: string }) {
       : `/api/parties/${partyId}/scenes/visible`,
     viewerId !== null,
     4000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: viewerId
+        ? [PARTY_TOPICS.scenes, sceneTopic(viewerId)]
+        : [PARTY_TOPICS.scenes],
+    },
   );
   const viewerView = viewerResource.data?.scene ?? null;
   // Сцена из открытой локации могла не попасть в список (её собственный флаг

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { retryAfterMs } from '@/lib/display/view';
+import { parseRetryAfterMs } from '@/lib/live/client';
 import type { DisplayPayload } from '@/lib/parties/shared';
 
 export type Connection = 'live' | 'reconnecting' | 'gone' | 'rate_limited';
@@ -201,7 +201,10 @@ export function useDisplayLive(
         if (response.status === 429) {
           blockedUntil =
             Date.now() +
-            retryAfterMs(response.headers.get('retry-after'), POLL_INTERVAL_MS);
+            parseRetryAfterMs(
+              response.headers.get('retry-after'),
+              POLL_INTERVAL_MS,
+            );
           setConnection('rate_limited');
           scheduleRetry();
           return;

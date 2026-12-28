@@ -13,6 +13,11 @@ import { useLocalAuth } from '@/context/local-auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useViewportFlags } from '@/hooks/use-viewport-flags';
 import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  sceneTopic,
+} from '@/lib/parties/shared';
+import {
   currentPathname,
   loginPath,
   tablePath,
@@ -68,6 +73,10 @@ export function GmWorkspaceScreen({
     `/api/parties/${encodeURIComponent(tableId)}`,
     Boolean(userId) && Boolean(tableId),
     0,
+    {
+      streamUrl: partyEventsPath(tableId),
+      topics: [PARTY_TOPICS.meta, PARTY_TOPICS.journal],
+    },
   );
 
   const loading =
@@ -197,6 +206,11 @@ function GmWorkspace({
     readOnly,
     initialSceneId,
     onActiveError,
+    live: {
+      streamUrl: partyEventsPath(partyId),
+      scenesTopic: PARTY_TOPICS.scenes,
+      sceneTopic,
+    },
   });
 
   // Сцена — часть адреса в обоих режимах: дерево редактирования меняет тот

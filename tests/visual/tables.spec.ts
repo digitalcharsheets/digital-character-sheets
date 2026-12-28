@@ -677,7 +677,6 @@ test.describe('стол мастера', { tag: '@desktop' }, () => {
 
       // F5 сохраняет вкладку: адрес, а не состояние React.
       await page.reload();
-      await page.waitForLoadState('networkidle');
       await expect(page.getByTestId('session-card').first()).toBeVisible();
       expect(new URL(page.url()).searchParams.get('tab')).toBe('journal');
 

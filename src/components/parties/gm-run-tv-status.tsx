@@ -3,7 +3,11 @@
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import { usePartyPolling } from '@/hooks/use-party-polling';
-import type { DisplayLinkState } from '@/lib/parties/shared';
+import {
+  PARTY_TOPICS,
+  partyEventsPath,
+  type DisplayLinkState,
+} from '@/lib/parties/shared';
 import { cn } from '@/lib/utils';
 
 /**
@@ -36,7 +40,13 @@ export function GmRunTvStatus({
   const { t } = useTranslation();
   const poll = usePartyPolling<{ display?: RunDisplayStatus }>(
     `/api/parties/${partyId}/display`,
-    { intervalMs: 10_000 },
+    {
+      intervalMs: 10_000,
+      live: {
+        streamUrl: partyEventsPath(partyId),
+        topics: [PARTY_TOPICS.display],
+      },
+    },
   );
   const status = poll.data?.display;
   const linkLoaded = status !== undefined;

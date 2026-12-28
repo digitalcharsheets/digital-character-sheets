@@ -21,6 +21,7 @@ import {
 } from '@/components/scene/viewer-shell';
 import { useTableResource } from '@/components/tables/data/use-table-resource';
 import { useTranslation } from '@/context/language-context';
+import { PARTY_TOPICS, partyEventsPath } from '@/lib/parties/shared';
 import {
   buildLocationCompositeRecord,
   fitFrameAspect,
@@ -71,6 +72,10 @@ export function PlayerLocationViewer({
     )}`,
     true,
     4000,
+    {
+      streamUrl: partyEventsPath(partyId),
+      topics: [PARTY_TOPICS.scenes],
+    },
   );
   const location = resource.data?.location ?? null;
 

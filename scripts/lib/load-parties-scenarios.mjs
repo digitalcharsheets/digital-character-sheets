@@ -2,14 +2,16 @@
  * ─── LANDMARK: PARTY LOAD SCENARIOS ─────────────────────────────────────────
  * Два сценария эталонного игрового профиля:
  *   • `party-idle`   — 100 ТВ на SSE и 200 экранов столов (100 обзоров и
- *     100 вкладок «Сцены»), без записывающих GM;
+ *     100 вкладок «Сцены») на одном табличном SSE на экран, без записывающих GM;
  *   • `party-active` — тот же зрительский фон плюс 20 GM в мастерской:
- *     движение токенов с шагом автосохранения и опрос статуса эфира.
+ *     движение токенов с шагом автосохранения и SSE GM-мастерской (статус
+ *     эфира идёт по теме `party.display`, а не 10-секундным опросом).
  *
- * Экран стола пока опрашивается каждые 4 с, как текущий клиент. В этапах
- * 3–4 к нему добавится табличный SSE; этот же сценарий станет замером
- * «до/после». Начальные запросы (snapshot) вынесены в setup и в измеряемый
- * RPS не входят; измеритель охватывает установившийся трафик.
+ * Экран стола больше не опрашивает ресурсы по 4 с: после начального GET он
+ * открывает `/api/parties/<id>/events`, реагирует только на темы своих
+ * ресурсов, а раз в 60 с делает safety-GET. Этот же сценарий — замер «до/после»
+ * относительно baseline этапа 1. Начальные запросы (snapshot) вынесены в setup
+ * и в измеряемый RPS не входят; измеритель охватывает установившийся трафик.
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -23,12 +25,18 @@ import { createSseParser } from './sse-parser.mjs';
 
 export const PARTY_SCENARIOS = ['party-idle', 'party-active'];
 
-const POLL_MS = 4_000;
-const DISPLAY_STATUS_MS = 10_000;
+const SAFETY_INTERVAL_MS = 60_000;
 const RUN_AUTOSAVE_MS = 900;
 const SCREEN_SETUP_CONCURRENCY = 16;
 const REQUEST_TIMEOUT_MS = 30_000;
 const SSE_READY_TIMEOUT_MS = 30_000;
+const LIVE_TOPICS = {
+  meta: 'party.meta',
+  roster: 'party.roster',
+  journal: 'party.journal',
+  scenes: 'party.scenes',
+  display: 'party.display',
+};
 
 function parseJson(text) {
   if (!text) return null;
@@ -111,11 +119,6 @@ function requireSetup(response, label) {
   return response;
 }
 
-function phaseOffset(index, salt, intervalMs) {
-  const hash = ((index + 1) * 2654435761 + salt * 40503) >>> 0;
-  return hash % intervalMs;
-}
-
 function signature(filePath) {
   try {
     const stat = fs.statSync(filePath);
@@ -163,6 +166,18 @@ function createRunState() {
     cleanups: [],
     pending: new Set(),
     tvs: [],
+    tableStreamClosers: [],
+    tableStreams: {
+      screen: {
+        opened: 0,
+        ready: 0,
+        changed: 0,
+        pings: 0,
+        gone: 0,
+        dropped: 0,
+      },
+      gm: { opened: 0, ready: 0, changed: 0, pings: 0, gone: 0, dropped: 0 },
+    },
     tvOpened: 0,
     tvReady: 0,
     tvChanged: 0,
@@ -321,34 +336,55 @@ function startRepeating(state, { intervalMs, initialDelayMs }, task) {
   });
 }
 
-function screenResources(table, tab) {
+export function screenResources(table, tab) {
   const base = `/api/parties/${encodeURIComponent(table.partyId)}`;
+  const detailTopics = [LIVE_TOPICS.meta, LIVE_TOPICS.journal];
   const display = {
     kind: 'screen.display',
     path: `${base}/display/visible`,
-    intervalMs: DISPLAY_STATUS_MS,
+    topics: [LIVE_TOPICS.display],
   };
   if (tab === 'overview') {
     return [
-      { kind: 'screen.detail', path: base, intervalMs: POLL_MS },
+      { kind: 'screen.detail', path: base, topics: detailTopics },
       {
         kind: 'screen.roster',
         path: `${base}/characters`,
-        intervalMs: POLL_MS,
+        topics: [LIVE_TOPICS.roster],
       },
-      { kind: 'screen.journal', path: `${base}/journal`, intervalMs: POLL_MS },
+      {
+        kind: 'screen.journal',
+        path: `${base}/journal`,
+        topics: [LIVE_TOPICS.journal],
+      },
       display,
     ];
   }
   return [
-    { kind: 'screen.detail', path: base, intervalMs: POLL_MS },
+    { kind: 'screen.detail', path: base, topics: detailTopics },
     {
       kind: 'screen.scenes',
       path: `${base}/scenes/visible`,
-      intervalMs: POLL_MS,
+      topics: [LIVE_TOPICS.scenes],
     },
     display,
   ];
+}
+
+/** Темы из `changed`; `null` — старый формат без тем, будим все ресурсы. */
+export function parseChangedTopics(data) {
+  const parsed = parseJson(data);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return null;
+  }
+  const topics = parsed.topics;
+  if (!Array.isArray(topics)) return null;
+  return topics.filter((topic) => typeof topic === 'string');
+}
+
+export function resourceMatchesTopics(resourceTopics, topics) {
+  if (topics === null || topics.length === 0) return true;
+  return resourceTopics.some((topic) => topics.includes(topic));
 }
 
 function buildScreens({ fixture, baseUrl }) {
@@ -365,10 +401,16 @@ function buildScreens({ fixture, baseUrl }) {
         tab,
         table,
         player,
+        eventsUrl: new URL(
+          `/api/parties/${encodeURIComponent(table.partyId)}/events`,
+          baseUrl,
+        ).toString(),
         resources: screenResources(table, tab).map((resource) => ({
           ...resource,
           url: new URL(resource.path, baseUrl).toString(),
           etag: null,
+          refreshing: false,
+          pending: false,
         })),
       });
       index += 1;
@@ -377,11 +419,91 @@ function buildScreens({ fixture, baseUrl }) {
   return screens;
 }
 
-async function setupScreens(screens, metrics) {
+function scheduleScreenResourceRefresh(screen, resource, state, loadMetrics) {
+  if (state.stopped) return;
+  if (resource.refreshing) {
+    resource.pending = true;
+    return;
+  }
+  resource.refreshing = true;
+  state.background(async () => {
+    try {
+      do {
+        resource.pending = false;
+        const response = await requestJson(loadMetrics, {
+          kind: resource.kind,
+          url: resource.url,
+          cookie: screen.player.cookie,
+          ip: screen.player.ip,
+          ifNoneMatch: resource.etag,
+        });
+        if (response.status === 200) {
+          resource.etag = response.headers?.get('etag') ?? resource.etag;
+        }
+      } while (resource.pending && state.measuring && !state.stopped);
+    } finally {
+      resource.refreshing = false;
+    }
+  });
+}
+
+function applyScreenChanged(screen, data, state, loadMetrics) {
+  const topics = parseChangedTopics(data);
+  for (const resource of screen.resources) {
+    if (resourceMatchesTopics(resource.topics, topics)) {
+      scheduleScreenResourceRefresh(screen, resource, state, loadMetrics);
+    }
+  }
+}
+
+async function setupScreenStream(screen, state, loadMetrics) {
+  const stats = state.tableStreams.screen;
+  const label = `SSE экрана ${screen.index + 1}`;
+  const stream = await openSse(
+    screen.eventsUrl,
+    { cookie: screen.player.cookie, 'x-forwarded-for': screen.player.ip },
+    {
+      label,
+      onEvent(event, data) {
+        if (event === 'ready') {
+          stats.ready += 1;
+          return;
+        }
+        if (event === 'changed') {
+          stats.changed += 1;
+          if (state.measuring && !state.stopped) {
+            applyScreenChanged(screen, data, state, loadMetrics);
+          }
+          return;
+        }
+        if (event === 'ping') {
+          stats.pings += 1;
+          return;
+        }
+        if (event === 'gone') {
+          stats.gone += 1;
+          if (!state.stopped) {
+            state.unexpected.push(new Error(`${label}: SSE gone`));
+          }
+        }
+      },
+      onClose() {
+        stats.dropped += 1;
+        if (!state.stopped) {
+          state.unexpected.push(new Error(`${label}: SSE закрыт`));
+        }
+      },
+    },
+  );
+  stats.opened += 1;
+  state.tableStreamClosers.push(stream.close);
+}
+
+async function setupScreens(screens, state, setupMetrics, loadMetrics) {
   await mapLimit(screens, SCREEN_SETUP_CONCURRENCY, async (screen) => {
     for (const resource of screen.resources) {
       const response = requireSetup(
-        await requestJson(metrics, {
+        await requestJson(setupMetrics, {
           kind: resource.kind,
           url: resource.url,
           cookie: screen.player.cookie,
@@ -392,22 +514,22 @@ async function setupScreens(screens, metrics) {
       resource.etag = response.headers?.get('etag') ?? resource.etag;
     }
   });
+  await mapLimit(screens, SCREEN_SETUP_CONCURRENCY, async (screen) => {
+    await setupScreenStream(screen, state, loadMetrics);
+  });
 }
 
-function startScreenLoops(state, loadMetrics, screens) {
+function startScreenSafety(state, loadMetrics, screens) {
   for (const screen of screens) {
-    screen.resources.forEach((resource, resourceIndex) => {
+    for (const resource of screen.resources) {
       startRepeating(
         state,
         {
-          intervalMs: resource.intervalMs,
-          initialDelayMs: phaseOffset(
-            screen.index,
-            resourceIndex + 1,
-            resource.intervalMs,
-          ),
+          intervalMs: SAFETY_INTERVAL_MS,
+          initialDelayMs: SAFETY_INTERVAL_MS,
         },
         async () => {
+          if (!state.measuring) return;
           const response = await requestJson(loadMetrics, {
             kind: resource.kind,
             url: resource.url,
@@ -420,7 +542,7 @@ function startScreenLoops(state, loadMetrics, screens) {
           }
         },
       );
-    });
+    }
   }
 }
 
@@ -529,21 +651,6 @@ async function setupTv(table, baseUrl, state, setupMetrics, loadMetrics) {
   state.tvOpened += 1;
   state.tvs.push(tv);
   return tv;
-}
-
-function startGmStatusLoop(state, loadMetrics, gm) {
-  startRepeating(
-    state,
-    { intervalMs: DISPLAY_STATUS_MS, initialDelayMs: DISPLAY_STATUS_MS },
-    async () => {
-      await requestJson(loadMetrics, {
-        kind: 'gm.status',
-        url: gm.statusUrl,
-        cookie: gm.account.cookie,
-        ip: gm.account.ip,
-      });
-    },
-  );
 }
 
 function gmScenePaths(dataDir, gm) {
@@ -660,6 +767,10 @@ async function setupGms({ fixture, baseUrl, mode, setupMetrics }) {
       `/api/parties/${encodeURIComponent(table.partyId)}/display`,
       baseUrl,
     ).toString();
+    const eventsUrl = new URL(
+      `/api/parties/${encodeURIComponent(table.partyId)}/events`,
+      baseUrl,
+    ).toString();
     requireSetup(
       await requestJson(setupMetrics, {
         kind: 'gm.status',
@@ -675,11 +786,112 @@ async function setupGms({ fixture, baseUrl, mode, setupMetrics }) {
       sceneId: table.scene.id,
       sceneUrl,
       statusUrl,
+      eventsUrl,
+      statusRefreshing: false,
+      statusPending: false,
       rev: sceneResponse.json?.scene?.rev,
       tokens: sceneResponse.json?.scene?.tokens ?? table.scene.tokens,
       initiative: sceneResponse.json?.scene?.initiative,
     };
   });
+}
+
+function scheduleGmStatusRefresh(gm, state, loadMetrics) {
+  if (state.stopped) return;
+  if (gm.statusRefreshing) {
+    gm.statusPending = true;
+    return;
+  }
+  gm.statusRefreshing = true;
+  state.background(async () => {
+    try {
+      do {
+        gm.statusPending = false;
+        await requestJson(loadMetrics, {
+          kind: 'gm.status',
+          url: gm.statusUrl,
+          cookie: gm.account.cookie,
+          ip: gm.account.ip,
+        });
+      } while (gm.statusPending && state.measuring && !state.stopped);
+    } finally {
+      gm.statusRefreshing = false;
+    }
+  });
+}
+
+async function setupGmStream(gm, state, loadMetrics) {
+  const stats = state.tableStreams.gm;
+  const label = `SSE GM ${gm.table.index + 1}`;
+  const stream = await openSse(
+    gm.eventsUrl,
+    { cookie: gm.account.cookie, 'x-forwarded-for': gm.account.ip },
+    {
+      label,
+      onEvent(event, data) {
+        if (event === 'ready') {
+          stats.ready += 1;
+          return;
+        }
+        if (event === 'changed') {
+          stats.changed += 1;
+          if (
+            state.measuring &&
+            !state.stopped &&
+            resourceMatchesTopics(
+              [LIVE_TOPICS.display],
+              parseChangedTopics(data),
+            )
+          ) {
+            scheduleGmStatusRefresh(gm, state, loadMetrics);
+          }
+          return;
+        }
+        if (event === 'ping') {
+          stats.pings += 1;
+          return;
+        }
+        if (event === 'gone') {
+          stats.gone += 1;
+          if (!state.stopped) {
+            state.unexpected.push(new Error(`${label}: SSE gone`));
+          }
+        }
+      },
+      onClose() {
+        stats.dropped += 1;
+        if (!state.stopped) {
+          state.unexpected.push(new Error(`${label}: SSE закрыт`));
+        }
+      },
+    },
+  );
+  stats.opened += 1;
+  state.tableStreamClosers.push(stream.close);
+}
+
+async function setupGmStreams(gms, state, loadMetrics) {
+  await mapLimit(gms, 8, async (gm) => {
+    await setupGmStream(gm, state, loadMetrics);
+  });
+}
+
+function startGmStatusSafety(state, loadMetrics, gms) {
+  for (const gm of gms) {
+    startRepeating(
+      state,
+      { intervalMs: SAFETY_INTERVAL_MS, initialDelayMs: SAFETY_INTERVAL_MS },
+      async () => {
+        if (!state.measuring) return;
+        await requestJson(loadMetrics, {
+          kind: 'gm.status',
+          url: gm.statusUrl,
+          cookie: gm.account.cookie,
+          ip: gm.account.ip,
+        });
+      },
+    );
+  }
 }
 
 function buildResult({
@@ -738,6 +950,7 @@ function buildResult({
         tvDropped: state.tvDropped,
         tvPayloadGets: loadKinds['tv.payload']?.requests ?? 0,
         tvPayloadGetsInSetup: setupKinds['tv.payload']?.requests ?? 0,
+        tableStreams: state.tableStreams,
       },
       writes: state.writes,
       rssKb: rss,
@@ -799,21 +1012,22 @@ async function runPartyScenario({
       overview: screens.filter((screen) => screen.tab === 'overview').length,
       scenes: screens.filter((screen) => screen.tab === 'scenes').length,
     };
-    await setupScreens(screens, setupMetrics);
+    await setupScreens(screens, state, setupMetrics, loadMetrics);
     gms = await setupGms({ fixture, baseUrl, mode, setupMetrics });
+    await setupGmStreams(gms, state, loadMetrics);
     for (const table of fixture.parties) {
       await setupTv(table, baseUrl, state, setupMetrics, loadMetrics);
     }
     setupMs = performance.now() - setupStartedAt;
     onProgress(
-      `клиенты готовы: ${state.tvReady} ТВ, ${screens.length} экранов, ${gms.length} GM; замер ${seconds} с`,
+      `клиенты готовы: ${state.tvReady} ТВ, ${screens.length} экранов, ${state.tableStreams.screen.opened} SSE экранов, ${state.tableStreams.gm.opened} SSE GM; замер ${seconds} с`,
     );
     rssSampler = startRssSampler(serverPid);
     state.measuring = true;
     loadStartedAt = performance.now();
-    startScreenLoops(state, loadMetrics, screens);
+    startScreenSafety(state, loadMetrics, screens);
+    startGmStatusSafety(state, loadMetrics, gms);
     for (const gm of gms) {
-      startGmStatusLoop(state, loadMetrics, gm);
       startGmPatchLoop(state, loadMetrics, gm, dataDir);
     }
     await delay(seconds * 1000);

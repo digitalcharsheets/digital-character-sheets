@@ -4,6 +4,7 @@ import {
   usePartyResource,
   type PartyResource,
 } from '@/hooks/use-party-resource';
+import type { PartyLiveOptions } from '@/hooks/use-party-polling';
 
 /**
  * ─── LANDMARK: TABLE RESOURCE ─────────────────────────────────────────────
@@ -17,11 +18,13 @@ import {
  * примитивом и не даёт ему расползтись по экрану.
  */
 export type TableResource<T> = PartyResource<T>;
+export type { PartyLiveOptions };
 
 export function useTableResource<T>(
   url: string,
   enabled = true,
   refreshMs = 0,
+  live?: PartyLiveOptions,
 ): TableResource<T> {
-  return usePartyResource<T>(url, enabled, refreshMs);
+  return usePartyResource<T>(url, enabled, refreshMs, live);
 }

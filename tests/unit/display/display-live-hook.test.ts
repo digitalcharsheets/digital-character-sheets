@@ -1,65 +1,23 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 import { useDisplayLive } from '@/components/display/use-display-live';
 import type { DisplayPayload } from '@/lib/parties/shared';
 
-type Handler = (event: Event) => void;
+import { FakeEventSource } from '@tests/support/fake-event-source';
+import {
+  advance,
+  emit,
+  fail,
+  fetchMock,
+  flush,
+  installLiveClientHarness,
+  response,
+  setVisibility,
+} from '@tests/support/live-client-harness';
 
-class FakeEventSource {
-  static instances: FakeEventSource[] = [];
-  readonly url: string;
-  closed = false;
-  onerror: Handler | null = null;
-  private readonly handlers = new Map<string, Handler[]>();
-
-  constructor(url: string) {
-    this.url = url;
-    FakeEventSource.instances.push(this);
-  }
-
-  addEventListener(type: string, handler: Handler): void {
-    const list = this.handlers.get(type) ?? [];
-    list.push(handler);
-    this.handlers.set(type, list);
-  }
-
-  close(): void {
-    this.closed = true;
-  }
-
-  emit(type: string): void {
-    for (const handler of this.handlers.get(type) ?? []) {
-      handler(new Event(type));
-    }
-  }
-
-  fail(): void {
-    this.onerror?.(new Event('error'));
-  }
-
-  static reset(): void {
-    FakeEventSource.instances = [];
-  }
-}
-
-const fetchMock = vi.fn();
-
-function response(
-  status: number,
-  body?: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    headers: {
-      get: (name: string) => headers[name.toLowerCase()] ?? null,
-    },
-    json: async () => body,
-  } as unknown as Response;
-}
+installLiveClientHarness();
 
 function payload(name: string): DisplayPayload {
   return {
@@ -74,54 +32,6 @@ function payload(name: string): DisplayPayload {
 function ok(name = 'Live', etag = '"e1"'): Response {
   return response(200, { success: true, display: payload(name) }, { etag });
 }
-
-function setVisibility(state: 'visible' | 'hidden'): void {
-  Object.defineProperty(document, 'visibilityState', {
-    configurable: true,
-    get: () => state,
-  });
-}
-
-async function flush(): Promise<void> {
-  await act(async () => {
-    for (let index = 0; index < 16; index += 1) {
-      await Promise.resolve();
-    }
-  });
-}
-
-async function advance(ms: number): Promise<void> {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
-}
-
-function emit(stream: FakeEventSource, type: string): void {
-  act(() => {
-    stream.emit(type);
-  });
-}
-
-function fail(stream: FakeEventSource): void {
-  act(() => {
-    stream.fail();
-  });
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  FakeEventSource.reset();
-  fetchMock.mockReset();
-  vi.stubGlobal('EventSource', FakeEventSource);
-  vi.stubGlobal('fetch', fetchMock);
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  delete (document as unknown as { visibilityState?: string }).visibilityState;
-});
 
 describe('useDisplayLive', () => {
   it('первый GET — снапшот, ready включает live и отключает 2,5-секундный опрос', async () => {

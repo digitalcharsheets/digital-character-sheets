@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useTranslation } from '@/context/language-context';
+import { usePartyLiveTopics } from '@/hooks/use-party-live';
 import { useToast } from '@/hooks/use-toast';
 import type { SceneSummaryView } from '@/lib/scene';
 
@@ -16,6 +17,15 @@ import type { SceneRosterEntry } from './scene-roster';
 
 export type { SceneListData } from './scene-client';
 
+export interface SceneLiveOptions {
+  /** Адрес общего потокового входа стола. */
+  streamUrl: string;
+  /** Тема списка сцен/глав/локаций. */
+  scenesTopic: string;
+  /** Тема конкретной сцены; нужна сеансу для точечного обновления. */
+  sceneTopic?: (sceneId: string) => string;
+}
+
 export interface UseSceneDataOptions {
   /** Какую сцену выбрать, если текущая выбранная отсутствует в новом списке. */
   initialScene?: 'remembered' | 'active';
@@ -23,6 +33,8 @@ export interface UseSceneDataOptions {
   initialSceneId?: string | null;
   /** Помнить последнюю выбранную сцену в localStorage. Ведению это не нужно. */
   remember?: boolean;
+  /** Подписка на темы стола; без неё хук остаётся разовым загрузчиком. */
+  live?: SceneLiveOptions;
 }
 
 /**
@@ -41,6 +53,7 @@ export function useSceneData(
     initialScene = 'remembered',
     initialSceneId = null,
     remember = true,
+    live,
   }: UseSceneDataOptions = {},
 ) {
   const { t } = useTranslation();
@@ -128,6 +141,24 @@ export function useSceneData(
       return null;
     }
   }, [applyList, partyId]);
+
+  const liveStreamUrl = live?.streamUrl ?? null;
+  const scenesTopic = live?.scenesTopic ?? null;
+  const liveTopics = useMemo(
+    () => (scenesTopic ? [scenesTopic] : []),
+    [scenesTopic],
+  );
+  usePartyLiveTopics({
+    enabled: Boolean(partyId && liveStreamUrl && scenesTopic),
+    streamUrl: liveStreamUrl,
+    topics: liveTopics,
+    onChange: () => {
+      void loadList();
+    },
+    onResume: () => {
+      void loadList();
+    },
+  });
 
   const reorderScenes = useCallback(
     async (ids: string[]) => {

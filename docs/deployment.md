@@ -1256,7 +1256,13 @@ connection closes, the proxy is most likely buffering: compare
 around 60 s, raise `proxy_read_timeout`. The table stream
 `GET /api/parties/<id>/events` uses the same framing, heartbeat and buffering
 requirement, but authenticates by the session cookie and carries `changed`
-topics with optional revisions. The TV stream appears in the app/nginx logs as a
+topics with optional revisions. The table tab keeps one EventSource for the
+card, roster, documents, journal, scenes and display-link status: while it is
+healthy those resources do not poll on the 4 s/10 s timers, a hidden tab closes
+the stream, and returning makes a snapshot GET. If the stream fails, the former
+intervals resume; a 429 pauses them for `Retry-After`. The browser Network panel
+shows one `/api/parties/<id>/events` request plus resource GETs only after a
+matching `changed` or a 60 s safety timer. The TV stream appears in the app/nginx logs as a
 long `GET /api/display/<token>/events`; as with the payload GET, that URL
 carries the display token, so do not widen logging of it. If the browser
 footer shows `auto-refresh`, the stream failed and the 2.5 s GET fallback is

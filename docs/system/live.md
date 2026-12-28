@@ -1,16 +1,22 @@
 ---
 title: "Live system"
-description: "Shared server SSE transport: hubs, connections, invalidation events, framing, heartbeat, active-connection limits and cleanup"
+description: "Shared SSE transport: server hubs, connections, invalidation events, framing, heartbeat, active-connection limits and the client EventSource manager"
 ---
 
 # Live system
 
 The `live` system is the process-local transport behind long-lived SSE
-invalidation streams. It owns hubs, active connections, one change-bus
-subscription per hub, SSE framing, heartbeat/retry timing, active-connection
-limits and cleanup. It does not read files, resolve tokens, check membership or
-choose what a subscriber may see: those decisions belong to the adapter that
-owns the hub ([display](display.md) for the public TV).
+invalidation streams, plus the browser client that consumes them. The server
+owns hubs, active connections, one change-bus subscription per hub, SSE
+framing, heartbeat/retry timing, active-connection limits and cleanup. It does
+not read files, resolve tokens, check membership or choose what a subscriber may
+see: those decisions belong to the adapter that owns the hub ([display](display.md)
+for the public TV, [parties](parties.md) for the table stream).
+
+The browser entry in `src/lib/live/client/` keeps one `EventSource` per stream
+URL and tab, shares it between resources, routes invalidations by topic and
+handles visibility, online, backoff and 429 pauses. It holds no React state and
+knows no party, display or API-resource URLs.
 
 The transport is in-memory. A hub exists while at least one connection uses it;
 closing the last connection removes its listener and timer. A restarted process
@@ -53,6 +59,48 @@ the hub with `gone`. The response headers are the SSE content type,
 `Cache-Control: no-store, no-transform` and `X-Accel-Buffering: no`, combined
 with adapter headers such as the TV's security headers.
 
+## Client transport
+
+`src/lib/live/client/` is the browser side of the same contract. The store sits
+on `globalThis` (`__dcsLiveClient`) so HMR copies and separately mounted
+resources share one hub per URL. It holds:
+
+- one `EventSource` while at least one subscriber uses the URL; subscribers are
+  refcounted and own a set of topics;
+- a `changed` handler that parses the invalidation envelope and calls only the
+  subscribers whose topics intersect (`topics` absent or empty means all
+  subscribers, as for legacy TV payloads);
+- lifecycle handling: hidden tabs close the source, visible tabs and `online`
+  reopen it, `ready` after an error or a 429 resume sets the snapshot flag, and
+  `gone` disables reconnects;
+- a bounded retry: 3 s doubling to 30 s, never while hidden or gone;
+- `noteLiveRateLimit` for a 429 learned by a fallback GET: the source closes and
+  reopens only after `Retry-After`.
+
+The hook layer supplies the resource behaviour without adding React state to the
+transport. [`usePartyPolling`](../../src/hooks/use-party-polling.ts) accepts an
+optional kind of live subscription (`streamUrl` and `topics`). While the stream
+is live its 4 s and 10 s timers do not issue GETs; `changed` triggers at most one
+conditional GET per resource with the in-flight coalescing and `If-None-Match`
+already used by polling, and a visible 60 s safety GET covers a missed event.
+The normal intervals remain as the fallback and resume when the stream errors or
+is unavailable. `401`/`403`/`404` stop and unsubscribe, `429` honours
+`Retry-After`, and unmount or a hidden tab aborts the in-flight request. Visibility
+return and a reconnect snapshot trigger a fresh conditional GET.
+
+`usePartyLiveTopics` covers scene data that is not a polling resource: it
+updates the subscriber's topic set without reopening the connection, triggers a
+snapshot after a reconnect or a visible return, and does a 60 s safety refresh
+while live. The party scene list subscribes to `party.scenes`, while the selected
+scene subscribes to `scene:<id>`; a revision not newer than the local record, a
+dirty/saving editor or a shown conflict prevents the selected scene from being
+overwritten. The stream remains invalidation-only; every value is fetched through
+the ordinary resource GET.
+
+The manager never inserts UI, an indicator or a toast. The TV's `data-mode` and
+fallback badge remain the display adapter's existing UI, and the table screen has
+no new visible state.
+
 ## Limits and cleanup
 
 `src/lib/live/limits.ts` holds the active-connection policy. The core checks the
@@ -73,16 +121,24 @@ No listener, timer or connection is left behind.
 
 ## Current files
 
-| File                                        | Lines | Responsibility                                                                                                                                    |
-| ------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`server.ts`](../../src/lib/live/server.ts) | 356   | Hubs, connection registry, bus subscription, per-connection delivery, SSE framing, heartbeat/retry, active limits and cleanup; `globalThis` state |
-| [`types.ts`](../../src/lib/live/types.ts)   | 57    | Public tags, connection, hub, handler and stream option types                                                                                     |
-| [`limits.ts`](../../src/lib/live/limits.ts) | 48    | The single active-connection limit policy consumed by the core                                                                                    |
-| [`index.ts`](../../src/lib/live/index.ts)   | 14    | The public entry of the system                                                                                                                    |
+| File                                                    | Lines | Responsibility                                                                                                                                    |
+| ------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`server.ts`](../../src/lib/live/server.ts)             | 356   | Hubs, connection registry, bus subscription, per-connection delivery, SSE framing, heartbeat/retry, active limits and cleanup; `globalThis` state |
+| [`types.ts`](../../src/lib/live/types.ts)               | 57    | Public tags, connection, hub, handler and stream option types                                                                                     |
+| [`limits.ts`](../../src/lib/live/limits.ts)             | 48    | The single active-connection limit policy consumed by the core                                                                                    |
+| [`index.ts`](../../src/lib/live/index.ts)               | 14    | The public entry of the system                                                                                                                    |
+| [`client/index.ts`](../../src/lib/live/client/index.ts) | 368   | One EventSource per URL/tab, subscriber refcount, topic routing, visibility/online, reconnect/429, `gone`; no React state                         |
+| [`client/types.ts`](../../src/lib/live/client/types.ts) | 25    | Client subscriber, change, status and subscription types                                                                                          |
 
-The transport is imported by display's TV adapter and parties' table adapter (`src/lib/parties/live.ts`). The system declares
-`mayDependOn: ["kernel"]` and imports only the kernel's change bus and types;
-it must not import storage or a domain system. The live system is registered in
+The browser consumers are [`use-party-polling.ts`](../../src/hooks/use-party-polling.ts)
+(368) and [`use-party-live.ts`](../../src/hooks/use-party-live.ts) (98). The
+table components pass the stream URL and topic catalog from
+`src/lib/parties/shared.ts`; the transport layer itself does not import a domain.
+
+The server transport is imported by display's TV adapter and parties' table
+adapter (`src/lib/parties/live.ts`); the client entry is imported by the table
+hooks. The system declares `mayDependOn: ["kernel"]` and imports only the
+kernel's change bus and types; it must not import storage or a domain system. The live system is registered in
 [systems.md](../systems.md) and checked by `npm run systems:check`.
 
 ## Related

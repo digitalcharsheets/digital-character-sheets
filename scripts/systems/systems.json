@@ -60,7 +60,7 @@
       "status": "enforced",
       "paths": ["src/lib/live/"],
       "mayDependOn": ["kernel"],
-      "publicEntries": ["src/lib/live/index.ts"]
+      "publicEntries": ["src/lib/live/index.ts", "src/lib/live/client/index.ts"]
     },
     {
       "id": "display",

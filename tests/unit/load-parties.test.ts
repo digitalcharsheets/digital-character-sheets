@@ -5,7 +5,12 @@ import {
   buildPartyTokens,
   partyFixturePlan,
 } from '../../scripts/lib/load-parties-fixture.mjs';
-import { PARTY_SCENARIOS } from '../../scripts/lib/load-parties-scenarios.mjs';
+import {
+  parseChangedTopics,
+  PARTY_SCENARIOS,
+  resourceMatchesTopics,
+  screenResources,
+} from '../../scripts/lib/load-parties-scenarios.mjs';
 import { createSseParser } from '../../scripts/lib/sse-parser.mjs';
 
 /**
@@ -159,4 +164,38 @@ describe('измеритель партийных сценариев', () => {
 
 it('оба партийных сценария перечислены явно', () => {
   expect(PARTY_SCENARIOS).toEqual(['party-idle', 'party-active']);
+});
+
+describe('табличный SSE нагрузочного клиента', () => {
+  it('раздаёт темы ресурсам обзора и вкладки сцен', () => {
+    const table = { partyId: 'p_AAAAAAAAAA' };
+    const overview = screenResources(table, 'overview');
+    const scenes = screenResources(table, 'scenes');
+    expect(overview.map((resource) => resource.topics)).toEqual([
+      ['party.meta', 'party.journal'],
+      ['party.roster'],
+      ['party.journal'],
+      ['party.display'],
+    ]);
+    expect(scenes.map((resource) => resource.topics)).toEqual([
+      ['party.meta', 'party.journal'],
+      ['party.scenes'],
+      ['party.display'],
+    ]);
+    expect(
+      [...overview, ...scenes].every((resource) => !('intervalMs' in resource)),
+    ).toBe(true);
+  });
+
+  it('changed без тем будит все ресурсы, с темами — только совпавшие', () => {
+    expect(
+      parseChangedTopics(
+        '{"topics":["party.roster"],"revisions":{"party.roster":2}}',
+      ),
+    ).toEqual(['party.roster']);
+    expect(parseChangedTopics('{}')).toBeNull();
+    expect(resourceMatchesTopics(['party.meta'], ['party.roster'])).toBe(false);
+    expect(resourceMatchesTopics(['party.meta'], ['party.meta'])).toBe(true);
+    expect(resourceMatchesTopics(['party.meta'], null)).toBe(true);
+  });
 });

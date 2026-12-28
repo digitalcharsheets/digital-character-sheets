@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
+import { PARTY_TOPICS, partyEventsPath } from '@/lib/parties/shared';
 import type { SceneRecord } from '@/lib/scene';
 
 import { tableRunPath } from './gm-run-routes';
@@ -43,7 +44,14 @@ export function GmScenesLauncher({
     applyList,
     reorderScenes,
     memberColors,
-  } = useSceneData(partyId, { initialScene: 'active', remember: false });
+  } = useSceneData(partyId, {
+    initialScene: 'active',
+    remember: false,
+    live: {
+      streamUrl: partyEventsPath(partyId),
+      scenesTopic: PARTY_TOPICS.scenes,
+    },
+  });
   const library = useSceneLibrary({
     partyId,
     readOnly: true,
