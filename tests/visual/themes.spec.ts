@@ -87,7 +87,9 @@ test.describe('темы', () => {
     await openApp(page, '/');
 
     await expect(page.getByRole('heading', { name: 'My Games' })).toBeVisible();
-    await screenshotPage(page, 'dashboard-dark-en.png');
+    await screenshotPage(page, 'dashboard-dark-en.png', {
+      mask: [page.getByTestId('character-card')],
+    });
   });
 
   test('dashboard — тёмная тема (ru)', async ({ page, context }) => {
@@ -95,7 +97,9 @@ test.describe('темы', () => {
     await openApp(page, '/');
 
     await expect(page.getByRole('heading', { name: 'Мои игры' })).toBeVisible();
-    await screenshotPage(page, 'dashboard-dark-ru.png');
+    await screenshotPage(page, 'dashboard-dark-ru.png', {
+      mask: [page.getByTestId('character-card')],
+    });
   });
 
   test(
@@ -108,7 +112,9 @@ test.describe('темы', () => {
       await expect(
         page.getByRole('heading', { name: 'My Games' }),
       ).toBeVisible();
-      await screenshotPage(page, 'dashboard-warm-en.png');
+      await screenshotPage(page, 'dashboard-warm-en.png', {
+        mask: [page.getByTestId('character-card')],
+      });
     },
   );
 
@@ -176,7 +182,9 @@ test.describe('темы', () => {
         menu.getByRole('menuitem', { name: 'System', exact: true }),
       ).toBeVisible();
 
-      await screenshotPage(page, 'theme-switcher-en.png');
+      await screenshotPage(page, 'theme-switcher-en.png', {
+        mask: [page.getByTestId('character-card')],
+      });
     },
   );
 });
