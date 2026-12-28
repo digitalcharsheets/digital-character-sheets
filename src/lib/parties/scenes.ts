@@ -90,6 +90,7 @@ import {
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import { listPlayerVisibleLocations } from './player-locations';
 import type { PartyRecordV1 } from './record';
+import { sceneContentChange } from './scene-topic';
 import type { PartySceneList } from './scene-view';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
 import {
@@ -550,6 +551,11 @@ export async function updatePartyScene(
       if (problem) throw layoutConflict(problem);
     }
     await writeSceneFile(party.id, record);
+    const sceneChange = sceneContentChange(
+      existing,
+      record,
+      fittedLocation !== null,
+    );
     try {
       const updated = await updateParty(
         party.id,
@@ -563,7 +569,12 @@ export async function updatePartyScene(
           }
           return next;
         },
-        { locked: true, keepRevision: true, nowMs },
+        {
+          locked: true,
+          keepRevision: true,
+          nowMs,
+          ...sceneChange,
+        },
       );
       if (!updated) {
         throw new PartySceneError(404, 'not_found', 'Party not found.');

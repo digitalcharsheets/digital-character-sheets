@@ -27,9 +27,14 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Added
+
+- **Authenticated table SSE and live limits.** `GET /api/parties/{id}/events` streams invalidation topics with optional revisions for a table; connections are filtered by GM/player rights, coalesced, closed with `gone` on access loss, and limited by `DCS_LIVE_MAX_*` (defaults 1000 total, 64/IP, 8/user, 24/party, 4/token). `/api/health` reports active live connections/hubs and effective limits. API contract 1.21.0, OpenAPI and operator docs updated. No schema or data change.
+
 ### Changed
 
 - **Shared SSE transport for the TV invalidation stream.** The connection registry, SSE framing, heartbeat, active-connection limits and cleanup moved into an enforced `live` system; display remains the adapter for the display token, allowlist relevance and link revalidation. One hub per display token shares one change-bus listener and heartbeat across its connections. The endpoint, headers, limits and UI behavior are unchanged.
+- **TV and table SSE share the live cap defaults.** The TV and table streams use the same process/IP caps and the TV keeps 4 per token; the table adds 8 per user and 24 per table. Open-rate limits remain 30/minute per IP for TV and 30/minute per IP+user for tables. All active caps are configurable through `DCS_LIVE_MAX_*`.
 
 ## [0.63.0-rc.5] - 2026-12-28
 

@@ -27,6 +27,7 @@ export * from './location-canvas';
 export * from './layout-resize-fit';
 export * from './layout-service';
 export * from './limits';
+export * from './live';
 export * from './manage';
 export * from './membership';
 export * from './named-invites';

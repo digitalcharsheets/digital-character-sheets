@@ -15,7 +15,18 @@
  * при пропуске события сверяется редким conditional GET.
  */
 export type ChangeEvent =
-  | { type: 'party'; partyId: string }
+  | {
+      type: 'party';
+      partyId: string;
+      /**
+       * Темы, которые затронула запись. `undefined` — событие от старого
+       * писателя без разметки; пустой массив — запись была, но ресурсы
+       * стола не изменились (например, ТВ-переопределение вида).
+       */
+      topics?: readonly string[];
+      /** Ревизия темы там, где у неё есть единый номер. */
+      revisions?: Readonly<Record<string, number>>;
+    }
   | { type: 'character'; uid: string; characterId: string }
   | { type: 'profile'; uid: string };
 

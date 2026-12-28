@@ -623,11 +623,26 @@ noarchive` and `Referrer-Policy: no-referrer`. The public payload endpoint is
   archive, deletion or a blocked owner close it with `gone`. `character` and
   member `profile` events are matched server-side against the table's members
   and grants; unrelated streams receive nothing. Opening is limited to 30
-  streams/minute per IP, and concurrent streams are capped at 4 per token, 16
-  per IP and 200 per process; over-limit opens answer `429` and the screen
+  streams/minute per IP, and concurrent streams are capped at 4 per token, 64
+  per IP and 1000 per process; over-limit opens answer `429` and the screen
   keeps its 2.5 s GET fallback. While the stream is healthy the only background
   traffic is the 20 s `ping` and a 60 s visible safety GET; the stream never
   carries payload data and is closed by the server on invalidity;
+- the authenticated table invalidation stream
+  `GET /api/parties/<id>/events` checks the session and account, then
+  membership, at open (`401`/`404`); its frames carry only topics and optional
+  revisions, never sheets, scenes, roster, documents or profile data. Each
+  connection receives only topics its viewer could read: `party.notes` is
+  GM-only, handouts and journal follow the settings, `scene:<id>` is filtered by
+  the player-visible scene rule (including scenes in visible locations), and
+  hidden NPC or invisible character/profile changes are not delivered. The
+  viewer-visible meta/roster signature prevents hidden grants from waking
+  players; membership loss, table deletion and blocked/deleted accounts close
+  the stream with `gone`. Opening is limited to 30 streams/minute per IP+user
+  and concurrent streams default to 1000 per process, 64 per IP, 8 per account
+  and 24 per table (`DCS_LIVE_MAX_*`); over-limit opens answer `429` with
+  `Retry-After`. The TV and table transports share the `/api/health` counters
+  and limits but not credentials;
 - the page `/display/<token>` is rate limited per IP as well (30 loads/minute):
   resolving a token walks the table directory, and an anonymous flood of junk
   links would be disk work on every request. The proxy answers `429` with

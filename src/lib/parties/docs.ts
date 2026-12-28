@@ -32,6 +32,7 @@ import { revMatches, type ExpectedRev } from './if-match';
 import { jsonByteLength, PARTY_LIMITS } from './limits';
 import type { PartyMemberRecord, PartyRecordV1 } from './record';
 import { assertPartyDirFits } from './store';
+import { PARTY_TOPICS } from './topics';
 import {
   PARTY_DOC_TAGS,
   type PartyDocTag,
@@ -470,9 +471,20 @@ async function mutateDocFile<T>(
       docs: next.docs,
     };
     await writeDocFile(partyId, kind, config, saved);
-    if (kind === 'journal') {
-      afterDataLock(() => publishChange({ type: 'party', partyId }));
-    }
+    const topic =
+      kind === 'journal'
+        ? PARTY_TOPICS.journal
+        : kind === 'shared'
+          ? PARTY_TOPICS.handouts
+          : PARTY_TOPICS.notes;
+    afterDataLock(() =>
+      publishChange({
+        type: 'party',
+        partyId,
+        topics: [topic],
+        revisions: { [topic]: saved.rev },
+      }),
+    );
     return saved;
   });
 }

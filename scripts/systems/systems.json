@@ -93,7 +93,8 @@
         "scene",
         "characters",
         "games",
-        "ui-kit"
+        "ui-kit",
+        "live"
       ],
       "publicEntries": ["src/lib/parties/index.ts", "src/lib/parties/shared.ts"]
     },

@@ -29,6 +29,7 @@ const opened: OpenedStream[] = [];
 afterEach(async () => {
   for (const stream of opened.splice(0)) await stream.close();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 function openStream({
@@ -196,6 +197,7 @@ describe('live: хаб и транспорт', () => {
 
   it('держит лимит IP поверх разных токенов и освобождает слот после закрытия', async () => {
     vi.useFakeTimers();
+    vi.stubEnv('DCS_LIVE_MAX_PER_IP', '16');
     const baselineListeners = busListenerCount();
     const baselineTimers = vi.getTimerCount();
     const baselineConnections = activeLiveConnections();
@@ -299,5 +301,24 @@ describe('live: хаб и транспорт', () => {
 
     await stream!.close();
     expect(vi.getTimerCount()).toBe(baselineTimers);
+  });
+  it('вызывает onDispose один раз при закрытии последнего соединения', async () => {
+    let disposed = 0;
+    const stream = openStream({
+      hubKey: 'test:dispose',
+      token: 'token-dispose',
+      ip: '203.0.113.52',
+      createHub: () => ({
+        onEvent() {},
+        onDispose() {
+          disposed += 1;
+        },
+      }),
+    });
+    await expectDisplayReady(stream!.probe);
+    expect(disposed).toBe(0);
+    await stream!.close();
+    await Promise.resolve();
+    expect(disposed).toBe(1);
   });
 });

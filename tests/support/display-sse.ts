@@ -1,13 +1,14 @@
 /**
  * Инструменты для SSE-тестов экрана: вызов route-адаптера без HTTP-сервера,
  * разбор потока по кадрам и чтение процессных счётчиков, чтобы проверять
- * очистку слушателей, соединений и таймеров. Нужны двум файлам тестов (поток
- * и лимиты), поэтому живут в support, а не копируются.
+ * очистку слушателей, соединений и таймеров. Нужны тестам потока, лимитов и
+ * табличного SSE, поэтому живут в support, а не копируются.
  */
 
 import { expect } from 'vitest';
 
 import { GET as displayEventsGet } from '@/app/api/display/[token]/events/route';
+import { getLiveStats } from '@/lib/live';
 import { resetAuthRateLimits } from '@/lib/security/rate-limit';
 
 import { cookieFor } from './character-flows';
@@ -152,23 +153,13 @@ interface EventsGlobal {
   __dcsChangeEvents?: Set<unknown>;
 }
 
-interface LiveGlobal {
-  __dcsLive?: { total: number; hubs: Map<string, unknown> };
-}
-
-/**
- * Счётчики живого транспорта лежат на globalThis: их видят и свежие копии
- * модуля после HMR, и тесты, проверяющие отсутствие утечек. Публичный API
- * live не выставляет счётчики до появления health-потребителя.
- */
+/** Те же счётчики, что отдаёт `/api/health`; читаем через публичный API live. */
 export function activeLiveConnections(): number {
-  return (globalThis as typeof globalThis & LiveGlobal).__dcsLive?.total ?? 0;
+  return getLiveStats().connections;
 }
 
 export function activeLiveHubs(): number {
-  return (
-    (globalThis as typeof globalThis & LiveGlobal).__dcsLive?.hubs.size ?? 0
-  );
+  return getLiveStats().hubs;
 }
 
 export function activeSseConnections(): number {

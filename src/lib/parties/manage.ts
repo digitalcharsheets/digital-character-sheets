@@ -343,7 +343,7 @@ async function deletePartyUnderLock(
     await movePath(dir, target);
   }
   invalidateCachedFile(file);
-  afterDataLock(() => publishChange({ type: 'party', partyId }));
+  afterDataLock(() => publishChange({ type: 'party', partyId, topics: [] }));
 
   // Метаданные общие с очисткой корзины: форма метки и срок хранения живут
   // в одном месте, иначе партия могла бы пережить собственный expiresAt.

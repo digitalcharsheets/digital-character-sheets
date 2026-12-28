@@ -76,7 +76,11 @@ export async function PUT(
       raw === null ? null : raw,
     );
     if (view !== before) {
-      publishChange({ type: 'party', partyId: context.party.id });
+      publishChange({
+        type: 'party',
+        partyId: context.party.id,
+        topics: [],
+      });
     }
     return NextResponse.json({ success: true, view }, { headers: NO_STORE });
   });

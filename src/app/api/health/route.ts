@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { getAppInfo } from '@/lib/app-info';
 import { characterListCacheStats } from '@/lib/characters';
 import { getMinFreeBytes, MIN_FREE_BYTES_DEFAULT } from '@/lib/env';
+import { getLiveLimits, getLiveStats, LIVE_LIMIT_DEFAULTS } from '@/lib/live';
 import { getDataDir, readCacheStats } from '@/lib/storage';
 
 /**
@@ -88,6 +89,16 @@ function resolveMinFreeBytes(): number {
   }
 }
 
+function resolveLiveLimits() {
+  try {
+    return getLiveLimits();
+  } catch {
+    // Та же политика, что у порога диска: старт ловит опечатку, а проба
+    // остаётся доступной и показывает действующие значения по умолчанию.
+    return LIVE_LIMIT_DEFAULTS;
+  }
+}
+
 export async function GET() {
   const minFreeBytes = resolveMinFreeBytes();
   const [dataDir, disk] = await Promise.all([
@@ -102,6 +113,8 @@ export async function GET() {
   const info = await getAppInfo();
   const readCache = readCacheStats();
   const listCache = characterListCacheStats();
+  const live = getLiveStats();
+  const liveLimits = resolveLiveLimits();
 
   return NextResponse.json(
     {
@@ -122,6 +135,19 @@ export async function GET() {
       cache: {
         read: { entries: readCache.entries, max: readCache.max },
         lists: { entries: listCache.entries, max: listCache.max },
+      },
+      // Только счётчики и действующие пределы: без uid, токенов и ключей
+      // хабов. Это диагностика процесса, а не межпроцессный контракт.
+      live: {
+        connections: live.connections,
+        hubs: live.hubs,
+        limits: {
+          total: liveLimits.total,
+          perIp: liveLimits.perIp,
+          perUser: liveLimits.perUser,
+          perParty: liveLimits.perParty,
+          perToken: liveLimits.perToken,
+        },
       },
     },
     {

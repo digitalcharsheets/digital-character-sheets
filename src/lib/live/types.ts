@@ -34,6 +34,8 @@ export interface LiveHub {
 export interface LiveHubHandlers {
   onEvent(event: ChangeEvent, hub: LiveHub): void | Promise<void>;
   onHeartbeat?(hub: LiveHub): void | Promise<void>;
+  /** Очистка адаптера при закрытии последнего соединения хаба. */
+  onDispose?(): void;
 }
 
 export interface OpenLiveStreamOptions {

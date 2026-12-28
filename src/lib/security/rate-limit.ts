@@ -89,6 +89,15 @@ export const DISPLAY_SSE_OPEN_RATE_LIMIT: RateLimitRule = {
   windowMs: 60_000,
 };
 
+/**
+ * Открытие SSE-потока стола: поток живёт минутами, поэтому отдельное окно
+ * от GET и от переоткрытий после обрыва. Ключ — IP+uid.
+ */
+export const PARTY_SSE_OPEN_RATE_LIMIT: RateLimitRule = {
+  limit: 30,
+  windowMs: 60_000,
+};
+
 /** Создание стола: 10 в минуту на IP+uid. */
 export const PARTY_CREATE_RATE_LIMIT: RateLimitRule = {
   limit: 10,

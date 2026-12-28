@@ -67,7 +67,9 @@ async function movePartyDirToTrash(
     await movePath(source, target);
   }
   invalidateCachedFile(file);
-  afterDataLock(() => publishChange({ type: 'party', partyId: party.id }));
+  afterDataLock(() =>
+    publishChange({ type: 'party', partyId: party.id, topics: [] }),
+  );
 
   const meta = createPartyTrashMeta(party.id, {
     name: party.name,

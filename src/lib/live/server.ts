@@ -190,6 +190,9 @@ function disposeHub(hub: HubState): void {
   if (state().hubs.get(hub.key) === hub) {
     state().hubs.delete(hub.key);
   }
+  if (hub.handlers.onDispose) {
+    runHandler(() => hub.handlers.onDispose?.());
+  }
 }
 
 function runHandler(callback: () => void | Promise<void>): void {
@@ -310,6 +313,12 @@ function addConnection(
   }
   sendText(connection, frame('ready'));
   return connection;
+}
+
+/** Счётчики для `/api/health`: только числа, без пользователей и путей. */
+export function getLiveStats(): { connections: number; hubs: number } {
+  const current = state();
+  return { connections: current.total, hubs: current.hubs.size };
 }
 
 /**

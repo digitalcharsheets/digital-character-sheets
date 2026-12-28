@@ -107,7 +107,7 @@ export const displayPaths = {
       operationId: 'streamDisplayEvents',
       summary: 'Display invalidation stream',
       description:
-        'Public bearer SSE stream for the TV screen. The token from the display link is the only credential; unknown, revoked, expired, archived or blocked links answer the same `404` as the payload endpoint. The stream carries no display payload: `ready` opened the stream, `changed` asks the client to re-read `GET /api/display/{token}` with its ETag, `ping` is a heartbeat, and `gone` closes the stream after the link becomes invalid. `retry: 3000` sets the reconnect delay; the data of each event is `{}`. The stream is rate limited per IP (30/minute) and limited in concurrent connections at 4 per token, 16 per IP and 200 per process; an over-limit open answers `429` and the client falls back to polling.',
+        'Public bearer SSE stream for the TV screen. The token from the display link is the only credential; unknown, revoked, expired, archived or blocked links answer the same `404` as the payload endpoint. The stream carries no display payload: `ready` opened the stream, `changed` asks the client to re-read `GET /api/display/{token}` with its ETag, `ping` is a heartbeat, and `gone` closes the stream after the link becomes invalid. `retry: 3000` sets the reconnect delay; the data of each event is `{}`. The stream is rate limited per IP (30/minute) and limited in concurrent connections at 4 per token, 64 per IP and 1000 per process; an over-limit open answers `429` and the client falls back to polling.',
       parameters: [paramRef('DisplayToken')],
       responses: {
         200: {

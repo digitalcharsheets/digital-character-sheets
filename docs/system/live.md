@@ -57,11 +57,13 @@ with adapter headers such as the TV's security headers.
 
 `src/lib/live/limits.ts` holds the active-connection policy. The core checks the
 total and the present tag dimensions before creating a stream; a dimension that
-the adapter did not supply is not counted. The current policy caps 200 active
-connections per process, 16 per IP and 4 per public token. Opening-rate limits
-remain with the adapter (display uses 30 opens per minute per IP), so the two
-layers stay independent: an open-rate refusal happens before the live limit
-check, and a live-limit refusal allocates no hub, listener or timer.
+the adapter did not supply is not counted. `getLiveLimits` reads the validated
+`DCS_LIVE_MAX_*` variables and defaults to 1000 active connections per process,
+64 per IP, 4 per public token, 8 per account and 24 per table.
+Opening-rate limits remain with the adapters (display uses 30 opens per minute
+per IP; the table stream uses 30 per minute per IP+user), so the two layers stay
+independent: an open-rate refusal happens before the live limit check, and a
+live-limit refusal allocates no hub, listener or timer.
 
 The active counters and hubs live on `globalThis` so route chunks and HMR copies
 share one registry. A request abort, a stream cancel or a failed write closes
@@ -73,12 +75,12 @@ No listener, timer or connection is left behind.
 
 | File                                        | Lines | Responsibility                                                                                                                                    |
 | ------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`server.ts`](../../src/lib/live/server.ts) | 347   | Hubs, connection registry, bus subscription, per-connection delivery, SSE framing, heartbeat/retry, active limits and cleanup; `globalThis` state |
-| [`types.ts`](../../src/lib/live/types.ts)   | 55    | Public tags, connection, hub, handler and stream option types                                                                                     |
-| [`limits.ts`](../../src/lib/live/limits.ts) | 27    | The single active-connection limit policy consumed by the core                                                                                    |
-| [`index.ts`](../../src/lib/live/index.ts)   | 9     | The public entry of the system                                                                                                                    |
+| [`server.ts`](../../src/lib/live/server.ts) | 356   | Hubs, connection registry, bus subscription, per-connection delivery, SSE framing, heartbeat/retry, active limits and cleanup; `globalThis` state |
+| [`types.ts`](../../src/lib/live/types.ts)   | 57    | Public tags, connection, hub, handler and stream option types                                                                                     |
+| [`limits.ts`](../../src/lib/live/limits.ts) | 48    | The single active-connection limit policy consumed by the core                                                                                    |
+| [`index.ts`](../../src/lib/live/index.ts)   | 14    | The public entry of the system                                                                                                                    |
 
-The transport is imported by display's SSE adapter. The system declares
+The transport is imported by display's TV adapter and parties' table adapter (`src/lib/parties/live.ts`). The system declares
 `mayDependOn: ["kernel"]` and imports only the kernel's change bus and types;
 it must not import storage or a domain system. The live system is registered in
 [systems.md](../systems.md) and checked by `npm run systems:check`.

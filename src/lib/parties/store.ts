@@ -24,6 +24,7 @@ import {
   type CreatePartyRecordInput,
   type PartyRecordV1,
 } from './record';
+import { derivePartyChangeTopics, PARTY_TOPICS } from './topics';
 
 /**
  * ─── LANDMARK: PARTY STORE ─────────────────────────────────────────────────
@@ -78,6 +79,14 @@ export interface UpdatePartyOptions {
    * внутри лока, поэтому не гоняется с параллельной записью.
    */
   expectedRev?: number;
+  /**
+   * Явные темы события. Нужны точечным путям: контент сцены меняет только
+   * `scene:<id>`, хотя запись стола для `scenesRev` ещё обновляется. Без
+   * переданного набора темы выводятся из разницы записей.
+   */
+  topics?: readonly string[];
+  /** Ревизии тем для события; для `party.meta`/`party.scenes` дополняются. */
+  revisions?: Readonly<Record<string, number>>;
 }
 
 /** Версия файла до нормализации: нужна, чтобы не карантинить более новый v. */
@@ -317,8 +326,32 @@ export async function updateParty(
       throw new PartyStoreError('invalid_record', 'Party id is not path-safe.');
     }
     await writeJsonAtomic(filePath, checked, { backup: true });
+    const derived = derivePartyChangeTopics(current, checked);
+    const topics = [...(options.topics ?? derived.topics)].sort();
+    const revisions: Record<string, number> = {
+      ...(options.revisions ?? {}),
+    };
+    if (
+      topics.includes(PARTY_TOPICS.meta) &&
+      revisions[PARTY_TOPICS.meta] === undefined
+    ) {
+      revisions[PARTY_TOPICS.meta] = checked.rev;
+    }
+    if (
+      topics.includes(PARTY_TOPICS.scenes) &&
+      revisions[PARTY_TOPICS.scenes] === undefined
+    ) {
+      revisions[PARTY_TOPICS.scenes] = checked.scenesRev;
+    }
     // Если вызывающий держит глобальный лок, публикация уйдёт после его снятия.
-    afterDataLock(() => publishChange({ type: 'party', partyId: checked.id }));
+    afterDataLock(() =>
+      publishChange({
+        type: 'party',
+        partyId: checked.id,
+        topics,
+        ...(Object.keys(revisions).length > 0 ? { revisions } : {}),
+      }),
+    );
     return checked;
   };
 

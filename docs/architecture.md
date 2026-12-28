@@ -430,18 +430,22 @@ process per data dir is required (see below).
 Domain writes publish neutral in-process facts through
 [`src/lib/events.ts`](../src/lib/events.ts) (kernel): a table, a character sheet
 or a profile changed. An event carries identifiers only — no payload, no names,
-no HP and no token — and the listener set lives on `globalThis` so route and
-page chunks share it. A write inside `withDataLock` queues its publication with
-`afterDataLock` and the callback runs after the global mutex is released, so a
-subscriber never reads under the lock. The bus is not a durable queue: a missed
-event is covered by the display client's safety GET. The shared `live` transport
-owns one bus subscription per hub, the connection registry, SSE framing,
-heartbeat and active-connection limits; it never reads or streams data. The
-display adapter keeps the token, the allowlist relevance and the revalidation:
-it matches `party` events by table id, `character` events by member uid or grant
-character id, and `profile` events by member uid; the owner's profile
-revalidates the link, and each valid change only asks the TV to re-read its
-payload through the existing `GET`. Unrelated tables receive nothing.
+no HP and no token — and a party event may add the changed resource topics and,
+where one exists, the topic revision. The listener set lives on `globalThis` so
+route and page chunks share it. A write inside `withDataLock` queues its
+publication with `afterDataLock` and the callback runs after the global mutex is
+released, so a subscriber never reads under the lock. The bus is not a durable
+queue: a missed event is covered by the subscribed client's safety GET. The
+shared `live` transport owns one bus subscription per hub, the connection
+registry, SSE framing, heartbeat and active-connection limits; it never reads or
+streams data. The display adapter keeps the token, the allowlist relevance and
+the revalidation: it matches `party` events by table id, `character` events by
+member uid or grant character id, and `profile` events by member uid; the
+owner's profile revalidates the link, and each valid change only asks the TV to
+re-read its payload through the existing `GET`. The table adapter in
+`parties/live.ts` turns topics into per-viewer invalidations: it recomputes
+membership, grants and settings, keeps hidden scenes and NPCs out, and closes the
+stream with `gone` when access is lost. Unrelated tables receive nothing.
 
 ## Process-local read cache
 

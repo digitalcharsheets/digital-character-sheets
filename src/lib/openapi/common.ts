@@ -220,6 +220,7 @@ export const commonSchemas = {
       'checks',
       'disk',
       'cache',
+      'live',
     ],
     properties: {
       status: {
@@ -277,6 +278,7 @@ export const commonSchemas = {
           },
         },
       },
+      live: ref('LiveHealth'),
       cache: {
         type: 'object',
         additionalProperties: false,

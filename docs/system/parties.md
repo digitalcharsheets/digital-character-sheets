@@ -23,8 +23,8 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 45 files / 11 178 lines, `src/components/parties` 82
-files / 22 637 lines, and `src/app/api/parties` 40 route files / 62 handlers.
+`src/lib/parties` is 50 files / 12 066 lines, `src/components/parties` 90
+files / 24 765 lines, and `src/app/api/parties` 42 route files / 64 handlers.
 Scene templates saved by the GM with **Save as template** live only in the
 browser's `localStorage` per table (`dcs:scene-templates:<partyId>`, at most 20)
 and are not party data; copy/paste memory also stays in the browser (D83).
@@ -35,6 +35,7 @@ and are not party data; copy/paste memory also stays in the browser (D83).
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Record and store      | [`store.ts`](../../src/lib/parties/store.ts), [`record.ts`](../../src/lib/parties/record.ts), [`types.ts`](../../src/lib/parties/types.ts), `limits.ts`                                                                                                           | `party.json` read, normalise and write under locks; server record with uids; public types with member ids; limits and ids.                                                                                                                                                                                                                                                                                                                                                        |
 | Access                | [`access.ts`](../../src/lib/parties/access.ts), [`http.ts`](../../src/lib/parties/http.ts), [`if-match.ts`](../../src/lib/parties/if-match.ts), [`views.ts`](../../src/lib/parties/views.ts), `membership.ts`                                                     | Access matrix, the shared route wrapper, the shared `If-Match` expectation (`ExpectedRev` = one revision, `*` or a list; `revMatches`/`collapseExpectedRev`), allowlisted views, leave/remove member.                                                                                                                                                                                                                                                                             |
+| Event stream          | [`live.ts`](../../src/lib/parties/live.ts), [`topics.ts`](../../src/lib/parties/topics.ts), `scene-topic.ts`, `/api/parties/{id}/events`                                                                                                                          | Authenticated table SSE adapter: per-connection rights, topic catalog and coalescing, viewer-visible meta/roster signatures, scene and hidden-NPC filtering, `gone` on access loss.                                                                                                                                                                                                                                                                                               |
 | Grants                | `grants.ts`, `grant-revoke.ts`, `grant-presets.ts`, `grant-selection.ts`, `character-parties.ts`, `party-character.ts`                                                                                                                                            | Owner grant list, revocation and presets, the sheet → tables list, sheet reads through a grant.                                                                                                                                                                                                                                                                                                                                                                                   |
 | Invites               | `invites.ts`, `invite-code.ts`, `invite-crypto.ts`, `invite-fields.ts`, `named-invites.ts`, `crockford.ts`                                                                                                                                                        | Code format and HMAC, common and named invites, joining.                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Documents and journal | [`docs.ts`](../../src/lib/parties/docs.ts), `doc-http.ts`                                                                                                                                                                                                         | `notes.json`, `shared.json` and `journal.json` plus their HTTP envelope.                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -44,6 +45,28 @@ and are not party data; copy/paste memory also stays in the browser (D83).
 | Views                 | `roster.ts`, `table-tab.ts`                                                                                                                                                                                                                                       | Roster cards and `?tab=` parsing; the portable owner-table export lives in the transfer system.                                                                                                                                                                                                                                                                                                                                                                                   |
 | Table client          | [`src/components/tables/data/`](../../src/components/tables/data) — `use-table-resource.ts` (27), `use-table-data.ts` (84)                                                                                                                                        | The one client data layer of the table screen: a typed resource over `usePartyResource` (the internal primitive) and the page-level aggregate (detail, roster, journal).                                                                                                                                                                                                                                                                                                          |
 | Table screen          | `src/app/tables/[id]/page.tsx`, [`src/components/tables/`](../../src/components/tables) — `use-table-page.ts` + section components                                                                                                                                | Tabs, access derivation and URL state in the hook; overview, roster, notes, journal, scenes, members, settings and dialogs in sections; `DisplayLinkBox` is rendered once under the tabs on every tab (D92).                                                                                                                                                                                                                                                                      |
+
+## Event stream
+
+`GET /api/parties/<id>/events` is the authenticated table adapter described in
+[api.md](../api.md) and [live.md](live.md). Opening checks the session and
+account, the open-rate window (30/minute per IP+user) and membership; the
+`401/404` answers match the ordinary routes. `parties/live.ts` keeps the
+connection's member identity and signatures of the viewer-visible meta and
+roster, derives the allowed topics on every event and checks scene access with
+the same player-visible rule as the scene GET (a scene inside a visible
+location is accessible even when its own flag is off). `party.notes` is GM-only;
+handouts and journal follow the table settings; scene content is delivered only
+to viewers who can read that scene. A `party.meta` or `party.roster` event is
+forwarded only when the viewer-visible signature changes, so an invisible NPC
+grant does not wake players. Character and profile events are mapped to
+roster/meta only through a visible grant or member; blocking or deleting an
+account closes that account's streams with `gone`, and membership loss or table
+deletion closes them too. `changed` carries only `topics` and optional
+`revisions`; data is fetched through the existing GETs. One hub per table owns
+one change-bus listener and heartbeat; the adapter coalesces events in a short
+window. Writes publish topics through the neutral change bus (documents, scene
+content and the party diff); there is no second read path.
 
 ## Storage
 
@@ -163,7 +186,7 @@ survives a role/`dash` change) and a `matrix` never scales it. Default widths
 keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
 the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
 record is refused; `details.strokeWidths`); the current baseline is scene 12,
-party 5, export 5.11 and API 1.20.0; the scene v12 wall mode is described in
+party 5, export 5.11 and API 1.21.0; the scene v12 wall mode is described in
 [scene.md](scene.md#wall-modes-v12-d103). The inspector field, its i18n (no new keys)
 and the `scene-stroke-width` visual scenario are described in
 [scene.md](scene.md#wall-thickness-r-11-v11-d85).
@@ -328,8 +351,8 @@ factory.
 
 - Pages: `src/app/tables/**` (list, wizard, table screen, sheet through a
   grant), `/archive` and the home dashboard.
-- API: `src/app/api/parties/**` — 40 route files, 62 thin handlers around
-  `store`, `grants`, `docs` and `scenes`.
+- API: `src/app/api/parties/**` — 42 route files, 64 thin handlers around
+  `store`, `grants`, `docs`, `scenes` and `live`.
 - Components: `src/components/parties/*` — dashboard, table sections, panels,
   scenes gallery/editor/viewer and display UI.
 - Other systems: display reads party data read-only and owns the screen policy,
