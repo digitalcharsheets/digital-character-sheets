@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Check,
   ChevronLeft,
   Eye,
   EyeOff,
@@ -56,6 +57,7 @@ export function GmRunHeader({
   onSaveNow,
   onEditScene,
   onBack,
+  onDone,
   mode = 'run',
   onModeChange,
   tvView,
@@ -86,6 +88,8 @@ export function GmRunHeader({
   onSaveNow: () => void;
   onEditScene?: () => void;
   onBack: () => void;
+  /** Редактирование: «Готово» возвращает к обзору локации/снимает выбор. */
+  onDone?: () => void;
   tvView: TvViewSetting;
   tvViewBusy: boolean;
   onTvViewChange: (value: TvViewSetting) => void;
@@ -128,6 +132,18 @@ export function GmRunHeader({
         <ChevronLeft aria-hidden />
         {t('scenes.runBackToTable')}
       </Button>
+      {onDone ? (
+        <Button
+          type="button"
+          size="sm"
+          onClick={onDone}
+          data-testid="gm-workspace-done"
+          className="shrink-0"
+        >
+          <Check aria-hidden />
+          {t('scenes.closeEditor')}
+        </Button>
+      ) : null}
 
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <h1

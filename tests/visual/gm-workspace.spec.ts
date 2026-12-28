@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { runSceneList } from './gm-run-helpers';
 import { getRunParty, openApp, prepare } from './helpers';
 
 /**
@@ -34,6 +35,7 @@ test.describe('мастерская: режимы', () => {
       await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
       await expect(page.getByTestId('scene-canvas')).toBeVisible();
       await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-live-warning')).toBeVisible();
       await expect
         .poll(() => new URL(page.url()).searchParams.get('mode'))
         .toBe('edit');
@@ -65,6 +67,9 @@ test.describe('мастерская: режимы', () => {
       });
       await page.getByTestId('gm-workspace-mode-run').click();
       await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-live-warning')).toHaveCount(
+        0,
+      );
       await expect
         .poll(() => new URL(page.url()).searchParams.get('mode'))
         .toBeNull();
@@ -75,6 +80,41 @@ test.describe('мастерская: режимы', () => {
               .__workspaceNoReload2,
         ),
       ).toBe(true);
+    },
+  );
+
+  test(
+    'desktop: «Готово» ведёт в обзор локации или снимает выбор сцены',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      const partyId = run!.id;
+      await prepare(context, { account: 'run', language: 'en' });
+      const scenes = await runSceneList(page, partyId);
+      const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
+      const loose = scenes.scenes.find((s) => !s.locationId);
+      test.skip(!hall || !loose, 'в фикстуре нет локационной/одиночной сцены');
+
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall!.id}`);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-live-warning')).toBeVisible();
+      await page.getByTestId('gm-workspace-done').click();
+      await expect(page.getByTestId('location-overview')).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-live-warning')).toHaveCount(
+        0,
+      );
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('location'))
+        .not.toBeNull();
+
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${loose!.id}`);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await page.getByTestId('gm-workspace-done').click();
+      await expect(page.getByTestId('gm-workspace-no-scene')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('scene'))
+        .toBeNull();
     },
   );
 

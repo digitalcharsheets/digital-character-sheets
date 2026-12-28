@@ -657,6 +657,9 @@ export const ruScenes = {
   'scenes.runTvViewSkew': 'Скос',
   'scenes.runTvViewDiorama': 'Диорама',
   'scenes.runTvViewSaved': 'Вид ТВ обновлён',
+  'scenes.workspaceLiveEditWarning':
+    'Сцена в эфире. Правки появятся на ТВ после сохранения.',
+  'scenes.workspaceNoScene': 'Выберите сцену в дереве, чтобы редактировать её.',
   'scenes.runTvViewFailed': 'Не удалось сменить вид ТВ',
 
   // ─── Холст локации, пресеты и авто-раскладка ─────────────────────────────

@@ -244,7 +244,14 @@ TV with the placeholder), and an inactive TV link reason stays in `title`.
 Opening a scene in the GM-RUN list does not change the broadcast (`openScene`
 only flushes pending saves and switches the GM's current scene); “Run game” and
 a persistent `?scene=` likewise only open the scene. Portal transitions are the
-explicit exception and still activate the target scene. Its scene lists
+explicit exception and still activate the target scene.
+
+The `/gm` workspace uses one `useSceneSession` for both modes. The header
+switch waits for pending PATCH and then changes mode without reload; `mode`,
+`scene` and edit `location`/`chapter` live in the URL. The chapter/location/scene
+tree is shared; edit mode opens `LocationOverview` and embeds the editor inline
+(no portal), while the phone stays on the run-only read-only screen. `/run`
+redirects to `/gm` preserving the query. Its scene lists
 show a green dot for the live scene and a highlight + `aria-current` for the
 open one with no text. The separate «Show live» button is removed from the
 GM-RUN Initiative panel, from the editor's Scene and Initiative tabs, and the

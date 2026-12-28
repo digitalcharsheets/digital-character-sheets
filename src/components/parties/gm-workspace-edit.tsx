@@ -208,6 +208,25 @@ export function GmWorkspaceEdit({
     navigateBackTo(tablePath(partyId));
   }, [navigateBackTo, partyId, session]);
 
+  const handleDone = () => {
+    if (!scene || !list) return;
+    if (scene.locationId) {
+      const location = list.locations.find(
+        (item) => item.id === scene.locationId,
+      );
+      if (location) {
+        library.selectLocation(location.id);
+        replaceGmQuery({
+          location: location.id,
+          chapter: location.chapterId ?? null,
+        });
+        return;
+      }
+    }
+    setSelectedId(null);
+    replaceGmQuery({ scene: null, location: null });
+  };
+
   const context = sceneContext(list, scene);
   const currentLocation = library.currentLocation;
   const createContext = library.createContext;
@@ -264,6 +283,7 @@ export function GmWorkspaceEdit({
           onRedo={redoEdit}
           onSaveNow={() => void saveNow()}
           onBack={() => void goBack()}
+          onDone={scene && !currentLocation ? handleDone : undefined}
           tvView={tv.tvView ?? 'auto'}
           tvViewBusy={tv.tvViewBusy}
           onTvViewChange={handleTvViewChange}
@@ -279,12 +299,21 @@ export function GmWorkspaceEdit({
           panelPanelTestId="scene-editor-properties-toggle"
           panelControlsId="scene-properties-panel"
           activeSceneId={session.activeSceneId}
-          onToggleActive={() =>
-            void showActive(active ? null : (scene?.id ?? null))
+          onToggleActive={
+            scene ? () => void showActive(active ? null : scene.id) : undefined
           }
           mode="edit"
           onModeChange={onModeChange}
         />
+
+        {!currentLocation && scene && list.activeSceneId === scene.id ? (
+          <p
+            data-testid="gm-workspace-live-warning"
+            className="bg-warning-soft/60 text-warning-soft-foreground border-border flex-none border-b px-3 py-1 text-xs"
+          >
+            {t('scenes.workspaceLiveEditWarning')}
+          </p>
+        ) : null}
 
         <div className="flex min-h-0 flex-1">
           <GmRunScenes
@@ -324,13 +353,20 @@ export function GmWorkspaceEdit({
                   onCreateScene={() => setCreateOpen(true)}
                 />
               </div>
-            ) : (
+            ) : scene ? (
               <SceneEditorPane
                 partyId={partyId}
                 controller={controller}
                 occlusionMode={occlusionMode}
                 onDuplicateScene={(id) => void duplicateScene(id)}
               />
+            ) : (
+              <div
+                data-testid="gm-workspace-no-scene"
+                className="text-muted-foreground flex min-h-0 flex-1 items-center justify-center p-6 text-sm"
+              >
+                {t('scenes.workspaceNoScene')}
+              </div>
             )}
           </main>
         </div>

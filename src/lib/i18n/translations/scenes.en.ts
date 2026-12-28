@@ -658,6 +658,9 @@ export const enScenes = {
   'scenes.runTvViewSkew': 'Skew',
   'scenes.runTvViewDiorama': 'Diorama',
   'scenes.runTvViewSaved': 'TV view updated',
+  'scenes.workspaceLiveEditWarning':
+    'This scene is live. Changes appear on the TV after saving.',
+  'scenes.workspaceNoScene': 'Select a scene in the tree to edit it.',
   'scenes.runTvViewFailed': 'Could not change the TV view',
 
   // Location canvas, presets and auto-arrange
