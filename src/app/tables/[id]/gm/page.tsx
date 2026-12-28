@@ -17,17 +17,22 @@ export default async function TableGmPage({
   searchParams: Promise<{
     scene?: string | string[];
     mode?: string | string[];
+    location?: string | string[];
   }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const scene = Array.isArray(query.scene) ? query.scene[0] : query.scene;
   const mode = Array.isArray(query.mode) ? query.mode[0] : query.mode;
+  const location = Array.isArray(query.location)
+    ? query.location[0]
+    : query.location;
   return (
     <GmWorkspaceScreen
       tableId={id}
       initialSceneId={scene ?? null}
       initialMode={mode === 'edit' ? 'edit' : 'run'}
+      initialLocationId={location ?? null}
     />
   );
 }

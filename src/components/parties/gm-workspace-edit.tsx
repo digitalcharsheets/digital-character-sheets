@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { SceneCanvas } from '@/components/scene/scene-canvas';
 import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
+import { replaceGmQuery } from './gm-query';
 import { GmRunHeader } from './gm-run-header';
 import { GmRunScenes } from './gm-run-scenes';
 import { sceneContext } from './gm-run-screen';
@@ -53,10 +54,12 @@ const PANEL_TABS = [
 export function GmWorkspaceEdit({
   session,
   partyId,
+  initialLocationId,
   onModeChange,
 }: {
   session: SceneSession;
   partyId: string;
+  initialLocationId: string | null;
   onModeChange: (mode: 'run' | 'edit') => void;
 }) {
   const { t } = useTranslation();
@@ -155,6 +158,7 @@ export function GmWorkspaceEdit({
     (sceneId: string) => {
       library.closeLocation();
       setSelectedId(sceneId);
+      replaceGmQuery({ location: null });
     },
     [library, setSelectedId],
   );
@@ -173,6 +177,20 @@ export function GmWorkspaceEdit({
   useEffect(() => {
     setEditorOpen(true);
   }, [setEditorOpen]);
+
+  const initialLocationHandledRef = useRef(false);
+  useEffect(() => {
+    if (initialLocationHandledRef.current || !list) return;
+    // После смены режима компонент перемонтируется: URL остаётся источником
+    // открытой локации, даже если серверный initialLocationId был null.
+    const requested =
+      initialLocationId ??
+      new URLSearchParams(window.location.search).get('location');
+    if (!requested) return;
+    if (!list.locations.some((item) => item.id === requested)) return;
+    initialLocationHandledRef.current = true;
+    library.selectLocation(requested);
+  }, [initialLocationId, library, list]);
 
   const handleTvViewChange = (value: TvViewSetting) => {
     const next = value === 'auto' ? null : value;
@@ -277,6 +295,13 @@ export function GmWorkspaceEdit({
             onOpen={openEditor}
             onOpenLocation={(locationId) => {
               library.selectLocation(locationId);
+              const location = list.locations.find(
+                (item) => item.id === locationId,
+              );
+              replaceGmQuery({
+                location: locationId,
+                chapter: location?.chapterId ?? null,
+              });
             }}
           />
 
@@ -290,7 +315,10 @@ export function GmWorkspaceEdit({
                   chapter={library.activeChapter}
                   readOnly={readOnly}
                   library={library}
-                  onBack={() => library.closeLocation()}
+                  onBack={() => {
+                    library.closeLocation();
+                    replaceGmQuery({ location: null });
+                  }}
                   onOpenEditor={openEditor}
                   onShowActive={(id) => void showActive(id)}
                   onCreateScene={() => setCreateOpen(true)}

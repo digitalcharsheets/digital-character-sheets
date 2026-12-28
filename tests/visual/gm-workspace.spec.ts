@@ -97,12 +97,11 @@ test.describe('мастерская: режимы', () => {
         .first()
         .click();
       await expect(page.getByTestId('location-overview')).toBeVisible();
-      // Клик по группе уже свёл её; раскрываем снова, чтобы выбрать сцену.
-      await page
-        .getByTestId('gm-run-scene-group-toggle')
-        .filter({ hasText: 'Flooded crypt' })
-        .first()
-        .click();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('location'))
+        .not.toBeNull();
+      await page.reload();
+      await expect(page.getByTestId('location-overview')).toBeVisible();
       await page
         .getByTestId('gm-run-scene-item')
         .filter({ hasText: 'Hall of the drowned' })
@@ -110,6 +109,9 @@ test.describe('мастерская: режимы', () => {
         .click();
       await expect(page.getByTestId('location-overview')).toHaveCount(0);
       await expect(page.getByTestId('scene-properties-panel')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('location'))
+        .toBeNull();
     },
   );
 });

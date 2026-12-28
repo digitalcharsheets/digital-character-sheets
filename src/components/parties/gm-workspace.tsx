@@ -40,10 +40,12 @@ export function GmWorkspaceScreen({
   tableId,
   initialSceneId = null,
   initialMode = 'run',
+  initialLocationId = null,
 }: {
   tableId: string;
   initialSceneId?: string | null;
   initialMode?: GmWorkspaceMode;
+  initialLocationId?: string | null;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -131,6 +133,7 @@ export function GmWorkspaceScreen({
       partyId={detail.data.party.id}
       initialSceneId={initialSceneId}
       initialMode={initialMode}
+      initialLocationId={initialLocationId}
     />
   );
 }
@@ -139,10 +142,12 @@ function GmWorkspace({
   partyId,
   initialSceneId,
   initialMode,
+  initialLocationId,
 }: {
   partyId: string;
   initialSceneId: string | null;
   initialMode: GmWorkspaceMode;
+  initialLocationId: string | null;
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -198,6 +203,7 @@ function GmWorkspace({
       <GmWorkspaceEdit
         session={session}
         partyId={partyId}
+        initialLocationId={initialLocationId}
         onModeChange={switchMode}
       />
     );
