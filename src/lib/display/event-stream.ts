@@ -1,5 +1,6 @@
 import { rateLimited } from '@/lib/api/respond';
-import { subscribeToChanges, type ChangeEvent } from '@/lib/events';
+import type { ChangeEvent } from '@/lib/events';
+import { openLiveStream, type LiveHub } from '@/lib/live';
 import type { PartyRecordV1 } from '@/lib/parties';
 import {
   clientIpFromRequest,
@@ -10,26 +11,12 @@ import { DISPLAY_API_SECURITY_HEADERS, resolveDisplayAccess } from './access';
 import { resolvePartyDisplay } from './link';
 
 /**
- * ─── LANDMARK: DISPLAY EVENT STREAM (SSE) ─────────────────────────────────
- * Долгоживущий поток инвалидаций для `/display/<token>`. Он не передаёт
- * payload: событие `changed` только просит клиента перечитать обычный GET,
- * поэтому allowlist, ETag и проверки ссылки остаются в одном месте.
- *
- * Токен проверяется при открытии и перепроверяется на heartbeat и по
- * событию `party`: отзыв, истечение, архив, удаление стола или блокировка
- * владельца закрывают поток с `gone`. Реестр и шина лежат на `globalThis`,
- * чтобы разные чанки Next и HMR видели одни и те же соединения и слушателей.
- * Каждое соединение держит ровно один слушатель шины и один таймер; закрытие
- * (abort, cancel, ошибка записи, `gone`) снимает оба и удаляет запись.
+ * ─── LANDMARK: DISPLAY EVENT STREAM (SSE ADAPTER) ──────────────────────────
+ * Публичный ТВ-поток остаётся адаптером: токен, allowlist-релевантность,
+ * повторная проверка ссылки и событие `gone` принадлежат display. Реестр
+ * соединений, SSE-фрейминг, heartbeat и лимиты вынесены в систему live, где
+ * один хаб на токен держит один слушатель шины.
  */
-const HEARTBEAT_MS = 20_000;
-const RETRY_MS = 3_000;
-const MAX_CONNECTIONS_PER_TOKEN = 4;
-const MAX_CONNECTIONS_PER_IP = 16;
-const MAX_CONNECTIONS_TOTAL = 200;
-
-type DisplayEventName = 'ready' | 'changed' | 'ping' | 'gone';
-
 interface ConnectionRelevance {
   ownerUid: string;
   memberUids: Set<string>;
@@ -52,184 +39,63 @@ function relevanceOf(party: PartyRecordV1): ConnectionRelevance {
   };
 }
 
-interface DisplaySseConnection {
-  id: number;
-  token: string;
-  partyId: string;
-  ip: string;
-  close: (gone?: boolean) => void;
-}
-
-interface DisplaySseState {
-  connections: Map<number, DisplaySseConnection>;
-  nextId: number;
-}
-
-interface DisplaySseGlobal {
-  __dcsDisplaySse?: DisplaySseState;
-}
-
-const encoder = new TextEncoder();
-
-function state(): DisplaySseState {
-  const holder = globalThis as typeof globalThis & DisplaySseGlobal;
-  holder.__dcsDisplaySse ??= { connections: new Map(), nextId: 1 };
-  return holder.__dcsDisplaySse;
-}
-
-/** Причина отказа — только лимит соединений, а не данные чужого стола. */
-function limitReached(token: string, ip: string): boolean {
-  const connections = state().connections;
-  if (connections.size >= MAX_CONNECTIONS_TOTAL) return true;
-  let sameToken = 0;
-  let sameIp = 0;
-  for (const connection of connections.values()) {
-    if (connection.token === token) sameToken += 1;
-    if (connection.ip === ip) sameIp += 1;
-  }
-  return (
-    sameToken >= MAX_CONNECTIONS_PER_TOKEN || sameIp >= MAX_CONNECTIONS_PER_IP
-  );
-}
-
-interface StartConnectionOptions {
-  token: string;
-  party: PartyRecordV1;
-  ip: string;
-  requestSignal: AbortSignal;
-  controller: ReadableStreamDefaultController<Uint8Array>;
-}
-
 /**
- * Зарегистрировать одно соединение и вернуть его закрытие для `cancel`
- * потока. Вся синхронная часть (реестр, подписка, `ready`) выполняется в
- * `start` потока, поэтому проверка лимита и запись не разъезжаются.
+ * Создать обработчик хаба для одного публичного токена. Ссылка проверяется
+ * заново при изменении стола, профиля владельца и на heartbeat; отзыв,
+ * истечение, архив, удаление стола и блокировка владельца закрывают все
+ * соединения хаба с `gone`.
  */
-function startConnection(options: StartConnectionOptions): () => void {
-  const current = state();
-  const id = current.nextId;
-  current.nextId += 1;
-  const partyId = options.party.id;
-  let relevance = relevanceOf(options.party);
+function displayHub(token: string, party: PartyRecordV1) {
+  let relevance = relevanceOf(party);
+  const partyId = party.id;
 
-  let closed = false;
-  let closing = false;
-  let heartbeat: ReturnType<typeof setInterval> | null = null;
-  let unsubscribe: (() => void) | null = null;
-  let abortListener: (() => void) | null = null;
-
-  function send(event: DisplayEventName): void {
-    if (closed) return;
+  async function refresh(mode: 'changed' | 'ping', hub: LiveHub) {
     try {
-      options.controller.enqueue(
-        encoder.encode(`event: ${event}\ndata: {}\n\n`),
-      );
-    } catch {
-      close();
-    }
-  }
-
-  async function refresh(mode: 'ping' | 'changed'): Promise<void> {
-    if (closed) return;
-    try {
-      const resolved = await resolvePartyDisplay(options.token);
-      if (closed) return;
+      const resolved = await resolvePartyDisplay(token);
       if (!resolved) {
-        close(true);
+        hub.closeAll(true);
         return;
       }
       relevance = relevanceOf(resolved.party);
-      send(mode);
+      if (mode === 'changed') hub.broadcastChanged();
+      else hub.broadcastPing();
     } catch {
       // Чтение могло не удаться по внешней причине; поток не рвём, следующий
       // heartbeat или страховая сверка клиента повторит проверку.
     }
   }
 
-  function close(gone = false): void {
-    if (closed || closing) return;
-    closing = true;
-    if (gone) send('gone');
-    closed = true;
-    if (heartbeat !== null) clearInterval(heartbeat);
-    unsubscribe?.();
-    unsubscribe = null;
-    if (abortListener !== null) {
-      options.requestSignal.removeEventListener('abort', abortListener);
-      abortListener = null;
-    }
-    current.connections.delete(id);
-    try {
-      options.controller.close();
-    } catch {
-      // Поток уже отменён потребителем.
-    }
-  }
-
-  const connection: DisplaySseConnection = {
-    id,
-    token: options.token,
-    partyId,
-    ip: options.ip,
-    close,
-  };
-  current.connections.set(id, connection);
-
-  const onAbort = (): void => {
-    close();
-  };
-  abortListener = onAbort;
-  options.requestSignal.addEventListener('abort', onAbort, { once: true });
-  unsubscribe = subscribeToChanges((event: ChangeEvent) => {
-    if (closed) return;
-    if (event.type === 'party') {
-      if (event.partyId === partyId) void refresh('changed');
-      return;
-    }
-    if (event.type === 'profile') {
-      // Блокировка/удаление владельца должны закрыть поток, поэтому его
-      // профиль перепроверяет токен; имя участника — только инвалидация.
-      if (event.uid === relevance.ownerUid) {
-        void refresh('changed');
-      } else if (relevance.memberUids.has(event.uid)) {
-        send('changed');
+  return {
+    onEvent(event: ChangeEvent, hub: LiveHub) {
+      if (event.type === 'party') {
+        if (event.partyId === partyId) void refresh('changed', hub);
+        return;
       }
-      return;
-    }
-    if (
-      relevance.characterIds.has(event.characterId) ||
-      relevance.memberUids.has(event.uid)
-    ) {
-      send('changed');
-    }
-  });
-
-  try {
-    options.controller.enqueue(encoder.encode(`retry: ${RETRY_MS}\n\n`));
-  } catch {
-    close();
-    return () => close();
-  }
-  send('ready');
-  if (closed) return () => close();
-
-  heartbeat = setInterval(() => {
-    void refresh('ping');
-  }, HEARTBEAT_MS);
-  return () => close();
+      if (event.type === 'profile') {
+        if (event.uid === relevance.ownerUid) {
+          void refresh('changed', hub);
+        } else if (relevance.memberUids.has(event.uid)) {
+          hub.broadcastChanged();
+        }
+        return;
+      }
+      if (
+        relevance.characterIds.has(event.characterId) ||
+        relevance.memberUids.has(event.uid)
+      ) {
+        hub.broadcastChanged();
+      }
+    },
+    onHeartbeat(hub: LiveHub) {
+      void refresh('ping', hub);
+    },
+  };
 }
-
-const SSE_HEADERS: Record<string, string> = {
-  ...DISPLAY_API_SECURITY_HEADERS,
-  'Content-Type': 'text/event-stream; charset=utf-8',
-  'Cache-Control': 'no-store, no-transform',
-  'X-Accel-Buffering': 'no',
-};
 
 /**
  * `GET /api/display/<token>/events`: открыть поток инвалидаций. Открытие
- * лимитируется отдельно от GET payload; активные соединения ограничены по
- * токену, IP и процессу. Все отказы до открытия — тот же 404/429, что у GET.
+ * лимитируется отдельно от GET payload; активные соединения ограничивает
+ * live-ядро. Все отказы до открытия — тот же 404/429, что у GET.
  */
 export async function handleDisplayEventStream(
   request: Request,
@@ -246,23 +112,13 @@ export async function handleDisplayEventStream(
   if (request.signal.aborted) return new Response(null, { status: 204 });
 
   const ip = clientIpFromRequest(request);
-  if (limitReached(access.token, ip)) return rateLimited(1);
-
-  let closeConnection: (() => void) | null = null;
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      closeConnection = startConnection({
-        token: access.token,
-        party: access.resolved.party,
-        ip,
-        requestSignal: request.signal,
-        controller,
-      });
-    },
-    cancel() {
-      closeConnection?.();
-    },
+  const opened = openLiveStream({
+    request,
+    hubKey: `display:${access.token}`,
+    tags: { ip, token: access.token },
+    responseHeaders: DISPLAY_API_SECURITY_HEADERS,
+    createHub: () => displayHub(access.token, access.resolved.party),
   });
-
-  return new Response(stream, { headers: SSE_HEADERS });
+  if (!opened.ok) return rateLimited(1);
+  return opened.response;
 }

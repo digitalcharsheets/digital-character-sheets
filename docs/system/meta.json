@@ -3,6 +3,7 @@
   "pages": [
     "storage",
     "kernel",
+    "live",
     "parties",
     "scene",
     "display",

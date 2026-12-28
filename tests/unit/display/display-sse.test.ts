@@ -178,6 +178,30 @@ describe('GET /api/display/<token>/events', () => {
     await expectAbortedAndClosed(stream, baselineTimers);
   });
 
+  it('два соединения одного токена делят слушатель и heartbeat хаба', async () => {
+    vi.useFakeTimers();
+    const baselineTimers = vi.getTimerCount();
+    const baselineListeners = busListenerCount();
+    const first = await open('203.0.113.11');
+    const second = await open('203.0.113.12');
+    await expectDisplayReady(first.probe);
+    await expectDisplayReady(second.probe);
+
+    expect(activeSseConnections()).toBe(2);
+    expect(busListenerCount()).toBe(baselineListeners + 1);
+    expect(vi.getTimerCount()).toBe(baselineTimers + 1);
+
+    publishChange({ type: 'party', partyId: setup.party.id });
+    await expectSseChanged(first.probe);
+    await expectSseChanged(second.probe);
+
+    await first.close();
+    await second.close();
+    expect(activeSseConnections()).toBe(0);
+    expect(busListenerCount()).toBe(baselineListeners);
+    expect(vi.getTimerCount()).toBe(baselineTimers);
+  });
+
   it('не оставляет соединений, слушателей и таймеров после 100 открытий', async () => {
     vi.useFakeTimers();
     const baselineTimers = vi.getTimerCount();

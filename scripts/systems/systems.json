@@ -5,6 +5,7 @@
     "storage",
     "kernel",
     "scene",
+    "live",
     "display",
     "parties",
     "api-contract"
@@ -54,6 +55,14 @@
       "publicEntries": ["src/lib/scene/index.ts", "src/components/scene/"]
     },
     {
+      "id": "live",
+      "title": "Live",
+      "status": "enforced",
+      "paths": ["src/lib/live/"],
+      "mayDependOn": ["kernel"],
+      "publicEntries": ["src/lib/live/index.ts"]
+    },
+    {
       "id": "display",
       "title": "Display",
       "status": "enforced",
@@ -61,6 +70,7 @@
       "mayDependOn": [
         "storage",
         "kernel",
+        "live",
         "scene",
         "parties",
         "ui-kit",

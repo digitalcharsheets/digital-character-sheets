@@ -122,6 +122,8 @@ src/
                        produced from the manifests
   lib/                 Server auth/session, storage, export, OpenAPI, schema,
                        game catalog and module access
+  lib/live/            Shared server SSE transport: hubs, connections, framing,
+                       heartbeat and active-connection limits
   lib/parties/         Party records, access/grants, invites, documents, scenes,
                        display links and export
   instrumentation.ts   Runs startup maintenance when the server starts
@@ -432,12 +434,14 @@ no HP and no token — and the listener set lives on `globalThis` so route and
 page chunks share it. A write inside `withDataLock` queues its publication with
 `afterDataLock` and the callback runs after the global mutex is released, so a
 subscriber never reads under the lock. The bus is not a durable queue: a missed
-event is covered by the display client's safety GET. The display SSE transport
-subscribes to the bus and re-reads the allowlist payload through the existing
-`GET`; it never streams sheet data itself. It matches `party` events by table
-id, `character` events by member uid or grant character id, and `profile` events
-by member uid; the owner's profile revalidates the link. Unrelated tables
-receive nothing.
+event is covered by the display client's safety GET. The shared `live` transport
+owns one bus subscription per hub, the connection registry, SSE framing,
+heartbeat and active-connection limits; it never reads or streams data. The
+display adapter keeps the token, the allowlist relevance and the revalidation:
+it matches `party` events by table id, `character` events by member uid or grant
+character id, and `profile` events by member uid; the owner's profile
+revalidates the link, and each valid change only asks the TV to re-read its
+payload through the existing `GET`. Unrelated tables receive nothing.
 
 ## Process-local read cache
 

@@ -60,7 +60,10 @@ for matching. The listener set lives on `globalThis`, so route and page chunks
 share it across Next's bundles and HMR; subscribers must unsubscribe when their
 stream or worker closes. A throwing listener is isolated and does not fail the
 writer. The bus is not a queue and does not persist: a missed event is covered
-by the display client's safety GET, not by replay.
+by the display client's safety GET, not by replay. Live consumers subscribe
+through the [live system](live.md): a hub holds one bus listener and one
+heartbeat timer, and the adapter turns matching events into invalidations; the
+kernel bus itself remains free of transport and domain routing.
 
 ## Invariants
 

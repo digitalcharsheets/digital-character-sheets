@@ -148,19 +148,31 @@ export async function nextEventWithin(
   return result;
 }
 
-interface SseGlobal {
-  __dcsDisplaySse?: { connections: Map<number, unknown> };
-}
-
 interface EventsGlobal {
   __dcsChangeEvents?: Set<unknown>;
 }
 
-export function activeSseConnections(): number {
+interface LiveGlobal {
+  __dcsLive?: { total: number; hubs: Map<string, unknown> };
+}
+
+/**
+ * Счётчики живого транспорта лежат на globalThis: их видят и свежие копии
+ * модуля после HMR, и тесты, проверяющие отсутствие утечек. Публичный API
+ * live не выставляет счётчики до появления health-потребителя.
+ */
+export function activeLiveConnections(): number {
+  return (globalThis as typeof globalThis & LiveGlobal).__dcsLive?.total ?? 0;
+}
+
+export function activeLiveHubs(): number {
   return (
-    (globalThis as typeof globalThis & SseGlobal).__dcsDisplaySse?.connections
-      .size ?? 0
+    (globalThis as typeof globalThis & LiveGlobal).__dcsLive?.hubs.size ?? 0
   );
+}
+
+export function activeSseConnections(): number {
+  return activeLiveConnections();
 }
 
 export function busListenerCount(): number {

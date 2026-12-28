@@ -1414,10 +1414,10 @@ need the real browser.
 2. line endings: LF in the index and the working tree (`npm run eol:check`);
 3. Prettier (scripts/configs/Markdown), clang-format, NSIS and PowerShell format checks;
 4. ESLint, ShellCheck, PowerShell static rules, `makensis`/`windres`/`systemd-analyze` syntax checks, plugin boundaries, core purity and reverse imports; the systems gate
-   (`npm run systems:check` — imports between all fifteen systems, cycles
-   and file budgets; eleven systems are enforced today: storage, kernel, scene,
-   display, parties, characters, identity, admin, mail, transfer, api-contract;
-   ui-kit, games, compliance and engineering-meta are documented and covered by
+   (`npm run systems:check` — imports between all sixteen systems, cycles
+   and file budgets; twelve systems are enforced today: storage, kernel, scene,
+   live, display, parties, characters, identity, admin, mail, transfer,
+   api-contract; ui-kit, games, compliance and engineering-meta are documented and covered by
    their own gates); regenerate the plugin
    registry/dictionaries from the manifests (the files are not tracked); build
    icons (`npm run icons:build`) and check the UI kit docs
@@ -1462,9 +1462,10 @@ sync with `kit.registry.ts`.
 
 `npm run systems:check` (`scripts/systems/check.mjs`) makes the boundaries in
 [systems.md](systems.md) visible to the gate: which files belong to each of the
-fifteen systems, what each system may import and which files are its public
-entries. Enforced today: `storage`, `kernel`, `scene`, `display`, `parties`,
-`characters`, `identity`, `admin`, `mail`, `transfer`, `api-contract`; `ui-kit`,
+sixteen systems, what each system may import and which files are its public
+entries. Enforced today: `storage`, `kernel`, `scene`, `live`, `display`,
+`parties`, `characters`, `identity`, `admin`, `mail`, `transfer`,
+`api-contract`; `ui-kit`,
 `games`, `compliance` and `engineering-meta` are documented and covered by their
 own gates. The project-wide allowlist is empty: no legacy cross-system edge
 remains. It fails on four things:
