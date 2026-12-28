@@ -27,6 +27,10 @@ the scene fixes it announced were not actually applied; they are corrected in
 
 ## [Unreleased]
 
+### Changed
+
+- **Shared SSE transport for the TV invalidation stream.** The connection registry, SSE framing, heartbeat, active-connection limits and cleanup moved into an enforced `live` system; display remains the adapter for the display token, allowlist relevance and link revalidation. One hub per display token shares one change-bus listener and heartbeat across its connections. The endpoint, headers, limits and UI behavior are unchanged.
+
 ## [0.63.0-rc.5] - 2026-12-28
 
 ### Fixed
