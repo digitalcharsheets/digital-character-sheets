@@ -51,10 +51,10 @@ function referencedNumbers(): { file: string; number: number }[] {
 }
 
 describe('ссылки на решения (D)', () => {
-  it('легенда содержит D1–D103 без дыр и повторов', () => {
+  it('легенда содержит D1–D104 без дыр и повторов', () => {
     const numbers = canonicalNumbers().sort((a, b) => a - b);
     expect(numbers).toEqual(
-      Array.from({ length: 103 }, (_, index) => index + 1),
+      Array.from({ length: 104 }, (_, index) => index + 1),
     );
   });
 
