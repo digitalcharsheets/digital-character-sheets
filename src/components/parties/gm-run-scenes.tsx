@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye } from 'lucide-react';
 
 import type { SceneListData } from '@/components/scene/scene-client';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/context/language-context';
 import type { SceneSummaryView } from '@/lib/scene';
 import { cn } from '@/lib/utils';
@@ -147,6 +148,8 @@ export function GmRunScenes({
   variant,
   onOpen,
   onOpenLocation,
+  onViewScene,
+  onViewLocation,
 }: {
   list: SceneListData;
   currentSceneId: string | null;
@@ -155,6 +158,9 @@ export function GmRunScenes({
   onOpen: (sceneId: string) => void;
   /** Редактирование: клик по группе-локации открывает её обзор. */
   onOpenLocation?: (locationId: string) => void;
+  /** Редактирование: read-only просмотр сцены/локации из дерева. */
+  onViewScene?: (sceneId: string) => void;
+  onViewLocation?: (locationId: string) => void;
 }) {
   const { t } = useTranslation();
   const tree = useMemo(
@@ -208,9 +214,9 @@ export function GmRunScenes({
   ) => {
     const active = scene.id === activeSceneId;
     const current = scene.id === currentSceneId;
-    return (
+    const button = (
       <button
-        key={scene.id}
+        key={onViewScene ? undefined : scene.id}
         type="button"
         data-testid="gm-run-scene-item"
         data-scene-id={scene.id}
@@ -221,7 +227,7 @@ export function GmRunScenes({
         className={cn(
           compact
             ? 'focus-visible:ring-ring flex min-h-9 max-w-[13rem] items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none'
-            : 'focus-visible:ring-ring flex min-h-9 w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none',
+            : 'focus-visible:ring-ring flex min-h-9 items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none',
           compact
             ? current
               ? 'border-primary bg-primary-soft text-primary-soft-foreground font-semibold'
@@ -229,6 +235,8 @@ export function GmRunScenes({
             : current
               ? 'bg-primary-soft text-primary-soft-foreground font-semibold'
               : 'hover:bg-muted',
+          !compact && !onViewScene && 'w-full',
+          !compact && onViewScene && 'min-w-0 flex-1',
         )}
       >
         <span
@@ -247,7 +255,49 @@ export function GmRunScenes({
         </span>
       </button>
     );
+    if (!onViewScene) return button;
+    return (
+      <span
+        key={scene.id}
+        className={cn(
+          'flex min-w-0 items-center gap-1',
+          compact ? 'shrink-0' : 'w-full',
+        )}
+      >
+        {button}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          data-testid="gm-run-scene-view"
+          data-scene-id={scene.id}
+          aria-label={t('scenes.previewSceneNamed', { name: scene.name })}
+          title={t('scenes.previewSceneNamed', { name: scene.name })}
+          onClick={() => onViewScene(scene.id)}
+        >
+          <Eye aria-hidden className="h-3.5 w-3.5" />
+        </Button>
+      </span>
+    );
   };
+
+  const locationViewButton = (leaf: RunSceneLeaf) =>
+    leaf.kind === 'location' && leaf.locationId && onViewLocation ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="shrink-0"
+        data-testid="gm-run-scene-group-view"
+        data-location-id={leaf.locationId}
+        aria-label={t('scenes.previewLocationNamed', { name: leaf.label })}
+        title={t('scenes.previewLocationNamed', { name: leaf.label })}
+        onClick={() => onViewLocation(leaf.locationId!)}
+      >
+        <Eye aria-hidden className="h-3.5 w-3.5" />
+      </Button>
+    ) : null;
 
   const activeDot = (open: boolean, inside: boolean) =>
     !open && inside ? (
@@ -333,6 +383,7 @@ export function GmRunScenes({
                           </span>
                           {activeDot(leafOpen, hasActive(leaf))}
                         </button>
+                        {locationViewButton(leaf)}
                         {leafOpen ? (
                           <div
                             id={domId('group', leaf.key)}
@@ -472,6 +523,7 @@ export function GmRunScenes({
                           </span>
                           {activeDot(leafOpen, hasActive(leaf))}
                         </button>
+                        {locationViewButton(leaf)}
                         {leafOpen ? (
                           <ul
                             id={domId('group', leaf.key)}

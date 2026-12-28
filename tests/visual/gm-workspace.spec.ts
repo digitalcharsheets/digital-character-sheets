@@ -1,7 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { fetchRunScene, runSceneList } from './gm-run-helpers';
 import { getRunParty, openApp, prepare, screenshotPage } from './helpers';
+
+async function workspaceHall(page: Page, context: BrowserContext) {
+  const run = getRunParty();
+  test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+  const partyId = run!.id;
+  await prepare(context, { account: 'run', language: 'en' });
+  const scenes = await runSceneList(page, partyId);
+  const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
+  test.skip(!hall, 'нет сцены зала');
+  return { partyId, scenes, hall: hall! };
+}
 
 /**
  * ─── LANDMARK: GM WORKSPACE MODES ─────────────────────────────────────────
@@ -90,14 +101,8 @@ test.describe('мастерская: режимы', () => {
     'desktop: смена режима ждёт сохранения; 409 оставляет редактирование',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
-      const run = getRunParty();
-      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
-      const partyId = run!.id;
-      await prepare(context, { account: 'run', language: 'en' });
-      const scenes = await runSceneList(page, partyId);
-      const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
-      test.skip(!hall, 'нет сцены зала');
-      const hallUrl = `/api/parties/${partyId}/scenes/${hall!.id}`;
+      const { partyId, hall } = await workspaceHall(page, context);
+      const hallUrl = `/api/parties/${partyId}/scenes/${hall.id}`;
 
       // Барьер: PATCH удерживается, переключатель не уходит в ведение до ответа.
       const before = await fetchRunScene(page, partyId, hall!.id);
@@ -175,14 +180,9 @@ test.describe('мастерская: режимы', () => {
     'desktop: «Готово» ведёт в обзор локации или снимает выбор сцены',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
-      const run = getRunParty();
-      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
-      const partyId = run!.id;
-      await prepare(context, { account: 'run', language: 'en' });
-      const scenes = await runSceneList(page, partyId);
-      const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
+      const { partyId, scenes, hall } = await workspaceHall(page, context);
       const loose = scenes.scenes.find((s) => !s.locationId);
-      test.skip(!hall || !loose, 'в фикстуре нет локационной/одиночной сцены');
+      test.skip(!loose, 'в фикстуре нет одиночной сцены');
 
       await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall!.id}`);
       await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
@@ -203,6 +203,30 @@ test.describe('мастерская: режимы', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('scene'))
         .toBeNull();
+    },
+  );
+
+  test(
+    'desktop: read-only просмотр сцены и локации из дерева',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const { partyId, hall } = await workspaceHall(page, context);
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall.id}`);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+
+      await page
+        .locator(
+          `[data-testid="gm-run-scene-view"][data-scene-id="${hall!.id}"]`,
+        )
+        .click();
+      await expect(page.getByTestId('scene-viewer-frame')).toBeVisible();
+      await page.getByTestId('scene-viewer-close').click();
+      await expect(page.getByTestId('scene-viewer-frame')).toHaveCount(0);
+
+      await page.getByTestId('gm-run-scene-group-view').first().click();
+      await expect(page.getByTestId('location-viewer-frame')).toBeVisible();
+      await page.getByTestId('location-viewer-close').click();
+      await expect(page.getByTestId('location-viewer-frame')).toHaveCount(0);
     },
   );
 
@@ -228,6 +252,9 @@ test.describe('мастерская: режимы', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('location'))
         .not.toBeNull();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('chapter'))
+        .not.toBeNull();
       await screenshotPage(page, 'gm-workspace-location-desktop-en.png', {
         maskAvatar: false,
       });
@@ -243,6 +270,9 @@ test.describe('мастерская: режимы', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('location'))
         .toBeNull();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('chapter'))
+        .not.toBeNull();
     },
   );
 });

@@ -2,27 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { SceneCanvas } from '@/components/scene/scene-canvas';
-import { clearSceneDraft } from '@/components/scene/scene-draft-storage';
-import { SceneExportDialog } from '@/components/scene/scene-export-dialog';
+import { fetchSceneRecord } from '@/components/scene/scene-client';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
-import { SceneSaveTemplateDialog } from '@/components/scene/scene-save-template-dialog';
-import { SceneToolbar } from '@/components/scene/scene-toolbar';
+import { SceneViewer } from '@/components/scene/scene-viewer';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
 import { useSceneEditorControllerWithSession } from '@/components/scene/use-scene-editor';
 import type { SceneSession } from '@/components/scene/use-scene-session';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/context/language-context';
 import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
 import { tablePath } from '@/lib/routes';
-import {
-  canBoolean,
-  primitiveIdsOf,
-  SCENE_LIMITS,
-  scenePointCount,
-} from '@/lib/scene';
+import type { SceneRecord } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { replaceGmQuery } from './gm-query';
@@ -30,19 +21,12 @@ import { GmRunHeader } from './gm-run-header';
 import { GmRunScenes } from './gm-run-scenes';
 import { sceneContext } from './gm-run-screen';
 import { LocationOverview } from './location-overview';
+import { LocationViewer } from './location-viewer';
 import { SceneCreateDialog } from './scene-create-dialog';
 import { SceneEditorPane } from './scene-editor-pane';
-import { SceneInspector } from './scene-inspector';
 import { useSceneLibrary } from './use-scene-library';
 import { useSceneSceneActions } from './use-scene-scene-actions';
 import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
-
-const PANEL_TABS = [
-  ['properties', 'scenes.panelProperties'],
-  ['layers', 'scenes.panelLayers'],
-  ['scene', 'scenes.panelScene'],
-  ['initiative', 'scenes.panelInitiative'],
-] as const;
 
 /**
  * ─── LANDMARK: WORKSPACE EDIT MODE ────────────────────────────────────────
@@ -55,11 +39,13 @@ export function GmWorkspaceEdit({
   session,
   partyId,
   initialLocationId,
+  initialChapterId,
   onModeChange,
 }: {
   session: SceneSession;
   partyId: string;
   initialLocationId: string | null;
+  initialChapterId: string | null;
   onModeChange: (mode: 'run' | 'edit') => void;
 }) {
   const { t } = useTranslation();
@@ -158,9 +144,16 @@ export function GmWorkspaceEdit({
     (sceneId: string) => {
       library.closeLocation();
       setSelectedId(sceneId);
-      replaceGmQuery({ location: null });
+      const summary = list?.scenes.find((item) => item.id === sceneId);
+      const location = summary?.locationId
+        ? list?.locations.find((item) => item.id === summary.locationId)
+        : null;
+      replaceGmQuery({
+        location: null,
+        chapter: location?.chapterId ?? summary?.chapterId ?? null,
+      });
     },
-    [library, setSelectedId],
+    [library, list, setSelectedId],
   );
   const { createScene, duplicateScene } = useSceneSceneActions({
     partyId,
@@ -173,6 +166,9 @@ export function GmWorkspaceEdit({
   });
   const { mode: occlusionMode, toggle: toggleOcclusion } = useOcclusionMode();
   const tv = useTvViewOverride(partyId, true);
+  const [viewerSceneId, setViewerSceneId] = useState<string | null>(null);
+  const [viewerScene, setViewerScene] = useState<SceneRecord | null>(null);
+  const [viewerLocationId, setViewerLocationId] = useState<string | null>(null);
 
   useEffect(() => {
     setEditorOpen(true);
@@ -191,6 +187,52 @@ export function GmWorkspaceEdit({
     initialLocationHandledRef.current = true;
     library.selectLocation(requested);
   }, [initialLocationId, library, list]);
+
+  const initialChapterHandledRef = useRef(false);
+  useEffect(() => {
+    if (initialChapterHandledRef.current || !list) return;
+    const query = new URLSearchParams(window.location.search);
+    // Локация уже задаёт главу через selectLocation; не перебиваем её.
+    if (initialLocationId ?? query.get('location')) return;
+    const requested = initialChapterId ?? query.get('chapter');
+    if (!requested) return;
+    if (!list.chapters.some((item) => item.id === requested)) return;
+    initialChapterHandledRef.current = true;
+    library.setActiveChapterId(requested);
+  }, [initialChapterId, initialLocationId, library, list]);
+
+  useEffect(() => {
+    if (!viewerSceneId) return;
+    if (scene?.id === viewerSceneId) {
+      setViewerScene(scene);
+      return;
+    }
+    let cancelled = false;
+    void fetchSceneRecord(partyId, viewerSceneId)
+      .then((record) => {
+        if (!cancelled) setViewerScene(record);
+      })
+      .catch(() => {
+        if (!cancelled) setViewerScene(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [partyId, scene, viewerSceneId]);
+
+  const closeSceneViewer = () => {
+    setViewerSceneId(null);
+    setViewerScene(null);
+  };
+  const openSceneViewer = (sceneId: string) => {
+    setViewerLocationId(null);
+    setViewerScene(null);
+    setViewerSceneId(sceneId);
+  };
+  const openLocationViewer = (locationId: string) => {
+    closeSceneViewer();
+    setViewerLocationId(locationId);
+  };
 
   const handleTvViewChange = (value: TvViewSetting) => {
     const next = value === 'auto' ? null : value;
@@ -229,6 +271,9 @@ export function GmWorkspaceEdit({
 
   const context = sceneContext(list, scene);
   const currentLocation = library.currentLocation;
+  const viewerLocation = viewerLocationId
+    ? (list?.locations.find((item) => item.id === viewerLocationId) ?? null)
+    : null;
   const createContext = library.createContext;
   const createChapterName =
     createContext.kind === 'none' ? undefined : createContext.chapterName;
@@ -322,6 +367,8 @@ export function GmWorkspaceEdit({
             currentSceneId={selectedId}
             activeSceneId={list.activeSceneId}
             onOpen={openEditor}
+            onViewScene={openSceneViewer}
+            onViewLocation={openLocationViewer}
             onOpenLocation={(locationId) => {
               library.selectLocation(locationId);
               const location = list.locations.find(
@@ -372,6 +419,43 @@ export function GmWorkspaceEdit({
         </div>
 
         {createDialog}
+        {viewerLocation ? (
+          <LocationViewer
+            partyId={partyId}
+            location={viewerLocation}
+            scenes={list.scenes}
+            activeSceneId={list.activeSceneId}
+            onOpenScene={(sceneId) => {
+              setViewerLocationId(null);
+              openSceneViewer(sceneId);
+            }}
+            onOpenOverview={() => {
+              const id = viewerLocation.id;
+              setViewerLocationId(null);
+              library.selectLocation(id);
+              replaceGmQuery({ location: id });
+            }}
+            onClose={() => setViewerLocationId(null)}
+          />
+        ) : null}
+        {viewerSceneId && viewerScene ? (
+          <SceneViewer
+            scene={viewerScene}
+            memberColors={memberColors}
+            occlusionMode={occlusionMode}
+            onClose={closeSceneViewer}
+            onToggleOcclusion={toggleOcclusion}
+            onEdit={() => {
+              const id = viewerScene.id;
+              closeSceneViewer();
+              openEditor(id);
+            }}
+            onRun={() => {
+              closeSceneViewer();
+              void onModeChange('run');
+            }}
+          />
+        ) : null}
       </div>
     </SceneMemberColorsProvider>
   );
