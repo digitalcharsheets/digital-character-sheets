@@ -235,7 +235,7 @@ export const ALLOWANCES = {
     },
     {
       file: 'src/components/parties/gm-run-scenes.tsx',
-      count: 7,
+      count: 4,
       reason:
         'строка/чип сцены и сворачиваемая группа навигации (глава, локация, одиночные, без главы): кнопка-строка с шевроном, точкой активной сцены, aria-expanded/controls и вложенными подписями; Button не даёт разметку строки списка навигации',
       until:

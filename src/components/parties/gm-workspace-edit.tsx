@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { fetchSceneRecord } from '@/components/scene/scene-client';
+import {
+  fetchSceneRecord,
+  type SceneListData,
+} from '@/components/scene/scene-client';
 import { SceneMemberColorsProvider } from '@/components/scene/scene-member-colors';
 import { SceneViewer } from '@/components/scene/scene-viewer';
 import { useOcclusionMode } from '@/components/scene/use-occlusion-mode';
@@ -13,13 +16,14 @@ import { useTranslation } from '@/context/language-context';
 import { useBackNavigation } from '@/hooks/use-smart-back';
 import { useToast } from '@/hooks/use-toast';
 import { tablePath } from '@/lib/routes';
-import type { SceneRecord } from '@/lib/scene';
+import { sceneSaveBody, type SceneRecord } from '@/lib/scene';
 import { cn } from '@/lib/utils';
 
 import { replaceGmQuery } from './gm-query';
 import { GmRunHeader } from './gm-run-header';
 import { GmRunScenes } from './gm-run-scenes';
 import { sceneContext } from './gm-run-screen';
+import { useGmWorkspaceTreeActions } from './gm-workspace-tree-actions';
 import { LocationOverview } from './location-overview';
 import { LocationViewer } from './location-viewer';
 import { SceneCreateDialog } from './scene-create-dialog';
@@ -27,6 +31,14 @@ import { SceneEditorPane } from './scene-editor-pane';
 import { useSceneLibrary } from './use-scene-library';
 import { useSceneSceneActions } from './use-scene-scene-actions';
 import { useTvViewOverride, type TvViewSetting } from './use-tv-view';
+
+const EMPTY_SCENE_LIST: SceneListData = {
+  scenes: [],
+  chapters: [],
+  locations: [],
+  activeSceneId: null,
+  scenesRev: 0,
+};
 
 /**
  * ─── LANDMARK: WORKSPACE EDIT MODE ────────────────────────────────────────
@@ -234,6 +246,62 @@ export function GmWorkspaceEdit({
     setViewerLocationId(locationId);
   };
 
+  const renameScene = useCallback(
+    async (sceneId: string, name: string): Promise<void> => {
+      if (scene?.id === sceneId) {
+        const saved = await session.flushSave();
+        if (!saved) throw new Error('rename save failed');
+      }
+      const record = await fetchSceneRecord(partyId, sceneId);
+      if (!record) throw new Error('scene not found');
+      const response = await fetch(
+        `/api/parties/${partyId}/scenes/${sceneId}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'If-Match': `"${record.rev}"`,
+          },
+          body: JSON.stringify(sceneSaveBody({ ...record, name })),
+        },
+      );
+      if (!response.ok) throw new Error(`rename scene ${response.status}`);
+      await loadList();
+      if (scene?.id === sceneId) await loadScene(sceneId);
+    },
+    [loadList, loadScene, partyId, scene, session],
+  );
+
+  const createSceneInChapter = (chapterId: string) => {
+    if (!list) return;
+    library.setActiveChapterId(chapterId);
+    library.closeLocation();
+    setCreateOpen(true);
+  };
+  const createSceneInLocation = (locationId: string) => {
+    const location = list?.locations.find((item) => item.id === locationId);
+    if (!location) return;
+    library.setActiveChapterId(location.chapterId);
+    library.selectLocation(location.id);
+    setCreateOpen(true);
+  };
+
+  const treeActions = useGmWorkspaceTreeActions({
+    partyId,
+    list: list ?? EMPTY_SCENE_LIST,
+    library,
+    readOnly,
+    openEditor,
+    openSceneViewer,
+    openLocationViewer,
+    showActive,
+    duplicateScene,
+    deleteScene,
+    renameScene,
+    onCreateSceneInChapter: createSceneInChapter,
+    onCreateSceneInLocation: createSceneInLocation,
+  });
+
   const handleTvViewChange = (value: TvViewSetting) => {
     const next = value === 'auto' ? null : value;
     void tv.pushTvView(next).then((ok) => {
@@ -369,6 +437,8 @@ export function GmWorkspaceEdit({
             onOpen={openEditor}
             onViewScene={openSceneViewer}
             onViewLocation={openLocationViewer}
+            onOpenNodeMenu={treeActions.openNodeMenu}
+            onCreateChapter={treeActions.onCreateChapter}
             onOpenLocation={(locationId) => {
               library.selectLocation(locationId);
               const location = list.locations.find(
@@ -419,6 +489,8 @@ export function GmWorkspaceEdit({
         </div>
 
         {createDialog}
+        {treeActions.menu}
+        {treeActions.dialogs}
         {viewerLocation ? (
           <LocationViewer
             partyId={partyId}

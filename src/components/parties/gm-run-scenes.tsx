@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { ChevronDown, ChevronRight, Eye } from 'lucide-react';
+import { ChevronDown, ChevronRight, Eye, Plus } from 'lucide-react';
 
 import type { SceneListData } from '@/components/scene/scene-client';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,13 @@ interface RunSceneTree {
   loose: RunSceneLeaf | null;
 }
 
+export type GmRunSceneNode =
+  | { kind: 'chapter'; id: string }
+  | { kind: 'location'; id: string }
+  | { kind: 'scene'; id: string };
+
+type GmRunSceneMenuAnchor = { x: number; y: number };
+
 /**
  * Дерево сцен ведения. Чистая функция: её же проверяет unit-тест на
  * раскрытие пути текущей сцены и порядок глав/локаций.
@@ -56,6 +63,7 @@ function buildRunSceneTree(
   list: SceneListData,
   noChapter: string,
   standaloneLabel: string,
+  includeEmpty = false,
 ): RunSceneTree {
   const chapters: RunSceneChapter[] = [];
   const assigned = new Set<string>();
@@ -69,7 +77,7 @@ function buildRunSceneTree(
       const scenes = list.scenes.filter(
         (scene) => scene.locationId === location.id,
       );
-      if (scenes.length === 0) continue;
+      if (scenes.length === 0 && !includeEmpty) continue;
       for (const scene of scenes) assigned.add(scene.id);
       leaves.push({
         key: `loc:${location.id}`,
@@ -93,7 +101,7 @@ function buildRunSceneTree(
         scenes: standalone,
       });
     }
-    if (leaves.length > 0) {
+    if (leaves.length > 0 || includeEmpty) {
       chapters.push({
         key: `chapter:${chapter.id}`,
         id: chapter.id,
@@ -150,6 +158,8 @@ export function GmRunScenes({
   onOpenLocation,
   onViewScene,
   onViewLocation,
+  onOpenNodeMenu,
+  onCreateChapter,
 }: {
   list: SceneListData;
   currentSceneId: string | null;
@@ -161,16 +171,21 @@ export function GmRunScenes({
   /** Редактирование: read-only просмотр сцены/локации из дерева. */
   onViewScene?: (sceneId: string) => void;
   onViewLocation?: (locationId: string) => void;
+  /** Редактирование: контекстное меню узла дерева (клавиатура — Shift+F10). */
+  onOpenNodeMenu?: (node: GmRunSceneNode, anchor: GmRunSceneMenuAnchor) => void;
+  onCreateChapter?: () => void;
 }) {
   const { t } = useTranslation();
+  const canManage = Boolean(onOpenNodeMenu || onCreateChapter);
   const tree = useMemo(
     () =>
       buildRunSceneTree(
         list,
         t('scenes.noChapter'),
         t('scenes.runStandaloneGroup'),
+        canManage,
       ),
-    [list, t],
+    [canManage, list, t],
   );
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(runScenePathKeys(tree, currentSceneId)),
@@ -207,6 +222,31 @@ export function GmRunScenes({
   const chapterHasActive = (chapter: RunSceneChapter) =>
     chapter.leaves.some(hasActive);
 
+  const openNodeMenu = (
+    node: GmRunSceneNode,
+    event: { preventDefault(): void; clientX: number; clientY: number },
+  ) => {
+    if (!onOpenNodeMenu) return;
+    event.preventDefault();
+    onOpenNodeMenu(node, { x: event.clientX, y: event.clientY });
+  };
+  const openNodeMenuAt = (node: GmRunSceneNode, element: HTMLElement) => {
+    if (!onOpenNodeMenu) return;
+    const rect = element.getBoundingClientRect();
+    onOpenNodeMenu(node, { x: rect.left + 24, y: rect.bottom });
+  };
+  const nodeKeyDown =
+    (node: GmRunSceneNode) => (event: React.KeyboardEvent<HTMLElement>) => {
+      if (
+        event.key !== 'ContextMenu' &&
+        !(event.shiftKey && event.key === 'F10')
+      ) {
+        return;
+      }
+      event.preventDefault();
+      openNodeMenuAt(node, event.currentTarget);
+    };
+
   const sceneButton = (
     scene: SceneSummaryView,
     groupLabel: string,
@@ -224,6 +264,10 @@ export function GmRunScenes({
         aria-current={current ? 'true' : undefined}
         title={`${scene.name} — ${groupLabel}`}
         onClick={() => onOpen(scene.id)}
+        onContextMenu={(event) =>
+          openNodeMenu({ kind: 'scene', id: scene.id }, event)
+        }
+        onKeyDown={nodeKeyDown({ kind: 'scene', id: scene.id })}
         className={cn(
           compact
             ? 'focus-visible:ring-ring flex min-h-9 max-w-[13rem] items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-none'
@@ -308,7 +352,178 @@ export function GmRunScenes({
       />
     ) : null;
 
-  if (variant === 'strip') {
+  const isStrip = variant === 'strip';
+  const chapterButtonClass = isStrip
+    ? 'focus-visible:ring-ring border-border bg-muted/60 hover:bg-muted flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none'
+    : 'focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none';
+  const chapterRowClass = isStrip
+    ? 'flex shrink-0 items-center gap-1.5'
+    : undefined;
+  const chapterChildrenClass = isStrip
+    ? 'flex shrink-0 items-center gap-1.5'
+    : 'mt-1 space-y-2 pl-1';
+  const chapterChevronClass = isStrip
+    ? 'h-3.5 w-3.5 shrink-0'
+    : 'text-muted-foreground h-3.5 w-3.5 shrink-0';
+  const chapterLabelClass = isStrip
+    ? 'max-w-[9rem] truncate'
+    : 'text-muted-foreground text-11px min-w-0 flex-1 truncate font-semibold tracking-wide uppercase';
+  const leafButtonClass = isStrip
+    ? 'focus-visible:ring-ring flex min-h-9 items-center gap-1 rounded-full border border-dashed px-2 text-xs focus-visible:ring-2 focus-visible:outline-none'
+    : 'focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none';
+  const leafRowClass = isStrip
+    ? 'flex shrink-0 items-center gap-1.5'
+    : undefined;
+  const leafChildrenClass = isStrip
+    ? 'flex shrink-0 items-center gap-1.5'
+    : 'mt-0.5 space-y-0.5';
+  const leafChevronClass = isStrip
+    ? 'h-3 w-3 shrink-0'
+    : 'text-muted-foreground h-3 w-3 shrink-0';
+  const leafLabelClass = isStrip
+    ? 'max-w-[9rem] truncate'
+    : 'text-muted-foreground text-11px min-w-0 flex-1 truncate font-semibold tracking-wide uppercase';
+
+  const leafChildren = (leaf: RunSceneLeaf) =>
+    isStrip ? (
+      <div id={domId('group', leaf.key)} className={leafChildrenClass}>
+        {leaf.scenes.map((scene) => sceneButton(scene, leaf.label, true))}
+      </div>
+    ) : (
+      <ul id={domId('group', leaf.key)} className={leafChildrenClass}>
+        {leaf.scenes.map((scene) => (
+          <li key={scene.id}>{sceneButton(scene, leaf.label, false)}</li>
+        ))}
+      </ul>
+    );
+
+  const chapterNodes = (
+    <>
+      {tree.chapters.map((chapter) => {
+        const chapterOpen = expanded.has(chapter.key);
+        return (
+          <div
+            key={chapter.key}
+            data-testid="gm-run-scene-chapter"
+            data-chapter-id={chapter.id}
+            className={chapterRowClass}
+          >
+            <button
+              type="button"
+              data-testid="gm-run-scene-chapter-toggle"
+              aria-expanded={chapterOpen}
+              aria-controls={domId('chapter', chapter.key)}
+              onClick={() => toggle(chapter.key)}
+              onContextMenu={(event) =>
+                openNodeMenu({ kind: 'chapter', id: chapter.id }, event)
+              }
+              onKeyDown={nodeKeyDown({ kind: 'chapter', id: chapter.id })}
+              className={chapterButtonClass}
+            >
+              {chapterOpen ? (
+                <ChevronDown aria-hidden className={chapterChevronClass} />
+              ) : (
+                <ChevronRight aria-hidden className={chapterChevronClass} />
+              )}
+              <span className={chapterLabelClass}>{chapter.label}</span>
+              {activeDot(chapterOpen, chapterHasActive(chapter))}
+            </button>
+            {chapterOpen ? (
+              <div
+                id={domId('chapter', chapter.key)}
+                className={chapterChildrenClass}
+              >
+                {chapter.leaves.map((leaf) => {
+                  const leafOpen = expanded.has(leaf.key);
+                  return (
+                    <div
+                      key={leaf.key}
+                      data-testid="gm-run-scene-group"
+                      data-group-key={leaf.key}
+                      className={leafRowClass}
+                    >
+                      <button
+                        type="button"
+                        data-testid="gm-run-scene-group-toggle"
+                        aria-expanded={leafOpen}
+                        aria-controls={domId('group', leaf.key)}
+                        onClick={() => openLeaf(leaf)}
+                        onContextMenu={
+                          leaf.kind === 'location' && leaf.locationId
+                            ? (event) =>
+                                openNodeMenu(
+                                  { kind: 'location', id: leaf.locationId! },
+                                  event,
+                                )
+                            : undefined
+                        }
+                        onKeyDown={
+                          leaf.kind === 'location' && leaf.locationId
+                            ? nodeKeyDown({
+                                kind: 'location',
+                                id: leaf.locationId,
+                              })
+                            : undefined
+                        }
+                        className={leafButtonClass}
+                      >
+                        {leafOpen ? (
+                          <ChevronDown
+                            aria-hidden
+                            className={leafChevronClass}
+                          />
+                        ) : (
+                          <ChevronRight
+                            aria-hidden
+                            className={leafChevronClass}
+                          />
+                        )}
+                        <span className={leafLabelClass} title={leaf.label}>
+                          {leaf.label}
+                        </span>
+                        {activeDot(leafOpen, hasActive(leaf))}
+                      </button>
+                      {locationViewButton(leaf)}
+                      {leafOpen ? leafChildren(leaf) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      {loose ? (
+        <div
+          data-testid="gm-run-scene-group"
+          data-group-key={loose.key}
+          className={isStrip ? 'flex shrink-0 items-center gap-1.5' : 'pt-1'}
+        >
+          <button
+            type="button"
+            data-testid="gm-run-scene-group-toggle"
+            aria-expanded={expanded.has(loose.key)}
+            aria-controls={domId('group', loose.key)}
+            onClick={() => toggle(loose.key)}
+            className={leafButtonClass}
+          >
+            {expanded.has(loose.key) ? (
+              <ChevronDown aria-hidden className={leafChevronClass} />
+            ) : (
+              <ChevronRight aria-hidden className={leafChevronClass} />
+            )}
+            <span className={leafLabelClass} title={loose.label}>
+              {loose.label}
+            </span>
+            {activeDot(expanded.has(loose.key), hasActive(loose))}
+          </button>
+          {expanded.has(loose.key) ? leafChildren(loose) : null}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (isStrip) {
     return (
       <div
         data-testid="gm-run-scenes"
@@ -317,125 +532,7 @@ export function GmRunScenes({
         aria-label={t('scenes.runScenesList')}
         className="border-border bg-background flex flex-none items-center gap-2 overflow-x-auto border-b px-3 py-2"
       >
-        {tree.chapters.map((chapter) => {
-          const chapterOpen = expanded.has(chapter.key);
-          return (
-            <div
-              key={chapter.key}
-              data-testid="gm-run-scene-chapter"
-              data-chapter-id={chapter.id}
-              className="flex shrink-0 items-center gap-1.5"
-            >
-              <button
-                type="button"
-                data-testid="gm-run-scene-chapter-toggle"
-                aria-expanded={chapterOpen}
-                aria-controls={domId('chapter', chapter.key)}
-                onClick={() => toggle(chapter.key)}
-                className={cn(
-                  'focus-visible:ring-ring flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none',
-                  'border-border bg-muted/60 hover:bg-muted',
-                )}
-              >
-                {chapterOpen ? (
-                  <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
-                )}
-                <span className="max-w-[9rem] truncate">{chapter.label}</span>
-                {activeDot(chapterOpen, chapterHasActive(chapter))}
-              </button>
-              {chapterOpen ? (
-                <div
-                  id={domId('chapter', chapter.key)}
-                  className="flex shrink-0 items-center gap-1.5"
-                >
-                  {chapter.leaves.map((leaf) => {
-                    const leafOpen = expanded.has(leaf.key);
-                    return (
-                      <div
-                        key={leaf.key}
-                        data-testid="gm-run-scene-group"
-                        data-group-key={leaf.key}
-                        className="flex shrink-0 items-center gap-1.5"
-                      >
-                        <button
-                          type="button"
-                          data-testid="gm-run-scene-group-toggle"
-                          aria-expanded={leafOpen}
-                          aria-controls={domId('group', leaf.key)}
-                          onClick={() => openLeaf(leaf)}
-                          className="focus-visible:ring-ring flex min-h-9 items-center gap-1 rounded-full border border-dashed px-2 text-xs focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          {leafOpen ? (
-                            <ChevronDown
-                              aria-hidden
-                              className="h-3 w-3 shrink-0"
-                            />
-                          ) : (
-                            <ChevronRight
-                              aria-hidden
-                              className="h-3 w-3 shrink-0"
-                            />
-                          )}
-                          <span className="max-w-[9rem] truncate">
-                            {leaf.label}
-                          </span>
-                          {activeDot(leafOpen, hasActive(leaf))}
-                        </button>
-                        {locationViewButton(leaf)}
-                        {leafOpen ? (
-                          <div
-                            id={domId('group', leaf.key)}
-                            className="flex shrink-0 items-center gap-1.5"
-                          >
-                            {leaf.scenes.map((scene) =>
-                              sceneButton(scene, leaf.label, true),
-                            )}
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-        {loose ? (
-          <div
-            data-testid="gm-run-scene-group"
-            data-group-key={loose.key}
-            className="flex shrink-0 items-center gap-1.5"
-          >
-            <button
-              type="button"
-              data-testid="gm-run-scene-group-toggle"
-              aria-expanded={expanded.has(loose.key)}
-              aria-controls={domId('group', loose.key)}
-              onClick={() => toggle(loose.key)}
-              className="focus-visible:ring-ring flex min-h-9 items-center gap-1 rounded-full border border-dashed px-2 text-xs focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {expanded.has(loose.key) ? (
-                <ChevronDown aria-hidden className="h-3 w-3 shrink-0" />
-              ) : (
-                <ChevronRight aria-hidden className="h-3 w-3 shrink-0" />
-              )}
-              <span className="max-w-[9rem] truncate">{loose.label}</span>
-              {activeDot(expanded.has(loose.key), hasActive(loose))}
-            </button>
-            {expanded.has(loose.key) ? (
-              <div
-                id={domId('group', loose.key)}
-                className="flex shrink-0 items-center gap-1.5"
-              >
-                {loose.scenes.map((scene) =>
-                  sceneButton(scene, loose.label, true),
-                )}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        {chapterNodes}
       </div>
     );
   }
@@ -447,148 +544,29 @@ export function GmRunScenes({
       aria-label={t('scenes.runScenesList')}
       className="border-border bg-background flex w-56 flex-none flex-col overflow-y-auto border-r p-2"
     >
-      <h2 className="text-muted-foreground text-11px px-1.5 pb-2 font-semibold tracking-widest uppercase">
-        {t('scenes.runScenesList')}
-      </h2>
-      <nav className="space-y-1">
-        {tree.chapters.map((chapter) => {
-          const chapterOpen = expanded.has(chapter.key);
-          return (
-            <div
-              key={chapter.key}
-              data-testid="gm-run-scene-chapter"
-              data-chapter-id={chapter.id}
-            >
-              <button
-                type="button"
-                data-testid="gm-run-scene-chapter-toggle"
-                aria-expanded={chapterOpen}
-                aria-controls={domId('chapter', chapter.key)}
-                onClick={() => toggle(chapter.key)}
-                className="focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
-              >
-                {chapterOpen ? (
-                  <ChevronDown
-                    aria-hidden
-                    className="text-muted-foreground h-3.5 w-3.5 shrink-0"
-                  />
-                ) : (
-                  <ChevronRight
-                    aria-hidden
-                    className="text-muted-foreground h-3.5 w-3.5 shrink-0"
-                  />
-                )}
-                <span className="text-muted-foreground text-11px min-w-0 flex-1 truncate font-semibold tracking-wide uppercase">
-                  {chapter.label}
-                </span>
-                {activeDot(chapterOpen, chapterHasActive(chapter))}
-              </button>
-              {chapterOpen ? (
-                <div
-                  id={domId('chapter', chapter.key)}
-                  className="mt-1 space-y-2 pl-1"
-                >
-                  {chapter.leaves.map((leaf) => {
-                    const leafOpen = expanded.has(leaf.key);
-                    return (
-                      <div
-                        key={leaf.key}
-                        data-testid="gm-run-scene-group"
-                        data-group-key={leaf.key}
-                      >
-                        <button
-                          type="button"
-                          data-testid="gm-run-scene-group-toggle"
-                          aria-expanded={leafOpen}
-                          aria-controls={domId('group', leaf.key)}
-                          onClick={() => openLeaf(leaf)}
-                          className="focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          {leafOpen ? (
-                            <ChevronDown
-                              aria-hidden
-                              className="text-muted-foreground h-3 w-3 shrink-0"
-                            />
-                          ) : (
-                            <ChevronRight
-                              aria-hidden
-                              className="text-muted-foreground h-3 w-3 shrink-0"
-                            />
-                          )}
-                          <span
-                            className="text-muted-foreground text-11px min-w-0 flex-1 truncate font-semibold tracking-wide uppercase"
-                            title={leaf.label}
-                          >
-                            {leaf.label}
-                          </span>
-                          {activeDot(leafOpen, hasActive(leaf))}
-                        </button>
-                        {locationViewButton(leaf)}
-                        {leafOpen ? (
-                          <ul
-                            id={domId('group', leaf.key)}
-                            className="mt-0.5 space-y-0.5"
-                          >
-                            {leaf.scenes.map((scene) => (
-                              <li key={scene.id}>
-                                {sceneButton(scene, leaf.label, false)}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-        {loose ? (
-          <div
-            data-testid="gm-run-scene-group"
-            data-group-key={loose.key}
-            className="pt-1"
+      {onCreateChapter ? (
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-2">
+          <h2 className="text-muted-foreground text-11px font-semibold tracking-widest uppercase">
+            {t('scenes.runScenesList')}
+          </h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onCreateChapter}
+            data-testid="gm-run-scene-create-chapter"
+            aria-label={t('scenes.newChapterTitle')}
+            title={t('scenes.newChapterTitle')}
           >
-            <button
-              type="button"
-              data-testid="gm-run-scene-group-toggle"
-              aria-expanded={expanded.has(loose.key)}
-              aria-controls={domId('group', loose.key)}
-              onClick={() => toggle(loose.key)}
-              className="focus-visible:ring-ring hover:bg-muted flex min-h-8 w-full items-center gap-1 rounded-md px-1.5 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
-            >
-              {expanded.has(loose.key) ? (
-                <ChevronDown
-                  aria-hidden
-                  className="text-muted-foreground h-3 w-3 shrink-0"
-                />
-              ) : (
-                <ChevronRight
-                  aria-hidden
-                  className="text-muted-foreground h-3 w-3 shrink-0"
-                />
-              )}
-              <span
-                className="text-muted-foreground text-11px min-w-0 flex-1 truncate font-semibold tracking-wide uppercase"
-                title={loose.label}
-              >
-                {loose.label}
-              </span>
-              {activeDot(expanded.has(loose.key), hasActive(loose))}
-            </button>
-            {expanded.has(loose.key) ? (
-              <ul id={domId('group', loose.key)} className="mt-0.5 space-y-0.5">
-                {loose.scenes.map((scene) => (
-                  <li key={scene.id}>
-                    {sceneButton(scene, loose.label, false)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-      </nav>
+            <Plus aria-hidden className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <h2 className="text-muted-foreground text-11px px-1.5 pb-2 font-semibold tracking-widest uppercase">
+          {t('scenes.runScenesList')}
+        </h2>
+      )}
+      <nav className="space-y-1">{chapterNodes}</nav>
     </aside>
   );
 }

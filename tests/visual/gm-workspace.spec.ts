@@ -1,18 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { fetchRunScene, runSceneList } from './gm-run-helpers';
+import { fetchRunScene } from './gm-run-helpers';
+import { workspaceHall } from './gm-workspace-helpers';
 import { getRunParty, openApp, prepare, screenshotPage } from './helpers';
-
-async function workspaceHall(page: Page, context: BrowserContext) {
-  const run = getRunParty();
-  test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
-  const partyId = run!.id;
-  await prepare(context, { account: 'run', language: 'en' });
-  const scenes = await runSceneList(page, partyId);
-  const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
-  test.skip(!hall, 'нет сцены зала');
-  return { partyId, scenes, hall: hall! };
-}
 
 /**
  * ─── LANDMARK: GM WORKSPACE MODES ─────────────────────────────────────────

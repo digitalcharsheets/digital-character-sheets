@@ -21,24 +21,15 @@ import type {
 import { SCENE_LIMITS } from '@/lib/scene';
 
 import { ChapterList } from './chapter-list';
-import { ConfirmDialog } from './confirm-dialog';
 import { GALLERY_GRID, GalleryEmpty } from './gallery-card';
-import type { LayoutNotice, LayoutTarget } from './layout-client';
+import type { LayoutNotice } from './layout-client';
 import { LayoutErrorAlert } from './layout-dialog-parts';
 import { LocationCard, SortableLocationCard } from './location-card';
-import { LocationDialog } from './location-dialog';
-import { NameDialog } from './name-dialog';
-import { PlaceSceneDialog } from './place-scene-dialog';
 import { buildReorderAnnouncements } from './reorder-announcements';
 import { ScenesGallery } from './scenes-gallery';
 import { useReorderSensors } from './use-reorder-sensors';
 import type { SceneLibraryController } from './use-scene-library';
-
-type ChapterDialogState =
-  { mode: 'create' } | { mode: 'rename'; chapter: PartyChapterRecord } | null;
-
-type LocationDialogState =
-  { mode: 'create' } | { mode: 'edit'; location: PartyLocationRecord } | null;
+import { useSceneLibraryDialogs } from './use-scene-library-dialogs';
 
 /**
  * ─── LANDMARK: SCENES LIBRARY ─────────────────────────────────────────────
@@ -91,31 +82,25 @@ export function ScenesLibrary({
     activeChapterId,
     activeChapter,
     setActiveChapterId,
-    createChapter,
-    renameChapter,
-    deleteChapter,
     reorderChapters,
     moveChapter,
-    createLocation,
-    updateLocation,
-    deleteLocation,
     reorderLocations,
     moveLocation,
-    addSceneToLocation,
-    moveSceneBetweenLocations,
-    matchSceneToLocation,
-    placeScene,
     reorderSceneSubset,
     reportError,
   } = library;
 
   const [notice, setNotice] = useState<LayoutNotice | null>(null);
-  const [chapterDialog, setChapterDialog] = useState<ChapterDialogState>(null);
-  const [locationDialog, setLocationDialog] =
-    useState<LocationDialogState>(null);
-  const [deleteChapterId, setDeleteChapterId] = useState<string | null>(null);
-  const [deleteLocationId, setDeleteLocationId] = useState<string | null>(null);
-  const [moveSceneId, setMoveSceneId] = useState<string | null>(null);
+  const {
+    openCreateChapter,
+    openRenameChapter,
+    openDeleteChapter,
+    openCreateLocation,
+    openEditLocation,
+    openDeleteLocation,
+    openMoveScene,
+    dialogs,
+  } = useSceneLibraryDialogs({ partyId, list, library });
 
   useEffect(() => {
     if (!focusLocationId) return;
@@ -156,10 +141,6 @@ export function ScenesLibrary({
   const atChapterLimit = chapters.length >= SCENE_LIMITS.chaptersPerParty;
   const atLocationLimit =
     list.locations.length >= SCENE_LIMITS.locationsPerParty;
-  const moveScene = moveSceneId
-    ? (list.scenes.find((scene) => scene.id === moveSceneId) ?? null)
-    : null;
-
   const runAction = async (task: () => Promise<unknown>) => {
     setNotice(null);
     try {
@@ -185,37 +166,6 @@ export function ScenesLibrary({
     );
   };
 
-  const placeFromLibrary = async (target: LayoutTarget) => {
-    if (!moveScene) return;
-    if (target.kind === 'location') {
-      if (moveScene.locationId !== undefined) {
-        await moveSceneBetweenLocations(moveScene.id, target.locationId);
-      } else {
-        await addSceneToLocation(moveScene.id, target.locationId);
-      }
-      return;
-    }
-    await placeScene(moveScene.id, target);
-  };
-
-  const renameTarget =
-    chapterDialog?.mode === 'rename' ? chapterDialog.chapter : null;
-  const editLocation =
-    locationDialog?.mode === 'edit' ? locationDialog.location : null;
-  const dialogChapter = editLocation
-    ? (chapters.find((chapter) => chapter.id === editLocation.chapterId) ??
-      activeChapter)
-    : activeChapter;
-  const chapterToDelete = deleteChapterId
-    ? (chapters.find((chapter) => chapter.id === deleteChapterId) ?? null)
-    : null;
-  const locationToDelete = deleteLocationId
-    ? (list.locations.find((item) => item.id === deleteLocationId) ?? null)
-    : null;
-  const locationToDeleteChapter = locationToDelete
-    ? (chapters.find((chapter) => chapter.id === locationToDelete.chapterId) ??
-      null)
-    : null;
   const headerMeta = activeChapterId
     ? chapterLocations.length === 0 && standaloneScenes.length === 0
       ? t('scenes.chapterEmpty')
@@ -233,14 +183,14 @@ export function ScenesLibrary({
     canManage: !readOnly,
     onPreview: () => onOpenLocationViewer(location.id),
     onOpen: () => library.selectLocation(location.id),
-    onEdit: () => setLocationDialog({ mode: 'edit', location }),
+    onEdit: () => openEditLocation(location),
     onMoveUp: () =>
       void runAction(() => moveLocation(location.chapterId, location.id, -1)),
     onMoveDown: () =>
       void runAction(() => moveLocation(location.chapterId, location.id, 1)),
     canMoveUp: index > 0,
     canMoveDown: index < chapterLocations.length - 1,
-    onDelete: () => setDeleteLocationId(location.id),
+    onDelete: () => openDeleteLocation(location),
   });
 
   const noChapterGallery = (allowCreate: boolean) => (
@@ -261,7 +211,7 @@ export function ScenesLibrary({
         onActivate={readOnly ? undefined : onActivateScene}
         onDelete={readOnly ? undefined : onDeleteScene}
         onCreate={!readOnly && allowCreate ? onCreateScene : undefined}
-        onMove={readOnly ? undefined : (id) => setMoveSceneId(id)}
+        onMove={readOnly ? undefined : openMoveScene}
         onReorder={
           readOnly
             ? undefined
@@ -338,11 +288,9 @@ export function ScenesLibrary({
             readOnly={readOnly}
             atLimit={atChapterLimit}
             onSelect={setActiveChapterId}
-            onCreate={() => setChapterDialog({ mode: 'create' })}
-            onRename={(chapter) =>
-              setChapterDialog({ mode: 'rename', chapter })
-            }
-            onDelete={(chapter) => setDeleteChapterId(chapter.id)}
+            onCreate={openCreateChapter}
+            onRename={openRenameChapter}
+            onDelete={openDeleteChapter}
             onMove={(id, direction) =>
               void runAction(() => moveChapter(id, direction))
             }
@@ -429,7 +377,7 @@ export function ScenesLibrary({
                       label={t('scenes.newLocation')}
                       description={t('scenes.newLocationDesc')}
                       testId="location-create-tile"
-                      onClick={() => setLocationDialog({ mode: 'create' })}
+                      onClick={() => openCreateLocation()}
                       disabled={atLocationLimit || !activeChapterId}
                       title={
                         atLocationLimit
@@ -461,7 +409,7 @@ export function ScenesLibrary({
                   onCreate={
                     readOnly || !activeChapterId ? undefined : onCreateScene
                   }
-                  onMove={readOnly ? undefined : (id) => setMoveSceneId(id)}
+                  onMove={readOnly ? undefined : openMoveScene}
                   onReorder={
                     readOnly
                       ? undefined
@@ -483,111 +431,7 @@ export function ScenesLibrary({
         </main>
       </div>
 
-      <NameDialog
-        open={chapterDialog !== null}
-        onOpenChange={(next) => {
-          if (!next) setChapterDialog(null);
-        }}
-        title={
-          renameTarget ? t('scenes.renameChapter') : t('scenes.newChapterTitle')
-        }
-        description={renameTarget ? undefined : t('scenes.newChapterDesc')}
-        label={t('scenes.chapterName')}
-        placeholder={t('scenes.chapterNamePlaceholder')}
-        initialValue={renameTarget?.name ?? ''}
-        submitLabel={
-          renameTarget ? t('common.save') : t('scenes.createChapter')
-        }
-        maxLength={SCENE_LIMITS.chapterNameChars}
-        onSubmit={async (name) => {
-          if (renameTarget) await renameChapter(renameTarget.id, name);
-          else await createChapter(name);
-        }}
-      />
-
-      {locationDialog && dialogChapter ? (
-        <LocationDialog
-          key={`${locationDialog.mode}:${editLocation?.id ?? 'new'}`}
-          open
-          onOpenChange={(next) => {
-            if (!next) setLocationDialog(null);
-          }}
-          mode={locationDialog.mode}
-          chapterId={dialogChapter.id}
-          chapterName={dialogChapter.name}
-          location={editLocation ?? undefined}
-          scenesCount={editLocation?.scenes.length ?? 0}
-          scenes={list.scenes}
-          onCreate={async (input) => {
-            await createLocation(input);
-          }}
-          onUpdate={async (id, patch) => {
-            await updateLocation(id, patch);
-          }}
-          onDelete={() => {
-            const target = editLocation;
-            setLocationDialog(null);
-            if (target) setDeleteLocationId(target.id);
-          }}
-        />
-      ) : null}
-
-      <ConfirmDialog
-        open={chapterToDelete !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeleteChapterId(null);
-        }}
-        title={t('scenes.deleteChapterTitle', {
-          name: chapterToDelete?.name ?? '',
-        })}
-        description={t('scenes.deleteChapterDesc')}
-        confirmLabel={t('common.delete')}
-        testId="delete-chapter-dialog"
-        onConfirm={async () => {
-          if (!chapterToDelete) return;
-          await deleteChapter(chapterToDelete.id);
-        }}
-      />
-
-      <ConfirmDialog
-        open={locationToDelete !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeleteLocationId(null);
-        }}
-        title={t('scenes.deleteLocationTitle', {
-          name: locationToDelete?.name ?? '',
-        })}
-        description={
-          locationToDelete && locationToDelete.scenes.length > 0
-            ? t('scenes.deleteLocationDesc', {
-                count: locationToDelete.scenes.length,
-                chapter: locationToDeleteChapter?.name ?? '',
-              })
-            : t('scenes.deleteLocationEmptyDesc')
-        }
-        confirmLabel={t('common.delete')}
-        testId="delete-location-dialog"
-        onConfirm={async () => {
-          if (!locationToDelete) return;
-          await deleteLocation(locationToDelete.id);
-        }}
-      />
-
-      <PlaceSceneDialog
-        open={moveScene !== null}
-        onOpenChange={(next) => {
-          if (!next) setMoveSceneId(null);
-        }}
-        scene={moveScene}
-        chapters={chapters}
-        locations={list.locations}
-        scenes={list.scenes}
-        onPlace={placeFromLibrary}
-        onMatchLocation={async (locationId) => {
-          if (!moveScene) return;
-          await matchSceneToLocation(moveScene.id, locationId);
-        }}
-      />
+      {dialogs}
     </div>
   );
 }
