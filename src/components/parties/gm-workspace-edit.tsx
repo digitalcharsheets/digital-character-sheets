@@ -102,6 +102,7 @@ export function GmWorkspaceEdit({
     redoEdit,
     undo,
     redo,
+    overlayRef,
     selection,
     setSelection,
     tool,
@@ -423,7 +424,11 @@ export function GmWorkspaceEdit({
 
   return (
     <SceneMemberColorsProvider roster={roster}>
-      <div data-testid="scene-editor-overlay" className="h-dvh">
+      <div
+        ref={overlayRef}
+        data-testid="scene-editor-overlay"
+        className="h-dvh"
+      >
         <div
           data-testid="gm-workspace-edit"
           className="bg-muted/30 flex h-dvh flex-col overflow-hidden"

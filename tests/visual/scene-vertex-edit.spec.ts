@@ -190,7 +190,7 @@ test.describe('правка вершин сцены (G4)', () => {
         { x: 5.5, y: 6.5 },
         { x: 2, y: 5 },
       ]);
-      await page.getByTestId('scene-undo').click();
+      await page.getByTestId('gm-run-undo').click();
       await expect(page.getByTestId('scene-vertex-handle')).toHaveCount(5);
       await saveSceneEditor(page);
       expect(
@@ -371,9 +371,9 @@ test.describe('правка вершин сцены (G4)', () => {
       await expect(page.getByTestId('scene-canvas-hint')).toContainText(
         'Arc center selected: arrows nudge, Esc clears',
       );
-      await page.getByTestId('scene-undo').click();
+      await page.getByTestId('gm-run-undo').click();
       await expectHandleAt(page, 'arc:center', VERTEX_CLICK.arcCenter);
-      await page.getByTestId('scene-redo').click();
+      await page.getByTestId('gm-run-redo').click();
       await expectHandleAt(page, 'arc:center', VERTEX_EXPECT.arcCenterMoved);
       await saveSceneEditor(page);
 

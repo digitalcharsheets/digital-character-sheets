@@ -67,9 +67,9 @@ const TRIGGER_ABOVE_GAP = 8;
  * и подпись под токеном. Без него на планшете (кнопка 40×40 вместо 28×28)
  * триггер залезал на соседний токен.
  */
-const TOKEN_GUARD_X = 4;
-const TOKEN_GUARD_TOP = 4;
-const TOKEN_GUARD_BOTTOM = 16;
+const TOKEN_GUARD_X = 48;
+const TOKEN_GUARD_TOP = 8;
+const TOKEN_GUARD_BOTTOM = 32;
 /** Размер кнопки до первого замера: `icon-sm` (28×28). */
 const TRIGGER_FALLBACK_SIZE = { width: 28, height: 28 };
 
@@ -235,6 +235,22 @@ export function useSceneContextMenu({
         bottom: Math.max(start.top, end.top) + TOKEN_GUARD_BOTTOM,
       };
     });
+    // Подписи могут быть шире токена и сдвигать кнопку вниз; реальные
+    // прямоугольники токенов и подписей важнее расчётных.
+    const domGuards = Array.from(
+      containerRef.current.querySelectorAll<HTMLElement>(
+        '[data-token-id], [data-testid="token-label"]',
+      ),
+    ).map((node) => {
+      const nodeRect = node.getBoundingClientRect();
+      return {
+        left: nodeRect.left - rect.left,
+        top: nodeRect.top - rect.top,
+        right: nodeRect.right - rect.left,
+        bottom: nodeRect.bottom - rect.top,
+      };
+    });
+    const guards = [...tokenGuards, ...domGuards];
     const maxLeft = Math.max(8, rect.width - TRIGGER_EDGE_MARGIN);
     const maxTop = Math.max(8, rect.height - TRIGGER_EDGE_MARGIN);
     const clamp = (value: number, max: number) =>
@@ -243,7 +259,7 @@ export function useSceneContextMenu({
     // перекрывает (обычный desktop), кадр не меняется. На планшете она
     // залезает на соседний токен — тогда кнопка уходит над рамкой, слева или
     // под ней.
-    const candidates = [
+    const nearCandidates = [
       {
         left: clamp(selectionBox.right + TRIGGER_RIGHT_GAP, maxLeft),
         top: clamp(selectionBox.top - 18, maxTop),
@@ -266,6 +282,8 @@ export function useSceneContextMenu({
         left: clamp(selectionBox.right - triggerSize.width, maxLeft),
         top: clamp(selectionBox.bottom + TRIGGER_ABOVE_GAP, maxTop),
       },
+    ];
+    const cornerCandidates = [
       {
         left: Math.max(8, rect.width - triggerSize.width - 8),
         top: 8,
@@ -275,8 +293,14 @@ export function useSceneContextMenu({
         top: 8,
       },
     ];
+    // Смешанный выбор плотнее обычного: свободный угол надёжнее соседней
+    // позиции, которая может задеть подпись соседнего токена.
+    const candidates =
+      selection.kind === 'mixed'
+        ? [...cornerCandidates, ...nearCandidates]
+        : [...nearCandidates, ...cornerCandidates];
     const overlapArea = (candidate: { left: number; top: number }) =>
-      tokenGuards.reduce((area, guard) => {
+      guards.reduce((area, guard) => {
         const width =
           Math.min(candidate.left + triggerSize.width, guard.right) -
           Math.max(candidate.left, guard.left);

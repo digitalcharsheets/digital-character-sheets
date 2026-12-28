@@ -18,7 +18,6 @@ import {
   expectKnifeDomCounts,
   expectKnifeSplitSaved,
   expectKnifeWindowSaved,
-  KNIFE_AFTER_WINDOW_COUNT,
   KNIFE_DOM_AFTER_SPLIT,
   KNIFE_DOM_AFTER_WINDOW,
   KNIFE_DOM_SEED,
@@ -27,7 +26,6 @@ import {
   knifeWindowArch,
   knifeWindowWall,
   openKnifeEditor,
-  openKnifeEditorFromGallery,
   readKnifeScene,
   seedKnifeParty,
   selectKnifeSplit,
@@ -140,10 +138,10 @@ test.describe('нож: круг, стена и окно', () => {
       );
       expectKnifeWindowSaved(afterMiss);
 
-      // ── F5 и повторное открытие: типы и геометрия пережили перезагрузку ─
+      // ── F5: мастерская сохраняет режим и сцену, геометрия на месте ───────
       await reloadApp(page);
-      await expect(page.getByTestId('scenes-library')).toBeVisible();
-      await openKnifeEditorFromGallery(page, KNIFE_AFTER_WINDOW_COUNT);
+      await expect(page.getByTestId('scene-editor-overlay')).toBeVisible();
+      await expect(page.getByTestId('scene-canvas')).toBeVisible();
       await expectKnifeDomCounts(page, KNIFE_DOM_AFTER_WINDOW);
       const persisted = await readKnifeScene(page, scratch);
       expect(persisted.rev, 'F5 не меняет ревизию сцены').toBe(windowScene.rev);

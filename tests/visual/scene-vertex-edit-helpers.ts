@@ -310,10 +310,10 @@ export async function dragPolygonVertexAndUndo(
 ): Promise<ScenePoint[]> {
   await dragVertexHandle(page, { x: 7, y: 2 }, VERTEX_EXPECT.polygonMoved);
   await expectHandleAt(page, 'poly:0:1', VERTEX_EXPECT.polygonMoved);
-  await expect(page.getByTestId('scene-undo')).toBeEnabled();
-  await page.getByTestId('scene-undo').click();
+  await expect(page.getByTestId('gm-run-undo')).toBeEnabled();
+  await page.getByTestId('gm-run-undo').click();
   await expectHandleAt(page, 'poly:0:1', { x: 7, y: 2 });
-  await page.getByTestId('scene-redo').click();
+  await page.getByTestId('gm-run-redo').click();
   await expectHandleAt(page, 'poly:0:1', VERTEX_EXPECT.polygonMoved);
   await saveSceneEditor(page);
   return polygonPointsOf(await readVertexScene(page, partyId, sceneId));

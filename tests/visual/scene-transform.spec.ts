@@ -297,14 +297,14 @@ test.describe('аффинная трансформация сцены', () => {
       );
 
       // Один жест — один шаг undo: откат возвращает 30°, redo — снова 45°.
-      await page.getByTestId('scene-undo').click();
+      await page.getByTestId('gm-run-undo').click();
       await expectTransformFields(page, {
         angle: 30,
         scaleX: 100,
         scaleY: 100,
         skewX: 0,
       });
-      await page.getByTestId('scene-redo').click();
+      await page.getByTestId('gm-run-redo').click();
       await expectTransformFields(page, {
         angle: 45,
         scaleX: 100,
