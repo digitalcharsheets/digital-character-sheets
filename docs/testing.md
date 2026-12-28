@@ -2270,9 +2270,9 @@ PRs. `ci.yml` has no perf job, so the nightly schedule is not duplicated.
 
 `test:load` starts a throwaway production server with a temporary
 `DCS_DATA_DIR` and a privacy-off `DCS_CONFIG_PATH` (the runner writes a
-temporary config unless `DCS_CONFIG_PATH` is supplied), seeds 50 users × 10
-sheets over HTTP, and runs six autocannon scenarios: `read-list`, `save-own`,
-`save-parallel`, `mixed`, `login-storm`, `share-page`. It records p50/p95/p99,
+temporary config unless `DCS_CONFIG_PATH` is supplied). By default it seeds 50
+users × 10 sheets over HTTP and runs six autocannon scenarios: `read-list`,
+`save-own`, `save-parallel`, `mixed`, `login-storm`, `share-page`. It records p50/p95/p99,
 RPS, status codes, and the server's event loop delay
 (`perf_hooks.monitorEventLoopDelay` through a preload probe). Reports land in
 `.perf-results/` (gitignored), as JSON plus a markdown summary. Without
@@ -2296,6 +2296,40 @@ tar -C . -cf - --exclude=node_modules --exclude=.next --exclude=.git \
 cd /tmp/dcs-perf-app && npm ci && npm run build
 cd - && npm run test:load -- --app-dir /tmp/dcs-perf-app --assert --warmup 3
 ```
+
+#### Party profile
+
+Two additional scenarios exercise the many-tables shape under live play:
+
+```bash
+npm run test:load -- --scenarios party-idle,party-active --warmup 3 --duration 20
+npm run test:load -- --scenarios party-idle --party-tables 2 --party-scenes 2 --party-active 1 --duration 5
+```
+
+They use the same throwaway server, but seed a different fixture over HTTP:
+`--party-tables 100` tables (default), `--party-scenes 30` scenes each,
+2 players with 4 character sheets each (8 PC grants per table), and
+`--party-active 20` GMs in the GM workspace. The standard users are not seeded
+when only party scenarios are selected.
+
+- `party-idle` opens 100 TVs with SSE and 200 table screens: one player per
+  table polls the overview (`GET` table card, roster, journal, display link),
+  the other polls the table card, the visible scene list and the display link.
+  No sheet writes.
+- `party-active` runs the same viewers plus 20 GMs, each moving a token in the
+  active scene through the runtime autosave interval and polling the TV link
+  status. It also records scene/party file rewrites, backups and server RSS.
+
+The fixture creates 30 scenes per table and one visible active scene with
+eight linked PC tokens and initiative. Every account and TV gets its own
+`X-Forwarded-For`, so the run measures the table logic rather than the
+per-address connection limits. Snapshot requests (initial page data, first TV
+payload, GM scene read) are part of setup and excluded from the reported RPS;
+the measured window contains only steady polling, invalidation-driven TV
+reads and runtime PATCHes. The report breaks requests down by client kind and
+keeps setup timing separately. These scenarios have no entries in
+`perf/budgets.json`, so report-only mode records them and `--assert` refuses
+them.
 
 ### `bench`
 

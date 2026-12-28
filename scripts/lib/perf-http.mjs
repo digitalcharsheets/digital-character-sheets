@@ -317,9 +317,11 @@ export async function registerOrLogin(
   baseUrl,
   username,
   displayName = username,
+  headers = {},
 ) {
   const registration = await httpRequest(baseUrl, '/api/auth/register', {
     method: 'POST',
+    headers,
     body: {
       username,
       password: PERF_PASSWORD,
@@ -339,6 +341,7 @@ export async function registerOrLogin(
 
   const login = await httpRequest(baseUrl, '/api/auth', {
     method: 'POST',
+    headers,
     body: { username, password: PERF_PASSWORD },
   });
   if (login.status === 200 && login.session) {
@@ -352,10 +355,11 @@ export async function registerOrLogin(
   );
 }
 
-export async function createSheet(baseUrl, cookie, name) {
+export async function createSheet(baseUrl, cookie, name, headers = {}) {
   const response = await httpRequest(baseUrl, '/api/characters', {
     method: 'POST',
     cookie,
+    headers,
     body: { systemId: 'dnd5e', name },
   });
   if (response.status !== 201 || !response.json?.id) {

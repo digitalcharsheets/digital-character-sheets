@@ -20,6 +20,11 @@ import path from 'node:path';
 
 import autocannon from 'autocannon';
 
+import { seedPartyFixture } from './lib/load-parties-fixture.mjs';
+import {
+  buildPartyScenarios,
+  PARTY_SCENARIOS,
+} from './lib/load-parties-scenarios.mjs';
 import { loadThresholds } from './lib/perf-budgets.mjs';
 import {
   delay,
@@ -31,7 +36,7 @@ import {
   startPerfServer,
 } from './lib/perf-http.mjs';
 
-const ALL_SCENARIOS = [
+const STANDARD_SCENARIOS = [
   'read-list',
   'save-own',
   'save-parallel',
@@ -39,6 +44,10 @@ const ALL_SCENARIOS = [
   'login-storm',
   'share-page',
 ];
+const ALL_SCENARIOS = [...STANDARD_SCENARIOS, ...PARTY_SCENARIOS];
+const DEFAULT_SCENARIOS = STANDARD_SCENARIOS;
+
+let activeServer = null;
 
 /**
  * Калиброванные пороги (стенд 50 VU × 10 листов, warmup 3 с) читаются из
@@ -56,7 +65,10 @@ const DEFAULTS = {
   sheets: 10,
   duration: 10,
   warmup: 0,
-  scenarios: ALL_SCENARIOS,
+  scenarios: DEFAULT_SCENARIOS,
+  partyTables: 100,
+  partyScenes: 30,
+  partyActiveTables: null,
   bigShare: false,
   keepData: false,
   threadpoolSize: 0,
@@ -76,6 +88,9 @@ function usage() {
   --duration SEC    длительность сценария (по умолчанию 10)
   --warmup SEC      прогрев сценария перед замером (по умолчанию 0)
   --scenarios LIST  через запятую: ${ALL_SCENARIOS.join(', ')}
+  --party-tables N  столов в игровом профиле (по умолчанию 100)
+  --party-scenes N  сцен на стол (по умолчанию 30)
+  --party-active N  активных GM (по умолчанию 20, не больше столов)
   --big-share       профиль share-page на листе ≥ 50 КБ с историей
   --threadpool-size N  UV_THREADPOOL_SIZE сервера (по умолчанию системный, 4)
   --assert          exit 1, если сценарий не прошёл калиброванный порог
@@ -118,6 +133,15 @@ function parseArgs(argv) {
       case '--warmup':
         options.warmup = Number(next());
         break;
+      case '--party-tables':
+        options.partyTables = Number(next());
+        break;
+      case '--party-scenes':
+        options.partyScenes = Number(next());
+        break;
+      case '--party-active':
+        options.partyActiveTables = Number(next());
+        break;
       case '--big-share':
         options.bigShare = true;
         break;
@@ -145,10 +169,31 @@ function parseArgs(argv) {
         throw new Error(`Неизвестный флаг: ${arg}\n\n${usage()}`);
     }
   }
-  for (const key of ['vus', 'sheets', 'duration', 'warmup']) {
+  for (const key of [
+    'vus',
+    'sheets',
+    'duration',
+    'partyTables',
+    'partyScenes',
+  ]) {
     if (!Number.isInteger(options[key]) || options[key] < 1) {
       throw new Error(`--${key} должен быть положительным целым.`);
     }
+  }
+  if (!Number.isInteger(options.warmup) || options.warmup < 0) {
+    throw new Error('--warmup должен быть целым >= 0.');
+  }
+  if (options.partyActiveTables === null) {
+    options.partyActiveTables = Math.min(20, options.partyTables);
+  }
+  if (
+    !Number.isInteger(options.partyActiveTables) ||
+    options.partyActiveTables < 1
+  ) {
+    throw new Error('--party-active должен быть положительным целым.');
+  }
+  if (options.partyActiveTables > options.partyTables) {
+    throw new Error('--party-active не может быть больше --party-tables.');
   }
   const unknown = options.scenarios.filter(
     (name) => !ALL_SCENARIOS.includes(name),
@@ -198,7 +243,7 @@ function summarize(result) {
   for (const [code, stats] of Object.entries(result.statusCodeStats ?? {})) {
     statuses[code] = stats?.count ?? 0;
   }
-  return {
+  const summary = {
     requests: result.requests?.total ?? 0,
     rps: round(result.requests?.average ?? 0),
     bytes: result.throughput?.total ?? 0,
@@ -214,6 +259,8 @@ function summarize(result) {
       max: round(result.latency?.max ?? 0, 3),
     },
   };
+  if (result.extra) summary.extra = result.extra;
+  return summary;
 }
 
 function scenario(name, run) {
@@ -416,6 +463,61 @@ function buildScenarios({ users, vus, duration, baseUrl }) {
   return list;
 }
 
+function partyExtraLines(results) {
+  const withExtra = results.filter((item) => item.summary.extra);
+  if (withExtra.length === 0) return [];
+  const lines = ['', '## Игровой профиль', ''];
+  for (const item of withExtra) {
+    const extra = item.summary.extra;
+    const clients = extra.clients ?? {};
+    const writes = extra.writes ?? {};
+    const rss = extra.rssKb ?? {};
+    const setup = extra.setup ?? {};
+    const kinds = Object.entries(extra.requests?.byKind ?? {}).filter(
+      ([, stats]) => (stats.requests ?? 0) > 0,
+    );
+    lines.push(`### ${item.name}`);
+    lines.push(
+      `- Клиенты: ${clients.screens ?? 0} экранов ` +
+        `(обзор ${clients.screenTabs?.overview ?? 0}, сцены ${clients.screenTabs?.scenes ?? 0}), ` +
+        `${clients.tvs ?? 0} ТВ, ${clients.gms ?? 0} GM.`,
+    );
+    lines.push(
+      `- ТВ: открыто ${clients.tvOpened ?? 0}, ready ${clients.tvReady ?? 0}, ` +
+        `changed ${clients.tvChangedEvents ?? 0}, payload GET ${clients.tvPayloadGets ?? 0}, ` +
+        `drop ${clients.tvDropped ?? 0}.`,
+    );
+    lines.push(
+      `- Подготовка: ${extra.timing?.setupMs ?? 0} мс, ${setup.requests ?? 0} запросов; ` +
+        `замер: ${extra.timing?.measuredMs ?? 0} мс.`,
+    );
+    lines.push(
+      `- GM: PATCH ${writes.gmPatches ?? 0}, сцена ${writes.sceneWrites ?? 0}, ` +
+        `стол ${writes.partyWrites ?? 0}, бэкап сцены ${writes.sceneBackupWrites ?? 0}, ` +
+        `бэкап стола ${writes.partyBackupWrites ?? 0}, конфликты ${writes.conflicts ?? 0}.`,
+    );
+    if (rss.start !== undefined) {
+      lines.push(
+        `- RSS: старт ${rss.start ?? '—'} КБ, пик ${rss.peak ?? '—'} КБ, конец ${rss.end ?? '—'} КБ.`,
+      );
+    }
+    if (kinds.length > 0) {
+      lines.push(
+        '',
+        '| Вид запроса | Запросов | p95, мс | errors | non2xx |',
+        '| --- | --- | --- | --- | --- |',
+      );
+      for (const [kind, stats] of kinds) {
+        lines.push(
+          `| ${kind} | ${stats.requests} | ${stats.latencyMs?.p95 ?? 0} | ${stats.errors ?? 0} | ${stats.non2xx ?? 0} |`,
+        );
+      }
+    }
+    lines.push('');
+  }
+  return lines;
+}
+
 function commitOf(appDir) {
   for (const dir of [process.cwd(), appDir]) {
     try {
@@ -451,17 +553,30 @@ async function main() {
       ? { UV_THREADPOOL_SIZE: String(options.threadpoolSize) }
       : {},
   });
+  activeServer = server;
 
   const startedAt = new Date();
   const startedMs = Date.now();
-  const users = await seedUsers({
-    baseUrl: server.baseUrl,
-    count: options.vus,
-    sheets: options.sheets,
-    prefix: `load-${randomId()}`,
-    withShares: options.scenarios.includes('share-page'),
-    onProgress: (message) => process.stdout.write(`[perf] ${message}\n`),
-  });
+  const needsStandard = options.scenarios.some((name) =>
+    STANDARD_SCENARIOS.includes(name),
+  );
+  const needsParty = options.scenarios.some((name) =>
+    PARTY_SCENARIOS.includes(name),
+  );
+  if (options.bigShare && !needsStandard) {
+    throw new Error('--big-share доступен только со стандартными сценариями.');
+  }
+
+  const users = needsStandard
+    ? await seedUsers({
+        baseUrl: server.baseUrl,
+        count: options.vus,
+        sheets: options.sheets,
+        prefix: `load-${randomId()}`,
+        withShares: options.scenarios.includes('share-page'),
+        onProgress: (message) => process.stdout.write(`[perf] ${message}\n`),
+      })
+    : [];
 
   if (options.bigShare) {
     const owner = users[0];
@@ -477,18 +592,53 @@ async function main() {
     );
   }
 
-  const scenarios = buildScenarios({
-    users,
-    vus: options.vus,
-    duration: options.duration,
-    baseUrl: server.baseUrl,
-  }).filter((entry) => options.scenarios.includes(entry.name));
+  let partyFixture = null;
+  let partyScenarios = [];
+  if (needsParty) {
+    process.stdout.write(
+      `[perf] игровой профиль: ${options.partyTables} столов × ` +
+        `${options.partyScenes} сцен, активных GM ${options.partyActiveTables}...\n`,
+    );
+    partyFixture = await seedPartyFixture({
+      baseUrl: server.baseUrl,
+      tables: options.partyTables,
+      scenesPerTable: options.partyScenes,
+      activeTables: options.partyActiveTables,
+      prefix: `tl-${randomId()}`,
+      onProgress: (message) => process.stdout.write(`[perf] ${message}\n`),
+    });
+    partyScenarios = buildPartyScenarios({
+      fixture: partyFixture,
+      baseUrl: server.baseUrl,
+      dataDir,
+      serverPid: server.child.pid,
+      duration: options.duration,
+      onProgress: (message) => process.stdout.write(`[perf] ${message}\n`),
+    });
+  }
+
+  const standardScenarios = needsStandard
+    ? buildScenarios({
+        users,
+        vus: options.vus,
+        duration: options.duration,
+        baseUrl: server.baseUrl,
+      })
+    : [];
+  const scenarios = [...standardScenarios, ...partyScenarios].filter((entry) =>
+    options.scenarios.includes(entry.name),
+  );
   const missingThresholds = scenarios
     .filter((entry) => !THRESHOLDS[entry.name])
     .map((entry) => entry.name);
   if (missingThresholds.length > 0) {
-    throw new Error(
-      `В perf/budgets.json нет порогов для сценариев: ${missingThresholds.join(', ')}`,
+    if (options.assert) {
+      throw new Error(
+        `В perf/budgets.json нет порогов для сценариев: ${missingThresholds.join(', ')}`,
+      );
+    }
+    process.stdout.write(
+      `[perf] без калиброванных порогов (report-only): ${missingThresholds.join(', ')}\n`,
     );
   }
 
@@ -561,8 +711,11 @@ async function main() {
         scenarios: scenarios.map((entry) => entry.name),
         threadpoolSize: options.threadpoolSize || 'default',
         warmupSec: options.warmup,
+        standard: needsStandard,
+        party: partyFixture?.plan ?? null,
       },
       thresholds: THRESHOLDS,
+      missingThresholds,
       gate: { asserted: options.assert, failures },
       note:
         options.appDir === process.cwd()
@@ -583,7 +736,23 @@ async function main() {
     `- Данные: \`${report.meta.dataDir}\``,
     `- Node: ${report.meta.node}`,
     `- Коммит: ${report.meta.commit ?? 'нет .git'}`,
-    `- Профиль: ${options.vus} VU × ${options.sheets} листов, ${options.duration} с на сценарий`,
+    ...(needsStandard
+      ? [
+          `- Профиль: ${options.vus} VU × ${options.sheets} листов, ${options.duration} с на сценарий`,
+        ]
+      : []),
+    ...(partyFixture
+      ? [
+          `- Игровой профиль: ${partyFixture.plan.tables} столов × ` +
+            `${partyFixture.plan.scenesPerTable} сцен, ` +
+            `${partyFixture.plan.screens.total} экранов, ` +
+            `${partyFixture.plan.tvClients} ТВ, ` +
+            `${partyFixture.plan.activeTables} активных GM`,
+        ]
+      : []),
+    ...(missingThresholds.length > 0 && !options.assert
+      ? [`- Без калиброванных порогов: ${missingThresholds.join(', ')}`]
+      : []),
     '',
     '| Сценарий | RPS | p50, мс | p95 (p97.5), мс | p99, мс | errors | non2xx | статусы | loop p99, мс |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -595,6 +764,7 @@ async function main() {
     );
   }
   lines.push('');
+  lines.push(...partyExtraLines(results));
   if (options.assert) {
     lines.push(
       failures.length === 0
@@ -613,6 +783,7 @@ async function main() {
   fs.writeFileSync(mdFile, lines.join('\n'), 'utf8');
 
   await server.stop();
+  activeServer = null;
   if (!options.keepData && !options.dataDir) {
     fs.rmSync(dataDir, { recursive: true, force: true });
   } else if (options.keepData) {
@@ -625,9 +796,14 @@ async function main() {
   }
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(
     `[perf] прогон не удался: ${error instanceof Error ? error.stack : String(error)}`,
   );
+  try {
+    await activeServer?.stop();
+  } catch {
+    // Сервер уже завершился или недоступен; исходная ошибка важнее.
+  }
   process.exit(1);
 });
