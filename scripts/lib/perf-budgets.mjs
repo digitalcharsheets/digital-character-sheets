@@ -18,7 +18,7 @@ export const BUDGETS_PATH = path.resolve(
   'budgets.json',
 );
 
-const LOAD_KEYS = new Set(['rps', 'p95Ms', 'loopP99Ms']);
+const LOAD_KEYS = new Set(['rps', 'p95Ms', 'p99Ms', 'loopP99Ms']);
 
 function isPositiveNumber(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -340,11 +340,11 @@ export function budgetsDocsBlock(budgets = readBudgets()) {
   );
   lines.push('');
   lines.push('<!-- prettier-ignore -->');
-  lines.push('| Сценарий | RPS ≥ | p95 ≤ | loop p99 ≤ |');
-  lines.push('| --- | --- | --- | --- |');
+  lines.push('| Сценарий | RPS ≥ | p95 ≤ | p99 ≤ | loop p99 ≤ |');
+  lines.push('| --- | --- | --- | --- | --- |');
   for (const [scenario, limits] of Object.entries(budgets.load.thresholds)) {
     lines.push(
-      `| \`${scenario}\` | ${limits.rps ?? '—'} | ${limits.p95Ms ?? '—'} мс | ${limits.loopP99Ms ?? '—'} мс |`,
+      `| \`${scenario}\` | ${limits.rps ?? '—'} | ${limits.p95Ms ?? '—'} мс | ${limits.p99Ms ?? '—'} мс | ${limits.loopP99Ms ?? '—'} мс |`,
     );
   }
   lines.push('');

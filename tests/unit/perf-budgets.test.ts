@@ -35,6 +35,8 @@ const EXPECTED_SCENARIOS = [
   'mixed',
   'login-storm',
   'share-page',
+  'party-idle',
+  'party-active',
 ] as const;
 
 describe('perf/budgets.json: схема и полнота', () => {
@@ -46,7 +48,7 @@ describe('perf/budgets.json: схема и полнота', () => {
     expect(budgets.policy.runs).toBe(3);
   });
 
-  it('пороги нагрузки покрывают все шесть сценариев одним источником', () => {
+  it('пороги нагрузки покрывают все восемь сценариев одним источником', () => {
     const thresholds = loadThresholds();
     expect(Object.keys(thresholds).sort()).toEqual(
       [...EXPECTED_SCENARIOS].sort(),
@@ -67,6 +69,17 @@ describe('perf/budgets.json: схема и полнота', () => {
       loopP99Ms: 260,
     });
     expect(thresholds['login-storm']).toEqual({ p95Ms: 2600, loopP99Ms: 75 });
+    // Игровой профиль: медиана 3 прогонов 20 с (warmup 3 с) на стенде
+    // 0.63.0-rc.5 — idle loop 14.885; active rps 42, p95 95.982, p99 123.041,
+    // loop 15.991. Тот же запас (rps/p95/p99 ±15 %, loop +33 %), округление
+    // вверх; у idle нет HTTP-запросов, поэтому у него только loop-порог.
+    expect(thresholds['party-idle']).toEqual({ loopP99Ms: 20 });
+    expect(thresholds['party-active']).toEqual({
+      rps: 36,
+      p95Ms: 111,
+      p99Ms: 142,
+      loopP99Ms: 22,
+    });
   });
 
   it('web-бюджеты покрывают /login, /demo, /character и /share', () => {
@@ -153,6 +166,24 @@ describe('perf/budgets.json: ошибки вместо молчаливых де
     }
   });
 
+  it('p99Ms проходит валидацию, а неизвестный ключ порога — нет', () => {
+    const withP99 = structuredClone(readBudgets());
+    withP99.load.thresholds['party-active'].p99Ms = 150;
+    expect(validateBudgets(withP99)).toEqual([]);
+
+    const unknown = structuredClone(withP99);
+    unknown.load.thresholds['party-active'].p98Ms = 150;
+    expect(validateBudgets(unknown).join('\n')).toMatch(
+      /неизвестный ключ p98Ms/,
+    );
+
+    const invalid = structuredClone(withP99);
+    invalid.load.thresholds['party-active'].p99Ms = 0;
+    expect(validateBudgets(invalid).join('\n')).toMatch(
+      /party-active.*p99Ms должен быть > 0/,
+    );
+  });
+
   it('readBudgets по умолчанию читает perf/budgets.json в корне', () => {
     expect(BUDGETS_PATH.endsWith(path.join('perf', 'budgets.json'))).toBe(true);
     expect(fs.existsSync(BUDGETS_PATH)).toBe(true);
@@ -178,6 +209,17 @@ describe('docs и спеки читают манифест, а не копии �
     expect(spec).not.toMatch(/2_?300_?000|2_?760_?000/);
     expect(spec).not.toMatch(/JS_BUDGETS[\s\S]{0,120}'\/login'/);
     expect(spec).not.toMatch(/CHARACTER_COMMITS_MAX\s*=\s*\d/);
+  });
+
+  it('генератор таблиц печатает p99, а load/run его проверяют', () => {
+    expect(budgetsDocsBlock(readBudgets())).toContain('| p99 ≤ |');
+    const load = read('scripts/load.mjs');
+    expect(load).toContain('summary.latencyMs.p99');
+    expect(load).toContain('limits.p99Ms');
+    const run = read('scripts/perf/run.mjs');
+    expect(run).toContain('med.p99');
+    expect(run).toContain('limits.p99Ms');
+    expect(run).toContain('median p99');
   });
 
   it('load.mjs не держит собственный THRESHOLDS и дубль share-page', () => {

@@ -662,6 +662,7 @@ async function main() {
     const summary = results[results.length - 1].summary;
     process.stdout.write(
       `[perf] ${entry.name}: ${summary.rps} req/s, p95 ${summary.latencyMs.p95} мс, ` +
+        `p99 ${summary.latencyMs.p99} мс, ` +
         `errors ${summary.errors}, non2xx ${summary.non2xx}, statuses ${JSON.stringify(summary.statuses)}, ` +
         `loop p99 ${loopDelay?.p99Ms ?? '?'} мс\n`,
     );
@@ -684,6 +685,11 @@ async function main() {
     if (limits.p95Ms !== undefined && summary.latencyMs.p95 > limits.p95Ms) {
       failures.push(
         `${item.name}: p95 ${summary.latencyMs.p95} > ${limits.p95Ms}`,
+      );
+    }
+    if (limits.p99Ms !== undefined && summary.latencyMs.p99 > limits.p99Ms) {
+      failures.push(
+        `${item.name}: p99 ${summary.latencyMs.p99} > ${limits.p99Ms}`,
       );
     }
     if (

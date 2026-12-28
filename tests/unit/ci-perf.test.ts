@@ -102,6 +102,10 @@ describe('артефакты ночного прогона и стенд', () =>
     const nightly = read('scripts/perf/stand-nightly.sh');
     expect(nightly).toContain('--big-share');
     expect(nightly).toContain('--runs 3');
+    expect(nightly).toContain('--scenarios party-idle,party-active');
+    expect(nightly).toContain('--duration 20');
+    expect(nightly).toContain('--assert');
+    expect(nightly).toContain('PARTY_EXIT');
     expect(nightly).toContain('cron/systemd');
     expect(nightly).toMatch(/mtime \+30/);
   });

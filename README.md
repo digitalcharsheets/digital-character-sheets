@@ -41,6 +41,13 @@ the shared table TV follows the party's wounds live. [Video poster](docs/media/d
   read-only sheets, GM notes, handouts and a session journal. One edition per
   table; the owner archives it read-only or moves it to a 14-day trash. See
   [docs/parties.md](docs/parties.md).
+- **Live tables:** an open table screen shares one authenticated SSE
+  invalidation stream per tab, and the TV uses the same transport; while the
+  stream is healthy the periodic polls stop and a missed event is covered by a
+  safety read, with polling as the fallback when the stream is unavailable.
+  Active streams are bounded by the `DCS_LIVE_MAX_*` limits (1000 per process,
+  64 per IP, 8 per user, 24 per table, 4 per TV link). See
+  [docs/deployment.md](docs/deployment.md).
 - **Scenes and a shared TV screen:** vector maps with tokens, per-scene
   initiative and a full-screen editor; a public read-only display link shows the
   active scene, party vitals and visible enemies on a TV or tablet without an

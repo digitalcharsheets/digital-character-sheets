@@ -15,6 +15,7 @@
 //    --runs N           число прогонов нагрузки (по умолчанию 1; ночью — 3)
 //    --scenarios LIST   сценарии нагрузки через запятую (проброс в load.mjs)
 //    --big-share        профиль share-page на большом листе (проброс в load)
+//    --duration SEC     длительность сценария нагрузки (по умолчанию 10)
 //    --warmup SEC       прогрев нагрузки (по умолчанию 3)
 //    --assert           совместимость с CI; прогон всегда возвращает exit 1
 //                       при падении/дрейфе
@@ -50,6 +51,7 @@ function parseArgs(argv) {
     runs: 1,
     scenarios: '',
     bigShare: false,
+    duration: 10,
     warmup: 3,
     assert: false,
     trend: false,
@@ -83,6 +85,10 @@ function parseArgs(argv) {
         options.warmup = Number(valueAfter(argv, arg, index));
         index += 2;
         break;
+      case '--duration':
+        options.duration = Number(valueAfter(argv, arg, index));
+        index += 2;
+        break;
       case '--big-share':
         options.bigShare = true;
         index += 1;
@@ -98,7 +104,7 @@ function parseArgs(argv) {
       case '-h':
       case '--help':
         console.log(
-          'Использование: node scripts/perf/run.mjs [web|load|bench|all|report] [--app-dir DIR] [--out-dir DIR] [--compare DIR] [--runs N] [--scenarios LIST] [--big-share] [--warmup SEC] [--assert] [--trend]',
+          'Использование: node scripts/perf/run.mjs [web|load|bench|all|report] [--app-dir DIR] [--out-dir DIR] [--compare DIR] [--runs N] [--scenarios LIST] [--big-share] [--duration SEC] [--warmup SEC] [--assert] [--trend]',
         );
         process.exit(0);
         break;
@@ -126,6 +132,9 @@ function parseArgs(argv) {
   }
   if (!Number.isInteger(options.warmup) || options.warmup < 0) {
     throw new Error('--warmup должен быть целым >= 0.');
+  }
+  if (!Number.isInteger(options.duration) || options.duration < 1) {
+    throw new Error('--duration должен быть целым >= 1.');
   }
   return options;
 }
@@ -277,6 +286,8 @@ function loadArgs(options, outDir, assertSingle) {
     options.appDir,
     '--out',
     outDir,
+    '--duration',
+    String(options.duration),
     '--warmup',
     String(options.warmup),
   ];
@@ -295,6 +306,7 @@ function normalizeLoadItem(item) {
       name: item.name,
       rps: item.summary.rps ?? null,
       p95: item.summary.latencyMs?.p95 ?? null,
+      p99: item.summary.latencyMs?.p99 ?? null,
       loopP99: item.loopDelay?.p99Ms ?? null,
       errors: item.summary.errors ?? null,
       non2xx: item.summary.non2xx ?? null,
@@ -304,6 +316,7 @@ function normalizeLoadItem(item) {
     name: item.name,
     rps: item.rps ?? null,
     p95: item.p95 ?? null,
+    p99: item.p99 ?? null,
     loopP99: item.loopP99 ?? null,
     errors: item.errors ?? null,
     non2xx: item.non2xx ?? null,
@@ -403,12 +416,18 @@ function runLoad(options, runDir) {
       name,
       rps: median(items.map((item) => item.rps)),
       p95: median(items.map((item) => item.p95)),
+      p99: median(items.map((item) => item.p99)),
       loopP99: median(items.map((item) => item.loopP99)),
       errors: median(items.map((item) => item.errors)),
       non2xx: median(items.map((item) => item.non2xx)),
       runs: items,
     };
     const limits = thresholds[name] ?? {};
+    if (options.assert && !thresholds[name]) {
+      thresholdFailures.push(
+        `${name}: в perf/budgets.json нет калиброванного порога`,
+      );
+    }
     if (limits.rps !== undefined && med.rps !== null && med.rps < limits.rps) {
       thresholdFailures.push(`${name}: median rps ${med.rps} < ${limits.rps}`);
     }
@@ -419,6 +438,15 @@ function runLoad(options, runDir) {
     ) {
       thresholdFailures.push(
         `${name}: median p95 ${med.p95} > ${limits.p95Ms}`,
+      );
+    }
+    if (
+      limits.p99Ms !== undefined &&
+      med.p99 !== null &&
+      med.p99 > limits.p99Ms
+    ) {
+      thresholdFailures.push(
+        `${name}: median p99 ${med.p99} > ${limits.p99Ms}`,
       );
     }
     if (
@@ -633,6 +661,9 @@ function loadMetrics(loadJson) {
     if (item.p95 !== null && item.p95 !== undefined) {
       metrics.set(`load ${item.name} p95`, item.p95);
     }
+    if (item.p99 !== null && item.p99 !== undefined) {
+      metrics.set(`load ${item.name} p99`, item.p99);
+    }
     if (item.loopP99 !== null && item.loopP99 !== undefined) {
       metrics.set(`load ${item.name} loop p99`, item.loopP99);
     }
@@ -757,14 +788,17 @@ function renderSummary({ env, web, load, bench, compare }) {
       lines.push('- Значения — медиана по прогонам (D6).');
     }
     lines.push('');
-    lines.push('| Сценарий | RPS | p95, мс | loop p99, мс | Порог | Статус |');
-    lines.push('| --- | --- | --- | --- | --- | --- |');
+    lines.push(
+      '| Сценарий | RPS | p95, мс | p99, мс | loop p99, мс | Порог | Статус |',
+    );
+    lines.push('| --- | --- | --- | --- | --- | --- | --- |');
     const results = load.medians ?? load.runs?.[0]?.results ?? [];
     for (const item of results) {
       const limits = thresholds[item.name] ?? {};
       const limitText = [
         limits.rps !== undefined ? `rps ≥ ${limits.rps}` : null,
         limits.p95Ms !== undefined ? `p95 ≤ ${limits.p95Ms}` : null,
+        limits.p99Ms !== undefined ? `p99 ≤ ${limits.p99Ms}` : null,
         limits.loopP99Ms !== undefined ? `loop ≤ ${limits.loopP99Ms}` : null,
       ]
         .filter(Boolean)
@@ -776,11 +810,14 @@ function renderSummary({ env, web, load, bench, compare }) {
         (limits.p95Ms !== undefined &&
           item.p95 !== null &&
           item.p95 > limits.p95Ms) ||
+        (limits.p99Ms !== undefined &&
+          item.p99 !== null &&
+          item.p99 > limits.p99Ms) ||
         (limits.loopP99Ms !== undefined &&
           item.loopP99 !== null &&
           item.loopP99 > limits.loopP99Ms);
       lines.push(
-        `| ${item.name} | ${formatNumber(item.rps)} | ${formatNumber(item.p95)} | ${formatNumber(item.loopP99)} | ${limitText} | ${failed ? 'FAIL' : 'ok'} |`,
+        `| ${item.name} | ${formatNumber(item.rps)} | ${formatNumber(item.p95)} | ${formatNumber(item.p99)} | ${formatNumber(item.loopP99)} | ${limitText} | ${failed ? 'FAIL' : 'ok'} |`,
       );
     }
     if (load.failures?.length) {

@@ -1626,7 +1626,8 @@ own origin, so an offline installation needs no extra step. See
 separate 4-vCPU ext4 stand; its numbers are not transferable to production.
 Nightly `test:load` is scheduled by cron/systemd **on the stand**
 (`scripts/perf/stand-nightly.sh`, run from the app checkout): it builds, runs
-one small-sheet pass and three big-sheet `share-page` passes (median), writes
+one small-sheet pass, three big-sheet `share-page` passes and three 20 s
+`party-idle`/`party-active` passes with `--assert` (medians), writes
 artifacts under `~/dcs-perf/artifacts/nightly/<stamp>/`, keeps them 30 days
 and leaves the manual archive `~/dcs-perf/artifacts/archive/` untouched.
 Nightly `@perf` is scheduled only by `.github/workflows/perf.yml`; the PR

@@ -1388,7 +1388,8 @@ engine smoke runs in the separate CI job `engines`:
   `perf-web.log`), `--assert` для гейта;
 - `npm run bench` — Vitest benchmarks of normalize/derive/Excel/storage and the dense diorama (`tests/bench/diorama.bench.ts`);
 - `npm run test:load` — autocannon scenarios (read list, save, parallel save,
-  mixed, login storm, share page); report-only unless `--assert` is passed;
+  mixed, login storm, share page) and the 100-table `party-idle`/`party-active`
+  profile; report-only unless `--assert` is passed;
 - `npm run test:race` — four HTTP race scenarios (parallel registration,
   parallel writes to one sheet, logout during writes, delete during writes);
   report-only unless `--assert`;
@@ -2199,7 +2200,7 @@ a silent default.
 
 <!-- PERF_BUDGETS:START -->
 
-_Сгенерировано из `perf/budgets.json` (v1, стенд `p4-4vcpu-2026-12`, обновлён 2026-12-20). Не редактировать вручную: `node scripts/perf/render-docs.mjs`._
+_Сгенерировано из `perf/budgets.json` (v1, стенд `p4-4vcpu-2026-12`, обновлён 2026-12-29). Не редактировать вручную: `node scripts/perf/render-docs.mjs`._
 
 **Web / `@perf`** (baseline 2026-12-10 (web-vitals); 2026-12-20 (character/share); PERF2 §15.14; @perf baseline на стенде 0.56.1-rc.1 (2026-12-20); budget = baseline + 10 %; допуск +10 %).
 
@@ -2221,17 +2222,19 @@ _Сгенерировано из `perf/budgets.json` (v1, стенд `p4-4vcpu-2
 | Excel-экспорт 60 строк: long task главного потока | — | < **50 мс** |
 | SheetJS mini-бандл | — | **200 000…400 000 B**; full → **404** |
 
-**Нагрузка `test:load`** (baseline 2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1); PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2); профиль 50 VU × 10 листов, 10 с, warmup 3 с).
+**Нагрузка `test:load`** (baseline 2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1); 2026-12-29 (party-idle/party-active, 0.63.0-rc.5); PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2); party-idle/party-active перекалиброваны 2026-12-29 на стенде 0.63.0-rc.5 по медиане 3 прогонов 20 с (warmup 3 с) профиля 100 столов × 30 сцен, 20 активных GM, 200 экранов и 100 ТВ (party-idle без HTTP: loop 14.885; party-active: rps 42, p95 95.982, p99 123.041, loop 15.991; тот же запас, округление вверх); профиль 50 VU × 10 листов, 10 с, warmup 3 с).
 
 <!-- prettier-ignore -->
-| Сценарий | RPS ≥ | p95 ≤ | loop p99 ≤ |
-| --- | --- | --- | --- |
-| `read-list` | — | 169 мс | 75 мс |
-| `save-own` | — | 792 мс | 75 мс |
-| `save-parallel` | 239 | 456 мс | 75 мс |
-| `mixed` | — | 361 мс | 75 мс |
-| `login-storm` | — | 2600 мс | 75 мс |
-| `share-page` | 42 | 2600 мс | 260 мс |
+| Сценарий | RPS ≥ | p95 ≤ | p99 ≤ | loop p99 ≤ |
+| --- | --- | --- | --- | --- |
+| `read-list` | — | 169 мс | — мс | 75 мс |
+| `save-own` | — | 792 мс | — мс | 75 мс |
+| `save-parallel` | 239 | 456 мс | — мс | 75 мс |
+| `mixed` | — | 361 мс | — мс | 75 мс |
+| `login-storm` | — | 2600 мс | — мс | 75 мс |
+| `share-page` | 42 | 2600 мс | — мс | 260 мс |
+| `party-idle` | — | — мс | — мс | 20 мс |
+| `party-active` | 36 | 111 мс | 142 мс | 22 мс |
 
 **Bench** (Vitest bench; baseline 2026-12-20; стенд §2.1, 0.56.1-rc.1 (45944ac3), Node 24; hz, больше — быстрее; warn ниже 90 %, fail ниже 80 % от baseline).
 
@@ -2262,8 +2265,9 @@ go on the stand and writes `.perf-results/<stamp>/`: `env.json` (commit,
 BUILD_ID, host, Node), `web.json`, `load.json`, `bench.json`, `summary.md` and
 `failures/` for failed steps. It exits 1 on any failed step or bench drift.
 `--compare <run-dir>` adds a baseline → current → Δ table to `summary.md` and
-`compare.md`; `--runs 3` takes the median for `load` (D6); `report [dir]`
-prints a saved summary, `report --trend` lists recent runs.
+`compare.md`; `--runs 3` takes the median for `load` (D6); `--duration SEC`
+overrides the 10 s load window (the nightly party profile uses 20 s);
+`report [dir]` prints a saved summary, `report --trend` lists recent runs.
 
 ### `@perf`
 
@@ -2340,6 +2344,7 @@ Two additional scenarios exercise the many-tables shape under live play:
 
 ```bash
 npm run test:load -- --scenarios party-idle,party-active --warmup 3 --duration 20
+npm run test:load -- --scenarios party-idle,party-active --warmup 3 --duration 20 --assert
 npm run test:load -- --scenarios party-idle --party-tables 2 --party-scenes 2 --party-active 1 --duration 5
 ```
 
@@ -2368,9 +2373,27 @@ the measured window contains only resource GETs triggered by matching SSE
 topics, a 60 s safety read when the run is long enough, invalidation-driven TV
 reads and runtime PATCHes. The report adds per-stream changed/ping counts and the
 opened/ready counters for the table streams. The report breaks requests down by client kind and
-keeps setup timing separately. These scenarios have no entries in
-`perf/budgets.json`, so report-only mode records them and `--assert` refuses
-them.
+keeps setup timing separately.
+
+Both scenarios are calibrated in `perf/budgets.json` from the 100-table
+profile at 20 s per scenario, warmup 3 s and the median of three runs.
+`party-idle` has no HTTP requests or latency to gate, so it gates the server
+event-loop p99; `party-active` gates RPS, p95, p99 and the event-loop p99.
+The thresholds keep the headroom of the existing calibrated load scenarios:
+RPS is allowed 15 % below the median, p95/p99 15 % above it and event-loop
+p99 33 % above it; a `--runs 3` series compares the median (D6). They apply to
+the default 100-table profile with 20 active GMs; a smaller exploratory
+`--party-*` profile is report-only. Without
+`--assert` the run is report-only: errors, non-2xx and a missing threshold are
+reported but do not fail it. With `--assert` they are hard failures, together
+with an RPS/p95/p99/loop miss; a dropped SSE stream or a transport error
+aborts the scenario in either mode.
+The nightly stand script runs the party profile three times with `--assert`,
+20 s per scenario and a 3 s warmup after the existing small-sheet and
+share-page runs; it is not part of `verify` or PRs. A 70 s idle run is the
+evidence for the 60 s safety GET while the same 300 streams stay open (100 TVs
+
+- 200 table tabs); the active run holds 320 streams with the 20 GMs.
 
 ### `bench`
 
@@ -2392,10 +2415,11 @@ numbers: without warm-up the first seconds are JIT/GC noise.
   never raise a threshold to make a run green (D7).
 - Nightly `test:load` is scheduled by cron/systemd on the perf stand
   (`scripts/perf/stand-nightly.sh`: build, one small-sheet run, three
-  big-sheet `share-page` runs, medians) with retention 30 days + manual
-  archive under `~/dcs-perf/artifacts/archive/`; nightly `@perf` is scheduled
-  only by `.github/workflows/perf.yml`; the PR subset is a fast browser run
-  ≤5–7 min while load/bench stay off PRs.
+  big-sheet `share-page` runs and three 20 s `party-idle`/`party-active` runs
+  with `--assert`, medians) with retention 30 days + manual archive under
+  `~/dcs-perf/artifacts/archive/`; nightly `@perf` is scheduled only by
+  `.github/workflows/perf.yml`; the PR subset is a fast browser run ≤5–7 min
+  while load/bench stay off PRs.
 
 ### Trend (7/30 days)
 

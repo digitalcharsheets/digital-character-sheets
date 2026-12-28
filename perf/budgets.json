@@ -7,7 +7,7 @@
     "runs": 3
   },
   "stand": "p4-4vcpu-2026-12",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-29",
   "web": {
     "baselineAt": "2026-12-10 (web-vitals); 2026-12-20 (character/share)",
     "source": "PERF2 §15.14; @perf baseline на стенде 0.56.1-rc.1 (2026-12-20); budget = baseline + 10 %",
@@ -53,8 +53,8 @@
     }
   },
   "load": {
-    "baselineAt": "2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1)",
-    "source": "PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2)",
+    "baselineAt": "2026-12-10 (PERF2); 2026-12-20 (login-storm/share-page, 0.56.1-rc.1); 2026-12-29 (party-idle/party-active, 0.63.0-rc.5)",
+    "source": "PERF2 §15.14 / §2.1; login-storm и share-page перекалиброваны 2026-12-20 по медиане 3 прогонов на стенде 0.56.1-rc.1 (rps/p95 — медиана ±15 %, loop — медиана +33 %, запас как у PERF2); party-idle/party-active перекалиброваны 2026-12-29 на стенде 0.63.0-rc.5 по медиане 3 прогонов 20 с (warmup 3 с) профиля 100 столов × 30 сцен, 20 активных GM, 200 экранов и 100 ТВ (party-idle без HTTP: loop 14.885; party-active: rps 42, p95 95.982, p99 123.041, loop 15.991; тот же запас, округление вверх)",
     "profile": {
       "vus": 50,
       "sheets": 10,
@@ -87,6 +87,15 @@
         "rps": 42,
         "p95Ms": 2600,
         "loopP99Ms": 260
+      },
+      "party-idle": {
+        "loopP99Ms": 20
+      },
+      "party-active": {
+        "rps": 36,
+        "p95Ms": 111,
+        "p99Ms": 142,
+        "loopP99Ms": 22
       }
     }
   },
