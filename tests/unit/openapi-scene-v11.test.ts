@@ -35,8 +35,8 @@ import {
 
 describe('OpenAPI: сцена v12, width и группы токенов', () => {
   it('версия API, SceneView.v = 12 и PATCH v = 12', () => {
-    expect(API_VERSION).toBe('1.22.0');
-    expect(openApiDocument.info.version).toBe('1.22.0');
+    expect(API_VERSION).toBe('1.23.0');
+    expect(openApiDocument.info.version).toBe('1.23.0');
     expect(schemas.SceneView.properties.v).toMatchObject({
       type: 'integer',
       enum: [12],
@@ -321,6 +321,9 @@ describe('OpenAPI: сцена v12, width и группы токенов', () => 
     expect(patchDescription).toContain('`texture`');
     expect(patchDescription).toContain('groupId');
     expect(patchDescription).toContain('tokens');
+    expect(patchDescription).toContain('content-only PATCH');
+    expect(patchDescription).toContain('without writing `party.json`');
+    expect(patchDescription).toContain('scene.rev');
     const createDescription = String(
       (openApiDocument.paths['/api/parties/{id}/scenes'] as any).post
         .description,
@@ -331,6 +334,12 @@ describe('OpenAPI: сцена v12, width и группы токенов', () => 
     expect(String(schemas.SceneView.description)).toContain('width');
     expect(String(schemas.ScenePatchRequest.description)).toContain('groupId');
     expect(String(schemas.ScenePatchRequest.description)).toContain('width');
+    expect(String(schemas.ScenePatchRequest.description)).toContain(
+      'scenesRev',
+    );
+    expect(
+      String(schemas.SceneActiveStateResponse.properties.scenesRev.description),
+    ).toContain('Structural revision');
     expect(String(schemas.ScenePrimitive.description)).toContain('v11');
   });
 

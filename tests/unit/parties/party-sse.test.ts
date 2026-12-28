@@ -95,6 +95,9 @@ describe('GET /api/parties/<id>/events: темы и права', () => {
       1,
     );
     expect(updated.name).toBe('Скрытая 2');
+    expect((await readPartyRecord(fixture.setup.party.id))!.scenesRev).toBe(
+      fresh.scenesRev,
+    );
     expect(await gm.probe!.nextEvent()).toEqual({
       event: 'changed',
       data: JSON.stringify({
@@ -217,5 +220,8 @@ describe('GET /api/parties/<id>/events: темы и права', () => {
       );
       expect(payload.revisions[`scene:${scene.id}`]).toBe(2);
     }
+    expect((await readPartyRecord(fixture.setup.party.id))!.scenesRev).toBe(
+      fresh.scenesRev,
+    );
   });
 });

@@ -287,7 +287,8 @@ describe('PATCH сцены с новым grid в локации: авто-фит
     expect(saved.grid).toEqual(grid(16, 12));
     const afterShrink = await fresh();
     expect(afterShrink.locations).toEqual(before.locations);
-    expect(afterShrink.scenesRev).toBe(before.scenesRev + 2);
+    // Ни переименование, ни уменьшение без фита не меняют структуру набора.
+    expect(afterShrink.scenesRev).toBe(before.scenesRev);
     await expect(getPartyLayout(afterShrink, t.gmUid)).resolves.toBeDefined();
   });
 
@@ -306,7 +307,8 @@ describe('PATCH сцены с новым grid в локации: авто-фит
     await patchGrid(a.id, 24, 24);
     const afterSecond = await fresh();
     expect(afterSecond.locations).toEqual(afterFirst.locations);
-    expect(afterSecond.scenesRev).toBe(afterFirst.scenesRev + 1);
+    // Размер не изменился — auto-fit не сработал и `party.json` не переписан.
+    expect(afterSecond.scenesRev).toBe(afterFirst.scenesRev);
     await expect(getPartyLayout(afterSecond, t.gmUid)).resolves.toBeDefined();
   });
 

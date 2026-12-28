@@ -10,8 +10,9 @@ import {
 /**
  * ─── LANDMARK: /api/parties/[id]/scenes/[sceneId] ────────────────────────
  * Одна сцена: чтение целиком (мастер видит скрытые токены), правка по
- * `If-Match` и удаление. Правка и удаление двигают `scenesRev` стола, но не
- * его `rev`.
+ * `If-Match` и удаление. Контентная правка меняет только `scene.rev`, а
+ * `scenesRev` стола двигают удаление и auto-fit раскладки; `rev` стола не
+ * меняется.
  */
 export async function GET(
   request: Request,

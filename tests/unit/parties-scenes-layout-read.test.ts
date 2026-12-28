@@ -70,7 +70,7 @@ describe('updatePartyScene: раскладка читается только д�
     );
     expect(afterTokens.rev).toBe(initial.rev + 1);
     expect(layoutCalls.count).toBe(0);
-    expect(storeCalls.updateParty).toBe(1);
+    expect(storeCalls.updateParty).toBe(0);
     expect(readdir).not.toHaveBeenCalled();
 
     const current = await getPartyScene(await t.fresh(), t.gmUid, scene.id);
@@ -98,6 +98,7 @@ describe('updatePartyScene: раскладка читается только д�
       afterInitiative.rev,
     );
     expect(layoutCalls.count).toBe(0);
+    expect(storeCalls.updateParty).toBe(0);
     expect(readdir).not.toHaveBeenCalled();
   });
 

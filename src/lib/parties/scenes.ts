@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 
 import { quarantineFile } from '@/lib/characters';
+import { publishChange } from '@/lib/events';
 import { logFailure } from '@/lib/log';
 import {
   asPayload,
@@ -37,6 +38,7 @@ import {
   type SceneTokenSize,
 } from '@/lib/scene';
 import {
+  afterDataLock,
   getPartySceneFile,
   getPartyScenesDir,
   isSafeId,
@@ -63,10 +65,11 @@ import { requireGm } from './access';
  * мастеру целиком (включая скрытые токены и подписи). Скрытие — обязанность
  * allowlist-а экрана, а не этого модуля.
  *
- * Запись: `writeJsonAtomic` с `.bak` под локом `party:<id>` вместе с
- * `party.json`, потому что `scenesRev` и `activeSceneId` живут в записи
- * стола. `rev` стола при правке сцены не растёт (`keepRevision`): иначе
- * каждый токен ломал бы `If-Match` переименования стола.
+ * Запись: `writeJsonAtomic` с `.bak` под локом `party:<id>`. Контентная
+ * правка пишет только файл сцены; `party.json` нужен структурным операциям и
+ * auto-fit, потому что `scenesRev`, `activeSceneId` и раскладка живут в
+ * записи стола. `rev` стола при правке сцены не растёт (`keepRevision`):
+ * иначе каждый токен ломал бы `If-Match` переименования стола.
  *
  * Битый файл сцены копируется в карантин и пропускается в списке; файл более
  * новой версии не перезаписывается и не считается битым.
@@ -86,7 +89,7 @@ import { listPlayerVisibleLocations } from './player-locations';
 import type { PartyRecordV1 } from './record';
 import { validateScenePatchLayout } from './scene-layout-patch';
 import { listSceneSummaries } from './scene-summaries';
-import { sceneContentChange } from './scene-topic';
+import { sceneContentChange, type SceneContentChange } from './scene-topic';
 import type { PartySceneList } from './scene-view';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
 import {
@@ -97,6 +100,7 @@ import {
   writeSceneFile,
 } from './scenes-store';
 import { assertPartyDirFits, readPartyRecord, updateParty } from './store';
+import { PARTY_TOPICS } from './topics';
 
 export { PartySceneError, type PartySceneReason } from '@/lib/scene';
 export { normalizeSceneRecord } from '@/lib/scene';
@@ -236,6 +240,30 @@ export async function getPartyScene(
     throw new PartySceneError(404, 'not_found', 'Scene not found.');
   }
   return record;
+}
+
+/**
+ * Опубликовать контентную правку сцены без записи стола. Список сцен получает
+ * `party.scenes` только когда изменилась его сводка; ревизия списка остаётся
+ * прежней, потому что `scenesRev` — структурная ревизия набора и раскладки.
+ */
+function publishSceneContent(
+  partyId: string,
+  change: SceneContentChange,
+  scenesRev: number,
+): void {
+  const revisions: Record<string, number> = { ...change.revisions };
+  if (change.topics.includes(PARTY_TOPICS.scenes)) {
+    revisions[PARTY_TOPICS.scenes] = scenesRev;
+  }
+  afterDataLock(() =>
+    publishChange({
+      type: 'party',
+      partyId,
+      topics: change.topics,
+      ...(Object.keys(revisions).length > 0 ? { revisions } : {}),
+    }),
+  );
 }
 
 /** Общий пролог мутаций сцены: лок стола, перечитывание записи, права. */
@@ -497,6 +525,13 @@ export async function updatePartyScene(
       record,
       fittedLocation !== null,
     );
+    if (!fittedLocation) {
+      // Контентная правка меняет только файл сцены: `party.json`, его `.bak`
+      // и `scenesRev` не трогаем. Событие всё равно публикуем, иначе открытая
+      // сцена и ТВ ждали бы следующего опроса.
+      publishSceneContent(party.id, sceneChange, current.scenesRev);
+      return record;
+    }
     try {
       const updated = await updateParty(
         party.id,
@@ -521,9 +556,9 @@ export async function updatePartyScene(
         throw new PartySceneError(404, 'not_found', 'Party not found.');
       }
     } catch (error) {
-      // Сцена уже перезаписана: возвращаем прежнюю версию, иначе PATCH без
-      // роста scenesRev оставил бы на диске новую ревизию. `party.json` при
-      // сбое не менялся, поэтому холст и расстановка отката не требуют.
+      // Сцена уже перезаписана: возвращаем прежнюю версию, иначе auto-fit
+      // без роста scenesRev оставил бы на диске новую ревизию. `party.json`
+      // при сбое не менялся, поэтому холст и расстановка отката не требуют.
       try {
         await writeSceneFile(party.id, existing, { backup: !runtimeSave });
       } catch (restoreError) {

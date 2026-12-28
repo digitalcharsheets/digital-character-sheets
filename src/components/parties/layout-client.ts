@@ -370,8 +370,8 @@ export function placeSceneRequest(
 
 /**
  * Правка только сетки/фона сцены (без фигур и токенов) для явного
- * преобразования под локацию. `PATCH` сцены двигает `scenesRev`, поэтому
- * после него список перечитывается до расстановки.
+ * преобразования под локацию. Auto-fit в локации может сдвинуть `scenesRev`,
+ * поэтому вызывающий перечитывает список до расстановки.
  */
 export function patchSceneAppearanceRequest(
   partyId: string,
@@ -385,7 +385,7 @@ export function patchSceneAppearanceRequest(
 /**
  * Сохранить переходы сцены из обзора локации: `PATCH` сцены с новым массивом
  * `portals` (пустой массив — явная очистка) и `If-Match` по ревизии сцены.
- * `PATCH` двигает `scenesRev`, поэтому вызывающий перечитывает список.
+ * Переходы меняют только `scene.rev`; список нужен ради актуальной сцены.
  */
 export function patchScenePortalsRequest(
   partyId: string,

@@ -388,8 +388,8 @@ export function useScenePlacementActions({
                 background: location.background,
               });
             }
-            // `PATCH` сцены двигает `scenesRev`: без перечитывания
-            // расстановка ушла бы с устаревшим `If-Match`.
+            // Auto-fit в локации может сдвинуть `scenesRev`: без
+            // перечитывания расстановка ушла бы с устаревшим `If-Match`.
             const ready = needsPatch ? await refresh() : fresh;
             const targetLocation = ready.locations.find(
               (item) => item.id === targetLocationId,
@@ -601,10 +601,10 @@ export function useScenePlacementActions({
   );
 
   /**
-   * Переходы сцены из обзора локации: `PATCH` сцены двигает `scenesRev`,
-   * поэтому после успеха список перечитывается — иначе следующая мутация
-   * раскладки ушла бы с устаревшим `If-Match`. При `rev_mismatch` пробуем
-   * ещё раз на свежей ревизии, остальные ошибки (порталы/сеть) отдаём в UI.
+   * Переходы сцены из обзора локации: при успехе список перечитывается —
+   * следующая мутация раскладки должна получить актуальные сцену и
+   * `scenesRev`. При `rev_mismatch` пробуем ещё раз на свежей ревизии,
+   * остальные ошибки (порталы/сеть) отдаём в UI.
    */
   const saveScenePortals = useCallback(
     async (sceneId: string, portals: ScenePortal[]): Promise<SceneRecord> => {

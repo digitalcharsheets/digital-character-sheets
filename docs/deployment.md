@@ -1308,7 +1308,7 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 12 and party 5, with export format 5.11 and API 1.22.0
+4/11/9/5, scene 12 and party 5, with export format 5.11 and API 1.23.0
 ([ADR 0013](adr/0013-data-baseline.md)). Older
 files are not migrated on read or at startup. The launch points — `predev`,
 `scripts/start.mjs`, the archive `start.js` and the launcher — run the same
@@ -1320,7 +1320,7 @@ refused and left untouched for a newer build. The full details of what the
 script converts, what it backs up and what it skips are in
 [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
 
-**Current baseline (scene 12 / party 5 / export 5.11, API 1.22.0).** A data
+**Current baseline (scene 12 / party 5 / export 5.11, API 1.23.0).** A data
 directory at scene 11 / party 5 is upgraded with one offline run:
 `npm run data:upgrade -- --dry-run`, then `--apply` (archive:
 `node ops/data-upgrade.mjs`). The v11 → v12 step adds `wallMode` to every closed wall by the line/area

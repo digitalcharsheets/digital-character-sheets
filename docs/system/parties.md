@@ -152,7 +152,7 @@ sorting and free-placement helpers); portal checks live in `layout-portals.ts`.
 A scene-grid PATCH inside a location runs the pure `layout-resize-fit.ts`
 auto-fit (grow the canvas to the per-side 150 limit, relocate overlapping
 neighbours / the resized scene at the limit) and applies the layout together
-with the scene write (D72); inability to fit answers `resize_no_space`. All mutations run under
+with the scene write (D72); inability to fit answers `resize_no_space`. Structural layout mutations run under
 `withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
 `scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
 list route returns `chapters`/`locations` together with the summaries and takes
@@ -226,7 +226,7 @@ survives a role/`dash` change) and a `matrix` never scales it. Default widths
 keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
 the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
 record is refused; `details.strokeWidths`); the current baseline is scene 12,
-party 5, export 5.11 and API 1.22.0; the scene v12 wall mode is described in
+party 5, export 5.11 and API 1.23.0; the scene v12 wall mode is described in
 [scene.md](scene.md#wall-modes-v12-d103). The inspector field, its i18n (no new keys)
 and the `scene-stroke-width` visual scenario are described in
 [scene.md](scene.md#wall-thickness-r-11-v11-d85).
@@ -344,9 +344,13 @@ factory.
   it reuses the scene-summary cache instead of full scene records.
 - Responses carry member ids, never uid: views and the display payload are
   allowlists over the server record, which keeps `ownerUid` and member uids.
-- A scene edit moves `scenesRev`, not the party `rev` (`keepRevision`);
-  `scenesRev`, `activeSceneId`, `sceneOrder`, `chapters` and `locations` live
-  in `party.json`. Scene writes use `withSheetLock('party:<id>')` and a
+- A content scene edit writes only the scene file, advances `scene.rev`, and
+  publishes `scene:<id>` (plus `party.scenes` only when the list summary
+  changed; the display adapter refreshes the TV from the same `party` event);
+  it leaves `party.json` and `scenesRev` untouched. Structural operations and
+  auto-fit move `scenesRev`, not the party `rev` (`keepRevision`), and write
+  `party.json`; `scenesRev`, `activeSceneId`, `sceneOrder`, `chapters` and
+  `locations` live there. Scene writes use `withSheetLock('party:<id>')` and a
   per-scene `If-Match` (D40); layout writes use the same lock and
   `If-Match: <scenesRev>` (D24/D59). A PATCH without layout-affecting fields
   (`grid`, `background`, `portals`) skips the layout read; a runtime save from

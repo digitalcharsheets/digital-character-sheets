@@ -20,9 +20,10 @@ import {
 
 /**
  * Компенсация записи сцены: файл сцены пишется раньше `party.json`. Сбой
- * `updateParty` обязан убрать созданный файл или вернуть прежнюю версию
- * сцены, иначе на диске остаётся ревизия без роста `scenesRev` (или
- * осиротевшая сцена в списке). Сбой инжектится в прод-функцию записи.
+ * `updateParty` обязан убрать созданный файл, иначе на диске остаётся
+ * осиротевшая сцена в списке. Контентный PATCH второй записи не делает и
+ * переживает инжектированный сбой `updateParty`. Сбой инжектится в
+ * прод-функцию записи.
  */
 
 const hook = vi.hoisted(() => ({
@@ -94,58 +95,37 @@ describe('создание сцены: откат при сбое записи p
   );
 });
 
-describe('правка сцены: откат файла при сбое записи party.json', () => {
+describe('правка сцены: контентный PATCH не пишет party.json', () => {
   it.each(['throw', 'null'] as const)(
-    'возвращает прежнюю версию сцены при сбое (%s)',
+    'успешен, даже если updateParty инжектированно падает (%s)',
     async (mode) => {
       const created = await createPartyScene(party, gmUid, {
         name: 'Мост',
       });
       const before = await getPartyScene(party, gmUid, created.id);
-      const rawBefore = fs.readFileSync(
-        scenePath(party.id, created.id),
-        'utf8',
-      );
       const partyBefore = await reloadParty(party.id);
 
       hook.mode = mode;
-      if (mode === 'throw') {
-        await expect(
-          updatePartyScene(
-            partyBefore,
-            gmUid,
-            created.id,
-            { name: 'Новое' },
-            1,
-          ),
-        ).rejects.toThrow('injected party write failure');
-      } else {
-        await expect(
-          updatePartyScene(
-            partyBefore,
-            gmUid,
-            created.id,
-            { name: 'Новое' },
-            1,
-          ),
-        ).rejects.toMatchObject({ status: 404 });
-      }
+      const updated = await updatePartyScene(
+        partyBefore,
+        gmUid,
+        created.id,
+        { name: 'Новое' },
+        1,
+      );
       hook.mode = 'ok';
 
+      expect(updated).toMatchObject({ name: 'Новое', rev: before.rev + 1 });
       const after = await getPartyScene(partyBefore, gmUid, created.id);
-      expect(after.name).toBe('Мост');
-      expect(after.rev).toBe(before.rev);
-      expect(after.updatedAt).toBe(before.updatedAt);
-      expect(fs.readFileSync(scenePath(party.id, created.id), 'utf8')).toBe(
-        rawBefore,
-      );
-      expect(readJson(scenePath(party.id, created.id))).toMatchObject({
-        name: 'Мост',
-        rev: 1,
-      });
-      // scenesRev не вырос: PATCH не считается применённым.
+      expect(after.name).toBe('Новое');
+      expect(after.rev).toBe(before.rev + 1);
+      // scenesRev не вырос: контентная правка не меняет структуру стола.
       const partyAfter = await reloadParty(party.id);
       expect(partyAfter.scenesRev).toBe(partyBefore.scenesRev);
+      expect(readJson(scenePath(party.id, created.id))).toMatchObject({
+        name: 'Новое',
+        rev: 2,
+      });
     },
   );
 });

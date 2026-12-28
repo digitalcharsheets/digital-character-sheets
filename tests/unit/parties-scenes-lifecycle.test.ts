@@ -63,7 +63,8 @@ describe('сцена: rev, активная и удаление', () => {
     expect(error.extra).toEqual({ rev: 2 });
 
     const fresh = await reloadParty(party.id);
-    expect(fresh.scenesRev).toBe(2);
+    // Контентная правка меняет только `scene.rev`: набор и раскладка те же.
+    expect(fresh.scenesRev).toBe(1);
     expect(fresh.rev).toBe(party.rev);
   });
 
