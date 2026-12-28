@@ -30,7 +30,8 @@ import {
  * файлов (F|/D|, глубже первыми) и аварийный список, подстановка шаблона вместе
  * с helper трея (`TRAY_HELPER` для `$PLUGINSDIR`), поиск makensis,
  * необязательная подпись DCS_SIGN_CMD и интеграционная сборка PE-установщика с
- * makensis (7z-листинг проверяет состав payload и helper в `$PLUGINSDIR`).
+ * makensis (7z-листинг проверяет состав payload и helper в `$PLUGINSDIR`;
+ * встроенный uninstall.exe проверяется по шаблону: 7-Zip < 26 его не показывает).
  */
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -159,6 +160,9 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
     expect(script).toContain('!define LAN_HELPER "/tmp/lan-access.cmd"');
     expect(script).toContain('!define ESTIMATED_SIZE_KB "1234"');
     expect(script).toContain('Delete "$INSTDIR\\server.js"');
+    expect(
+      script.match(/WriteUninstaller "\$DCS_STAGING\\uninstall\.exe"/g),
+    ).toHaveLength(2);
     expect(script).not.toMatch(/\{\{[A-Z0-9_]+\}\}/);
     expect(() =>
       renderInstallerScript({ ...base, outPath: '', version: '0.57.0' }),
@@ -269,12 +273,13 @@ describe('L2 installer: сборщик, манифест, makensis и подпи
       // NSIS складывает файлы секции в служебный каталог вида `$_13_/`;
       // сравниваем имена без этого префикса, не завязываясь на его номер.
       const payload = entries.map((entry) => entry.replace(/^\$_\d+_\//, ''));
+      // 7-Zip < 26 не показывает NSIS uninstaller в листинге; его наличие
+      // проверяют WriteUninstaller-тесты шаблона и установочный smoke.
       for (const required of [
         'start.cmd',
         'runtime/node.exe',
         'dcs-tray.exe',
         'lan-access.cmd',
-        'uninstall.exe',
         '.dcs-installed-files.txt',
         'server.js',
       ]) {

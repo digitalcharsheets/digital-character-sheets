@@ -443,7 +443,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\dcs-win11-stand\inst
 - `tests/unit/l2-installer-build.test.ts` — сборщик: `validateKitDir` (включая
   `dcs-tray.exe` и `desktop-uninstall.mjs`), манифест `F|`/`D|` и аварийный список, подстановка
   `TRAY_HELPER`, `findMakensis`, `signInstaller`, интеграционная сборка
-  PE-setup с `makensis` (7z-листинг: payload + `$PLUGINSDIR/dcs-tray.exe`).
+  PE-setup с `makensis` (7z-листинг: payload + `$PLUGINSDIR/dcs-tray.exe`;
+  `uninstall.exe` проверяется по `WriteUninstaller` в шаблоне — 7-Zip < 26 его
+  в листинге не показывает).
 - `tests/unit/l2-installer-smoke.test.ts` — job `smoke-installer` и сценарий
   `installer-smoke.ps1`: установка `/S`, ярлыки/Startup, старая консоль,
   обновление поверх трея, откат/восстановление, удаление, уборка; ручной
@@ -455,8 +457,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Temp\dcs-win11-stand\inst
 
 Реальный `setup.exe` собирается в `dist/` и проверяется структурно (PE-заголовок,
 `7z l` видит payload, `$PLUGINSDIR/dcs-tray.exe`, `lan-access.cmd`,
-`.dcs-installed-files.txt`, `uninstall.exe` и не видит `data/`). Запуск на
-Windows — job `smoke-installer`, `installer-smoke.ps1` или ручной сценарий.
+`.dcs-installed-files.txt` и не видит `data/`; `uninstall.exe` виден в 7-Zip
+26+, а в старых версиях проверяется по `WriteUninstaller`/установочному smoke).
+Запуск на Windows — job `smoke-installer`, `installer-smoke.ps1` или ручной
+сценарий.
 
 ## Ограничения
 
