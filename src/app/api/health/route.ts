@@ -4,9 +4,19 @@ import fs from 'node:fs/promises';
 import { NextResponse } from 'next/server';
 
 import { getAppInfo } from '@/lib/app-info';
-import { characterListCacheStats } from '@/lib/characters';
+import {
+  characterListCacheStats,
+  characterSummaryCacheStats,
+  historyIndexCacheStats,
+} from '@/lib/characters';
 import { getMinFreeBytes, MIN_FREE_BYTES_DEFAULT } from '@/lib/env';
 import { getLiveLimits, getLiveStats, LIVE_LIMIT_DEFAULTS } from '@/lib/live';
+import {
+  conditionalResponseCacheStats,
+  partySummaryCacheStats,
+  rosterCardCacheStats,
+  sceneSummaryCacheStats,
+} from '@/lib/parties';
 import { getDataDir, readCacheStats } from '@/lib/storage';
 
 /**
@@ -130,11 +140,20 @@ export async function GET() {
         totalBytes: disk.totalBytes,
         minFreeBytes: disk.minFreeBytes,
       },
-      // Только размеры: ни путей, ни ключей. Кэш-process-local, поэтому это
-      // диагностика для логов/мониторинга, а не контракт между инстансами.
+      // Только размеры: ни путей, ни ключей, ни uid. Кэши process-local,
+      // поэтому это диагностика для логов/мониторинга, а не контракт между
+      // инстансами.
       cache: {
-        read: { entries: readCache.entries, max: readCache.max },
-        lists: { entries: listCache.entries, max: listCache.max },
+        read: { ...readCache },
+        lists: { ...listCache },
+        derived: {
+          characterSummaries: characterSummaryCacheStats(),
+          characterHistory: historyIndexCacheStats(),
+          sceneSummaries: sceneSummaryCacheStats(),
+          partySummaries: partySummaryCacheStats(),
+          rosterCards: rosterCardCacheStats(),
+          conditionalTags: conditionalResponseCacheStats(),
+        },
       },
       // Только счётчики и действующие пределы: без uid, токенов и ключей
       // хабов. Это диагностика процесса, а не межпроцессный контракт.

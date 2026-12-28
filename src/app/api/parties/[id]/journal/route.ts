@@ -2,6 +2,7 @@ import {
   createSession,
   handleDocCreate,
   handleDocList,
+  journalListSignature,
   listJournal,
 } from '@/lib/parties';
 
@@ -19,6 +20,7 @@ export async function GET(
     params,
     ({ party, member }) => listJournal(party, member),
     'sessions',
+    ({ party, member }) => journalListSignature(party, member),
   );
 }
 

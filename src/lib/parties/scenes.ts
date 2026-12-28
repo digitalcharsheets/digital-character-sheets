@@ -80,7 +80,7 @@ import {
   type PartyLocationRecord,
 } from './layout';
 import { autoFitSceneResize } from './layout-resize-fit';
-import { getPartyLayout, getPartyLayoutSnapshot } from './layout-service';
+import { getPartyLayout, getPartySceneSummarySnapshot } from './layout-service';
 import {
   commitLayoutChange,
   layoutConflict,
@@ -90,13 +90,13 @@ import {
 import { jsonByteLength, SCENE_LIMITS } from './limits';
 import { listPlayerVisibleLocations } from './player-locations';
 import type { PartyRecordV1 } from './record';
+import { listSceneSummaries } from './scene-summaries';
 import { sceneContentChange } from './scene-topic';
 import type { PartySceneList } from './scene-view';
 import { assertGm, assertWritable, memberIdsOf } from './scenes-policy';
 import {
   listSceneFiles,
   readSceneFile,
-  readScenes,
   removeSceneFile,
   sortBySceneOrder,
   writeSceneFile,
@@ -117,13 +117,15 @@ export async function listPartyScenes(
   // Раскладка и свежая запись стола — из одного чтения party: сервис проверяет
   // целостность ссылок и отдаёт запись, из которой берутся `activeSceneId` и
   // `scenesRev` (второй readPartyRecord разъехался бы с деревом при гонке).
-  const { party: fresh, layout } = await getPartyLayoutSnapshot(
-    party,
-    actorUid,
-  );
+  const {
+    party: fresh,
+    chapters,
+    locations,
+    scenes,
+  } = await getPartySceneSummarySnapshot(party, actorUid);
   const activeSceneId = fresh.activeSceneId ?? null;
   return {
-    scenes: layout.scenes.map((record) => ({
+    scenes: scenes.map((record) => ({
       id: record.id,
       name: record.name,
       grid: record.grid,
@@ -132,9 +134,9 @@ export async function listPartyScenes(
       rev: record.rev,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
-      primitiveCount: record.primitives.length,
-      tokenCount: record.tokens.length,
-      visibleTokenCount: record.tokens.filter((token) => token.visible).length,
+      primitiveCount: record.primitiveCount,
+      tokenCount: record.tokenCount,
+      visibleTokenCount: record.visibleTokenCount,
       active: record.id === activeSceneId,
       visibleToPlayers: record.visibleToPlayers,
       ...(record.chapterId === undefined
@@ -144,8 +146,8 @@ export async function listPartyScenes(
         ? {}
         : { locationId: record.locationId }),
     })),
-    chapters: layout.chapters,
-    locations: layout.locations,
+    chapters,
+    locations,
     activeSceneId,
     scenesRev: fresh.scenesRev,
   };
@@ -155,14 +157,12 @@ export async function listPartyScenes(
  * Сцены, которые мастер разрешил игрокам: витрина вкладки «Сцены». Счётчики
  * считаются только по видимым объектам, поэтому скрытые токены не утекают
  * даже числом, а `activeSceneId` отдаётся лишь для открытой сцены: `id`
- * скрытой активной сцены подтвердил бы её существование. Чтение каждой сцены
- * — как для мастера, но фильтр `visibleToPlayers` применяется здесь, а не в
- * UI.
+ * скрытой активной сцены подтвердил бы её существование; фильтр `visibleToPlayers` — здесь, а не в UI.
  */
 export async function listPlayerVisibleScenes(
   party: PartyRecordV1,
 ): Promise<PlayerSceneList> {
-  const records = await readScenes(party.id, memberIdsOf(party));
+  const records = await listSceneSummaries(party.id, memberIdsOf(party));
   const activeSceneId = party.activeSceneId ?? null;
   const scenes = records
     .filter((record) => record.visibleToPlayers)
@@ -174,7 +174,7 @@ export async function listPlayerVisibleScenes(
       texture: record.texture,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
-      primitiveCount: record.primitives.length,
+      primitiveCount: record.primitiveCount,
     }));
   return {
     scenes,

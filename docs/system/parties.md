@@ -23,7 +23,7 @@ its own file, and the display link is the TV-screen token whose policy belongs
 to the display system. Archived tables stay readable in `data/parties`; deleted
 ones move to the trash for 14 days.
 
-`src/lib/parties` is 50 files / 12 072 lines, `src/components/parties` 90
+`src/lib/parties` is 53 files / 12 582 lines, `src/components/parties` 90
 files / 24 843 lines, and `src/app/api/parties` 42 route files / 64 handlers.
 Scene templates saved by the GM with **Save as template** live only in the
 browser's `localStorage` per table (`dcs:scene-templates:<partyId>`, at most 20)
@@ -70,6 +70,42 @@ content and the party diff); there is no second read path. The browser opens one
 `EventSource` per tab through `src/lib/live/client/`, passes the resource topics
 from `topics.ts`, and falls back to the former 4 s/10 s polling if the stream is
 unavailable.
+
+## Read caches and conditional responses
+
+The table resources keep only derived values; files and grants remain the
+source of truth. The read cache (`src/lib/storage/read-cache.ts`) merges
+concurrent reads of one file into a single flight, limits itself by entries and
+source bytes (512 / 16 MiB, 5-minute TTL) and never stores a missing or broken
+file as a successful value. An external edit changes `(ino, mtimeMs, size)` and
+is visible on the next read; a write in this process invalidates the key and
+detaches an in-flight read. The same bounded primitive
+(`src/lib/storage/derived-cache.ts`) backs the character caches and the table
+caches below; `/api/health` reports their entry and byte sizes only.
+
+- Scene lists: `scene-summaries.ts` caches each scene's compact summary (name,
+  grid, background, texture, counts, visibility and layout references) by the
+  scene-file signature. `listPartyScenes` and `listPlayerVisibleScenes` check
+  the signatures but do not read or normalise unchanged scenes; a changed file
+  is picked up on the next list. The player list keeps only `primitiveCount`;
+  hidden scenes and tokens never appear in its counters.
+- Rosters and TV cards: `partySummary` is cached per sheet-file signature and
+  game system, shared across tables that grant the same sheet. Roster/TV cards
+  are cached by the owner profile and sheet signatures; availability re-reads
+  the profile when its signature changes, and a negative/unavailable result is
+  not stored. Viewer, role, grant mode and table settings are applied per
+  request (`visibleMembers`/`visibleGrants`), never read from the summary.
+- Conditional responses: the party card, party list, roster, GM notes,
+  handouts and journal compare a cheap input signature (party record, visible
+  profiles, journals, viewer/role, settings, document file) with the stored
+  `input-signature -> ETag` mapping. A matching `If-None-Match` answers `304`
+  before the response is assembled; a changed input has no entry and rebuilds
+  the body. Permissions and membership are still checked first, so a removed
+  member gets `404`, a player asking for GM notes gets `403`, and a viewer
+  never receives another viewer's `304`. Those list responses carry a strong
+  `ETag` and `Cache-Control: private, no-cache`; the same headers are documented
+  in [api.md](../api.md) and OpenAPI. `handleDocList` has the validator for all
+  three document collections.
 
 ## Storage
 
@@ -120,8 +156,9 @@ with the scene write (D72); inability to fit answers `resize_no_space`. All muta
 `withSheetLock('party:<id>')`, require `If-Match: <scenesRev>` and bump
 `scenesRev`; two-sided links are compensated on failure (D24/D59/D60). The scenes
 list route returns `chapters`/`locations` together with the summaries and takes
-`activeSceneId`/`scenesRev` from the same `getPartyLayoutSnapshot()` read as the
-layout, so `listPartyScenes` never reads the party twice (C-14c). The
+`activeSceneId`/`scenesRev` from the same `getPartySceneSummarySnapshot()` read
+as the summary layout, so `listPartyScenes` never reads the party twice (C-14c)
+and does not load full scenes. The
 Location visibility (party v5, D88): `createLocation`/`updateLocation` accept
 `visibleToPlayers` and store it on the location; a non-boolean value is `400`.
 The player API (`listPlayerVisibleScenes`, `listPlayerVisibleLocations`,
@@ -189,7 +226,7 @@ survives a role/`dash` change) and a `matrix` never scales it. Default widths
 keep the TV/player output unchanged. The offline `data:upgrade` reaches v11 by
 the identity 10→11 step (9→11 and 8→11 chain; `width` on a new shape in a v10
 record is refused; `details.strokeWidths`); the current baseline is scene 12,
-party 5, export 5.11 and API 1.21.0; the scene v12 wall mode is described in
+party 5, export 5.11 and API 1.22.0; the scene v12 wall mode is described in
 [scene.md](scene.md#wall-modes-v12-d103). The inspector field, its i18n (no new keys)
 and the `scene-stroke-width` visual scenario are described in
 [scene.md](scene.md#wall-thickness-r-11-v11-d85).
@@ -301,9 +338,10 @@ factory.
   stand alone, an unquoted list is `400 invalid_if_match`, a missing header is
   `428 if_match_required` and a mismatch is `409 rev_mismatch`; the comparison
   runs under the same lock as a single tag (D80).
-- `listPartyScenes` reads the party once: layout and the fresh
-  `activeSceneId`/`scenesRev` come from one `getPartyLayoutSnapshot()`, so the
-  list cannot disagree with the layout after a concurrent write (C-14c).
+- `listPartyScenes` reads the party once: summary layout and the fresh
+  `activeSceneId`/`scenesRev` come from one `getPartySceneSummarySnapshot()`, so
+  the list cannot disagree with the layout after a concurrent write (C-14c) and
+  it reuses the scene-summary cache instead of full scene records.
 - Responses carry member ids, never uid: views and the display payload are
   allowlists over the server record, which keeps `ownerUid` and member uids.
 - A scene edit moves `scenesRev`, not the party `rev` (`keepRevision`);

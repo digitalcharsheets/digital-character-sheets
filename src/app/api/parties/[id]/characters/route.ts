@@ -1,5 +1,9 @@
-import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
-import { buildPartyRoster, withPartyContext } from '@/lib/parties';
+import {
+  buildPartyRoster,
+  conditionalJsonResponse,
+  partyRosterInputSignature,
+  withPartyContext,
+} from '@/lib/parties';
 
 /**
  * ─── LANDMARK: GET /api/parties/[id]/characters ───────────────────────────
@@ -15,13 +19,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return withPartyContext(request, params, async ({ uid, party, member }) => {
-    const roster = await buildPartyRoster(party, member, uid);
-    const body = JSON.stringify({ success: true, ...roster });
-    return respondWithEntityTag(
-      request,
-      body,
-      entityTag(body),
-      'private, no-cache',
-    );
+    const signature = await partyRosterInputSignature(party, member, uid);
+    return conditionalJsonResponse(request, {
+      scope: `party-roster:${party.id}:${member.id}`,
+      signature,
+      build: async () => ({
+        success: true,
+        ...(await buildPartyRoster(party, member, uid)),
+      }),
+    });
   });
 }

@@ -630,7 +630,7 @@ monitoring:
 The body carries `status`, `version`, `uptime` (seconds since process start),
 `timestamp`, `checks.dataDir`, `checks.disk` (`ok`/`low`/`error`),
 `disk.freeBytes`, `disk.totalBytes`, `disk.minFreeBytes`, process-local
-cache sizes (`cache.read`/`cache.lists`), and live SSE diagnostics
+cache sizes (`cache.read`/`cache.lists`/`cache.derived`, entries and bytes with caps), and live SSE diagnostics
 (`live.connections`, `live.hubs` and the effective `live.limits`). The live
 section carries only counters and configured limits — never paths, users,
 tokens, hub keys or topic names. `freeBytes` is `bavail × bsize` — space
@@ -1308,7 +1308,7 @@ put HTML into a reverse-proxy `proxy_cache`; caching `/_next/static` is fine.
 ## Upgrades
 
 The runtime reads only the current data baseline versions: profile 9, sheets
-4/11/9/5, scene 12 and party 5, with export format 5.11 and API 1.21.0
+4/11/9/5, scene 12 and party 5, with export format 5.11 and API 1.22.0
 ([ADR 0013](adr/0013-data-baseline.md)). Older
 files are not migrated on read or at startup. The launch points — `predev`,
 `scripts/start.mjs`, the archive `start.js` and the launcher — run the same
@@ -1320,7 +1320,7 @@ refused and left untouched for a newer build. The full details of what the
 script converts, what it backs up and what it skips are in
 [data-storage.md](data-storage.md#data-baseline-and-the-offline-upgrade).
 
-**Current baseline (scene 12 / party 5 / export 5.11, API 1.21.0).** A data
+**Current baseline (scene 12 / party 5 / export 5.11, API 1.22.0).** A data
 directory at scene 11 / party 5 is upgraded with one offline run:
 `npm run data:upgrade -- --dry-run`, then `--apply` (archive:
 `node ops/data-upgrade.mjs`). The v11 → v12 step adds `wallMode` to every closed wall by the line/area
@@ -1535,8 +1535,10 @@ operator action is required.
 
 ## Scaling notes
 
-- `/api/health` reports cache sizes (read cache 512, list cache 64, with TTL
-  5 min / 60 s) — watch them after long uptime; they only grow to the maxima.
+- `/api/health` reports cache sizes and byte usage with caps (read cache 512
+  entries / 16 MiB, list cache 64 / 4 MiB, TTL 5 min / 60 s; derived caches are
+  listed separately) — watch them after long uptime; they only grow to the
+  caps and evict least-recently used entries.
 - **One app instance per data directory.** Reads are cached in process memory
   (sessions, profiles, catalog, sheets); write-through invalidation only knows
   this process's writes, and per-sheet locks are in-process (see

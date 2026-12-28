@@ -135,7 +135,7 @@ export async function removeSceneFile(
   }
 }
 
-function sortByCreatedAt<T extends { createdAt: string; id: string }>(
+export function sortByCreatedAt<T extends { createdAt: string; id: string }>(
   items: T[],
 ): T[] {
   return [...items].sort((left, right) =>
@@ -145,10 +145,10 @@ function sortByCreatedAt<T extends { createdAt: string; id: string }>(
   );
 }
 
-export function sortBySceneOrder(
-  records: SceneRecord[],
+export function sortBySceneOrder<T extends { createdAt: string; id: string }>(
+  records: T[],
   order: readonly string[] | undefined,
-): SceneRecord[] {
+): T[] {
   const index = new Map((order ?? []).map((id, position) => [id, position]));
   return [...records].sort((left, right) => {
     const leftIndex = index.get(left.id);

@@ -421,18 +421,6 @@ export function assertOrderCovers(
 
 // ─── ПРОВЕРКА РАСКЛАДКИ ────────────────────────────────────────────────────
 
-/** Для валидатора сцена — id, сетка, фон, родитель и порталы. */
-function layoutScenesOf(scenes: readonly SceneRecord[]): LayoutScene[] {
-  return scenes.map((scene) => ({
-    id: scene.id,
-    grid: scene.grid,
-    background: scene.background,
-    ...(scene.chapterId === undefined ? {} : { chapterId: scene.chapterId }),
-    ...(scene.locationId === undefined ? {} : { locationId: scene.locationId }),
-    ...(scene.portals === undefined ? {} : { portals: scene.portals }),
-  }));
-}
-
 /**
  * Коды, которые означают нарушенную ссылочную целостность: висячую ссылку,
  * дубль, чужого родителя или портал не в ту сцену. Только они блокируют
@@ -456,13 +444,9 @@ const REFERENCE_PROBLEM_CODES: ReadonlySet<LayoutProblemCode> = new Set([
 export function checkLayout(
   chapters: readonly PartyChapterRecord[],
   locations: readonly PartyLocationRecord[],
-  scenes: readonly SceneRecord[],
+  scenes: readonly LayoutScene[],
 ): LayoutProblem | null {
-  return validateSceneLayout({
-    chapters,
-    locations,
-    scenes: layoutScenesOf(scenes),
-  });
+  return validateSceneLayout({ chapters, locations, scenes });
 }
 
 /**

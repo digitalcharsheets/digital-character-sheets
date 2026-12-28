@@ -1,4 +1,10 @@
 import {
+  getFileSignature,
+  getPartyJournalFile,
+  getUserFile,
+} from '@/lib/storage';
+
+import {
   isOwnerGm,
   resolveMemberColor,
   resolveMemberDisplayName,
@@ -99,6 +105,37 @@ export interface PartyDetailView {
 }
 
 /**
+ * Дешёвая подпись входов карточки для раннего 304: запись стола, зритель,
+ * профили видимых участников (имя/цвет) и подпись журнала (последняя сессия).
+ * Содержимое листов и профилей не читается — только stat; права проверены
+ * вызывающим (`withPartyContext`) на каждый запрос.
+ */
+export async function partyDetailInputSignature(
+  party: PartyRecordV1,
+  viewer: PartyMemberRecord,
+  actorUid: string,
+): Promise<string> {
+  const members = visibleMembers(party, viewer);
+  const journalFile = getPartyJournalFile(party.id);
+  const [journalSignature, profiles] = await Promise.all([
+    journalFile ? getFileSignature(journalFile) : Promise.resolve(null),
+    Promise.all(
+      members.map(async (member) => {
+        const signature = await getFileSignature(getUserFile(member.uid));
+        return `${member.id}:${signature ?? '-'}`;
+      }),
+    ),
+  ]);
+  return JSON.stringify({
+    party,
+    viewer: { id: viewer.id, uid: viewer.uid, role: viewer.role },
+    actorUid,
+    journal: journalSignature ?? '-',
+    profiles: profiles.sort(),
+  });
+}
+
+/**
  * Детальная карточка: состав и гранты по матрице. Мастер видит всех
  * участников и все гранты; игрок — состав только при `playersSeeRoster` и
  * лишь свои гранты. uid по-прежнему не выходит.
@@ -124,22 +161,51 @@ export async function buildPartyDetail(
   };
 }
 
-/** Все столы пользователя (активные или архивные), свежие сверху. */
-export async function listPartyViewsForUser(
+export interface PartyListSnapshot {
+  pairs: { party: PartyRecordV1; member: PartyMemberRecord }[];
+  /** Подпись входов списка: записи видимых столов и их журналы. */
+  signature: string;
+}
+
+/**
+ * Дешёвый снимок списка «мои столы»: записи столов читаются через кэш чтения
+ * (это нужно, чтобы знать членство), а журналы только `stat`-ятся. Сборка
+ * карточек (профили/последняя сессия) идёт отдельно, после проверки ETag.
+ */
+export async function getPartyListSnapshot(
   uid: string,
   options: ListPartyViewsOptions = {},
-): Promise<PartyView[]> {
+): Promise<PartyListSnapshot> {
   const archived = options.archived === true;
-  const visible: { party: PartyRecordV1; member: PartyMemberRecord }[] = [];
+  const pairs: { party: PartyRecordV1; member: PartyMemberRecord }[] = [];
   for (const party of await listPartyRecords()) {
     const member = party.members.find((item) => item.uid === uid);
     if (!member) continue;
     if (Boolean(party.archivedAt) !== archived) continue;
-    visible.push({ party, member });
+    pairs.push({ party, member });
   }
+  const parts = await Promise.all(
+    pairs.map(async ({ party }) => {
+      const journalFile = getPartyJournalFile(party.id);
+      const journalSignature = journalFile
+        ? await getFileSignature(journalFile)
+        : null;
+      return `${party.id}\u0000${JSON.stringify(party)}\u0000${journalSignature ?? '-'}`;
+    }),
+  );
+  return {
+    pairs,
+    signature: `${archived ? '1' : '0'}\u0000${uid}\u0000${parts.join('|')}`,
+  };
+}
+
+/** Собрать карточки из уже проверенного снимка списка. */
+export async function buildPartyViewsFromSnapshot(
+  snapshot: PartyListSnapshot,
+): Promise<PartyView[]> {
   // Дату последней сессии читаем параллельно: у активного игрока столов до 20,
   // последовательные `stat` по журналам складывались в заметную паузу.
   return Promise.all(
-    visible.map(({ party, member }) => toPartyView(party, member)),
+    snapshot.pairs.map(({ party, member }) => toPartyView(party, member)),
   );
 }

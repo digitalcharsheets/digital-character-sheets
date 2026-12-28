@@ -3,6 +3,7 @@ import {
   handleDocCreate,
   handleDocList,
   listNotes,
+  notesListSignature,
 } from '@/lib/parties';
 
 /**
@@ -19,6 +20,7 @@ export async function GET(
     params,
     ({ party, uid }) => listNotes(party, uid),
     'docs',
+    ({ party, uid }) => notesListSignature(party, uid),
   );
 }
 

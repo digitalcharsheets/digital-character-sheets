@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import { readJsonObject } from '@/lib/security/payload';
 
+import { conditionalJsonResponse } from './conditional-response';
 import { PartyDocsError } from './docs';
 import {
   docsErrorResponse,
@@ -35,9 +36,23 @@ export async function handleDocList<P extends { id: string }>(
   params: Promise<P>,
   load: (context: PartyRouteContext) => Promise<unknown>,
   key: CollectionKey,
+  signature?: (context: PartyRouteContext) => Promise<string>,
 ): Promise<Response> {
   return withPartyContext(request, params, async (context) => {
     try {
+      if (signature) {
+        // Права и дешёвая подпись входа проверяются до сборки списка и до
+        // чтения файла: совпавший ETag отвечает 304, а запрет — прежним 403.
+        const inputSignature = await signature(context);
+        return await conditionalJsonResponse(request, {
+          scope: `party-docs:${key}:${context.party.id}:${context.member.id}`,
+          signature: inputSignature,
+          build: async () => ({
+            success: true,
+            [key]: await load(context),
+          }),
+        });
+      }
       const items = await load(context);
       return NextResponse.json(
         { success: true, [key]: items },

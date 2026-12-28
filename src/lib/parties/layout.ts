@@ -3,7 +3,6 @@ import {
   type SceneBackground,
   type SceneGrid,
   type SceneGridUnit,
-  type ScenePortal,
 } from '@/lib/scene';
 import { isChapterId, isLocationId, isSceneId } from '@/lib/storage/shared';
 
@@ -110,9 +109,10 @@ export interface LayoutScene {
   locationId?: string;
   /**
    * Переходы сцены: нужны проверке «цель существует и в той же локации».
-   * Сцена без локации порталов иметь не может.
+   * Сцена без локации порталов иметь не может. Валидатору достаточно id и
+   * цели, поэтому лёгкая сводка может не хранить координаты и подпись.
    */
-  portals?: readonly ScenePortal[];
+  portals?: readonly { id: string; targetSceneId: string }[];
 }
 
 /**

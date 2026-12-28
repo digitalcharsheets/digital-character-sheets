@@ -4,6 +4,7 @@ import { quarantineFile } from '@/lib/characters';
 import { publishChange } from '@/lib/events';
 import {
   afterDataLock,
+  getFileSignature,
   getPartyJournalFile,
   getPartyNotesFile,
   getPartySharedFile,
@@ -167,6 +168,38 @@ function assertWritable(party: PartyRecordV1): void {
       'An archived party is read-only.',
     );
   }
+}
+
+export function assertSharedReadable(
+  party: PartyRecordV1,
+  member: PartyMemberRecord,
+): void {
+  if (member.role !== 'gm' && !party.settings.playersSeeHandouts) {
+    throw new PartyDocsError(
+      403,
+      'handouts_disabled',
+      'Handouts are disabled for players.',
+    );
+  }
+}
+
+export function assertJournalReadable(
+  party: PartyRecordV1,
+  member: PartyMemberRecord,
+): void {
+  if (member.role !== 'gm' && !party.settings.playersSeeJournal) {
+    throw new PartyDocsError(
+      403,
+      'journal_disabled',
+      'The journal is disabled for players.',
+    );
+  }
+}
+
+export async function docFileSignature(
+  filePath: string | null,
+): Promise<string> {
+  return filePath ? ((await getFileSignature(filePath)) ?? '-') : '-';
 }
 
 function emptyFile<T>(): DocFile<T> {
@@ -508,6 +541,17 @@ export async function listNotes(
   return file.docs.map((doc) => noteView(doc));
 }
 
+/** Дешёвая подпись списка заметок для раннего 304 (GM-проверка уже здесь). */
+export async function notesListSignature(
+  party: PartyRecordV1,
+  actorUid: string,
+): Promise<string> {
+  assertGm(party, actorUid);
+  return `notes\u0000${party.id}\u0000${await docFileSignature(
+    getPartyNotesFile(party.id),
+  )}`;
+}
+
 export async function createNote(
   party: PartyRecordV1,
   actorUid: string,
@@ -648,13 +692,7 @@ export async function listShared(
   party: PartyRecordV1,
   member: PartyMemberRecord,
 ): Promise<PartyNoteView[]> {
-  if (member.role !== 'gm' && !party.settings.playersSeeHandouts) {
-    throw new PartyDocsError(
-      403,
-      'handouts_disabled',
-      'Handouts are disabled for players.',
-    );
-  }
+  assertSharedReadable(party, member);
   const file = await readDocFile<StoredNoteDoc>(
     party.id,
     'shared',
@@ -869,13 +907,7 @@ export async function listJournal(
   party: PartyRecordV1,
   member: PartyMemberRecord,
 ): Promise<PartySessionView[]> {
-  if (member.role !== 'gm' && !party.settings.playersSeeJournal) {
-    throw new PartyDocsError(
-      403,
-      'journal_disabled',
-      'The journal is disabled for players.',
-    );
-  }
+  assertJournalReadable(party, member);
   const file = await readDocFile<StoredSessionDoc>(
     party.id,
     'journal',

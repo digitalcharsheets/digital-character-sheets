@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { tooManyRequests } from '@/lib/api/rate-limit';
 import { jsonError, NO_STORE, unauthorized } from '@/lib/api/respond';
 import {
@@ -8,9 +7,11 @@ import {
   resolveRequestedSystemId,
 } from '@/lib/module-access';
 import {
+  buildPartyViewsFromSnapshot,
+  conditionalJsonResponse,
   createParty,
+  getPartyListSnapshot,
   issueInvite,
-  listPartyViewsForUser,
   MAX_PARTY_BODY_BYTES,
   PartyStoreError,
   PartyValidationError,
@@ -43,14 +44,15 @@ export async function GET(request: Request) {
   if (!uid) return unauthorized();
 
   const archived = new URL(request.url).searchParams.get('archived') === '1';
-  const parties = await listPartyViewsForUser(uid, { archived });
-  const body = JSON.stringify({ success: true, parties });
-  return respondWithEntityTag(
-    request,
-    body,
-    entityTag(body),
-    'private, no-cache',
-  );
+  const snapshot = await getPartyListSnapshot(uid, { archived });
+  return conditionalJsonResponse(request, {
+    scope: `party-list:${uid}:${archived ? '1' : '0'}`,
+    signature: snapshot.signature,
+    build: async () => ({
+      success: true,
+      parties: await buildPartyViewsFromSnapshot(snapshot),
+    }),
+  });
 }
 
 export async function POST(request: Request) {

@@ -282,32 +282,49 @@ export const commonSchemas = {
       cache: {
         type: 'object',
         additionalProperties: false,
-        required: ['read', 'lists'],
+        required: ['read', 'lists', 'derived'],
         description:
-          'Process-local read cache sizes; diagnostics for logs and monitoring, not a contract between instances.',
+          'Process-local cache sizes: entry counts, byte usage and caps only — no keys, paths or uids. Diagnostics for logs and monitoring, not a contract between instances.',
         properties: {
-          read: {
+          read: ref('CacheStats'),
+          lists: ref('CacheStats'),
+          derived: {
             type: 'object',
             additionalProperties: false,
-            required: ['entries', 'max'],
+            required: [
+              'characterSummaries',
+              'characterHistory',
+              'sceneSummaries',
+              'partySummaries',
+              'rosterCards',
+              'conditionalTags',
+            ],
             properties: {
-              entries: { type: 'integer' },
-              max: { type: 'integer' },
-            },
-          },
-          lists: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['entries', 'max'],
-            properties: {
-              entries: { type: 'integer' },
-              max: { type: 'integer' },
+              characterSummaries: ref('CacheStats'),
+              characterHistory: ref('CacheStats'),
+              sceneSummaries: ref('CacheStats'),
+              partySummaries: ref('CacheStats'),
+              rosterCards: ref('CacheStats'),
+              conditionalTags: ref('CacheStats'),
             },
           },
         },
       },
     },
     additionalProperties: false,
+  },
+  CacheStats: {
+    type: 'object',
+    required: ['entries', 'max', 'bytes', 'maxBytes'],
+    additionalProperties: false,
+    description:
+      'Process-local derived/read cache bounds: current entries and bytes against their caps. Sizes only; no keys, paths or uids.',
+    properties: {
+      entries: { type: 'integer' },
+      max: { type: 'integer' },
+      bytes: { type: 'integer' },
+      maxBytes: { type: 'integer' },
+    },
   },
   VersionResponse: {
     type: 'object',

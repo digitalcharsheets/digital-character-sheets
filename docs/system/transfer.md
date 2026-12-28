@@ -210,7 +210,7 @@ party types through the client-safe `@/lib/parties/shared` entry.
 
 ## Known debt
 
-- The portable envelope is **5.11** with scene v12, party v5 and API 1.21.0;
+- The portable envelope is **5.11** with scene v12, party v5 and API 1.22.0;
   R-11 `width` 0.1–2 on every shape, location `visibleToPlayers` and the
   earlier token `groupId`, `manualVitals` and polygon `holes` travel as ordinary
   scene/party fields (C-14a only documented some of them in OpenAPI and

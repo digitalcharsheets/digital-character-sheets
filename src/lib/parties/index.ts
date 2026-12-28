@@ -8,10 +8,12 @@
  */
 
 export * from './access';
+export * from './conditional-response';
 export * from './cascade';
 export * from './character-parties';
 export * from './doc-http';
 export * from './docs';
+export * from './doc-versions';
 export * from './player-locations';
 export * from './grant-presets';
 export * from './grant-revoke';
@@ -35,6 +37,7 @@ export * from './party-character';
 export * from './record';
 export * from './roster';
 export * from './scene-http';
+export * from './scene-summaries';
 export * from './scene-view';
 export * from './scenes';
 export * from './scenes-policy';

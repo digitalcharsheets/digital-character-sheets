@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 
-import { entityTag, respondWithEntityTag } from '@/lib/api/etag';
 import { jsonError, NO_STORE } from '@/lib/api/respond';
 import {
   buildPartyDetail,
+  conditionalJsonResponse,
   deleteParty,
   MAX_PARTY_BODY_BYTES,
+  partyDetailInputSignature,
   updatePartyDetails,
   withPartyContext,
 } from '@/lib/parties';
@@ -30,14 +31,15 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   return withPartyContext(request, params, async ({ uid, party, member }) => {
-    const detail = await buildPartyDetail(party, member, uid);
-    const body = JSON.stringify({ success: true, ...detail });
-    return respondWithEntityTag(
-      request,
-      body,
-      entityTag(body),
-      'private, no-cache',
-    );
+    const signature = await partyDetailInputSignature(party, member, uid);
+    return conditionalJsonResponse(request, {
+      scope: `party-detail:${party.id}:${member.id}`,
+      signature,
+      build: async () => ({
+        success: true,
+        ...(await buildPartyDetail(party, member, uid)),
+      }),
+    });
   });
 }
 

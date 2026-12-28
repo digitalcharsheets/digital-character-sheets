@@ -78,6 +78,31 @@ export const jsonResponse = (description: string, schema: unknown) => ({
   content: jsonContent(schema),
 });
 
+/** JSON-ответ с сильным ETag: валидатор соответствует телу. */
+export const etagJsonResponse = (description: string, schema: unknown) => ({
+  description,
+  headers: {
+    ETag: {
+      description:
+        'Opaque strong validator of the response body; send it back as If-None-Match.',
+      schema: { type: 'string' },
+    },
+  },
+  content: jsonContent(schema),
+});
+
+/** Ответ на совпавший If-None-Match: без тела и с тем же ETag. */
+export const notModifiedResponse = {
+  description:
+    'Not modified: the If-None-Match ETag matches the unchanged inputs; the body is empty.',
+  headers: {
+    ETag: {
+      description: 'Same validator as the 200 response.',
+      schema: { type: 'string' },
+    },
+  },
+};
+
 export const jsonBody = (schema: unknown, required = true) => ({
   required,
   content: jsonContent(schema),

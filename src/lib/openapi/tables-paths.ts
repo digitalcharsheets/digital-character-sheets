@@ -1,7 +1,9 @@
 import {
   errorResponse,
+  etagJsonResponse,
   jsonBody,
   jsonResponse,
+  notModifiedResponse,
   paramRef,
   ref,
 } from './helpers';
@@ -14,7 +16,7 @@ export const tablesPaths = {
       operationId: 'listParties',
       summary: 'My parties',
       description:
-        'Parties where the caller is a member. Active parties by default; `?archived=1` returns archived (read-only) parties. `PartyView` carries the caller role and counts, never uid.',
+        'Parties where the caller is a member. Active parties by default; `?archived=1` returns archived (read-only) parties. `PartyView` carries the caller role and counts, never uid. The response carries a strong `ETag` and `Cache-Control: private, no-cache`; unchanged party records and journals answer `304` before cards are assembled.',
       parameters: [
         {
           name: 'archived',
@@ -26,7 +28,11 @@ export const tablesPaths = {
         },
       ],
       responses: {
-        200: jsonResponse('Parties of the caller.', ref('PartyListResponse')),
+        200: etagJsonResponse(
+          'Parties of the caller.',
+          ref('PartyListResponse'),
+        ),
+        304: notModifiedResponse,
         401: { $ref: '#/components/responses/Unauthorized' },
       },
     },
@@ -76,10 +82,11 @@ export const tablesPaths = {
       operationId: 'getParty',
       summary: 'Party card, roster and grants',
       description:
-        'Members only (no membership answers `404`, not `403`). The GM receives every member and grant; a player receives the roster only when `playersSeeRoster` is on and only their own grants.',
+        'Members only (no membership answers `404`, not `403`). The GM receives every member and grant; a player receives the roster only when `playersSeeRoster` is on and only their own grants. The response carries a strong `ETag` and `Cache-Control: private, no-cache`; when the party record, visible profiles and journal did not change, a matching `If-None-Match` answers `304` without assembling the card.',
       parameters: [paramRef('PartyId')],
       responses: {
-        200: jsonResponse('Party detail.', ref('PartyDetailView')),
+        200: etagJsonResponse('Party detail.', ref('PartyDetailView')),
+        304: notModifiedResponse,
         400: { $ref: '#/components/responses/BadRequest' },
         401: { $ref: '#/components/responses/Unauthorized' },
         404: { $ref: '#/components/responses/NotFound' },
@@ -476,10 +483,11 @@ export const tablesPaths = {
       operationId: 'getPartyRoster',
       summary: 'Party roster (cards only)',
       description:
-        'Members only. Returns member views and character cards without full sheets. The GM sees every grant; a player sees only their own grants plus NPCs with `visibleToPlayers`, and the member list only while `playersSeeRoster` is on. `available: false` marks a deleted/archived sheet or a blocked owner.',
+        'Members only. Returns member views and character cards without full sheets. The GM sees every grant; a player sees only their own grants plus NPCs with `visibleToPlayers`, and the member list only while `playersSeeRoster` is on. `available: false` marks a deleted/archived sheet or a blocked owner. The response carries a strong `ETag` and `Cache-Control: private, no-cache`; unchanged party, profile and sheet inputs answer `304` before summaries are built, while the viewer/role is checked on every request.',
       parameters: [paramRef('PartyId')],
       responses: {
-        200: jsonResponse('Roster.', ref('PartyRosterResponse')),
+        200: etagJsonResponse('Roster.', ref('PartyRosterResponse')),
+        304: notModifiedResponse,
         400: { $ref: '#/components/responses/BadRequest' },
         401: { $ref: '#/components/responses/Unauthorized' },
         404: { $ref: '#/components/responses/NotFound' },
@@ -515,10 +523,11 @@ export const tablesPaths = {
       operationId: 'listPartyNotes',
       summary: 'GM notes',
       description:
-        'GM only. Notes live in their own `notes.json`; a player never receives them, not even an empty list (`403 gm_required`).',
+        'GM only. Notes live in their own `notes.json`; a player never receives them, not even an empty list (`403 gm_required`). The response carries a strong `ETag` and `Cache-Control: private, no-cache`; an unchanged file answers `304` before the list is read, but the GM check still runs first.',
       parameters: [paramRef('PartyId')],
       responses: {
-        200: jsonResponse('GM notes.', ref('PartyNoteListResponse')),
+        200: etagJsonResponse('GM notes.', ref('PartyNoteListResponse')),
+        304: notModifiedResponse,
         400: { $ref: '#/components/responses/BadRequest' },
         401: { $ref: '#/components/responses/Unauthorized' },
         403: errorResponse('Only the GM can read notes (`gm_required`).'),
@@ -585,10 +594,14 @@ export const tablesPaths = {
       operationId: 'listPartyShared',
       summary: 'Shared notes and handouts',
       description:
-        'Members only. The GM sees every shared document; a player sees documents where `visibility` is `all` or lists their `memberId`. Filtering happens before the response is built. When `settings.playersSeeHandouts` is off, a player gets `403 handouts_disabled`.',
+        'Members only. The GM sees every shared document; a player sees documents where `visibility` is `all` or lists their `memberId`. Filtering happens before the response is built. When `settings.playersSeeHandouts` is off, a player gets `403 handouts_disabled`. The response carries a strong `ETag` and `Cache-Control: private, no-cache`; the viewer role/member and the file are part of the validator, so different viewers never share a body and an unchanged access scope answers `304`.',
       parameters: [paramRef('PartyId')],
       responses: {
-        200: jsonResponse('Visible documents.', ref('PartyNoteListResponse')),
+        200: etagJsonResponse(
+          'Visible documents.',
+          ref('PartyNoteListResponse'),
+        ),
+        304: notModifiedResponse,
         400: { $ref: '#/components/responses/BadRequest' },
         401: { $ref: '#/components/responses/Unauthorized' },
         404: { $ref: '#/components/responses/NotFound' },
@@ -654,10 +667,11 @@ export const tablesPaths = {
       operationId: 'listPartyJournal',
       summary: 'Journal sessions',
       description:
-        'Members only. The GM receives `gmNotes`; a player receives the same session without that key. `attendance` holds member ids, never uids. When `settings.playersSeeJournal` is off, a player gets `403 journal_disabled`.',
+        'Members only. The GM receives `gmNotes`; a player receives the same session without that key. `attendance` holds member ids, never uids. When `settings.playersSeeJournal` is off, a player gets `403 journal_disabled`. The response carries a strong `ETag` and `Cache-Control: private, no-cache`; role, the table setting and the journal file are part of the validator, so an unchanged response answers `304` before the list is read.',
       parameters: [paramRef('PartyId')],
       responses: {
-        200: jsonResponse('Sessions.', ref('PartyJournalResponse')),
+        200: etagJsonResponse('Sessions.', ref('PartyJournalResponse')),
+        304: notModifiedResponse,
         400: { $ref: '#/components/responses/BadRequest' },
         401: { $ref: '#/components/responses/Unauthorized' },
         404: { $ref: '#/components/responses/NotFound' },

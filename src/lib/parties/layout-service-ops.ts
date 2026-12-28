@@ -64,6 +64,7 @@ import {
   type SceneWrite,
 } from './layout-service-core';
 import type { PartyRecordV1 } from './record';
+import { listSceneSummaries, type SceneSummaryEntry } from './scene-summaries';
 import { assertGm, memberIdsOf } from './scenes-policy';
 import { readScenes, sortBySceneOrder } from './scenes-store';
 import { readPartyRecord } from './store';
@@ -753,6 +754,39 @@ export async function getPartyLayoutSnapshot(
       locations: sortLocations(current.locations),
       scenes: sortBySceneOrder(scenes, current.sceneOrder),
     },
+  };
+}
+
+/**
+ * Согласованная раскладка в лёгких сводках: тот же контракт ошибок и
+ * сортировки, что у `getPartyLayoutSnapshot`, но сцены берутся из кэша сводок
+ * по подписям файлов. Нужна списку сцен мастера, которому полные сцены не
+ * отдаются; мутации и чтение отдельной сцены по-прежнему идут через полные
+ * записи.
+ */
+export interface PartySceneSummarySnapshot {
+  party: PartyRecordV1;
+  chapters: PartyChapterRecord[];
+  locations: PartyLocationRecord[];
+  scenes: SceneSummaryEntry[];
+}
+
+export async function getPartySceneSummarySnapshot(
+  party: PartyRecordV1,
+  actorUid: string,
+): Promise<PartySceneSummarySnapshot> {
+  assertGm(party, actorUid);
+  const current = await readPartyRecord(party.id);
+  if (!current) throw notFound('Party not found.');
+  assertGm(current, actorUid);
+  const scenes = await listSceneSummaries(current.id, memberIdsOf(current));
+  const problem = checkLayout(current.chapters, current.locations, scenes);
+  if (problem) throw brokenReference(problem);
+  return {
+    party: current,
+    chapters: sortChapters(current.chapters),
+    locations: sortLocations(current.locations),
+    scenes: sortBySceneOrder(scenes, current.sceneOrder),
   };
 }
 
