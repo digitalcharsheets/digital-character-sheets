@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { runSceneList } from './gm-run-helpers';
+import { fetchRunScene, runSceneList } from './gm-run-helpers';
 import { getRunParty, openApp, prepare, screenshotPage } from './helpers';
 
 /**
@@ -83,6 +83,91 @@ test.describe('мастерская: режимы', () => {
               .__workspaceNoReload2,
         ),
       ).toBe(true);
+    },
+  );
+
+  test(
+    'desktop: смена режима ждёт сохранения; 409 оставляет редактирование',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const run = getRunParty();
+      test.skip(!run, 'нет посеянного стола ведения (нужен data-dir)');
+      const partyId = run!.id;
+      await prepare(context, { account: 'run', language: 'en' });
+      const scenes = await runSceneList(page, partyId);
+      const hall = scenes.scenes.find((s) => s.name === 'Hall of the drowned');
+      test.skip(!hall, 'нет сцены зала');
+      const hallUrl = `/api/parties/${partyId}/scenes/${hall!.id}`;
+
+      // Барьер: PATCH удерживается, переключатель не уходит в ведение до ответа.
+      const before = await fetchRunScene(page, partyId, hall!.id);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let patchStarted = false;
+      await page.route(`**${hallUrl}`, async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.continue();
+          return;
+        }
+        patchStarted = true;
+        await gate;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            scene: {
+              ...before,
+              name: `${before.name} draft`,
+              rev: before.rev + 1,
+            },
+          }),
+        });
+      });
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall!.id}`);
+      await page.locator('#scene-panel-tab-scene').click();
+      await page.locator('#scene-name').fill(`${before.name} draft`);
+      await page.getByTestId('gm-workspace-mode-run').click();
+      await expect.poll(() => patchStarted).toBe(true);
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBe('edit');
+      release();
+      await expect(page.getByTestId('gm-run')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBeNull();
+      await page.unroute(`**${hallUrl}`);
+
+      // 409: конфликт открывает диалог, режим остаётся редактированием.
+      await page.route(`**${hallUrl}`, async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ reason: 'rev_mismatch' }),
+        });
+      });
+      await openApp(page, `/tables/${partyId}/gm?mode=edit&scene=${hall!.id}`);
+      await page.locator('#scene-panel-tab-scene').click();
+      await page.locator('#scene-name').fill(`${before.name} conflict`);
+      await page.getByTestId('gm-workspace-mode-run').click();
+      await expect(
+        page.getByText(
+          'The scene changed in another window. Reload it to continue.',
+        ),
+      ).toBeVisible();
+      await expect(page.getByTestId('gm-workspace-edit')).toBeVisible();
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('mode'))
+        .toBe('edit');
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.unroute(`**${hallUrl}`);
     },
   );
 
