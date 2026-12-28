@@ -88,7 +88,7 @@ The domain systems keep one public entry and a folder split by domain, without
 new packages:
 
 ```text
-src/lib/storage/{index.ts, shared.ts, client/, data-dir, fs-atomic, text-atomic, append-text, secret-file, path-ops, data-lock, read-cache, path-safety, entity-ids, instance-lock, backup-policy}
+src/lib/storage/{index.ts, shared.ts, client/, data-dir, fs-atomic, text-atomic, append-text, secret-file, path-ops, data-lock, read-cache, derived-cache, path-safety, entity-ids, instance-lock, backup-policy}
 src/lib/scene/{index.ts, model/, ops/, validation/, render-model.ts, limits.ts, palette.ts, save-body.ts, errors.ts}
 src/lib/live/{index.ts, server.ts, types.ts, limits.ts}
 src/lib/display/{index.ts, link.ts, payload.ts, policy.ts, view.ts}

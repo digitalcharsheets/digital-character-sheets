@@ -89,11 +89,19 @@ export { afterDataLock, withDataLock, withSheetLock } from './data-lock';
 
 export {
   clearReadCache,
+  getFileSignature,
   invalidateCachedFile,
   readCacheStats,
   readJsonThroughCache,
   readThroughCache,
 } from './read-cache';
+
+export {
+  createDerivedCache,
+  type DerivedCache,
+  type DerivedCacheOptions,
+  type DerivedCacheStats,
+} from './derived-cache';
 
 export {
   InstanceLockError,

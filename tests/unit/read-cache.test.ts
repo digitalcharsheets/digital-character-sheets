@@ -19,7 +19,9 @@ import {
 import {
   clearReadCache,
   getSessionsFile,
+  readCacheStats,
   readJsonThroughCache,
+  readThroughCache,
   writeJsonAtomic,
 } from '@/lib/storage';
 
@@ -101,6 +103,78 @@ describe('readThroughCache', () => {
 
     expect(await readJsonThroughCache(file)).toEqual({ value: 'new' });
     statSpy.mockRestore();
+  });
+
+  it('одновременные чтения файла объединяются в один полёт', async () => {
+    const file = path.join(dataDir, 'flight.json');
+    await fs.writeFile(file, JSON.stringify({ value: 'flight' }), 'utf8');
+    let release!: (raw: string) => void;
+    const gate = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    const readSpy = vi
+      .spyOn(fs, 'readFile')
+      .mockImplementationOnce(() => gate as ReturnType<typeof fs.readFile>);
+    const load = vi.fn((raw: string) => JSON.parse(raw) as unknown);
+
+    const first = readThroughCache(file, load);
+    const second = readThroughCache(file, load);
+    release(JSON.stringify({ value: 'flight' }));
+    const [left, right] = await Promise.all([first, second]);
+
+    expect(left).toEqual({ value: 'flight' });
+    expect(right).toEqual({ value: 'flight' });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(readSpy).toHaveBeenCalledTimes(1);
+    readSpy.mockRestore();
+  });
+
+  it('битый, отсутствующий и невалидный файл не кэшируются', async () => {
+    const missing = path.join(dataDir, 'missing.json');
+    expect(await readJsonThroughCache(missing)).toBeNull();
+    expect(await readJsonThroughCache(missing)).toBeNull();
+    expect(readCacheStats().entries).toBe(0);
+
+    const broken = path.join(dataDir, 'broken-cache.json');
+    await fs.writeFile(broken, '{ broken', 'utf8');
+    expect(await readJsonThroughCache(broken)).toBeNull();
+    expect(readCacheStats().entries).toBe(0);
+
+    let loadCalls = 0;
+    const invalid = path.join(dataDir, 'invalid-cache.json');
+    await fs.writeFile(invalid, '{}', 'utf8');
+    const load = (raw: string) => {
+      loadCalls += 1;
+      return raw.length > 0 ? null : JSON.parse(raw);
+    };
+    expect(await readThroughCache(invalid, load)).toBeNull();
+    expect(await readThroughCache(invalid, load)).toBeNull();
+    expect(loadCalls).toBe(2);
+    expect(readCacheStats().entries).toBe(0);
+  });
+
+  it('бюджет байт вытесняет давно не читанный файл и учитывается в stats', async () => {
+    const dir = path.join(dataDir, 'bytes');
+    await fs.mkdir(dir, { recursive: true });
+    const files: string[] = [];
+    for (let index = 0; index < 17; index += 1) {
+      const file = path.join(dir, `big-${index}.json`);
+      const raw = `${'x'.repeat(1024 * 1024)}${index}`;
+      await fs.writeFile(file, raw, 'utf8');
+      files.push(file);
+    }
+    for (const file of files) {
+      await readThroughCache(file, (raw) => raw.length);
+    }
+    const stats = readCacheStats();
+    expect(stats.entries).toBeLessThanOrEqual(16);
+    expect(stats.bytes).toBeLessThanOrEqual(stats.maxBytes);
+    expect(stats.bytes).toBeGreaterThan(15 * 1024 * 1024);
+
+    const readSpy = vi.spyOn(fs, 'readFile');
+    await readThroughCache(files[0], (raw) => raw.length);
+    expect(readSpy).toHaveBeenCalled();
+    readSpy.mockRestore();
   });
 
   it('лист обновляется после сохранения', async () => {

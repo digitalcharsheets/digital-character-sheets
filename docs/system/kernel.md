@@ -82,10 +82,12 @@ itself remains free of transport and domain routing.
   a namespaced key (`sheet:<uid>/<id>`, `party:<id>`, `party-docs:<id>:<kind>`).
   Different keys run in parallel; the same key runs strictly in order.
 - Reads go through the read cache. The signature makes an external edit visible
-  on the next read, and a write in this process invalidates the key at once.
-  The cache, and the locks, are correct only with one Node process per data
-  directory. The character-list cache is a separate 64-entry / 60-second cache
-  in [`src/lib/characters/store/read.ts`](../../src/lib/characters/store/read.ts).
+  on the next read, and a write in this process invalidates the key at once;
+  concurrent reads of one path share a single flight. The cache, and the locks,
+  are correct only with one Node process per data directory. The character-list
+  cache and the other derived caches are separate bounded caches
+  ([`src/lib/characters/store/read.ts`](../../src/lib/characters/store/read.ts),
+  [`src/lib/storage/derived-cache.ts`](../../src/lib/storage/derived-cache.ts)).
 - The uid always comes from the session, never from a query parameter or body.
   Admin authorization (`requireAdmin` in
   [`src/lib/admin-auth.ts`](../../src/lib/admin-auth.ts)) runs on the server and

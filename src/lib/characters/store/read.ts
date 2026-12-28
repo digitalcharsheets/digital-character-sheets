@@ -11,7 +11,9 @@ import { normalizeCharacterRecord } from '@/lib/character-version';
 import type { Language } from '@/lib/language';
 import { logFailure } from '@/lib/log';
 import {
+  createDerivedCache,
   getCharactersDir,
+  getFileSignature,
   readThroughCache,
   resolveCharacterFile,
 } from '@/lib/storage';
@@ -35,60 +37,42 @@ interface CharacterListEntry {
 }
 
 /**
- * Потолок списка: один кэш на каталог пользователя. LRU по вставке и TTL
- * ограничивают память при многих аккаунтах; подпись каталога всё равно
+ * Потолок списка: один кэш на каталог пользователя. LRU, TTL и байтовый
+ * бюджет ограничивают память при многих аккаунтах; подпись каталога всё равно
  * проверяется на каждое чтение, поэтому TTL — только гигиена памяти.
  */
-const CHARACTER_LIST_CACHE_MAX = 64;
-const CHARACTER_LIST_CACHE_TTL_MS = 60_000;
-
-const characterListCache = new Map<
-  string,
-  { signature: string; entries: CharacterListEntry[]; storedAt: number }
->();
+const characterListCache = createDerivedCache<{
+  signature: string;
+  entries: CharacterListEntry[];
+}>({
+  max: 64,
+  maxBytes: 4 * 1024 * 1024,
+  ttlMs: 60_000,
+});
 
 /**
  * Кэш карточек для `?view=summary`: ключ — каталог листов плюс язык (подпись
  * `CardSummary` локализована). Подпись файлов та же, что у списка и ETag;
  * явная инвалидация — из `invalidateCharacterList`.
  */
-const CHARACTER_SUMMARY_CACHE_MAX = 64;
-const CHARACTER_SUMMARY_CACHE_TTL_MS = 60_000;
-
-const characterSummaryCache = new Map<
-  string,
-  {
-    signature: string;
-    summaries: CharacterSummary[];
-    storedAt: number;
-  }
->();
+const characterSummaryCache = createDerivedCache<{
+  signature: string;
+  summaries: CharacterSummary[];
+}>({
+  max: 64,
+  maxBytes: 2 * 1024 * 1024,
+  ttlMs: 60_000,
+});
 
 function summaryCacheKey(charsDir: string, language: Language): string {
   return `${charsDir}\u0000${language}`;
-}
-
-function rememberSummary(
-  key: string,
-  entry: { signature: string; summaries: CharacterSummary[]; storedAt: number },
-): void {
-  characterSummaryCache.delete(key);
-  characterSummaryCache.set(key, entry);
-  while (characterSummaryCache.size > CHARACTER_SUMMARY_CACHE_MAX) {
-    const oldest = characterSummaryCache.keys().next().value;
-    if (oldest === undefined) break;
-    characterSummaryCache.delete(oldest);
-  }
 }
 
 export function invalidateCharacterList(userId: string): void {
   const charsDir = getCharactersDir(userId);
   characterListCache.delete(charsDir);
   invalidateCharacterCount(charsDir);
-  const prefix = `${charsDir}\u0000`;
-  for (const key of [...characterSummaryCache.keys()]) {
-    if (key.startsWith(prefix)) characterSummaryCache.delete(key);
-  }
+  characterSummaryCache.deletePrefix(`${charsDir}\u0000`);
 }
 
 export async function readCharacterFile(
@@ -191,13 +175,7 @@ export async function loadCharacterList(
     precomputedSignature ?? (await characterListSignature(charsDir, files));
   const cachedList = characterListCache.get(charsDir);
   if (cachedList && cachedList.signature === signature) {
-    if (Date.now() - cachedList.storedAt <= CHARACTER_LIST_CACHE_TTL_MS) {
-      // LRU: поднимаем запись в конец, чтобы вытеснялись давно не читанные.
-      characterListCache.delete(charsDir);
-      characterListCache.set(charsDir, cachedList);
-      return cachedList.entries;
-    }
-    characterListCache.delete(charsDir);
+    return cachedList.entries;
   }
 
   const loaded = await Promise.all(
@@ -225,16 +203,7 @@ export async function loadCharacterList(
     // произвольном (хотя и стабильном) порядке, и карточки прыгали после
     // пересоздания каталога. Пользовательский порядок накладывается поверх.
     .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-  characterListCache.set(charsDir, {
-    signature,
-    entries,
-    storedAt: Date.now(),
-  });
-  while (characterListCache.size > CHARACTER_LIST_CACHE_MAX) {
-    const oldest = characterListCache.keys().next().value;
-    if (oldest === undefined) break;
-    characterListCache.delete(oldest);
-  }
+  characterListCache.set(charsDir, { signature, entries });
   return entries;
 }
 
@@ -251,15 +220,24 @@ export async function getCharactersFromServer(
   );
 }
 
-/** Наблюдаемость кэша списков листов (health/verbose, этап 6). */
+/** Наблюдаемость кэша списков листов: только размеры и байты. */
 export function characterListCacheStats(): {
   entries: number;
   max: number;
+  bytes: number;
+  maxBytes: number;
 } {
-  return {
-    entries: characterListCache.size,
-    max: CHARACTER_LIST_CACHE_MAX,
-  };
+  return characterListCache.stats();
+}
+
+/** Наблюдаемость кэша карточек `?view=summary`: только размеры и байты. */
+export function characterSummaryCacheStats(): {
+  entries: number;
+  max: number;
+  bytes: number;
+  maxBytes: number;
+} {
+  return characterSummaryCache.stats();
 }
 
 export interface CharacterListSnapshot {
@@ -387,12 +365,7 @@ export async function getCharacterSummariesFromServer(
     listSignature ?? (await characterListSignature(charsDir, fileNames));
   const cacheKey = summaryCacheKey(charsDir, language);
   const cached = characterSummaryCache.get(cacheKey);
-  if (
-    cached &&
-    cached.signature === signature &&
-    Date.now() - cached.storedAt <= CHARACTER_SUMMARY_CACHE_TTL_MS
-  ) {
-    rememberSummary(cacheKey, cached);
+  if (cached && cached.signature === signature) {
     return cached.summaries;
   }
 
@@ -421,11 +394,7 @@ export async function getCharacterSummariesFromServer(
     ...entry.summary,
     cardSummary: cardSummaries[index] ?? null,
   }));
-  rememberSummary(cacheKey, {
-    signature,
-    summaries,
-    storedAt: Date.now(),
-  });
+  characterSummaryCache.set(cacheKey, { signature, summaries });
   return summaries;
 }
 
@@ -441,6 +410,20 @@ export async function getCharacterFromServer(
   if (!filePath) return null;
 
   return readCharacterFile(userId, filePath, characterId);
+}
+
+/**
+ * Дешёвая подпись файла листа без чтения и разбора: по ней производные кэши
+ * столa (сводка листа, карточки ростера/ТВ) видят внешнюю правку и не
+ * переиспользуют сводку старого содержимого.
+ */
+export async function getCharacterFileSignature(
+  userId: string,
+  characterId: string,
+): Promise<string | null> {
+  const filePath = resolveCharacterFile(getCharactersDir(userId), characterId);
+  if (!filePath) return null;
+  return getFileSignature(filePath);
 }
 
 export type FileSummary = CharacterSummary;

@@ -470,10 +470,33 @@ in memory. A read is a `stat` plus a signature check on `(ino, mtimeMs, size)`;
 process is visible on the next read. An external edit changes the signature and
 is picked up on the next `stat`.
 
-Bounds are explicit: the parsed-JSON cache keeps at most **512** entries with a
-5-minute TTL, the per-account list cache at most **64** lists with a 60-second
-TTL. `/api/health` exposes only their sizes (`cache.read.entries`,
-`cache.lists.entries`) plus the maxima — no paths or keys.
+Bounds are explicit: the parsed-JSON cache keeps at most **512** entries and
+**16 MiB** of source JSON with a 5-minute TTL; the per-account list cache at
+most **64** lists / **4 MiB** with a 60-second TTL. Concurrent misses on one
+path share a single flight, and an invalidation detaches it, so a reader after
+a write cannot receive or cache the previous version. Missing, broken and
+invalid results are never stored as successful values. `/api/health` exposes
+only sizes: `cache.read` and `cache.lists` (`entries`, `max`, `bytes`,
+`maxBytes`) plus the derived caches below — no paths, keys or uids.
+
+Domain caches use the same bounded primitive (`src/lib/storage/derived-cache.ts`):
+the key contains the file signature or sheet revision and profile inputs, every
+value has an entry/byte cap and TTL, and the domain rechecks it before use.
+`scene-summaries.ts` keeps compact scene summaries (name, grid, background,
+texture, counts, visibility and layout references) by scene-file signature, so
+the GM and player scene lists validate file signatures without reading and
+normalising every scene. `roster.ts`/`views.ts` keep plugin `partySummary`
+values by sheet signature and roster/TV cards by profile+sheet signatures;
+visibility, role and viewer filtering are applied per request, so identical
+sheets granted to several tables reuse the summary without reusing an
+authorization decision. `conditional-response.ts` maps a hash of all cheap
+inputs (party record, visible profiles, journals, viewer/role, document file and
+settings) to the ETag of the body: a matching `If-None-Match` answers `304`
+before the card, roster, party list or document list is assembled; a changed
+input has no entry and rebuilds the body. The card, party list, roster and
+note/handout/journal lists carry `Cache-Control: private, no-cache` and a
+strong `ETag`. The character list/summary, history-index and count caches use
+the same bounded primitive.
 
 The list cache validates itself with the same cheap signature the list `ETag`
 uses: a `readdir` plus `(name, size, mtimeMs)` for every sheet file, not the

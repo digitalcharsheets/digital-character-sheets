@@ -5,6 +5,7 @@ import path from 'path';
 import { logFailure } from '@/lib/log';
 import {
   appendText,
+  createDerivedCache,
   getHistoryFile,
   invalidateCachedFile,
   readThroughCache,
@@ -416,12 +417,13 @@ interface HistoryIndex {
 interface HistoryIndexCacheEntry {
   signature: string;
   index: HistoryIndex;
-  storedAt: number;
 }
 
-const HISTORY_INDEX_CACHE_MAX = 512;
-const HISTORY_INDEX_TTL_MS = 5 * 60_000;
-const historyIndexCache = new Map<string, HistoryIndexCacheEntry>();
+const historyIndexCache = createDerivedCache<HistoryIndexCacheEntry>({
+  max: 512,
+  maxBytes: 2 * 1024 * 1024,
+  ttlMs: 5 * 60_000,
+});
 
 function fileSignature(stat: {
   ino: number;
@@ -431,17 +433,14 @@ function fileSignature(stat: {
   return `${stat.ino}:${stat.mtimeMs}:${stat.size}`;
 }
 
-function rememberHistoryIndex(
-  file: string,
-  entry: HistoryIndexCacheEntry,
-): void {
-  historyIndexCache.delete(file);
-  historyIndexCache.set(file, entry);
-  while (historyIndexCache.size > HISTORY_INDEX_CACHE_MAX) {
-    const oldest = historyIndexCache.keys().next().value;
-    if (oldest === undefined) break;
-    historyIndexCache.delete(oldest);
-  }
+/** Наблюдаемость индекса журнала: только размеры и байты. */
+export function historyIndexCacheStats(): {
+  entries: number;
+  max: number;
+  bytes: number;
+  maxBytes: number;
+} {
+  return historyIndexCache.stats();
 }
 
 /**
@@ -513,12 +512,7 @@ async function loadHistoryIndex(
   }
   const signature = fileSignature(before);
   const cached = historyIndexCache.get(file);
-  if (
-    cached &&
-    cached.signature === signature &&
-    Date.now() - cached.storedAt <= HISTORY_INDEX_TTL_MS
-  ) {
-    rememberHistoryIndex(file, cached);
+  if (cached && cached.signature === signature) {
     return { index: cached.index, ino: before.ino };
   }
 
@@ -539,11 +533,7 @@ async function loadHistoryIndex(
   // Пока читали, файл мог измениться: индекс относится к прочитанному
   // тексту, поэтому кэшируем его только при совпавшей подписи.
   if (after && fileSignature(after) === signature) {
-    rememberHistoryIndex(file, {
-      signature,
-      index,
-      storedAt: Date.now(),
-    });
+    historyIndexCache.set(file, { signature, index });
   } else {
     historyIndexCache.delete(file);
   }

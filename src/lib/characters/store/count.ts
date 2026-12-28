@@ -1,5 +1,7 @@
 import fs from 'fs/promises';
 
+import { createDerivedCache } from '@/lib/storage';
+
 /**
  * ─── LANDMARK: CHARACTER COUNT CACHE ───────────────────────────────────────
  * Админке нужен счётчик листов на каждого пользователя, а каталог листов у
@@ -14,25 +16,11 @@ import fs from 'fs/promises';
  * сбрасывает счётчик при создании/правке/архиве/удалении листа, админские
  * delete/restore — при перемещении каталога. TTL страхует правки мимо API.
  */
-const CHARACTER_COUNT_TTL_MS = 30_000;
-const CHARACTER_COUNT_CACHE_MAX = 1024;
-
-interface CharacterCountEntry {
-  count: number;
-  storedAt: number;
-}
-
-const characterCountCache = new Map<string, CharacterCountEntry>();
-
-function remember(dir: string, entry: CharacterCountEntry): void {
-  characterCountCache.delete(dir);
-  characterCountCache.set(dir, entry);
-  while (characterCountCache.size > CHARACTER_COUNT_CACHE_MAX) {
-    const oldest = characterCountCache.keys().next().value;
-    if (oldest === undefined) break;
-    characterCountCache.delete(oldest);
-  }
-}
+const characterCountCache = createDerivedCache<number>({
+  max: 1024,
+  maxBytes: 1024 * 1024,
+  ttlMs: 30_000,
+});
 
 /**
  * Число листов в каталоге `characters/` пользователя (без `.meta.json`).
@@ -40,11 +28,7 @@ function remember(dir: string, entry: CharacterCountEntry): void {
  */
 export async function countCharacterFiles(dir: string): Promise<number> {
   const cached = characterCountCache.get(dir);
-  if (cached && Date.now() - cached.storedAt <= CHARACTER_COUNT_TTL_MS) {
-    // LRU: повторное чтение поднимает запись в конец.
-    remember(dir, cached);
-    return cached.count;
-  }
+  if (cached !== undefined) return cached;
 
   let count = 0;
   try {
@@ -54,7 +38,7 @@ export async function countCharacterFiles(dir: string): Promise<number> {
   } catch {
     count = 0;
   }
-  remember(dir, { count, storedAt: Date.now() });
+  characterCountCache.set(dir, count);
   return count;
 }
 
