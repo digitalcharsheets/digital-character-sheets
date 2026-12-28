@@ -80,6 +80,7 @@ export function LocationOverview({
   onOpenEditor,
   onShowActive,
   onCreateScene,
+  embedded = false,
 }: {
   partyId: string;
   list: SceneListData;
@@ -88,6 +89,7 @@ export function LocationOverview({
   readOnly: boolean;
   library: SceneLibraryController;
   onBack: () => void;
+  embedded?: boolean;
   onOpenEditor: (sceneId: string) => void;
   onShowActive: (sceneId: string) => void;
   /** Открыть диалог создания сцены; контекст — эта локация. */
@@ -317,7 +319,7 @@ export function LocationOverview({
             type="button"
             variant="ghost"
             size="sm"
-            className="-ml-2"
+            className={embedded ? 'hidden' : '-ml-2'}
             onClick={onBack}
             data-testid="location-back"
           >
@@ -325,7 +327,7 @@ export function LocationOverview({
             {t('scenes.backToScenes')}
           </Button>
           <h2
-            className="truncate text-lg font-semibold"
+            className={embedded ? 'hidden' : 'truncate text-lg font-semibold'}
             data-testid="location-title"
           >
             {location.name}
@@ -378,8 +380,7 @@ export function LocationOverview({
           <Button
             type="button"
             size="sm"
-            // В расстановке главная кнопка — «Закончить расстановку»; «Готово»
-            // остаётся выходом без заливки, чтобы в полосе была одна primary.
+            className={embedded ? 'hidden' : undefined}
             variant={layout ? 'outline' : 'default'}
             onClick={onBack}
             data-testid="location-done"

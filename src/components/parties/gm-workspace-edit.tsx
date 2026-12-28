@@ -461,6 +461,7 @@ export function GmWorkspaceEdit({
                   chapter={library.activeChapter}
                   readOnly={readOnly}
                   library={library}
+                  embedded
                   onBack={() => {
                     library.closeLocation();
                     replaceGmQuery({ location: null });

@@ -88,6 +88,23 @@ test.describe('мастерская: режимы', () => {
   );
 
   test(
+    'desktop: обзор локации встроен без своей двери и заголовка',
+    { tag: ['@fast', '@desktop'] },
+    async ({ page, context }) => {
+      const { partyId, hall } = await workspaceHall(page, context);
+      test.skip(!hall.locationId, 'у сцены зала нет локации');
+      await openApp(
+        page,
+        `/tables/${partyId}/gm?mode=edit&location=${hall.locationId}`,
+      );
+      await expect(page.getByTestId('location-overview')).toBeVisible();
+      await expect(page.getByTestId('location-back')).not.toBeVisible();
+      await expect(page.getByTestId('location-title')).not.toBeVisible();
+      await expect(page.getByTestId('location-done')).not.toBeVisible();
+    },
+  );
+
+  test(
     'desktop: смена режима ждёт сохранения; 409 оставляет редактирование',
     { tag: ['@fast', '@desktop'] },
     async ({ page, context }) => {
@@ -239,6 +256,9 @@ test.describe('мастерская: режимы', () => {
         .first()
         .click();
       await expect(page.getByTestId('location-overview')).toBeVisible();
+      await expect(page.getByTestId('location-back')).not.toBeVisible();
+      await expect(page.getByTestId('location-title')).not.toBeVisible();
+      await expect(page.getByTestId('location-done')).not.toBeVisible();
       await expect
         .poll(() => new URL(page.url()).searchParams.get('location'))
         .not.toBeNull();
